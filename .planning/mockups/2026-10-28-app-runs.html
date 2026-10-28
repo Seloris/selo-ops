@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Lancements de la fiche projet</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ===== selo skin "aurora" (skins/aurora/tokens.css), then this app's overrides.css, inlined ===== */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px; --title-weight: 500; --title-tracking: -0.02em; --title-transform: none; --title-style: normal;
+  --label-size: 0.85em; --label-weight: 500; --label-transform: none; --label-tracking: 0;
+  --radius: 20px; --radius-control: 12px; --radius-pill: 999px; --check-radius: 7px; --switch-radius: 999px; --badge-radius: var(--radius-pill);
+  --border-width: 1px; --control-h: 40px;
+  --panel-bg: var(--surface); --panel-border: var(--border-width) solid var(--border); --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px; --list-rule: none; --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55); --item-border: var(--border-width) solid var(--border); --item-rule: var(--item-border); --item-radius: var(--radius-control); --item-shadow: none;
+  --badge-border: 0; --badge-transform: none; --badge-tracking: 0;
+  --btn-border: transparent; --btn-weight: 600; --btn-transform: none; --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7); --control-border: var(--border); --control-border-on: var(--accent);
+  --accent-text: #ffffff; --accent-soft: rgba(15,148,136,.12); --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95); --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4; --surface: rgba(255,255,255,.62); --surface-2: rgba(255,255,255,.8); --border: rgba(15,23,42,.09);
+  --text: #0f172a; --text-muted: #55627a; --accent: #0f9488; --danger: #e11d48; --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+  /* overrides.css (light) */
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706; --done: #16a34a; --working: #0284c7;
+  --spec-page: #4f46e5; --spec-domain: #db2777; --spec-blueprint: #0f766e;
+  --hue-progress: #ea580c;
+  /* new token of this change: the « Lancements » section's hue (cyan) */
+  --hue-runs: #0e7490;
+}
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06); --surface-2: rgba(255,255,255,.1); --border: rgba(255,255,255,.14);
+  --text: #eef2ff; --text-muted: #a5adc8;
+  --accent: #5eead4; --accent-text: #04201b; --accent-soft: rgba(94,234,212,.14); --accent-soft-text: #a7f3e4;
+  --danger: #fb7185; --danger-soft: rgba(251,113,133,.14); --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25); --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92); --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24; --done: #4ade80; --working: #38bdf8;
+  --spec-page: #a5b4fc; --spec-domain: #f9a8d4; --spec-blueprint: #2dd4bf;
+  --hue-progress: #fdba74;
+  --hue-runs: #67e8f9;
+  color-scheme: dark;
+}
+
+/* ===== page (recipes.css) ===== */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background-color: var(--bg); background-image: var(--bg-image); background-attachment: fixed; color: var(--text); font-family: var(--font-sans); font-size: var(--font-size); line-height: 1.5; }
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+a { color: inherit; }
+
+/* ===== the mockup's plates ===== */
+.plates { display: grid; gap: 40px; padding: 32px 24px 80px; }
+.plate > h1 { margin: 0 0 10px; font-size: 0.86em; font-weight: 500; color: var(--text-muted); letter-spacing: 0.02em; }
+.frame { overflow: hidden; border: var(--border-width) dashed var(--border); border-radius: 6px; padding: 16px 24px 24px; background: var(--bg); background-image: var(--bg-image); position: relative; }
+.frame.w1280 { width: 1280px; max-width: 100%; }
+.frame.w640 { width: 640px; max-width: 100%; padding: 12px 16px 20px; }
+.frame.w360 { width: 360px; max-width: 100%; padding: 12px 16px 20px; }
+
+/* ===== the project's view today: head, facts, tiles (ProjectView.module.css, copied) ===== */
+.view { display: flex; flex-direction: column; gap: 14px; }
+.head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.titleLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; width: 100%; }
+.askButton { margin-left: auto; }
+.name { margin: 0; font-size: 1.5em; font-weight: 500; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; font-size: 0.86em; }
+.facts > div { display: flex; gap: 8px; min-width: 0; }
+.facts dt { color: var(--text-muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.worktrees { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; padding: 0; list-style: none; }
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--text-muted); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tile { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.tileValue { display: inline-flex; align-items: center; gap: 8px; font-size: 1.35em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tileLabel { font-size: 0.78em; color: var(--text-muted); }
+.specChip { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: 5px; color: var(--spec); background: color-mix(in srgb, var(--spec) 16%, transparent); }
+.specChip svg { width: 11px; height: 11px; }
+
+/* buttons (Button.module.css) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--control-h); padding: 0 18px; white-space: nowrap; cursor: pointer; font: inherit; font-weight: var(--btn-weight); border: var(--border-width) solid var(--btn-border); border-radius: var(--radius-control); box-shadow: var(--shadow-control); transition: transform .12s, filter .12s, background-color .12s, color .12s; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.quiet { background: var(--surface-2); color: var(--text); }
+.quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+.danger { background: var(--danger); color: var(--danger-text); }
+.ghost { height: auto; padding: 6px 10px; font-size: 0.86em; font-weight: 500; background: transparent; color: var(--text-muted); border-color: transparent; }
+.ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.sm { height: calc(var(--control-h) - 10px); padding: 0 12px; gap: 7px; font-size: 0.87em; }
+.ghost.sm { height: auto; padding: 5px 10px; }
+
+/* section (ProjectView .section, ProjectParts .sectionTitle/.chip/.count) */
+.section { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--item-bg); border: var(--item-border); border-radius: var(--radius); }
+.sectionTitle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.95em; font-weight: 600; }
+.hueChip { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: calc(var(--radius-control) / 2); color: var(--hue); background: color-mix(in srgb, var(--hue) 16%, transparent); }
+.hueChip svg { width: 14px; height: 14px; }
+.hueRuns { --hue: var(--hue-runs); }
+.hueProgress { --hue: var(--hue-progress); }
+.count { padding: 0 7px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.empty { margin: 0; padding: 28px 16px; text-align: center; color: var(--text-muted); border: var(--border-width) dashed var(--border); border-radius: var(--item-radius); }
+
+/* status dot (StatusDot.module.css) */
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.pulse { background: var(--working); animation: pulse 1.6s steps(1, end) infinite; }
+.off { box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+@keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 25%,75% { opacity: .65; transform: scale(.85); } 50% { opacity: .3; transform: scale(.7); } }
+
+/* tag (Tag.module.css) */
+.tag { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; font-size: 0.8em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.tag svg { width: 12px; height: 12px; }
+
+/* ===== the change: « Lancements » ===== */
+.runs { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.run { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: var(--border-width) solid var(--border); }
+.run:first-child { border-top: 0; padding-top: 4px; }
+.section { container-type: inline-size; }
+.runLine { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+.runLine > .dot { align-self: start; margin-top: 0.6em; }
+.runWho { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.branch { font-family: var(--font-mono); font-weight: 500; overflow-wrap: anywhere; }
+@container (max-width: 560px) { .actions { grid-column: 2; justify-self: start; margin-left: 0; } }
+.runState { font-size: 0.86em; color: var(--text-muted); white-space: nowrap; }
+.runBy { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 0.86em; color: var(--text-muted); }
+.sessionLink { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-muted); text-decoration: none; }
+.sessionLink:hover { color: var(--text); }
+.sessionLink span { min-width: 0; max-width: 26em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.comps { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-left: 20px; font-size: 0.86em; }
+.comp { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.comp b { font-weight: 500; }
+.comp .mode { color: var(--text-muted); }
+.comp a { font-family: var(--font-mono); color: var(--text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent); text-underline-offset: 2px; }
+.comp a:hover { text-decoration-color: var(--text); }
+.runError { margin: 0 0 0 20px; color: var(--danger); font-size: 0.85em; }
+.ports { margin: 2px 0 0; padding-top: 8px; border-top: var(--border-width) solid var(--border); font-size: 0.78em; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.ports .mono { color: var(--text-muted); }
+
+/* ===== dialog (ConfirmDialog.module.css), drawn open in the plate ===== */
+.scrim { position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; padding: 16px; }
+.dialog { display: grid; gap: 8px; width: min(400px, 100%); padding: 24px; color: var(--text); background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.dialog .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; margin-left: 0; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="plates">
+
+<!-- ============ plate 1: desktop, the section in the view ============ -->
+<section class="plate">
+  <h1>1 · Bureau (1280 px) — la fiche projet avec « Lancements » : le base en cours (dev + démo, lancé par une session), un worktree en cours lancé à la main, un worktree arrêté</h1>
+  <div class="frame w1280">
+    <div class="view">
+      <div class="head">
+        <div class="titleLine">
+          <button class="btn quiet sm">← Tous les projets</button>
+          <h2 class="name">selo-ops</h2>
+          <span class="askButton"><button class="btn quiet sm">Demander à Claude</button></span>
+        </div>
+        <dl class="facts">
+          <div><dt>Dossier</dt><dd class="mono">C:/WS/ia-projects/selo-ops</dd></div>
+          <div><dt>Branche</dt><dd class="mono">main</dd></div>
+          <div><dt>Branche de base</dt><dd class="mono">main</dd></div>
+          <div><dt>Export selo</dt><dd class="mono">3.0.3</dd></div>
+          <div><dt>Git</dt><dd>0 fichier modifié · 8 commits non poussés</dd></div>
+          <div><dt>Worktrees</dt><dd>
+            <ul class="worktrees">
+              <li><span class="mono">claude/project-changelog-timeline-983740</span> <span class="muted">· 3 commits d’avance</span></li>
+              <li><span class="mono">claude/live-zen-mode-1fbfc1</span> <span class="muted">· 3 commits d’avance</span></li>
+              <li><span class="mono">claude/session-timeline-mockups-6ebb09</span> <span class="muted">· 2 commits d’avance</span></li>
+              <li><span class="mono">worktree-stats-dashboard</span> <span class="muted">· 5 commits d’avance</span></li>
+            </ul>
+          </dd></div>
+        </dl>
+      </div>
+
+      <!-- NEW: the « Lancements » section, in place of the « Slots » fact -->
+      <section class="section">
+        <h3 class="sectionTitle">
+          <span class="hueChip hueRuns"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4.5 2.8v10.4L13 8z"/></svg></span>
+          Lancements <span class="count">2</span>
+        </h3>
+        <ul class="runs">
+          <li class="run">
+            <div class="runLine">
+              <span class="dot pulse"></span>
+              <span class="runWho">
+                <span class="branch">main</span>
+                <span class="tag">base</span>
+                <span class="tag">slot 0</span>
+                <span class="runState">En cours depuis 2 h 59</span>
+                <span class="runBy">Lancé par
+                  <a class="sessionLink" href="#"><span class="dot pulse"></span><span>Revoir la gestion des slots, j’ai tjrs le slot 0 affiché mais qui sert a rien ?</span></a>
+                </span>
+              </span>
+              <span class="actions">
+                <button class="btn ghost sm">Arrêter</button>
+              </span>
+            </div>
+            <div class="comps">
+              <span class="comp"><b>api</b> <a href="#">http://localhost:3000</a></span>
+              <span class="comp"><b>web</b> <a href="#">http://localhost:5173</a></span>
+              <span class="comp"><b>api</b> <span class="mode">(demo)</span> <a href="#">http://localhost:3101</a></span>
+              <span class="comp"><b>web</b> <span class="mode">(demo)</span> <a href="#">http://localhost:5181</a></span>
+            </div>
+          </li>
+          <li class="run">
+            <div class="runLine">
+              <span class="dot pulse"></span>
+              <span class="runWho">
+                <span class="branch">claude/live-zen-mode-1fbfc1</span>
+                <span class="tag">slot 2</span>
+                <span class="runState">En cours depuis 25 min</span>
+                <span class="runBy">Lancé à la main</span>
+              </span>
+              <span class="actions">
+                <button class="btn quiet sm">Lancer la démo</button>
+                <button class="btn ghost sm">Arrêter</button>
+              </span>
+            </div>
+            <div class="comps">
+              <span class="comp"><b>api</b> <a href="#">http://localhost:3020</a></span>
+              <span class="comp"><b>web</b> <a href="#">http://localhost:5193</a></span>
+            </div>
+          </li>
+          <li class="run">
+            <div class="runLine">
+              <span class="dot off"></span>
+              <span class="runWho">
+                <span class="branch">claude/session-timeline-mockups-6ebb09</span>
+                <span class="runState">Arrêté</span>
+              </span>
+              <span class="actions">
+                <button class="btn quiet sm">Lancer</button>
+                <button class="btn quiet sm">Lancer la démo</button>
+              </span>
+            </div>
+          </li>
+          <li class="run">
+            <div class="runLine">
+              <span class="dot off"></span>
+              <span class="runWho">
+                <span class="branch">claude/project-changelog-timeline-983740</span>
+                <span class="runState">Arrêté</span>
+              </span>
+              <span class="actions">
+                <button class="btn quiet sm">Lancer</button>
+                <button class="btn quiet sm">Lancer la démo</button>
+              </span>
+            </div>
+          </li>
+          <li class="run">
+            <div class="runLine">
+              <span class="dot off"></span>
+              <span class="runWho">
+                <span class="branch">worktree-stats-dashboard</span>
+                <span class="runState">Arrêté</span>
+              </span>
+              <span class="actions">
+                <button class="btn quiet sm">Lancer</button>
+                <button class="btn quiet sm">Lancer la démo</button>
+              </span>
+            </div>
+          </li>
+        </ul>
+        <p class="ports">
+          <span>Ports de base : <b>api</b> <span class="mono">3000</span> · démo <span class="mono">3101</span></span>
+          <span><b>web</b> <span class="mono">5173</span> · démo <span class="mono">5181</span></span>
+          <span>Slot n = ports de base + 10 × n · le slot 0 revient au checkout de base, les worktrees prennent les suivants.</span>
+        </p>
+      </section>
+
+      <ul class="tiles">
+        <li class="tile"><span class="tileValue"><span class="specChip" style="--spec: var(--spec-blueprint)"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="8" height="8" rx="1.5"/></svg></span>16 / 16</span><span class="tileLabel">Blueprints fermés</span></li>
+        <li class="tile"><span class="tileValue"><span class="specChip" style="--spec: var(--spec-page)"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="1.5" width="8" height="9" rx="1.5"/></svg></span>4</span><span class="tileLabel">Pages</span></li>
+        <li class="tile"><span class="tileValue"><span class="specChip" style="--spec: var(--spec-domain)"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="6" r="4"/></svg></span>5</span><span class="tileLabel">Fiches de domaine</span></li>
+        <li class="tile"><span class="tileValue">129</span><span class="tileLabel">FR</span></li>
+        <li class="tile"><span class="tileValue">43</span><span class="tileLabel">BR</span></li>
+        <li class="tile"><span class="tileValue">17</span><span class="tileLabel">Idées</span></li>
+        <li class="tile"><span class="tileValue">0</span><span class="tileLabel">Dettes techniques</span></li>
+      </ul>
+
+      <section class="section">
+        <h3 class="sectionTitle"><span class="hueChip hueProgress"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 11a6 6 0 0 1 12 0"/><path d="M8 11l3-4"/></svg></span>Avancement des blueprints <span class="count">0</span></h3>
+        <p class="empty">Aucun blueprint ouvert : tout est terminé.</p>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ============ plate 2: desktop, a launch refused and one under way ============ -->
+<section class="plate">
+  <h1>2 · Bureau — un lancement refusé (la démo du slot tenue par une autre session) et un lancement en cours</h1>
+  <div class="frame w1280">
+    <section class="section">
+      <h3 class="sectionTitle">
+        <span class="hueChip hueRuns"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4.5 2.8v10.4L13 8z"/></svg></span>
+        Lancements <span class="count">1</span>
+      </h3>
+      <ul class="runs">
+        <li class="run">
+          <div class="runLine">
+            <span class="dot pulse"></span>
+            <span class="runWho">
+              <span class="branch">main</span>
+              <span class="tag">base</span>
+              <span class="tag">slot 0</span>
+              <span class="runState">En cours depuis 2 h 59</span>
+              <span class="runBy">Lancé par
+                <a class="sessionLink" href="#"><span class="dot pulse"></span><span>Revoir la gestion des slots, j’ai tjrs le slot 0 affiché mais qui sert a rien ?</span></a>
+              </span>
+            </span>
+            <span class="actions">
+              <button class="btn quiet sm">Lancer la démo</button>
+              <button class="btn ghost sm">Arrêter</button>
+            </span>
+          </div>
+          <div class="comps">
+            <span class="comp"><b>api</b> <a href="#">http://localhost:3000</a></span>
+            <span class="comp"><b>web</b> <a href="#">http://localhost:5173</a></span>
+          </div>
+          <p class="runError" role="alert">Lancement refusé : la démo du slot 0 est tenue par une autre session.</p>
+        </li>
+        <li class="run">
+          <div class="runLine">
+            <span class="dot off"></span>
+            <span class="runWho">
+              <span class="branch">claude/live-zen-mode-1fbfc1</span>
+              <span class="runState">Lancement…</span>
+            </span>
+            <span class="actions">
+              <button class="btn quiet sm" disabled>Lancer</button>
+              <button class="btn quiet sm" disabled>Lancer la démo</button>
+            </span>
+          </div>
+        </li>
+        <li class="run">
+          <div class="runLine">
+            <span class="dot off"></span>
+            <span class="runWho">
+              <span class="branch">claude/session-timeline-mockups-6ebb09</span>
+              <span class="runState">Arrêté</span>
+            </span>
+            <span class="actions">
+              <button class="btn quiet sm">Lancer</button>
+              <button class="btn quiet sm">Lancer la démo</button>
+            </span>
+          </div>
+        </li>
+      </ul>
+      <p class="ports">
+        <span>Ports de base : <b>api</b> <span class="mono">3000</span> · démo <span class="mono">3101</span></span>
+        <span><b>web</b> <span class="mono">5173</span> · démo <span class="mono">5181</span></span>
+        <span>Slot n = ports de base + 10 × n · le slot 0 revient au checkout de base, les worktrees prennent les suivants.</span>
+      </p>
+    </section>
+  </div>
+</section>
+
+<!-- ============ plate 3: desktop, the stop confirmation ============ -->
+<section class="plate">
+  <h1>3 · Bureau — « Arrêter » sur un lancement tenu par une session : la confirmation nomme la session</h1>
+  <div class="frame w1280" style="min-height: 300px">
+    <section class="section">
+      <h3 class="sectionTitle">
+        <span class="hueChip hueRuns"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4.5 2.8v10.4L13 8z"/></svg></span>
+        Lancements <span class="count">2</span>
+      </h3>
+      <ul class="runs">
+        <li class="run">
+          <div class="runLine">
+            <span class="dot pulse"></span>
+            <span class="runWho">
+              <span class="branch">main</span><span class="tag">base</span><span class="tag">slot 0</span>
+              <span class="runState">En cours depuis 2 h 59</span>
+              <span class="runBy">Lancé par <a class="sessionLink" href="#"><span class="dot pulse"></span><span>Revoir la gestion des slots, j’ai tjrs le slot 0 affiché mais qui sert a rien ?</span></a></span>
+            </span>
+            <span class="actions"><button class="btn quiet sm">Lancer la démo</button><button class="btn ghost sm">Arrêter</button></span>
+          </div>
+          <div class="comps">
+            <span class="comp"><b>api</b> <a href="#">http://localhost:3000</a></span>
+            <span class="comp"><b>web</b> <a href="#">http://localhost:5173</a></span>
+          </div>
+        </li>
+        <li class="run">
+          <div class="runLine">
+            <span class="dot pulse"></span>
+            <span class="runWho">
+              <span class="branch">claude/live-zen-mode-1fbfc1</span><span class="tag">slot 2</span>
+              <span class="runState">En cours depuis 25 min</span>
+              <span class="runBy">Lancé depuis Selo Ops</span>
+            </span>
+            <span class="actions"><button class="btn quiet sm">Lancer la démo</button><button class="btn ghost sm">Arrêter</button></span>
+          </div>
+          <div class="comps">
+            <span class="comp"><b>api</b> <a href="#">http://localhost:3020</a></span>
+            <span class="comp"><b>web</b> <a href="#">http://localhost:5193</a></span>
+          </div>
+        </li>
+      </ul>
+    </section>
+    <div class="scrim">
+      <div class="dialog" role="dialog" aria-labelledby="stop-title">
+        <h2 id="stop-title">Arrêter le lancement ?</h2>
+        <p>Le slot 0 (<span class="mono">main</span>) a été lancé par la session « Revoir la gestion des slots, j’ai tjrs le slot 0… ». Son test navigateur tomberait avec lui.</p>
+        <div class="actions">
+          <button class="btn quiet">Annuler</button>
+          <button class="btn danger">Arrêter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ plate 4: 640 px ============ -->
+<section class="plate">
+  <h1>4 · 640 px — les lignes passent sur deux lignes, les boutons à droite ou en dessous</h1>
+  <div class="frame w640">
+    <section class="section">
+      <h3 class="sectionTitle">
+        <span class="hueChip hueRuns"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4.5 2.8v10.4L13 8z"/></svg></span>
+        Lancements <span class="count">2</span>
+      </h3>
+      <ul class="runs">
+        <li class="run">
+          <div class="runLine">
+            <span class="dot pulse"></span>
+            <span class="runWho">
+              <span class="branch">main</span><span class="tag">base</span><span class="tag">slot 0</span>
+              <span class="runState">En cours depuis 2 h 59</span>
+              <span class="runBy">Lancé par <a class="sessionLink" href="#"><span class="dot pulse"></span><span>Revoir la gestion des slots, j’ai tjrs le slot 0 affiché…</span></a></span>
+            </span>
+            <span class="actions"><button class="btn ghost sm">Arrêter</button></span>
+          </div>
+          <div class="comps">
+            <span class="comp"><b>api</b> <a href="#">http://localhost:3000</a></span>
+            <span class="comp"><b>web</b> <a href="#">http://localhost:5173</a></span>
+            <span class="comp"><b>api</b> <span class="mode">(demo)</span> <a href="#">http://localhost:3101</a></span>
+            <span class="comp"><b>web</b> <span class="mode">(demo)</span> <a href="#">http://localhost:5181</a></span>
+          </div>
+        </li>
+        <li class="run">
+          <div class="runLine">
+            <span class="dot pulse"></span>
+            <span class="runWho">
+              <span class="branch">claude/live-zen-mode-1fbfc1</span><span class="tag">slot 2</span>
+              <span class="runState">En cours depuis 25 min</span>
+              <span class="runBy">Lancé à la main</span>
+            </span>
+            <span class="actions"><button class="btn quiet sm">Lancer la démo</button><button class="btn ghost sm">Arrêter</button></span>
+          </div>
+          <div class="comps">
+            <span class="comp"><b>api</b> <a href="#">http://localhost:3020</a></span>
+            <span class="comp"><b>web</b> <a href="#">http://localhost:5193</a></span>
+          </div>
+        </li>
+        <li class="run">
+          <div class="runLine">
+            <span class="dot off"></span>
+            <span class="runWho"><span class="branch">claude/session-timeline-mockups-6ebb09</span><span class="runState">Arrêté</span></span>
+            <span class="actions"><button class="btn quiet sm">Lancer</button><button class="btn quiet sm">Lancer la démo</button></span>
+          </div>
+        </li>
+      </ul>
+      <p class="ports">
+        <span>Ports de base : <b>api</b> <span class="mono">3000</span> · démo <span class="mono">3101</span></span>
+        <span><b>web</b> <span class="mono">5173</span> · démo <span class="mono">5181</span></span>
+        <span>Slot n = ports de base + 10 × n · le slot 0 revient au checkout de base.</span>
+      </p>
+    </section>
+  </div>
+</section>
+
+<!-- ============ plate 5: 360 px ============ -->
+<section class="plate">
+  <h1>5 · 360 px — tout empilé, aucun débordement</h1>
+  <div class="frame w360">
+    <section class="section">
+      <h3 class="sectionTitle">
+        <span class="hueChip hueRuns"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4.5 2.8v10.4L13 8z"/></svg></span>
+        Lancements <span class="count">2</span>
+      </h3>
+      <ul class="runs">
+        <li class="run">
+          <div class="runLine">
+            <span class="dot pulse"></span>
+            <span class="runWho">
+              <span class="branch">main</span><span class="tag">base</span><span class="tag">slot 0</span>
+              <span class="runState">En cours depuis 2 h 59</span>
+              <span class="runBy">Lancé par <a class="sessionLink" href="#"><span class="dot pulse"></span><span>Revoir la gestion des slots…</span></a></span>
+            </span>
+            <span class="actions"><button class="btn ghost sm">Arrêter</button></span>
+          </div>
+          <div class="comps">
+            <span class="comp"><b>api</b> <a href="#">http://localhost:3000</a></span>
+            <span class="comp"><b>web</b> <a href="#">http://localhost:5173</a></span>
+            <span class="comp"><b>api</b> <span class="mode">(demo)</span> <a href="#">http://localhost:3101</a></span>
+            <span class="comp"><b>web</b> <span class="mode">(demo)</span> <a href="#">http://localhost:5181</a></span>
+          </div>
+        </li>
+        <li class="run">
+          <div class="runLine">
+            <span class="dot off"></span>
+            <span class="runWho"><span class="branch">claude/session-timeline-mockups-6ebb09</span><span class="runState">Arrêté</span></span>
+            <span class="actions"><button class="btn quiet sm">Lancer</button><button class="btn quiet sm">Lancer la démo</button></span>
+          </div>
+        </li>
+      </ul>
+      <p class="ports">
+        <span>Ports de base : <b>api</b> <span class="mono">3000</span> · démo <span class="mono">3101</span> — <b>web</b> <span class="mono">5173</span> · démo <span class="mono">5181</span></span>
+        <span>Slot n = ports de base + 10 × n · le slot 0 revient au checkout de base.</span>
+      </p>
+    </section>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
