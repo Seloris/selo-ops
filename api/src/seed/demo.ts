@@ -8,7 +8,8 @@ import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.
 import { seedPlanning } from "./demo.planning.js";
 import { seedQuestions } from "./demo.questions.js";
 import { historySessions } from "./demo.stats.js";
-import { createDesktopSessionLinkRepository, createSessionArchiveRepository, createSessionNoteRepository } from "../features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
+import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
 
 // The demo's data, inserted at each start of `npm run demo`: each feature adds the rows its browser
@@ -50,6 +51,10 @@ interface DemoSession {
   commits?: { sha: string; subject: string }[];
   isClosed?: boolean;
   archivedAge?: number;
+  // How the session was started (`session` BR-25): by the desktop app unless said; a CLI one carries its job id and its
+  // Remote Control session, and may have been stopped from Selo Ops `stoppedAge` seconds ago (`session` BR-26).
+  origin?: "cli" | "terminal";
+  stoppedAge?: number;
   // The person's note on the session (`session` BR-21).
   note?: string;
   // The shell command its running process waits on a permission dialog to run (`session` BR-16), since `age`.
@@ -81,13 +86,13 @@ const SESSIONS: DemoSession[] = [
     commit: { subject: "feat(cart): keep promo code across sessions", body: "Spec: cart ~FR-07" },
     model: SONNET, effort: "medium", perms: "acceptEdits", blockers: ["not-done", "pending-commit", "dirty-files"],
     files: ["web/src/features/cart/data/useCartQuery.ts", "web/src/features/cart/ui/PromoField.tsx", ".planning/pages/cart.md"] },
-  { id: "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36", project: "selo-ops", flow: "free", phase: "stopped", age: 660,
+  { id: "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36", project: "selo-ops", flow: "free", phase: "stopped", age: 660, origin: "terminal",
     request: "Pourquoi le build du front casse depuis ce matin ?",
     error: "npm run build : TS2322 — Type « string | undefined » non assignable à « string » (web/src/features/sessions/ui/SessionRow.tsx:42)",
     model: OPUS, effort: "high", perms: "default", blockers: ["not-done", "dirty-files"],
     subagents: [{ type: "selo-flow:runner", task: "npm run build", phase: "stopped" }],
     files: ["web/src/features/sessions/ui/SessionRow.tsx"] },
-  { id: "e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", project: "harbor-mobile", flow: "pilot", skill: "blueprint", mode: "autonomous", phase: "awaiting-answer", age: 2880,
+  { id: "e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", project: "harbor-mobile", flow: "pilot", skill: "blueprint", mode: "autonomous", phase: "awaiting-answer", age: 2880, origin: "cli",
     request: "Mode hors-ligne pour la liste des tournées : consulter et cocher les arrêts sans réseau, puis synchroniser au retour du réseau",
     blueprint: "2026-10-22-offline-rounds", step: "blueprint",
     question: "Aucune réponse recommandée : cache local en lecture seule, ou file d’attente des modifications rejouée au retour du réseau ?",
@@ -111,7 +116,7 @@ const SESSIONS: DemoSession[] = [
       { type: "selo-flow:reviewer", task: "relecture de l’étape 1 (api)", phase: "job-done" },
     ],
     files: ["web/src/features/sessions/pages/SessionsLivePage.tsx", "web/src/features/sessions/ui/SessionRow.tsx", "web/src/shared/lib/i18n/fr.json"] },
-  { id: "b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611", project: "atelier-web", worktree: "one-step-checkout", flow: "pilot", skill: "build", mode: "autonomous", phase: "working", age: 2,
+  { id: "b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611", project: "atelier-web", worktree: "one-step-checkout", flow: "pilot", skill: "build", mode: "autonomous", phase: "working", age: 2, origin: "cli",
     trail: [
       [600, "pilot", null, null, "working"], [570, "blueprint", null, null, "working"], [420, "blueprint", null, "commit", "awaiting-commit"],
       [300, "blueprint", null, null, "working"], [240, "build", "stage:1", "tests", "working"],
@@ -122,7 +127,7 @@ const SESSIONS: DemoSession[] = [
     note: "Après : vérifier le récap fixe sur iPad, puis demander la relecture à Inès",
     subagents: [{ type: "selo-flow:runner", task: "npx vitest run checkout", phase: "working" }],
     files: ["web/src/features/checkout/pages/CheckoutPage.tsx", "web/src/features/checkout/ui/AddressForm.tsx"] },
-  { id: "c2d94f10-37a8-4e5b-a1c6-90e4b7d3f285", project: "harbor-mobile", flow: "free", skill: "review", phase: "working", age: 21,
+  { id: "c2d94f10-37a8-4e5b-a1c6-90e4b7d3f285", project: "harbor-mobile", flow: "free", skill: "review", phase: "working", age: 21, origin: "cli",
     trail: [[620, null, null, null, "working"], [600, "review", null, null, "working"]],
     request: "Relire le travail d’hier sur la synchro des photos",
     model: OPUS, effort: "medium", perms: "default", blockers: ["not-done", "subagents"],
@@ -152,7 +157,7 @@ const SESSIONS: DemoSession[] = [
     model: OPUS, effort: "high", perms: "default", blockers: [],
     commits: [{ sha: "a41c9e2", subject: "docs(session-archive): blueprint — manual archive" }],
     files: [".planning/blueprints/2026-10-22-session-archive.md"] },
-  { id: "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49", project: "ledger-api", flow: "free", skill: "grill", phase: "turn-ended", age: 1020,
+  { id: "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49", project: "ledger-api", flow: "free", skill: "grill", phase: "turn-ended", age: 1020, origin: "cli", stoppedAge: 1000,
     request: "Export CSV des factures", model: SONNET, effort: "medium", perms: "default", blockers: ["not-done"] },
   { id: "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 540,
     request: "Le filtre par taille se vide quand on revient en arrière", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
@@ -330,9 +335,13 @@ function writeJson(dir: string, name: string, data: unknown) {
   writeFileSync(join(dir, name), JSON.stringify(data, null, 2) + "\n");
 }
 
-// Sessions started in the terminal: no desktop link, « Ouvrir » copies the resume command. The others were started
-// by the desktop app, their desktop id derived from their id.
-const CLI_SESSIONS = new Set(["5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36", "e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4"]);
+// `session` BR-25: a session started in the terminal has no origin nor link, « Ouvrir » copies the resume command; a CLI
+// one carries its job id and its Remote Control session; the others were started by the desktop app, their desktop id
+// derived from their id.
+const linkOf = (s: DemoSession): SessionLink =>
+  s.origin === "cli"
+    ? { sessionId: s.id, origin: "cli", jobId: s.id.slice(0, 8), bridgeSessionId: `session_01${s.id.replace(/-/g, "").slice(0, 22)}`, desktopSessionId: null }
+    : { sessionId: s.id, origin: "app", jobId: null, bridgeSessionId: null, desktopSessionId: `local_${s.id}` };
 
 // A repository's `.git` folder, or a worktree's `.git` file leading to its own git dir in the repository's.
 function writeRepository(root: string, branch: string) {
@@ -459,9 +468,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);
-  await createDesktopSessionLinkRepository(db).saveMany(
-    SESSIONS.filter((s) => !CLI_SESSIONS.has(s.id)).map((s) => ({ sessionId: s.id, desktopSessionId: `local_${s.id}` })),
-  );
+  const stops = createSessionStopRepository(db);
+  await createSessionLinkRepository(db).saveMany(SESSIONS.filter((s) => s.origin !== "terminal").map(linkOf));
   for (const s of SESSIONS) {
     const since = at(s.age + 600);
     const commits = (s.commits ?? []).map((c) => ({ ...c, sha: realShas.get(c.sha) ?? c.sha }));
@@ -503,6 +511,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
+    if (s.stoppedAge !== undefined) await stops.save({ sessionId: s.id, runId: current.id, stoppedAt: new Date(now - s.stoppedAge * 1000) });
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
   }
   for (const h of historySessions({ now, rootOf: (project) => `${ROOT}/${project}`, repoOf, writtenBy: DEMO_SELO_FEED_VERSION })) {

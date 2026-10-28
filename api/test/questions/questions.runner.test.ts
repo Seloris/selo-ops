@@ -2,7 +2,8 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { claudeArgsOf, createClaudeRunner, RunError, runEnvOf, type Spawn } from "../../src/features/questions/questions.runner.js";
+import { claudeArgsOf, createClaudeRunner, RunError } from "../../src/features/questions/questions.runner.js";
+import { runEnvOf, type Spawn } from "../../src/shared/claude.js";
 
 // `question` BR-01, BR-02: how Claude Code is started, read on a fake child process: never the real `claude`.
 

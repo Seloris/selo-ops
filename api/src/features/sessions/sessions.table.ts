@@ -9,14 +9,28 @@ export const sessionArchives = pgTable("session_archives", {
 
 export type SessionArchive = typeof sessionArchives.$inferSelect;
 
-// The desktop app's session behind a Claude Code session, kept once seen: Claude Code's status file that names it
-// goes when the process ends (`session` BR-11).
-export const desktopSessionLinks = pgTable("desktop_session_links", {
+// What Claude Code's status file gives a session of the export, kept once seen since the file goes with the process
+// (`session` BR-11, BR-25): its origin, its background job id, its Remote Control session and the desktop app's session.
+// A session Selo Ops launched is recorded from its launch (`session` BR-24).
+export const sessionLinks = pgTable("session_links", {
   sessionId: text().primaryKey(),
-  desktopSessionId: text().notNull(),
+  // `cli` for a background session, `app` for one the desktop app started, null for a terminal session.
+  origin: text({ enum: ["cli", "app"] }),
+  jobId: text(),
+  bridgeSessionId: text(),
+  desktopSessionId: text(),
 });
 
-export type DesktopSessionLink = typeof desktopSessionLinks.$inferSelect;
+export type SessionLink = typeof sessionLinks.$inferSelect;
+
+// Selo Ops' own stop of a CLI session (`session` BR-26), tied to the run it was made on, as an archive.
+export const sessionStops = pgTable("session_stops", {
+  sessionId: text().primaryKey(),
+  runId: text().notNull(),
+  stoppedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+export type SessionStop = typeof sessionStops.$inferSelect;
 
 // A short note the person keeps on a session, whatever its run (`session` BR-21).
 export const sessionNotes = pgTable("session_notes", {

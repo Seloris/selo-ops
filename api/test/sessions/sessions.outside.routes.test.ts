@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { desktopSessionLinks, sessionArchives } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRunningStatusFile, buildSessionFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -399,7 +399,7 @@ describe("sessions outside selo", () => {
 
       // Assert
       expect(session.desktopLink).toBe(`claude://claude.ai/epitaxy/${DESKTOP_ID}`);
-      expect(await ctx.db.select().from(desktopSessionLinks)).toEqual([]);
+      expect(await ctx.db.select().from(sessionLinks)).toEqual([]);
     });
 
     it("offers the archive whatever the turn", async () => {

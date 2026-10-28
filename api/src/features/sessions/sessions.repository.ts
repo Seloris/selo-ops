@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { desktopSessionLinks, sessionArchives, sessionNotes, type DesktopSessionLink, type SessionArchive, type SessionNote } from "./sessions.table.js";
+import { sessionArchives, sessionLinks, sessionNotes, sessionStops, type SessionArchive, type SessionLink, type SessionNote, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -23,20 +23,48 @@ export function createSessionArchiveRepository(db: Database): SessionArchiveRepo
   };
 }
 
-export interface DesktopSessionLinkRepository {
-  list(): Promise<DesktopSessionLink[]>;
-  saveMany(links: DesktopSessionLink[]): Promise<void>;
+export interface SessionLinkRepository {
+  list(): Promise<SessionLink[]>;
+  // A null field keeps what is stored: a launch records the origin before the status file gives the rest.
+  saveMany(links: SessionLink[]): Promise<void>;
 }
 
-export function createDesktopSessionLinkRepository(db: Database): DesktopSessionLinkRepository {
+export function createSessionLinkRepository(db: Database): SessionLinkRepository {
   return {
-    list: () => db.select().from(desktopSessionLinks),
+    list: () => db.select().from(sessionLinks),
     saveMany: async (links) => {
       if (links.length === 0) return;
       await db
-        .insert(desktopSessionLinks)
+        .insert(sessionLinks)
         .values(links)
-        .onConflictDoUpdate({ target: desktopSessionLinks.sessionId, set: { desktopSessionId: sql`excluded.desktop_session_id` } });
+        .onConflictDoUpdate({
+          target: sessionLinks.sessionId,
+          set: {
+            origin: sql`coalesce(excluded.origin, ${sessionLinks.origin})`,
+            jobId: sql`coalesce(excluded.job_id, ${sessionLinks.jobId})`,
+            bridgeSessionId: sql`coalesce(excluded.bridge_session_id, ${sessionLinks.bridgeSessionId})`,
+            desktopSessionId: sql`coalesce(excluded.desktop_session_id, ${sessionLinks.desktopSessionId})`,
+          },
+        });
+    },
+  };
+}
+
+export interface SessionStopRepository {
+  list(): Promise<SessionStop[]>;
+  find(sessionId: string): Promise<SessionStop | undefined>;
+  save(stop: SessionStop): Promise<void>;
+}
+
+export function createSessionStopRepository(db: Database): SessionStopRepository {
+  return {
+    list: () => db.select().from(sessionStops),
+    find: async (sessionId) => (await db.select().from(sessionStops).where(eq(sessionStops.sessionId, sessionId)))[0],
+    save: async (stop) => {
+      await db
+        .insert(sessionStops)
+        .values(stop)
+        .onConflictDoUpdate({ target: sessionStops.sessionId, set: { runId: stop.runId, stoppedAt: stop.stoppedAt } });
     },
   };
 }

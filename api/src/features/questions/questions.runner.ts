@@ -1,5 +1,6 @@
-import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams, type SpawnOptionsWithoutStdio } from "node:child_process";
+import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { z } from "zod";
+import { killTree, runEnvOf, type Spawn } from "../../shared/claude.js";
 import type { tokensSchema } from "../sessions/sessions.schema.js";
 
 // `question` BR-01, BR-02: a headless Claude Code run that only reads, with no hook, skill nor MCP server, so that it is
@@ -59,15 +60,6 @@ export function claudeArgsOf(sessionId: string): string[] {
     "--disable-slash-commands",
     "--strict-mcp-config",
   ];
-}
-
-// Claude Code refuses to start inside another session's environment (an API started from a session).
-const SESSION_ENV = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"];
-
-export function runEnvOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const copy = { ...env };
-  for (const key of SESSION_ENV) delete copy[key];
-  return copy;
 }
 
 const resultSchema = z.looseObject({
@@ -142,18 +134,6 @@ function resultError(stdout: string): RunError | null {
     return error instanceof RunError && error.detail !== null && !error.detail.startsWith("Claude Code's output") ? error : null;
   }
 }
-
-// On Windows `kill` ends `claude.exe` alone, not the processes it started: `taskkill /T` ends the tree, no shell.
-export function killTree(child: ChildProcessWithoutNullStreams): void {
-  if (process.platform === "win32" && child.pid !== undefined) {
-    const killer = nodeSpawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
-    killer.on("error", () => child.kill());
-    return;
-  }
-  child.kill();
-}
-
-export type Spawn = (command: string, args: string[], options: SpawnOptionsWithoutStdio) => ChildProcessWithoutNullStreams;
 
 // `bin`: `claude` on the PATH, else CLAUDE_BIN. No shell: the prompt goes on stdin, the arguments as they are. On Windows
 // a `claude.cmd` cannot start without a shell: CLAUDE_BIN then names the executable.

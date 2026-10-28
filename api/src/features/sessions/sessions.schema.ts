@@ -138,6 +138,14 @@ export const sessionSchema = z
     // `claude://claude.ai/epitaxy/local_{uuid}`, opening the session in the Claude desktop app; null for a session
     // the desktop app did not start, or that Selo Ops never saw running (`session` BR-11).
     desktopLink: z.string().nullable(),
+    // `session` BR-25: `cli` for a background session of Claude Code, `app` for one the desktop app started, null for a
+    // terminal session or one Selo Ops never saw running.
+    origin: z.enum(["cli", "app"]).nullable(),
+    // `claude://claude.ai/code/{id}`, opening the session in the Claude app through Remote Control; null when its Remote
+    // Control session is unknown.
+    remoteControlLink: z.string().nullable(),
+    // `session` BR-26: Selo Ops stopped the session on its current run; it reads « Arrêtée » until a new run starts.
+    isStopped: z.boolean(),
     // A running Claude Code process with no file in the ops export (`session` BR-12): its flow is `free`, and it has no
     // recap, commits, blockers, subagents, files touched, effort nor permissions, which only the export gives.
     isOutsideSelo: z.boolean(),
@@ -263,11 +271,27 @@ registry.registerPath({
 registry.registerPath({
   method: "put",
   path: "/v1/sessions/{id}/archive",
-  summary: "Archive a session, whatever its state",
+  summary: "Archive a session, whatever its state; an open CLI session not stopped yet is stopped first, and a failed stop archives nothing",
   request: { params: sessionParamsSchema },
   responses: {
     204: { description: "Archived" },
     404: problem("The session is neither in the export nor running outside selo"),
+    502: problem("Claude Code was not found, or failed to stop the session: its own words as the detail"),
+    504: problem("Claude Code did not stop the session within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/stop",
+  summary: "Stop a CLI session through Claude Code's stop of its background job; it reads « Arrêtée » until a new run starts",
+  request: { params: sessionParamsSchema },
+  responses: {
+    204: { description: "Stopped" },
+    404: problem("The session is neither in the export nor running outside selo"),
+    409: problem("The session is no CLI one (not_cli_session), is already stopped (already_stopped), has no known job id (no_job_id) or ended in Claude Code (session_closed)"),
+    502: problem("Claude Code was not found, or failed to stop the session: its own words as the detail"),
+    504: problem("Claude Code did not stop the session within 30 s"),
   },
 });
 

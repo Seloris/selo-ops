@@ -50,6 +50,27 @@
       "when": 1793196611884,
       "tag": "0006_app_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793214629752,
+      "tag": "0007_session_links_and_stops",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793214631421,
+      "tag": "0008_copy_desktop_session_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793214641778,
+      "tag": "0009_drop_desktop_session_links",
+      "breakpoints": true
     }
   ]
 }

@@ -12,14 +12,15 @@ import { questionsRoutes } from "./features/questions/questions.routes.js";
 import type { QuestionRunner } from "./features/questions/questions.runner.js";
 import { createQuestionService } from "./features/questions/questions.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
-import { createDesktopSessionReader } from "./features/sessions/sessions.desktop.js";
 import { createOpsExportReader } from "./features/sessions/sessions.export.js";
 import { createGitDiffReader } from "./features/sessions/sessions.git.js";
+import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
-import { createDesktopSessionLinkRepository, createSessionArchiveRepository, createSessionNoteRepository } from "./features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
+import type { SessionStopper } from "./features/sessions/sessions.stopper.js";
 import { createSettingsFile } from "./features/settings/settings.file.js";
 import { createAppSettingsRepository } from "./features/settings/settings.repository.js";
 import { settingsRoutes } from "./features/settings/settings.routes.js";
@@ -46,24 +47,29 @@ export interface AppContext {
   questionRunner: QuestionRunner;
   // Starts a session in the background (`session` BR-24): Claude Code in the server, a fake in the tests and the demo.
   sessionLauncher: SessionLauncher;
+  // Stops a CLI session (`session` BR-26): Claude Code in the server, a fake in the tests and the demo.
+  sessionStopper: SessionStopper;
   // `question` BR-04: 5 minutes unless a test says otherwise.
   questionTimeoutMs?: number;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, questionTimeoutMs }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, questionTimeoutMs }: AppContext) {
   const app = express();
   app.use(express.json());
   app.use(healthRoutes({ clock }));
   const opsExport = createOpsExportReader(opsDir);
   const questionRepository = createQuestionRepository(db);
+  const sessionLinks = createSessionLinkRepository(db);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
     archives: createSessionArchiveRepository(db),
     notes: createSessionNoteRepository(db),
-    desktopSessions: createDesktopSessionReader(claudeSessionsDir),
-    desktopLinks: createDesktopSessionLinkRepository(db),
+    stops: createSessionStopRepository(db),
+    stopper: sessionStopper,
+    linkReader: createSessionLinkReader(claudeSessionsDir),
+    links: sessionLinks,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
     git: createGitDiffReader(),
     questionRuns: questionRepository,
@@ -80,7 +86,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   const appSettings = createAppSettingsRepository(db);
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings }) }));
-  app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher }) }));
+  app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks }) }));
   app.use(errorHandler);
   return app;
 }

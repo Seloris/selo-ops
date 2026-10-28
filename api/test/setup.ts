@@ -6,7 +6,8 @@ import { createApp } from "../src/app.js";
 import { migrateDatabase, openDatabase, type Database } from "../src/db/client.js";
 import type { LaunchInput, SessionLauncher } from "../src/features/launches/launches.launcher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
-import type { ClaudeStatusFile } from "../src/features/sessions/sessions.desktop.js";
+import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
+import type { SessionStopper } from "../src/features/sessions/sessions.stopper.js";
 import type { ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
 import type { Clock } from "../src/shared/clock.js";
@@ -186,6 +187,26 @@ function createFakeLauncher() {
   return { launcher, launches, answer, clear };
 }
 
+// Never the real `claude stop`: each stop is recorded and answers what the test set, a success by default.
+function createFakeStopper() {
+  const stops: string[] = [];
+  let outcome: () => Promise<void> = () => Promise.resolve();
+  const stopper: SessionStopper = {
+    stop: (jobId) => {
+      stops.push(jobId);
+      return outcome();
+    },
+  };
+  const answer = (next: () => Promise<void>) => {
+    outcome = next;
+  };
+  const clear = () => {
+    stops.length = 0;
+    outcome = () => Promise.resolve();
+  };
+  return { stopper, stops, answer, clear };
+}
+
 export async function createTestContext({ questionTimeoutMs }: { questionTimeoutMs?: number } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
@@ -198,6 +219,7 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
   const settings = createSettingsFile();
   const questions = createFakeRunner();
   const launcher = createFakeLauncher();
+  const stopper = createFakeStopper();
   const app = createApp({
     db,
     clock,
@@ -208,6 +230,7 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
     claudeSettingsFile: settings.file,
     questionRunner: questions.runner,
     sessionLauncher: launcher.launcher,
+    sessionStopper: stopper.stopper,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
   });
   const seed = {
@@ -221,6 +244,7 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
   const reset = async () => {
     await questions.clear();
     launcher.clear();
+    stopper.clear();
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
       where table_schema = 'public' and table_name <> '__drizzle_migrations'
@@ -236,5 +260,5 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
     settings.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, reset, clearStatus: statuses.clear };
+  return { app, db, clock, seed, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, stops: stopper.stops, answerStop: stopper.answer, reset, clearStatus: statuses.clear };
 }

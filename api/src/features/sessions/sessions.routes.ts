@@ -17,6 +17,10 @@ export function sessionsRoutes({ sessions }: { sessions: SessionService }): Rout
     await sessions.archive(inputOf<typeof byId>(res).params.id);
     res.status(204).end();
   });
+  router.post("/v1/sessions/:id/stop", validate(byId), async (_req, res) => {
+    await sessions.stop(inputOf<typeof byId>(res).params.id);
+    res.status(204).end();
+  });
   router.delete("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {
     await sessions.unarchive(inputOf<typeof byId>(res).params.id);
     res.status(204).end();

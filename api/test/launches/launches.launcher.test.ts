@@ -3,7 +3,7 @@ import { PassThrough } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { createClaudeLauncher, launchArgsOf, LaunchError, remoteControlNameOf } from "../../src/features/launches/launches.launcher.js";
-import type { Spawn } from "../../src/features/questions/questions.runner.js";
+import type { Spawn } from "../../src/shared/claude.js";
 
 // `session` BR-24: how a session is started, read on a fake child process: never the real `claude`.
 
@@ -24,16 +24,19 @@ function launcherWith(spawnImpl: Spawn, timeoutMs?: number) {
   return { launcher: createClaudeLauncher({ bin: "claude", spawn, env, ...(timeoutMs === undefined ? {} : { timeoutMs }) }), calls };
 }
 
-const input = { cwd: "C:/code/ledger-api", name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false };
+const SESSION_ID = "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13";
+const input = { cwd: "C:/code/ledger-api", name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", sessionId: SESSION_ID, isAutoMode: false };
+// Claude Code keeps a background session in the folder it starts in, instead of a worktree of its own (`session` BR-24).
+const NO_ISOLATION = '{"worktree":{"bgIsolation":"none"}}';
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("launchArgsOf", () => {
-  it("starts in the background with Remote Control named, the command last", () => {
+  it("starts in the background with Remote Control named, under the session id given, in the folder itself, the command last", () => {
     // Act
     const args = launchArgsOf(input);
 
     // Assert
-    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "/selo-flow:pilot Ajoute un tag"]);
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--session-id", SESSION_ID, "--settings", NO_ISOLATION, "/selo-flow:pilot Ajoute un tag"]);
   });
 
   it("adds Claude Code's auto mode with « Mode auto »", () => {
@@ -41,7 +44,7 @@ describe("launchArgsOf", () => {
     const args = launchArgsOf({ ...input, isAutoMode: true });
 
     // Assert
-    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--permission-mode", "auto", "/selo-flow:pilot Ajoute un tag"]);
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--session-id", SESSION_ID, "--settings", NO_ISOLATION, "--permission-mode", "auto", "/selo-flow:pilot Ajoute un tag"]);
   });
 });
 

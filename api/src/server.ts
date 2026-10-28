@@ -4,6 +4,7 @@ import { migrateDatabase, openDatabase } from "./db/client.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { createClaudeLauncher } from "./features/launches/launches.launcher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
+import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
 import { systemClock } from "./shared/clock.js";
 
 const config = readConfig();
@@ -21,6 +22,7 @@ createApp({
   claudeSettingsFile: config.claudeSettingsFile,
   questionRunner: createClaudeRunner({ bin: config.CLAUDE_BIN }),
   sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN }),
+  sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
 }).listen(config.PORT, config.API_HOST, () => {
   console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);
 });

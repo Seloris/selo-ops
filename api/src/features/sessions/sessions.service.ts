@@ -1,12 +1,13 @@
-import { NotFoundError } from "../../shared/errors.js";
+import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
-import { desktopSessionIdOf, toDesktopLink, type DesktopSessionReader } from "./sessions.desktop.js";
+import { linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, ProjectFile, SessionFile } from "./sessions.export.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import type { GitPlace, OutsideSession, OutsideSessionReader, PermissionWait } from "./sessions.outside.js";
-import type { DesktopSessionLinkRepository, SessionArchiveRepository, SessionNoteRepository } from "./sessions.repository.js";
-import type { SessionArchive } from "./sessions.table.js";
+import type { SessionArchiveRepository, SessionLinkRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
+import { StopError, type SessionStopper } from "./sessions.stopper.js";
+import type { SessionArchive, SessionLink, SessionStop } from "./sessions.table.js";
 import { closeBlockerSchema, type CloseBlocker, type FileDiff, type FileSummary, type Project, type Session, type SessionsResponse, type SessionTrails, type Usage } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
@@ -120,12 +121,16 @@ const toSubagent = (r: ExportRun) => ({
   usage: usageOf(r.usage),
 });
 
+// `session` BR-26: a stop covers the run it was made on, as an archive.
+const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== undefined && stop.runId === runId;
+
 function toSession(
   file: SessionFile,
   current: ExportRun,
   archive: SessionArchive | undefined,
+  stop: SessionStop | undefined,
+  link: SeenLink | undefined,
   projectFiles: ProjectFile[],
-  desktopSessionId: string | undefined,
   transcriptStart: number | undefined,
   permissionWait: PermissionWait | undefined,
   isAnswerWait: boolean,
@@ -158,7 +163,9 @@ function toSession(
   // A permission dialog holds the run whatever its phase (`session` BR-16); a question the export missed holds a
   // working one (`session` BR-17).
   const isMissedQuestion = !permissionWait && isAnswerWait && phase === "working";
-  const state = permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase;
+  // A session Selo Ops stopped is « Arrêtée » whatever its run's phase, until a new run (`session` BR-26).
+  const isStopped = isStoppedOn(stop, current.id);
+  const state = isStopped ? "stopped" : permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase;
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
   return {
@@ -211,7 +218,10 @@ function toSession(
     }),
     isRunListCut: file.runs.length >= EXPORT_MAX_RUNS,
     touchedFiles: file.touchedFiles ?? [],
-    desktopLink: toDesktopLink(desktopSessionId),
+    desktopLink: toDesktopLink(link?.desktopSessionId),
+    origin: link?.origin ?? null,
+    remoteControlLink: toRemoteControlLink(link?.bridgeSessionId),
+    isStopped,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
     createdAt: new Date(createdAt).toISOString(),
@@ -224,9 +234,12 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined): Omit<Session, "note"> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note"> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
+  const isStopped = isStoppedOn(stop, runIdOf(outside));
+  // Computed from the status file on each read, never stored: the link table keeps the export's sessions only.
+  const link = linkOf(status);
   // `statusUpdatedAt` moves only when the status changes: the transcript tells a turn that keeps working.
   const statusAt = status.statusUpdatedAt ?? status.updatedAt ?? status.startedAt;
   const updatedAt = Math.max(statusAt, transcript?.modifiedAt ?? 0);
@@ -249,7 +262,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     blueprint: null,
     step: null,
     substep: null,
-    state: outside.permissionWait ? "awaiting-permission" : outside.state,
+    state: isStopped ? "stopped" : outside.permissionWait ? "awaiting-permission" : outside.state,
     isClosed: false,
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
@@ -273,8 +286,10 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     runs: [],
     isRunListCut: false,
     touchedFiles: [],
-    // Computed from the status file on each read, never stored: the link table keeps the export's sessions only.
-    desktopLink: toDesktopLink(desktopSessionIdOf(status) ?? undefined),
+    desktopLink: toDesktopLink(link.desktopSessionId),
+    origin: link.origin,
+    remoteControlLink: toRemoteControlLink(link.bridgeSessionId),
+    isStopped,
     isOutsideSelo: true,
     writtenBy: null,
     createdAt: new Date(transcript?.startedAt ?? status.startedAt).toISOString(),
@@ -282,13 +297,42 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
   };
 }
 
+const LINK_FIELDS = ["origin", "jobId", "bridgeSessionId", "desktopSessionId"] as const;
+
+// Why a session cannot be stopped (`session` BR-26), null when it can.
+const stopRefusalOf = (session: FoundSession, stop: SessionStop | undefined) =>
+  session.isClosed ? "session_closed" : session.link?.origin !== "cli" ? "not_cli_session" : isStoppedOn(stop, session.runId) ? "already_stopped" : session.link.jobId === null ? "no_job_id" : null;
+
+const STOP_REFUSALS = {
+  session_closed: "The session ended in Claude Code",
+  not_cli_session: "Not a CLI session",
+  already_stopped: "The session is already stopped",
+  no_job_id: "The session's job id is unknown",
+};
+
+// The detail is Claude Code's own words alone: the page gives the cause in its own language.
+const toStopAppError = (error: unknown) => {
+  if (error instanceof StopError && error.code === "missing-binary") return new AppError(502, "claude_not_found", error.detail ?? "");
+  if (error instanceof StopError && error.code === "timeout") return new AppError(504, "stop_timeout", "");
+  return new AppError(502, "stop_failed", error instanceof StopError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
+};
+
+// A session of the export, else a running one outside selo: its current run, and what its status file gave it.
+interface FoundSession {
+  runId: string;
+  isClosed: boolean;
+  link: Pick<SessionLink, "origin" | "jobId"> | null;
+}
+
 export function createSessionService({
   opsExport,
   outsideSessions,
   archives,
   notes,
-  desktopSessions,
-  desktopLinks,
+  stops,
+  stopper,
+  linkReader,
+  links,
   installedPlugins,
   git,
   questionRuns,
@@ -298,21 +342,36 @@ export function createSessionService({
   outsideSessions: OutsideSessionReader;
   archives: SessionArchiveRepository;
   notes: SessionNoteRepository;
-  desktopSessions: DesktopSessionReader;
-  desktopLinks: DesktopSessionLinkRepository;
+  stops: SessionStopRepository;
+  stopper: SessionStopper;
+  linkReader: SessionLinkReader;
+  links: SessionLinkRepository;
   installedPlugins: InstalledPluginReader;
   git: GitDiffReader;
   // The runs answering questions, never listed (`session` BR-12).
   questionRuns: { runSessionIds(): Promise<Set<string>> };
   clock: Clock;
 }) {
-  // `session` BR-11: a link seen in a status file is kept, the file goes when the process ends.
-  // Only the export's sessions are kept: a desktop session outside selo never reaches the table.
-  const desktopSessionIds = async (exported: Set<string>) => {
-    const stored = new Map((await desktopLinks.list()).map((l) => [l.sessionId, l.desktopSessionId]));
-    const seen = [...desktopSessions.read()].filter(([sessionId, id]) => exported.has(sessionId) && stored.get(sessionId) !== id);
-    await desktopLinks.saveMany(seen.map(([sessionId, desktopSessionId]) => ({ sessionId, desktopSessionId })));
-    for (const [sessionId, id] of seen) stored.set(sessionId, id);
+  // `session` BR-11, BR-25: what a status file names is kept, the file goes when the process ends; a field it lacks
+  // keeps what was stored (a launch's origin). Only the export's sessions are kept: one outside selo never reaches the table.
+  const linksOf = async (exported: Set<string>): Promise<Map<string, SessionLink>> => {
+    const stored = new Map((await links.list()).map((l) => [l.sessionId, l]));
+    const changed: SessionLink[] = [];
+    for (const [sessionId, seen] of linkReader.read()) {
+      if (!exported.has(sessionId)) continue;
+      const before = stored.get(sessionId);
+      const merged: SessionLink = {
+        sessionId,
+        origin: seen.origin ?? before?.origin ?? null,
+        jobId: seen.jobId ?? before?.jobId ?? null,
+        bridgeSessionId: seen.bridgeSessionId ?? before?.bridgeSessionId ?? null,
+        desktopSessionId: seen.desktopSessionId ?? before?.desktopSessionId ?? null,
+      };
+      if (before !== undefined && LINK_FIELDS.every((field) => merged[field] === before[field])) continue;
+      changed.push(merged);
+      stored.set(sessionId, merged);
+    }
+    await links.saveMany(changed);
     return stored;
   };
 
@@ -323,16 +382,26 @@ export function createSessionService({
   const exportedIds = async (files: SessionFile[], deleted: Set<string>) =>
     new Set([...files.map((s) => s.sessionId), ...deleted, ...(await questionRuns.runSessionIds())]);
 
-  // The run of a session of the export, else of a running session outside selo; gone from both: 404.
-  const findRun = async (id: string): Promise<string> => {
+  // A session of the export, else a running session outside selo; gone from both: 404.
+  const findSession = async (id: string): Promise<FoundSession> => {
     const { sessions: files, deletedSessionIds } = opsExport.read();
     const file = files.find((s) => s.sessionId === id);
     const current = file && currentOf(file);
-    if (current) return current.id;
+    if (file && current) return { runId: current.id, isClosed: file.status === "ended", link: (await linksOf(new Set([id]))).get(id) ?? null };
     const { outside: running } = outsideSessions.read({ exported: await exportedIds(files, deletedSessionIds), now: clock.now().getTime() });
     const outside = running.find((o) => o.status.sessionId === id);
-    if (outside) return runIdOf(outside);
+    if (outside) return { runId: runIdOf(outside), isClosed: false, link: linkOf(outside.status) };
     throw new NotFoundError("Session", id);
+  };
+
+  // `session` BR-26: through Claude Code's own stop; the stop is kept only once it succeeded.
+  const stopNow = async (id: string, session: FoundSession, jobId: string) => {
+    try {
+      await stopper.stop(jobId);
+    } catch (error) {
+      throw toStopAppError(error);
+    }
+    await stops.save({ sessionId: id, runId: session.runId, stoppedAt: clock.now() });
   };
 
   return {
@@ -347,9 +416,10 @@ export function createSessionService({
       const open = withRun.filter(({ file }) => file.status !== "ended").map(({ file: { sessionId, root, rootKey } }) => ({ sessionId, root, rootKey }));
       const { outside, permissionWaits, answerWaits, idleSince } = outsideSessions.read({ exported: await exportedIds(sessions, deletedSessionIds), open, now: clock.now().getTime() });
       const byId = new Map((await archives.list()).map((a) => [a.sessionId, a]));
+      const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
       const withNote = (session: Omit<Session, "note">): Session => ({ ...session, note: noteOf.get(session.id) ?? null });
-      const desktopIds = await desktopSessionIds(new Set(withRun.map(({ file }) => file.sessionId)));
+      const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       const exportIds = withRun.map(({ file }) => projectIdOf(file, projects));
       const exportProjects = new Set(exportIds);
       const outsideGit = new Map(outside.filter((o) => !exportProjects.has(projectIdOfOutside(o))).map((o) => [projectIdOfOutside(o), o.git]));
@@ -360,8 +430,9 @@ export function createSessionService({
               file,
               current,
               byId.get(file.sessionId),
+              stopOf.get(file.sessionId),
+              linkOfId.get(file.sessionId),
               projects,
-              desktopIds.get(file.sessionId),
               transcriptStarts.get(file.sessionId),
               permissionWaits.get(file.sessionId),
               answerWaits.has(file.sessionId),
@@ -369,21 +440,33 @@ export function createSessionService({
               imageRequestRunIds,
             )),
           ),
-          ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId)))),
+          ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
         ],
         projects: projectsOf([...exportIds, ...outside.map(projectIdOfOutside)], projects, outsideGit),
         plugins: installedPlugins.read(),
       };
     },
 
+    // sessions-live FR-65: an open CLI session not stopped yet is stopped first; a failed stop archives nothing.
     async archive(id: string): Promise<void> {
-      const runId = await findRun(id);
-      await archives.save({ sessionId: id, runId, archivedAt: clock.now() });
+      const session = await findSession(id);
+      const jobId = session.link?.jobId;
+      if (stopRefusalOf(session, await stops.find(id)) === null && jobId != null) await stopNow(id, session, jobId);
+      await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now() });
     },
 
     async unarchive(id: string): Promise<void> {
-      await findRun(id);
+      await findSession(id);
       await archives.remove(id);
+    },
+
+    // sessions-live FR-64, `session` BR-26: a CLI session, open, not stopped yet, whose job id is known.
+    async stop(id: string): Promise<void> {
+      const session = await findSession(id);
+      const refusal = stopRefusalOf(session, await stops.find(id));
+      const jobId = session.link?.jobId;
+      if (refusal !== null || jobId == null) throw new ConflictError(refusal ?? "no_job_id", STOP_REFUSALS[refusal ?? "no_job_id"]);
+      await stopNow(id, session, jobId);
     },
 
     // sessions-live FR-41: the earlier main runs' history, each with the subagents started before the next main run.
@@ -456,7 +539,7 @@ export function createSessionService({
 
     // `session` BR-21: one note per session, kept across runs; an empty text removes it.
     async saveNote(id: string, text: string): Promise<void> {
-      await findRun(id);
+      await findSession(id);
       if (text === "") await notes.remove(id);
       else await notes.save({ sessionId: id, text, updatedAt: clock.now() });
     },

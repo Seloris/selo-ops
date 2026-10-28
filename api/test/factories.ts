@@ -1,5 +1,5 @@
 import type { Question } from "../src/features/questions/questions.table.js";
-import type { ClaudeStatusFile } from "../src/features/sessions/sessions.desktop.js";
+import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
 import type { ExportBlueprint, ExportMockup, ExportRun, ExportRunUsage, ExportSheet, ExportUsage, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
 
@@ -101,13 +101,17 @@ export function buildProjectFile(overrides: Partial<ProjectFileInput> = {}): Pro
   };
 }
 
-// A status file Claude Code writes for a running process, as the desktop app starts it.
+// A status file Claude Code writes for a running process, as the desktop app starts it; a background one has
+// `kind: "bg"`, its job id and its Remote Control session (`session` BR-25).
 export function buildStatusFile(overrides: Partial<ClaudeStatusFile> = {}): ClaudeStatusFile {
   counter += 1;
   return {
     sessionId: `00000000-0000-4000-8000-${String(counter).padStart(12, "0")}`,
+    kind: "interactive",
     entrypoint: "claude-desktop",
     hostSessionId: null,
+    jobId: null,
+    bridgeSessionId: null,
     ...overrides,
   };
 }

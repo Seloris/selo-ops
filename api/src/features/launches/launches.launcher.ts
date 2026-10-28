@@ -1,8 +1,7 @@
-import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { killTree, runEnvOf, type Spawn } from "../questions/questions.runner.js";
+import { ClaudeProcessError, runClaude, type Spawn } from "../../shared/claude.js";
 
-// `session` BR-24: a Claude Code session started in the background with Remote Control on; the selo plugins' hooks
-// export it like any other session.
+// `session` BR-24: a Claude Code session started in the background with Remote Control on, under a session id Selo Ops
+// gives it, in the folder it starts in; the selo plugins' hooks export it like any other session.
 
 export type LaunchErrorCode = "missing-binary" | "launch-failed" | "timeout";
 
@@ -23,6 +22,8 @@ export interface LaunchInput {
   name: string;
   // The session's first prompt.
   command: string;
+  // The Claude Code session id Selo Ops gives it, so that the session is known before the export sees it.
+  sessionId: string;
   // Claude Code's auto mode instead of the person's own permission settings.
   isAutoMode: boolean;
 }
@@ -41,15 +42,23 @@ export function remoteControlNameOf(project: string, request: string): string {
   return `${project} · ${cut}`;
 }
 
-export function launchArgsOf({ name, command, isAutoMode }: Omit<LaunchInput, "cwd">): string[] {
-  return ["--bg", ...["--remote-control", name], ...(isAutoMode ? ["--permission-mode", "auto"] : []), command];
+// Claude Code moves a background session to a worktree of its own before its first edit unless told otherwise: the
+// session edits the folder it starts in, as the person chose it.
+const NO_ISOLATION = JSON.stringify({ worktree: { bgIsolation: "none" } });
+
+export function launchArgsOf({ name, command, sessionId, isAutoMode }: Omit<LaunchInput, "cwd">): string[] {
+  return [
+    "--bg",
+    ...["--remote-control", name],
+    ...["--session-id", sessionId],
+    ...["--settings", NO_ISOLATION],
+    ...(isAutoMode ? ["--permission-mode", "auto"] : []),
+    command,
+  ];
 }
 
 // `--bg` returns at once; past this delay the start is a failure.
 export const LAUNCH_TIMEOUT_MS = 30_000;
-const OUTPUT_TAIL = 2000;
-// The output may still arrive after the exit (on Windows above all): read until its end, at most this long.
-const DRAIN_MS = 200;
 const ID_MAX = 200;
 
 const lastLineOf = (text: string) =>
@@ -59,12 +68,10 @@ const lastLineOf = (text: string) =>
     .filter((l) => l !== "")
     .pop() ?? null;
 
-// No shell: the command goes as one argument, as it is. On Windows a `claude.cmd` cannot start without a shell:
-// CLAUDE_BIN then names the executable, as for the questions.
 export function createClaudeLauncher({
   bin,
-  spawn = nodeSpawn,
-  env = process.env,
+  spawn,
+  env,
   timeoutMs = LAUNCH_TIMEOUT_MS,
 }: {
   bin: string;
@@ -73,62 +80,16 @@ export function createClaudeLauncher({
   timeoutMs?: number;
 }): SessionLauncher {
   return {
-    launch: ({ cwd, ...input }) =>
-      new Promise((resolve, reject) => {
-        let child: ChildProcessWithoutNullStreams;
-        try {
-          child = spawn(bin, launchArgsOf(input), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
-        } catch (error) {
-          reject(new LaunchError("missing-binary", error instanceof Error ? error.message : String(error)));
-          return;
-        }
-        let stdout = "";
-        let stderr = "";
-        let isSettled = false;
-        const settle = (fn: () => void) => {
-          if (isSettled) return;
-          isSettled = true;
-          clearTimeout(timer);
-          fn();
-        };
-        // Its whole tree ended, so that a start given up on never goes on to start a session.
-        const timer = setTimeout(() => {
-          killTree(child);
-          settle(() => reject(new LaunchError("timeout", null)));
-        }, timeoutMs);
-        timer.unref();
-        child.stdout.setEncoding("utf8");
-        child.stderr.setEncoding("utf8");
-        child.stdout.on("data", (chunk: string) => {
-          stdout = (stdout + chunk).slice(-OUTPUT_TAIL);
-        });
-        child.stderr.on("data", (chunk: string) => {
-          stderr = (stderr + chunk).slice(-OUTPUT_TAIL);
-        });
-        child.on("error", (error: NodeJS.ErrnoException) => {
-          const code = error.code === "ENOENT" || error.code === "EINVAL" || error.code === "EACCES" ? "missing-binary" : "launch-failed";
-          settle(() => reject(new LaunchError(code, error.message)));
-        });
-        // `exit`, not `close`: the background session may keep the pipes it inherited open.
-        child.on("exit", (exitCode) => {
-          const finish = () => {
-            clearTimeout(drain);
-            child.stdout.destroy();
-            child.stderr.destroy();
-            settle(() => {
-              if (exitCode !== 0) {
-                reject(new LaunchError("launch-failed", stderr.trim() || stdout.trim() || `exit code ${String(exitCode)}`));
-                return;
-              }
-              resolve({ id: lastLineOf(stdout)?.slice(0, ID_MAX) ?? null });
-            });
-          };
-          const drain = setTimeout(finish, DRAIN_MS);
-          if (child.stdout.readableEnded) finish();
-          else child.stdout.once("end", finish);
-        });
-        child.stdin.on("error", () => undefined);
-        child.stdin.end();
-      }),
+    launch: async ({ cwd, ...input }) => {
+      let run;
+      try {
+        run = await runClaude({ bin, args: launchArgsOf(input), cwd, env, spawn, timeoutMs });
+      } catch (error) {
+        if (error instanceof ClaudeProcessError) throw new LaunchError(error.code === "spawn-failed" ? "launch-failed" : error.code, error.detail);
+        throw error;
+      }
+      if (run.exitCode !== 0) throw new LaunchError("launch-failed", run.stderr.trim() || run.stdout.trim() || `exit code ${String(run.exitCode)}`);
+      return { id: lastLineOf(run.stdout)?.slice(0, ID_MAX) ?? null };
+    },
   };
 }

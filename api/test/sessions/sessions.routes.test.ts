@@ -1,6 +1,6 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { desktopSessionLinks, sessionArchives } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildSessionFile, buildStatusFile } from "../factories.js";
@@ -533,8 +533,8 @@ describe("sessions routes", () => {
 
       // Assert
       expect(session.desktopLink).toBe(`claude://claude.ai/epitaxy/${DESKTOP_ID}`);
-      const [stored] = await ctx.db.select().from(desktopSessionLinks);
-      expect(stored).toEqual({ sessionId: file.sessionId, desktopSessionId: DESKTOP_ID });
+      const [stored] = await ctx.db.select().from(sessionLinks);
+      expect(stored).toEqual({ sessionId: file.sessionId, origin: "app", jobId: null, bridgeSessionId: null, desktopSessionId: DESKTOP_ID });
     });
 
     it("keeps the desktop link once the session's process has ended", async () => {
@@ -567,7 +567,7 @@ describe("sessions routes", () => {
 
       // Assert
       expect(session.desktopLink).toBeNull();
-      expect(await ctx.db.select().from(desktopSessionLinks)).toEqual([]);
+      expect((await ctx.db.select().from(sessionLinks)).map((l) => l.desktopSessionId)).not.toContain(DESKTOP_ID);
     });
 
     it("gives no desktop link to a session no status file names, and reads the status files beside an unreadable one", async () => {
@@ -594,7 +594,7 @@ describe("sessions routes", () => {
       await list();
 
       // Assert
-      expect(await ctx.db.select().from(desktopSessionLinks)).toEqual([]);
+      expect(await ctx.db.select().from(sessionLinks)).toEqual([]);
     });
   });
 

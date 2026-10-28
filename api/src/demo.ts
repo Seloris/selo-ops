@@ -4,14 +4,14 @@ import { join } from "node:path";
 import { createApp } from "./app.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
 import { seedDemo } from "./seed/demo.js";
-import { createDemoLauncher } from "./seed/demo.launcher.js";
+import { createDemoLauncher, createDemoStopper } from "./seed/demo.launcher.js";
 import { createDemoQuestionRunner } from "./seed/demo.questions.js";
 import { systemClock } from "./shared/clock.js";
 
 // The demo the browser tests run on: an in-memory database, migrated and seeded at each start, on its
 // own port (PORT, given by a run of the app on its slot). Nothing persists, and the developer's server and
 // data are never touched: the ops export, Claude Code's status files and transcripts, and the projects' folders it
-// reads, and the settings file it writes, are in a fresh temporary folder, never ~/.claude. The demo's desktop links are seeded in the database.
+// reads, and the settings file it writes, are in a fresh temporary folder, never ~/.claude. The demo's session links are seeded in the database.
 const port = Number(process.env.PORT ?? "3101");
 const demoDir = mkdtempSync(join(tmpdir(), "selo-ops-demo-"));
 const folders = {
@@ -27,6 +27,6 @@ const db = openDatabase();
 await migrateDatabase(db);
 await seedDemo(db, systemClock, folders);
 const { opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile } = folders;
-createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher() }).listen(port, "127.0.0.1", () => {
+createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper() }).listen(port, "127.0.0.1", () => {
   console.log(`api demo listening on http://127.0.0.1:${port}, reading ${demoDir}`);
 });

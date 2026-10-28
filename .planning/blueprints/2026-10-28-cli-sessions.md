@@ -3,8 +3,8 @@
 Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 
 ## Spec delta
-- session + BR-25 — A session's origin is « CLI » for a background session of Claude Code (one `claude --bg` started, Selo Ops' launches among them, BR-24), « App » for one the desktop app started (BR-11), none otherwise (a terminal session, or one Selo Ops never saw running); as the desktop link, the origin, the background job's id and the Remote Control id are read from Claude Code's status file of the running process and kept once seen, since the file goes with the process (Claude Code stops an idle background session's process after about an hour); a session Selo Ops launched is known from its launch.
-- session + BR-26 — Selo Ops stops a CLI session on « Arrêter » or on « Archiver » (`sessions-live` FR-64, FR-65) through Claude Code's own stop of a background job, never by ending its process (Claude Code's supervisor restarts a process that dies); a session so stopped is « Arrêtée » whatever its run's phase, until a new run of the session starts; a session of another origin, or whose job id is unknown, is never stopped.
+- session + BR-25 — A session's origin is « CLI » for a background session of Claude Code (one `claude --bg` started, Selo Ops' launches among them, BR-24), « App » for one the desktop app started (BR-11), none otherwise (a terminal session, or one Selo Ops never saw running); as the desktop link, the origin, the background job's id and the Remote Control id are read from Claude Code's status file of the running process and kept once seen, since the file goes with the process (Claude Code stops an idle background session's process after about an hour); a session Selo Ops launched is known from its launch; a session outside selo gets them from its status file on each read, kept nowhere.
+- session + BR-26 — Selo Ops stops a CLI session on « Arrêter » or on « Archiver » (`sessions-live` FR-64, FR-65) through Claude Code's own stop of a background job, never by ending its process (Claude Code's supervisor restarts a process that dies); a session so stopped is « Arrêtée » whatever its run's phase, until a new run of the session starts; a session of another origin, one ended in Claude Code, or whose job id is unknown, is never stopped.
 - session ~ BR-02 — « … or its turn ended without the export knowing (BR-23): « Attend ta réponse » » → « … or its turn ended without the export knowing (BR-23), or Selo Ops stopped it (BR-26): « Attend ta réponse » »
 - session ~ BR-24 — « … a Claude Code session in the background, its command as its first prompt, Remote Control on and named « {projet} · {demande} », with the person's own permission settings unless « Mode auto » asks for Claude Code's auto mode; it is then read from the export like any other session. » → « … a Claude Code session in the background, under a session id Selo Ops gives it, its command as its first prompt, Remote Control on and named « {projet} · {demande} », editing the folder it starts in (never moved to a worktree of its own, as Claude Code does by default with a background session before its first edit), with the person's own permission settings unless « Mode auto » asks for Claude Code's auto mode; it is recorded as a CLI session at once (BR-25) and then read from the export like any other session. »
 - sessions-live + FR-63 — The row, the card and the detail show the session's origin (`session` BR-25) as a small neutral tag « CLI » or « App » after the type of work, nothing when the origin is unknown.
@@ -22,6 +22,10 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - A stopped session → « Arrêtée » until a new run, « Arrêtée depuis Selo Ops » as what is awaited (the glossary gains « arrêt »).
 - No `claude agents --json` on the 5 s refresh → the status file and Selo Ops' own records give everything; a session started and stopped while Selo Ops was off keeps no origin (accepted).
 
+### Decided during build
+- A CLI session ended in Claude Code → never stopped: « Arrêter » answers 409 `session_closed`, and « Archiver » archives it without a stop (its process is gone, Claude Code would refuse the stop; BR-26 says it).
+- A background session outside selo → its origin and Remote Control link read from its status file on each read, « Arrêter » through the same job id, the stop tied to its run (it then leaves the list with its process; BR-25 says it).
+
 ## Technical defaults
 - Launch → `claude --bg --remote-control {name} --session-id {uuid} --settings {"worktree":{"bgIsolation":"none"}} [--permission-mode auto] {command}`; the launch's answer carries the session id, recorded at once with origin CLI. To confirm at the build: `--session-id` accepted beside `--bg`.
 - Storage → one table for what the status file gives a session once seen (origin, job id, Remote Control id), the export's sessions only, replacing `desktop_session_links` through a migration; one table for a stop, tied to the run it was made on, as an archive.
@@ -29,6 +33,14 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Contract → `origin` (`cli`, `app`, null), `remoteControlLink` (`claude://claude.ai/code/{bridgeSessionId}`) and `isStopped` on `Session`; a session outside selo computes them from the status file on each read, never stored, as its desktop link.
 - Demo → a fake stopper; seeded CLI sessions with their job id and Remote Control id, one stopped.
 - Built after cli-launch's spec merge: its `+ BR-24`, `+ FR-60`…`62` and Non-goal line are this delta's "before".
+
+### Decided during build
+- `--session-id` beside `--bg` → used as planned, confirmed in Claude Code's help alone (a general option; `--bg --resume` keeps an id), not on a live launch, which would start a real session: the person's first launch confirms it.
+- The job id at launch → the id `claude --bg` prints is kept as the job id when it is a plain token (`[A-Za-z0-9_-]`, as a Remote Control id is `session_…`), the status file's value winning once seen; anything else is read from the status file alone.
+- The migration → three files, so that drizzle-kit never asks a rename question and no desktop link is lost: `session_links` created, the desktop links copied into it with the App origin, `desktop_session_links` dropped.
+- A stop's failure → `claude_not_found` 502 and `stop_timeout` 504 beside `stop_failed` 502, as the launch's.
+- One process helper → `src/shared/claude.ts` runs one Claude Code command to its end (no shell, the output's tail, the tree ended on a timeout) for the launcher and the stopper; `killTree`, `runEnvOf` and `Spawn` moved there from the questions runner.
+- An App session with a Remote Control id → both links given (`desktopLink`, `remoteControlLink`); the web picks, the app's first.
 
 ## Stages
 1. api — `feat(cli-sessions): api — session origin, Remote Control link, stop of a CLI session, archive that stops`
@@ -40,7 +52,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - browser (demo, 1280 and 375 px): a CLI session's tag in the row, the card and the detail; « Ouvrir » on it shows « Ouvert dans Claude »; « Arrêter » on a working CLI session asks, then the row reads « Arrêtée » with « Arrêtée depuis Selo Ops »; « Archiver » on a working CLI session asks « Arrêter et archiver ? »; an App session shows no « Arrêter » and archives as before.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test
