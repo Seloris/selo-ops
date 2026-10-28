@@ -4,7 +4,7 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { isOpen, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
-import { AgeLabel, AwaitedIcon, FilesCount, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import { laneColor, requestText, rowContext, workLabel } from "./sessionText.ts";
 import { FlagButton } from "./FlagControls.tsx";
 import { NextButton } from "./NextAction.tsx";
@@ -18,8 +18,12 @@ export interface SessionActions {
   onToggleNext: (id: string) => void;
   // `command`: one of the detail's next steps (sessions-live FR-48), else the next action.
   onCopyNext: (session: Session, command?: string) => void;
+  // sessions-live FR-64: « Arrêter », on a CLI session.
+  onStop: (session: Session) => void;
   onArchive: (session: Session) => void;
   onUnarchive: (id: string) => void;
+  // The session whose stop or archive runs: its « Arrêter » and « Archiver » wait for it (a stop takes up to 30 s).
+  busyId: string | null;
   onEditNote: (session: Session) => void;
   // sessions-live FR-42: the flags, kept in the browser.
   flags: SessionFlags;
@@ -58,6 +62,9 @@ export function SessionList({
             <button type="button" className={styles.main} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined}>
               <span className={styles.badge}>
                 <StateLabel session={s} />
+                <span className={styles.narrowOrigin}>
+                  <OriginTag session={s} />
+                </span>
                 <WorktreeMark session={s} isNarrowOnly />
               </span>
               <span className={styles.request} title={requestText(s)}>
@@ -70,6 +77,7 @@ export function SessionList({
               <span className={styles.meta}>
                 <span className={styles.metaText}>
                   <span style={{ color: laneColor(s) }}>{workLabel(s)}</span>
+                  <OriginTag session={s} />
                   {showProject && ` · ${projectName(s.projectId)}`}
                 </span>
                 <WorktreeMark session={s} />

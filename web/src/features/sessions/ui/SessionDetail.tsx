@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { Fragment, useId, useState, type CSSProperties, type ReactNode } from "react";
-import { ArchiveIcon, BranchIcon,ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BranchIcon,ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, isTodo, type Session } from "../data/sessionView.ts";
@@ -14,7 +14,7 @@ import { FileTree, LineCounts } from "./FileTree.tsx";
 import { currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
-import { AwaitedIcon, NoteText, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
@@ -444,6 +444,7 @@ export function SessionDetail({
             </span>
           )}
           <span className={styles.mono} style={{ color: laneColor(s) }}>{workLabel(s)}</span>
+          <OriginTag session={s} />
           {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
           <span>{createdText(s.createdAt, now)}</span>
           <span>{t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}</span>
@@ -458,10 +459,16 @@ export function SessionDetail({
             {t("sessions.actions.note")}
           </Button>
           <FlagButton id={s.id} flags={actions.flags} />
+          {s.canStop && (
+            <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
+              <StopIcon />
+              {t("sessions.actions.stop")}
+            </Button>
+          )}
           {(s.canArchive || s.isArchived) && (
             <span className={extras.archive}>
               {s.canArchive && (
-                <Button size="sm" onClick={() => actions.onArchive(s)}>
+                <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onArchive(s)}>
                   <ArchiveIcon />
                   {t("sessions.actions.archive")}
                 </Button>

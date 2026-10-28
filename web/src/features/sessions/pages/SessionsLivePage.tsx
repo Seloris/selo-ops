@@ -19,7 +19,6 @@ import {
   closedSessions,
   countsOf,
   groupSessions,
-  isFinished,
   isOpen,
   openCountByProject,
   type Block,
@@ -36,6 +35,7 @@ import { useFileSummaryQuery } from "../data/useFileSummaryQuery.ts";
 import { useSessionTrailsQuery } from "../data/useSessionTrailsQuery.ts";
 import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
+import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
@@ -55,7 +55,8 @@ import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { ZenStrip, type ZenPill } from "../ui/ZenStrip.tsx";
 import { MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, clampPanelWidth, parsePanelWidth } from "../ui/panelWidth.ts";
-import { desktopLinkOf, metaWidth, nextCommand, workLabel, outdatedIdsOf, pluginsText, requestText, resumeCommand, stateLabel } from "../ui/sessionText.ts";
+import { actionErrorText, archiveConfirmOf, metaWidth, nextCommand, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm } from "../ui/sessionText.ts";
+import { ActionFailure } from "../data/actionFailure.ts";
 import { buildFileTree, orderedFiles } from "../ui/fileTree.ts";
 import styles from "./SessionsLivePage.module.css";
 
@@ -109,6 +110,7 @@ export function SessionsLivePage() {
   const query = useSessionsQuery();
   const flags = useSessionFlags();
   const archive = useArchiveSessionMutation();
+  const stop = useStopSessionMutation();
   const unarchive = useUnarchiveSessionMutation();
   const saveNote = useSaveNoteMutation();
   const now = useNow(1000);
@@ -122,8 +124,8 @@ export function SessionsLivePage() {
   const [isArchivedOpen, setArchivedOpen] = useState(false);
   const [nextShown, setNextShown] = useState<Set<string>>(() => new Set());
   const [toast, setToast] = useState<ToastState | null>(null);
-  // sessions-live FR-28: the session whose archive waits for the person's confirmation.
-  const [archiveAsked, setArchiveAsked] = useState<Session | null>(null);
+  // sessions-live FR-22, FR-64, FR-65: the session whose archive or stop waits for the person's confirmation, with its words.
+  const [asked, setAsked] = useState<{ kind: "archive" | "stop"; session: Session; confirm: Confirm } | null>(null);
   // sessions-live FR-40: the session whose note is being written.
   const [noteFor, setNoteFor] = useState<Session | null>(null);
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
@@ -134,7 +136,7 @@ export function SessionsLivePage() {
   const launch = useLaunchSessionMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
-  const isDialogOpen = noteFor !== null || archiveAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = noteFor !== null || asked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
   const [isResizing, setResizing] = useState(false);
   // sessions-live FR-37: the detail alone on the screen, header and settings hidden, the browser in full screen
@@ -270,16 +272,36 @@ export function SessionsLivePage() {
     showToast(isCopied ? { title, hint } : { title: t("sessions.toast.copyBlocked"), hint, tone: "warn", blockedCommand: command });
   };
 
-  const failed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: error.message || t("sessions.toast.failedUnknown"), tone: "danger" });
+  // A stop refused or failed says why in the page's words (sessions-live FR-64, FR-65).
+  const errorText = (error: Error) => (error instanceof ActionFailure ? actionErrorText(error.code, error.message) : error.message || t("sessions.toast.failedUnknown"));
+  const failed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: errorText(error), tone: "danger" });
 
   const archiveNow = (id: string) =>
     archive.mutate(id, {
       onSuccess: () => {
-        setArchiveAsked(null);
+        setAsked(null);
         showToast({ title: t("sessions.toast.archived"), hint: t("sessions.toast.archivedHint") });
       },
       onError: failed,
     });
+
+  // sessions-live FR-64: the session stays listed, « Arrêtée »; a failed stop shows its error.
+  const stopNow = (id: string) =>
+    stop.mutate(id, {
+      onSuccess: () => {
+        setAsked(null);
+        showToast({ title: t("sessions.toast.stopped"), hint: t("sessions.toast.stoppedHint") });
+      },
+      onError: (error) => showToast({ title: t("sessions.toast.stopFailed"), hint: errorText(error), tone: "danger" }),
+    });
+  const pending = asked?.kind === "stop" ? stop : archive;
+  // A dialog opens on a clean slate: a failure toasted earlier never shows in it.
+  const ask = (next: NonNullable<typeof asked>) => {
+    stop.reset();
+    archive.reset();
+    setAsked(next);
+  };
+  const busyId = stop.isPending ? stop.variables : archive.isPending ? archive.variables : null;
 
   const actions: SessionActions = {
     onOpen: (id) => {
@@ -291,8 +313,9 @@ export function SessionsLivePage() {
       });
     },
     onResume: (s) => {
-      // sessions-live FR-20: a desktop-app session opens in the app, any other gets its resume command.
-      const link = desktopLinkOf(s);
+      // sessions-live FR-20: an App session opens in the app, one with a Remote Control id through it, any other gets
+      // its resume command.
+      const link = openLinkOf(s);
       if (!link) {
         void copy(resumeCommand(s), t("sessions.toast.resumeCopied"), t("sessions.toast.resumeHint", { folder: s.folder }));
         return;
@@ -308,10 +331,18 @@ export function SessionsLivePage() {
       }),
     onCopyNext: (s, command) =>
       void copy(command ?? nextCommand(s) ?? "", t("sessions.toast.nextCopied"), t("sessions.toast.nextHint", { project: projectName(s.projectId), lane: workLabel(s) })),
+    onStop: (s) => {
+      // sessions-live FR-64: a session that works or waits on the person asks first.
+      const confirm = stopConfirmOf(s);
+      if (confirm === null) stopNow(s.id);
+      else ask({ kind: "stop", session: s, confirm });
+    },
     onArchive: (s) => {
-      // sessions-live FR-22: a finished session archives at once, unless it holds a note or is flagged.
-      if (isFinished(s) && !s.note && !flags.isFlagged(s.id)) archiveNow(s.id);
-      else setArchiveAsked(s);
+      // sessions-live FR-22, FR-65: a finished session archives at once (a CLI one stopped first), unless it holds a
+      // note or is flagged.
+      const confirm = archiveConfirmOf(s, flags.isFlagged(s.id));
+      if (confirm === null) archiveNow(s.id);
+      else ask({ kind: "archive", session: s, confirm });
     },
     onUnarchive: (id) =>
       unarchive.mutate(id, { onSuccess: () => showToast({ title: t("sessions.toast.unarchived"), hint: t("sessions.toast.unarchivedHint") }), onError: failed }),
@@ -320,6 +351,7 @@ export function SessionsLivePage() {
       setNoteFor(s);
     },
     flags,
+    busyId,
   };
 
   // The checked projects; null while none is unchecked (every project, the ones to come included).
@@ -526,31 +558,20 @@ export function SessionsLivePage() {
         </Drawer>
       </div>
       <ConfirmDialog
-        isOpen={archiveAsked !== null}
-        title={t("sessions.archiveConfirm.title")}
-        message={
-          !archiveAsked
-            ? ""
-            : [
-                flags.isFlagged(archiveAsked.id) && t("sessions.archiveConfirm.flagged"),
-                !isFinished(archiveAsked) && t("sessions.archiveConfirm.notDone", { state: stateLabel(archiveAsked) }),
-                archiveAsked.note && t("sessions.archiveConfirm.hasNote"),
-                t("sessions.archiveConfirm.after"),
-              ]
-                .filter(Boolean)
-                .join(" ")
-        }
-        confirmLabel={t("sessions.archiveConfirm.confirm")}
+        isOpen={asked !== null}
+        title={asked?.confirm.title ?? ""}
+        message={asked?.confirm.message ?? ""}
+        confirmLabel={asked?.confirm.confirmLabel ?? ""}
         cancelLabel={t("sessions.archiveConfirm.cancel")}
-        isPending={archive.isPending}
-        error={archive.isError ? archive.error.message || t("sessions.toast.failedUnknown") : null}
-        onConfirm={() => archiveAsked && archiveNow(archiveAsked.id)}
+        isPending={pending.isPending}
+        error={pending.isError ? errorText(pending.error) : null}
+        onConfirm={() => asked && (asked.kind === "stop" ? stopNow(asked.session.id) : archiveNow(asked.session.id))}
         onCancel={() => {
-          archive.reset();
-          setArchiveAsked(null);
+          pending.reset();
+          setAsked(null);
         }}
       >
-        {archiveAsked?.note && <NoteText note={archiveAsked.note} />}
+        {asked?.kind === "archive" && asked.session.note && <NoteText note={asked.session.note} />}
       </ConfirmDialog>
       {selected && filesWindow && (
         <FilesWindow

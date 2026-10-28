@@ -2,7 +2,7 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
-import { ageMs, bucketOf, isOpen, isTodo, worktreeOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { ageMs, bucketOf, isFinished, isOpen, isTodo, worktreeOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 
 // The words and tones a session shows, shared by its row, its card and its detail.
@@ -46,12 +46,17 @@ export function workLabel(s: WorkOf): string {
 export const metaText = (s: WorkOf, project: string | null): string =>
   project === null ? workLabel(s) : `${workLabel(s)} · ${project}`;
 
-// The fir tree's room on the second line (FR-52), in the line's monospace ch.
+// The fir tree's room on the second line (FR-52), and the origin tag's (FR-63), in the line's monospace ch.
 const TREE_CH = 4;
+const ORIGIN_CH = 5;
 
-// sessions-live FR-11: the second line's width in ch, the fir tree of a worktree's session included (FR-52).
-export const metaWidth = (s: WorkOf & Pick<Session, "folder">, project: string | null): number =>
-  metaText(s, project).length + (worktreeOf(s.folder) === null ? 0 : TREE_CH);
+// sessions-live FR-11: the second line's width in ch, the fir tree of a worktree's session (FR-52) and its origin tag
+// (FR-63) included.
+export const metaWidth = (s: WorkOf & Pick<Session, "folder" | "origin">, project: string | null): number =>
+  metaText(s, project).length + (worktreeOf(s.folder) === null ? 0 : TREE_CH) + (s.origin === null ? 0 : ORIGIN_CH);
+
+// sessions-live FR-63, `session` BR-25: « CLI » for a background session, « App » for the desktop app's; nothing when unknown.
+export const originLabel = (s: Pick<Session, "origin">): string | null => (s.origin === null ? null : t(`sessions.origin.${s.origin}` as MessageKey));
 
 const LANES: ReadonlySet<string> = new Set(["free", "fastlane", "blueprint", "pilot"]);
 
@@ -161,7 +166,8 @@ export function awaitedOf(s: Session): Awaited | null {
     const body = s.pendingCommit?.body ?? "";
     return { kind: "commit", label: t("sessions.awaited.commit"), text: subject, full: body ? `${subject}\n\n${body}` : subject, isCode: true };
   }
-  const text = s.error ?? t("sessions.awaited.interrupted");
+  // `session` BR-26: a stop from Selo Ops, unless the export holds the run's own error.
+  const text = s.error ?? t(s.isStopped ? "sessions.awaited.stoppedByOps" : "sessions.awaited.interrupted");
   return { kind: "error", label: t("sessions.awaited.error"), text, full: text, isCode: s.error !== null };
 }
 
@@ -228,7 +234,57 @@ export const resumeCommand = (s: Session) => `claude --resume ${s.id}`;
 // (sessions-live FR-20): anything else (a `javascript:` URL, another host, an extra path) is dropped.
 const DESKTOP_LINK = /^claude:\/\/claude\.ai\/epitaxy\/local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export const desktopLinkOf = (s: Session): string | null => (s.desktopLink && DESKTOP_LINK.test(s.desktopLink) ? s.desktopLink : null);
+export const desktopLinkOf = (s: Pick<Session, "desktopLink">): string | null => (s.desktopLink && DESKTOP_LINK.test(s.desktopLink) ? s.desktopLink : null);
+
+// The Remote Control link of a session (`session` BR-25), checked the same way.
+const REMOTE_CONTROL_LINK = /^claude:\/\/claude\.ai\/code\/session_[A-Za-z0-9]{1,64}$/;
+
+// sessions-live FR-20: an App session's own link first, then Remote Control; null: the resume command is copied.
+export const openLinkOf = (s: Pick<Session, "desktopLink" | "remoteControlLink">): string | null =>
+  desktopLinkOf(s) ?? (s.remoteControlLink && REMOTE_CONTROL_LINK.test(s.remoteControlLink) ? s.remoteControlLink : null);
+
+export interface Confirm {
+  title: string;
+  message: string;
+  confirmLabel: string;
+}
+
+// sessions-live FR-64: a session that works or waits on the person is stopped after a confirmation naming its state;
+// a finished one at once (null).
+export function stopConfirmOf(s: Session): Confirm | null {
+  if (isFinished(s)) return null;
+  return {
+    title: t("sessions.stopConfirm.title"),
+    message: [t("sessions.stopConfirm.notDone", { state: stateLabel(s) }), t("sessions.stopConfirm.after")].join(" "),
+    confirmLabel: t("sessions.stopConfirm.confirm"),
+  };
+}
+
+// sessions-live FR-22, FR-65: a finished session with no note nor flag archives at once (null); any other asks first, naming
+// why; a CLI session to stop (FR-64) is stopped first, so its confirmation reads « Arrêter et archiver ? ».
+export function archiveConfirmOf(s: Session, isFlagged: boolean): Confirm | null {
+  const reasons = [
+    isFlagged && t("sessions.archiveConfirm.flagged"),
+    !isFinished(s) && t("sessions.archiveConfirm.notDone", { state: stateLabel(s) }),
+    s.note && t("sessions.archiveConfirm.hasNote"),
+  ].filter((line): line is string => typeof line === "string");
+  if (reasons.length === 0) return null;
+  const isStop = s.canStop;
+  return {
+    title: t(isStop ? "sessions.archiveConfirm.stopTitle" : "sessions.archiveConfirm.title"),
+    message: [...(isStop ? [t("sessions.archiveConfirm.willStop")] : []), ...reasons, t("sessions.archiveConfirm.after")].join(" "),
+    confirmLabel: t(isStop ? "sessions.archiveConfirm.stopConfirm" : "sessions.archiveConfirm.confirm"),
+  };
+}
+
+// The codes a stop, or an archive that stops, answers with (`session` BR-26); any other code keeps the problem's detail.
+const ACTION_ERRORS: ReadonlySet<string> = new Set(["stop_timeout", "claude_not_found", "stop_failed", "not_cli_session", "already_stopped", "no_job_id", "session_closed"]);
+
+// sessions-live FR-64, FR-65: why a stop failed, in the page's words, Claude Code's own as the detail.
+export function actionErrorText(code: string | null, detail: string): string {
+  if (code !== null && ACTION_ERRORS.has(code)) return t(`sessions.stopError.${code}` as MessageKey, { detail });
+  return detail || t("sessions.toast.failedUnknown");
+}
 
 // sessions-live FR-19: the version of the plugin that wrote the session's export file.
 export const writtenByText = (s: Session) =>

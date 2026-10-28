@@ -223,6 +223,11 @@
   display: none;
 }
 
+/* The origin tag's copy after the badge (sessions-live FR-63), shown below 900 px only, where the second line is hidden. */
+.narrowOrigin {
+  display: none;
+}
+
 /* A card under the tree, like IconButton's: after a short pause on hover, at once on the row's focus or a tap. */
 .treeTip {
   position: absolute;
@@ -321,6 +326,10 @@
   .narrowTree {
     position: static;
     display: inline-grid;
+  }
+
+  .narrowOrigin {
+    display: inline-flex;
   }
 
   .narrowTree > .treeTip {

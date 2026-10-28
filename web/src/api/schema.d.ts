@@ -274,7 +274,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Archive a session, whatever its state */
+        /** Archive a session, whatever its state; an open CLI session not stopped yet is stopped first, and a failed stop archives nothing */
         put: {
             parameters: {
                 query?: never;
@@ -295,6 +295,24 @@ export interface paths {
                 };
                 /** @description The session is neither in the export nor running outside selo */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found, or failed to stop the session: its own words as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not stop the session within 30 s */
+                504: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -335,6 +353,78 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a CLI session through Claude Code's stop of its background job; it reads « Arrêtée » until a new run starts */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stopped */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The session is neither in the export nor running outside selo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session is no CLI one (not_cli_session), is already stopped (already_stopped), has no known job id (no_job_id) or ended in Claude Code (session_closed) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found, or failed to stop the session: its own words as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not stop the session within 30 s */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -851,6 +941,7 @@ export interface components {
     schemas: {
         LaunchedSession: {
             id: string | null;
+            sessionId: string;
             name: string;
             folder: string;
         };
@@ -1038,6 +1129,11 @@ export interface components {
             isRunListCut: boolean;
             touchedFiles: string[];
             desktopLink: string | null;
+            /** @enum {string|null} */
+            origin: "cli" | "app" | null;
+            remoteControlLink: string | null;
+            isStopped: boolean;
+            canStop: boolean;
             isOutsideSelo: boolean;
             writtenBy: string | null;
             /** Format: date-time */

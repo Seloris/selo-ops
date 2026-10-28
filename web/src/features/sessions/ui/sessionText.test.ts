@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { InstalledPlugin, Session } from "../data/sessionView.ts";
 import {
+  actionErrorText,
   ageDisplay,
+  archiveConfirmOf,
   awaitedOf,
   blockerHint,
   blockerLabel,
@@ -20,6 +22,9 @@ import {
   metaText,
   metaWidth,
   nextCommand, nextCommands,
+  openLinkOf,
+  originLabel,
+  stopConfirmOf,
   workLabel,
   shownBlockers,
   toneOf,
@@ -71,6 +76,10 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isRunListCut: false,
     touchedFiles: [],
     desktopLink: null,
+    origin: null,
+    remoteControlLink: null,
+    isStopped: false,
+    canStop: false,
     isOutsideSelo: false,
     writtenBy: null,
     createdAt: ago(60),
@@ -189,6 +198,16 @@ describe("awaitedOf", () => {
     expect(awaited).toMatchObject({ kind: "error", text: "Interrompue, sans message d’erreur", isCode: false });
   });
 
+  it("says « Arrêtée depuis Selo Ops » for a session Selo Ops stopped, unless the export holds an error (sessions-live FR-15)", () => {
+    // Act
+    const stopped = awaitedOf(buildSession({ state: "stopped", error: null, isStopped: true }));
+    const failed = awaitedOf(buildSession({ state: "stopped", error: "npm test failed", isStopped: true }));
+
+    // Assert
+    expect(stopped).toMatchObject({ kind: "error", text: "Arrêtée depuis Selo Ops", isCode: false });
+    expect(failed).toMatchObject({ kind: "error", text: "npm test failed", isCode: true });
+  });
+
   it("gives nothing for a session that waits on nobody", () => {
     // Act, Assert
     expect(awaitedOf(buildSession({ state: "turn-ended" }))).toBeNull();
@@ -268,6 +287,122 @@ describe("desktopLinkOf", () => {
     ["a trailing path", `${link}/../x`],
   ])("gives null for %s", (_case, desktopLink) => {
     expect(desktopLinkOf(buildSession({ desktopLink }))).toBeNull();
+  });
+});
+
+describe("openLinkOf (sessions-live FR-20)", () => {
+  const desktopLink = "claude://claude.ai/epitaxy/local_62342b42-d46b-4dbb-84d3-5d68c3e1f7e9";
+  const remoteControlLink = "claude://claude.ai/code/session_01XTz987cY1i7tcjHwQ7HizK";
+
+  it("opens an App session through its own link, whatever its Remote Control link", () => {
+    expect(openLinkOf(buildSession({ desktopLink, remoteControlLink }))).toBe(desktopLink);
+  });
+
+  it("opens a session whose Remote Control id is known through Remote Control", () => {
+    expect(openLinkOf(buildSession({ remoteControlLink }))).toBe(remoteControlLink);
+  });
+
+  it.each([
+    ["no link", null],
+    ["a javascript: URL", "javascript:alert(1)"],
+    ["another host", "claude://evil.example/code/session_01XTz987cY1i7tcjHwQ7HizK"],
+    ["a trailing path", `${remoteControlLink}/../x`],
+  ])("gives null, so the resume command is copied, for %s", (_case, link) => {
+    expect(openLinkOf(buildSession({ remoteControlLink: link }))).toBeNull();
+  });
+});
+
+describe("originLabel (sessions-live FR-63)", () => {
+  it.each([
+    ["cli", "CLI"],
+    ["app", "App"],
+    [null, null],
+  ] as const)("reads %s as %s", (origin, label) => {
+    expect(originLabel(buildSession({ origin }))).toBe(label);
+  });
+});
+
+describe("actionErrorText (sessions-live FR-64, FR-65)", () => {
+  it("says why a stop failed in the page's words, Claude Code's own as the detail", () => {
+    expect(actionErrorText("stop_failed", "No background session 8a34d51d")).toBe("Claude Code n’a pas pu arrêter la session : No background session 8a34d51d");
+    expect(actionErrorText("stop_timeout", "")).toBe("Claude Code n’a pas répondu en 30 s : la session n’est peut-être pas arrêtée.");
+    expect(actionErrorText("claude_not_found", "spawn claude ENOENT")).toBe("Claude Code introuvable : spawn claude ENOENT");
+    expect(actionErrorText("no_job_id", "The session's job id is unknown")).toBe("L’identifiant du job de la session est inconnu : Selo Ops ne peut pas l’arrêter.");
+  });
+
+  it("keeps the problem's detail for any other code, and a fallback with none", () => {
+    expect(actionErrorText("not_found", "Session x does not exist")).toBe("Session x does not exist");
+    expect(actionErrorText(null, "")).toBe("L’API ne répond pas.");
+  });
+});
+
+describe("stopConfirmOf (sessions-live FR-64)", () => {
+  it.each([["working"], ["awaiting-answer"], ["awaiting-commit"]] as const)("asks first on a CLI session in state %s, naming it", (state) => {
+    // Act
+    const confirm = stopConfirmOf(buildSession({ origin: "cli", state }));
+
+    // Assert
+    expect(confirm).toMatchObject({ title: "Arrêter la session ?", confirmLabel: "Arrêter" });
+    expect(confirm?.message).toContain(`« ${stateLabelOf(state)} »`);
+  });
+
+  it.each([["turn-ended"], ["job-done"]] as const)("stops a CLI session in state %s without a question", (state) => {
+    expect(stopConfirmOf(buildSession({ origin: "cli", state }))).toBeNull();
+  });
+});
+
+const stateLabelOf = (state: Session["state"]) =>
+  ({ "awaiting-answer": "Attend ta réponse", "awaiting-permission": "Attend ta permission", "awaiting-commit": "Commit à valider", stopped: "Arrêtée", working: "En cours", "turn-ended": "Tour terminé", "job-done": "Job done" })[state];
+
+describe("archiveConfirmOf (sessions-live FR-22, FR-65)", () => {
+  it("archives a finished session with no note nor flag at once", () => {
+    expect(archiveConfirmOf(buildSession({ state: "job-done" }), false)).toBeNull();
+  });
+
+  it("stops and archives a finished CLI session at once", () => {
+    expect(archiveConfirmOf(buildSession({ origin: "cli", canStop: true, state: "turn-ended" }), false)).toBeNull();
+  });
+
+  it("asks « Archiver cette session ? » on a session that works, naming its state", () => {
+    // Act
+    const confirm = archiveConfirmOf(buildSession({ state: "working" }), false);
+
+    // Assert
+    expect(confirm).toEqual({
+      title: "Archiver cette session ?",
+      confirmLabel: "Archiver quand même",
+      message: "Elle n’est pas terminée (« En cours »). Elle quittera la liste ; tu pourras la désarchiver.",
+    });
+  });
+
+  it("asks « Arrêter et archiver ? » on a CLI session that works, saying it is stopped first", () => {
+    // Act
+    const confirm = archiveConfirmOf(buildSession({ origin: "cli", canStop: true, state: "working" }), false);
+
+    // Assert
+    expect(confirm).toEqual({
+      title: "Arrêter et archiver ?",
+      confirmLabel: "Arrêter et archiver",
+      message: "Elle sera d’abord arrêtée dans Claude Code. Elle n’est pas terminée (« En cours »). Elle quittera la liste ; tu pourras la désarchiver.",
+    });
+  });
+
+  it("asks « Arrêter et archiver ? » on a finished CLI session that holds a note or is flagged", () => {
+    // Act
+    const noted = archiveConfirmOf(buildSession({ origin: "cli", canStop: true, state: "job-done", note: "À relire" }), false);
+    const flagged = archiveConfirmOf(buildSession({ origin: "cli", canStop: true, state: "job-done" }), true);
+
+    // Assert
+    expect(noted).toMatchObject({ title: "Arrêter et archiver ?", message: "Elle sera d’abord arrêtée dans Claude Code. Elle porte une note. Elle quittera la liste ; tu pourras la désarchiver." });
+    expect(flagged).toMatchObject({ title: "Arrêter et archiver ?", message: "Elle sera d’abord arrêtée dans Claude Code. Elle est marquée comme importante. Elle quittera la liste ; tu pourras la désarchiver." });
+  });
+
+  it("asks « Archiver cette session ? » on a CLI session already stopped, or whose job id is unknown: nothing to stop", () => {
+    // Act
+    const confirm = archiveConfirmOf(buildSession({ origin: "cli", state: "stopped", isStopped: true, canStop: false }), false);
+
+    // Assert
+    expect(confirm).toMatchObject({ title: "Archiver cette session ?", confirmLabel: "Archiver quand même" });
   });
 });
 

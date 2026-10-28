@@ -13,6 +13,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - sessions-live + FR-65 — « Archiver » on an open CLI session not stopped yet stops it first (`session` BR-26), then archives it: its confirmation reads « Arrêter et archiver ? », asked when the session works or waits on the person, or when FR-22 asks one for its note or its flag, its button « Arrêter et archiver »; a finished one is stopped and archived without a question; a failed stop archives nothing and shows its error.
 - sessions-live ~ FR-15 — « an « Arrêtée » session with no error shows « Interrompue, sans message d'erreur ». » → « an « Arrêtée » session with no error shows « Interrompue, sans message d'erreur », or « Arrêtée depuis Selo Ops » when Selo Ops stopped it (`session` BR-26). »
 - sessions-live ~ FR-13 — « and the « Ouvrir », « Action suivante », « Note », « Marquer comme importante » and « Archiver » buttons. » → « and the « Ouvrir », « Action suivante », « Note », « Marquer comme importante », « Arrêter » (a CLI session, FR-64) and « Archiver » buttons. »
+- session ~ BR-01 — « … and its own data (archives, notes, desktop links) lives apart. … » → « … and its own data (archives, notes, session links, stops) lives apart. … »
 - sessions-live ~ Non-goal: « … starts a new one from the launch recap (FR-61), archives, keeps a note and flags; … » → « … starts a new one from the launch recap (FR-61), stops a CLI session (FR-64), archives, keeps a note and flags; … »
 
 ## Business decisions
@@ -41,6 +42,11 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - A stop's failure → `claude_not_found` 502 and `stop_timeout` 504 beside `stop_failed` 502, as the launch's.
 - One process helper → `src/shared/claude.ts` runs one Claude Code command to its end (no shell, the output's tail, the tree ended on a timeout) for the launcher and the stopper; `killTree`, `runEnvOf` and `Spawn` moved there from the questions runner.
 - An App session with a Remote Control id → both links given (`desktopLink`, `remoteControlLink`); the web picks, the app's first.
+- `canStop` on `Session` (review) → the API says what its stop accepts (open CLI session, job id known, not stopped yet), so the web never offers « Arrêter », nor says « Arrêter et archiver ? », on a session whose job id it cannot know.
+- A stop's error (review) → the web says why in French by the problem's code (`stop_timeout`, `claude_not_found`, `stop_failed`, the 409 refusals), Claude Code's words as the detail, as the launch does (FR-62).
+- One stop at a time (review) → the API refuses a second stop of a session while the first runs (`already_stopped`), and the web disables « Arrêter » and « Archiver » on the session whose action runs.
+- The origin tag (review) → the shared `Tag` with a new `size="sm"`, no hover hint (FR-63 names none).
+- cli-launch's spec merge (review) → still pending when this build reached its merge: `~ BR-24` is `missing` until it lands; the person decides (see the report).
 
 ## Stages
 1. api — `feat(cli-sessions): api — session origin, Remote Control link, stop of a CLI session, archive that stops`
@@ -53,7 +59,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

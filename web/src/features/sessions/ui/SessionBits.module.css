@@ -21,6 +21,14 @@
 .tone-pulse { --tone: var(--working); }
 .tone-done { --tone: var(--done); }
 
+/* The origin's tag (sessions-live FR-63): the small shared tag, set in the line it follows. */
+.origin {
+  flex: none;
+  display: inline-flex;
+  margin: 0 4px;
+  vertical-align: middle;
+}
+
 /* A turn ended: the job-done green, lighter. */
 .tone-turn {
   --tone: var(--done);

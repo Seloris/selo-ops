@@ -17,6 +17,16 @@
   height: 12px;
 }
 
+/* A small tag, set inside a line of text. */
+.sm {
+  height: 16px;
+  padding: 0 6px;
+  font-size: 0.74em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
 .colored {
   font-weight: 500;
   color: var(--tag-color);

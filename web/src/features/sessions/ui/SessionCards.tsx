@@ -1,10 +1,10 @@
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
-import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { isOpen, isTodo, type Session } from "../data/sessionView.ts";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
-import { AgeLabel, AwaitedIcon, NoteText, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, workLabel } from "./sessionText.ts";
 import { exactTokens, totalTokens } from "./usage.ts";
@@ -45,6 +45,7 @@ export function SessionCards({
                 <StateLabel session={s} />
                 {showProject && <span className={styles.meta}>· {projectName(s.projectId)}</span>}
                 <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span></span>
+                <OriginTag session={s} />
                 <span className={styles.end}>
                   <AgeLabel session={s} now={now} />
                   {outdatedIds.has(s.id) && <PluginWarning session={s} />}
@@ -99,9 +100,15 @@ export function SessionCards({
                 {t("sessions.actions.note")}
               </Button>
               <FlagButton id={s.id} flags={actions.flags} />
+              {s.canStop && (
+                <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
+                  <StopIcon />
+                  {t("sessions.actions.stop")}
+                </Button>
+              )}
               {s.canArchive && (
                 <span className={styles.push}>
-                  <Button size="sm" onClick={() => actions.onArchive(s)}>
+                  <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onArchive(s)}>
                     <ArchiveIcon />
                     {t("sessions.actions.archive")}
                   </Button>

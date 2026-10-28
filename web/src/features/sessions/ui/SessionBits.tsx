@@ -3,7 +3,7 @@ import { CommitIcon, FileIcon, NoteIcon, QuestionIcon, ShieldIcon, WarningIcon }
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import type { Session } from "../data/sessionView.ts";
-import { ageDisplay, stateLabel, toneOf, type AwaitedKind } from "./sessionText.ts";
+import { ageDisplay, originLabel, stateLabel, toneOf, type AwaitedKind } from "./sessionText.ts";
 import styles from "./SessionBits.module.css";
 
 // The pieces a row, a card and the detail share.
@@ -15,6 +15,17 @@ export function StateLabel({ session }: { session: Session }) {
     <span className={`${styles.state} ${styles[`tone-${tone}`]}`}>
       <StatusDot tone={tone} />
       <span className={styles.stateText}>{stateLabel(session)}</span>
+    </span>
+  );
+}
+
+// sessions-live FR-63: a small neutral tag « CLI » or « App » after the type of work; nothing when the origin is unknown.
+export function OriginTag({ session }: { session: Session }) {
+  const label = originLabel(session);
+  if (label === null) return null;
+  return (
+    <span className={styles.origin}>
+      <Tag size="sm">{label}</Tag>
     </span>
   );
 }
