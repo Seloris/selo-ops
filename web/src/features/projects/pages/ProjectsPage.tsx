@@ -73,8 +73,7 @@ export function ProjectsPage() {
   const appRef = useRef<HTMLDivElement>(null);
 
   const projects = useMemo(() => sortProjects(query.data?.projects ?? []), [query.data]);
-  // projects FR-03: a project with no selo planning does not open, even from its address.
-  const project = projectId === null ? null : (projects.find((p) => p.id === projectId && p.hasPlanning) ?? null);
+  const project = projectId === null ? null : (projects.find((p) => p.id === projectId) ?? null);
   const subject: PanelSubject | null = project && askScope !== null ? { kind: "ask", scope: askScope, title: t(askScope === "specs" ? "projects.ask.specsTitle" : "projects.ask.title") } : project && path ? subjectOf(project, path) : null;
   const isPanelOpen = subject !== null;
   const isFilePanel = subject !== null && subject.kind !== "ask";

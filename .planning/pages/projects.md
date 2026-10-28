@@ -11,7 +11,6 @@ The selo projects of the developer, read from the ops export and their `.plannin
 ## Projects
 
 - **FR-02** — With no project chosen, the page shows one card per project (`project` BR-01): name, branch, uncommitted files, commits not pushed, counts of pages, domain sheets and blueprints, a bar splitting its blueprints by state, and its live sessions; projects with an open blueprint first, then by name.
-- **FR-03** — A project with no selo planning (`project` BR-04) shows a dimmed card « Pas de planning selo » with its git counts and does not open.
 - **FR-04** — A click on a card shows that project's view in place of the cards; the address keeps the chosen project, and « Tous les projets » goes back.
 
 ## Project's view
@@ -51,4 +50,4 @@ The selo projects of the developer, read from the ops export and their `.plannin
 - Editing a file or running a selo command: the page reads, copies prompts and asks questions (`question` BR-02) only.
 - A blueprint's mockup image and a spec's commit history.
 
-Retired:
+Retired: FR-03

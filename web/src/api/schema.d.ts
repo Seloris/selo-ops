@@ -973,7 +973,6 @@ export interface components {
             seloVersion: string | null;
             changedCount: number | null;
             unpushedCount: number | null;
-            hasPlanning: boolean;
             error: string | null;
             worktrees: {
                 root: string;

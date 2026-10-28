@@ -35,12 +35,6 @@ button.card:focus-visible {
   outline-offset: 2px;
 }
 
-/* projects FR-03: no selo planning, nothing to open. */
-.dimmed {
-  cursor: default;
-  opacity: 0.6;
-}
-
 .head {
   display: flex;
   flex-wrap: wrap;

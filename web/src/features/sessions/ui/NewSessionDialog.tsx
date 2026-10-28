@@ -112,6 +112,9 @@ export function NewSessionDialog({
 
   const list = projects ?? [];
   const project = list.find((p) => p.id === projectId) ?? (folder !== null ? projectOfFolder(folder, list) : null) ?? list[0] ?? null;
+  // sessions-live FR-12: a folder no project holds (`project` BR-04) opens on the first project, said in a notice until
+  // the person picks a project.
+  const isFolderOff = projects !== null && folder !== null && projectId === null && projectOfFolder(folder, list) === null;
   const blueprints = project ? buildableBlueprints(project) : [];
   const mockups = project?.mockups ?? [];
   const command = commandOf(form);
@@ -509,6 +512,11 @@ export function NewSessionDialog({
                   />
                 </span>
               </div>
+              {isFolderOff && (
+                <p className={styles.wip} role="note">
+                  {t("sessions.new.folderOff", { folder })}
+                </p>
+              )}
               {/* FR-44: the window is to be reworked, said where it is used. */}
               <p className={styles.wip} role="note">
                 <Tag>{t("sessions.new.wipTag")}</Tag>

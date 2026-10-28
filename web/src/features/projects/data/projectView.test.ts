@@ -46,7 +46,6 @@ const project = (name: string, blueprints: Blueprint[] = []): ProjectOverview =>
   seloVersion: "2.4.0",
   changedCount: 0,
   unpushedCount: 0,
-  hasPlanning: true,
   error: null,
   worktrees: [],
   sheets: [],

@@ -46,7 +46,6 @@ const project = (id: string, root: string, worktrees: string[] = [], blueprints:
   seloVersion: "2.4.0",
   changedCount: 0,
   unpushedCount: 0,
-  hasPlanning: true,
   error: null,
   worktrees: worktrees.map((w) => ({ root: w, branch: "wt", aheadCount: 0, changedCount: 0 })),
   sheets: [],
