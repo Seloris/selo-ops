@@ -915,6 +915,9 @@
           "isStopped": {
             "type": "boolean"
           },
+          "canStop": {
+            "type": "boolean"
+          },
           "isOutsideSelo": {
             "type": "boolean"
           },
@@ -977,6 +980,7 @@
           "origin",
           "remoteControlLink",
           "isStopped",
+          "canStop",
           "isOutsideSelo",
           "writtenBy",
           "createdAt",

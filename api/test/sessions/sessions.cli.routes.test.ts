@@ -58,8 +58,8 @@ describe("CLI sessions", () => {
       const kept = await only();
 
       // Assert
-      expect(seen).toMatchObject({ origin: "cli", remoteControlLink: REMOTE_CONTROL_LINK, desktopLink: null, isStopped: false });
-      expect(kept).toMatchObject({ origin: "cli", remoteControlLink: REMOTE_CONTROL_LINK, desktopLink: null });
+      expect(seen).toMatchObject({ origin: "cli", remoteControlLink: REMOTE_CONTROL_LINK, desktopLink: null, isStopped: false, canStop: true });
+      expect(kept).toMatchObject({ origin: "cli", remoteControlLink: REMOTE_CONTROL_LINK, desktopLink: null, canStop: true });
       expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
     });
 
@@ -73,7 +73,7 @@ describe("CLI sessions", () => {
       const session = await only();
 
       // Assert
-      expect(session).toMatchObject({ origin: "app", desktopLink: `claude://claude.ai/epitaxy/${DESKTOP_ID}`, remoteControlLink: REMOTE_CONTROL_LINK });
+      expect(session).toMatchObject({ origin: "app", desktopLink: `claude://claude.ai/epitaxy/${DESKTOP_ID}`, remoteControlLink: REMOTE_CONTROL_LINK, canStop: false });
     });
 
     it("gives no origin to a terminal session, keeping its Remote Control link", async () => {
@@ -100,7 +100,7 @@ describe("CLI sessions", () => {
       const session = await only();
 
       // Assert
-      expect(session).toMatchObject({ origin: null, desktopLink: null, remoteControlLink: null, isStopped: false });
+      expect(session).toMatchObject({ origin: null, desktopLink: null, remoteControlLink: null, isStopped: false, canStop: false });
       expect(await ctx.db.select().from(sessionLinks)).toEqual([]);
     });
 
@@ -116,8 +116,8 @@ describe("CLI sessions", () => {
       const after = await only();
 
       // Assert
-      expect(before).toMatchObject({ origin: "cli", remoteControlLink: null });
-      expect(after).toMatchObject({ origin: "cli", remoteControlLink: REMOTE_CONTROL_LINK });
+      expect(before).toMatchObject({ origin: "cli", remoteControlLink: null, canStop: true });
+      expect(after).toMatchObject({ origin: "cli", remoteControlLink: REMOTE_CONTROL_LINK, canStop: true });
       expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
     });
 
@@ -129,7 +129,7 @@ describe("CLI sessions", () => {
       const session = await only();
 
       // Assert
-      expect(session).toMatchObject({ origin: "cli", remoteControlLink: null });
+      expect(session).toMatchObject({ origin: "cli", remoteControlLink: null, canStop: false });
       expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: null, bridgeSessionId: null, desktopSessionId: null }]);
     });
 
@@ -144,7 +144,7 @@ describe("CLI sessions", () => {
       const session = await only();
 
       // Assert
-      expect(session).toMatchObject({ isOutsideSelo: true, origin: "cli", remoteControlLink: REMOTE_CONTROL_LINK, isStopped: false });
+      expect(session).toMatchObject({ isOutsideSelo: true, origin: "cli", remoteControlLink: REMOTE_CONTROL_LINK, isStopped: false, canStop: true });
       expect(await ctx.db.select().from(sessionLinks)).toEqual([]);
     });
   });
@@ -163,10 +163,24 @@ describe("CLI sessions", () => {
       expect(res.status).toBe(204);
       expect(ctx.stops).toEqual([JOB_ID]);
       expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: file.sessionId, runId: run.id, stoppedAt: new Date("2026-03-01T08:00:00.000Z") }]);
-      expect(await only()).toMatchObject({ state: "stopped", isStopped: true, error: null });
+      expect(await only()).toMatchObject({ state: "stopped", isStopped: true, canStop: false, error: null });
       const next = buildRun({ phase: "working" });
       ctx.seed.session({ ...file, current: next, runs: [next, run] });
-      expect(await only()).toMatchObject({ state: "working", isStopped: false });
+      expect(await only()).toMatchObject({ state: "working", isStopped: false, canStop: true });
+    });
+
+    it("refuses a second stop while the first one runs, so Claude Code stops the job once", async () => {
+      // Arrange
+      const file = seedCli();
+      ctx.answerStop(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+      // Act
+      const [first, second] = await Promise.all([stop(file.sessionId), stop(file.sessionId)]);
+
+      // Assert
+      expect([first.status, second.status].sort()).toEqual([204, 409]);
+      expect(ctx.stops).toEqual([JOB_ID]);
+      expect(await ctx.db.select().from(sessionStops)).toHaveLength(1);
     });
 
     it("stops a CLI session whose status file is gone, from the job id kept", async () => {
@@ -267,6 +281,7 @@ describe("CLI sessions", () => {
       expect(res.status).toBe(409);
       expect((res.body as ProblemDetails).code).toBe("session_closed");
       expect(ctx.stops).toEqual([]);
+      expect(await only()).toMatchObject({ canStop: false });
     });
 
     it("returns 502 stop_failed with Claude Code's words, and reads the session as it was", async () => {

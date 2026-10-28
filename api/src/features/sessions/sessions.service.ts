@@ -124,6 +124,17 @@ const toSubagent = (r: ExportRun) => ({
 // `session` BR-26: a stop covers the run it was made on, as an archive.
 const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== undefined && stop.runId === runId;
 
+// A session of the export, else a running one outside selo: its current run, and what its status file gave it.
+interface FoundSession {
+  runId: string;
+  isClosed: boolean;
+  link: Pick<SessionLink, "origin" | "jobId"> | null;
+}
+
+// Why a session cannot be stopped (`session` BR-26), null when it can.
+const stopRefusalOf = (session: FoundSession, stop: SessionStop | undefined) =>
+  session.isClosed ? "session_closed" : session.link?.origin !== "cli" ? "not_cli_session" : isStoppedOn(stop, session.runId) ? "already_stopped" : session.link.jobId === null ? "no_job_id" : null;
+
 function toSession(
   file: SessionFile,
   current: ExportRun,
@@ -165,6 +176,7 @@ function toSession(
   const isMissedQuestion = !permissionWait && isAnswerWait && phase === "working";
   // A session Selo Ops stopped is « Arrêtée » whatever its run's phase, until a new run (`session` BR-26).
   const isStopped = isStoppedOn(stop, current.id);
+  const canStop = stopRefusalOf({ runId: current.id, isClosed, link: link ?? null }, stop) === null;
   const state = isStopped ? "stopped" : permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase;
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
@@ -222,6 +234,7 @@ function toSession(
     origin: link?.origin ?? null,
     remoteControlLink: toRemoteControlLink(link?.bridgeSessionId),
     isStopped,
+    canStop,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
     createdAt: new Date(createdAt).toISOString(),
@@ -240,6 +253,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
   const isStopped = isStoppedOn(stop, runIdOf(outside));
   // Computed from the status file on each read, never stored: the link table keeps the export's sessions only.
   const link = linkOf(status);
+  const canStop = stopRefusalOf({ runId: runIdOf(outside), isClosed: false, link }, stop) === null;
   // `statusUpdatedAt` moves only when the status changes: the transcript tells a turn that keeps working.
   const statusAt = status.statusUpdatedAt ?? status.updatedAt ?? status.startedAt;
   const updatedAt = Math.max(statusAt, transcript?.modifiedAt ?? 0);
@@ -290,6 +304,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     origin: link.origin,
     remoteControlLink: toRemoteControlLink(link.bridgeSessionId),
     isStopped,
+    canStop,
     isOutsideSelo: true,
     writtenBy: null,
     createdAt: new Date(transcript?.startedAt ?? status.startedAt).toISOString(),
@@ -298,10 +313,6 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
 }
 
 const LINK_FIELDS = ["origin", "jobId", "bridgeSessionId", "desktopSessionId"] as const;
-
-// Why a session cannot be stopped (`session` BR-26), null when it can.
-const stopRefusalOf = (session: FoundSession, stop: SessionStop | undefined) =>
-  session.isClosed ? "session_closed" : session.link?.origin !== "cli" ? "not_cli_session" : isStoppedOn(stop, session.runId) ? "already_stopped" : session.link.jobId === null ? "no_job_id" : null;
 
 const STOP_REFUSALS = {
   session_closed: "The session ended in Claude Code",
@@ -316,13 +327,6 @@ const toStopAppError = (error: unknown) => {
   if (error instanceof StopError && error.code === "timeout") return new AppError(504, "stop_timeout", "");
   return new AppError(502, "stop_failed", error instanceof StopError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
 };
-
-// A session of the export, else a running one outside selo: its current run, and what its status file gave it.
-interface FoundSession {
-  runId: string;
-  isClosed: boolean;
-  link: Pick<SessionLink, "origin" | "jobId"> | null;
-}
 
 export function createSessionService({
   opsExport,
@@ -394,14 +398,22 @@ export function createSessionService({
     throw new NotFoundError("Session", id);
   };
 
-  // `session` BR-26: through Claude Code's own stop; the stop is kept only once it succeeded.
+  // `session` BR-26: through Claude Code's own stop; the stop is kept only once it succeeded. One stop at a time per
+  // session: a second click while Claude Code works never runs `claude stop` twice.
+  const stopping = new Set<string>();
   const stopNow = async (id: string, session: FoundSession, jobId: string) => {
+    if (stopping.has(id)) throw new ConflictError("already_stopped", STOP_REFUSALS.already_stopped);
+    stopping.add(id);
     try {
-      await stopper.stop(jobId);
-    } catch (error) {
-      throw toStopAppError(error);
+      try {
+        await stopper.stop(jobId);
+      } catch (error) {
+        throw toStopAppError(error);
+      }
+      await stops.save({ sessionId: id, runId: session.runId, stoppedAt: clock.now() });
+    } finally {
+      stopping.delete(id);
     }
-    await stops.save({ sessionId: id, runId: session.runId, stoppedAt: clock.now() });
   };
 
   return {

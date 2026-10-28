@@ -146,6 +146,9 @@ export const sessionSchema = z
     remoteControlLink: z.string().nullable(),
     // `session` BR-26: Selo Ops stopped the session on its current run; it reads « Arrêtée » until a new run starts.
     isStopped: z.boolean(),
+    // sessions-live FR-64: « Arrêter » offers only what the stop accepts: an open CLI session, its job id known, not
+    // stopped yet.
+    canStop: z.boolean(),
     // A running Claude Code process with no file in the ops export (`session` BR-12): its flow is `free`, and it has no
     // recap, commits, blockers, subagents, files touched, effort nor permissions, which only the export gives.
     isOutsideSelo: z.boolean(),
