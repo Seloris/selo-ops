@@ -14,7 +14,8 @@ The shell of Selo Ops: its address, its header, its theme, its language. The int
 - **FR-09** — A role set by hand carries « personnalisé » and an arrow back to « Selon le preset »; a model the menu does not offer shows as is, as the role's choice.
 - **FR-10** — Once a setting changed, the window shows « Écrit dans env à l'enregistrement » with the `SELO_` keys `env` will hold, and the count of unsaved changes; « Enregistrer » stays disabled until a change; « Annuler », « Fermer » and Échap close without writing and without asking.
 - **FR-11** — « Enregistrer » saves (`settings` BR-03), closes the window and shows the toast « Réglages enregistrés · pour les prochaines sessions »; a failed write keeps the window open, its error in a frame above the buttons.
-- **FR-12** — An unreadable file (`settings` BR-04) shows « Impossible de lire tes réglages. » with the file's path, the line and column of the error and « Corrige le fichier, puis rouvre cette fenêtre. », the settings disabled, « Enregistrer » disabled and « Annuler » reading « Fermer ».
+- **FR-12** — An unreadable file (`settings` BR-04) shows « Impossible de lire tes réglages. » with the file's path, the line and column of the error and « Corrige le fichier, puis rouvre cette fenêtre. », the `SELO_` settings disabled, « Enregistrer » disabled until « Lancer les sessions en CLI » changes (FR-13), and « Annuler » reading « Fermer ».
+- **FR-13** — « Réglages » ends with a « Selo Ops » section holding the switch « Lancer les sessions en CLI » and « Nouvelle session démarre Claude Code en arrière-plan, Remote Control activé » (`settings` BR-05), saved with the others by « Enregistrer » (FR-11) and usable even when the settings file is unreadable (FR-12).
 - **FR-06** — The browser can install Selo Ops as an app of its own, named « Selo Ops », opening on « Sessions live » in its own window with the app's icon.
 
 Retired:

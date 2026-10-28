@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-10-28
 
+- Added — « Nouvelle session » now starts the session for you: once « Lancer les sessions en CLI » is on in « Réglages », « Lancer la session » shows a recap (the project, the folder, the command, a « Mode auto » switch) and starts a Claude Code session in the background with Remote Control on, to follow here or in the Claude apps; while the mode is off, the « Nouvelle session » buttons stay disabled with a hint. ([blueprint](blueprints/2026-10-28-cli-launch.md))
 - Changed — The header now shows the Selo Ops logo, the app's icon beside a « SELO OPS » wordmark with « OPS » in the accent colour, in both themes.
 - Fixed — The pulsing dot of a session « En cours » now pulses in steps, so an open Selo Ops tab no longer keeps the graphics card busy.
 - Fixed — A session whose work a background subagent carries on no longer shows « Tour terminé » after each short exchange you have with it: it stays « En cours » until that subagent finishes.

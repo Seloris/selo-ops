@@ -60,4 +60,4 @@ Pages: `sessions-live` · Domain: `session`, `settings`, `app` · Components: `a
 - [x] Stage 2 — web
 - [x] Review
 - [ ] Browser test
-- [ ] Spec merged
+- [x] Spec merged
