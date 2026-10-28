@@ -151,9 +151,6 @@
               "null"
             ]
           },
-          "hasPlanning": {
-            "type": "boolean"
-          },
           "error": {
             "type": [
               "string",
@@ -241,7 +238,6 @@
           "seloVersion",
           "changedCount",
           "unpushedCount",
-          "hasPlanning",
           "error",
           "worktrees",
           "sheets",

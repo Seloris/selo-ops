@@ -86,7 +86,6 @@ describe("projects", () => {
         seloVersion: "2.4.0",
         changedCount: 2,
         unpushedCount: 3,
-        hasPlanning: true,
         error: null,
       });
       expect(project?.sheets).toEqual([
@@ -230,17 +229,15 @@ describe("projects", () => {
       const projects = await list();
 
       // Assert
-      expect(projects.map((p) => [p.name, p.hasPlanning, p.sheets.length, p.worktrees.length])).toEqual([
-        ["factory", false, 0, 0],
-        ["todo-app", true, 1, 0],
-      ]);
+      // The bigger repository has no selo planning of its own: not a project (`project` BR-04).
+      expect(projects.map((p) => [p.name, p.sheets.length, p.worktrees.length])).toEqual([["todo-app", 1, 0]]);
     });
 
     it("lists a folder nested in a worktree, on its branch, as a project of its own, not a worktree", async () => {
       // Arrange
       const root = slash(ctx.code.repo("factory"));
       const worktree = `${root}/.claude/worktrees/x`;
-      ctx.seed.project(buildProjectFile({ root, manifest: null }));
+      ctx.seed.project(buildProjectFile({ root, manifest: { name: "factory" } }));
       ctx.seed.project(buildProjectFile({ root: worktree, repo: `${root}/.git`, branch: "claude/x", manifest: null }));
       ctx.seed.project(buildProjectFile({ root: `${worktree}/samples/todo-app`, repo: `${root}/.git`, branch: "claude/x", manifest: null, sheets: [buildExportSheet()] }));
 
@@ -254,15 +251,18 @@ describe("projects", () => {
       ]);
     });
 
-    it("lists a project with no selo planning with its git counts only", async () => {
+    it("lists no folder without selo planning, and knows no project of its id", async () => {
       // Arrange
       ctx.seed.project(buildProjectFile({ root: "C:/code/plain", manifest: null, unpushedCount: 5, changedCount: 2 }));
+      ctx.seed.project(buildProjectFile({ root: "C:/code/bare", manifest: { name: "bare" }, sheets: [], blueprints: [] }));
 
       // Act
-      const [project] = await list();
+      const projects = await list();
+      const res = await readFile(rootKeyOf("C:/code/plain"), ".planning/ideas.md");
 
       // Assert
-      expect(project).toMatchObject({ name: "plain", hasPlanning: false, unpushedCount: 5, changedCount: 2, sheets: [], blueprints: [], ideaCount: 0, debtCount: 0 });
+      expect(projects.map((p) => p.name)).toEqual(["bare"]);
+      expect(res.status).toBe(404);
     });
 
     it("keeps the planning of a project whose export reports an error, with the error", async () => {
@@ -273,7 +273,7 @@ describe("projects", () => {
       const [project] = await list();
 
       // Assert
-      expect(project).toMatchObject({ hasPlanning: true, error: "Manifest: unknown skin" });
+      expect(project).toMatchObject({ error: "Manifest: unknown skin" });
       expect(project?.sheets).toHaveLength(1);
     });
 

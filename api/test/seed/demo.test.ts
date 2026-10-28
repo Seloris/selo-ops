@@ -119,9 +119,10 @@ describe("demo", { timeout: 30_000 }, () => {
     const nextPrompts = blueprints.flatMap((b) => (b.nextPrompt ? [b.nextPrompt] : []));
     expect(nextPrompts.length).toBeGreaterThan(0);
     expect(nextPrompts.every((p) => p.startsWith("/selo-flow:"))).toBe(true);
-    expect(projects.some((p) => !p.hasPlanning)).toBe(true);
+    // `project` BR-04: the demo's weather-cli has no selo planning and is no project, its session shows on Sessions live alone.
+    expect(projects.map((p) => p.name)).not.toContain("weather-cli");
     expect(projects.some((p) => p.ideaCount > 0 && p.debtCount > 0)).toBe(true);
-    for (const p of projects.filter((x) => x.hasPlanning)) {
+    for (const p of projects) {
       for (const file of [...p.sheets.map((s) => s.file), ...p.blueprints.map((b) => b.file), ".planning/ideas.md"]) {
         const read = await request(app).get(`/v1/projects/${p.id}/file`).query({ path: file });
         expect(read.status, `${p.name} ${file}`).toBe(200);

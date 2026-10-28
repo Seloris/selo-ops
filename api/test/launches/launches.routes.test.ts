@@ -56,6 +56,20 @@ describe("POST /v1/projects/:id/sessions", () => {
     expect(ctx.launches).toEqual([{ cwd: root, name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", sessionId: launched.sessionId, isAutoMode: false }]);
   });
 
+  it("knows no folder without selo planning (`project` BR-04)", async () => {
+    // Arrange
+    const root = slash(ctx.code.repo("plain"));
+    ctx.seed.project(buildProjectFile({ root, manifest: null }));
+    await turnCliOn();
+
+    // Act
+    const res = await launch(rootKeyOf(root), body(root));
+
+    // Assert
+    expect(res.status).toBe(404);
+    expect(ctx.launches).toEqual([]);
+  });
+
   it("records the session as a CLI one at once, with the job id Claude Code printed", async () => {
     // Arrange
     const { root, id } = seedProject();

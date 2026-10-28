@@ -37,7 +37,8 @@ function groupCheckouts(files: ProjectFile[]): Checkouts[] {
     .map((base) => ({ base, worktrees: files.filter((f) => baseOf(f) === base) }));
 }
 
-// `project` BR-04: no sheet nor blueprint read, and no manifest read cleanly.
+// `project` BR-04: a folder with no sheet nor blueprint read, and no manifest read cleanly, is no project of Selo Ops:
+// listed nowhere, its sessions shown on Sessions live alone.
 const hasPlanningOf = (f: ProjectFile) => f.sheets.length > 0 || f.blueprints.length > 0 || (f.manifest != null && f.error == null);
 
 // The open blueprints whose header or delta names the sheet, a worktree's own included (`project` BR-01).
@@ -132,18 +133,15 @@ function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: 
   const roots = new Set([base, ...worktrees].map((f) => norm(f.root)));
   const sessions = liveSessions.filter((s) => roots.has(norm(s.root)));
   const sessionsOn = (name: string) => sessions.filter((s) => s.current?.blueprint === name).map((s) => s.sessionId);
-  const hasPlanning = hasPlanningOf(base);
   const baseNames = new Set(base.blueprints.map((b) => b.name));
   const worktreeOnly = worktrees.flatMap((w) =>
     w.blueprints.filter((b) => !baseNames.has(b.name)).map((b) => ({ b, branch: w.branch ?? null })),
   );
-  const blueprints = hasPlanning
-    ? [...base.blueprints.map((b) => ({ b, branch: null })), ...worktreeOnly]
-        // Two worktrees holding the same new blueprint: the first one listed wins.
-        .filter(({ b }, i, all) => all.findIndex((x) => x.b.name === b.name) === i)
-        .sort((x, y) => y.b.name.localeCompare(x.b.name))
-        .map(({ b, branch }) => toBlueprint(b, branch, sessionsOn(b.name)))
-    : [];
+  const blueprints = [...base.blueprints.map((b) => ({ b, branch: null })), ...worktreeOnly]
+    // Two worktrees holding the same new blueprint: the first one listed wins.
+    .filter(({ b }, i, all) => all.findIndex((x) => x.b.name === b.name) === i)
+    .sort((x, y) => y.b.name.localeCompare(x.b.name))
+    .map(({ b, branch }) => toBlueprint(b, branch, sessionsOn(b.name)));
   return {
     id: keyOf(base.root),
     name: base.manifest?.name ?? lastSegment(base.root),
@@ -153,14 +151,13 @@ function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: 
     seloVersion: base.selo ?? null,
     changedCount: base.changedCount ?? null,
     unpushedCount: base.unpushedCount ?? null,
-    hasPlanning,
     error: base.error ?? null,
     worktrees: worktrees.map((w) => ({ root: w.root, branch: w.branch ?? null, aheadCount: w.aheadCount ?? null, changedCount: w.changedCount ?? null })),
-    sheets: hasPlanning ? base.sheets.map((s) => toSheet(s, blueprints, planning.read(base.root, s.file))) : [],
+    sheets: base.sheets.map((s) => toSheet(s, blueprints, planning.read(base.root, s.file))),
     blueprints,
-    mockups: hasPlanning ? mockupsOf(checkouts) : [],
-    ideaCount: hasPlanning ? countItems(planning.read(base.root, IDEAS_FILE)) : 0,
-    debtCount: hasPlanning ? countItems(planning.read(base.root, DEBT_FILE)) : 0,
+    mockups: mockupsOf(checkouts),
+    ideaCount: countItems(planning.read(base.root, IDEAS_FILE)),
+    debtCount: countItems(planning.read(base.root, DEBT_FILE)),
     sessionIds: sessions.map((s) => s.sessionId),
     slots: slotsOf(checkouts, slots),
   };
@@ -182,7 +179,7 @@ export interface LaunchTarget {
 export function createProjectService({ opsExport, planning, slots }: { opsExport: OpsExportReader; planning: PlanningReader; slots: SlotReader }) {
   const checkoutsOf = () => {
     const { projects, sessions } = opsExport.read();
-    return { groups: groupCheckouts(projects), live: sessions.filter((s) => s.status === "live") };
+    return { groups: groupCheckouts(projects).filter((g) => hasPlanningOf(g.base)), live: sessions.filter((s) => s.status === "live") };
   };
   return {
     list: (): ProjectsResponse => {
@@ -206,7 +203,6 @@ export function createProjectService({ opsExport, planning, slots }: { opsExport
       if (group === undefined) throw new NotFoundError("Project", id);
       if (path === null) return { kind: isSpecs ? "specs" : "project", root: group.base.root };
       if (group.base.sheets.some((s) => s.file === path)) return { kind: "sheet", root: group.base.root };
-      if (!hasPlanningOf(group.base)) throw new NotFoundError("File", path);
       const root = filesOf(group).get(path);
       const isBlueprint = [group.base, ...group.worktrees].some((c) => c.blueprints.some((b) => b.file === path));
       if (root === undefined || !isBlueprint) throw new NotFoundError("File", path);

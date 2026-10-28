@@ -90,8 +90,6 @@ export const projectSchema = z
     seloVersion: z.string().nullable(),
     changedCount: z.number().int().nullable(),
     unpushedCount: z.number().int().nullable(),
-    // `project` BR-04: false when the export read no selo planning; then only the git counts are filled.
-    hasPlanning: z.boolean(),
     error: z.string().nullable(),
     worktrees: z.array(z.object({ root: z.string(), branch: z.string().nullable(), aheadCount: z.number().int().nullable(), changedCount: z.number().int().nullable() })),
     sheets: z.array(sheetSchema),

@@ -447,7 +447,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       selo: "2.4.0", baseBranch: PROJECTS[s.project]?.branch ?? "main", aheadCount: 3, unpushedCount: null, error: null,
       blueprints: planning.get(s.project)?.worktrees.get(s.worktree ?? "") ?? [], mockups: planning.get(s.project)?.worktreeMockups(s.worktree ?? "") ?? [],
     })),
-    // `project` BR-04: a repository with no selo planning, listed with its git counts only.
+    // `project` BR-04: a repository with no selo planning: no project, its session shows on Sessions live alone.
     { schemaVersion: 1 as const, root: `${ROOT}/weather-cli`, repo: repoOf("weather-cli"), branch: "main", changedCount: 1, manifest: null,
       selo: "2.4.0", baseBranch: "main", aheadCount: null, unpushedCount: 2, error: null, sheets: [], blueprints: [] },
   ];
