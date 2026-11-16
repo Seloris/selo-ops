@@ -22,7 +22,7 @@ export function SessionCards({
   nextShown,
   outdatedIds,
   actions,
-  pickedIds = null,
+  pickedIds,
 }: {
   sessions: Session[];
   showProject: boolean;
@@ -33,7 +33,7 @@ export function SessionCards({
   outdatedIds: ReadonlySet<string>;
   actions: SessionActions;
   // sessions-live FR-78: in selection mode, the picked sessions; a card that can be archived then toggles on a click.
-  pickedIds?: ReadonlySet<string> | null;
+  pickedIds: ReadonlySet<string> | null;
 }) {
   return (
     <ul className={styles.grid}>

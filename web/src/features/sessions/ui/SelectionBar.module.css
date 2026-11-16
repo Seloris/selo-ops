@@ -11,7 +11,8 @@
   background: var(--surface-2);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-control);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
 }
 
 .count {

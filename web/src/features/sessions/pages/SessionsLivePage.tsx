@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import { useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
-import { t } from "../../../shared/lib/i18n/index.ts";
+import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { useNow } from "../../../shared/lib/useNow.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
@@ -30,6 +30,7 @@ import {
   type Session,
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
+import { useArchiveSessionsMutation } from "../data/useArchiveSessionsMutation.ts";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
 import { useConversationQuery } from "../data/useConversationQuery.ts";
@@ -60,11 +61,12 @@ import { NoteDialog } from "../ui/NoteDialog.tsx";
 import { NoteText } from "../ui/SessionBits.tsx";
 import { ArchivedToggle, ClosedHeader, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
 import { SessionList, type SessionActions } from "../ui/SessionList.tsx";
+import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { ZenStrip, type ZenPill } from "../ui/ZenStrip.tsx";
 import { MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, clampPanelWidth, parsePanelWidth } from "../ui/panelWidth.ts";
-import { actionErrorText, archiveConfirmOf, metaWidth, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { actionErrorText, archiveConfirmOf, bulkArchiveConfirmOf, metaWidth, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import { buildFileTree, orderedFiles } from "../ui/fileTree.ts";
 import styles from "./SessionsLivePage.module.css";
@@ -119,6 +121,7 @@ export function SessionsLivePage() {
   const query = useSessionsQuery();
   const flags = useSessionFlags();
   const archive = useArchiveSessionMutation();
+  const archiveMany = useArchiveSessionsMutation();
   const stop = useStopSessionMutation();
   const reply = useReplySessionMutation();
   const answerWait = useAnswerWaitMutation();
@@ -139,6 +142,10 @@ export function SessionsLivePage() {
   const [toast, setToast] = useState<ToastState | null>(null);
   // sessions-live FR-22, FR-64, FR-65: the session whose archive or stop waits for the person's confirmation, with its words.
   const [asked, setAsked] = useState<{ kind: "archive" | "stop"; session: Session; confirm: Confirm } | null>(null);
+  // sessions-live FR-78: the sessions picked in selection mode; null out of it.
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  // sessions-live FR-79: the selection whose archive waits for its confirmation, as it was when asked.
+  const [bulkAsked, setBulkAsked] = useState<{ confirm: Confirm; sessions: Session[] } | null>(null);
   // sessions-live FR-40: the session whose note is being written.
   const [noteFor, setNoteFor] = useState<Session | null>(null);
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
@@ -151,7 +158,7 @@ export function SessionsLivePage() {
   const launch = useLaunchSessionMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
-  const isDialogOpen = noteFor !== null || asked !== null || newSession !== null || nextStart !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = noteFor !== null || asked !== null || bulkAsked !== null || newSession !== null || nextStart !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
   const [isResizing, setResizing] = useState(false);
   // sessions-live FR-37: the detail alone on the screen, header and settings hidden, the browser in full screen
@@ -254,7 +261,7 @@ export function SessionsLivePage() {
     void appRef.current?.requestFullscreen?.().catch(() => undefined);
   };
 
-  // Échap closes the projects' list first, then leaves the full screen, then closes the detail; an open dialog
+  // Échap closes the projects' list first, then leaves the full screen, then closes the detail, then leaves selection mode; an open dialog
   // takes it for itself.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -262,10 +269,11 @@ export function SessionsLivePage() {
       if (isProjectsOpen) setProjectsOpen(false);
       else if (isFullscreen) setFullscreen(false);
       else if (selectedId) closeDetail();
+      else if (!archiveMany.isPending) setPicked(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isProjectsOpen, isFullscreen, selectedId, closeDetail, isDialogOpen]);
+  }, [isProjectsOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending]);
 
   // sessions-live FR-58: Z switches the zen mode, outside a text field and with no window open.
   const onZenKey = useEffectEvent(toggleZen);
@@ -385,8 +393,17 @@ export function SessionsLivePage() {
     };
   };
 
+  const togglePicked = (id: string) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
   const actions: SessionActions = {
     onOpen: (id) => {
+      // sessions-live FR-78: in selection mode, a session that can be archived is picked, not opened.
+      if (picked !== null && sessions.some((s) => s.id === id && s.canArchive)) return togglePicked(id);
       setProjectsOpen(false);
       setParams((p) => {
         const next = new URLSearchParams(p);
@@ -468,14 +485,46 @@ export function SessionsLivePage() {
   const isList = settings.view === "list";
   const isPanelOpen = selected !== null;
   const shownLists = [...blocks.map((b) => ({ list: b.sessions, showProject: b.kind !== "project" })), { list: closed, showProject: true }, { list: archived, showProject: true }];
+  // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight.
+  const pickable = [...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed : [])].filter((s) => s.canArchive);
+  const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
   const metaChars = Math.max(0, ...shownLists.flatMap(({ list, showProject }) => list.map((s) => metaWidth(s, showProject ? projectName(s.projectId) : null))));
 
   const renderSessions = (list: Session[], showProject: boolean) =>
     isList ? (
-      <SessionList sessions={list} showProject={showProject} isNarrow={isPanelOpen} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} />
+      <SessionList sessions={list} showProject={showProject} isNarrow={isPanelOpen} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     ) : (
-      <SessionCards sessions={list} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} />
+      <SessionCards sessions={list} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     );
+
+  // sessions-live FR-79: all at once (the mutation never rejects: each failure comes back in `failed`); the failed ones
+  // stay picked, the mode on, so that they can be tried again.
+  const archivePicked = (list: Session[]) =>
+    archiveMany.mutate(
+      list.map((s) => s.id),
+      {
+        onSuccess: ({ done, failed: failures }) => {
+          setBulkAsked(null);
+          const [first] = failures;
+          if (!first) {
+            setPicked(null);
+            showToast({ title: tn("sessions.toast.bulkArchived", done.length), hint: t(done.length === 1 ? "sessions.toast.archivedHint" : "sessions.toast.bulkArchivedHint") });
+            return;
+          }
+          setPicked(new Set(failures.map((f) => f.id)));
+          showToast({
+            title: t("sessions.toast.bulkPartial", { done: done.length, failed: failures.length }),
+            hint: t("sessions.toast.bulkPartialHint", { reason: errorText(first.error) }),
+            tone: "danger",
+          });
+        },
+      },
+    );
+  const onArchivePicked = () => {
+    const confirm = bulkArchiveConfirmOf(pickedShown, flags.isFlagged);
+    if (confirm === null) archivePicked(pickedShown);
+    else setBulkAsked({ confirm, sessions: pickedShown });
+  };
 
   // sessions-live FR-62, FR-66: a session started closes the window or the confirmation; a failed start keeps it open
   // with its error.
@@ -608,6 +657,8 @@ export function SessionsLivePage() {
         onShowClosed={setShowClosed}
         search={search}
         onSearch={setSearch}
+        isSelecting={picked !== null}
+        onSelect={() => !archiveMany.isPending && setPicked((current) => (current === null ? new Set() : null))}
         onZen={toggleZen}
       />}
       <div className={styles.body}>
@@ -624,6 +675,16 @@ export function SessionsLivePage() {
           ) : (
             <>
               {query.isError && <ErrorMessage>{t("sessions.page.refreshError", { message: query.error.message || t("sessions.page.errorUnknown") })}</ErrorMessage>}
+              {picked !== null && (
+                <SelectionBar
+                  count={pickedShown.length}
+                  pickableCount={pickable.length}
+                  isPending={archiveMany.isPending}
+                  onToggleAll={() => setPicked(pickedShown.length === pickable.length ? new Set() : new Set(pickable.map((s) => s.id)))}
+                  onArchive={onArchivePicked}
+                  onLeave={() => setPicked(null)}
+                />
+              )}
               {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
               {blocks.map((b) => (
                 <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))}>
@@ -684,6 +745,21 @@ export function SessionsLivePage() {
         }}
       >
         {asked?.kind === "archive" && asked.session.note && <NoteText note={asked.session.note} />}
+      </ConfirmDialog>
+      <ConfirmDialog
+        isOpen={bulkAsked !== null}
+        title={bulkAsked?.confirm.title ?? ""}
+        message={bulkAsked?.confirm.message ?? ""}
+        confirmLabel={bulkAsked?.confirm.confirmLabel ?? ""}
+        cancelLabel={t("sessions.archiveConfirm.cancel")}
+        isPending={archiveMany.isPending}
+        error={null}
+        onConfirm={() => bulkAsked && archivePicked(bulkAsked.sessions)}
+        onCancel={() => {
+          if (!archiveMany.isPending) setBulkAsked(null);
+        }}
+      >
+        {bulkAsked?.sessions.map((s) => s.note && <NoteText key={s.id} note={s.note} />)}
       </ConfirmDialog>
       <ConfirmDialog
         isOpen={nextStart !== null}

@@ -43,7 +43,7 @@ export function SessionList({
   showProject,
   isNarrow,
   metaChars,
-  pickedIds = null,
+  pickedIds,
 }: {
   sessions: Session[];
   projectName: (projectId: string) => string;
@@ -57,7 +57,7 @@ export function SessionList({
   // The longest second line of every list on the page, so all their columns line up (FR-11).
   metaChars: number;
   // sessions-live FR-78: in selection mode, the picked sessions; a row that can be archived then toggles on a click.
-  pickedIds?: ReadonlySet<string> | null;
+  pickedIds: ReadonlySet<string> | null;
 }) {
   return (
     <ul className={`${styles.rows} ${isNarrow ? styles.narrow : ""}`} style={{ "--meta-ch": metaChars } as CSSProperties}>
