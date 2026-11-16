@@ -17,10 +17,10 @@ The analysis started from the architecture notes of "Claude Fleet", a personal t
 ## Decisions
 
 - **Keep selo and Selo Ops.** Fleet has no equivalent of selo (lanes, specs, blueprints), and Selo Ops knows states only the plugin gives (« Commit à valider », « Job done », lane, step). Selo Ops' centre moves from a desktop dashboard to: what waits on me, answer it, start the next thing, be notified.
-- **No screen parsing.** Selo Ops never reads a terminal screen to guess a menu, and never types keys into a session's terminal on its own. This is the fragile part of Fleet (its menu parser, stamps and guards).
+- **No screen parsing.** Selo Ops never reads a terminal screen to guess a menu, and never types keys into a session's terminal on its own. This is the fragile part of Fleet (its menu parser, stamps and guards). Showing the screen read-only, never parsed, is allowed (work 8).
 - **Buttons, not a terminal.** The person answers with buttons. The structured data comes from files and hooks, never from the screen.
 - **Hooks are the channel for questions and permissions**, in both directions (work 3), if step 0 confirms it.
-- **A live terminal (`claude attach` in node-pty, piped to xterm.js) is out of the plan.** It comes back only if step 0 says a hook cannot carry an answer.
+- **A live terminal (`claude attach` in node-pty, piped to xterm.js) is out of the plan.** It comes back only if step 0 says a hook cannot carry an answer. Decided 2026-11-16: the person wants to look at a session's terminal; the screen of `claude logs`, refreshed, covers it (work 8), a live terminal only if that proves not enough.
 - **Access through a VPN with HTTPS (Tailscale assumed), never a public exposure.** Once Selo Ops answers sessions and starts them (auto mode included), it is a remote shell. The API keeps listening on `127.0.0.1`.
 - **The desktop-only zones are frozen, not removed**: diff explorer, zen mode, usage detail. No new work on them for this goal.
 - **Not taken from Fleet:** hosted pty sessions, the menu parser and digit typing, the orchestrator MCP and skills (pilot autonomous covers the need), the tray app, context recycling, usage-limit meters.
@@ -94,6 +94,11 @@ Done: [blueprints/2026-11-16-idle-reply.md](blueprints/2026-11-16-idle-reply.md)
 ### 7. Conversation in the detail
 
 Done: [blueprints/2026-11-16-conversation.md](blueprints/2026-11-16-conversation.md), built (`9c21dd6`, spec merged `c7263a5`).
+### 8. Session screen, read-only
+
+- Added 2026-11-16 at the person's request (« pouvoir le consulter »), the cheap way chosen over a live terminal.
+- In the detail of a CLI background session (job id known, process alive), a « Écran » section shows what Claude Code displays, from `claude logs {jobId}`, run on demand and refreshed every 5 s while the section is open; read-only, no input. A session of the desktop app or a terminal has no job: no section.
+- Depends on: nothing.
 
 ## Not covered, known
 
