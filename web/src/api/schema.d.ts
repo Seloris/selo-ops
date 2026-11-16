@@ -293,8 +293,17 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description The session is neither in the export nor running outside selo */
+                /** @description The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A session Selo Ops launched that the export has not seen yet (launch_not_seen) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -342,7 +351,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description The session is neither in the export nor running outside selo */
+                /** @description The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -386,7 +395,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description The session is neither in the export nor running outside selo */
+                /** @description The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -474,7 +483,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session is neither in the export nor running outside selo */
+                /** @description The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -527,7 +536,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer a question or a permission the session's hook waits on: the answer written to the export's answers folder for the hook to read */
+        /** Answer a question or a permission the session's hook waits on, or release it to Claude Code's dialog: the answer written to the export's answers folder for the hook to read */
         post: {
             parameters: {
                 query?: never;
@@ -548,6 +557,9 @@ export interface paths {
                         /** @enum {string} */
                         behavior: "allow" | "deny";
                         message?: string;
+                    } | {
+                        /** @enum {boolean} */
+                        release: true;
                     };
                 };
             };
@@ -627,7 +639,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session is neither in the export nor running outside selo */
+                /** @description The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -902,7 +914,7 @@ export interface paths {
                         "application/json": components["schemas"]["SessionScreen"];
                     };
                 };
-                /** @description The session is neither in the export nor running outside selo */
+                /** @description The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1655,7 +1667,7 @@ export interface components {
             phase: components["schemas"]["SessionState"];
         };
         /** @enum {string} */
-        SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "stopped" | "working" | "turn-ended" | "job-done";
+        SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "start-blocked" | "stopped" | "working" | "starting" | "turn-ended" | "job-done";
         SessionWait: {
             stamp: string;
             /** @enum {string} */

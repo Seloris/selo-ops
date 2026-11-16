@@ -22,6 +22,12 @@ Pages: `sessions-live` · Domain: `session`, `app` · Components: `api`, `web`
 - i18n → the keys keep their names, only their values change
 - Risk → `remote.json` on while Selo Ops is down: every question at the PC waits 9 min 30 (accepted; the switch turns it off)
 
+### Decided during build
+- Stage commits → both stages' code landed in `ab3ab40` « commit », a commit of the whole tree made outside this build while it waited on other sessions' files; stage 2's own commit carries the regenerated client and this blueprint
+- The switch before its first read → on, its default, so it never flashes amber
+- Its track while on → mint `--accent` (the active setting); amber only while off
+- « Répondre dans Claude Code » → a `quiet` button before the wait's other buttons, in the question and the permission forms
+
 ## Stages
 1. api — `feat(answers-first): api — the phone mode on by default, a wait released to Claude Code`
 2. web — `feat(answers-first): web — « Répondre dans Selo Ops » and « Répondre dans Claude Code » on a wait`
@@ -32,8 +38,8 @@ Pages: `sessions-live` · Domain: `session`, `app` · Components: `api`, `web`
 - browser: demo: the switch reads « Répondre dans Selo Ops », amber once off, back on after a reload; a waiting question and a waiting permission released → toast and « Relâchée · réponds dans Claude Code »; the read-only reason's new text; at 1280, 640 and 360 px
 
 ## Progress
-- [ ] Stage 1 — api
-- [ ] Stage 2 — web
+- [x] Stage 1 — api
+- [x] Stage 2 — web
 - [ ] Review
 - [ ] Browser test
 - [ ] Spec merged
