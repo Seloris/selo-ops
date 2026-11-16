@@ -40,6 +40,6 @@ Pages: `sessions-live` · Domain: `session`, `app` · Components: `api`, `web`
 ## Progress
 - [x] Stage 1 — api
 - [x] Stage 2 — web
-- [ ] Review
+- [x] Review
 - [ ] Browser test
 - [ ] Spec merged

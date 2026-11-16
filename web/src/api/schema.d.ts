@@ -571,7 +571,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description The stamp is no UUID, a text is blank or longer than 2000 characters, or the answer does not fit the wait: a question unknown or left unanswered, several answers or a label no option holds, the wrong kind */
+                /** @description The stamp is no UUID, a text is blank or longer than 2000 characters, or the answer does not fit the wait: a question unknown or left unanswered, several answers or a label no option holds, the wrong kind, or a release sent with an answer or a behavior */
                 400: {
                     headers: {
                         [name: string]: unknown;

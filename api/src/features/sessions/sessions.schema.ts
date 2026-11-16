@@ -457,7 +457,7 @@ registry.registerPath({
   request: { params: waitParamsSchema, body: { content: { "application/json": { schema: waitAnswerBodySchema } } } },
   responses: {
     204: { description: "Written; the hook hands it to Claude Code" },
-    400: problem("The stamp is no UUID, a text is blank or longer than 2000 characters, or the answer does not fit the wait: a question unknown or left unanswered, several answers or a label no option holds, the wrong kind"),
+    400: problem("The stamp is no UUID, a text is blank or longer than 2000 characters, or the answer does not fit the wait: a question unknown or left unanswered, several answers or a label no option holds, the wrong kind, or a release sent with an answer or a behavior"),
     409: problem("The wait is answered, gone, not held by its hook, past its deadline, another session's, or answered meanwhile (wait_resolved)"),
   },
 });

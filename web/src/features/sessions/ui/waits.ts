@@ -56,7 +56,6 @@ export const permissionAnswerOf = (behavior: "allow" | "deny", message: string) 
 
 // sessions-live FR-75: a wait released to Claude Code's dialog (`session` BR-33), else answered.
 export type WaitOutcome = "sent" | "released" | "resolved";
-export const RELEASE = { release: true } as const;
 export const sentOutcomeOf = (body: object): WaitOutcome => ("release" in body ? "released" : "sent");
 
 // sessions-live FR-75: a wait answered, gone or past its deadline meanwhile.

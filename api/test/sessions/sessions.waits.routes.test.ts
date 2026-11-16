@@ -330,6 +330,21 @@ describe("waits of the export", () => {
       expect(ctx.written.answerNames().sort()).toEqual([`${question.stamp}.json`, `${asked.stamp}.json`].sort());
     });
 
+    it("refuses a release once the wait has its answer (409 wait_resolved)", async () => {
+      // Arrange
+      const wait = buildPendingFile();
+      const file = exported("working", wait);
+      ctx.seed.answer(wait.stamp, JSON.stringify({ stamp: wait.stamp, answers: { "Which colour?": "Red" } }));
+
+      // Act
+      const res = await answer(file.sessionId, wait.stamp, { release: true });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("wait_resolved");
+      expect(ctx.written.answer(wait.stamp)).toMatchObject({ answers: { "Which colour?": "Red" } });
+    });
+
     it("refuses a release once the wait is past its deadline (409 wait_resolved)", async () => {
       // Arrange
       const wait = buildPendingFile();

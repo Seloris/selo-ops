@@ -15,7 +15,12 @@ const db = openDatabase(config.PGLITE_DIR);
 await migrateDatabase(db);
 // `question` BR-04: a run cut by the previous stop has no process left to answer.
 await createQuestionRepository(db).interruptRunning(systemClock.now());
-createRemoteService({ opsDir: config.opsDir, clock: systemClock }).turnOnWhenAbsent();
+// `session` BR-32: a setting the read side already treats as optional never keeps the API from starting.
+try {
+  createRemoteService({ opsDir: config.opsDir, clock: systemClock }).turnOnWhenAbsent();
+} catch (error) {
+  console.warn("phone mode not turned on:", error instanceof Error ? error.message : error);
+}
 const app = createApp({
   db,
   clock: systemClock,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionWait } from "../data/sessionView.ts";
-import { answersOf, countdownText, isAnswerComplete, isOneTap, isResolvedCode, permissionAnswerOf, readOnlyReason, RELEASE, sentOutcomeOf, timeLeft, type AnswerDraft } from "./waits.ts";
+import { answersOf, countdownText, isAnswerComplete, isOneTap, isResolvedCode, permissionAnswerOf, readOnlyReason, sentOutcomeOf, timeLeft, type AnswerDraft } from "./waits.ts";
 
 const NOW = Date.parse("2026-11-16T10:00:00.000Z");
 
@@ -95,12 +95,8 @@ describe("waits (sessions-live FR-74, FR-75)", () => {
   });
 
   describe("release (sessions-live FR-75, `session` BR-33)", () => {
-    it("sends a release with neither answers nor a behavior, so the hook gives Claude Code's dialog", () => {
-      expect(RELEASE).toEqual({ release: true });
-    });
-
     it("reads a release sent as « Relâchée », any other answer as « Réponse envoyée »", () => {
-      expect(sentOutcomeOf(RELEASE)).toBe("released");
+      expect(sentOutcomeOf({ release: true })).toBe("released");
       expect(sentOutcomeOf({ behavior: "allow" })).toBe("sent");
       expect(sentOutcomeOf({ answers: { "Which colour?": "Blue" } })).toBe("sent");
     });

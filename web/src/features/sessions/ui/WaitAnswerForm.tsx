@@ -9,7 +9,7 @@ import type { SessionWait } from "../data/sessionView.ts";
 import type { WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { QuestionHead, WaitStatus, WaitView } from "./WaitView.tsx";
 import { REPLY_MAX as ANSWER_MAX } from "./reply.ts";
-import { answersOf, isAnswerComplete, isOneTap, permissionAnswerOf, RELEASE, type AnswerDraft } from "./waits.ts";
+import { answersOf, isAnswerComplete, isOneTap, permissionAnswerOf, type AnswerDraft } from "./waits.ts";
 import styles from "./WaitAnswerForm.module.css";
 
 type Question = NonNullable<SessionWait["questions"]>[number];
@@ -47,7 +47,7 @@ export function WaitAnswerForm({
     onSend(body);
   };
   const release = (
-    <Button size="sm" variant="quiet" disabled={isLocked} onClick={() => send("release", RELEASE)}>
+    <Button size="sm" variant="quiet" disabled={isLocked} onClick={() => send("release", { release: true })}>
       {sending("release", t("sessions.wait.release"))}
     </Button>
   );
