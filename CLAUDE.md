@@ -57,5 +57,6 @@ Prerequisites: Node 22 or later, `npm ci` in `api/` and in `web/`. No database s
 
 1. **api** (`api/`): first run and after every new migration `npm run db:migrate`; then `npm run dev` → http://localhost:3000. Reads the ops export folder (`~/.claude/selo`, or `SELO_OPS_DIR`).
 2. **web** (`web/`): `npm run dev` → http://localhost:5173, its `/api` proxy on the API.
+3. **desktop** (`desktop/`, optional, the host machine only): Windows tray app, needs Rust and the MSVC Build Tools; `npm run tauri dev`, or the installed `.msi`. It starts the API itself (`desktop/CLAUDE.md`); `/selo-flow:run` never starts it.
 
 `/selo-flow:run` (or `npm run app` at the root, outside a session) starts both on this worktree's slot (ports + 10 per slot). Demo (seeded data): `/selo-flow:run — demo` or `npm run app:demo` → API on 3101, web on 5181.

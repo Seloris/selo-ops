@@ -11,3 +11,6 @@ components:
   - name: web
     path: web
     needs: [api]
+  - name: desktop
+    path: desktop
+    needs: [web]
