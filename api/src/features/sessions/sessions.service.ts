@@ -7,7 +7,7 @@ import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile,
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
-import type { GitPlace, OutsideSession, OutsideSessionReader, PermissionWait } from "./sessions.outside.js";
+import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SessionArchiveRepository, SessionLinkRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLink, SessionStop } from "./sessions.table.js";
@@ -437,6 +437,7 @@ export function createSessionService({
   appSettings,
   waitFiles,
   replyStopPoll = REPLY_STOP_POLL,
+  isProcessAlive = isPidAlive,
   clock,
 }: {
   opsExport: OpsExportReader;
@@ -458,6 +459,8 @@ export function createSessionService({
   // `session` BR-33: the waits' pending files read at answer time, and the answers written.
   waitFiles: WaitFiles;
   replyStopPoll?: { intervalMs: number; attempts: number };
+  // Whether a stopped session's process still exists: the system's in the server, a fake in the tests.
+  isProcessAlive?: (pid: number) => boolean;
   clock: Clock;
 }) {
   // `session` BR-11, BR-25: what a status file names is kept, the file goes when the process ends; a field it lacks
@@ -594,17 +597,22 @@ export function createSessionService({
         if (session.runId !== runId) throw new ConflictError("run_changed", REPLY_REFUSALS.run_changed);
         if (!session.canReply) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
         // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
-        const running = outsideSessions.liveStatusesOf(id).find((status) => status.kind === BACKGROUND_KIND);
+        const live = outsideSessions.liveStatusesOf(id);
+        const running = live.find((status) => status.kind === BACKGROUND_KIND);
         if (running !== undefined) {
           const jobId = jobIdOf(running.jobId) ?? (await findSession(id)).link?.jobId ?? null;
           if (jobId === null) throw new ConflictError("no_job_id", REPLY_REFUSALS.no_job_id);
           await stopNow(id, runId, jobId);
+          // Claude Code removes the status file before its process ends, and its daemon holds the session a moment after the
+          // process: a resume sent meanwhile starts a copy. Both awaited, then one more interval.
+          const pids = live.map((status) => status.pid);
           let attempts = 0;
-          while (outsideSessions.liveStatusesOf(id).length > 0) {
+          while (outsideSessions.liveStatusesOf(id).length > 0 || pids.some((pid) => isProcessAlive(pid))) {
             if (attempts === replyStopPoll.attempts) throw new AppError(504, "stop_not_landed", "");
             attempts += 1;
             await sleep(replyStopPoll.intervalMs);
           }
+          await sleep(replyStopPoll.intervalMs);
         }
         let resumed;
         try {

@@ -276,6 +276,8 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
   const launcher = createFakeLauncher();
   const stopper = createFakeStopper();
   const pusher = createFakePusher();
+  // A stopped process ends with its status file unless a test says otherwise: the test runner's own pid never ends.
+  let processAlive: (pid: number) => boolean = () => false;
   const app = createApp({
     db,
     clock,
@@ -290,6 +292,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
     pusher: pusher.pusher,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
+    isProcessAlive: (pid) => processAlive(pid),
   });
   const seed = {
     ...ops.seed,
@@ -304,6 +307,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
     launcher.clear();
     stopper.clear();
     pusher.clear();
+    processAlive = () => false;
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
       where table_schema = 'public' and table_name <> '__drizzle_migrations'
@@ -319,5 +323,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
     settings.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear };
+  return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

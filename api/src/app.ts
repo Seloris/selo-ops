@@ -64,12 +64,14 @@ export interface AppContext {
   questionTimeoutMs?: number;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
   replyStopPoll?: { intervalMs: number; attempts: number };
+  // `session` BR-29: whether a stopped session's process still exists; the system's unless a test says otherwise.
+  isProcessAlive?: (pid: number) => boolean;
   // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
   allowedHosts?: string[];
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, pusher, questionTimeoutMs, replyStopPoll, allowedHosts = [] }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, pusher, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [] }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   app.use(express.json());
@@ -95,6 +97,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     appSettings,
     waitFiles: createWaitFiles(opsDir),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
+    ...(isProcessAlive === undefined ? {} : { isProcessAlive }),
     clock,
   });
   app.use(sessionsRoutes({ sessions }));

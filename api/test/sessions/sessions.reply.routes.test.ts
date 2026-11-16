@@ -143,6 +143,36 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(order).toEqual(["stop", "gone", "resume"]);
   });
 
+  it("resumes only once the stopped process itself ended, its status file gone at once", async () => {
+    // Arrange: Claude Code's stop removes the status file as it returns, its process ends a moment later.
+    await turnCliOn();
+    const { file, run } = await seedIdle("turn-ended");
+    seedRunning(file.sessionId);
+    let isAlive = true;
+    const order: string[] = [];
+    ctx.answerAlive((pid) => pid === process.pid && isAlive);
+    ctx.answerStop(() => {
+      order.push("stop");
+      ctx.clearStatus();
+      setTimeout(() => {
+        isAlive = false;
+        order.push("ended");
+      }, 25);
+      return Promise.resolve();
+    });
+    ctx.answerResume((input) => {
+      order.push("resume");
+      return Promise.resolve({ id: NEW_JOB_ID, sessionId: input.sessionId });
+    });
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(order).toEqual(["stop", "ended", "resume"]);
+  });
+
   it("returns 504 stop_not_landed and resumes nothing when the process outlives the stop", async () => {
     // Arrange
     await turnCliOn();
