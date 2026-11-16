@@ -1,4 +1,4 @@
-/* app FR-17: a header tab that holds a switch; amber only while on, since it then makes sessions wait on the person. */
+/* app FR-17: a header tab that holds a switch; amber only while off, the unusual state: questions go back to Claude Code. */
 .switch {
   display: inline-flex;
   align-items: center;
@@ -32,8 +32,8 @@
   opacity: 0.7;
 }
 
-.on,
-.on:hover {
+.off,
+.off:hover {
   color: var(--warn);
   background: var(--warn-soft);
 }
@@ -62,7 +62,7 @@
 }
 
 .on .track {
-  background: var(--warn);
+  background: var(--accent);
   box-shadow: none;
 }
 

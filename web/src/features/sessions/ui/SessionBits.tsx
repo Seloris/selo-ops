@@ -1,5 +1,5 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
-import { CommitIcon, FileIcon, NoteIcon, QuestionIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import type { Session } from "../data/sessionView.ts";
@@ -75,6 +75,16 @@ export function NoteText({ note }: { note: string }) {
     <span className={styles.note}>
       <NoteIcon />
       <span>{note}</span>
+    </span>
+  );
+}
+
+// sessions-live FR-78: the box a row or a card shows in selection mode, checked once picked; drawn, not an input, since
+// the whole row is the toggle (a button holds no input).
+export function PickMark({ isPicked }: { isPicked: boolean }) {
+  return (
+    <span className={`${styles.pick} ${isPicked ? styles.picked : ""}`} aria-hidden="true">
+      {isPicked && <CheckIcon />}
     </span>
   );
 }

@@ -13,8 +13,10 @@ const STATE_LABELS: Record<SessionState, string> = {
   "awaiting-answer": "Attend ta réponse",
   "awaiting-permission": "Attend ta permission",
   "awaiting-commit": "Commit à valider",
+  "start-blocked": "Bloquée au démarrage",
   stopped: "Arrêtée",
   working: "En cours",
+  starting: "Démarrage…",
   "turn-ended": "Tour terminé",
   "job-done": "Job done",
 };

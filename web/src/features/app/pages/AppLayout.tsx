@@ -22,12 +22,12 @@ export function AppLayout() {
   const { choice, update } = useNotifyChoice();
   const device = usePushDevice();
   const notify = { states: choice.states, onToggle: (state: (typeof choice.states)[number]) => update((c) => toggleState(c, state)), device };
-  // app FR-17: the phone mode as read; a failed save toasts its error and keeps it.
+  // app FR-17: the phone mode as read, on until read otherwise (its default); a failed save toasts its error and keeps it.
   const remote = useRemoteQuery();
   const saveRemote = useSaveRemoteMutation();
   const [phoneError, setPhoneError] = useState<{ id: number; message: string } | null>(null);
   const phone = {
-    isOn: remote.data?.phone ?? false,
+    isOn: remote.data?.phone ?? true,
     isSaving: saveRemote.isPending,
     onChange: (isOn: boolean) => saveRemote.mutate(isOn, { onError: (error) => setPhoneError({ id: Date.now(), message: error.message || t("app.phone.failedUnknown") }) }),
   };

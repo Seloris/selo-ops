@@ -1,0 +1,26 @@
+/* sessions-live FR-78: kept in sight at the top of the list while it scrolls. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  backdrop-filter: blur(12px);
+}
+
+.count {
+  font-size: 0.9em;
+  font-weight: 500;
+}
+
+.end {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

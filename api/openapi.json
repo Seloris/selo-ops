@@ -1048,8 +1048,10 @@
           "awaiting-answer",
           "awaiting-permission",
           "awaiting-commit",
+          "start-blocked",
           "stopped",
           "working",
+          "starting",
           "turn-ended",
           "job-done"
         ]
@@ -2974,7 +2976,17 @@
             "description": "Archived"
           },
           "404": {
-            "description": "The session is neither in the export nor running outside selo",
+            "description": "The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A session Selo Ops launched that the export has not seen yet (launch_not_seen)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3023,7 +3035,7 @@
             "description": "Back in the list"
           },
           "404": {
-            "description": "The session is neither in the export nor running outside selo",
+            "description": "The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3054,7 +3066,7 @@
             "description": "Stopped"
           },
           "404": {
-            "description": "The session is neither in the export nor running outside selo",
+            "description": "The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3150,7 +3162,7 @@
             }
           },
           "404": {
-            "description": "The session is neither in the export nor running outside selo",
+            "description": "The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3194,7 +3206,7 @@
     },
     "/v1/sessions/{id}/waits/{stamp}/answer": {
       "post": {
-        "summary": "Answer a question or a permission the session's hook waits on: the answer written to the export's answers folder for the hook to read",
+        "summary": "Answer a question or a permission the session's hook waits on, or release it to Claude Code's dialog: the answer written to the export's answers folder for the hook to read",
         "parameters": [
           {
             "schema": {
@@ -3267,6 +3279,21 @@
                     },
                     "required": [
                       "behavior"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "release": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      }
+                    },
+                    "required": [
+                      "release"
                     ],
                     "additionalProperties": false
                   }
@@ -3349,7 +3376,7 @@
             }
           },
           "404": {
-            "description": "The session is neither in the export nor running outside selo",
+            "description": "The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3607,7 +3634,7 @@
             }
           },
           "404": {
-            "description": "The session is neither in the export nor running outside selo",
+            "description": "The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -78,6 +78,13 @@
       "when": 1794826488978,
       "tag": "0010_push_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794844773738,
+      "tag": "0011_session_launches",
+      "breakpoints": true
     }
   ]
 }

@@ -277,6 +277,32 @@ export function archiveConfirmOf(s: Session, isFlagged: boolean): Confirm | null
   };
 }
 
+// sessions-live FR-79: one confirmation for a selection, summing what each session's own would say (FR-22, FR-65);
+// none when no session of it would ask; a selection of one asks that session's own.
+export function bulkArchiveConfirmOf(sessions: Session[], isFlagged: (id: string) => boolean): Confirm | null {
+  const [only] = sessions;
+  if (sessions.length === 1 && only) return archiveConfirmOf(only, isFlagged(only.id));
+  if (sessions.every((s) => archiveConfirmOf(s, isFlagged(s.id)) === null)) return null;
+  const notDone = sessions.filter((s) => !isFinished(s));
+  const flagged = sessions.filter((s) => isFlagged(s.id)).length;
+  const noted = sessions.filter((s) => s.note).length;
+  const toStop = sessions.filter((s) => s.canStop).length;
+  const states = [...new Set(notDone.map(stateLabel))].map((label) => `« ${label} »`).join(", ");
+  const lines = [
+    toStop > 0 && tn("sessions.bulkArchive.willStop", toStop),
+    flagged > 0 && tn("sessions.bulkArchive.flagged", flagged),
+    notDone.length > 0 && tn("sessions.bulkArchive.notDone", notDone.length, { states }),
+    noted > 0 && tn("sessions.bulkArchive.hasNote", noted),
+    t("sessions.bulkArchive.after"),
+  ].filter((line): line is string => typeof line === "string");
+  const count = sessions.length;
+  return {
+    title: toStop > 0 ? t("sessions.bulkArchive.stopTitle", { count }) : t("sessions.bulkArchive.title", { count }),
+    message: lines.join(" "),
+    confirmLabel: t(toStop > 0 ? "sessions.archiveConfirm.stopConfirm" : "sessions.archiveConfirm.confirm"),
+  };
+}
+
 // The codes a stop, or an archive that stops, answers with (`session` BR-26); any other code keeps the problem's detail.
 const ACTION_ERRORS: ReadonlySet<string> = new Set(["stop_timeout", "claude_not_found", "stop_failed", "not_cli_session", "already_stopped", "no_job_id", "session_closed"]);
 

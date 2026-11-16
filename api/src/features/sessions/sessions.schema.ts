@@ -10,11 +10,14 @@ export const SESSION_STATES = [
   "awaiting-answer",
   "awaiting-permission",
   "awaiting-commit",
+  // `session` BR-35: a launch the export has not seen yet, past 30 s, then under 30 s.
+  "start-blocked",
   "stopped",
   "working",
+  "starting",
   "turn-ended",
   "job-done",
-] as const satisfies readonly (Phase | "awaiting-permission")[];
+] as const satisfies readonly (Phase | "awaiting-permission" | "start-blocked" | "starting")[];
 
 export const sessionStateSchema = z.enum(SESSION_STATES).meta({ id: "SessionState" });
 
@@ -252,10 +255,12 @@ export const waitParamsSchema = z.object({ id: z.string().min(1), stamp: z.uuid(
 export const ANSWER_MAX = 2000;
 const answerTextSchema = z.string().trim().min(1).max(ANSWER_MAX);
 // A question's answer: each question's text to an option's label or a free text, or for a multi-select its labels; a
-// permission's: allow, or deny with an optional message to Claude. Checked against the wait's pending file by the service.
+// permission's: allow, or deny with an optional message to Claude; either may be released to Claude Code's dialog instead.
+// Checked against the wait's pending file by the service.
 export const waitAnswerBodySchema = z.union([
   z.strictObject({ answers: z.record(z.string(), z.union([answerTextSchema, z.array(answerTextSchema).min(1)])) }),
   z.strictObject({ behavior: z.enum(["allow", "deny"]), message: z.string().trim().max(ANSWER_MAX).optional() }),
+  z.strictObject({ release: z.literal(true) }),
 ]);
 export type WaitAnswerBody = z.infer<typeof waitAnswerBodySchema>;
 
@@ -407,7 +412,8 @@ registry.registerPath({
   request: { params: sessionParamsSchema },
   responses: {
     204: { description: "Archived" },
-    404: problem("The session is neither in the export nor running outside selo"),
+    404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
+    409: problem("A session Selo Ops launched that the export has not seen yet (launch_not_seen)"),
     502: problem("Claude Code was not found, or failed to stop the session: its own words as the detail"),
     504: problem("Claude Code did not stop the session within 30 s"),
   },
@@ -420,7 +426,7 @@ registry.registerPath({
   request: { params: sessionParamsSchema },
   responses: {
     204: { description: "Stopped" },
-    404: problem("The session is neither in the export nor running outside selo"),
+    404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
     409: problem("The session is no CLI one (not_cli_session), is already stopped (already_stopped), has no known job id (no_job_id) or ended in Claude Code (session_closed)"),
     502: problem("Claude Code was not found, or failed to stop the session: its own words as the detail"),
     504: problem("Claude Code did not stop the session within 30 s"),
@@ -435,7 +441,7 @@ registry.registerPath({
   responses: {
     204: { description: "The session resumed under its own id" },
     400: problem("The prompt is blank, longer than 2000 characters or starts with « - », or the run id is missing"),
-    404: problem("The session is neither in the export nor running outside selo"),
+    404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
     409: problem(
       "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress)",
     ),
@@ -447,7 +453,7 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/waits/{stamp}/answer",
-  summary: "Answer a question or a permission the session's hook waits on: the answer written to the export's answers folder for the hook to read",
+  summary: "Answer a question or a permission the session's hook waits on, or release it to Claude Code's dialog: the answer written to the export's answers folder for the hook to read",
   request: { params: waitParamsSchema, body: { content: { "application/json": { schema: waitAnswerBodySchema } } } },
   responses: {
     204: { description: "Written; the hook hands it to Claude Code" },
@@ -463,7 +469,7 @@ registry.registerPath({
   request: { params: sessionParamsSchema },
   responses: {
     204: { description: "Back in the list" },
-    404: problem("The session is neither in the export nor running outside selo"),
+    404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
   },
 });
 
@@ -475,7 +481,7 @@ registry.registerPath({
   responses: {
     204: { description: "Saved, or removed" },
     400: problem("The text is missing or longer than 200 characters"),
-    404: problem("The session is neither in the export nor running outside selo"),
+    404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
   },
 });
 
@@ -534,7 +540,7 @@ registry.registerPath({
   request: { params: sessionParamsSchema },
   responses: {
     200: { description: "The screen's text, empty when nothing shows", content: { "application/json": { schema: sessionScreenSchema } } },
-    404: problem("The session is neither in the export nor running outside selo"),
+    404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
     409: problem("The session has no screen: no open CLI session, stopped, its job id unknown or its background process gone (no_screen)"),
     502: problem("Claude Code was not found, failed, exited non-zero or did not answer within 5 s (screen_failed): its own words as the detail"),
   },

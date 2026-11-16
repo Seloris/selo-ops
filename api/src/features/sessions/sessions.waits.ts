@@ -2,8 +2,12 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 import { pendingFileSchema, type PendingFile } from "./sessions.export.js";
 
-// The answer to a wait, as the selo-feed hook reads it (ops-export §9.3).
-export type WaitAnswer = { stamp: string; answers: Record<string, string | string[]> } | { stamp: string; behavior: "allow" | "deny"; message?: string };
+// The answer to a wait, as the selo-feed hook reads it (ops-export §9.3). A release holds neither `answers` nor `behavior`:
+// selo-feed 3.1.0's hook then prints nothing and Claude Code shows its own dialog (`session` BR-33).
+export type WaitAnswer =
+  | { stamp: string; answers: Record<string, string | string[]> }
+  | { stamp: string; behavior: "allow" | "deny"; message?: string }
+  | { stamp: string; release: true };
 
 // `session` BR-33: the one place Selo Ops writes into the export's folder for a wait. The stamp is a UUID (checked by the
 // route) before it names a file.

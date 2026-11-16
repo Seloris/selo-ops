@@ -5,7 +5,7 @@ import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../
 import { isOpen, isTodo, type Session } from "../data/sessionView.ts";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
 import { StartNextButton } from "./NextAction.tsx";
-import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, workLabel } from "./sessionText.ts";
 import { exactTokens, totalTokens } from "./usage.ts";
@@ -22,6 +22,7 @@ export function SessionCards({
   nextShown,
   outdatedIds,
   actions,
+  pickedIds = null,
 }: {
   sessions: Session[];
   showProject: boolean;
@@ -31,6 +32,8 @@ export function SessionCards({
   nextShown: Set<string>;
   outdatedIds: ReadonlySet<string>;
   actions: SessionActions;
+  // sessions-live FR-78: in selection mode, the picked sessions; a card that can be archived then toggles on a click.
+  pickedIds?: ReadonlySet<string> | null;
 }) {
   return (
     <ul className={styles.grid}>
@@ -40,10 +43,19 @@ export function SessionCards({
         const next = nextCommand(s);
         const hasNext = next !== null;
         const isNextOpen = hasNext && nextShown.has(s.id);
+        const isPickable = pickedIds !== null && s.canArchive;
+        const isPicked = isPickable && pickedIds.has(s.id);
         return (
           <li key={s.id} className={`${styles.card} ${tint} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
-            <button type="button" className={styles.main} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined}>
+            <button
+              type="button"
+              className={styles.main}
+              onClick={() => actions.onOpen(s.id)}
+              aria-current={s.id === selectedId || undefined}
+              aria-pressed={isPickable ? isPicked : undefined}
+            >
               <span className={styles.head}>
+                {isPickable && <PickMark isPicked={isPicked} />}
                 <StateLabel session={s} />
                 {showProject && <span className={styles.meta}>· {projectName(s.projectId)}</span>}
                 <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span></span>

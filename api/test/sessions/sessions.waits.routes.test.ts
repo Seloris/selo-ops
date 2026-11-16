@@ -313,6 +313,38 @@ describe("waits of the export", () => {
       expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, behavior: "deny" });
     });
 
+    it("writes a release for a question and for a permission, so the hook gives Claude Code's dialog", async () => {
+      // Arrange
+      const question = buildPendingFile();
+      const asked = permission();
+      const file = exported("working", question, asked);
+
+      // Act
+      const released = await answer(file.sessionId, question.stamp, { release: true });
+      const releasedPermission = await answer(file.sessionId, asked.stamp, { release: true });
+
+      // Assert
+      expect([released.status, releasedPermission.status]).toEqual([204, 204]);
+      expect(ctx.written.answer(question.stamp)).toEqual({ stamp: question.stamp, release: true });
+      expect(ctx.written.answer(asked.stamp)).toEqual({ stamp: asked.stamp, release: true });
+      expect(ctx.written.answerNames().sort()).toEqual([`${question.stamp}.json`, `${asked.stamp}.json`].sort());
+    });
+
+    it("refuses a release once the wait is past its deadline (409 wait_resolved)", async () => {
+      // Arrange
+      const wait = buildPendingFile();
+      const file = exported("working", wait);
+      ctx.clock.set(at(570_000));
+
+      // Act
+      const res = await answer(file.sessionId, wait.stamp, { release: true });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("wait_resolved");
+      expect(ctx.written.answerNames()).toEqual([]);
+    });
+
     describe("409 wait_resolved", () => {
       const refused = async (sessionId: string, stamp: string) => {
         const res = await answer(sessionId, stamp, { answers: { "Which colour?": "Blue" } });
@@ -421,6 +453,16 @@ describe("waits of the export", () => {
       it("for a deny message of 2001 characters", async () => {
         const wait = permission();
         await invalid(wait.stamp, { behavior: "deny", message: "x".repeat(2001) }, wait);
+      });
+
+      it("for a release sent with an answer", async () => {
+        const wait = buildPendingFile();
+        await invalid(wait.stamp, { release: true, answers: { "Which colour?": "Blue" } }, wait);
+      });
+
+      it("for a release sent with a behavior", async () => {
+        const wait = permission();
+        await invalid(wait.stamp, { release: true, behavior: "allow" }, wait);
       });
 
       it("for a blank text", async () => {

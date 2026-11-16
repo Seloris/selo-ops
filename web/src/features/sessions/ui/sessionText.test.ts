@@ -4,6 +4,7 @@ import {
   actionErrorText,
   ageDisplay,
   archiveConfirmOf,
+  bulkArchiveConfirmOf,
   awaitedOf,
   blockerHint,
   blockerLabel,
@@ -407,6 +408,61 @@ describe("archiveConfirmOf (sessions-live FR-22, FR-65)", () => {
 
     // Assert
     expect(confirm).toMatchObject({ title: "Archiver cette session ?", confirmLabel: "Archiver quand même" });
+  });
+});
+
+describe("bulkArchiveConfirmOf (sessions-live FR-79)", () => {
+  const notFlagged = () => false;
+
+  it("archives at once when no session of the selection would ask on its own", () => {
+    // Arrange
+    const sessions = [buildSession({ id: "a", state: "job-done" }), buildSession({ id: "b", origin: "cli", canStop: true, state: "turn-ended" })];
+
+    // Act / Assert
+    expect(bulkArchiveConfirmOf(sessions, notFlagged)).toBeNull();
+  });
+
+  it("asks the single session's own confirmation for a selection of one", () => {
+    // Arrange
+    const session = buildSession({ state: "working" });
+
+    // Act / Assert
+    expect(bulkArchiveConfirmOf([session], notFlagged)).toEqual(archiveConfirmOf(session, false));
+  });
+
+  it("sums what each session's confirmation would say, naming the states once each", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "a", state: "working" }),
+      buildSession({ id: "b", state: "working", note: "À relire" }),
+      buildSession({ id: "c", state: "awaiting-answer" }),
+      buildSession({ id: "d", state: "job-done" }),
+    ];
+
+    // Act
+    const confirm = bulkArchiveConfirmOf(sessions, (id) => id === "d");
+
+    // Assert
+    expect(confirm).toEqual({
+      title: "Archiver ces 4 sessions ?",
+      confirmLabel: "Archiver quand même",
+      message: "1 est marquée comme importante. 3 ne sont pas terminées (« En cours », « Attend ta réponse »). 1 porte une note. Elles quitteront la liste ; tu pourras les désarchiver.",
+    });
+  });
+
+  it("says « Arrêter et archiver » and counts every CLI session to stop, a finished one included", () => {
+    // Arrange
+    const sessions = [buildSession({ id: "a", origin: "cli", canStop: true, state: "working" }), buildSession({ id: "b", origin: "cli", canStop: true, state: "job-done" })];
+
+    // Act
+    const confirm = bulkArchiveConfirmOf(sessions, notFlagged);
+
+    // Assert
+    expect(confirm).toEqual({
+      title: "Arrêter et archiver ces 2 sessions ?",
+      confirmLabel: "Arrêter et archiver",
+      message: "2 seront d’abord arrêtées dans Claude Code. 1 n’est pas terminée (« En cours »). Elles quitteront la liste ; tu pourras les désarchiver.",
+    });
   });
 });
 

@@ -121,3 +121,27 @@
   width: 14px;
   height: 14px;
 }
+
+/* sessions-live FR-78: the shared checkbox's look (shared/ui/Checkbox), drawn inside a row or a card's button. */
+.pick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  color: var(--accent-text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+}
+
+.picked {
+  background: var(--accent);
+  border-color: var(--control-border-on);
+}
+
+.pick > svg {
+  width: 13px;
+  height: 13px;
+}

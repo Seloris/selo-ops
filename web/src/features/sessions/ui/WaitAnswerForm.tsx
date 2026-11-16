@@ -9,7 +9,7 @@ import type { SessionWait } from "../data/sessionView.ts";
 import type { WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { QuestionHead, WaitStatus, WaitView } from "./WaitView.tsx";
 import { REPLY_MAX as ANSWER_MAX } from "./reply.ts";
-import { answersOf, isAnswerComplete, isOneTap, permissionAnswerOf, type AnswerDraft } from "./waits.ts";
+import { answersOf, isAnswerComplete, isOneTap, permissionAnswerOf, RELEASE, type AnswerDraft } from "./waits.ts";
 import styles from "./WaitAnswerForm.module.css";
 
 type Question = NonNullable<SessionWait["questions"]>[number];
@@ -17,7 +17,8 @@ type Question = NonNullable<SessionWait["questions"]>[number];
 // sessions-live FR-75: the answer to a wait « en attente », in the detail. A single question with one choice sends the
 // option tapped, or its text; several questions or a multi-select send with « Envoyer » once each has an option or a
 // text; a permission is allowed, or denied with an optional message. While sent, every control waits and the button
-// pressed reads « Envoi… »; a failure shows its reason above the buttons, the answer kept.
+// pressed reads « Envoi… »; a failure shows its reason above the buttons, the answer kept. Every wait may instead be
+// released to Claude Code's dialog, with no confirmation.
 export function WaitAnswerForm({
   wait,
   now,
@@ -45,6 +46,11 @@ export function WaitAnswerForm({
     setPressed(key);
     onSend(body);
   };
+  const release = (
+    <Button size="sm" variant="quiet" disabled={isLocked} onClick={() => send("release", RELEASE)}>
+      {sending("release", t("sessions.wait.release"))}
+    </Button>
+  );
   const edit = (q: Question, change: Partial<AnswerDraft[string]>) =>
     setDraft((d) => ({ ...d, [q.question]: { picked: d[q.question]?.picked ?? [], text: d[q.question]?.text ?? "", ...change } }));
 
@@ -61,6 +67,7 @@ export function WaitAnswerForm({
           </p>
         )}
         <div className={styles.foot}>
+          {release}
           <Button size="sm" disabled={isLocked} onClick={() => send("deny", permissionAnswerOf("deny", message))}>
             {sending("deny", t("sessions.wait.deny"))}
           </Button>
@@ -148,6 +155,7 @@ export function WaitAnswerForm({
       )}
       <div className={styles.foot}>
         <WaitStatus wait={wait} now={now} />
+        {release}
         <Button type="submit" size="sm" variant="primary" disabled={!canSend} title={t("sessions.wait.shortcut")}>
           {sending("send", t("sessions.wait.send"))}
         </Button>

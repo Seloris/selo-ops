@@ -3,7 +3,7 @@
 Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 
 ## Spec delta
-- session + BR-35 — A session Selo Ops launched (BR-24) whose session id the launch returned is listed from its launch until the export sees it: « Démarrage… » for the first 30 s, then « Bloquée au démarrage », so that a session stuck on a dialog of Claude Code's start, which neither the export nor Remote Control see, still shows; it leaves the list with no history once the export sees it (the export's session then takes its place), once Selo Ops stops it (BR-26), or 1 h after its launch.
+- session + BR-35 — A session Selo Ops launched (BR-24) whose session id the launch returned is listed from its launch until the export sees it: « Démarrage… » for the first 30 s, then « Bloquée au démarrage », so that a session stuck on a dialog of Claude Code's start, which neither the export nor Remote Control see, still shows; it leaves the list with no history once the export sees it (the export's session then takes its place), once a running process's status file names it (the session outside selo then takes its place, BR-12), once Selo Ops stops it (BR-26), or 1 h after its launch.
 - session + BR-36 — A launched session not yet seen by the export (BR-35) holds its launch's project, folder, request and origin « CLI », and nothing the export gives; it has a screen (BR-34) and can be stopped (BR-26) through its launch's job id while it is listed, whether or not Claude Code's status file names its process; it can be neither archived, replied to nor opened in the desktop app.
 - session ~ BR-04 — « … not archived, and « Attend ta réponse », « Attend ta permission », « Commit à valider » or « Arrêtée ». » → « … not archived, and « Attend ta réponse », « Attend ta permission », « Commit à valider », « Bloquée au démarrage » (BR-35) or « Arrêtée ». »
 - sessions-live ~ FR-10 — « amber for « Attend ta réponse », « Attend ta permission » and « Commit à valider », … a pulsing blue dot for « En cours » (a blue no type of work and no other control uses), » → « amber for « Attend ta réponse », « Attend ta permission », « Commit à valider » and « Bloquée au démarrage », … a pulsing blue dot for « En cours » and « Démarrage… » (a blue no type of work and no other control uses), »
@@ -17,11 +17,20 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Push notification on a blocked start → not in this work (noted in the ideas).
 - Type of work of a launch row → « lancement », neutral like « hors selo » (the flow is only known from the export).
 
+### Decided during build
+- A launch whose process a status file names but the export does not (a workspace without the selo plugin) → leaves the list, the session outside selo taking its place; BR-35 says so (otherwise the same session would show twice).
+
 ## Technical defaults
 - Where the launch is kept → a new table of Selo Ops' own data, one row per launch (session id, job id, project, folder, request, launch time), written by the launch service beside the link it already saves; nothing kept when the launch returns no session id.
 - The 30 s and 1 h → computed by the API from the launch time with the injected clock; the page reads the state as it reads any other (one new value each of `SESSION_STATES`).
 - Stop of a launch row → the existing stop through Claude Code with the launch's job id; the row leaves at once (no stop record needed: the launch row is dropped on stop).
 - Screen of a launch row → the existing screen reader on the launch's job id; the status-file check of BR-34 does not apply to it.
+
+### Decided during build
+- Launch row's contract → no new field: `state` `starting` / `start-blocked` and `flow` `launch` tell it; `canArchive`, `canReply` false, `canStop`, `hasScreen` true; its project is the export's project file of its folder (else the folder), like a session of the export.
+- Seen, stopped or expired launches → deleted from the table by the next list or the stop; the stop is still kept in `session_stops`, tied to a `launch:{time}` run that no export run matches.
+- Archive of a launch row → `409 launch_not_seen`; a reply → the existing `409 not_resumable`; trails, files and conversation stay `404` (the web never asks them for a launch row).
+- Demo → its launcher answers a new session id, so a launch shows « Démarrage… » then « Bloquée au démarrage »; one launch stuck 200 s ago is seeded in selo-ops.
 
 ## Stages
 1. api — `feat(launch-visible): api — a launched session listed from its launch until the export sees it`

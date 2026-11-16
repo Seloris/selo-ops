@@ -4,7 +4,7 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { isOpen, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
-import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import { laneColor, requestText, rowContext, workLabel } from "./sessionText.ts";
 import { FlagButton } from "./FlagControls.tsx";
 import { NextButton } from "./NextAction.tsx";
@@ -43,6 +43,7 @@ export function SessionList({
   showProject,
   isNarrow,
   metaChars,
+  pickedIds = null,
 }: {
   sessions: Session[];
   projectName: (projectId: string) => string;
@@ -55,15 +56,26 @@ export function SessionList({
   isNarrow: boolean;
   // The longest second line of every list on the page, so all their columns line up (FR-11).
   metaChars: number;
+  // sessions-live FR-78: in selection mode, the picked sessions; a row that can be archived then toggles on a click.
+  pickedIds?: ReadonlySet<string> | null;
 }) {
   return (
     <ul className={`${styles.rows} ${isNarrow ? styles.narrow : ""}`} style={{ "--meta-ch": metaChars } as CSSProperties}>
       {sessions.map((s) => {
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
+        const isPickable = pickedIds !== null && s.canArchive;
+        const isPicked = isPickable && pickedIds.has(s.id);
         return (
           <li key={s.id} className={`${styles.row} ${tint} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
-            <button type="button" className={styles.main} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined}>
+            <button
+              type="button"
+              className={styles.main}
+              onClick={() => actions.onOpen(s.id)}
+              aria-current={s.id === selectedId || undefined}
+              aria-pressed={isPickable ? isPicked : undefined}
+            >
               <span className={styles.badge}>
+                {isPickable && <PickMark isPicked={isPicked} />}
                 <StateLabel session={s} />
                 <span className={styles.narrowOrigin}>
                   <OriginTag session={s} />

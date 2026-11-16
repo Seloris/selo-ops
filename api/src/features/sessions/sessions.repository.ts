@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionLinks, sessionNotes, sessionStops, type SessionArchive, type SessionLink, type SessionNote, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionLaunches, sessionLinks, sessionNotes, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionNote, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -86,6 +86,25 @@ export function createSessionNoteRepository(db: Database): SessionNoteRepository
     },
     remove: async (sessionId) => {
       await db.delete(sessionNotes).where(eq(sessionNotes.sessionId, sessionId));
+    },
+  };
+}
+
+export interface SessionLaunchRepository {
+  list(): Promise<SessionLaunch[]>;
+  save(launch: SessionLaunch): Promise<void>;
+  removeMany(sessionIds: string[]): Promise<void>;
+}
+
+export function createSessionLaunchRepository(db: Database): SessionLaunchRepository {
+  return {
+    list: () => db.select().from(sessionLaunches),
+    save: async (launch) => {
+      await db.insert(sessionLaunches).values(launch).onConflictDoNothing();
+    },
+    removeMany: async (sessionIds) => {
+      if (sessionIds.length === 0) return;
+      await db.delete(sessionLaunches).where(inArray(sessionLaunches.sessionId, sessionIds));
     },
   };
 }

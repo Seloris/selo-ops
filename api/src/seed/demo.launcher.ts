@@ -1,16 +1,18 @@
+import { randomUUID } from "node:crypto";
 import type { SessionLauncher } from "../features/launches/launches.launcher.js";
 import type { Pusher } from "../features/push/push.pusher.js";
 import type { SessionScreenReader } from "../features/sessions/sessions.screen.js";
 import type { SessionStopper } from "../features/sessions/sessions.stopper.js";
 
 // The demo never starts nor stops Claude Code: its launcher and its stopper answer a success after a short delay; a
-// resume answers the session it resumed, as Claude Code does when it continues the session under its own id.
+// launch answers a new session id the export never sees, so it shows « Démarrage… » then « Bloquée au démarrage »
+// (`session` BR-35); a resume answers the session it resumed, as Claude Code does when it continues it under its own id.
 const DEMO_LAUNCH_DELAY_MS = 800;
 const DEMO_STOP_DELAY_MS = 800;
 
 export function createDemoLauncher(delayMs = DEMO_LAUNCH_DELAY_MS): SessionLauncher {
   return {
-    launch: () => new Promise((resolve) => setTimeout(() => resolve({ id: "demo1234", sessionId: null }), delayMs)),
+    launch: () => new Promise((resolve) => setTimeout(() => resolve({ id: "demo1234", sessionId: randomUUID() }), delayMs)),
     resume: ({ sessionId }) => new Promise((resolve) => setTimeout(() => resolve({ id: "demo5678", sessionId }), delayMs)),
   };
 }

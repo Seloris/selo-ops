@@ -7,6 +7,7 @@ import { createWebPusher } from "./features/push/push.pusher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
 import { createClaudeScreenReader } from "./features/sessions/sessions.screen.js";
 import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
+import { createRemoteService } from "./features/remote/remote.service.js";
 import { systemClock } from "./shared/clock.js";
 
 const config = readConfig();
@@ -14,6 +15,7 @@ const db = openDatabase(config.PGLITE_DIR);
 await migrateDatabase(db);
 // `question` BR-04: a run cut by the previous stop has no process left to answer.
 await createQuestionRepository(db).interruptRunning(systemClock.now());
+createRemoteService({ opsDir: config.opsDir, clock: systemClock }).turnOnWhenAbsent();
 const app = createApp({
   db,
   clock: systemClock,

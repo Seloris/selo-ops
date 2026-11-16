@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Clock } from "../../shared/clock.js";
 import type { Remote } from "./remote.schema.js";
@@ -25,6 +25,11 @@ export function createRemoteService({ opsDir, clock }: { opsDir: string; clock: 
       writeFileSync(temp, JSON.stringify({ schemaVersion: 1, phone, at }));
       renameSync(temp, file);
       return { phone, at: phone ? at : null };
+    },
+
+    // `session` BR-32: on until the person turns it off; an existing file, even unreadable, is the person's and stays.
+    turnOnWhenAbsent(): void {
+      if (!existsSync(file)) this.save(true);
     },
   };
 }

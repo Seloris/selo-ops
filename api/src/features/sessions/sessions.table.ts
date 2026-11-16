@@ -40,3 +40,15 @@ export const sessionNotes = pgTable("session_notes", {
 });
 
 export type SessionNote = typeof sessionNotes.$inferSelect;
+
+// A session Selo Ops launched, kept until the export sees it, so that a session stuck before its first hook still shows
+// (`session` BR-35, BR-36).
+export const sessionLaunches = pgTable("session_launches", {
+  sessionId: text().primaryKey(),
+  jobId: text().notNull(),
+  folder: text().notNull(),
+  request: text().notNull(),
+  launchedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+export type SessionLaunch = typeof sessionLaunches.$inferSelect;

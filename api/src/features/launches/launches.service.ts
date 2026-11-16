@@ -1,7 +1,8 @@
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
-import type { SessionLinkRepository } from "../sessions/sessions.repository.js";
+import type { SessionLaunchRepository, SessionLinkRepository } from "../sessions/sessions.repository.js";
+import type { Clock } from "../../shared/clock.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
@@ -11,11 +12,15 @@ export function createLaunchService({
   appSettings,
   launcher,
   links,
+  launches,
+  clock,
 }: {
   projects: Pick<ProjectService, "launchTarget">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch">;
   launcher: SessionLauncher;
   links: Pick<SessionLinkRepository, "saveMany">;
+  launches: Pick<SessionLaunchRepository, "save">;
+  clock: Clock;
 }) {
   return {
     // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
@@ -36,6 +41,9 @@ export function createLaunchService({
       // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once
       // seen, and gives it all when Claude Code's session id was not known yet.
       if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId: jobIdOf(id), bridgeSessionId: null, desktopSessionId: null }]);
+      // `session` BR-35: listed from now until the export sees it; with no job id it could be neither stopped nor read.
+      const jobId = jobIdOf(id);
+      if (sessionId !== null && jobId !== null) await launches.save({ sessionId, jobId, folder: target.root, request: input.title, launchedAt: clock.now() });
       return { id, sessionId, name, folder: target.root };
     },
   };

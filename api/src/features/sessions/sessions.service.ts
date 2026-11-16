@@ -8,10 +8,10 @@ import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
-import type { SessionArchiveRepository, SessionLinkRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
+import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
-import type { SessionArchive, SessionLink, SessionStop } from "./sessions.table.js";
+import type { SessionArchive, SessionLaunch, SessionLink, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionScreen, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
@@ -158,6 +158,7 @@ const toWait = (wait: PendingFile, now: number): SessionWait => ({
 
 // `session` BR-33: the answer fits the wait it goes to, else a 400 naming the question at fault.
 function answerOf(wait: PendingFile, body: WaitAnswerBody): WaitAnswer {
+  if ("release" in body) return { stamp: wait.stamp, release: true };
   if ("behavior" in body) {
     if (wait.kind !== "permission") throw new ValidationError({ body: ["A question's wait takes answers, not a behavior"] });
     return body.behavior === "deny" && body.message ? { stamp: wait.stamp, behavior: "deny", message: body.message } : { stamp: wait.stamp, behavior: body.behavior };
@@ -182,6 +183,8 @@ interface FoundSession {
   runId: string;
   isClosed: boolean;
   link: Pick<SessionLink, "origin" | "jobId"> | null;
+  // `session` BR-36: a launch the export has not seen yet.
+  isLaunch?: boolean;
 }
 
 // Why a session cannot be stopped (`session` BR-26), null when it can.
@@ -391,6 +394,72 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
   };
 }
 
+// `session` BR-35: a background session starts in about 10 s; a launch nothing ever names goes after an hour.
+const START_BLOCKED_MS = 30_000;
+const LAUNCH_TTL_MS = 60 * 60_000;
+const launchRunIdOf = (launch: SessionLaunch) => `launch:${launch.launchedAt.toISOString()}`;
+const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launchedAt.getTime() < LAUNCH_TTL_MS;
+
+// `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
+// through its launch's job id.
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note"> {
+  const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
+  const launchedAt = launch.launchedAt.toISOString();
+  return {
+    id: launch.sessionId,
+    projectId: project?.repo ?? launch.folder,
+    branch: project?.branch ?? null,
+    folder: launch.folder,
+    flow: "launch",
+    skill: null,
+    mode: null,
+    trail: [],
+    isTrailCut: false,
+    request: launch.request,
+    isRequestCut: false,
+    isRequestImage: false,
+    blueprint: null,
+    step: null,
+    substep: null,
+    state: now - launch.launchedAt.getTime() < START_BLOCKED_MS ? "starting" : "start-blocked",
+    isClosed: false,
+    isArchived: false,
+    archivedAt: null,
+    canArchive: false,
+    question: null,
+    permissionTool: null,
+    waits: [],
+    pendingCommit: null,
+    error: null,
+    recap: null,
+    commits: [],
+    nextAction: null,
+    nextSteps: [],
+    model: null,
+    effort: null,
+    permissionMode: null,
+    blockers: [],
+    subagents: [],
+    usage: null,
+    runUsage: null,
+    runs: [],
+    isRunListCut: false,
+    touchedFiles: [],
+    desktopLink: null,
+    origin: "cli",
+    remoteControlLink: null,
+    isStopped: false,
+    canStop: true,
+    hasScreen: true,
+    runId: launchRunIdOf(launch),
+    canReply: false,
+    isOutsideSelo: false,
+    writtenBy: null,
+    createdAt: launchedAt,
+    updatedAt: launchedAt,
+  };
+}
+
 const LINK_FIELDS = ["origin", "jobId", "bridgeSessionId", "desktopSessionId"] as const;
 
 const STOP_REFUSALS = {
@@ -436,6 +505,7 @@ export function createSessionService({
   screenReader,
   linkReader,
   links,
+  launches,
   installedPlugins,
   git,
   conversations,
@@ -457,6 +527,8 @@ export function createSessionService({
   screenReader: SessionScreenReader;
   linkReader: SessionLinkReader;
   links: SessionLinkRepository;
+  // `session` BR-35: the sessions Selo Ops launched, kept until the export sees them.
+  launches: SessionLaunchRepository;
   installedPlugins: InstalledPluginReader;
   git: GitDiffReader;
   conversations: ConversationReader;
@@ -511,6 +583,8 @@ export function createSessionService({
     const { outside: running } = outsideSessions.read({ exported: await exportedIds(files, deletedSessionIds), now: clock.now().getTime() });
     const outside = running.find((o) => o.status.sessionId === id);
     if (outside) return { runId: runIdOf(outside), isClosed: false, link: linkOf(outside.status) };
+    const launch = (await launches.list()).find((l) => l.sessionId === id && isLaunchLive(l, clock.now().getTime()));
+    if (launch) return { runId: launchRunIdOf(launch), isClosed: false, link: { origin: "cli", jobId: launch.jobId }, isLaunch: true };
     throw new NotFoundError("Session", id);
   };
 
@@ -557,6 +631,12 @@ export function createSessionService({
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
       const withNote = (session: Omit<Session, "note">): Session => ({ ...session, note: noteOf.get(session.id) ?? null });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
+      // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.
+      const named = new Set([...withRun.map(({ file }) => file.sessionId), ...outside.map((o) => o.status.sessionId)]);
+      const allLaunches = await launches.list();
+      const isGone = (l: SessionLaunch) => named.has(l.sessionId) || !isLaunchLive(l, now);
+      await launches.removeMany(allLaunches.filter(isGone).map((l) => l.sessionId));
+      const launched = allLaunches.filter((l) => !isGone(l)).map((l) => toLaunchedSession(l, projects, now));
       const exportIds = withRun.map(({ file }) => projectIdOf(file, projects));
       const exportProjects = new Set(exportIds);
       const outsideGit = new Map(outside.filter((o) => !exportProjects.has(projectIdOfOutside(o))).map((o) => [projectIdOfOutside(o), o.git]));
@@ -582,8 +662,9 @@ export function createSessionService({
             )),
           ),
           ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
+          ...launched.map(withNote),
         ],
-        projects: projectsOf([...exportIds, ...outside.map(projectIdOfOutside)], projects, outsideGit),
+        projects: projectsOf([...exportIds, ...outside.map(projectIdOfOutside), ...launched.map((l) => l.projectId)], projects, outsideGit),
         plugins: installedPlugins.read(),
       };
     },
@@ -591,6 +672,8 @@ export function createSessionService({
     // sessions-live FR-65: an open CLI session not stopped yet is stopped first; a failed stop archives nothing.
     async archive(id: string): Promise<void> {
       const session = await findSession(id);
+      // `session` BR-36: nothing to archive until the export holds the session.
+      if (session.isLaunch === true) throw new ConflictError("launch_not_seen", "The export has not seen the launched session yet");
       const jobId = session.link?.jobId;
       if (stopRefusalOf(session, await stops.find(id)) === null && jobId != null) await stopNow(id, session.runId, jobId);
       await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now() });
@@ -661,6 +744,8 @@ export function createSessionService({
       const jobId = session.link?.jobId;
       if (refusal !== null || jobId == null) throw new ConflictError(refusal ?? "no_job_id", STOP_REFUSALS[refusal ?? "no_job_id"]);
       await stopNow(id, session.runId, jobId);
+      // `session` BR-35: a launch stopped leaves the list.
+      if (session.isLaunch === true) await launches.removeMany([id]);
     },
 
     // sessions-live FR-76, `session` BR-34: what « Arrêter » accepts, its background process running; the job id of its
@@ -668,7 +753,8 @@ export function createSessionService({
     async screen(id: string): Promise<SessionScreen> {
       const session = await findSession(id);
       const running = outsideSessions.liveStatusesOf(id).find((status) => status.kind === BACKGROUND_KIND);
-      const jobId = running === undefined ? null : (jobIdOf(running.jobId) ?? session.link?.jobId ?? null);
+      // `session` BR-36: a launch's process names itself in no status file before it starts.
+      const jobId = running !== undefined ? (jobIdOf(running.jobId) ?? session.link?.jobId ?? null) : session.isLaunch === true ? (session.link?.jobId ?? null) : null;
       if (stopRefusalOf(session, await stops.find(id)) !== null || jobId === null) throw new ConflictError("no_screen", "The session has no screen");
       let raw;
       try {

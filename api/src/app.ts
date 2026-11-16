@@ -22,7 +22,7 @@ import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
-import { createSessionArchiveRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
@@ -82,6 +82,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const opsExport = createOpsExportReader(opsDir);
   const questionRepository = createQuestionRepository(db);
   const sessionLinks = createSessionLinkRepository(db);
+  const sessionLaunches = createSessionLaunchRepository(db);
   const appSettings = createAppSettingsRepository(db);
   const sessions = createSessionService({
     opsExport,
@@ -93,6 +94,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     screenReader: sessionScreenReader,
     linkReader: createSessionLinkReader(claudeSessionsDir),
     links: sessionLinks,
+    launches: sessionLaunches,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
     git: createGitDiffReader(),
     conversations: createConversationReader(),
@@ -115,7 +117,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings }) }));
-  app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks }) }));
+  app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, clock }) }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), sessions, pusher });
   app.use(pushRoutes({ push }));
   app.use(errorHandler);

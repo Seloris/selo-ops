@@ -10,7 +10,7 @@ import { seedPlanning } from "./demo.planning.js";
 import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
-import { createSessionArchiveRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
 
@@ -473,6 +473,11 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const notes = createSessionNoteRepository(db);
   const stops = createSessionStopRepository(db);
   await createSessionLinkRepository(db).saveMany(SESSIONS.filter((s) => s.origin !== "terminal").map(linkOf));
+  // `session` BR-35: a launch stuck on a dialog of Claude Code's start, which the export never sees.
+  await createSessionLaunchRepository(db).save({
+    sessionId: "3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", jobId: "demo9abc", folder: `${ROOT}/selo-ops`,
+    request: "Mode sélection pour archiver plusieurs sessions d'un coup", launchedAt: new Date(now - 200 * 1000),
+  });
   for (const s of SESSIONS) {
     const since = at(s.age + 600);
     const commits = (s.commits ?? []).map((c) => ({ ...c, sha: realShas.get(c.sha) ?? c.sha }));

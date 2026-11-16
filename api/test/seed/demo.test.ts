@@ -102,7 +102,8 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Assert
     const { sessions, plugins } = sessionsResponseSchema.parse(res.body);
-    const exported = sessions.filter((s) => !s.isOutsideSelo);
+    // A launch not yet seen by the export has no writer (`session` BR-36).
+    const exported = sessions.filter((s) => !s.isOutsideSelo && s.flow !== "launch");
     expect(exported.every((s) => s.writtenBy === "2.8.0")).toBe(true);
     expect(plugins).toEqual([
       { name: "selo-flow", versions: ["2.6.0", "2.5.0"] },
@@ -225,7 +226,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(week.totals.questions).toBeGreaterThan(0);
     expect(week.topSessions.length).toBeGreaterThan(0);
   });
-  it("gives the CLI session b81e0c44 a screen, its frame laid out as plain text, and an App session none", async () => {
+  it("gives the CLI session b81e0c44 and the stuck launch a screen, the frame laid out as plain text, and an App session none", async () => {
     // Arrange
     const app = await demoApp();
     const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
@@ -234,7 +235,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions/b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611/screen");
 
     // Assert
-    expect(sessions.filter((s) => s.hasScreen).map((s) => s.id)).toEqual(["b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611"]);
+    expect(sessions.filter((s) => s.hasScreen).map((s) => s.id)).toEqual(["b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611", "3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053"]);
     expect(sessions.some((s) => s.origin === "app" && !s.hasScreen)).toBe(true);
     expect(res.status).toBe(200);
     const { text } = sessionScreenSchema.parse(res.body);

@@ -40,7 +40,7 @@ import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
-import { isResolvedCode } from "../ui/waits.ts";
+import { isResolvedCode, sentOutcomeOf, type WaitOutcome } from "../ui/waits.ts";
 import type { WaitAnswers } from "../ui/WaitList.tsx";
 import { replyErrorText, replyOptions } from "../ui/reply.ts";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
@@ -122,7 +122,7 @@ export function SessionsLivePage() {
   const reply = useReplySessionMutation();
   const answerWait = useAnswerWaitMutation();
   // sessions-live FR-75: what became of each wait answered here, by its stamp, until it goes.
-  const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, "sent" | "resolved">>(new Map());
+  const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, WaitOutcome>>(new Map());
   const unarchive = useUnarchiveSessionMutation();
   const saveNote = useSaveNoteMutation();
   const now = useNow(1000);
@@ -360,13 +360,18 @@ export function SessionsLivePage() {
           : null,
       outcomeOf: (stamp) => waitOutcomes.get(stamp) ?? null,
       onSend: (stamp: string, body: WaitAnswerBody) => {
-        const settle = (outcome: "sent" | "resolved") => setWaitOutcomes((outcomes) => new Map(outcomes).set(stamp, outcome));
+        const settle = (outcome: WaitOutcome) => setWaitOutcomes((outcomes) => new Map(outcomes).set(stamp, outcome));
         answerWait.mutate(
           { id: s.id, stamp, body },
           {
             onSuccess: () => {
-              settle("sent");
-              showToast({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") });
+              const outcome = sentOutcomeOf(body);
+              settle(outcome);
+              showToast(
+                outcome === "released"
+                  ? { title: t("sessions.toast.released"), hint: t("sessions.toast.releasedHint") }
+                  : { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") },
+              );
             },
             onError: (error) => {
               if (error instanceof ActionFailure && isResolvedCode(error.code)) settle("resolved");

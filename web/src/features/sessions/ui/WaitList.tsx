@@ -3,7 +3,7 @@ import type { SessionWait } from "../data/sessionView.ts";
 import type { WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { WaitAnswerForm } from "./WaitAnswerForm.tsx";
 import { WaitView } from "./WaitView.tsx";
-import { timeLeft } from "./waits.ts";
+import { timeLeft, type WaitOutcome } from "./waits.ts";
 import styles from "./WaitList.module.css";
 
 // sessions-live FR-75: the answers of the page, one at a time; what became of each wait answered here, by its stamp.
@@ -11,12 +11,15 @@ export interface WaitAnswers {
   pendingStamp: string | null;
   isBusy: boolean;
   errorOf: (stamp: string) => string | null;
-  outcomeOf: (stamp: string) => "sent" | "resolved" | null;
+  outcomeOf: (stamp: string) => WaitOutcome | null;
   onSend: (stamp: string, body: WaitAnswerBody) => void;
 }
 
+const OUTCOME_TEXT = { sent: "sessions.wait.sent", released: "sessions.wait.released", resolved: "sessions.wait.resolved" } as const;
+
 // sessions-live FR-73 to FR-75: the session's waits in the detail, oldest first; one « en attente » takes its answer,
-// « Réponse envoyée » or « Déjà résolue » in place of its controls once it is sent or refused, until it goes.
+// « Réponse envoyée », « Relâchée » or « Déjà résolue » in place of its controls once it is sent, released or refused,
+// until it goes.
 export function WaitList({ waits, now, answers }: { waits: readonly SessionWait[]; now: number; answers: WaitAnswers }) {
   return (
     <div className={styles.list}>
@@ -37,7 +40,7 @@ export function WaitList({ waits, now, answers }: { waits: readonly SessionWait[
             ) : (
               <>
                 <WaitView wait={wait} now={now} />
-                {outcome && <p className={outcome === "sent" ? styles.sent : styles.resolved}>{t(outcome === "sent" ? "sessions.wait.sent" : "sessions.wait.resolved")}</p>}
+                {outcome && <p className={outcome === "resolved" ? styles.resolved : styles.sent}>{t(OUTCOME_TEXT[outcome])}</p>}
               </>
             )}
           </div>
