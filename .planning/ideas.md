@@ -11,6 +11,7 @@ The person's ideas for this project, not yet specified. Grouped by scope: one `#
 - 2026-10-24 — **Notify when a session waits:** A browser notification when a session becomes « à traiter » (waiting for an answer, a permission or a commit), so the list need not be watched with many sessions in parallel.
 - 2026-10-24 — **Archive sessions in bulk:** Archive every Job done session in one action (a button on the block, or a checkbox per row); maybe auto-archive after some hours in Job done.
 - 2026-10-24 — **Session type inferred from its skill:** Infer a run's type from the skill it launched, else show « libre », since many runs carry no type today.
+- 2026-11-16 — **Push on a blocked start:** A push notification to the phone when a launched session turns « Bloquée au démarrage ».
 
 ## app
 
