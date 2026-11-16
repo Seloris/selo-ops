@@ -96,9 +96,7 @@ Done: [blueprints/2026-11-16-idle-reply.md](blueprints/2026-11-16-idle-reply.md)
 Done: [blueprints/2026-11-16-conversation.md](blueprints/2026-11-16-conversation.md), built (`9c21dd6`, spec merged `c7263a5`).
 ### 8. Session screen, read-only
 
-- Added 2026-11-16 at the person's request (« pouvoir le consulter »), the cheap way chosen over a live terminal.
-- In the detail of a CLI background session (job id known, process alive), a « Écran » section shows what Claude Code displays, from `claude logs {jobId}`, run on demand and refreshed every 5 s while the section is open; read-only, no input. A session of the desktop app or a terminal has no job: no section.
-- Depends on: nothing.
+Done: [blueprints/2026-11-16-session-screen.md](blueprints/2026-11-16-session-screen.md), built (`ab0801e`, `7194b88`, spec merged `cda485d`). Checked live on 2026-11-16 on a real `claude logs` output.
 
 ## Not covered, known
 
