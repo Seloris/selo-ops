@@ -3,12 +3,14 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { Fragment, useId, useState, type CSSProperties, type ReactNode } from "react";
-import { ArchiveIcon, BranchIcon,ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, isTodo, type Session } from "../data/sessionView.ts";
 import type { DetailSection } from "./detailSections.ts";
 import type { FileSummary } from "../data/useFileSummaryQuery.ts";
+import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
+import { ConversationThread } from "./ConversationThread.tsx";
 import { fileTotals } from "./fileTotals.ts";
 import { FileTree, LineCounts } from "./FileTree.tsx";
 import { currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
@@ -34,6 +36,7 @@ export function SessionDetail({
   isFullscreen,
   fileSummary,
   earlierTrails,
+  conversation,
   onClose,
   onToggleFullscreen,
   onToggleSection,
@@ -50,6 +53,8 @@ export function SessionDetail({
   fileSummary: FileSummary | undefined;
   // The earlier prompts' history, once read (sessions-live FR-41).
   earlierTrails: readonly TrailRun[] | undefined;
+  // The session's transcript as messages, read while « Conversation » is unfolded (sessions-live FR-67, FR-68).
+  conversation: Thread;
   onClose: () => void;
   onToggleFullscreen: () => void;
   onToggleSection: (section: DetailSection) => void;
@@ -136,6 +141,19 @@ export function SessionDetail({
           ))}
         </ul>
       )}
+    </Section>
+  );
+  // sessions-live FR-67: for a session outside selo too; mounted while unfolded only, so it opens on its newest message.
+  const conversationFold = fold("conversation");
+  const conversationSection = (
+    <Section
+      icon={<ChatIcon />}
+      hue="conversation"
+      count={conversation.messages.length}
+      title={t("sessions.detail.conversation")}
+      {...conversationFold}
+    >
+      {!conversationFold.isFolded && <ConversationThread thread={conversation} now={now} />}
     </Section>
   );
   // sessions-live FR-41: absent outside selo and when the current run has no history. A past wait reads as open; past work is
@@ -490,7 +508,7 @@ export function SessionDetail({
 
       {isFullscreen ? (
         // Full screen only: the sections become cards in two stacks, the narrow one with the state of the session
-        // and its outcome (what is awaited, closing, recap and files), the wide one with the usage, the subagents and the settings.
+        // and its outcome (what is awaited, closing, recap and files), the wide one with the conversation, the usage, the subagents and the settings.
         <div className={`${styles.body} ${styles.cards}`}>
           <div className={styles.stack}>
             {awaitedSection}
@@ -501,6 +519,7 @@ export function SessionDetail({
             {filesSection}
           </div>
           <div className={styles.stack}>
+            {conversationSection}
             {usageSection}
             {agentsSection}
             {settingsSection}
@@ -512,6 +531,7 @@ export function SessionDetail({
           {nextSection}
           {closeSection}
           {recapSection}
+          {conversationSection}
           {trailSection}
           {filesSection}
           {usageSection}
@@ -533,6 +553,7 @@ const HUES = {
   files: styles.hueFiles,
   usage: styles.hueUsage,
   trail: styles.hueTrail,
+  conversation: styles.hueConversation,
   next: extras.hueNext,
 };
 

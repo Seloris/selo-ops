@@ -22,6 +22,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 ### Decided during build
 - « [Request interrupted by user…] » lines → never messages (Claude Code writes them in the person's name, FR-69)
 - Messages Claude Code writes in Claude's name (`<synthetic>` model: « No response requested. », an API error) → never messages (FR-70: a message of Claude is one reply of the model)
+- A bash-mode command (`!`) → shown as « ! {command} », its output never (the person typed the command, FR-69; review)
 
 ## Technical defaults
 - API → `GET /v1/sessions/:id/conversation` with an optional `before` (an older page) or `from` (the refresh) byte offset, each a non-negative integer at a line start of the file (else 400); the transcript resolved on the server from the session found (the export's `transcriptPath`, else the `exportTranscriptOf` lookup; outside selo, `findTranscript`); an unknown id 404, a missing or unreadable transcript `isAvailable: false`; the response gives the messages and the offset of the oldest one (null at the transcript's start)
@@ -42,6 +43,12 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Tool results → their lines never parsed (matched raw on `"type":"tool_result"`, which any text escapes), since they weigh megabytes
 - Refresh → reads its whole span from `from` each time (shortcut: fine for a local transcript; a cache by size when a thread left open for hours weighs too much)
 - Path → resolved in the service without the link sync of `findSession` (a 5 s read writes nothing); `OutsideSession` gives its `transcriptPath`, `OutsideSessionReader.exportTranscript` the lookup under the session's folder
+- Thinking-only reply → shown only when its `stop_reason` is not `tool_use` (Claude Code writes every line of a reply with its final stop reason; a tool stop's call line may not be written yet; review)
+- A slash command's arguments → through the paste split, a paste in them folded (review)
+- Live anchor → kept per session in the hook, across a failed or unavailable read, so the next read never starts a new page above a hole (review)
+- Scroll → after every render: a prepend keeps what the person reads in place, growth below (a new message, a reply getting its tool lines) is followed while they are at the bottom, a notice that replaced the thread makes it open on its newest message again (review)
+- An older page that failed → read again on « Plus anciens » (review)
+- Folded heading → its count only, no preview of the last message (nothing is read folded, a preview would be stale; FR-31; review)
 
 ## Stages
 1. api — `feat(conversation): api — a session's transcript read as messages, the latest 200 first`
@@ -54,7 +61,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

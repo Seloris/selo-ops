@@ -660,6 +660,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The session's conversation read from its own transcript: the latest 200 messages, the 200 before an offset, or every message from an offset */
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                    from?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The messages, oldest first, or isAvailable false when the transcript is missing or unreadable */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Conversation"];
+                    };
+                };
+                /** @description before or from is not a non-negative integer, both are given, or the offset is past the transcript's end or not at a line start */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session is neither in the export nor running outside selo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/questions": {
         parameters: {
             query?: never;
@@ -1250,6 +1309,35 @@ export interface components {
                 diff: string;
                 isCut: boolean;
             } | null;
+        };
+        Conversation: {
+            isAvailable: boolean;
+            messages: components["schemas"]["ConversationMessage"][];
+            before: number | null;
+        };
+        ConversationMessage: {
+            offset: number;
+            /** @enum {string} */
+            role: "person" | "claude";
+            at: string | null;
+            parts: components["schemas"]["ConversationPart"][];
+        };
+        ConversationPart: {
+            /** @enum {string} */
+            kind: "text";
+            text: string;
+        } | {
+            /** @enum {string} */
+            kind: "pasted";
+            text: string;
+        } | {
+            /** @enum {string} */
+            kind: "image";
+        } | {
+            /** @enum {string} */
+            kind: "tool";
+            name: string;
+            target: string | null;
         };
         QuestionsResponse: {
             questions: components["schemas"]["Question"][];

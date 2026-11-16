@@ -4,4 +4,6 @@ export const sessionsKeys = {
   trails: (id: string, latestRun: string) => [...sessionsKeys.all, "trails", id, latestRun] as const,
   files: (id: string) => [...sessionsKeys.all, "files", id] as const,
   diff: (id: string, file: string) => [...sessionsKeys.all, "diff", id, file] as const,
+  conversation: (id: string) => [...sessionsKeys.all, "conversation", id] as const,
+  conversationPage: (id: string, before: number) => [...sessionsKeys.all, "conversation", id, "before", before] as const,
 };

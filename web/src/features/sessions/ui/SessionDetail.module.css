@@ -180,6 +180,7 @@
 .hueFiles { --hue: var(--hue-files); }
 .hueUsage { --hue: var(--hue-usage); }
 .hueTrail { --hue: var(--hue-trail); }
+.hueConversation { --hue: var(--hue-conversation); }
 
 .count {
   padding: 0 7px;

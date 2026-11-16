@@ -31,6 +31,7 @@ import {
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
+import { useConversationQuery } from "../data/useConversationQuery.ts";
 import { useFileSummaryQuery } from "../data/useFileSummaryQuery.ts";
 import { useSessionTrailsQuery } from "../data/useSessionTrailsQuery.ts";
 import { FilesWindow } from "../ui/FilesWindow.tsx";
@@ -201,6 +202,9 @@ export function SessionsLivePage() {
   const latestRun = selected?.runs[selected.runs.length - 1]?.since ?? "";
   const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selected !== null && !selected.isOutsideSelo && selected.runs.length > 1 && isTrailUnfolded);
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
+  // sessions-live FR-68: the transcript is read while « Conversation » is unfolded, never folded.
+  const isConversationUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("conversation");
+  const conversation = useConversationQuery(selected?.id ?? "", selected !== null && isConversationUnfolded);
   const openFiles = (file: string | null) => {
     if (!selected) return;
     setFilesOpen({ sessionId: selected.id, file: file ?? orderedFiles(buildFileTree(selected.touchedFiles))[0] ?? null, isFromExplorer: file === null });
@@ -578,6 +582,7 @@ export function SessionsLivePage() {
               isFullscreen={isFullscreen}
               fileSummary={fileSummary.data}
               earlierTrails={trails.data?.runs}
+              conversation={conversation}
               onOpenFiles={openFiles}
               onClose={closeDetail}
               onToggleFullscreen={toggleFullscreen}

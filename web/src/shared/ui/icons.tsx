@@ -515,6 +515,16 @@ export function FlagIcon({ isFilled = false }: { isFilled?: boolean }) {
   );
 }
 
+// A speech bubble: a session's conversation (sessions-live FR-67).
+export function ChatIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" />
+      <path d="M8.5 11h7M8.5 14h4" />
+    </svg>
+  );
+}
+
 export function NoteIcon() {
   return (
     <svg {...iconProps}>
