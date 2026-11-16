@@ -69,17 +69,11 @@ One blueprint each (work 1 may be a fastlane), in this order. Each one delivers 
 
 ### 1. Phone access
 
-- The VPN with HTTPS in front of the web and the API: a setup on the PC, documented, no application code.
-- In the API: a Host allowlist (loopback, the machine's names, the VPN name) and an `Origin` check on every non-GET request, against DNS rebinding and cross-site requests.
-- Depends on: nothing. Needed by work 4 (Web Push requires HTTPS).
-- Not decided: which VPN (Tailscale assumed, not installed nor tried), and whether a sign-in is wanted on top of it.
+Done: `d48a872` (`app` FR-14), the PC setup in [docs/phone-access.md](../docs/phone-access.md). Tailscale itself is the person's step.
 
 ### 2. « Action suivante » starts the command
 
-- The button starts the command in a new CLI session in the session's folder, through the existing launcher (`session` BR-24), behind the launch recap or a lighter confirmation; copying stays available.
-- It works because selo resumes from files (a committed blueprint), not from the session's memory.
-- Only while « Lancer les sessions en CLI » is on (`settings` BR-05).
-- Depends on: nothing. Touches `sessions-live` FR-21, FR-48, FR-26.
+Blueprint committed: [blueprints/2026-11-16-next-start.md](blueprints/2026-11-16-next-start.md) (`f0f49d5`).
 
 ### 3. Questions and permissions through hooks
 
