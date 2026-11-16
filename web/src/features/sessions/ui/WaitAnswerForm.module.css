@@ -24,6 +24,120 @@
   gap: 6px;
 }
 
+/* Labels only: plain buttons side by side, wrapping on a phone. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.row .choice {
+  width: auto;
+  min-width: 88px;
+  text-align: center;
+}
+
+.row .check {
+  padding-right: 12px;
+}
+
+/* sessions-live FR-75: several questions, one slide each — a tab per question, ticked once answered. */
+.slides {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 0.85em;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.tab svg {
+  width: 13px;
+  height: 13px;
+}
+
+.tab:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.tab:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.done {
+  color: var(--text);
+}
+
+.current {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--text-muted);
+}
+
+.step {
+  flex: none;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.slide {
+  animation: slide-in 0.16s ease-out;
+}
+
+/* Focused by script after a pick moved on: the next question's options show where the person is. */
+.slide:focus {
+  outline: none;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide {
+    animation: none;
+  }
+}
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* One option: its label, its description under it; the whole block is the tap target. */
 .choice {
   display: block;

@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-16
 
+- Changed — A session's waiting questions are easier to answer in its detail: several questions show one at a time, as slides with a tab per question ticked once answered, a choice moving on to the next one; short options sit side by side as buttons, and « Autre réponse… » unfolds the free text only when you want it, so a single question is just buttons to tap.
 - Added — Selo Ops can run as a Windows app of its own on the host machine: its window shows the same pages, its icon in the notification area carries the count of sessions « à traiter » and a menu (mode « Build » or « Dev », restart, start with Windows, quit), and a session that needs you raises a Windows notification that opens it. ([blueprint](blueprints/2026-11-16-desktop-app.md))
 - Added — On « Live », « Sélectionner des sessions » lets you tick many sessions and archive them all at once, after one confirmation that sums up what would need a check (unfinished, noted, flagged, CLI sessions stopped first).
 - Added — A session you launch from Selo Ops now shows in the list at once, « Démarrage… », and turns amber « Bloquée au démarrage » when it has not started after 30 s (a dialog of Claude Code waiting at the PC): you see its « Écran » and can « Arrêter » it, until the session really starts and takes its place. ([blueprint](blueprints/2026-11-16-launch-visible.md))

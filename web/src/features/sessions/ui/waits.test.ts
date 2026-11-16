@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionWait } from "../data/sessionView.ts";
-import { answersOf, countdownText, isAnswerComplete, isOneTap, isResolvedCode, permissionAnswerOf, readOnlyReason, sentOutcomeOf, timeLeft, type AnswerDraft } from "./waits.ts";
+import { answersOf, countdownText, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isResolvedCode, permissionAnswerOf, readOnlyReason, sentOutcomeOf, timeLeft, type AnswerDraft } from "./waits.ts";
 
 const NOW = Date.parse("2026-11-16T10:00:00.000Z");
 
@@ -73,6 +73,18 @@ describe("waits (sessions-live FR-74, FR-75)", () => {
       expect(isAnswerComplete(questions, partial)).toBe(false);
       expect(isAnswerComplete(questions, blank)).toBe(false);
       expect(isAnswerComplete(questions, complete)).toBe(true);
+    });
+
+    it("ticks a question once it has an option or a text", () => {
+      expect(isAnswered(question(), {})).toBe(false);
+      expect(isAnswered(question(), { "Which colour?": { picked: [], text: "  " } })).toBe(false);
+      expect(isAnswered(question(), { "Which colour?": { picked: ["Blue"], text: "" } })).toBe(true);
+      expect(isAnswered(question(), { "Which colour?": { picked: [], text: "Green" } })).toBe(true);
+    });
+
+    it("lays options with no description side by side", () => {
+      expect(isLabelsOnly(question())).toBe(true);
+      expect(isLabelsOnly(question({ options: [{ label: "Blue", description: "Calm." }, { label: "Red", description: null }] }))).toBe(false);
     });
 
     it("sends each question's option, a multi-select's labels, or the text typed, trimmed", () => {

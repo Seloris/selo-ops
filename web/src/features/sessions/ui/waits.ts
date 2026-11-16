@@ -33,9 +33,14 @@ export const isOneTap = (questions: readonly Question[]) => questions.length ===
 
 const textOf = (draft: AnswerDraft, q: Question) => (draft[q.question]?.text ?? "").trim();
 
+// A question with an option picked or a text typed: its slide's tab is ticked.
+export const isAnswered = (q: Question, draft: AnswerDraft) => textOf(draft, q) !== "" || (draft[q.question]?.picked.length ?? 0) > 0;
+
 // « Envoyer » once every question has an option or a text.
-export const isAnswerComplete = (questions: readonly Question[], draft: AnswerDraft) =>
-  questions.every((q) => textOf(draft, q) !== "" || (draft[q.question]?.picked.length ?? 0) > 0);
+export const isAnswerComplete = (questions: readonly Question[], draft: AnswerDraft) => questions.every((q) => isAnswered(q, draft));
+
+// sessions-live FR-75: options with no description sit side by side, as plain buttons.
+export const isLabelsOnly = (q: Question) => q.options.every((o) => !o.description);
 
 // The text typed wins over the options picked; a single-select question sends one option, a multi-select its labels.
 export function answersOf(questions: readonly Question[], draft: AnswerDraft): Record<string, string | string[]> {
