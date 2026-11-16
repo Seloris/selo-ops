@@ -874,6 +874,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What Claude Code shows in the terminal of a CLI session whose background process runs, read from its log of the job, as plain text */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The screen's text, empty when nothing shows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionScreen"];
+                    };
+                };
+                /** @description The session is neither in the export nor running outside selo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session has no screen: no open CLI session, stopped, its job id unknown or its background process gone (no_screen) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found, failed, exited non-zero or did not answer within 5 s (screen_failed): its own words as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/push/key": {
         parameters: {
             query?: never;
@@ -1571,6 +1636,7 @@ export interface components {
             remoteControlLink: string | null;
             isStopped: boolean;
             canStop: boolean;
+            hasScreen: boolean;
             runId: string;
             canReply: boolean;
             isOutsideSelo: boolean;
@@ -1742,6 +1808,9 @@ export interface components {
             kind: "tool";
             name: string;
             target: string | null;
+        };
+        SessionScreen: {
+            text: string;
         };
         PushKey: {
             publicKey: string;

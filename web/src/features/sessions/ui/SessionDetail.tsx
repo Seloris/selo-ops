@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import { ArchiveIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, isTodo, type Session } from "../data/sessionView.ts";
@@ -39,6 +39,7 @@ export function SessionDetail({
   fileSummary,
   earlierTrails,
   conversation,
+  screen,
   reply,
   waitAnswers,
   onClose,
@@ -59,6 +60,8 @@ export function SessionDetail({
   earlierTrails: readonly TrailRun[] | undefined;
   // The session's transcript as messages, read while « Conversation » is unfolded (sessions-live FR-67, FR-68).
   conversation: Thread;
+  // sessions-live FR-76: the session's screen, undefined until its first read while « Écran » is unfolded.
+  screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   reply: ComponentProps<typeof ReplyForm> | null;
   // sessions-live FR-75: the answers to the session's waits « en attente ».
@@ -163,6 +166,21 @@ export function SessionDetail({
       {...conversationFold}
     >
       {!conversationFold.isFolded && <ConversationThread thread={conversation} now={now} />}
+    </Section>
+  );
+  // sessions-live FR-76: only for a session that has a screen; its text as on the terminal, scrolling sideways.
+  const screenFold = fold("screen");
+  const screenSection = s.hasScreen && (
+    <Section icon={<TerminalIcon />} hue="muted" title={t("sessions.detail.screen")} {...screenFold}>
+      {screenFold.isFolded ? null : screen.isFailed ? (
+        <p className={styles.muted}>{t("sessions.screen.failed")}</p>
+      ) : screen.text === undefined ? (
+        <p className={styles.muted}>{t("sessions.screen.loading")}</p>
+      ) : screen.text === "" ? (
+        <p className={styles.muted}>{t("sessions.screen.empty")}</p>
+      ) : (
+        <pre className={styles.screen}>{screen.text}</pre>
+      )}
     </Section>
   );
   // sessions-live FR-41: absent outside selo and when the current run has no history. A past wait reads as open; past work is
@@ -517,7 +535,7 @@ export function SessionDetail({
 
       {isFullscreen ? (
         // Full screen only: the sections become cards in two stacks, the narrow one with the state of the session
-        // and its outcome (what is awaited, closing, recap and files), the wide one with the conversation, the usage, the subagents and the settings.
+        // and its outcome (what is awaited, closing, recap and files), the wide one with the conversation, the screen, the usage, the subagents and the settings.
         <div className={`${styles.body} ${styles.cards}`}>
           <div className={styles.stack}>
             {awaitedSection}
@@ -529,6 +547,7 @@ export function SessionDetail({
           </div>
           <div className={styles.stack}>
             {conversationSection}
+            {screenSection}
             {usageSection}
             {agentsSection}
             {settingsSection}
@@ -541,6 +560,7 @@ export function SessionDetail({
           {closeSection}
           {recapSection}
           {conversationSection}
+          {screenSection}
           {trailSection}
           {filesSection}
           {usageSection}

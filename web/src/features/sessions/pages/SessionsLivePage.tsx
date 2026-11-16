@@ -33,6 +33,7 @@ import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
 import { useConversationQuery } from "../data/useConversationQuery.ts";
 import { useFileSummaryQuery } from "../data/useFileSummaryQuery.ts";
+import { useScreenQuery } from "../data/useScreenQuery.ts";
 import { useSessionTrailsQuery } from "../data/useSessionTrailsQuery.ts";
 import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
@@ -214,6 +215,9 @@ export function SessionsLivePage() {
   // sessions-live FR-68: the transcript is read while « Conversation » is unfolded, never folded.
   const isConversationUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("conversation");
   const conversation = useConversationQuery(selected?.id ?? "", selected !== null && isConversationUnfolded);
+  // sessions-live FR-76: the screen is read while « Écran » is unfolded, never folded (`session` BR-34).
+  const isScreenUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("screen");
+  const screen = useScreenQuery(selected?.id ?? "", selected !== null && selected.hasScreen && isScreenUnfolded);
   const openFiles = (file: string | null) => {
     if (!selected) return;
     setFilesOpen({ sessionId: selected.id, file: file ?? orderedFiles(buildFileTree(selected.touchedFiles))[0] ?? null, isFromExplorer: file === null });
@@ -646,6 +650,7 @@ export function SessionsLivePage() {
               fileSummary={fileSummary.data}
               earlierTrails={trails.data?.runs}
               conversation={conversation}
+              screen={{ text: screen.data?.text, isFailed: screen.isError }}
               reply={replyOf(selected)}
               waitAnswers={waitAnswersOf(selected)}
               onOpenFiles={openFiles}

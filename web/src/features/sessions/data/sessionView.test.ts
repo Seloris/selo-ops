@@ -65,6 +65,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     remoteControlLink: null,
     isStopped: false,
     canStop: false,
+    hasScreen: false,
     runId: "run-1",
     canReply: false,
     isOutsideSelo: false,

@@ -225,6 +225,22 @@
   background: var(--surface-2);
 }
 
+/* sessions-live FR-76: the terminal's lines as they are, scrolling sideways rather than wrapping. */
+.screen {
+  max-height: 60vh;
+  margin: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  line-height: 1.35;
+  white-space: pre;
+}
+
 .section .pre {
   margin: 4px 0 0;
   white-space: pre-wrap;
