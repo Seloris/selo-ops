@@ -73,7 +73,7 @@ Done: `d48a872` (`app` FR-14), the PC setup in [docs/phone-access.md](../docs/ph
 
 ### 2. « Action suivante » starts the command
 
-Blueprint committed: [blueprints/2026-11-16-next-start.md](blueprints/2026-11-16-next-start.md) (`f0f49d5`).
+Done: [blueprints/2026-11-16-next-start.md](blueprints/2026-11-16-next-start.md), built (`6cc6ba2`, spec merged `c6550f5`).
 
 ### 3. Questions and permissions through hooks
 
@@ -86,12 +86,7 @@ Blueprint committed: [blueprints/2026-11-16-next-start.md](blueprints/2026-11-16
 
 ### 4. Web Push
 
-- A service worker, VAPID keys, the push subscriptions kept by the API; the installed app (`app` FR-06) receives pushes when closed.
-- The detection of a state change moves from the browser's 5 s poll to the server, which must then watch the export on its own.
-- The states that notify stay the person's choice (`app` FR-05, FR-07), now kept on the server; no push for a session open on a device.
-- From Fleet, to check: on Android the subscription exists only after a tap in the app; the notification icon must be a PNG and the badge monochrome; a push per change, never per poll.
-- Later, not in the first blueprint: answer buttons in the notification itself.
-- Depends on: work 1.
+Done: [blueprints/2026-11-16-web-push.md](blueprints/2026-11-16-web-push.md), landed as `cc99168`. A real phone push through Tailscale is still untried.
 
 ### 5. « Nouvelle session » for the phone
 
@@ -108,9 +103,7 @@ Blueprint committed: [blueprints/2026-11-16-next-start.md](blueprints/2026-11-16
 
 ### 7. Conversation in the detail
 
-- The session's transcript rendered as a thread of messages in the detail, read-only, refreshed with the page.
-- From Fleet, to check: a pending question is not in the transcript until it is answered (it comes from work 3); some models write the visible message as a plaintext `thinking` block; a long paste is stored inside `<pasted_content>` tags.
-- Depends on: nothing.
+Done: [blueprints/2026-11-16-conversation.md](blueprints/2026-11-16-conversation.md), built (`9c21dd6`, spec merged `c7263a5`).
 
 ## Not covered, known
 
