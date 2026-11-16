@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-16
 
+- Added — « Je suis au téléphone » in the header: while it is on, every session's questions and permissions wait up to 9 min 30 in Selo Ops, shown whole with their time left, and you answer them from the session's detail (an option, your own words, or allow / deny with a message) before Claude Code shows its dialog. ([blueprint](blueprints/2026-11-16-phone-answers.md))
 - Added — While « Lancer les sessions en CLI » is on, the detail of a CLI session whose turn ended or that stopped lets you answer it from « Ce qui est attendu »: « Oui, commit », « Continue » or your own words, and the session resumes in the background, phone first. ([blueprint](blueprints/2026-11-16-idle-reply.md))
 - Changed — Notifications now reach your phone and your computer even when Selo Ops is closed: tap « Activer les notifications sur cet appareil » under the bell once per device, and the states you check, the flagged sessions and their « Me notifier » switches are the same on every device; a device showing the app on screen stays silent. ([blueprint](blueprints/2026-11-16-web-push.md))
 - Added — A session's detail now has « Conversation »: the exchange between you and Claude read from its transcript, the newest at the bottom and updated live, with « Plus anciens » for older messages, pastes folded and each tool call on one line; it works for sessions outside selo too and reads well on a phone. ([blueprint](blueprints/2026-11-16-conversation.md))
