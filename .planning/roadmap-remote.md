@@ -77,12 +77,7 @@ Done: [blueprints/2026-11-16-next-start.md](blueprints/2026-11-16-next-start.md)
 
 ### 3. Questions and permissions through hooks
 
-- **Plugin side (the selo repository, selo-feed), first:** a hook writes the pending question into the export (text, header, options with descriptions, multi-select) and the pending permission (tool, command), then waits for an answer file Selo Ops writes, and hands the answer back to Claude Code. At its timeout it gives up and the normal dialog shows.
-- **Selo Ops side:** the question's text and options show wherever « ce qui est attendu » shows; one button per option, a free-text field, « Autoriser » / « Refuser » for a permission; the answer is tied to the question it was shown for (a question already answered or replaced refuses the answer, as Fleet's stamps do).
-- Holds for any session of a project with the plugin, whatever started it.
-- While the hook waits, the dialog does not show in Claude Code: decide between a short wait and an explicit « je suis au téléphone » mode in Selo Ops.
-- Closes the gap of `session` BR-17 and `sessions-live` FR-15.
-- Depends on: step 0 (Q1, Q2, Q3, Q5). If Q1 says no: fall back to showing the question read-only (Q7) and reconsider the live terminal.
+Done: plugin side in selo-feed 3.1.0 (selo `15c21f7`, `9238a0f`; contract in its `docs/revamp-2.0.0/ops-export.md` §9), installed at user scope; Selo Ops side in [blueprints/2026-11-16-phone-answers.md](blueprints/2026-11-16-phone-answers.md) (`84d1cdd`, `74cd3c1`, spec merged `2af0ded`). Checked live on 2026-11-16: a `claude --bg` session asked a question in phone mode, the answer posted to Selo Ops' API reached the model.
 
 ### 4. Web Push
 
