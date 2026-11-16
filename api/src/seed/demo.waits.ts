@@ -23,7 +23,7 @@ const WAITS: DemoWait[] = [
       { label: "Non", description: "Le remboursement n'apparaît que dans le détail des avoirs." },
       { label: "Seulement si partiel", description: null },
     ] }] },
-  // Two questions, the second a multi-select.
+  // Three questions, the second a multi-select, the third with labels only.
   { stamp: "b2e4d3c5-6c7f-4a81-9b02-c3d4e5f6a702", sessionId: "c2d94f10-37a8-4e5b-a1c6-90e4b7d3f285", kind: "question", agentId: null, waiting: true, age: 21,
     questions: [
       { question: "Je relis aussi les tests de la synchro ?", header: "Tests", multiSelect: false, options: [
@@ -34,6 +34,11 @@ const WAITS: DemoWait[] = [
         { label: "Reprise après coupure", description: "La synchro reprend où elle s'était arrêtée." },
         { label: "Doublons", description: "Une photo envoyée deux fois." },
         { label: "Batterie", description: null },
+      ] },
+      { question: "Je lance la synchro sur le téléphone de test ensuite ?", header: "Essai", multiSelect: false, options: [
+        { label: "Oui", description: null },
+        { label: "Non", description: null },
+        { label: "Plus tard", description: null },
       ] },
     ] },
   // A subagent's Bash permission, with its description.
