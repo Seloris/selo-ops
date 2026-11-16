@@ -4,7 +4,7 @@ Pages: none · Domain: `desktop` (new) · Components: `api`, `web`, `desktop`
 
 ## Spec delta
 - desktop + FR-01 — Selo Ops installs on the host machine as a Windows app of its own, « Selo Ops », whose window shows the same pages as the browser and whose icon sits in the notification area while it runs.
-- desktop + FR-02 — At start, the app opens Selo Ops in the mode it remembers, « Build » by default: the API serving the built interface on a single address; « Dev »: the project's dev servers; a mode whose address already answers is reused, nothing started.
+- desktop + FR-02 — At start, the app opens Selo Ops in the mode it remembers, « Build » by default: the API serving the built interface on a single address; « Dev »: the project's dev servers; a mode whose address already serves Selo Ops is reused, nothing started.
 - desktop + FR-03 — A click on the tray icon shows the window, or hides it when it is in front; the window's close button hides it, and the app and what it started keep running.
 - desktop + FR-04 — The tray menu offers « Ouvrir », « Mode » with « Build » and « Dev » (a switch stops what the app started and starts the other mode), « Redémarrer l'API » (restarts what the app started), « Lancer au démarrage de Windows » (a check, on after the first launch) and « Quitter », which stops what the app started, never a server it found running.
 - desktop + FR-05 — The taskbar button carries the count of sessions « à traiter » (`session` BR-04) as a badge, and the tray icon a dot with the tooltip « {n} sessions à traiter »; at zero, neither.
@@ -33,6 +33,24 @@ Pages: none · Domain: `desktop` (new) · Components: `api`, `web`, `desktop`
 - The badge → the taskbar overlay icon drawn from the count (Windows has no badge count), a second tray icon with a dot
 - The web side → the count and the transitions computed from the sessions list read at the shell level whatever the page, sent only when `window.__TAURI__` exists; the first read raises nothing (`app` FR-15)
 
+### Decided during build
+- The page's `/api` calls in « Build » → the API strips the `/api` prefix itself when it serves the folder, as the dev server's proxy does (the client's base URL is `/api`; without it no call would reach the API)
+- The folder → `WEB_DIST_DIR`, read by `config.ts`, passed by `server.ts` alone (tests pass their own; the demo never)
+- An unknown `/v1/…` in « Build » → stays Express's 404 as today, never the page (the API has no JSON 404 for an unknown route; not this work's to add)
+- « Not in front » → the window without the focus (`document.hasFocus()` false) when the list is read: hidden, minimised or behind another window alike
+- The notification's text → the push's (`app` FR-05): « {state} · {project} », the request, the session's detail as its link
+- The shell's read of the sessions → enabled only in the desktop app's window: a browser page polls nothing more than today
+- The notifications → `tauri-winrt-notification` (the Tauri organisation's Windows toasts, which its notification plugin wraps) instead of `tauri-plugin-notification`, whose desktop side exposes no click: FR-06's click needs it; a dev build shows them under PowerShell's identity, an installed app under its own
+- « Dev » → `node selo-run.mjs web` (the web and the API it needs), ready once `http://localhost:5173` serves Selo Ops; stopped by its process tree alone, never `selo-run.mjs --stop`, which would also stop the servers of this checkout's run it reused; a run that resumes another slot (selo-run keeps the checkout's last free slot) is read from its `SELO_RUN` line and fails at once with its reason, « Build » to use instead (the bridge's origins are the base ports alone)
+- Readiness and « reused » → a plain HTTP GET of `/` on the mode's address, expecting a 200 whose page is titled « Selo Ops »: a dev API without the interface or another project's server on the port is « pris par un autre programme » (FR-08), never reused
+- The start page → a small local page of the app (`desktop/src/index.html`), the reason in its URL's fragment, read on load and on each fragment change, « Réessayer » calling the app's `retry` command, granted to that page alone
+- The app's settings → `desktop.json` in its config folder, `{mode, isAutostartSet}`: the autostart is turned on once, at the first launch of an installed (release) build, then left to the menu's check; a dev build never turns it on
+- The badge and the notifications while the window is hidden → the shell's read of the sessions keeps its 5 s interval in the background (the sessions page's own read does not)
+- A click on the tray icon → « in front » counts a focus lost less than 400 ms before, since the click in the notification area takes the focus before it arrives
+- The badge → a red disc with the count in white drawn in code (1 to 9, then « 9+ »), the tray's dot drawn on the app's icon: no extra image files
+- One start at a time → a restart or a mode switch asked during a start waits for it; « Quitter » waits for a start under way, then stops what it started
+- Hidden window → WebView2 slows a hidden page's timers, so a notification may come up to about a minute late while the window is hidden (no setting turns it off on Windows); checked by hand
+
 ## Stages
 1. api — `feat(desktop-app): api — serves the built interface`
 2. web — `feat(desktop-app): web — badge and notifications through the desktop bridge`
@@ -45,9 +63,9 @@ Pages: none · Domain: `desktop` (new) · Components: `api`, `web`, `desktop`
 - browser: the app in a browser unchanged (no bridge, no error), at 1280 and 360 px
 
 ## Progress
-- [ ] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Stage 3 — desktop
-- [ ] Review
-- [ ] Browser test
-- [ ] Spec merged
+- [x] Stage 1 — api
+- [x] Stage 2 — web
+- [x] Stage 3 — desktop
+- [x] Review
+- [x] Browser test
+- [x] Spec merged

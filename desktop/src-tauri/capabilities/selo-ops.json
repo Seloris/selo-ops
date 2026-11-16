@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "selo-ops",
+  "description": "Selo Ops' own local addresses alone drive the badge and the notifications (`desktop` BR-01).",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://localhost:3000/*", "http://localhost:5173/*"]
+  },
+  "permissions": ["allow-set-badge", "allow-notify"]
+}

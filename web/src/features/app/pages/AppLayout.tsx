@@ -9,6 +9,7 @@ import { useNotifyChoice } from "../../settings/data/useNotifyChoice.ts";
 import { useSaveSettingsMutation } from "../../settings/data/useSaveSettingsMutation.ts";
 import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
+import { useDesktopBridge } from "../data/useDesktopBridge.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useRemoteQuery, useSaveRemoteMutation } from "../data/useRemote.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
@@ -32,6 +33,8 @@ export function AppLayout() {
     onChange: (isOn: boolean) => saveRemote.mutate(isOn, { onError: (error) => setPhoneError({ id: Date.now(), message: error.message || t("app.phone.failedUnknown") }) }),
   };
   const { pathname } = useLocation();
+  // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
+  useDesktopBridge(choice);
   // The page the popup was opened on: on another page (back, forward), it is closed, never left over the new page.
   const [helpOpenOn, setHelpOpenOn] = useState<string | null>(null);
   const isHelpOpen = helpOpenOn === pathname;

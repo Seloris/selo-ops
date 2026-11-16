@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-16
 
+- Added — Selo Ops can run as a Windows app of its own on the host machine: its window shows the same pages, its icon in the notification area carries the count of sessions « à traiter » and a menu (mode « Build » or « Dev », restart, start with Windows, quit), and a session that needs you raises a Windows notification that opens it. ([blueprint](blueprints/2026-11-16-desktop-app.md))
 - Added — On « Live », « Sélectionner des sessions » lets you tick many sessions and archive them all at once, after one confirmation that sums up what would need a check (unfinished, noted, flagged, CLI sessions stopped first).
 - Added — A session you launch from Selo Ops now shows in the list at once, « Démarrage… », and turns amber « Bloquée au démarrage » when it has not started after 30 s (a dialog of Claude Code waiting at the PC): you see its « Écran » and can « Arrêter » it, until the session really starts and takes its place. ([blueprint](blueprints/2026-11-16-launch-visible.md))
 - Changed — Questions and permissions are now answered in Selo Ops by default: the header switch is renamed « Répondre dans Selo Ops », on unless you turn it off (amber while off), and each waiting question or permission has « Répondre dans Claude Code » to send it back to Claude Code's own dialog at once. ([blueprint](blueprints/2026-11-16-answers-first.md))

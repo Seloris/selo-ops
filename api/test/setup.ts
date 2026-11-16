@@ -283,7 +283,7 @@ function createFakePusher() {
   return { pusher, pushes, answer, clear };
 }
 
-export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { questionTimeoutMs?: number; replyStopPoll?: { intervalMs: number; attempts: number } } = {}) {
+export async function createTestContext({ questionTimeoutMs, replyStopPoll, webDir }: { questionTimeoutMs?: number; replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -315,6 +315,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
     pusher: pusher.pusher,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
+    ...(webDir === undefined ? {} : { webDir }),
     isProcessAlive: (pid) => processAlive(pid),
   });
   const seed = {

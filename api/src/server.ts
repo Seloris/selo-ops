@@ -35,6 +35,7 @@ const app = createApp({
   sessionScreenReader: createClaudeScreenReader({ bin: config.CLAUDE_BIN }),
   pusher: createWebPusher(),
   allowedHosts: config.allowedHosts,
+  webDir: config.WEB_DIST_DIR,
 });
 app.listen(config.PORT, config.API_HOST, () => {
   console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);

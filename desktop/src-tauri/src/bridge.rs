@@ -1,0 +1,104 @@
+use tauri::{AppHandle, Manager, Url, Webview};
+use tauri_winrt_notification::Toast;
+
+use crate::process::Runner;
+use crate::tray;
+
+// `desktop` BR-01: Selo Ops' own local addresses, the capability's too.
+const ORIGINS: [&str; 2] = ["http://localhost:3000", "http://localhost:5173"];
+const TITLE_MAX: usize = 200;
+const BODY_MAX: usize = 500;
+
+// The capability already limits the callers; the page is remote, so its origin is checked again here.
+fn caller_origin(webview: &Webview) -> Result<String, String> {
+    let origin = webview.url().map_err(|error| error.to_string())?.origin().ascii_serialization();
+    if ORIGINS.contains(&origin.as_str()) {
+        Ok(origin)
+    } else {
+        Err("not Selo Ops".into())
+    }
+}
+
+// A page of Selo Ops: a path of its origin, never another host.
+pub fn session_path(url: &str) -> Option<&str> {
+    (url.starts_with('/') && !url.starts_with("//") && !url.contains('\\')).then_some(url)
+}
+
+// `desktop` FR-07: `selo://{path}` opens `{path}` of Selo Ops.
+pub fn deep_link_path(link: &str) -> Option<String> {
+    let rest = link.get(..7).filter(|scheme| scheme.eq_ignore_ascii_case("selo://")).map(|_| &link[7..])?;
+    let path = format!("/{}", rest.trim_start_matches('/'));
+    session_path(&path).map(str::to_string)
+}
+
+fn cut(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        text.to_string()
+    } else {
+        format!("{}…", text.chars().take(max).collect::<String>())
+    }
+}
+
+// `desktop` FR-05.
+#[tauri::command]
+pub fn set_badge(app: AppHandle, webview: Webview, count: u32) -> Result<(), String> {
+    caller_origin(&webview)?;
+    tray::set_count(&app, count);
+    Ok(())
+}
+
+// `desktop` FR-06: a Windows notification; a click shows the window on the session's detail.
+#[tauri::command]
+pub fn notify(app: AppHandle, webview: Webview, title: String, body: String, url: String) -> Result<(), String> {
+    caller_origin(&webview)?;
+    let path = session_path(&url).ok_or("not a page of Selo Ops")?.to_string();
+    // An installed app is known to Windows by its identifier; a dev build borrows PowerShell's, so that its toasts show.
+    let app_id = if cfg!(debug_assertions) { Toast::POWERSHELL_APP_ID.to_string() } else { app.config().identifier.clone() };
+    let handle = app.clone();
+    Toast::new(&app_id)
+        .title(&cut(&title, TITLE_MAX))
+        .text1(&cut(&body, BODY_MAX))
+        .on_activated(move |_| {
+            tray::show_window(&handle);
+            handle.state::<Runner>().open_path(&handle, &path);
+            Ok(())
+        })
+        .show()
+        .map_err(|error| error.to_string())
+}
+
+// `desktop` FR-07: the links the system hands the app, at its start or to the running one.
+pub fn open_links(app: &AppHandle, links: &[Url]) {
+    if let Some(path) = links.iter().find_map(|link| deep_link_path(link.as_str())) {
+        tray::show_window(app);
+        app.state::<Runner>().open_path(app, &path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_deep_link_maps_to_its_path_of_selo_ops() {
+        assert_eq!(deep_link_path("selo://projects").as_deref(), Some("/projects"));
+        assert_eq!(deep_link_path("selo:///?session=abc").as_deref(), Some("/?session=abc"));
+        assert_eq!(deep_link_path("SELO://help").as_deref(), Some("/help"));
+        assert_eq!(deep_link_path("selo://").as_deref(), Some("/"));
+        assert_eq!(deep_link_path("https://example.com/"), None);
+        assert_eq!(deep_link_path("selo://a\\b"), None);
+    }
+
+    #[test]
+    fn only_a_path_of_selo_ops_is_opened_from_a_notification() {
+        assert_eq!(session_path("/?session=abc"), Some("/?session=abc"));
+        assert_eq!(session_path("//evil.example/x"), None);
+        assert_eq!(session_path("https://evil.example/"), None);
+    }
+
+    #[test]
+    fn a_long_text_is_cut_with_an_ellipsis() {
+        assert_eq!(cut("abc", 3), "abc");
+        assert_eq!(cut("abcd", 3), "abc…");
+    }
+}

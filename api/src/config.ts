@@ -13,6 +13,8 @@ const envSchema = z.object({
   CLAUDE_BIN: z.string().min(1).default("claude"),
   // `app` FR-14: the names the API answers besides the machine's own, comma-separated (the machine's tailnet name).
   SELO_OPS_ALLOWED_HOSTS: z.string().default(""),
+  // `desktop` FR-02: the built interface's folder (web/dist), served by the API in the desktop app's « Build » mode.
+  WEB_DIST_DIR: z.string().min(1).optional(),
 });
 
 export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string };

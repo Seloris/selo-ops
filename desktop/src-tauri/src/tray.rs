@@ -1,0 +1,240 @@
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use tauri::image::Image;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager};
+use tauri_plugin_autostart::ManagerExt;
+
+use crate::process::{self, Mode, Runner};
+
+const TRAY: &str = "main";
+const RED: [u8; 4] = [0xe5, 0x48, 0x4d, 0xff];
+const WHITE: [u8; 4] = [0xff, 0xff, 0xff, 0xff];
+
+// `desktop` FR-03: shows the window, in front.
+pub fn show_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+// When the window last lost the focus: a click in the notification area takes it before the click arrives.
+#[derive(Default)]
+pub struct FocusLost(Mutex<Option<Instant>>);
+
+impl FocusLost {
+    pub fn set(&self, is_focused: bool) {
+        if let Ok(mut lost) = self.0.lock() {
+            *lost = if is_focused { None } else { Some(Instant::now()) };
+        }
+    }
+
+    fn is_recent(&self) -> bool {
+        self.0.lock().ok().and_then(|lost| *lost).is_some_and(|at| at.elapsed() < Duration::from_millis(400))
+    }
+}
+
+// `desktop` FR-03: a click shows the window, or hides it when it is in front.
+fn toggle_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    let had_focus = window.is_focused().unwrap_or(false) || app.state::<FocusLost>().is_recent();
+    let is_in_front = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false) && had_focus;
+    if is_in_front {
+        let _ = window.hide();
+    } else {
+        show_window(app);
+    }
+}
+
+fn app_icon(app: &AppHandle) -> Image<'static> {
+    app.default_window_icon().cloned().expect("the bundle's icon").to_owned()
+}
+
+// `desktop` FR-04: the tray icon and its menu.
+pub fn create(app: &AppHandle, mode: Mode) -> tauri::Result<()> {
+    let build = CheckMenuItem::with_id(app, "mode-build", "Build", true, mode == Mode::Build, None::<&str>)?;
+    let dev = CheckMenuItem::with_id(app, "mode-dev", "Dev", true, mode == Mode::Dev, None::<&str>)?;
+    let autostart = CheckMenuItem::with_id(app, "autostart", "Lancer au démarrage de Windows", true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &MenuItem::with_id(app, "open", "Ouvrir", true, None::<&str>)?,
+            &Submenu::with_items(app, "Mode", true, &[&build, &dev])?,
+            &MenuItem::with_id(app, "restart", "Redémarrer l'API", true, None::<&str>)?,
+            &autostart,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?,
+        ],
+    )?;
+    TrayIconBuilder::with_id(TRAY)
+        .icon(app_icon(app))
+        .tooltip("Selo Ops")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, event| match event.id().as_ref() {
+            "open" => show_window(app),
+            id @ ("mode-build" | "mode-dev") => {
+                let mode = if id == "mode-dev" { Mode::Dev } else { Mode::Build };
+                // A click toggles a check: both are set again from the chosen mode.
+                let _ = build.set_checked(mode == Mode::Build);
+                let _ = dev.set_checked(mode == Mode::Dev);
+                let mut settings = process::load_settings(app);
+                if settings.mode != mode {
+                    settings.mode = mode;
+                    process::save_settings(app, &settings);
+                    process::start(app);
+                }
+            }
+            "restart" => process::start(app),
+            "autostart" => {
+                let launcher = app.autolaunch();
+                let wanted = autostart.is_checked().unwrap_or(false);
+                let done = if wanted { launcher.enable() } else { launcher.disable() };
+                if done.is_err() {
+                    let _ = autostart.set_checked(launcher.is_enabled().unwrap_or(false));
+                }
+            }
+            "quit" => {
+                app.state::<Runner>().stop_on_quit();
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                toggle_window(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
+// `desktop` FR-05: the count on the taskbar button and on the tray icon; at zero, neither.
+pub fn set_count(app: &AppHandle, count: u32) {
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let icon = app_icon(app);
+        let _ = tray.set_icon(Some(if count == 0 { icon } else { with_dot(&icon) }));
+        let _ = tray.set_tooltip(Some(tooltip_text(count)));
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_overlay_icon(badge_text(count).map(|text| badge_icon(&text)));
+    }
+}
+
+pub fn tooltip_text(count: u32) -> String {
+    match count {
+        0 => "Selo Ops".into(),
+        1 => "1 session à traiter".into(),
+        n => format!("{n} sessions à traiter"),
+    }
+}
+
+// Windows has no badge count: the overlay icon is drawn from this text.
+pub fn badge_text(count: u32) -> Option<String> {
+    match count {
+        0 => None,
+        1..=9 => Some(count.to_string()),
+        _ => Some("9+".into()),
+    }
+}
+
+// The app's icon with a red dot in its lower right corner.
+fn with_dot(icon: &Image<'_>) -> Image<'static> {
+    let (width, height) = (icon.width(), icon.height());
+    let mut rgba = icon.rgba().to_vec();
+    let radius = width.min(height) as f32 / 4.0;
+    let (cx, cy) = (width as f32 - radius - 1.0, height as f32 - radius - 1.0);
+    paint_circle(&mut rgba, width, cx, cy, radius);
+    Image::new_owned(rgba, width, height)
+}
+
+fn paint_circle(rgba: &mut [u8], width: u32, cx: f32, cy: f32, radius: f32) {
+    let (pixels, _) = rgba.as_chunks_mut::<4>();
+    for (i, pixel) in pixels.iter_mut().enumerate() {
+        let (x, y) = ((i as u32 % width) as f32 + 0.5, (i as u32 / width) as f32 + 0.5);
+        if (x - cx).powi(2) + (y - cy).powi(2) <= radius * radius {
+            *pixel = RED;
+        }
+    }
+}
+
+// 3 x 5 glyphs, one row of three bits each.
+fn glyph(c: char) -> [u8; 5] {
+    match c {
+        '0' => [7, 5, 5, 5, 7],
+        '1' => [2, 6, 2, 2, 7],
+        '2' => [7, 1, 7, 4, 7],
+        '3' => [7, 1, 7, 1, 7],
+        '4' => [5, 5, 7, 1, 1],
+        '5' => [7, 4, 7, 1, 7],
+        '6' => [7, 4, 7, 5, 7],
+        '7' => [7, 1, 1, 1, 1],
+        '8' => [7, 5, 7, 5, 7],
+        '9' => [7, 5, 7, 1, 7],
+        '+' => [0, 2, 7, 2, 0],
+        _ => [0; 5],
+    }
+}
+
+// A red disc with the text in white, 32 x 32: Windows scales it down on the taskbar button.
+fn badge_icon(text: &str) -> Image<'static> {
+    const SIZE: u32 = 32;
+    let mut rgba = vec![0u8; (SIZE * SIZE * 4) as usize];
+    paint_circle(&mut rgba, SIZE, 16.0, 16.0, 16.0);
+    let chars: Vec<char> = text.chars().collect();
+    let scale = if chars.len() == 1 { 4 } else { 3 };
+    let gap = scale;
+    let text_width = chars.len() as u32 * 3 * scale + (chars.len() as u32 - 1) * gap;
+    let (left, top) = ((SIZE - text_width) / 2, (SIZE - 5 * scale) / 2);
+    for (n, c) in chars.iter().enumerate() {
+        let x0 = left + n as u32 * (3 * scale + gap);
+        for (row, bits) in glyph(*c).iter().enumerate() {
+            for col in 0..3u32 {
+                if bits & (4 >> col) == 0 {
+                    continue;
+                }
+                for dy in 0..scale {
+                    for dx in 0..scale {
+                        let (x, y) = (x0 + col * scale + dx, top + row as u32 * scale + dy);
+                        let i = ((y * SIZE + x) * 4) as usize;
+                        rgba[i..i + 4].copy_from_slice(&WHITE);
+                    }
+                }
+            }
+        }
+    }
+    Image::new_owned(rgba, SIZE, SIZE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_badge_reads_the_count_up_to_nine_then_nine_plus_and_nothing_at_zero() {
+        assert_eq!(badge_text(0), None);
+        assert_eq!(badge_text(1).as_deref(), Some("1"));
+        assert_eq!(badge_text(9).as_deref(), Some("9"));
+        assert_eq!(badge_text(10).as_deref(), Some("9+"));
+    }
+
+    #[test]
+    fn the_tooltip_says_how_many_sessions_wait() {
+        assert_eq!(tooltip_text(0), "Selo Ops");
+        assert_eq!(tooltip_text(1), "1 session à traiter");
+        assert_eq!(tooltip_text(3), "3 sessions à traiter");
+    }
+
+    #[test]
+    fn the_badge_icon_is_drawn_inside_its_square() {
+        for text in ["1", "9+"] {
+            let icon = badge_icon(text);
+            assert_eq!((icon.width(), icon.height(), icon.rgba().len()), (32, 32, 32 * 32 * 4));
+            assert!(icon.rgba().chunks_exact(4).any(|p| p == WHITE));
+        }
+    }
+}

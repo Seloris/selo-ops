@@ -1,0 +1,7 @@
+fn main() {
+    // `desktop` BR-01: the app's commands are callable only where a capability grants them.
+    tauri_build::try_build(
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["set_badge", "notify", "retry"])),
+    )
+    .expect("tauri build configuration");
+}

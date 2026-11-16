@@ -39,6 +39,7 @@ import { createStatsService } from "./features/stats/stats.service.js";
 import type { Clock } from "./shared/clock.js";
 import { errorHandler } from "./shared/errors.js";
 import { hostGuard } from "./shared/hosts.js";
+import { stripApiPrefix, webRoutes } from "./shared/web.js";
 
 export interface AppContext {
   db: Database;
@@ -71,12 +72,15 @@ export interface AppContext {
   isProcessAlive?: (pid: number) => boolean;
   // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
   allowedHosts?: string[];
+  // `desktop` FR-02: the built interface, served on the API's address when the server passes its folder (« Build »).
+  webDir?: string | undefined;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [] }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
+  if (webDir) app.use(stripApiPrefix);
   app.use(express.json());
   app.use(healthRoutes({ clock }));
   const opsExport = createOpsExportReader(opsDir);
@@ -120,6 +124,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, clock }) }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), sessions, pusher });
   app.use(pushRoutes({ push }));
+  if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand.
   return Object.assign(app, { pushWatch: () => push.watch() });
