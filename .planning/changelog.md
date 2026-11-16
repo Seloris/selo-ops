@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-16
 
+- Added — While « Lancer les sessions en CLI » is on, the detail of a CLI session whose turn ended or that stopped lets you answer it from « Ce qui est attendu »: « Oui, commit », « Continue » or your own words, and the session resumes in the background, phone first. ([blueprint](blueprints/2026-11-16-idle-reply.md))
 - Changed — Notifications now reach your phone and your computer even when Selo Ops is closed: tap « Activer les notifications sur cet appareil » under the bell once per device, and the states you check, the flagged sessions and their « Me notifier » switches are the same on every device; a device showing the app on screen stays silent. ([blueprint](blueprints/2026-11-16-web-push.md))
 - Added — A session's detail now has « Conversation »: the exchange between you and Claude read from its transcript, the newest at the bottom and updated live, with « Plus anciens » for older messages, pastes folded and each tool call on one line; it works for sessions outside selo too and reads well on a phone. ([blueprint](blueprints/2026-11-16-conversation.md))
 - Added — While « Lancer les sessions en CLI » is on, an « Action suivante » gets « Lancer » beside « Copier » (a click on the list's icon opens it too): after a short confirmation giving the command, the folder and the permission mode, it starts the command in a new background session, the session it comes from left as it is. ([blueprint](blueprints/2026-11-16-next-start.md))
