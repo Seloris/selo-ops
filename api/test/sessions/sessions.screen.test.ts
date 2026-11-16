@@ -11,10 +11,11 @@ import { createClaudeScreenReader, renderScreen, SCREEN_TAIL, ScreenError } from
 const ESC = "\x1b";
 
 describe("renderScreen", () => {
-  it("turns a cursor-forward or an erase of n columns into n spaces, 1 with no count", () => {
+  it("moves n columns on a cursor-forward and blanks n on an erase, 1 with no count", () => {
     expect(renderScreen(`a${ESC}[134Cb`)).toBe(`a${" ".repeat(134)}b`);
-    expect(renderScreen(`a${ESC}[5Xb`)).toBe("a     b");
-    expect(renderScreen(`a${ESC}[Cb${ESC}[Xc`)).toBe("a b c");
+    expect(renderScreen(`${ESC}[1;1Habcdefgh${ESC}[1;2H${ESC}[5X`)).toBe("a     gh");
+    expect(renderScreen(`a${ESC}[Cb`)).toBe("a b");
+    expect(renderScreen(`${ESC}[1;1Habc${ESC}[1;2H${ESC}[X`)).toBe("a c");
   });
 
   it("removes colours and every other sequence: OSC, private modes, charset and lone escapes", () => {
@@ -22,20 +23,27 @@ describe("renderScreen", () => {
     expect(renderScreen(`${ESC}]0;title\x07${ESC}[?25l${ESC}(Bok${ESC}]8;;https://x${ESC}\\link${ESC}`)).toBe("oklink");
   });
 
-  it("takes the first absolute move as the row it starts on, and drops it", () => {
-    expect(renderScreen(`${ESC}[48;3Hhello`)).toBe("hello");
+  it("starts at the row of the first absolute move, at its column, and drops the partial row before it", () => {
+    expect(renderScreen(`${ESC}[48;3Hhello`)).toBe("  hello");
+    expect(renderScreen(`tail of a row${ESC}[31;1Hrow 31\r\nrow 32`)).toBe("row 31\nrow 32");
   });
 
-  it("starts a new line for a move to a later row, indented to its column, and drops a move back", () => {
-    expect(renderScreen(`${ESC}[1;1Htop${ESC}[3;5Hdown${ESC}[2;1Hback`)).toBe("top\n\n    downback");
+  it("places the text at the row and column of each absolute move, blank rows kept between", () => {
+    expect(renderScreen(`${ESC}[1;1Htop${ESC}[4;5Hdown${ESC}[2;1Hback${ESC}[1;10Hright`)).toBe("top      right\nback\n\n    down");
   });
 
-  it("counts the line ends already written when it moves to a later row", () => {
+  it("keeps only the newest of frames drawn over each other", () => {
+    expect(renderScreen(`${ESC}[1;1Hspin 1s${ESC}[2;1Hbox${ESC}[1;1Hspin 2s${ESC}[2;1Hbox`)).toBe("spin 2s\nbox");
+    expect(renderScreen(`${ESC}[1;1Hworking for long${ESC}[1;1Hdone${ESC}[K`)).toBe("done");
+    expect(renderScreen(`${ESC}[1;1Hold frame${ESC}[2;1Hold box${ESC}[2J${ESC}[1;1Hnew frame`)).toBe("new frame");
+  });
+
+  it("counts the line ends written after a move", () => {
     expect(renderScreen(`${ESC}[1;1Hone\r\ntwo${ESC}[3;1Hthree`)).toBe("one\ntwo\nthree");
   });
 
-  it("reads CRLF as a line end, drops a lone CR, the spaces closing a line and the blank lines around the text", () => {
-    expect(renderScreen(`\r\n\nline one   \r\nline\rtwo${ESC}[20X\n\n`)).toBe("line one\nlinetwo");
+  it("reads CRLF as a line end, a lone CR as the row's start, and drops the spaces closing a line and the blank lines around the text", () => {
+    expect(renderScreen(`\r\n\nline one   \r\n12345\rab${ESC}[20C\n\n`)).toBe("line one\nab345");
   });
 
   it("gives an empty text for a screen with nothing on it", () => {

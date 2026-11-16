@@ -299,10 +299,10 @@ export const conversationMessageSchema = z
   })
   .meta({ id: "ConversationMessage" });
 
-// `session` BR-27, sessions-live FR-67 to FR-70: a session's transcript read as messages.
 // `session` BR-34: the terminal's text laid out as on the screen, colours left out; empty when nothing shows.
 export const sessionScreenSchema = z.object({ text: z.string() }).meta({ id: "SessionScreen" });
 
+// `session` BR-27, sessions-live FR-67 to FR-70: a session's transcript read as messages.
 export const conversationSchema = z
   .object({
     // False when the transcript is missing or unreadable: nothing else is read.
