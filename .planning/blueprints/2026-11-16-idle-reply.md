@@ -31,6 +31,15 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Demo → the demo launcher's `resume` answers the same id after a delay; `seedDemo` gets an open CLI session « Commit à valider » with a job id
 - Delta beyond the request → `session` ~BR-26 (a reply also stops) and FR-72 (the feedback while sending)
 
+### Decided during build
+- The run id the page sends back → `runId` on `Session`, the current run's id (outside selo, its derived run key) (the page had no run id to send)
+- `canReply` and the CLI mode → `canReply` leaves the switch out, the page adds it (`isCliLaunchOn`), the route checks it (the session list reads no setting)
+- Eligibility at send time → the session as `GET /v1/sessions` derives it, checked once before the reply's own stop (that stop turns it « Arrêtée »); every refusal of the session itself (not CLI, closed, archived, a state not listed, a live non-`bg` process, outside selo) is one `409 not_resumable`
+- Which job to stop → the live `bg` status file's job id, else the one kept; neither → `409 no_job_id`
+- The job's `state.json` unread (no session id) → the reply succeeds, nothing linked (as a launch: the status file gives the new job id once seen)
+- The stop's wait → counted in attempts (40 × 500 ms), not on the clock; `replyStopPoll` in `AppContext` shortens it in tests
+- Demo → the seeded « Commit à valider » session « Garder le code promo » becomes a CLI one, its process gone (no stop in the demo), instead of a new session
+
 ## Stages
 1. api — `feat(idle-reply): api — resume an idle CLI session with the person's reply`
 2. web — `feat(idle-reply): web — « Répondre » in « Ce qui est attendu » of an idle CLI session`
@@ -41,7 +50,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - browser: demo, CLI mode on: the seeded « Commit à valider » session's detail → « Oui, commit » → toast; free text with its count and Ctrl+Entrée; CLI mode off: no « Répondre »; a desktop-app session: none; at 1280, 640 and 360 px
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

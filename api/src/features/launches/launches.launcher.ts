@@ -30,10 +30,25 @@ export interface LaunchInput {
   isAutoMode: boolean;
 }
 
+export interface ResumeInput {
+  // The session's own folder: Claude Code finds a session by its folder.
+  cwd: string;
+  sessionId: string;
+  // The person's reply, checked never to start with « - » (`session` BR-29).
+  prompt: string;
+}
+
+// The job id `claude --bg` prints, and the session id of that job, so that the session is known before the export sees
+// it; each null when unknown.
+export interface BackgroundJob {
+  id: string | null;
+  sessionId: string | null;
+}
+
 export interface SessionLauncher {
-  // The job id `claude --bg` prints, and the session id of that job, so that the session is known before the export
-  // sees it; each null when unknown.
-  launch(input: LaunchInput): Promise<{ id: string | null; sessionId: string | null }>;
+  launch(input: LaunchInput): Promise<BackgroundJob>;
+  // `session` BR-29: a session id other than the one resumed is a copy Claude Code started.
+  resume(input: ResumeInput): Promise<BackgroundJob>;
 }
 
 export const NAME_MAX = 40;
@@ -59,6 +74,9 @@ export function launchArgsOf({ name, command, isAutoMode }: Omit<LaunchInput, "c
     command,
   ];
 }
+
+// `session` BR-29: no other option, or Claude Code starts a copy under a new id.
+export const resumeArgsOf = ({ sessionId, prompt }: Omit<ResumeInput, "cwd">): string[] => ["--bg", "--resume", sessionId, prompt];
 
 // `--bg` returns at once; past this delay the start is a failure.
 export const LAUNCH_TIMEOUT_MS = 30_000;
@@ -94,18 +112,20 @@ export function createClaudeLauncher({
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
 }): SessionLauncher {
+  const runInBackground = async (args: string[], cwd: string): Promise<BackgroundJob> => {
+    let run;
+    try {
+      run = await runClaude({ bin, args, cwd, env, spawn, timeoutMs });
+    } catch (error) {
+      if (error instanceof ClaudeProcessError) throw new LaunchError(error.code === "spawn-failed" ? "launch-failed" : error.code, error.detail);
+      throw error;
+    }
+    if (run.exitCode !== 0) throw new LaunchError("launch-failed", run.stderr.trim() || run.stdout.trim() || `exit code ${String(run.exitCode)}`);
+    const id = printedIdOf(run.stdout);
+    return { id, sessionId: await sessionIdOf(jobsDir, id) };
+  };
   return {
-    launch: async ({ cwd, ...input }) => {
-      let run;
-      try {
-        run = await runClaude({ bin, args: launchArgsOf(input), cwd, env, spawn, timeoutMs });
-      } catch (error) {
-        if (error instanceof ClaudeProcessError) throw new LaunchError(error.code === "spawn-failed" ? "launch-failed" : error.code, error.detail);
-        throw error;
-      }
-      if (run.exitCode !== 0) throw new LaunchError("launch-failed", run.stderr.trim() || run.stdout.trim() || `exit code ${String(run.exitCode)}`);
-      const id = printedIdOf(run.stdout);
-      return { id, sessionId: await sessionIdOf(jobsDir, id) };
-    },
+    launch: ({ cwd, ...input }) => runInBackground(launchArgsOf(input), cwd),
+    resume: ({ cwd, ...input }) => runInBackground(resumeArgsOf(input), cwd),
   };
 }

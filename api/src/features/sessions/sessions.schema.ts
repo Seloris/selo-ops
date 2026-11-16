@@ -149,6 +149,12 @@ export const sessionSchema = z
     // sessions-live FR-64: « Arrêter » offers only what the stop accepts: an open CLI session, its job id known, not
     // stopped yet.
     canStop: z.boolean(),
+    // The current run's id, sent back with a reply so that it never lands on a run the page did not show (`session` BR-28).
+    runId: z.string(),
+    // sessions-live FR-71: « Répondre » offers only what a reply accepts, the CLI mode aside (`session` BR-28): an open CLI
+    // session of the export, not archived, « Commit à valider », « Tour terminé », « Job done » or « Arrêtée », that no
+    // live process holds outside the background.
+    canReply: z.boolean(),
     // A running Claude Code process with no file in the ops export (`session` BR-12): its flow is `free`, and it has no
     // recap, commits, blockers, subagents, files touched, effort nor permissions, which only the export gives.
     isOutsideSelo: z.boolean(),
@@ -188,6 +194,19 @@ export const sessionParamsSchema = z.object({ id: z.string().min(1) });
 export const NOTE_MAX = 200;
 // Trimmed before the length check; an empty text removes the note.
 export const noteBodySchema = z.object({ text: z.string().trim().max(NOTE_MAX) });
+
+export const REPLY_MAX = 2000;
+// `session` BR-29: trimmed, never an option for Claude Code; the run id the page showed (`session` BR-28).
+export const replyBodySchema = z.object({
+  prompt: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REPLY_MAX)
+    .refine((prompt) => !prompt.startsWith("-"), "A reply never starts with « - »"),
+  runId: z.string().min(1).max(200),
+});
+export type ReplyBody = z.infer<typeof replyBodySchema>;
 
 export const fileDiffQuerySchema = z.object({ file: z.string().min(1).max(1000) });
 
@@ -349,6 +368,23 @@ registry.registerPath({
     409: problem("The session is no CLI one (not_cli_session), is already stopped (already_stopped), has no known job id (no_job_id) or ended in Claude Code (session_closed)"),
     502: problem("Claude Code was not found, or failed to stop the session: its own words as the detail"),
     504: problem("Claude Code did not stop the session within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/reply",
+  summary: "Resume an idle CLI session with the person's reply, under its own id; its background process, still running, is stopped first",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: replyBodySchema } } } },
+  responses: {
+    204: { description: "The session resumed under its own id" },
+    400: problem("The prompt is blank, longer than 2000 characters or starts with « - », or the run id is missing"),
+    404: problem("The session is neither in the export nor running outside selo"),
+    409: problem(
+      "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id) or a reply to it is under way (reply_in_progress)",
+    ),
+    502: problem("Claude Code was not found (claude_not_found), failed to stop (stop_failed) or to resume the session (reply_failed), its own words as the detail, or started a copy under another id, left running (reply_copy)"),
+    504: problem("The session's process did not end within 20 s of its stop (stop_not_landed), or Claude Code did not stop (stop_timeout) or resume it (reply_timeout) within 30 s"),
   },
 });
 

@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { conversationQuerySchema, fileDiffQuerySchema, noteBodySchema, sessionParamsSchema } from "./sessions.schema.js";
+import { conversationQuerySchema, fileDiffQuerySchema, noteBodySchema, replyBodySchema, sessionParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
 const note = { params: sessionParamsSchema, body: noteBodySchema };
+const reply = { params: sessionParamsSchema, body: replyBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 
@@ -20,6 +21,11 @@ export function sessionsRoutes({ sessions }: { sessions: SessionService }): Rout
   });
   router.post("/v1/sessions/:id/stop", validate(byId), async (_req, res) => {
     await sessions.stop(inputOf<typeof byId>(res).params.id);
+    res.status(204).end();
+  });
+  router.post("/v1/sessions/:id/reply", validate(reply), async (_req, res) => {
+    const { params, body } = inputOf<typeof reply>(res);
+    await sessions.reply(params.id, body);
     res.status(204).end();
   });
   router.delete("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {

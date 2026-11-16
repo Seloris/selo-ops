@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { createApp } from "../src/app.js";
 import { migrateDatabase, openDatabase, type Database } from "../src/db/client.js";
-import type { LaunchInput, SessionLauncher } from "../src/features/launches/launches.launcher.js";
+import type { BackgroundJob, LaunchInput, ResumeInput, SessionLauncher } from "../src/features/launches/launches.launcher.js";
 import type { Pusher } from "../src/features/push/push.pusher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
@@ -168,28 +168,40 @@ function createFakeRunner() {
   return { runner, runs, clear };
 }
 
-// Never the real `claude`: each launch is recorded and answers what the test set, a success by default.
+// Never the real `claude`: each launch and each resume is recorded and answers what the test set, a success by default
+// (a resume continuing the session under its own id).
 export const LAUNCHED_SESSION_ID = "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13";
-type Launched = Awaited<ReturnType<SessionLauncher["launch"]>>;
-const launchedByDefault = () => Promise.resolve<Launched>({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID });
+const launchedByDefault = () => Promise.resolve<BackgroundJob>({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID });
+const resumedByDefault = (input: ResumeInput) => Promise.resolve<BackgroundJob>({ id: "bg-5678", sessionId: input.sessionId });
 
 function createFakeLauncher() {
   const launches: LaunchInput[] = [];
+  const resumes: ResumeInput[] = [];
   let outcome = launchedByDefault;
+  let resumeOutcome = resumedByDefault;
   const launcher: SessionLauncher = {
     launch: (input) => {
       launches.push(input);
       return outcome();
     },
+    resume: (input) => {
+      resumes.push(input);
+      return resumeOutcome(input);
+    },
   };
-  const answer = (next: () => Promise<Launched>) => {
+  const answer = (next: () => Promise<BackgroundJob>) => {
     outcome = next;
+  };
+  const answerResume = (next: (input: ResumeInput) => Promise<BackgroundJob>) => {
+    resumeOutcome = next;
   };
   const clear = () => {
     launches.length = 0;
+    resumes.length = 0;
     outcome = launchedByDefault;
+    resumeOutcome = resumedByDefault;
   };
-  return { launcher, launches, answer, clear };
+  return { launcher, launches, answer, resumes, answerResume, clear };
 }
 
 // Never the real `claude stop`: each stop is recorded and answers what the test set, a success by default.
@@ -240,7 +252,7 @@ function createFakePusher() {
   return { pusher, pushes, answer, clear };
 }
 
-export async function createTestContext({ questionTimeoutMs }: { questionTimeoutMs?: number } = {}) {
+export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { questionTimeoutMs?: number; replyStopPoll?: { intervalMs: number; attempts: number } } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -267,6 +279,7 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
     sessionStopper: stopper.stopper,
     pusher: pusher.pusher,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
+    ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
   });
   const seed = {
     ...ops.seed,
@@ -296,5 +309,5 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
     settings.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear };
+  return { app, db, clock, seed, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear };
 }

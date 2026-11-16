@@ -213,3 +213,58 @@ describe("createClaudeLauncher", () => {
     await expect(launched).rejects.toMatchObject({ code: "timeout" });
   });
 });
+
+// `session` BR-29: a reply resumes the session under its own id: `--bg --resume {id} {prompt}`, no other option.
+describe("resume", () => {
+  const reply = { cwd: "C:/code/ledger-api", sessionId: SESSION_ID, prompt: "Oui, commit" };
+
+  it("resumes the session in its folder with exactly --bg --resume {id} {prompt}, the prompt one argument, no shell", async () => {
+    // Arrange
+    const fake = fakeChild();
+    const jobsDir = jobsDirWith({ "4c1d9e02": { state: "working", sessionId: SESSION_ID } });
+    const { launcher, calls } = launcherWith(() => fake.child, undefined, jobsDir);
+
+    // Act
+    const resumed = launcher.resume({ ...reply, prompt: "Continue; rm -rf / && echo \"$HOME\"" });
+    fake.out.end("backgrounded · 4c1d9e02\n");
+    fake.child.emit("exit", 0);
+
+    // Assert
+    expect(await resumed).toEqual({ id: "4c1d9e02", sessionId: SESSION_ID });
+    const [command, args, options] = calls[0] ?? [];
+    expect(command).toBe("claude");
+    expect(args).toEqual(["--bg", "--resume", SESSION_ID, "Continue; rm -rf / && echo \"$HOME\""]);
+    expect(options).toMatchObject({ cwd: "C:/code/ledger-api", shell: false });
+  });
+
+  it("returns the copy's session id when Claude Code started the job under another id", async () => {
+    // Arrange
+    const fake = fakeChild();
+    const copyId = "9e8d7c6b-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
+    const jobsDir = jobsDirWith({ copy0001: { state: "working", sessionId: copyId } });
+    const { launcher } = launcherWith(() => fake.child, undefined, jobsDir);
+
+    // Act
+    const resumed = launcher.resume(reply);
+    fake.out.end("backgrounded · copy0001\n");
+    fake.child.emit("exit", 0);
+
+    // Assert
+    expect(await resumed).toEqual({ id: "copy0001", sessionId: copyId });
+  });
+
+  it("fails with launch-failed and claude's error when it exits non-zero", async () => {
+    // Arrange
+    const fake = fakeChild();
+    const { launcher } = launcherWith(() => fake.child);
+
+    // Act
+    const resumed = launcher.resume(reply);
+    fake.err.write("No conversation found\n");
+    await flush();
+    fake.child.emit("exit", 1);
+
+    // Assert
+    await expect(resumed).rejects.toMatchObject({ code: "launch-failed", detail: "No conversation found" });
+  });
+});

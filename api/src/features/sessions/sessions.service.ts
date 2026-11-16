@@ -1,6 +1,8 @@
 import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
-import { linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
+import { LaunchError, type SessionLauncher } from "../launches/launches.launcher.js";
+import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, ProjectFile, SessionFile } from "./sessions.export.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
@@ -9,7 +11,7 @@ import type { GitPlace, OutsideSession, OutsideSessionReader, PermissionWait } f
 import type { SessionArchiveRepository, SessionLinkRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLink, SessionStop } from "./sessions.table.js";
-import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type Session, type SessionsResponse, type SessionTrails, type Usage } from "./sessions.schema.js";
+import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionsResponse, type SessionTrails, type Usage } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -125,6 +127,9 @@ const toSubagent = (r: ExportRun) => ({
 // `session` BR-26: a stop covers the run it was made on, as an archive.
 const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== undefined && stop.runId === runId;
 
+// `session` BR-28: the states whose turn ended, or that Selo Ops or an interruption stopped.
+const REPLY_STATES = new Set<Session["state"]>(["awaiting-commit", "turn-ended", "job-done", "stopped"]);
+
 // A session of the export, else a running one outside selo: its current run, and what its status file gave it.
 interface FoundSession {
   runId: string;
@@ -148,6 +153,7 @@ function toSession(
   isAnswerWait: boolean,
   idleSince: number | undefined,
   imageRequestRunIds: Set<string>,
+  isHeldElsewhere: boolean,
 ): Omit<Session, "note"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -236,6 +242,8 @@ function toSession(
     remoteControlLink: toRemoteControlLink(link?.bridgeSessionId),
     isStopped,
     canStop,
+    runId: current.id,
+    canReply: !isClosed && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isHeldElsewhere,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
     createdAt: new Date(createdAt).toISOString(),
@@ -306,6 +314,9 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     remoteControlLink: toRemoteControlLink(link.bridgeSessionId),
     isStopped,
     canStop,
+    runId: runIdOf(outside),
+    // `session` BR-28: only a session of the export is resumed.
+    canReply: false,
     isOutsideSelo: true,
     writtenBy: null,
     createdAt: new Date(transcript?.startedAt ?? status.startedAt).toISOString(),
@@ -320,6 +331,25 @@ const STOP_REFUSALS = {
   not_cli_session: "Not a CLI session",
   already_stopped: "The session is already stopped",
   no_job_id: "The session's job id is unknown",
+};
+
+const REPLY_REFUSALS = {
+  cli_launch_off: "« Lancer les sessions en CLI » is off",
+  run_changed: "The session's current run is not the one shown",
+  not_resumable: "The session can no longer be resumed",
+  no_job_id: "The session's job id is unknown",
+  reply_in_progress: "A reply to the session is under way",
+};
+
+// `session` BR-29: after Claude Code's stop, its process takes a moment to end; 40 x 500 ms, 20 s at most.
+const REPLY_STOP_POLL = { intervalMs: 500, attempts: 40 };
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The detail is Claude Code's own words alone: the page gives the cause in its own language.
+const toReplyAppError = (error: unknown) => {
+  if (error instanceof LaunchError && error.code === "missing-binary") return new AppError(502, "claude_not_found", error.detail ?? "");
+  if (error instanceof LaunchError && error.code === "timeout") return new AppError(504, "reply_timeout", "");
+  return new AppError(502, "reply_failed", error instanceof LaunchError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
 };
 
 // The detail is Claude Code's own words alone: the page gives the cause in its own language.
@@ -342,6 +372,9 @@ export function createSessionService({
   git,
   conversations,
   questionRuns,
+  launcher,
+  appSettings,
+  replyStopPoll = REPLY_STOP_POLL,
   clock,
 }: {
   opsExport: OpsExportReader;
@@ -357,6 +390,10 @@ export function createSessionService({
   conversations: ConversationReader;
   // The runs answering questions, never listed (`session` BR-12).
   questionRuns: { runSessionIds(): Promise<Set<string>> };
+  // Resumes a CLI session with a reply (`session` BR-29).
+  launcher: Pick<SessionLauncher, "resume">;
+  appSettings: Pick<AppSettingsRepository, "isCliLaunch">;
+  replyStopPoll?: { intervalMs: number; attempts: number };
   clock: Clock;
 }) {
   // `session` BR-11, BR-25: what a status file names is kept, the file goes when the process ends; a field it lacks
@@ -404,7 +441,7 @@ export function createSessionService({
   // `session` BR-26: through Claude Code's own stop; the stop is kept only once it succeeded. One stop at a time per
   // session: a second click while Claude Code works never runs `claude stop` twice.
   const stopping = new Set<string>();
-  const stopNow = async (id: string, session: FoundSession, jobId: string) => {
+  const stopNow = async (id: string, runId: string, jobId: string) => {
     if (stopping.has(id)) throw new ConflictError("already_stopped", STOP_REFUSALS.already_stopped);
     stopping.add(id);
     try {
@@ -413,13 +450,16 @@ export function createSessionService({
       } catch (error) {
         throw toStopAppError(error);
       }
-      await stops.save({ sessionId: id, runId: session.runId, stoppedAt: clock.now() });
+      await stops.save({ sessionId: id, runId, stoppedAt: clock.now() });
     } finally {
       stopping.delete(id);
     }
   };
 
-  return {
+  // `session` BR-28: one reply at a time per session, as one stop.
+  const replying = new Set<string>();
+
+  const service = {
     async list(): Promise<SessionsResponse> {
       const { sessions, projects, deletedSessionIds, transcriptStarts, imageRequestRunIds } = opsExport.read();
       // A session with no run yet holds no request: nothing to show.
@@ -429,7 +469,7 @@ export function createSessionService({
       });
       // Every file of the export, run or not, keeps its session out of those outside selo (`session` BR-12).
       const open = withRun.filter(({ file }) => file.status !== "ended").map(({ file: { sessionId, root, rootKey } }) => ({ sessionId, root, rootKey }));
-      const { outside, permissionWaits, answerWaits, idleSince } = outsideSessions.read({ exported: await exportedIds(sessions, deletedSessionIds), open, now: clock.now().getTime() });
+      const { outside, permissionWaits, answerWaits, idleSince, heldElsewhere } = outsideSessions.read({ exported: await exportedIds(sessions, deletedSessionIds), open, now: clock.now().getTime() });
       const byId = new Map((await archives.list()).map((a) => [a.sessionId, a]));
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
@@ -453,6 +493,7 @@ export function createSessionService({
               answerWaits.has(file.sessionId),
               idleSince.get(file.sessionId),
               imageRequestRunIds,
+              heldElsewhere.has(file.sessionId),
             )),
           ),
           ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
@@ -466,8 +507,45 @@ export function createSessionService({
     async archive(id: string): Promise<void> {
       const session = await findSession(id);
       const jobId = session.link?.jobId;
-      if (stopRefusalOf(session, await stops.find(id)) === null && jobId != null) await stopNow(id, session, jobId);
+      if (stopRefusalOf(session, await stops.find(id)) === null && jobId != null) await stopNow(id, session.runId, jobId);
       await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now() });
+    },
+
+    // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée ».
+    async reply(id: string, { prompt, runId }: ReplyBody): Promise<void> {
+      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
+      if (replying.has(id)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
+      replying.add(id);
+      try {
+        const session = (await service.list()).sessions.find((s) => s.id === id);
+        if (session === undefined) throw new NotFoundError("Session", id);
+        if (session.runId !== runId) throw new ConflictError("run_changed", REPLY_REFUSALS.run_changed);
+        if (!session.canReply) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
+        // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
+        const running = outsideSessions.liveStatusesOf(id).find((status) => status.kind === "bg");
+        if (running !== undefined) {
+          const jobId = jobIdOf(running.jobId) ?? (await findSession(id)).link?.jobId ?? null;
+          if (jobId === null) throw new ConflictError("no_job_id", REPLY_REFUSALS.no_job_id);
+          await stopNow(id, runId, jobId);
+          let attempts = 0;
+          while (outsideSessions.liveStatusesOf(id).length > 0) {
+            if (attempts === replyStopPoll.attempts) throw new AppError(504, "stop_not_landed", "");
+            attempts += 1;
+            await sleep(replyStopPoll.intervalMs);
+          }
+        }
+        let resumed;
+        try {
+          resumed = await launcher.resume({ cwd: session.folder, sessionId: id, prompt });
+        } catch (error) {
+          throw toReplyAppError(error);
+        }
+        // An unknown session id (its job's state file unread) is no copy: the status file gives the new job id once seen.
+        if (resumed.sessionId !== null && resumed.sessionId !== id) throw new AppError(502, "reply_copy", resumed.sessionId);
+        if (resumed.sessionId === id) await links.saveMany([{ sessionId: id, origin: "cli", jobId: jobIdOf(resumed.id), bridgeSessionId: null, desktopSessionId: null }]);
+      } finally {
+        replying.delete(id);
+      }
     },
 
     async unarchive(id: string): Promise<void> {
@@ -481,7 +559,7 @@ export function createSessionService({
       const refusal = stopRefusalOf(session, await stops.find(id));
       const jobId = session.link?.jobId;
       if (refusal !== null || jobId == null) throw new ConflictError(refusal ?? "no_job_id", STOP_REFUSALS[refusal ?? "no_job_id"]);
-      await stopNow(id, session, jobId);
+      await stopNow(id, session.runId, jobId);
     },
 
     // sessions-live FR-41: the earlier main runs' history, each with the subagents started before the next main run.
@@ -576,6 +654,7 @@ export function createSessionService({
       else await notes.save({ sessionId: id, text, updatedAt: clock.now() });
     },
   };
+  return service;
 }
 
 export type SessionService = ReturnType<typeof createSessionService>;

@@ -84,6 +84,8 @@ export interface ClaudeSessionsRead {
   answerWaits: Set<string>;
   // By session id: since when the process of an open session of the export is idle, epoch milliseconds (`session` BR-23).
   idleSince: Map<string, number>;
+  // The open sessions of the export a live process holds outside the background: the desktop app, a terminal (`session` BR-28).
+  heldElsewhere: Set<string>;
 }
 
 export interface OutsideSessionReader {
@@ -92,7 +94,11 @@ export interface OutsideSessionReader {
   read(query: { exported: Set<string>; open?: OpenExportSession[]; now: number }): ClaudeSessionsRead;
   // The transcript Claude Code keeps for an export session's id under its folder, null when none is found (`session` BR-27).
   exportTranscript(session: OpenExportSession): string | null;
+  // The status files of the live processes of one session, read afresh (`session` BR-29).
+  liveStatusesOf(sessionId: string): RunningStatusFile[];
 }
+
+const BACKGROUND_KIND = "bg";
 
 // As the selo plugin writes paths in the export (its slots.mjs normRoot): forward slashes, upper-case drive letter.
 export const normRoot = (path: string) => resolve(path).replace(/\\/g, "/").replace(/^[a-z]:/, (d) => d.toUpperCase());
@@ -361,8 +367,10 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
       // A closed session of the export is never checked: its process is not even tested.
       const openIds = new Set(open.map((session) => session.sessionId));
       const bySession = new Map<string, RunningStatusFile>();
+      const heldElsewhere = new Set<string>();
       for (const status of readStatusFiles(statusDir)) {
         if ((exported.has(status.sessionId) && !openIds.has(status.sessionId)) || !isPidAlive(status.pid)) continue;
+        if (openIds.has(status.sessionId) && status.kind !== BACKGROUND_KIND) heldElsewhere.add(status.sessionId);
         const other = bySession.get(status.sessionId);
         if (other === undefined || updatedAtOf(status) > updatedAtOf(other)) bySession.set(status.sessionId, status);
       }
@@ -391,8 +399,9 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
         if (stateOf(status) === "awaiting-answer") answerWaits.add(session.sessionId);
         if (status.status === "idle") idleSince.set(session.sessionId, status.statusUpdatedAt ?? updatedAtOf(status));
       }
-      return { outside, permissionWaits, answerWaits, idleSince };
+      return { outside, permissionWaits, answerWaits, idleSince, heldElsewhere };
     },
     exportTranscript: (session) => exportTranscriptOf(projectsDir, session),
+    liveStatusesOf: (sessionId) => readStatusFiles(statusDir).filter((status) => status.sessionId === sessionId && isPidAlive(status.pid)),
   };
 }

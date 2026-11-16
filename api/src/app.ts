@@ -59,12 +59,14 @@ export interface AppContext {
   pusher: Pusher;
   // `question` BR-04: 5 minutes unless a test says otherwise.
   questionTimeoutMs?: number;
+  // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
+  replyStopPoll?: { intervalMs: number; attempts: number };
   // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
   allowedHosts?: string[];
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, pusher, questionTimeoutMs, allowedHosts = [] }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, pusher, questionTimeoutMs, replyStopPoll, allowedHosts = [] }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   app.use(express.json());
@@ -72,6 +74,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const opsExport = createOpsExportReader(opsDir);
   const questionRepository = createQuestionRepository(db);
   const sessionLinks = createSessionLinkRepository(db);
+  const appSettings = createAppSettingsRepository(db);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
@@ -85,6 +88,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     git: createGitDiffReader(),
     conversations: createConversationReader(),
     questionRuns: questionRepository,
+    launcher: sessionLauncher,
+    appSettings,
+    ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     clock,
   });
   app.use(sessionsRoutes({ sessions }));
@@ -96,7 +102,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     }),
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
-  const appSettings = createAppSettingsRepository(db);
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings }) }));
   app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks }) }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), sessions, pusher });

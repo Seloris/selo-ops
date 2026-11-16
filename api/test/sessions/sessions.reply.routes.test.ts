@@ -1,0 +1,374 @@
+import request from "supertest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { LaunchError } from "../../src/features/launches/launches.launcher.js";
+import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
+import { StopError } from "../../src/features/sessions/sessions.stopper.js";
+import { sessionLinks, sessionStops } from "../../src/features/sessions/sessions.table.js";
+import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
+import type { ProblemDetails } from "../../src/shared/errors.js";
+import { buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
+import { createTestContext } from "../setup.js";
+
+// `session` BR-28, BR-29: a reply resumes an idle CLI session under its own id (a fake launcher and stopper here, never
+// `claude`); its background process, when it still runs, is stopped first and must be gone before the resume.
+
+const JOB_ID = "8a34d51d";
+const NEW_JOB_ID = "bg-5678";
+const BRIDGE_ID = "session_01XTz987cY1i7tcjHwQ7HizK";
+
+describe("POST /v1/sessions/:id/reply", () => {
+  let ctx: Awaited<ReturnType<typeof createTestContext>>;
+
+  beforeAll(async () => {
+    // The stop's end is polled 5 times every 10 ms here, instead of 40 times every 500 ms.
+    ctx = await createTestContext({ replyStopPoll: { intervalMs: 10, attempts: 5 } });
+  });
+
+  beforeEach(async () => {
+    await ctx.reset();
+  });
+
+  const turnCliOn = async () => {
+    await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+  };
+  const only = async (): Promise<Session> => {
+    const res = await request(ctx.app).get("/v1/sessions");
+    expect(res.status).toBe(200);
+    const { sessions } = sessionsResponseSchema.parse(res.body);
+    expect(sessions).toHaveLength(1);
+    return sessions[0];
+  };
+  // An open CLI session of the export whose process Claude Code already ended: its link kept, no status file.
+  const seedIdle = async (phase: ExportRun["phase"] = "awaiting-commit", overrides: Parameters<typeof buildSessionFile>[0] = {}) => {
+    const run = buildRun({ phase });
+    const file = buildSessionFile({ current: run, ...overrides });
+    ctx.seed.session(file);
+    await createSessionLinkRepository(ctx.db).saveMany([{ sessionId: file.sessionId, origin: "cli", jobId: JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
+    return { file, run };
+  };
+  // Its background process still runs: a live status file names the session.
+  const seedRunning = (sessionId: string, overrides: Parameters<typeof buildRunningStatusFile>[0] = {}) =>
+    ctx.seed.running(buildRunningStatusFile({ sessionId, kind: "bg", jobId: JOB_ID, bridgeSessionId: BRIDGE_ID, status: "idle", ...overrides }));
+  const reply = (id: string, body: object) => request(ctx.app).post(`/v1/sessions/${id}/reply`).send(body);
+  const codeOf = (res: request.Response) => (res.body as ProblemDetails).code;
+
+  describe("GET /v1/sessions", () => {
+    it.each([["awaiting-commit"], ["turn-ended"], ["job-done"], ["stopped"]] as const)("offers a reply to an open CLI session in state %s, with its run id", async (phase) => {
+      // Arrange
+      const { run } = await seedIdle(phase);
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ canReply: true, runId: run.id });
+    });
+
+    it.each([["working"], ["awaiting-answer"]] as const)("offers none to a CLI session in state %s", async (phase) => {
+      // Arrange
+      await seedIdle(phase);
+
+      // Act / Assert
+      expect((await only()).canReply).toBe(false);
+    });
+
+    it("offers none to a closed CLI session", async () => {
+      // Arrange
+      await seedIdle("job-done", { status: "ended" });
+
+      // Act / Assert
+      expect((await only()).canReply).toBe(false);
+    });
+
+    it("offers none to a session a live process holds outside the background (a terminal)", async () => {
+      // Arrange
+      const { file } = await seedIdle();
+      seedRunning(file.sessionId, { kind: "interactive", jobId: null });
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ origin: "cli", canReply: false });
+    });
+
+    it("offers none to a session outside selo", async () => {
+      // Arrange
+      ctx.seed.running(buildRunningStatusFile({ kind: "bg", jobId: JOB_ID, status: "idle" }));
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ isOutsideSelo: true, canReply: false });
+    });
+  });
+
+  it("resumes an idle CLI session in its folder with the trimmed prompt, no stop when its process is gone, and links the new job", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "  Oui, commit \n", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.stops).toEqual([]);
+    expect(ctx.resumes).toEqual([{ cwd: file.root, sessionId: file.sessionId, prompt: "Oui, commit" }]);
+    expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: NEW_JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
+  });
+
+  it("stops the background process first while it runs, and resumes only once it is gone", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle("turn-ended");
+    seedRunning(file.sessionId);
+    const order: string[] = [];
+    ctx.answerStop(() => {
+      order.push("stop");
+      // The process ends a moment after Claude Code's stop returns.
+      setTimeout(() => {
+        ctx.clearStatus();
+        order.push("gone");
+      }, 15);
+      return Promise.resolve();
+    });
+    ctx.answerResume((input) => {
+      order.push("resume");
+      return Promise.resolve({ id: NEW_JOB_ID, sessionId: input.sessionId });
+    });
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.stops).toEqual([JOB_ID]);
+    expect(order).toEqual(["stop", "gone", "resume"]);
+  });
+
+  it("returns 504 stop_not_landed and resumes nothing when the process outlives the stop", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    seedRunning(file.sessionId);
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(504);
+    expect(codeOf(res)).toBe("stop_not_landed");
+    expect(ctx.stops).toEqual([JOB_ID]);
+    expect(ctx.resumes).toEqual([]);
+  });
+
+  it("returns 502 stop_failed and resumes nothing when Claude Code's stop fails", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    seedRunning(file.sessionId);
+    ctx.answerStop(() => Promise.reject(new StopError("stop-failed", "No background session 8a34d51d")));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(502);
+    expect(res.body as ProblemDetails).toMatchObject({ code: "stop_failed", detail: "No background session 8a34d51d" });
+    expect(ctx.resumes).toEqual([]);
+  });
+
+  it("keeps the stop when the resume fails after it, so the session reads « Arrêtée », ready for another reply", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    seedRunning(file.sessionId);
+    ctx.answerStop(() => {
+      ctx.clearStatus();
+      return Promise.resolve();
+    });
+    ctx.answerResume(() => Promise.reject(new LaunchError("launch-failed", "Not logged in")));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(502);
+    expect(res.body as ProblemDetails).toMatchObject({ code: "reply_failed", detail: "Not logged in" });
+    expect(await ctx.db.select().from(sessionStops)).toHaveLength(1);
+    expect(await only()).toMatchObject({ state: "stopped", canReply: true, runId: run.id });
+  });
+
+  it("returns 502 reply_copy and links nothing when Claude Code started a copy under another id", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    ctx.answerResume(() => Promise.resolve({ id: "copy0001", sessionId: "9e8d7c6b-1a2b-4c3d-8e9f-0a1b2c3d4e5f" }));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(502);
+    expect(codeOf(res)).toBe("reply_copy");
+    expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
+  });
+
+  it("returns 502 claude_not_found when Claude Code is missing", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    ctx.answerResume(() => Promise.reject(new LaunchError("missing-binary", "spawn claude ENOENT")));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(502);
+    expect(codeOf(res)).toBe("claude_not_found");
+  });
+
+  describe("refusals", () => {
+    it("returns 409 cli_launch_off while « Lancer les sessions en CLI » is off", async () => {
+      // Arrange
+      const { file, run } = await seedIdle();
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(codeOf(res)).toBe("cli_launch_off");
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it("returns 409 run_changed when the session's current run is not the one the page showed", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file } = await seedIdle();
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: "run-older" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(codeOf(res)).toBe("run_changed");
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it.each([
+      ["a working session", "working", {}],
+      ["a session awaiting an answer", "awaiting-answer", {}],
+      ["a closed session", "job-done", { status: "ended" }],
+    ] as const)("returns 409 not_resumable for %s", async (_name, phase, overrides) => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle(phase, overrides);
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(codeOf(res)).toBe("not_resumable");
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it("returns 409 not_resumable for a session that is no CLI one", async () => {
+      // Arrange
+      await turnCliOn();
+      const run = buildRun({ phase: "turn-ended" });
+      const file = buildSessionFile({ current: run });
+      ctx.seed.session(file);
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(codeOf(res)).toBe("not_resumable");
+    });
+
+    it("returns 409 not_resumable for an archived session", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+      await request(ctx.app).put(`/v1/sessions/${file.sessionId}/archive`).expect(204);
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(codeOf(res)).toBe("not_resumable");
+    });
+
+    it("returns 409 not_resumable for a session a live process holds outside the background, and stops nothing", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+      seedRunning(file.sessionId, { kind: "interactive", jobId: null });
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(codeOf(res)).toBe("not_resumable");
+      expect(ctx.stops).toEqual([]);
+    });
+
+    it("returns 409 reply_in_progress for a second reply while the first one runs, so Claude Code resumes once", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+      ctx.answerResume((input) => new Promise((resolve) => setTimeout(() => resolve({ id: NEW_JOB_ID, sessionId: input.sessionId }), 100)));
+
+      // Act
+      const [first, second] = await Promise.all([reply(file.sessionId, { prompt: "Continue", runId: run.id }), reply(file.sessionId, { prompt: "Continue", runId: run.id })]);
+
+      // Assert
+      expect([first.status, second.status].sort()).toEqual([204, 409]);
+      expect([codeOf(first), codeOf(second)]).toContain("reply_in_progress");
+      expect(ctx.resumes).toHaveLength(1);
+    });
+
+    it.each([
+      ["blank", "   "],
+      ["2001 characters long", "a".repeat(2001)],
+      ["starting with « - »", "--dangerously-skip-permissions"],
+      ["starting with « - » after its spaces", "  -p hello"],
+    ])("returns 400 for a prompt %s", async (_name, prompt) => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+
+      // Act
+      const res = await reply(file.sessionId, { prompt, runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it("accepts a prompt of 2000 characters", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "a".repeat(2000), runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(204);
+    });
+
+    it("returns 404 for an unknown session", async () => {
+      // Arrange
+      await turnCliOn();
+
+      // Act
+      const res = await reply("unknown", { prompt: "Continue", runId: "run-1" });
+
+      // Assert
+      expect(res.status).toBe(404);
+    });
+  });
+});

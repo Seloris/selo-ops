@@ -82,7 +82,8 @@ const SESSIONS: DemoSession[] = [
     model: OPUS, effort: "high", perms: "auto", blockers: ["not-done", "question", "dirty-files"],
     subagents: [{ type: "selo-flow:runner", task: "npm test -- balance", phase: "job-done" }],
     files: ["api/src/billing/balance.ts", "api/src/billing/balance.test.ts", "api/migrations/0012_monthly_balance.sql"] },
-  { id: "91d0b7e3-2c4a-4f68-b5e9-7a13c8f20d54", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "awaiting-commit", age: 360,
+  // A CLI session whose turn ended on a commit to validate, its process gone: « Répondre » resumes it (sessions-live FR-71).
+  { id: "91d0b7e3-2c4a-4f68-b5e9-7a13c8f20d54", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "awaiting-commit", age: 360, origin: "cli",
     request: "Garder le code promo quand on revient au panier",
     commit: { subject: "feat(cart): keep promo code across sessions", body: "Spec: cart ~FR-07" },
     model: SONNET, effort: "medium", perms: "acceptEdits", blockers: ["not-done", "pending-commit", "dirty-files"],
