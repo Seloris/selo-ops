@@ -49,4 +49,4 @@ Pages: `sessions-live` · Domain: `session` · Components: `web`
 - [x] Stage 1 — web
 - [x] Review
 - [x] Browser test
-- [ ] Spec merged
+- [x] Spec merged
