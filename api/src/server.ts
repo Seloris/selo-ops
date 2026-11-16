@@ -21,7 +21,7 @@ createApp({
   claudePluginsFile: config.claudePluginsFile,
   claudeSettingsFile: config.claudeSettingsFile,
   questionRunner: createClaudeRunner({ bin: config.CLAUDE_BIN }),
-  sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN }),
+  sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN, jobsDir: config.claudeJobsDir }),
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
 }).listen(config.PORT, config.API_HOST, () => {
   console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);

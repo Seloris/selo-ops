@@ -1,7 +1,11 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
 import { ClaudeProcessError, runClaude, type Spawn } from "../../shared/claude.js";
+import { jobIdOf } from "../sessions/sessions.links.js";
 
-// `session` BR-24: a Claude Code session started in the background with Remote Control on, under a session id Selo Ops
-// gives it, in the folder it starts in; the selo plugins' hooks export it like any other session.
+// `session` BR-24: a Claude Code session started in the background with Remote Control on, in the folder it starts in,
+// under the session id Claude Code gives it; the selo plugins' hooks export it like any other session.
 
 export type LaunchErrorCode = "missing-binary" | "launch-failed" | "timeout";
 
@@ -22,15 +26,14 @@ export interface LaunchInput {
   name: string;
   // The session's first prompt.
   command: string;
-  // The Claude Code session id Selo Ops gives it, so that the session is known before the export sees it.
-  sessionId: string;
   // Claude Code's auto mode instead of the person's own permission settings.
   isAutoMode: boolean;
 }
 
 export interface SessionLauncher {
-  // The id `claude --bg` prints, null when it prints none.
-  launch(input: LaunchInput): Promise<{ id: string | null }>;
+  // The job id `claude --bg` prints, and the session id of that job, so that the session is known before the export
+  // sees it; each null when unknown.
+  launch(input: LaunchInput): Promise<{ id: string | null; sessionId: string | null }>;
 }
 
 export const NAME_MAX = 40;
@@ -46,11 +49,11 @@ export function remoteControlNameOf(project: string, request: string): string {
 // session edits the folder it starts in, as the person chose it.
 const NO_ISOLATION = JSON.stringify({ worktree: { bgIsolation: "none" } });
 
-export function launchArgsOf({ name, command, sessionId, isAutoMode }: Omit<LaunchInput, "cwd">): string[] {
+// `--bg` picks the session id itself and ignores `--session-id`.
+export function launchArgsOf({ name, command, isAutoMode }: Omit<LaunchInput, "cwd">): string[] {
   return [
     "--bg",
     ...["--remote-control", name],
-    ...["--session-id", sessionId],
     ...["--settings", NO_ISOLATION],
     ...(isAutoMode ? ["--permission-mode", "auto"] : []),
     command,
@@ -60,21 +63,33 @@ export function launchArgsOf({ name, command, sessionId, isAutoMode }: Omit<Laun
 // `--bg` returns at once; past this delay the start is a failure.
 export const LAUNCH_TIMEOUT_MS = 30_000;
 const ID_MAX = 200;
+const jobStateSchema = z.object({ sessionId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) });
 
-const lastLineOf = (text: string) =>
-  text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l !== "")
-    .pop() ?? null;
+// `claude --bg` prints `backgrounded · {job id}`, then hints that name the job again.
+const printedIdOf = (stdout: string) => /^backgrounded\s+·\s+(\S+)/m.exec(stdout)?.[1]?.slice(0, ID_MAX) ?? null;
+
+// The job's state file also holds the session's environment: only its session id is kept.
+async function sessionIdOf(jobsDir: string, printedId: string | null): Promise<string | null> {
+  const jobId = jobIdOf(printedId);
+  if (jobId === null) return null;
+  try {
+    const state = jobStateSchema.safeParse(JSON.parse(await readFile(join(jobsDir, jobId, "state.json"), "utf8")));
+    return state.data?.sessionId ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export function createClaudeLauncher({
   bin,
+  jobsDir,
   spawn,
   env,
   timeoutMs = LAUNCH_TIMEOUT_MS,
 }: {
   bin: string;
+  // Claude Code's background jobs, one folder per job id.
+  jobsDir: string;
   spawn?: Spawn;
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
@@ -89,7 +104,8 @@ export function createClaudeLauncher({
         throw error;
       }
       if (run.exitCode !== 0) throw new LaunchError("launch-failed", run.stderr.trim() || run.stdout.trim() || `exit code ${String(run.exitCode)}`);
-      return { id: lastLineOf(run.stdout)?.slice(0, ID_MAX) ?? null };
+      const id = printedIdOf(run.stdout);
+      return { id, sessionId: await sessionIdOf(jobsDir, id) };
     },
   };
 }

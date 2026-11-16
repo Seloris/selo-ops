@@ -7,7 +7,7 @@ const DEMO_STOP_DELAY_MS = 800;
 
 export function createDemoLauncher(delayMs = DEMO_LAUNCH_DELAY_MS): SessionLauncher {
   return {
-    launch: () => new Promise((resolve) => setTimeout(() => resolve({ id: "demo1234" }), delayMs)),
+    launch: () => new Promise((resolve) => setTimeout(() => resolve({ id: "demo1234", sessionId: null }), delayMs)),
   };
 }
 

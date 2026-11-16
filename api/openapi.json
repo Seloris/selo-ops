@@ -16,7 +16,10 @@
             ]
           },
           "sessionId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "type": "string"

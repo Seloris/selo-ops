@@ -5,12 +5,11 @@ import { launchedSessionSchema } from "../../src/features/launches/launches.sche
 import { sessionLinks } from "../../src/features/sessions/sessions.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `session` BR-24: a session started in the background from the launch recap (a fake launcher here, never `claude`).
 
 const slash = (path: string) => path.replace(/\\/g, "/");
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("POST /v1/projects/:id/sessions", () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
@@ -41,7 +40,7 @@ describe("POST /v1/projects/:id/sessions", () => {
     ...overrides,
   });
 
-  it("starts the session in the project's checkout, under a session id of its own, named after the project and the request", async () => {
+  it("starts the session in the project's checkout, named after the project and the request, under the session id Claude Code gives it", async () => {
     // Arrange
     const { root, id } = seedProject();
     await turnCliOn();
@@ -52,8 +51,8 @@ describe("POST /v1/projects/:id/sessions", () => {
     // Assert
     expect(res.status).toBe(201);
     const launched = launchedSessionSchema.parse(res.body);
-    expect(launched).toEqual({ id: "bg-1234", sessionId: expect.stringMatching(UUID), name: "ledger-api · Ajoute un tag", folder: root });
-    expect(ctx.launches).toEqual([{ cwd: root, name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", sessionId: launched.sessionId, isAutoMode: false }]);
+    expect(launched).toEqual({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID, name: "ledger-api · Ajoute un tag", folder: root });
+    expect(ctx.launches).toEqual([{ cwd: root, name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false }]);
   });
 
   it("knows no folder without selo planning (`project` BR-04)", async () => {
@@ -80,15 +79,14 @@ describe("POST /v1/projects/:id/sessions", () => {
 
     // Assert
     expect(res.status).toBe(201);
-    const { sessionId } = launchedSessionSchema.parse(res.body);
-    expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId, origin: "cli", jobId: "bg-1234", bridgeSessionId: null, desktopSessionId: null }]);
+    expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, origin: "cli", jobId: "bg-1234", bridgeSessionId: null, desktopSessionId: null }]);
   });
 
   it("records no job id when Claude Code printed none, or no plain token", async () => {
     // Arrange
     const { root, id } = seedProject();
     await turnCliOn();
-    ctx.answerLaunch(() => Promise.resolve({ id: "Started in the background; run claude agents" }));
+    ctx.answerLaunch(() => Promise.resolve({ id: "../escape", sessionId: LAUNCHED_SESSION_ID }));
 
     // Act
     const res = await launch(id, body(root));
@@ -96,6 +94,21 @@ describe("POST /v1/projects/:id/sessions", () => {
     // Assert
     expect(res.status).toBe(201);
     expect(await ctx.db.select().from(sessionLinks)).toMatchObject([{ origin: "cli", jobId: null }]);
+  });
+
+  it("records nothing at launch when Claude Code's session id is unknown, and says so", async () => {
+    // Arrange
+    const { root, id } = seedProject();
+    await turnCliOn();
+    ctx.answerLaunch(() => Promise.resolve({ id: "bg-1234", sessionId: null }));
+
+    // Act
+    const res = await launch(id, body(root));
+
+    // Assert
+    expect(res.status).toBe(201);
+    expect(launchedSessionSchema.parse(res.body).sessionId).toBeNull();
+    expect(await ctx.db.select().from(sessionLinks)).toEqual([]);
   });
 
   it("records nothing when the start fails", async () => {

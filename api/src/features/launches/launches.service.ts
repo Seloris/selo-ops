@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
@@ -24,18 +23,19 @@ export function createLaunchService({
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const target = projects.launchTarget(projectId, input.folder);
       const name = remoteControlNameOf(target.name, input.title);
-      const sessionId = randomUUID();
       let id: string | null;
+      let sessionId: string | null;
       try {
-        ({ id } = await launcher.launch({ cwd: target.root, name, command: input.command, sessionId, isAutoMode: input.isAutoMode }));
+        ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command: input.command, isAutoMode: input.isAutoMode }));
       } catch (error) {
         // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
         if (error instanceof LaunchError && error.code === "missing-binary") throw new AppError(502, "claude_not_found", error.detail ?? "");
         if (error instanceof LaunchError && error.code === "timeout") throw new AppError(504, "launch_timeout", "");
         throw new AppError(502, "launch_failed", error instanceof LaunchError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
       }
-      // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once seen.
-      await links.saveMany([{ sessionId, origin: "cli", jobId: jobIdOf(id), bridgeSessionId: null, desktopSessionId: null }]);
+      // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once
+      // seen, and gives it all when Claude Code's session id was not known yet.
+      if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId: jobIdOf(id), bridgeSessionId: null, desktopSessionId: null }]);
       return { id, sessionId, name, folder: target.root };
     },
   };

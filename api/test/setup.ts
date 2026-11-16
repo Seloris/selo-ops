@@ -168,21 +168,25 @@ function createFakeRunner() {
 }
 
 // Never the real `claude`: each launch is recorded and answers what the test set, a success by default.
+export const LAUNCHED_SESSION_ID = "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13";
+type Launched = Awaited<ReturnType<SessionLauncher["launch"]>>;
+const launchedByDefault = () => Promise.resolve<Launched>({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID });
+
 function createFakeLauncher() {
   const launches: LaunchInput[] = [];
-  let outcome: () => Promise<{ id: string | null }> = () => Promise.resolve({ id: "bg-1234" });
+  let outcome = launchedByDefault;
   const launcher: SessionLauncher = {
     launch: (input) => {
       launches.push(input);
       return outcome();
     },
   };
-  const answer = (next: () => Promise<{ id: string | null }>) => {
+  const answer = (next: () => Promise<Launched>) => {
     outcome = next;
   };
   const clear = () => {
     launches.length = 0;
-    outcome = () => Promise.resolve({ id: "bg-1234" });
+    outcome = launchedByDefault;
   };
   return { launcher, launches, answer, clear };
 }

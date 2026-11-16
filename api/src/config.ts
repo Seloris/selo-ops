@@ -13,7 +13,7 @@ const envSchema = z.object({
   CLAUDE_BIN: z.string().min(1).default("claude"),
 });
 
-export type Config = z.infer<typeof envSchema> & { opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudePluginsFile: string; claudeSettingsFile: string };
+export type Config = z.infer<typeof envSchema> & { opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string };
 
 // As the selo plugin's ops.mjs resolves it: SELO_OPS_DIR, else CLAUDE_CONFIG_DIR/selo, else ~/.claude/selo.
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -26,6 +26,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     opsDir,
     claudeSessionsDir: join(configDir, "sessions"),
     claudeProjectsDir: join(configDir, "projects"),
+    // Claude Code's background jobs, whose state file gives a launched session's id (`session` BR-24).
+    claudeJobsDir: join(configDir, "jobs"),
     // Claude Code's list of installed plugins (`session` BR-01).
     claudePluginsFile: join(configDir, "plugins", "installed_plugins.json"),
     // Claude Code's user settings file, whose `env` block holds the person's selo settings (`settings` BR-01).

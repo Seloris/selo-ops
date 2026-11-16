@@ -1,4 +1,7 @@
 import { EventEmitter } from "node:events";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { describe, expect, it } from "vitest";
@@ -14,29 +17,41 @@ function fakeChild() {
   return { child, out: child.stdout as PassThrough, err: child.stderr as PassThrough };
 }
 
-function launcherWith(spawnImpl: Spawn, timeoutMs?: number) {
+// Claude Code's job folders, a temporary one: never the person's.
+function jobsDirWith(jobs: Record<string, object> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "selo-jobs-"));
+  for (const [jobId, state] of Object.entries(jobs)) {
+    mkdirSync(join(dir, jobId));
+    writeFileSync(join(dir, jobId, "state.json"), JSON.stringify(state));
+  }
+  return dir;
+}
+
+function launcherWith(spawnImpl: Spawn, timeoutMs?: number, jobsDir = jobsDirWith()) {
   const calls: Parameters<Spawn>[] = [];
   const spawn: Spawn = (...args) => {
     calls.push(args);
     return spawnImpl(...args);
   };
   const env = { CLAUDECODE: "1", PATH: "x" };
-  return { launcher: createClaudeLauncher({ bin: "claude", spawn, env, ...(timeoutMs === undefined ? {} : { timeoutMs }) }), calls };
+  return { launcher: createClaudeLauncher({ bin: "claude", jobsDir, spawn, env, ...(timeoutMs === undefined ? {} : { timeoutMs }) }), calls };
 }
 
-const SESSION_ID = "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13";
-const input = { cwd: "C:/code/ledger-api", name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", sessionId: SESSION_ID, isAutoMode: false };
+const SESSION_ID = "7aabf2db-6d2a-4c58-9a1b-2e4f6d8c0a13";
+const input = { cwd: "C:/code/ledger-api", name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false };
+// What `claude --bg` prints on stdout, as measured on Claude Code 2.1.325: the job id, then hints.
+const PRINTED = "backgrounded · 7aabf2db\n  claude agents             list sessions\n  claude attach 7aabf2db    open in this terminal\n  claude logs 7aabf2db      show recent output\n  claude stop 7aabf2db      stop this session\n";
 // Claude Code keeps a background session in the folder it starts in, instead of a worktree of its own (`session` BR-24).
 const NO_ISOLATION = '{"worktree":{"bgIsolation":"none"}}';
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("launchArgsOf", () => {
-  it("starts in the background with Remote Control named, under the session id given, in the folder itself, the command last", () => {
+  it("starts in the background with Remote Control named, in the folder itself, the command last, no session id (Claude Code gives it)", () => {
     // Act
     const args = launchArgsOf(input);
 
     // Assert
-    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--session-id", SESSION_ID, "--settings", NO_ISOLATION, "/selo-flow:pilot Ajoute un tag"]);
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "/selo-flow:pilot Ajoute un tag"]);
   });
 
   it("adds Claude Code's auto mode with « Mode auto »", () => {
@@ -44,7 +59,7 @@ describe("launchArgsOf", () => {
     const args = launchArgsOf({ ...input, isAutoMode: true });
 
     // Assert
-    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--session-id", SESSION_ID, "--settings", NO_ISOLATION, "--permission-mode", "auto", "/selo-flow:pilot Ajoute un tag"]);
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "--permission-mode", "auto", "/selo-flow:pilot Ajoute un tag"]);
   });
 });
 
@@ -71,19 +86,20 @@ describe("remoteControlNameOf", () => {
 });
 
 describe("createClaudeLauncher", () => {
-  it("runs claude in the folder, no shell, outside the session's environment, and returns the printed id", async () => {
+  it("runs claude in the folder, no shell, outside the session's environment, and returns the printed job id with the job's session id", async () => {
     // Arrange
     const fake = fakeChild();
-    const { launcher, calls } = launcherWith(() => fake.child);
+    const jobsDir = jobsDirWith({ "7aabf2db": { state: "working", sessionId: SESSION_ID, providerEnv: { SECRET: "x" } } });
+    const { launcher, calls } = launcherWith(() => fake.child, undefined, jobsDir);
 
     // Act
     const launched = launcher.launch(input);
-    fake.out.write("Started in the background.\nbg-7f3a\n");
+    fake.out.write(PRINTED);
     await flush();
     fake.child.emit("exit", 0);
 
     // Assert
-    expect(await launched).toEqual({ id: "bg-7f3a" });
+    expect(await launched).toEqual({ id: "7aabf2db", sessionId: SESSION_ID });
     const [command, args, options] = calls[0] ?? [];
     expect(command).toBe("claude");
     expect(args).toEqual(launchArgsOf(input));
@@ -99,23 +115,61 @@ describe("createClaudeLauncher", () => {
     // Act
     const launched = launcher.launch(input);
     fake.child.emit("exit", 0);
-    fake.out.end("bg-late\n");
+    fake.out.end("backgrounded · bg-late\n");
 
     // Assert
-    expect(await launched).toEqual({ id: "bg-late" });
+    expect(await launched).toEqual({ id: "bg-late", sessionId: null });
   });
 
-  it("returns no id when claude prints none", async () => {
+  it("returns no session id when the job's state file is missing or holds no session id", async () => {
+    // Arrange
+    const missing = fakeChild();
+    const odd = fakeChild();
+    const jobsDir = jobsDirWith({ odd00001: { state: "working", sessionId: "../not-a-session" } });
+
+    // Act
+    const first = launcherWith(() => missing.child, undefined, jobsDir).launcher.launch(input);
+    missing.out.end("backgrounded · gone0001\n");
+    missing.child.emit("exit", 0);
+    const second = launcherWith(() => odd.child, undefined, jobsDir).launcher.launch(input);
+    odd.out.end("backgrounded · odd00001\n");
+    odd.child.emit("exit", 0);
+
+    // Assert
+    expect(await first).toEqual({ id: "gone0001", sessionId: null });
+    expect(await second).toEqual({ id: "odd00001", sessionId: null });
+  });
+
+  it("never reads a job folder outside Claude Code's jobs", async () => {
+    // Arrange
+    const fake = fakeChild();
+    const root = mkdtempSync(join(tmpdir(), "selo-claude-"));
+    mkdirSync(join(root, "jobs"));
+    mkdirSync(join(root, "escape"));
+    writeFileSync(join(root, "escape", "state.json"), JSON.stringify({ sessionId: SESSION_ID }));
+    const { launcher } = launcherWith(() => fake.child, undefined, join(root, "jobs"));
+
+    // Act
+    const launched = launcher.launch(input);
+    fake.out.end("backgrounded · ../escape\n");
+    fake.child.emit("exit", 0);
+
+    // Assert
+    expect(await launched).toEqual({ id: "../escape", sessionId: null });
+  });
+
+  it("returns no id when claude prints no backgrounded line", async () => {
     // Arrange
     const fake = fakeChild();
     const { launcher } = launcherWith(() => fake.child);
 
     // Act
     const launched = launcher.launch(input);
+    fake.out.end("Started in the background.\n");
     fake.child.emit("exit", 0);
 
     // Assert
-    expect(await launched).toEqual({ id: null });
+    expect(await launched).toEqual({ id: null, sessionId: null });
   });
 
   it("fails with missing-binary when claude is not found", async () => {

@@ -23,10 +23,10 @@ export const launchSessionSchema = z
 
 export const launchedSessionSchema = z
   .object({
-    // The id `claude --bg` printed, null when it printed none.
+    // The job id `claude --bg` printed, null when it printed none.
     id: z.string().nullable(),
-    // The Claude Code session id Selo Ops gave the session: it is listed under it once the export sees it.
-    sessionId: z.string(),
+    // The Claude Code session id of that job: the session is listed under it once the export sees it; null when unknown.
+    sessionId: z.string().nullable(),
     name: z.string(),
     folder: z.string(),
   })
