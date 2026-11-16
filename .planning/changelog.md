@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. Newest day first, newest entry first under its day. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 2026-11-16
+
+- Fixed — A session started from Selo Ops is tied to its real Claude Code session from its launch, so its « CLI » tag and « Arrêter » no longer depend on Selo Ops seeing it run first.
+
 ## 2026-10-28
 
 - Changed — A folder with no selo planning (no manifest, no spec, no blueprint) that a session happens to open no longer appears on the « Projets » page, nor in its count or in the « Nouvelle session » project list: its sessions still show on « Live » under its folder's name.

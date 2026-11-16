@@ -941,7 +941,7 @@ export interface components {
     schemas: {
         LaunchedSession: {
             id: string | null;
-            sessionId: string;
+            sessionId: string | null;
             name: string;
             folder: string;
         };
