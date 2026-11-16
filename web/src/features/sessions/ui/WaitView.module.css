@@ -1,0 +1,59 @@
+/* sessions-live FR-73: spans laid out as blocks, so that the card's button may hold them. */
+.wait,
+.question,
+.options {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wait {
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.options {
+  gap: 4px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
+.option {
+  display: grid;
+}
+
+.muted {
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What waits on the person: amber, as the state. */
+.left {
+  font-size: 0.9em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--warn);
+}
+
+.reason {
+  font-size: 0.9em;
+  color: var(--text-muted);
+}

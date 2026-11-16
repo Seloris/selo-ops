@@ -3,6 +3,7 @@ import type { components } from "../../../api/schema.d.ts";
 // What the page derives from the API's list: order, buckets, filters, groups and counts. Pure: no React.
 
 export type Session = components["schemas"]["Session"];
+export type SessionWait = components["schemas"]["SessionWait"];
 export type Project = components["schemas"]["Project"];
 export type InstalledPlugin = components["schemas"]["InstalledPlugin"];
 export type SessionState = components["schemas"]["SessionState"];

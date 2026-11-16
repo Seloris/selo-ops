@@ -38,6 +38,9 @@ import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
+import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
+import { isResolvedCode } from "../ui/waits.ts";
+import type { WaitAnswers } from "../ui/WaitList.tsx";
 import { replyErrorText, replyOptions } from "../ui/reply.ts";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
@@ -116,6 +119,9 @@ export function SessionsLivePage() {
   const archive = useArchiveSessionMutation();
   const stop = useStopSessionMutation();
   const reply = useReplySessionMutation();
+  const answerWait = useAnswerWaitMutation();
+  // sessions-live FR-75: what became of each wait answered here, by its stamp, until it goes.
+  const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, "sent" | "resolved">>(new Map());
   const unarchive = useUnarchiveSessionMutation();
   const saveNote = useSaveNoteMutation();
   const now = useNow(1000);
@@ -332,6 +338,38 @@ export function SessionsLivePage() {
             },
           },
         ),
+    };
+  };
+
+  // sessions-live FR-75: one answer at a time on the page; a wait resolved meanwhile reads « Déjà résolue », another
+  // failure shows its reason above the buttons.
+  const waitAnswersOf = (s: Session): WaitAnswers => {
+    const failure = answerWait.error;
+    return {
+      pendingStamp: answerWait.isPending ? answerWait.variables.stamp : null,
+      isBusy: answerWait.isPending,
+      errorOf: (stamp) =>
+        answerWait.isError && answerWait.variables.stamp === stamp && failure !== null
+          ? failure instanceof ActionFailure && failure.code === "validation_failed"
+            ? t("sessions.wait.error.invalid")
+            : errorText(failure)
+          : null,
+      outcomeOf: (stamp) => waitOutcomes.get(stamp) ?? null,
+      onSend: (stamp: string, body: WaitAnswerBody) => {
+        const settle = (outcome: "sent" | "resolved") => setWaitOutcomes((outcomes) => new Map(outcomes).set(stamp, outcome));
+        answerWait.mutate(
+          { id: s.id, stamp, body },
+          {
+            onSuccess: () => {
+              settle("sent");
+              showToast({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") });
+            },
+            onError: (error) => {
+              if (error instanceof ActionFailure && isResolvedCode(error.code)) settle("resolved");
+            },
+          },
+        );
+      },
     };
   };
 
@@ -609,6 +647,7 @@ export function SessionsLivePage() {
               earlierTrails={trails.data?.runs}
               conversation={conversation}
               reply={replyOf(selected)}
+              waitAnswers={waitAnswersOf(selected)}
               onOpenFiles={openFiles}
               onClose={closeDetail}
               onToggleFullscreen={toggleFullscreen}

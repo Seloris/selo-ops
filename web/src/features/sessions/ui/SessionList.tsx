@@ -10,6 +10,7 @@ import { FlagButton } from "./FlagControls.tsx";
 import { NextButton } from "./NextAction.tsx";
 import { totalTokens } from "./usage.ts";
 import { TokenCount } from "./UsageParts.tsx";
+import { countdownText, timeLeft } from "./waits.ts";
 import styles from "./SessionList.module.css";
 
 export interface SessionActions {
@@ -84,7 +85,7 @@ export function SessionList({
                 </span>
                 <WorktreeMark session={s} />
               </span>
-              <RowContext session={s} />
+              <RowContext session={s} now={now} />
               <span className={styles.counts}>
                 <FilesCount session={s} />
                 {s.usage && <span className={styles.tokens}><TokenCount count={totalTokens(s.usage.tokens)} /></span>}
@@ -112,15 +113,18 @@ export function SessionList({
   );
 }
 
-// sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet.
-function RowContext({ session }: { session: Session }) {
+// sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet;
+// FR-74: the time left of its oldest wait « en attente ».
+function RowContext({ session, now }: { session: Session; now: number }) {
   const context = rowContext(session);
   if (context.kind === "awaited") {
     const { kind, text } = context.awaited;
+    const left = session.waits.map((w) => timeLeft(w, now)).find((ms) => ms !== null);
     return (
       <span className={`${styles.context} ${kind === "error" ? styles.dangerText : styles.warnText}`}>
         <AwaitedIcon kind={kind} />
         <span className={styles.text}>{text}</span>
+        {left != null && <span className={styles.left}>{countdownText(left)}</span>}
       </span>
     );
   }

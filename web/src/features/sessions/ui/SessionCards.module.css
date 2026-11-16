@@ -97,6 +97,13 @@
   margin-top: 2px;
 }
 
+/* sessions-live FR-73: the waits under the label, each one a block. */
+.waits {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+}
+
 .calm {
   font-size: 0.9em;
   color: var(--text-muted);

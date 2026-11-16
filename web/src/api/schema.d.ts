@@ -518,6 +518,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/waits/{stamp}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a question or a permission the session's hook waits on: the answer written to the export's answers folder for the hook to read */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    stamp: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        answers: {
+                            [key: string]: string | string[];
+                        };
+                    } | {
+                        /** @enum {string} */
+                        behavior: "allow" | "deny";
+                        message?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Written; the hook hands it to Claude Code */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The stamp is no UUID, a text is blank or longer than 2000 characters, or the answer does not fit the wait: a question unknown or left unanswered, several answers or a label no option holds, the wrong kind */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The wait is answered, gone, not held by its hook, past its deadline, another session's, or answered meanwhile (wait_resolved) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/note": {
         parameters: {
             query?: never;
@@ -1098,6 +1165,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/remote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The phone mode, read from remote.json in the export's folder: off when the file is absent, unreadable or its phone not true */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The phone mode */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Remote"];
+                    };
+                };
+            };
+        };
+        /** Turn the phone mode on or off: remote.json written atomically, off written as phone false */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        phone: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The phone mode written */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Remote"];
+                    };
+                };
+                /** @description phone is missing or no boolean */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/settings": {
         parameters: {
             query?: never;
@@ -1384,6 +1522,7 @@ export interface components {
             note: string | null;
             question: string | null;
             permissionTool: string | null;
+            waits: components["schemas"]["SessionWait"][];
             pendingCommit: {
                 subject: string;
                 body: string;
@@ -1451,6 +1590,29 @@ export interface components {
         };
         /** @enum {string} */
         SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "stopped" | "working" | "turn-ended" | "job-done";
+        SessionWait: {
+            stamp: string;
+            /** @enum {string} */
+            kind: "question" | "permission";
+            agentId: string | null;
+            /** Format: date-time */
+            at: string;
+            isWaiting: boolean;
+            /** Format: date-time */
+            waitUntil: string | null;
+            questions: {
+                question: string;
+                header: string | null;
+                options: {
+                    label: string;
+                    description: string | null;
+                }[];
+                multiSelect: boolean;
+            }[] | null;
+            toolName: string | null;
+            summary: string | null;
+            description: string | null;
+        };
         /** @enum {string} */
         CloseBlocker: "not-done" | "pending-commit" | "question" | "dirty-files" | "background-tasks" | "subagents";
         Usage: {
@@ -1636,6 +1798,11 @@ export interface components {
             kind?: "specs";
             preset?: components["schemas"]["QuestionPreset"];
             text?: string;
+        };
+        Remote: {
+            phone: boolean;
+            /** Format: date-time */
+            at: string | null;
         };
         SeloSettings: {
             path: string;

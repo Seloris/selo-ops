@@ -9,6 +9,7 @@ import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel }
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, workLabel } from "./sessionText.ts";
 import { exactTokens, totalTokens } from "./usage.ts";
+import { WaitView } from "./WaitView.tsx";
 import styles from "./SessionCards.module.css";
 
 // sessions-live FR-13: a grid of cards with every detail.
@@ -58,7 +59,17 @@ export function SessionCards({
                 <span className={styles.awaited}>
                   <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
                   <span>
-                    <b>{awaited.label}</b> <span className={awaited.isCode ? styles.mono : ""}>{awaited.text}</span>
+                    <b>{awaited.label}</b>{" "}
+                    {s.waits.length > 0 ? (
+                      // sessions-live FR-73: the whole wait, its controls in the detail only.
+                      <span className={styles.waits}>
+                        {s.waits.map((w) => (
+                          <WaitView key={w.stamp} wait={w} now={now} />
+                        ))}
+                      </span>
+                    ) : (
+                      <span className={awaited.isCode ? styles.mono : ""}>{awaited.text}</span>
+                    )}
                   </span>
                 </span>
               ) : (

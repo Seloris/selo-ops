@@ -1,0 +1,22 @@
+.list {
+  display: grid;
+  gap: 14px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.item + .item {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.sent,
+.resolved {
+  margin: 8px 0 0;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.resolved {
+  color: var(--text-muted);
+}

@@ -21,6 +21,7 @@ import type { SessionActions } from "./SessionList.tsx";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
 import { StartNextButton } from "./NextAction.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
+import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -39,6 +40,7 @@ export function SessionDetail({
   earlierTrails,
   conversation,
   reply,
+  waitAnswers,
   onClose,
   onToggleFullscreen,
   onToggleSection,
@@ -59,6 +61,8 @@ export function SessionDetail({
   conversation: Thread;
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   reply: ComponentProps<typeof ReplyForm> | null;
+  // sessions-live FR-75: the answers to the session's waits « en attente ».
+  waitAnswers: WaitAnswers;
   onClose: () => void;
   onToggleFullscreen: () => void;
   onToggleSection: (section: DetailSection) => void;
@@ -85,7 +89,7 @@ export function SessionDetail({
           <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
           <div>
             <b>{awaited.label}</b>
-            <p className={`${styles.pre} ${awaited.isCode ? styles.mono : ""}`}>{awaited.full}</p>
+            {s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : <p className={`${styles.pre} ${awaited.isCode ? styles.mono : ""}`}>{awaited.full}</p>}
           </div>
         </div>
       )}
