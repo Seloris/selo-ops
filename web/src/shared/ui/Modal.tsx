@@ -41,6 +41,25 @@ export function Modal({
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
 
+  // A phone's on-screen keyboard shrinks only the visual viewport: at phone width the box follows it (--vvh, --vvt in
+  // Modal.module.css), so its footer stays in sight above the keyboard.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const dialog = ref.current;
+    if (!viewport || !dialog) return;
+    const fit = () => {
+      dialog.style.setProperty("--vvh", `${viewport.height}px`);
+      dialog.style.setProperty("--vvt", `${viewport.offsetTop}px`);
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, []);
+
   // The browser's own Échap leaves its full screen: the dialog follows, and the other way round. Only the dialog's own
   // full screen: a page already full screen under it (sessions-live FR-37) stays so.
   useEffect(() => {

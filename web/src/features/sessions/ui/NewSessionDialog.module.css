@@ -17,12 +17,26 @@
   color: var(--text-muted);
 }
 
+/* Phone first: the mode switch on its own line under the title, then the project and its folder under it. */
+.mode {
+  order: -1;
+  width: 100%;
+}
+
+.mode [role="group"] {
+  display: flex;
+}
+
+.mode [role="group"] > button {
+  flex: 1;
+}
+
 .project {
-  width: min(220px, 100%);
+  flex: 1;
 }
 
 .path {
-  flex: 1;
+  flex-basis: 100%;
   min-width: 0;
   font-family: var(--font-mono);
   font-size: 0.78em;
@@ -30,9 +44,9 @@
   color: var(--text-muted);
 }
 
-/* The « WIP · à refaire » notice (FR-44), in amber. */
+/* A folder no project holds (FR-12), in amber. */
 
-.wip {
+.notice {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -96,7 +110,7 @@
 
 .presence {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -187,7 +201,7 @@
 .row,
 .pick {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px 12px;
   padding: 8px 8px 8px 12px;
@@ -203,13 +217,12 @@
 }
 
 .row .state {
-  grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-column: 1;
 }
 
 .row button {
-  grid-column: 3;
-  grid-row: 1 / span 2;
+  grid-column: 2;
+  grid-row: 1 / span 3;
 }
 
 .pick {
@@ -351,13 +364,9 @@
 
 .group {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 4px 12px;
-}
-
-.groupName {
-  padding-top: 8px;
 }
 
 .chips {
@@ -542,19 +551,18 @@
 
 /* ---- The command and the action (FR-47) ---- */
 
+/* In the window's footer, kept at the bottom of the visible screen (FR-47). */
 .foot {
   display: grid;
   gap: 10px;
-  padding: 14px 0;
-  border-top: var(--border-width) solid var(--border);
-  /* Kept in sight at the bottom of the window while its body scrolls. */
-  position: sticky;
-  /* Down over the modal body's 28px bottom padding, so nothing scrolls past under it. */
-  bottom: -28px;
-  margin-bottom: -28px;
-  padding-bottom: 42px;
-  /* The window's tint on the opaque ground: --pop-bg alone lets the rows show through. */
-  background: linear-gradient(var(--pop-bg), var(--pop-bg)), var(--bg);
+}
+
+/* A long command scrolls in a few lines rather than pushing « Lancer la session » up behind a phone's keyboard. */
+@media (max-width: 640px) {
+  .foot code {
+    max-height: 4.5em;
+    overflow-y: auto;
+  }
 }
 
 .footRow {
@@ -567,12 +575,17 @@
 
 .footHint {
   flex: 1;
-  min-width: 200px;
+  min-width: 100%;
   font-size: 0.82em;
   color: var(--text-muted);
 }
 
+.footRow button {
+  flex: 1;
+}
+
 .kbd {
+  display: none;
   margin-left: 8px;
   padding: 1px 6px;
   font-family: var(--font-mono);
@@ -600,9 +613,9 @@
 
 .facts {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: baseline;
-  gap: 10px 18px;
+  gap: 4px;
   margin: 0;
 }
 
@@ -616,7 +629,7 @@
 
 .facts dd {
   min-width: 0;
-  margin: 0;
+  margin: 0 0 8px;
 }
 
 .mono {
@@ -654,76 +667,96 @@
   overflow-wrap: anywhere;
 }
 
-/* ---- Phone width: one column (FR-47) ---- */
+/* ---- Phone first (FR-47): every control a 44 px touch target, a touch screen held sideways too ---- */
 
-@media (max-width: 640px) {
-  .facts {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+@media (max-width: 640px), (pointer: coarse) {
+  .window button,
+  .window select,
+  .window input:not([type="checkbox"]),
+  .window label:has(input),
+  .foot button {
+    min-height: 44px;
   }
 
-  .facts dd {
-    margin-bottom: 8px;
+  /* A choice's own box grows with its buttons instead of holding them at its fixed height. */
+  .window [role="group"] {
+    height: auto;
   }
 
+  .link,
+  .when a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* ---- From 641 px: the project, its folder and the mode on one line, two columns where they fit ---- */
+
+@media (min-width: 641px) {
   .mode {
-    order: -1;
-    width: 100%;
-  }
-
-  .mode [role="group"] {
-    display: flex;
-  }
-
-  .mode [role="group"] > button {
-    flex: 1;
-  }
-
-  .project {
-    flex: 1;
+    order: 0;
     width: auto;
   }
 
+  .mode [role="group"] > button {
+    flex: initial;
+  }
+
+  .project {
+    flex: initial;
+    width: min(220px, 100%);
+  }
+
   .path {
-    flex-basis: 100%;
-  }
-
-  .presence {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .group {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .groupName {
-    padding-top: 0;
-  }
-
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .row .state {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .row button {
-    grid-row: 1 / span 3;
-    grid-column: 2;
-  }
-
-  .footHint {
-    min-width: 100%;
-  }
-
-  .footRow button {
     flex: 1;
   }
 
+  .presence {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .row .state {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .row button {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .group {
+    grid-template-columns: 92px minmax(0, 1fr);
+  }
+
+  .groupName {
+    padding-top: 8px;
+  }
+
+  .footHint {
+    min-width: 200px;
+  }
+
+  .footRow button {
+    flex: initial;
+  }
+
   .kbd {
-    display: none;
+    display: inline;
+  }
+
+  .facts {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 10px 18px;
+  }
+
+  .facts dd {
+    margin-bottom: 0;
   }
 }
 

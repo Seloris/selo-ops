@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
@@ -292,7 +292,7 @@ export function NewSessionDialog({
           {t("sessions.new.touchAdd")}
         </Button>
       </div>
-      {/* In the flow, not floating: the window's sticky foot would cover a floating list. */}
+      {/* In the flow, not floating: the window's foot would cover a floating list. */}
       {isPickerOpen && (
         <div className={styles.touchPanel} role="group" aria-label={t("sessions.new.touchAdd")}>
           <SearchInput aria-label={t("sessions.new.touchSearch")} placeholder={t("sessions.new.touchSearch")} value={query} autoFocus onChange={(event) => setQuery(event.target.value)} />
@@ -445,8 +445,38 @@ export function NewSessionDialog({
   const needHint =
     form.mode === "simple" ? "sessions.new.needRequestOrBlueprint" : usesBlueprint(form) ? "sessions.new.needBlueprint" : "sessions.new.needRequest";
 
+  // FR-47: the shortcut opens the recap; only « Lancer » starts the session.
+  const onShortcut = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !isRecap) {
+      event.preventDefault();
+      openRecap();
+    }
+  };
+  // FR-47: the foot sits in the window's own footer, kept at the bottom of the visible screen (above a phone's keyboard).
+  const foot = !project ? undefined : isRecap ? (
+    <RecapFoot launch={launch} onBack={() => setRecap(false)} onStart={start} />
+  ) : (
+    <div className={styles.foot} onKeyDown={onShortcut}>
+      <CommandBox
+        command={command || " "}
+        copyLabel={t(copied === null ? "sessions.new.copy" : copied ? "sessions.new.copied" : "sessions.new.copyBlocked")}
+        onCopy={() => void onCopy(command).then(setCopied)}
+      />
+      <div className={styles.footRow}>
+        <span className={styles.footHint}>
+          {isReady ? t("sessions.new.goHint", { project: project.name }) : t(needHint)}
+          <kbd className={styles.kbd}>{t("sessions.new.shortcut")}</kbd>
+        </span>
+        <Button variant="primary" disabled={!isReady} onClick={openRecap}>
+          <TerminalIcon />
+          {t("sessions.new.go")}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
-    <Modal title={t("sessions.new.title")} closeLabel={t("sessions.new.close")} onClose={onClose}>
+    <Modal title={t("sessions.new.title")} closeLabel={t("sessions.new.close")} footer={foot} onClose={onClose}>
       {error !== null && !projects ? (
         <ErrorMessage>{t("sessions.new.error", { message: error })}</ErrorMessage>
       ) : !projects ? (
@@ -456,13 +486,7 @@ export function NewSessionDialog({
       ) : (
         <div
           className={styles.window}
-          onKeyDown={(event) => {
-            // FR-47: the shortcut opens the recap; only « Lancer » starts the session.
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !isRecap) {
-              event.preventDefault();
-              openRecap();
-            }
-          }}
+          onKeyDown={onShortcut}
         >
           {/* FR-61: the recap shows what starts; the project and the mode change only from the form, behind « Retour ». */}
           {!isRecap && (
@@ -500,49 +524,16 @@ export function NewSessionDialog({
                 </span>
               </div>
               {isFolderOff && (
-                <p className={styles.wip} role="note">
+                <p className={styles.notice} role="note">
                   {t("sessions.new.folderOff", { folder })}
                 </p>
               )}
-              {/* FR-44: the window is to be reworked, said where it is used. */}
-              <p className={styles.wip} role="note">
-                <Tag>{t("sessions.new.wipTag")}</Tag>
-                {t("sessions.new.wip")}
-              </p>
             </>
           )}
           {isRecap ? (
-            <Recap
-              projectName={project.name}
-              folder={target ?? project.root}
-              command={command}
-              isAutoMode={isAutoMode}
-              launch={launch}
-              onAutoMode={changeAutoMode}
-              onBack={() => setRecap(false)}
-              onStart={start}
-            />
+            <Recap projectName={project.name} folder={target ?? project.root} command={command} isAutoMode={isAutoMode} launch={launch} onAutoMode={changeAutoMode} />
           ) : (
-            <>
-              <div className={styles.body}>{form.mode === "simple" ? simple : advanced}</div>
-              <div className={styles.foot}>
-                <CommandBox
-                  command={command || " "}
-                  copyLabel={t(copied === null ? "sessions.new.copy" : copied ? "sessions.new.copied" : "sessions.new.copyBlocked")}
-                  onCopy={() => void onCopy(command).then(setCopied)}
-                />
-                <div className={styles.footRow}>
-                  <span className={styles.footHint}>
-                    {isReady ? t("sessions.new.goHint", { project: project.name }) : t(needHint)}
-                    <kbd className={styles.kbd}>{t("sessions.new.shortcut")}</kbd>
-                  </span>
-                  <Button variant="primary" disabled={!isReady} onClick={openRecap}>
-                    <TerminalIcon />
-                    {t("sessions.new.go")}
-                  </Button>
-                </div>
-              </div>
-            </>
+            <div className={styles.body}>{form.mode === "simple" ? simple : advanced}</div>
           )}
         </div>
       )}
@@ -550,7 +541,32 @@ export function NewSessionDialog({
   );
 }
 
-// sessions-live FR-61, FR-62: what will start, where and how, before it starts.
+// sessions-live FR-61, FR-62: the recap's error and its two actions, at the window's foot.
+function RecapFoot({ launch, onBack, onStart }: { launch: LaunchState; onBack(): void; onStart(): void }) {
+  const errorKey = launch.error === null ? null : launchErrorKey(launch.error.code);
+  return (
+    <div className={styles.foot}>
+      {launch.error !== null && errorKey !== null && (
+        <ErrorMessage>
+          {t(errorKey)}
+          {launch.error.message !== "" && <span className={styles.errorDetail}>{launch.error.message}</span>}
+        </ErrorMessage>
+      )}
+      <div className={styles.footRow}>
+        <Button variant="quiet" disabled={launch.isPending} onClick={onBack}>
+          <BackIcon />
+          {t("sessions.recap.back")}
+        </Button>
+        <Button variant="primary" disabled={launch.isPending} onClick={onStart}>
+          <TerminalIcon />
+          {t(launch.isPending ? "sessions.recap.starting" : "sessions.recap.start")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// sessions-live FR-61: what will start, where and how, before it starts; its actions are in RecapFoot.
 function Recap({
   projectName,
   folder,
@@ -558,8 +574,6 @@ function Recap({
   isAutoMode,
   launch,
   onAutoMode,
-  onBack,
-  onStart,
 }: {
   projectName: string;
   folder: string;
@@ -567,10 +581,7 @@ function Recap({
   isAutoMode: boolean;
   launch: LaunchState;
   onAutoMode(on: boolean): void;
-  onBack(): void;
-  onStart(): void;
 }) {
-  const errorKey = launch.error === null ? null : launchErrorKey(launch.error.code);
   return (
     <section className={styles.recap} aria-label={t("sessions.recap.title")}>
       <h3 className={styles.recapTitle}>{t("sessions.recap.title")}</h3>
@@ -592,24 +603,6 @@ function Recap({
         <Switch label={t("sessions.recap.autoMode")} checked={isAutoMode} disabled={launch.isPending} onChange={onAutoMode} />
         <code className={styles.flag}>--permission-mode auto</code>
         <span className={styles.hint}>{t("sessions.recap.autoModeHint")}</span>
-      </div>
-      <div className={styles.foot}>
-        {launch.error !== null && errorKey !== null && (
-          <ErrorMessage>
-            {t(errorKey)}
-            {launch.error.message !== "" && <span className={styles.errorDetail}>{launch.error.message}</span>}
-          </ErrorMessage>
-        )}
-        <div className={styles.footRow}>
-          <Button variant="quiet" disabled={launch.isPending} onClick={onBack}>
-            <BackIcon />
-            {t("sessions.recap.back")}
-          </Button>
-          <Button variant="primary" disabled={launch.isPending} onClick={onStart}>
-            <TerminalIcon />
-            {t(launch.isPending ? "sessions.recap.starting" : "sessions.recap.start")}
-          </Button>
-        </div>
       </div>
     </section>
   );

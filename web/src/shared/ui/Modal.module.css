@@ -119,10 +119,17 @@
     display: none;
   }
 
+  /* The box covers the visible screen: above the on-screen keyboard while one is open (--vvh, --vvt set by Modal.tsx). */
+  .modal[open] {
+    align-items: start;
+  }
+
   .box {
     width: 100%;
-    max-height: 100dvh;
-    height: 100dvh;
+    max-height: var(--vvh, 100dvh);
+    height: var(--vvh, 100dvh);
+    /* A margin, not a transform: a transform would hold the fixed dropdowns inside the box. */
+    margin-top: var(--vvt, 0px);
     border-radius: 0;
     border: 0;
   }
@@ -141,6 +148,13 @@
   .foot {
     padding-left: 16px;
     padding-right: 16px;
+  }
+}
+
+/* « Fermer » is a 44 px touch target on a touch screen. */
+@media (max-width: 640px), (pointer: coarse) {
+  .head > button {
+    min-height: 44px;
   }
 }
 

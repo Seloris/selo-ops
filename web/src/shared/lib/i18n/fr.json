@@ -513,8 +513,6 @@
   "sessions.new.guide": "Le guide de choix",
   "sessions.new.in": "Dans",
   "sessions.new.folderOff": "{folder} n'est pas un projet selo : la session s'ouvrira dans le projet choisi ici.",
-  "sessions.new.wipTag": "WIP",
-  "sessions.new.wip": "Fenêtre en cours de refonte : à refaire.",
   "sessions.new.mode": "Mode",
   "sessions.new.mode.simple": "Simple",
   "sessions.new.mode.advanced": "Avancé",
