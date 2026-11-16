@@ -85,3 +85,31 @@
 .archive > button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--warn-soft), var(--warn) 14%);
 }
+
+/* sessions-live FR-66: the start's confirmation, a label column and its values. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 14px;
+  margin: 8px 0 4px;
+}
+
+.facts dt {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+
+.facts dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}

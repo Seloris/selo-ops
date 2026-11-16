@@ -1,4 +1,5 @@
 import type { components } from "../../../api/schema.d.ts";
+import type { MessageKey } from "../../../shared/lib/i18n/index.ts";
 
 export type ProjectOverview = components["schemas"]["ProjectOverview"];
 export type Blueprint = components["schemas"]["Blueprint"];
@@ -154,15 +155,42 @@ export function folderOf(project: ProjectOverview, f: NewSessionForm): string {
 
 const normalized = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
-// sessions-live FR-43: the project whose checkout (its base one or a worktree) holds a session's folder; the deepest
-// root wins, since a project may sit inside another's folder.
-export function projectOfFolder(folder: string, projects: ProjectOverview[]): ProjectOverview | null {
+// sessions-live FR-43, FR-66: the checkout (a project's base one or a worktree) holding a session's folder, with its
+// root as the project gives it; the deepest root wins, since a project may sit inside another's folder.
+function checkoutOfFolder(folder: string, projects: ProjectOverview[]): { project: ProjectOverview; root: string } | null {
   const f = normalized(folder);
-  let best: { project: ProjectOverview; length: number } | null = null;
+  let best: { project: ProjectOverview; root: string; length: number } | null = null;
   for (const project of projects) {
-    for (const root of [project.root, ...project.worktrees.map((w) => w.root)].map(normalized)) {
-      if ((f === root || f.startsWith(`${root}/`)) && (best === null || root.length > best.length)) best = { project, length: root.length };
+    for (const root of [project.root, ...project.worktrees.map((w) => w.root)]) {
+      const r = normalized(root);
+      if ((f === r || f.startsWith(`${r}/`)) && (best === null || r.length > best.length)) best = { project, root, length: r.length };
     }
   }
-  return best?.project ?? null;
+  return best && { project: best.project, root: best.root };
 }
+
+export const projectOfFolder = (folder: string, projects: ProjectOverview[]): ProjectOverview | null => checkoutOfFolder(folder, projects)?.project ?? null;
+
+// sessions-live FR-61, FR-66: a start, as « Lancer » sends it (`session` BR-24).
+export interface LaunchRequest {
+  project: ProjectOverview;
+  folder: string;
+  command: string;
+  title: string;
+  isAutoMode: boolean;
+}
+
+// sessions-live FR-66: an « Action suivante » starts in the checkout holding the session's folder, named after its
+// summary, else its command, in the « Mode auto » FR-61 last remembered; null for a folder in no project.
+export function nextLaunchOf(folder: string, step: { summary: string | null; command: string }, projects: ProjectOverview[], prefs: NewSessionPrefs): LaunchRequest | null {
+  const checkout = checkoutOfFolder(folder, projects);
+  return checkout && { project: checkout.project, folder: checkout.root, command: step.command, title: step.summary ?? step.command, isAutoMode: prefs.isAutoMode };
+}
+
+// sessions-live FR-62: why a start failed, from the problem's code.
+const LAUNCH_ERRORS: Record<string, MessageKey> = {
+  cli_launch_off: "sessions.recap.error.off",
+  claude_not_found: "sessions.recap.error.notFound",
+  launch_timeout: "sessions.recap.error.timeout",
+};
+export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";

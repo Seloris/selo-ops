@@ -6,6 +6,7 @@ import {
   commandOf,
   folderOf,
   launchTitleOf,
+  nextLaunchOf,
   parsePrefs,
   projectOfFolder,
   type Blueprint,
@@ -206,6 +207,39 @@ describe("projectOfFolder (sessions-live FR-43)", () => {
 
   it("does not take a sibling folder sharing the root's start", () => {
     expect(projectOfFolder("C:/WS/ops-old", [ops])).toBeNull();
+  });
+});
+
+describe("nextLaunchOf (sessions-live FR-66, `session` BR-24)", () => {
+  const ops = project("ops", "C:/WS/ops", ["C:/WS/ops/.claude/worktrees/x"]);
+  const sample = project("todo", "C:/WS/ops/samples/todo");
+  const step = { summary: "Construire les 2 étapes", command: "/selo-flow:build .planning/blueprints/a.md" };
+  const prefs = { mode: "simple" as const, presence: "stay" as const, isAutoMode: false };
+
+  it("starts in the base checkout holding the session's folder", () => {
+    expect(nextLaunchOf("C:/WS/ops", step, [ops], prefs)).toEqual({ project: ops, folder: "C:/WS/ops", command: step.command, title: step.summary, isAutoMode: false });
+  });
+
+  it("starts in the worktree holding the session's folder", () => {
+    expect(nextLaunchOf("c:\\WS\\ops\\.claude\\worktrees\\x", step, [ops], prefs)?.folder).toBe("C:/WS/ops/.claude/worktrees/x");
+  });
+
+  it("starts at the checkout's root for a subfolder, the deepest root winning", () => {
+    expect(nextLaunchOf("C:/WS/ops/web/src", step, [ops, sample], prefs)?.folder).toBe("C:/WS/ops");
+    const inner = nextLaunchOf("C:/WS/ops/samples/todo/web", step, [ops, sample], prefs);
+    expect([inner?.project.id, inner?.folder]).toEqual(["todo", "C:/WS/ops/samples/todo"]);
+  });
+
+  it("has nothing to start for a folder in no project", () => {
+    expect(nextLaunchOf("C:/WS/elsewhere", step, [ops], prefs)).toBeNull();
+  });
+
+  it("names the session after the step's summary, else its command", () => {
+    expect(nextLaunchOf("C:/WS/ops", { summary: null, command: step.command }, [ops], prefs)?.title).toBe(step.command);
+  });
+
+  it("takes « Mode auto » from the prefs", () => {
+    expect(nextLaunchOf("C:/WS/ops", step, [ops], { ...prefs, isAutoMode: true })?.isAutoMode).toBe(true);
   });
 });
 

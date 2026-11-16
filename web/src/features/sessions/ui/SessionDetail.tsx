@@ -17,6 +17,7 @@ import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
+import { StartNextButton } from "./NextAction.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -90,7 +91,9 @@ export function SessionDetail({
         {next.map(({ summary, command }) => (
           <li key={command}>
             {summary && <p className={styles.muted}>{summary}</p>}
-            <CommandBox command={command} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s, command)} />
+            <CommandBox command={command} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s, command)}>
+              {actions.onStartNext && <StartNextButton onClick={() => actions.onStartNext?.(s, command)} />}
+            </CommandBox>
           </li>
         ))}
       </ul>

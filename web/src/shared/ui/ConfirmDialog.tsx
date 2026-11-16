@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "./Button.tsx";
 import styles from "./ConfirmDialog.module.css";
 import { ErrorMessage } from "./ErrorMessage.tsx";
@@ -8,6 +8,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  confirmVariant = "danger",
   cancelLabel,
   isPending,
   error,
@@ -19,6 +20,8 @@ export function ConfirmDialog({
   title: string;
   message: string;
   confirmLabel: string;
+  // A start, not a loss: "primary".
+  confirmVariant?: "primary" | "danger";
   cancelLabel: string;
   isPending: boolean;
   error: string | null;
@@ -28,6 +31,8 @@ export function ConfirmDialog({
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // One id per dialog: a page may hold several.
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -41,7 +46,7 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       className={styles.dialog}
-      aria-labelledby="confirm-dialog-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         // Escape: the page decides whether the dialog closes; never while the action runs.
         event.preventDefault();
@@ -53,7 +58,7 @@ export function ConfirmDialog({
         if (isOpen) onCancel();
       }}
     >
-      <h2 id="confirm-dialog-title">{title}</h2>
+      <h2 id={titleId}>{title}</h2>
       <p>{message}</p>
       {children}
       {error && <ErrorMessage>{error}</ErrorMessage>}
@@ -61,7 +66,7 @@ export function ConfirmDialog({
         <Button variant="quiet" onClick={onCancel} disabled={isPending}>
           {cancelLabel}
         </Button>
-        <Button variant="danger" onClick={onConfirm} disabled={isPending}>
+        <Button variant={confirmVariant} onClick={onConfirm} disabled={isPending}>
           {confirmLabel}
         </Button>
       </div>

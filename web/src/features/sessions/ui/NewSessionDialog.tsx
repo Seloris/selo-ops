@@ -26,7 +26,9 @@ import {
   hasNoBrowser,
   isRequestOptional,
   launchTitleOf,
+  launchErrorKey,
   projectOfFolder,
+  type LaunchRequest,
   usesBlueprint,
   type NewSessionForm,
   type NewSessionPrefs,
@@ -52,26 +54,11 @@ const isPage = (s: SpecSheet) => s.kind === "page";
 const sheetColor = (s: SpecSheet) => (isPage(s) ? "var(--spec-page)" : "var(--spec-domain)");
 const sheetIcon = (s: SpecSheet) => (isPage(s) ? <PageIcon /> : <DomainIcon />);
 
-export interface LaunchRequest {
-  project: ProjectOverview;
-  folder: string;
-  command: string;
-  title: string;
-  isAutoMode: boolean;
-}
-
 export interface LaunchState {
   isPending: boolean;
   // Why the last start failed: the problem's code and its message.
   error: { code: string | null; message: string } | null;
 }
-
-// sessions-live FR-62: why a start failed, from the problem's code.
-const LAUNCH_ERRORS: Record<string, MessageKey> = {
-  cli_launch_off: "sessions.recap.error.off",
-  claude_not_found: "sessions.recap.error.notFound",
-  launch_timeout: "sessions.recap.error.timeout",
-};
 
 // sessions-live FR-44 to FR-50, FR-61: what to do, in which project, as the selo command a new session starts with, in
 // « Simple » or « Avancé », then the launch recap. `folder` points at the project to open on (FR-43): a session's folder.
@@ -583,7 +570,7 @@ function Recap({
   onBack(): void;
   onStart(): void;
 }) {
-  const errorKey = launch.error === null ? null : (LAUNCH_ERRORS[launch.error.code ?? ""] ?? "sessions.recap.error.failed");
+  const errorKey = launch.error === null ? null : launchErrorKey(launch.error.code);
   return (
     <section className={styles.recap} aria-label={t("sessions.recap.title")}>
       <h3 className={styles.recapTitle}>{t("sessions.recap.title")}</h3>

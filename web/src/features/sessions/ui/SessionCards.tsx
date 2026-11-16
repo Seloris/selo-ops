@@ -4,6 +4,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { isOpen, isTodo, type Session } from "../data/sessionView.ts";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
+import { StartNextButton } from "./NextAction.tsx";
 import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, workLabel } from "./sessionText.ts";
@@ -81,7 +82,9 @@ export function SessionCards({
             )}
             {isNextOpen && next && (
               <div className={styles.command}>
-                <CommandBox command={next} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s)} />
+                <CommandBox command={next} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s)}>
+                  {actions.onStartNext && <StartNextButton onClick={() => actions.onStartNext?.(s)} />}
+                </CommandBox>
               </div>
             )}
             <div className={styles.foot}>

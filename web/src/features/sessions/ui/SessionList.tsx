@@ -18,6 +18,8 @@ export interface SessionActions {
   onToggleNext: (id: string) => void;
   // `command`: one of the detail's next steps (sessions-live FR-48), else the next action.
   onCopyNext: (session: Session, command?: string) => void;
+  // sessions-live FR-66: « Lancer » on an « Action suivante », the same `command`; absent while the CLI mode is off.
+  onStartNext?: (session: Session, command?: string) => void;
   // sessions-live FR-64: « Arrêter », on a CLI session.
   onStop: (session: Session) => void;
   onArchive: (session: Session) => void;
@@ -89,7 +91,7 @@ export function SessionList({
               </span>
             </button>
             <span className={styles.actions}>
-              <NextButton session={s} onCopy={actions.onCopyNext} />
+              <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
               <FlagButton id={s.id} flags={actions.flags} />
               <IconButton
                 label={s.note ? t("sessions.actions.editNote") : t("sessions.actions.note")}

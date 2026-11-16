@@ -18,6 +18,9 @@ Pages: `sessions-live` · Domain: `session` · Components: `web`
 - The session it comes from → left as it is, its « Action suivante » kept; the confirmation and the disabled button guard a second start (no record per step to keep; the new session lists within seconds)
 - CLI mode off → copy as today, no « Lancer » and no hint (the request); a closed session still starts its next step, an archived one never (FR-26)
 
+### Decided during build
+- While the projects load, or for a folder in no project → « Lancer » starts nothing and the confirmation shows why above it (« Recherche du dossier… » in the folder row, then the error), « Annuler » and Échap still close it (FR-66 keeps the confirmation open with the error)
+
 ## Technical defaults
 - API → unchanged: the existing project launch route (folder, command, title, auto mode) serves both starts, one code path; its launcher stays tested through `Spawn` and `createDemoLauncher`, never a real `claude`
 - Project and folder → resolved in the web from the projects query, the deepest checkout root holding the session's folder as `projectOfFolder` finds it (a session's `projectId` is its repository, not the project id); that query enabled while a confirmation is open
@@ -25,6 +28,14 @@ Pages: `sessions-live` · Domain: `session` · Components: `web`
 - Mode auto → the browser's launch prefs of FR-61, read, never changed by the confirmation
 - Confirmation → the shared `ConfirmDialog`, one per page whichever of list, card or detail opens it; the « Nouvelle session » launch mutation, toast and failure messages (FR-62 codes) reused
 - Delta beyond the request → `session` BR-24 changes too: it allowed a start from the launch recap alone
+
+### Decided during build
+- « Lancer » colour → `ConfirmDialog` takes `confirmVariant` (default `danger`), « Lancer » `primary` as in the FR-61 recap (rose is kept for what waits on the person)
+- Two `ConfirmDialog`s on one page → its title id from `useId`, not a fixed id
+- « Lancer » beside « Copier » → `CommandBox` takes a generic `children` slot after « Copier », and wraps its buttons under the command when narrow (360 px)
+- Shared launch code → `LaunchRequest` and the FR-62 error map (`launchErrorKey`) move to `newSession.ts`, used by the recap and the confirmation
+- What the confirmation starts → folder, step and prefs taken when it opens, so the 5 s refresh never swaps the command under the person's finger
+- A failed projects refetch → the projects read before still name the checkout; their error shows only when none were read
 
 ## Stages
 1. web — `feat(next-start): web — « Action suivante » starts the command in a new CLI session`
@@ -35,7 +46,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `web`
 - browser: demo (its launcher starts no `claude`), « Lancer les sessions en CLI » turned on in Réglages: row click → confirmation → « Lancer » → toast; « Lancer » on a detail step and on a card; a closed session; then CLI off: the click copies, no « Lancer »; at 1280, 640 and 360 px
 
 ## Progress
-- [ ] Stage 1 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 1 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

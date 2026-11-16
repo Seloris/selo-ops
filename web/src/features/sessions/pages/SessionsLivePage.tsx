@@ -39,11 +39,12 @@ import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
-import { NewSessionDialog, type LaunchRequest } from "../ui/NewSessionDialog.tsx";
+import { NewSessionDialog } from "../ui/NewSessionDialog.tsx";
 import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { isCliLaunchOn } from "../../settings/ui/settingsForm.ts";
-import { PREFS_KEY, parsePrefs } from "../ui/newSession.ts";
+import { PREFS_KEY, launchErrorKey, nextLaunchOf, parsePrefs, type LaunchRequest, type NewSessionPrefs } from "../ui/newSession.ts";
+import { NextStartFacts } from "../ui/NextAction.tsx";
 import { SessionCards } from "../ui/SessionCards.tsx";
 import { parseFoldedSections, toggleSection, type FoldedSections } from "../ui/detailSections.ts";
 import { SessionDetail } from "../ui/SessionDetail.tsx";
@@ -55,7 +56,7 @@ import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { ZenStrip, type ZenPill } from "../ui/ZenStrip.tsx";
 import { MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, clampPanelWidth, parsePanelWidth } from "../ui/panelWidth.ts";
-import { actionErrorText, archiveConfirmOf, metaWidth, nextCommand, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm } from "../ui/sessionText.ts";
+import { actionErrorText, archiveConfirmOf, metaWidth, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import { buildFileTree, orderedFiles } from "../ui/fileTree.ts";
 import styles from "./SessionsLivePage.module.css";
@@ -130,13 +131,15 @@ export function SessionsLivePage() {
   const [noteFor, setNoteFor] = useState<Session | null>(null);
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
   const [newSession, setNewSession] = useState<{ folder: string | null } | null>(null);
-  const projectsQuery = useProjectsQuery({ enabled: newSession !== null });
+  // sessions-live FR-66: the « Action suivante » whose start waits for its confirmation, as it was when it opened.
+  const [nextStart, setNextStart] = useState<{ folder: string; step: NextCommand; prefs: NewSessionPrefs } | null>(null);
+  const projectsQuery = useProjectsQuery({ enabled: newSession !== null || nextStart !== null });
   // sessions-live FR-60: the « Nouvelle session » buttons wait on « Lancer les sessions en CLI ».
   const isNewSessionOff = !isCliLaunchOn(useCliLaunchQuery().data);
   const launch = useLaunchSessionMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
-  const isDialogOpen = noteFor !== null || asked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = noteFor !== null || asked !== null || newSession !== null || nextStart !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
   const [isResizing, setResizing] = useState(false);
   // sessions-live FR-37: the detail alone on the screen, header and settings hidden, the browser in full screen
@@ -331,6 +334,16 @@ export function SessionsLivePage() {
       }),
     onCopyNext: (s, command) =>
       void copy(command ?? nextCommand(s) ?? "", t("sessions.toast.nextCopied"), t("sessions.toast.nextHint", { project: projectName(s.projectId), lane: workLabel(s) })),
+    // sessions-live FR-66: only while « Lancer les sessions en CLI » is on; the list's click copies otherwise (FR-21).
+    onStartNext: isNewSessionOff
+      ? undefined
+      : (s, command) => {
+          const steps = nextCommands(s);
+          const step = steps.find((n) => n.command === command) ?? steps[0];
+          if (!step) return;
+          launch.reset();
+          setNextStart({ folder: s.folder, step, prefs: parsePrefs(readStored(PREFS_KEY)) });
+        },
     onStop: (s) => {
       // sessions-live FR-64: a session that works or waits on the person asks first.
       const confirm = stopConfirmOf(s);
@@ -385,17 +398,33 @@ export function SessionsLivePage() {
       <SessionCards sessions={list} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} />
     );
 
-  // sessions-live FR-62: a session started closes the window; a failed start keeps the recap open with its error.
+  // sessions-live FR-62, FR-66: a session started closes the window or the confirmation; a failed start keeps it open
+  // with its error.
   const startSession = ({ project, folder, command, title, isAutoMode }: LaunchRequest) =>
     launch.mutate(
       { projectId: project.id, body: { folder, command, title, isAutoMode } },
       {
         onSuccess: () => {
           setNewSession(null);
+          setNextStart(null);
           showToast({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") });
         },
       },
     );
+  // sessions-live FR-66: the checkout the « Action suivante » starts in, once the projects are read; null in no project.
+  const nextLaunch = nextStart && projectsQuery.data ? nextLaunchOf(nextStart.folder, nextStart.step, projectsQuery.data.projects, nextStart.prefs) : null;
+  // Why the last start failed, for the « Nouvelle session » recap and the confirmation alike.
+  const launchError = launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message };
+  // Data first: a failed refetch keeps the projects read before, which still name the checkout.
+  const nextStartError = !projectsQuery.data
+    ? projectsQuery.isError
+      ? projectsQuery.error.message || t("sessions.toast.failedUnknown")
+      : null
+    : !nextLaunch
+      ? t("sessions.nextStart.noProject")
+      : launchError
+        ? [t(launchErrorKey(launchError.code)), launchError.message].filter(Boolean).join(" ")
+        : null;
   const openNewSessionDialog = (folder: string | null) => {
     launch.reset();
     setNewSession({ folder });
@@ -573,6 +602,29 @@ export function SessionsLivePage() {
       >
         {asked?.kind === "archive" && asked.session.note && <NoteText note={asked.session.note} />}
       </ConfirmDialog>
+      <ConfirmDialog
+        isOpen={nextStart !== null}
+        title={t("sessions.nextStart.title")}
+        message={t("sessions.nextStart.message")}
+        confirmLabel={t(launch.isPending ? "sessions.recap.starting" : "sessions.recap.start")}
+        confirmVariant="primary"
+        cancelLabel={t("sessions.archiveConfirm.cancel")}
+        isPending={launch.isPending}
+        error={nextStart ? nextStartError : null}
+        // While the projects load, or for a folder in no project, « Lancer » starts nothing.
+        onConfirm={() => nextLaunch && startSession(nextLaunch)}
+        onCancel={() => {
+          if (!launch.isPending) setNextStart(null);
+        }}
+      >
+        {nextStart && (
+          <NextStartFacts
+            command={nextStart.step.command}
+            folder={nextLaunch?.folder ?? (projectsQuery.isPending ? t("sessions.nextStart.loading") : "—")}
+            isAutoMode={nextStart.prefs.isAutoMode}
+          />
+        )}
+      </ConfirmDialog>
       {selected && filesWindow && (
         <FilesWindow
           key={selected.id}
@@ -613,7 +665,7 @@ export function SessionsLivePage() {
           onCopy={copyText}
           launch={{
             isPending: launch.isPending,
-            error: launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message },
+            error: launchError,
           }}
           onRecapOpen={() => launch.reset()}
           onLaunch={startSession}

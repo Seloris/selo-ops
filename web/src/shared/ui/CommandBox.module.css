@@ -1,5 +1,7 @@
 .box {
   display: flex;
+  /* Narrow: the buttons go under the command rather than squeezing it. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 6px 6px 6px 12px;
@@ -9,7 +11,7 @@
 }
 
 .code {
-  flex: 1;
+  flex: 1 1 16ch;
   min-width: 0;
   font-family: var(--font-mono);
   font-size: 0.84em;
