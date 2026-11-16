@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-16
 
+- Added — Selo Ops can now be opened from your phone through a private VPN (Tailscale), once you list the machine's VPN name in `SELO_OPS_ALLOWED_HOSTS` (see `docs/phone-access.md`); any other address, and any change sent from a foreign web page, is refused.
 - Fixed — A session started from Selo Ops is tied to its real Claude Code session from its launch, so its « CLI » tag and « Arrêter » no longer depend on Selo Ops seeing it run first.
 
 ## 2026-10-28

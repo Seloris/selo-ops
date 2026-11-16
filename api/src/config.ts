@@ -11,9 +11,11 @@ const envSchema = z.object({
   CLAUDE_CONFIG_DIR: z.string().optional(),
   // The Claude Code executable that answers questions (`question` BR-01) and starts sessions (`session` BR-24): `claude` on the PATH by default.
   CLAUDE_BIN: z.string().min(1).default("claude"),
+  // `app` FR-14: the names the API answers besides the machine's own, comma-separated (the machine's tailnet name).
+  SELO_OPS_ALLOWED_HOSTS: z.string().default(""),
 });
 
-export type Config = z.infer<typeof envSchema> & { opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string };
+export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string };
 
 // As the selo plugin's ops.mjs resolves it: SELO_OPS_DIR, else CLAUDE_CONFIG_DIR/selo, else ~/.claude/selo.
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -23,6 +25,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Claude Code's status files of running processes (`session` BR-11, BR-12) and its transcripts (`session` BR-12).
   return {
     ...parsed,
+    allowedHosts: parsed.SELO_OPS_ALLOWED_HOSTS.split(",").map((host) => host.trim()).filter(Boolean),
     opsDir,
     claudeSessionsDir: join(configDir, "sessions"),
     claudeProjectsDir: join(configDir, "projects"),

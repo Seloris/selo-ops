@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "./app.js";
+import { readConfig } from "./config.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
 import { seedDemo } from "./seed/demo.js";
 import { createDemoLauncher, createDemoStopper } from "./seed/demo.launcher.js";
@@ -27,6 +28,6 @@ const db = openDatabase();
 await migrateDatabase(db);
 await seedDemo(db, systemClock, folders);
 const { opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile } = folders;
-createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper() }).listen(port, "127.0.0.1", () => {
+createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), allowedHosts: readConfig().allowedHosts }).listen(port, "127.0.0.1", () => {
   console.log(`api demo listening on http://127.0.0.1:${port}, reading ${demoDir}`);
 });

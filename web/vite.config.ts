@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -9,6 +10,8 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: Number(process.env.PORT ?? (mode === "demo" ? 5181 : 5173)),
     strictPort: true,
+    // `app` FR-14: the machine's name and the listed ones (the phone's tailnet name: tailscale serve keeps the Host).
+    allowedHosts: [hostname(), ...(process.env.SELO_OPS_ALLOWED_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean)],
     proxy: {
       "/api": {
         target: process.env.API_URL ?? (mode === "demo" ? "http://localhost:3101" : "http://localhost:3000"),

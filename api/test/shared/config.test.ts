@@ -18,6 +18,16 @@ describe("readConfig", () => {
     expect(config.API_HOST).toBe("0.0.0.0");
   });
 
+  it("adds the hosts of SELO_OPS_ALLOWED_HOSTS, comma-separated, to none by default", () => {
+    // Act
+    const byDefault = readConfig({});
+    const listed = readConfig({ SELO_OPS_ALLOWED_HOSTS: " machine.tailnet.ts.net, ,other.ts.net " });
+
+    // Assert
+    expect(byDefault.allowedHosts).toEqual([]);
+    expect(listed.allowedHosts).toEqual(["machine.tailnet.ts.net", "other.ts.net"]);
+  });
+
   it("starts `claude` from the PATH unless CLAUDE_BIN names the executable", () => {
     // Act
     const byDefault = readConfig({});

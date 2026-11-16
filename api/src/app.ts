@@ -29,6 +29,7 @@ import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
 import type { Clock } from "./shared/clock.js";
 import { errorHandler } from "./shared/errors.js";
+import { hostGuard } from "./shared/hosts.js";
 
 export interface AppContext {
   db: Database;
@@ -51,11 +52,14 @@ export interface AppContext {
   sessionStopper: SessionStopper;
   // `question` BR-04: 5 minutes unless a test says otherwise.
   questionTimeoutMs?: number;
+  // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
+  allowedHosts?: string[];
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, questionTimeoutMs }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, questionTimeoutMs, allowedHosts = [] }: AppContext) {
   const app = express();
+  app.use(hostGuard(allowedHosts));
   app.use(express.json());
   app.use(healthRoutes({ clock }));
   const opsExport = createOpsExportReader(opsDir);

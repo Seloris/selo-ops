@@ -16,6 +16,7 @@ The shell of Selo Ops: its address, its header, its theme, its language. The int
 - **FR-11** — « Enregistrer » saves (`settings` BR-03), closes the window and shows the toast « Réglages enregistrés · pour les prochaines sessions »; a failed write keeps the window open, its error in a frame above the buttons.
 - **FR-12** — An unreadable file (`settings` BR-04) shows « Impossible de lire tes réglages. » with the file's path, the line and column of the error and « Corrige le fichier, puis rouvre cette fenêtre. », the `SELO_` settings disabled, « Enregistrer » disabled until « Lancer les sessions en CLI » changes (FR-13), and « Annuler » reading « Fermer ».
 - **FR-13** — « Réglages » ends with a « Selo Ops » section holding the switch « Lancer les sessions en CLI » and « Nouvelle session démarre Claude Code en arrière-plan, Remote Control activé » (`settings` BR-05), saved with the others by « Enregistrer » (FR-11) and usable even when the settings file is unreadable (FR-12).
+- **FR-14** — Selo Ops answers only a request addressed to its loopback names, the machine's own name or a name listed in `SELO_OPS_ALLOWED_HOSTS`, whatever the port; a change (anything but a read) sent by a browser page served under any other name is refused, one from a client that sends no page origin is accepted, so that a foreign web page can neither read nor act on the sessions.
 - **FR-06** — The browser can install Selo Ops as an app of its own, named « Selo Ops », opening on « Sessions live » in its own window with the app's icon.
 
 Retired:
