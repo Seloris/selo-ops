@@ -37,6 +37,8 @@ import { useSessionTrailsQuery } from "../data/useSessionTrailsQuery.ts";
 import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
+import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
+import { replyErrorText, replyOptions } from "../ui/reply.ts";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
@@ -113,6 +115,7 @@ export function SessionsLivePage() {
   const flags = useSessionFlags();
   const archive = useArchiveSessionMutation();
   const stop = useStopSessionMutation();
+  const reply = useReplySessionMutation();
   const unarchive = useUnarchiveSessionMutation();
   const saveNote = useSaveNoteMutation();
   const now = useNow(1000);
@@ -309,6 +312,28 @@ export function SessionsLivePage() {
     setAsked(next);
   };
   const busyId = stop.isPending ? stop.variables : archive.isPending ? archive.variables : null;
+
+  // sessions-live FR-71, FR-72: « Répondre » while the CLI mode is on, on a session the API says takes a reply (not
+  // the run a reply already went to); one reply at a time on the page, so each sent one gets its toast.
+  const replyOf = (s: Session) => {
+    if (isNewSessionOff || !s.canReply) return null;
+    const isOwn = reply.variables?.id === s.id;
+    return {
+      options: replyOptions(s),
+      isPending: reply.isPending,
+      error: reply.isError && isOwn ? (reply.error instanceof ActionFailure ? replyErrorText(reply.error.code, reply.error.message) : errorText(reply.error)) : null,
+      onSend: (prompt: string, onSent: () => void) =>
+        reply.mutate(
+          { id: s.id, prompt, runId: s.runId },
+          {
+            onSuccess: () => {
+              onSent();
+              showToast({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") });
+            },
+          },
+        ),
+    };
+  };
 
   const actions: SessionActions = {
     onOpen: (id) => {
@@ -583,6 +608,7 @@ export function SessionsLivePage() {
               fileSummary={fileSummary.data}
               earlierTrails={trails.data?.runs}
               conversation={conversation}
+              reply={replyOf(selected)}
               onOpenFiles={openFiles}
               onClose={closeDetail}
               onToggleFullscreen={toggleFullscreen}

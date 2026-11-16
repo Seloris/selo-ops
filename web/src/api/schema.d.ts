@@ -430,6 +430,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume an idle CLI session with the person's reply, under its own id; its background process, still running, is stopped first */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        prompt: string;
+                        runId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The session resumed under its own id */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The prompt is blank, longer than 2000 characters or starts with « - », or the run id is missing */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session is neither in the export nor running outside selo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), failed to stop (stop_failed) or to resume the session (reply_failed), its own words as the detail, or started a copy under another id, left running (reply_copy) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The session's process did not end within 20 s of its stop (stop_not_landed), or Claude Code did not stop (stop_timeout) or resume it (reply_timeout) within 30 s */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/note": {
         parameters: {
             query?: never;
@@ -1344,6 +1432,8 @@ export interface components {
             remoteControlLink: string | null;
             isStopped: boolean;
             canStop: boolean;
+            runId: string;
+            canReply: boolean;
             isOutsideSelo: boolean;
             writtenBy: string | null;
             /** Format: date-time */

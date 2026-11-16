@@ -2,7 +2,7 @@ import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { Fragment, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { ArchiveIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
@@ -20,6 +20,7 @@ import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./S
 import type { SessionActions } from "./SessionList.tsx";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
 import { StartNextButton } from "./NextAction.tsx";
+import { ReplyForm } from "./ReplyForm.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
@@ -37,6 +38,7 @@ export function SessionDetail({
   fileSummary,
   earlierTrails,
   conversation,
+  reply,
   onClose,
   onToggleFullscreen,
   onToggleSection,
@@ -55,6 +57,8 @@ export function SessionDetail({
   earlierTrails: readonly TrailRun[] | undefined;
   // The session's transcript as messages, read while « Conversation » is unfolded (sessions-live FR-67, FR-68).
   conversation: Thread;
+  // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
+  reply: ComponentProps<typeof ReplyForm> | null;
   onClose: () => void;
   onToggleFullscreen: () => void;
   onToggleSection: (section: DetailSection) => void;
@@ -75,7 +79,7 @@ export function SessionDetail({
   // An empty section says it all in its heading: it neither folds nor unfolds.
   const fold = (section: DetailSection, isEmpty = false) => ({ isEmpty, isFolded: foldedSections.includes(section), onToggle: () => onToggleSection(section) });
   const awaitedSection = (
-    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited)}>
+    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited && !reply)}>
       {awaited && (
         <div className={`${styles.ask} ${!isTodo(s) ? styles.neutral : awaited.kind === "error" ? styles.danger : styles.warn}`}>
           <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
@@ -85,6 +89,7 @@ export function SessionDetail({
           </div>
         </div>
       )}
+      {reply && <ReplyForm {...reply} />}
     </Section>
   );
   // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer.

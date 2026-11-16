@@ -1,0 +1,33 @@
+.reply {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.title {
+  font-size: 0.9em;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.count {
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
