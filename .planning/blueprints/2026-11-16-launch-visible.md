@@ -9,7 +9,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - session ~ BR-22 — « a run with no flow reads « libre », and a session outside selo reads « hors selo » (BR-12). » → « a run with no flow reads « libre », a session outside selo reads « hors selo » (BR-12), and a launched session the export has not seen yet reads « lancement » (BR-35). »
 - session ~ BR-04 — « … not archived, and « Attend ta réponse », « Attend ta permission », « Commit à valider » or « Arrêtée ». » → « … not archived, and « Attend ta réponse », « Attend ta permission », « Commit à valider », « Bloquée au démarrage » (BR-35) or « Arrêtée ». »
 - sessions-live ~ FR-10 — « amber for « Attend ta réponse », « Attend ta permission » and « Commit à valider », … a pulsing blue dot for « En cours » (a blue no type of work and no other control uses), » → « amber for « Attend ta réponse », « Attend ta permission », « Commit à valider » and « Bloquée au démarrage », … a pulsing blue dot for « En cours » and « Démarrage… » (a blue no type of work and no other control uses), »
-- sessions-live + FR-77 — A launched session not yet seen by the export (`session` BR-35, BR-36) shows in the list with the « CLI » tag, its launch's request, project and worktree tree, its age since its launch and, as type of work, « lancement »; its effort, permissions, tokens and usage read « — » and the rest the export gives is left out, as FR-30; what is awaited reads « Démarrage bloqué » with « Regarde l'Écran, réponds au PC ou arrête-la » once « Bloquée au démarrage », and whether it can be closed « Inconnu avant le démarrage »; its card and detail offer only « Arrêter » (FR-64, without confirmation) and « Écran » (FR-76).
+- sessions-live + FR-80 — A launched session not yet seen by the export (`session` BR-35, BR-36) shows in the list with the « CLI » tag, its launch's request, project and worktree tree, its age since its launch and, as type of work, « lancement »; its effort, permissions, tokens and usage read « — » and the rest the export gives is left out, as FR-30; what is awaited reads « Démarrage bloqué » with « Regarde l'Écran, réponds au PC ou arrête-la » once « Bloquée au démarrage », and whether it can be closed « Inconnu avant le démarrage »; its card and detail offer only « Arrêter » (FR-64, without confirmation) and « Écran » (FR-76).
 - sessions-live + Non-goal: « Answering from the phone a dialog that blocks a launched session's start: Remote Control only opens once the session has started; the person answers at the PC or stops it. »
 
 ## Business decisions
@@ -21,7 +21,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 
 ### Decided during build
 - The toast of a launch's stop → « Session arrêtée » with « Elle quitte la liste : elle n'avait pas encore démarré. » (the usual hint says it stays « Arrêtée »).
-- A note on a launch row → accepted by the API and kept once the export sees the session (a note is kept across runs, BR-21); the page offers none before (FR-77).
+- A note on a launch row → accepted by the API and kept once the export sees the session (a note is kept across runs, BR-21); the page offers none before (FR-80).
 - A launch whose process a status file names but the export does not (a workspace without the selo plugin) → leaves the list, the session outside selo taking its place; BR-35 says so (otherwise the same session would show twice).
 
 ## Technical defaults
@@ -50,4 +50,4 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - [x] Stage 2 — web
 - [x] Review
 - [x] Browser test
-- [ ] Spec merged
+- [x] Spec merged
