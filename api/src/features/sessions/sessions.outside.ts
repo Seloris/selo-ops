@@ -2,6 +2,7 @@ import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, 
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import type { ExportRun } from "./sessions.export.js";
+import { BACKGROUND_KIND } from "./sessions.links.js";
 import { cleanRequest } from "./sessions.service.js";
 import { createTranscriptStartReader, type TranscriptStartReader } from "./sessions.transcript.js";
 
@@ -97,8 +98,6 @@ export interface OutsideSessionReader {
   // The status files of the live processes of one session, read afresh (`session` BR-29).
   liveStatusesOf(sessionId: string): RunningStatusFile[];
 }
-
-const BACKGROUND_KIND = "bg";
 
 // As the selo plugin writes paths in the export (its slots.mjs normRoot): forward slashes, upper-case drive letter.
 export const normRoot = (path: string) => resolve(path).replace(/\\/g, "/").replace(/^[a-z]:/, (d) => d.toUpperCase());

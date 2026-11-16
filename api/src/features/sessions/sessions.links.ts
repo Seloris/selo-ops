@@ -9,7 +9,7 @@ import type { SessionLink } from "./sessions.table.js";
 // what it gave is kept in the database from the first read.
 
 export const DESKTOP_ENTRYPOINT = "claude-desktop";
-const BACKGROUND_KIND = "bg";
+export const BACKGROUND_KIND = "bg";
 
 const DESKTOP_SESSION_ID = /^local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // A job id is an argument of `claude stop` and a Remote Control id opens a link: only a plain token of each is kept.

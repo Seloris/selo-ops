@@ -211,6 +211,63 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
   });
 
+  it("returns 504 stop_timeout and resumes nothing when Claude Code's stop does not return in time", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    seedRunning(file.sessionId);
+    ctx.answerStop(() => Promise.reject(new StopError("timeout", null)));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(504);
+    expect(codeOf(res)).toBe("stop_timeout");
+    expect(ctx.resumes).toEqual([]);
+  });
+
+  it("returns 409 no_job_id and stops nothing when the running process names no job and none is kept", async () => {
+    // Arrange
+    await turnCliOn();
+    const run = buildRun({ phase: "turn-ended" });
+    const file = buildSessionFile({ current: run });
+    ctx.seed.session(file);
+    seedRunning(file.sessionId, { jobId: null });
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(409);
+    expect(codeOf(res)).toBe("no_job_id");
+    expect(ctx.stops).toEqual([]);
+    expect(ctx.resumes).toEqual([]);
+  });
+
+  it("takes one reply per run: the next one, before the new run shows, is refused and stops nothing, and the list offers none", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id }).expect(204);
+    // The resumed process runs, the export still on the run answered.
+    seedRunning(file.sessionId, { status: "busy", jobId: NEW_JOB_ID });
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(409);
+    expect(codeOf(res)).toBe("reply_in_progress");
+    expect(ctx.stops).toEqual([]);
+    expect(ctx.resumes).toHaveLength(1);
+    expect((await only()).canReply).toBe(false);
+    const next = buildRun({ phase: "turn-ended" });
+    ctx.seed.session({ ...file, current: next, runs: [next, run] });
+    ctx.clearStatus();
+    expect(await only()).toMatchObject({ canReply: true, runId: next.id });
+  });
+
   it("returns 502 claude_not_found when Claude Code is missing", async () => {
     // Arrange
     await turnCliOn();

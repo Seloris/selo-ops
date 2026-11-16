@@ -2,7 +2,7 @@ import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
 import { LaunchError, type SessionLauncher } from "../launches/launches.launcher.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import { jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
+import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, ProjectFile, SessionFile } from "./sessions.export.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
@@ -153,7 +153,8 @@ function toSession(
   isAnswerWait: boolean,
   idleSince: number | undefined,
   imageRequestRunIds: Set<string>,
-  isHeldElsewhere: boolean,
+  // A live process holds the session outside the background, or a reply already went to this run (`session` BR-28).
+  isReplyBlocked: boolean,
 ): Omit<Session, "note"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -243,7 +244,7 @@ function toSession(
     isStopped,
     canStop,
     runId: current.id,
-    canReply: !isClosed && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isHeldElsewhere,
+    canReply: !isClosed && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
     createdAt: new Date(createdAt).toISOString(),
@@ -338,7 +339,7 @@ const REPLY_REFUSALS = {
   run_changed: "The session's current run is not the one shown",
   not_resumable: "The session can no longer be resumed",
   no_job_id: "The session's job id is unknown",
-  reply_in_progress: "A reply to the session is under way",
+  reply_in_progress: "A reply to the session's current run is under way or was sent",
 };
 
 // `session` BR-29: after Claude Code's stop, its process takes a moment to end; 40 x 500 ms, 20 s at most.
@@ -456,8 +457,11 @@ export function createSessionService({
     }
   };
 
-  // `session` BR-28: one reply at a time per session, as one stop.
+  // `session` BR-28: one reply at a time per session, as one stop, and one per run: a second one would stop the process
+  // the first one resumed, the export still showing the run it answered until the new one starts.
   const replying = new Set<string>();
+  // shortcut: in memory, lost when the API restarts; a reply then goes through while the new run has not shown yet.
+  const repliedRun = new Map<string, string>();
 
   const service = {
     async list(): Promise<SessionsResponse> {
@@ -493,7 +497,7 @@ export function createSessionService({
               answerWaits.has(file.sessionId),
               idleSince.get(file.sessionId),
               imageRequestRunIds,
-              heldElsewhere.has(file.sessionId),
+              heldElsewhere.has(file.sessionId) || repliedRun.get(file.sessionId) === current.id,
             )),
           ),
           ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
@@ -514,7 +518,7 @@ export function createSessionService({
     // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée ».
     async reply(id: string, { prompt, runId }: ReplyBody): Promise<void> {
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
-      if (replying.has(id)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
+      if (replying.has(id) || repliedRun.get(id) === runId) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
       try {
         const session = (await service.list()).sessions.find((s) => s.id === id);
@@ -522,7 +526,7 @@ export function createSessionService({
         if (session.runId !== runId) throw new ConflictError("run_changed", REPLY_REFUSALS.run_changed);
         if (!session.canReply) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
         // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
-        const running = outsideSessions.liveStatusesOf(id).find((status) => status.kind === "bg");
+        const running = outsideSessions.liveStatusesOf(id).find((status) => status.kind === BACKGROUND_KIND);
         if (running !== undefined) {
           const jobId = jobIdOf(running.jobId) ?? (await findSession(id)).link?.jobId ?? null;
           if (jobId === null) throw new ConflictError("no_job_id", REPLY_REFUSALS.no_job_id);
@@ -543,6 +547,7 @@ export function createSessionService({
         // An unknown session id (its job's state file unread) is no copy: the status file gives the new job id once seen.
         if (resumed.sessionId !== null && resumed.sessionId !== id) throw new AppError(502, "reply_copy", resumed.sessionId);
         if (resumed.sessionId === id) await links.saveMany([{ sessionId: id, origin: "cli", jobId: jobIdOf(resumed.id), bridgeSessionId: null, desktopSessionId: null }]);
+        repliedRun.set(id, runId);
       } finally {
         replying.delete(id);
       }

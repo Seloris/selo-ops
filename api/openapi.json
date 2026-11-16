@@ -3004,7 +3004,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id) or a reply to it is under way (reply_in_progress)",
+            "description": "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress)",
             "content": {
               "application/problem+json": {
                 "schema": {

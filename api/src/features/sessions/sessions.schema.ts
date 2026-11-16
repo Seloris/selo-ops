@@ -153,7 +153,7 @@ export const sessionSchema = z
     runId: z.string(),
     // sessions-live FR-71: « Répondre » offers only what a reply accepts, the CLI mode aside (`session` BR-28): an open CLI
     // session of the export, not archived, « Commit à valider », « Tour terminé », « Job done » or « Arrêtée », that no
-    // live process holds outside the background.
+    // live process holds outside the background, and whose current run got no reply yet.
     canReply: z.boolean(),
     // A running Claude Code process with no file in the ops export (`session` BR-12): its flow is `free`, and it has no
     // recap, commits, blockers, subagents, files touched, effort nor permissions, which only the export gives.
@@ -381,7 +381,7 @@ registry.registerPath({
     400: problem("The prompt is blank, longer than 2000 characters or starts with « - », or the run id is missing"),
     404: problem("The session is neither in the export nor running outside selo"),
     409: problem(
-      "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id) or a reply to it is under way (reply_in_progress)",
+      "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress)",
     ),
     502: problem("Claude Code was not found (claude_not_found), failed to stop (stop_failed) or to resume the session (reply_failed), its own words as the detail, or started a copy under another id, left running (reply_copy)"),
     504: problem("The session's process did not end within 20 s of its stop (stop_not_landed), or Claude Code did not stop (stop_timeout) or resume it (reply_timeout) within 30 s"),
