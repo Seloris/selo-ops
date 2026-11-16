@@ -1,6 +1,6 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { sessionLaunches } from "../../src/features/sessions/sessions.table.js";
+import { sessionLaunches, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { sessionScreenSchema, sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRunningStatusFile, buildSessionFile, rootKeyOf, transcriptFolderOf } from "../factories.js";
@@ -115,6 +115,7 @@ describe("a launched session not yet seen by the export", () => {
 
       // Assert
       expect(await list()).toEqual([]);
+      expect(await ctx.db.select().from(sessionLaunches)).toEqual([]);
     });
 
     it("leaves the list once the export sees the session, which takes its place", async () => {
@@ -144,6 +145,7 @@ describe("a launched session not yet seen by the export", () => {
       const sessions = await list();
       expect(sessions).toHaveLength(1);
       expect(sessions[0]).toMatchObject({ id: LAUNCHED_SESSION_ID, isOutsideSelo: true });
+      expect(await ctx.db.select().from(sessionLaunches)).toEqual([]);
     });
   });
 
@@ -160,6 +162,8 @@ describe("a launched session not yet seen by the export", () => {
       expect(res.status).toBe(204);
       expect(ctx.stops).toEqual(["bg-1234"]);
       expect(await list()).toEqual([]);
+      expect(await ctx.db.select().from(sessionLaunches)).toEqual([]);
+      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: `launch:${after(0)}`, stoppedAt: new Date(EPOCH_MS + 45_000) }]);
     });
   });
 

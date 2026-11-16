@@ -10,9 +10,13 @@ import type { SessionStopper } from "../features/sessions/sessions.stopper.js";
 const DEMO_LAUNCH_DELAY_MS = 800;
 const DEMO_STOP_DELAY_MS = 800;
 
+// The job ids of the demo's launches, the one it starts and the one it seeds: their screen is a start dialog.
+export const DEMO_LAUNCH_JOB_ID = "demo1234";
+export const DEMO_STUCK_JOB_ID = "demo9abc";
+
 export function createDemoLauncher(delayMs = DEMO_LAUNCH_DELAY_MS): SessionLauncher {
   return {
-    launch: () => new Promise((resolve) => setTimeout(() => resolve({ id: "demo1234", sessionId: randomUUID() }), delayMs)),
+    launch: () => new Promise((resolve) => setTimeout(() => resolve({ id: DEMO_LAUNCH_JOB_ID, sessionId: randomUUID() }), delayMs)),
     resume: ({ sessionId }) => new Promise((resolve) => setTimeout(() => resolve({ id: "demo5678", sessionId }), delayMs)),
   };
 }
@@ -34,9 +38,23 @@ const ESC = "\u001b";
 const at = (row: number, column: number) => `${ESC}[${String(row)};${String(column)}H`;
 const DEMO_WIDTH = 110;
 
+// `session` BR-35: a launch stuck before its first hook, on the dialog of a project's MCP servers never approved.
+const START_DIALOG = [
+  `${ESC}[?25l${ESC}]0;claude\u0007`,
+  `${at(1, 1)}${ESC}[2m╭${"─".repeat(DEMO_WIDTH - 2)}╮${ESC}[22m`,
+  `${at(2, 1)}${ESC}[2m│${ESC}[22m ${ESC}[1mNew MCP server found in .mcp.json: azure-devops${ESC}[22m`,
+  `${at(4, 3)}MCP servers may execute code or access system resources. All tool calls require approval.`,
+  `${at(6, 3)}${ESC}[38;5;174m❯${ESC}[39m 1. Use this and all future MCP servers in this project`,
+  `${at(7, 5)}2. Use this MCP server`,
+  `${at(8, 5)}3. Continue without using this MCP server`,
+  `${at(10, 1)}${ESC}[2m╰${"─".repeat(DEMO_WIDTH - 2)}╯${ESC}[22m`,
+  `${at(11, 3)}${ESC}[2mEnter to confirm · Esc to reject${ESC}[22m\u000d\u000a`,
+].join("");
+
 export function createDemoScreenReader(startedAt = Date.now()): SessionScreenReader {
   return {
-    read: () => {
+    read: (jobId) => {
+      if (jobId === DEMO_LAUNCH_JOB_ID || jobId === DEMO_STUCK_JOB_ID) return Promise.resolve(START_DIALOG);
       const seconds = 754 + Math.floor((Date.now() - startedAt) / 1000);
       const frame = [
         `${ESC}[?25l${ESC}]0;claude\u0007`,

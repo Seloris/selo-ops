@@ -40,9 +40,9 @@ export function createLaunchService({
       }
       // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once
       // seen, and gives it all when Claude Code's session id was not known yet.
-      if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId: jobIdOf(id), bridgeSessionId: null, desktopSessionId: null }]);
-      // `session` BR-35: listed from now until the export sees it; with no job id it could be neither stopped nor read.
       const jobId = jobIdOf(id);
+      if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
+      // `session` BR-35: listed from now until the export sees it; with no job id it could be neither stopped nor read.
       if (sessionId !== null && jobId !== null) await launches.save({ sessionId, jobId, folder: target.root, request: input.title, launchedAt: clock.now() });
       return { id, sessionId, name, folder: target.root };
     },

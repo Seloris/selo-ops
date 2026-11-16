@@ -13,6 +13,7 @@ import { historySessions } from "./demo.stats.js";
 import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
+import { DEMO_STUCK_JOB_ID } from "./demo.launcher.js";
 
 // The demo's data, inserted at each start of `npm run demo`: each feature adds the rows its browser
 // tests need, through its repository, so the demo shows every screen with something on it.
@@ -475,7 +476,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   await createSessionLinkRepository(db).saveMany(SESSIONS.filter((s) => s.origin !== "terminal").map(linkOf));
   // `session` BR-35: a launch stuck on a dialog of Claude Code's start, which the export never sees.
   await createSessionLaunchRepository(db).save({
-    sessionId: "3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", jobId: "demo9abc", folder: `${ROOT}/selo-ops`,
+    sessionId: "3c9e1f7a-5b2d-4e80-9f16-a7d4c2b8e053", jobId: DEMO_STUCK_JOB_ID, folder: `${ROOT}/selo-ops`,
     request: "Mode sélection pour archiver plusieurs sessions d'un coup", launchedAt: new Date(now - 200 * 1000),
   });
   for (const s of SESSIONS) {
