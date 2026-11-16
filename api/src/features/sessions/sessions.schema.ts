@@ -184,6 +184,9 @@ export const sessionSchema = z
     // sessions-live FR-64: « Arrêter » offers only what the stop accepts: an open CLI session, its job id known, not
     // stopped yet.
     canStop: z.boolean(),
+    // `session` BR-34, sessions-live FR-76: what « Arrêter » accepts, and its background process runs: « Écran » reads
+    // what Claude Code shows in its terminal.
+    hasScreen: z.boolean(),
     // The current run's id, sent back with a reply so that it never lands on a run the page did not show (`session` BR-28).
     runId: z.string(),
     // sessions-live FR-71: « Répondre » offers only what a reply accepts, the CLI mode aside (`session` BR-28): an open CLI
@@ -297,6 +300,9 @@ export const conversationMessageSchema = z
   .meta({ id: "ConversationMessage" });
 
 // `session` BR-27, sessions-live FR-67 to FR-70: a session's transcript read as messages.
+// `session` BR-34: the terminal's text laid out as on the screen, colours left out; empty when nothing shows.
+export const sessionScreenSchema = z.object({ text: z.string() }).meta({ id: "SessionScreen" });
+
 export const conversationSchema = z
   .object({
     // False when the transcript is missing or unreadable: nothing else is read.
@@ -358,6 +364,7 @@ export type FileDiff = z.infer<typeof fileDiffSchema>;
 export type SessionTrails = z.infer<typeof sessionTrailsSchema>;
 export type FileSummary = z.infer<typeof fileSummarySchema>;
 export type Conversation = z.infer<typeof conversationSchema>;
+export type SessionScreen = z.infer<typeof sessionScreenSchema>;
 export type ConversationQuery = z.infer<typeof conversationQuerySchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
 export type ConversationPart = ConversationMessage["parts"][number];
@@ -517,5 +524,18 @@ registry.registerPath({
     200: { description: "The messages, oldest first, or isAvailable false when the transcript is missing or unreadable", content: { "application/json": { schema: conversationSchema } } },
     400: problem("before or from is not a non-negative integer, both are given, or the offset is past the transcript's end or not at a line start"),
     404: problem("The session is neither in the export nor running outside selo"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/sessions/{id}/screen",
+  summary: "What Claude Code shows in the terminal of a CLI session whose background process runs, read from its log of the job, as plain text",
+  request: { params: sessionParamsSchema },
+  responses: {
+    200: { description: "The screen's text, empty when nothing shows", content: { "application/json": { schema: sessionScreenSchema } } },
+    404: problem("The session is neither in the export nor running outside selo"),
+    409: problem("The session has no screen: no open CLI session, stopped, its job id unknown or its background process gone (no_screen)"),
+    502: problem("Claude Code was not found, failed, exited non-zero or did not answer within 5 s (screen_failed): its own words as the detail"),
   },
 });

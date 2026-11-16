@@ -53,6 +53,9 @@ export function sessionsRoutes({ sessions }: { sessions: SessionService }): Rout
     const { params, query } = inputOf<typeof diff>(res);
     res.json(await sessions.fileDiff(params.id, query.file));
   });
+  router.get("/v1/sessions/:id/screen", validate(byId), async (_req, res) => {
+    res.json(await sessions.screen(inputOf<typeof byId>(res).params.id));
+  });
   router.get("/v1/sessions/:id/conversation", validate(conversation), async (_req, res) => {
     const { params, query } = inputOf<typeof conversation>(res);
     res.json(await sessions.conversation(params.id, query));

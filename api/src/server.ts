@@ -5,6 +5,7 @@ import { createQuestionRepository } from "./features/questions/questions.reposit
 import { createClaudeLauncher } from "./features/launches/launches.launcher.js";
 import { createWebPusher } from "./features/push/push.pusher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
+import { createClaudeScreenReader } from "./features/sessions/sessions.screen.js";
 import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
 import { systemClock } from "./shared/clock.js";
 
@@ -24,6 +25,7 @@ const app = createApp({
   questionRunner: createClaudeRunner({ bin: config.CLAUDE_BIN }),
   sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN, jobsDir: config.claudeJobsDir }),
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
+  sessionScreenReader: createClaudeScreenReader({ bin: config.CLAUDE_BIN }),
   pusher: createWebPusher(),
   allowedHosts: config.allowedHosts,
 });

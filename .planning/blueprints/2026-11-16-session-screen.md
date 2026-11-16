@@ -24,6 +24,13 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Web → a query per session, enabled while « Écran » is unfolded and `hasScreen`, `refetchInterval` the page's 5 s, no retry (a retried timeout would hold `claude` processes 20 s per tick); a `<pre>` scrolling sideways
 - OpenAPI handoff regenerated with the api stage
 
+### Decided during build
+- Absolute moves (`CSI r;c H`) → no longer all dropped: a move to a later row than the current one starts that many new lines, indented with c-1 spaces; the first one only sets the row a cut tail starts on; a move back is dropped (a terminal frame drawn by absolute moves otherwise merges its rows into one line; the orchestrator's render note)
+- Partial sequence at the start of a cut tail → the reader starts a cut output (64 KB reached) at its first escape; the renderer is not told the output was cut (any letter ends a CSI, so guessing from the first characters eats real text)
+- Route's body → JSON `{ text }`, the `SessionScreen` schema (the front's client reads JSON)
+- Rendered text → each line's closing spaces and the blank lines around the text dropped, so an empty screen is an empty text (« Rien à l'écran pour l'instant. ») and a trailing erase never widens the frame
+- Counts of a move or an erase → capped at 1000 (a broken sequence never makes a huge text)
+
 ## Stages
 1. api — `feat(session-screen): api — a CLI session's screen read from claude logs`
 2. web — `feat(session-screen): web — « Écran » section in the session detail`
@@ -34,7 +41,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - browser: demo, the CLI session `b81e0c44…`: « Écran » folded, unfolded shows the frame in monospace and reads again every 5 s; an App session has none; 375 px scrolls the frame sideways with no page scroll; 1280 px
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

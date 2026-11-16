@@ -923,6 +923,9 @@
           "canStop": {
             "type": "boolean"
           },
+          "hasScreen": {
+            "type": "boolean"
+          },
           "runId": {
             "type": "string"
           },
@@ -993,6 +996,7 @@
           "remoteControlLink",
           "isStopped",
           "canStop",
+          "hasScreen",
           "runId",
           "canReply",
           "isOutsideSelo",
@@ -1765,6 +1769,17 @@
               "target"
             ]
           }
+        ]
+      },
+      "SessionScreen": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ]
       },
       "PushKey": {
@@ -3555,6 +3570,64 @@
           },
           "404": {
             "description": "The session is neither in the export nor running outside selo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/screen": {
+      "get": {
+        "summary": "What Claude Code shows in the terminal of a CLI session whose background process runs, read from its log of the job, as plain text",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The screen's text, empty when nothing shows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionScreen"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session is neither in the export nor running outside selo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session has no screen: no open CLI session, stopped, its job id unknown or its background process gone (no_screen)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found, failed, exited non-zero or did not answer within 5 s (screen_failed): its own words as the detail",
             "content": {
               "application/problem+json": {
                 "schema": {

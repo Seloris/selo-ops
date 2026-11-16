@@ -28,6 +28,7 @@ import { createSessionService } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
+import type { SessionScreenReader } from "./features/sessions/sessions.screen.js";
 import type { SessionStopper } from "./features/sessions/sessions.stopper.js";
 import { createSettingsFile } from "./features/settings/settings.file.js";
 import { createAppSettingsRepository } from "./features/settings/settings.repository.js";
@@ -58,6 +59,8 @@ export interface AppContext {
   sessionLauncher: SessionLauncher;
   // Stops a CLI session (`session` BR-26): Claude Code in the server, a fake in the tests and the demo.
   sessionStopper: SessionStopper;
+  // Reads a CLI session's screen through its job's log (`session` BR-34): Claude Code in the server, a fake in the tests and the demo.
+  sessionScreenReader: SessionScreenReader;
   // Sends the web pushes (app FR-15): web-push in the server, a fake in the tests and the demo.
   pusher: Pusher;
   // `question` BR-04: 5 minutes unless a test says otherwise.
@@ -71,7 +74,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, pusher, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [] }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [] }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   app.use(express.json());
@@ -87,6 +90,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     notes: createSessionNoteRepository(db),
     stops: createSessionStopRepository(db),
     stopper: sessionStopper,
+    screenReader: sessionScreenReader,
     linkReader: createSessionLinkReader(claudeSessionsDir),
     links: sessionLinks,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),

@@ -87,6 +87,8 @@ export interface ClaudeSessionsRead {
   idleSince: Map<string, number>;
   // The open sessions of the export a live process holds outside the background: the desktop app, a terminal (`session` BR-28).
   heldElsewhere: Set<string>;
+  // The open sessions of the export a live background process runs (`session` BR-34).
+  inBackground: Set<string>;
 }
 
 export interface OutsideSessionReader {
@@ -367,9 +369,10 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
       const openIds = new Set(open.map((session) => session.sessionId));
       const bySession = new Map<string, RunningStatusFile>();
       const heldElsewhere = new Set<string>();
+      const inBackground = new Set<string>();
       for (const status of readStatusFiles(statusDir)) {
         if ((exported.has(status.sessionId) && !openIds.has(status.sessionId)) || !isPidAlive(status.pid)) continue;
-        if (openIds.has(status.sessionId) && status.kind !== BACKGROUND_KIND) heldElsewhere.add(status.sessionId);
+        if (openIds.has(status.sessionId)) (status.kind === BACKGROUND_KIND ? inBackground : heldElsewhere).add(status.sessionId);
         const other = bySession.get(status.sessionId);
         if (other === undefined || updatedAtOf(status) > updatedAtOf(other)) bySession.set(status.sessionId, status);
       }
@@ -398,7 +401,7 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
         if (stateOf(status) === "awaiting-answer") answerWaits.add(session.sessionId);
         if (status.status === "idle") idleSince.set(session.sessionId, status.statusUpdatedAt ?? updatedAtOf(status));
       }
-      return { outside, permissionWaits, answerWaits, idleSince, heldElsewhere };
+      return { outside, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground };
     },
     exportTranscript: (session) => exportTranscriptOf(projectsDir, session),
     liveStatusesOf: (sessionId) => readStatusFiles(statusDir).filter((status) => status.sessionId === sessionId && isPidAlive(status.pid)),

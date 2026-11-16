@@ -7,12 +7,12 @@ import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { conversationSchema, fileDiffSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoQuestionRunner } from "../../src/seed/demo.questions.js";
-import { createDemoLauncher, createDemoPusher, createDemoStopper } from "../../src/seed/demo.launcher.js";
+import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper } from "../../src/seed/demo.launcher.js";
 import { createTestClock } from "../setup.js";
 
 async function demoApp() {
@@ -30,7 +30,7 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), pusher: createDemoPusher() });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher() });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -225,6 +225,25 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(week.totals.questions).toBeGreaterThan(0);
     expect(week.topSessions.length).toBeGreaterThan(0);
   });
+  it("gives the CLI session b81e0c44 a screen, its frame laid out as plain text, and an App session none", async () => {
+    // Arrange
+    const app = await demoApp();
+    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+
+    // Act
+    const res = await request(app).get("/v1/sessions/b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611/screen");
+
+    // Assert
+    expect(sessions.filter((s) => s.hasScreen).map((s) => s.id)).toEqual(["b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611"]);
+    expect(sessions.some((s) => s.origin === "app" && !s.hasScreen)).toBe(true);
+    expect(res.status).toBe(200);
+    const { text } = sessionScreenSchema.parse(res.body);
+    expect(text).toContain("Bash(npx vitest run checkout)");
+    expect(text).toContain(" >");
+    expect(text).not.toContain("\u001b");
+    expect(text.split("\n").length).toBeGreaterThan(10);
+  });
+
   it("seeds a conversation of over 200 messages with each kind of part, and one for a session outside selo", async () => {
     // Arrange
     const app = await demoApp();

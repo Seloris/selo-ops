@@ -8,6 +8,7 @@ import type { BackgroundJob, LaunchInput, ResumeInput, SessionLauncher } from ".
 import type { Pusher } from "../src/features/push/push.pusher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
+import type { SessionScreenReader } from "../src/features/sessions/sessions.screen.js";
 import type { SessionStopper } from "../src/features/sessions/sessions.stopper.js";
 import type { PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
@@ -234,6 +235,26 @@ function createFakeStopper() {
   return { stopper, stops, answer, clear };
 }
 
+// Never the real `claude logs`: each read is recorded and answers what the test set, an empty screen by default.
+function createFakeScreenReader() {
+  const screens: string[] = [];
+  let outcome: () => Promise<string> = () => Promise.resolve("");
+  const reader: SessionScreenReader = {
+    read: (jobId) => {
+      screens.push(jobId);
+      return outcome();
+    },
+  };
+  const answer = (next: () => Promise<string>) => {
+    outcome = next;
+  };
+  const clear = () => {
+    screens.length = 0;
+    outcome = () => Promise.resolve("");
+  };
+  return { reader, screens, answer, clear };
+}
+
 export interface FakePush {
   endpoint: string;
   publicKey: string;
@@ -275,6 +296,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
   const questions = createFakeRunner();
   const launcher = createFakeLauncher();
   const stopper = createFakeStopper();
+  const screen = createFakeScreenReader();
   const pusher = createFakePusher();
   // A stopped process ends with its status file unless a test says otherwise: the test runner's own pid never ends.
   let processAlive: (pid: number) => boolean = () => false;
@@ -289,6 +311,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
     questionRunner: questions.runner,
     sessionLauncher: launcher.launcher,
     sessionStopper: stopper.stopper,
+    sessionScreenReader: screen.reader,
     pusher: pusher.pusher,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
@@ -306,6 +329,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
     await questions.clear();
     launcher.clear();
     stopper.clear();
+    screen.clear();
     pusher.clear();
     processAlive = () => false;
     const tables = await db.execute<{ table_name: string }>(sql`
@@ -323,5 +347,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
     settings.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

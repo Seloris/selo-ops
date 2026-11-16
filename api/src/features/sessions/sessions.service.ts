@@ -9,10 +9,11 @@ import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SessionArchiveRepository, SessionLinkRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
+import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLink, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
-import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionScreen, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -204,6 +205,8 @@ function toSession(
   // `session` BR-30: the session's waits, oldest first, and the API's time.
   pending: PendingFile[],
   now: number,
+  // A live background process runs the session (`session` BR-34).
+  isInBackground: boolean,
 ): Omit<Session, "note"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -301,6 +304,7 @@ function toSession(
     remoteControlLink: toRemoteControlLink(link?.bridgeSessionId),
     isStopped,
     canStop,
+    hasScreen: canStop && isInBackground,
     runId: current.id,
     canReply: !isClosed && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
     isOutsideSelo: false,
@@ -375,6 +379,8 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     remoteControlLink: toRemoteControlLink(link.bridgeSessionId),
     isStopped,
     canStop,
+    // Its process runs, and a CLI one is a background one (`session` BR-34).
+    hasScreen: canStop,
     runId: runIdOf(outside),
     // `session` BR-28: only a session of the export is resumed.
     canReply: false,
@@ -427,6 +433,7 @@ export function createSessionService({
   notes,
   stops,
   stopper,
+  screenReader,
   linkReader,
   links,
   installedPlugins,
@@ -446,6 +453,8 @@ export function createSessionService({
   notes: SessionNoteRepository;
   stops: SessionStopRepository;
   stopper: SessionStopper;
+  // Reads a CLI session's screen (`session` BR-34).
+  screenReader: SessionScreenReader;
   linkReader: SessionLinkReader;
   links: SessionLinkRepository;
   installedPlugins: InstalledPluginReader;
@@ -542,7 +551,7 @@ export function createSessionService({
       });
       // Every file of the export, run or not, keeps its session out of those outside selo (`session` BR-12).
       const open = withRun.filter(({ file }) => file.status !== "ended").map(({ file: { sessionId, root, rootKey } }) => ({ sessionId, root, rootKey }));
-      const { outside, permissionWaits, answerWaits, idleSince, heldElsewhere } = outsideSessions.read({ exported: await exportedIds(sessions, deletedSessionIds), open, now: clock.now().getTime() });
+      const { outside, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground } = outsideSessions.read({ exported: await exportedIds(sessions, deletedSessionIds), open, now: clock.now().getTime() });
       const byId = new Map((await archives.list()).map((a) => [a.sessionId, a]));
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
@@ -569,6 +578,7 @@ export function createSessionService({
               heldElsewhere.has(file.sessionId) || repliedRun.get(file.sessionId) === current.id,
               pendingOf.get(file.sessionId) ?? [],
               now,
+              inBackground.has(file.sessionId),
             )),
           ),
           ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
@@ -651,6 +661,23 @@ export function createSessionService({
       const jobId = session.link?.jobId;
       if (refusal !== null || jobId == null) throw new ConflictError(refusal ?? "no_job_id", STOP_REFUSALS[refusal ?? "no_job_id"]);
       await stopNow(id, session.runId, jobId);
+    },
+
+    // sessions-live FR-76, `session` BR-34: what « Arrêter » accepts, its background process running; the job id of its
+    // live status file, else the one kept, as a reply's stop.
+    async screen(id: string): Promise<SessionScreen> {
+      const session = await findSession(id);
+      const running = outsideSessions.liveStatusesOf(id).find((status) => status.kind === BACKGROUND_KIND);
+      const jobId = running === undefined ? null : (jobIdOf(running.jobId) ?? session.link?.jobId ?? null);
+      if (stopRefusalOf(session, await stops.find(id)) !== null || jobId === null) throw new ConflictError("no_screen", "The session has no screen");
+      let raw;
+      try {
+        raw = await screenReader.read(jobId);
+      } catch (error) {
+        if (error instanceof ScreenError) throw new AppError(502, "screen_failed", error.message);
+        throw error;
+      }
+      return { text: renderScreen(raw) };
     },
 
     // sessions-live FR-41: the earlier main runs' history, each with the subagents started before the next main run.
