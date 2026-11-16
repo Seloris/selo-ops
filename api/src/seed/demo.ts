@@ -8,6 +8,7 @@ import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.
 import { seedConversation } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
 import { seedQuestions } from "./demo.questions.js";
+import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createSessionArchiveRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
@@ -522,6 +523,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     await archives.save({ sessionId: h.file.sessionId, runId: h.runId, archivedAt: h.archivedAt });
   }
   seedOutside(folders, ROOT, now);
+  const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
+  seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
   await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`));
   seedInstalledPlugins(folders.claudePluginsFile, ROOT);
   writeJson(dirname(folders.claudeSettingsFile), basename(folders.claudeSettingsFile), {

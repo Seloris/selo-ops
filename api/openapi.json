@@ -700,6 +700,12 @@
               "null"
             ]
           },
+          "waits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionWait"
+            }
+          },
           "pendingCommit": {
             "type": [
               "object",
@@ -965,6 +971,7 @@
           "note",
           "question",
           "permissionTool",
+          "waits",
           "pendingCommit",
           "error",
           "recap",
@@ -1041,6 +1048,121 @@
           "working",
           "turn-ended",
           "job-done"
+        ]
+      },
+      "SessionWait": {
+        "type": "object",
+        "properties": {
+          "stamp": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "question",
+              "permission"
+            ]
+          },
+          "agentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isWaiting": {
+            "type": "boolean"
+          },
+          "waitUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "questions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "header": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "description"
+                    ]
+                  }
+                },
+                "multiSelect": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "question",
+                "header",
+                "options",
+                "multiSelect"
+              ]
+            }
+          },
+          "toolName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "stamp",
+          "kind",
+          "agentId",
+          "at",
+          "isWaiting",
+          "waitUntil",
+          "questions",
+          "toolName",
+          "summary",
+          "description"
         ]
       },
       "CloseBlocker": {
@@ -1917,6 +2039,25 @@
             "maxLength": 2000
           }
         }
+      },
+      "Remote": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "phone",
+          "at"
+        ]
       },
       "SeloSettings": {
         "type": "object",
@@ -3036,6 +3177,116 @@
         }
       }
     },
+    "/v1/sessions/{id}/waits/{stamp}/answer": {
+      "post": {
+        "summary": "Answer a question or a permission the session's hook waits on: the answer written to the export's answers folder for the hook to read",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "stamp",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "answers": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              "minItems": 1
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "answers"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "behavior": {
+                        "type": "string",
+                        "enum": [
+                          "allow",
+                          "deny"
+                        ]
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 2000
+                      }
+                    },
+                    "required": [
+                      "behavior"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Written; the hook hands it to Claude Code"
+          },
+          "400": {
+            "description": "The stamp is no UUID, a text is blank or longer than 2000 characters, or the answer does not fit the wait: a question unknown or left unanswered, several answers or a label no option holds, the wrong kind",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The wait is answered, gone, not held by its hook, past its deadline, another session's, or answered meanwhile (wait_resolved)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sessions/{id}/note": {
       "put": {
         "summary": "Save the session's note, kept across runs; an empty text removes it",
@@ -3545,6 +3796,65 @@
           },
           "404": {
             "description": "No such question",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/remote": {
+      "get": {
+        "summary": "The phone mode, read from remote.json in the export's folder: off when the file is absent, unreadable or its phone not true",
+        "responses": {
+          "200": {
+            "description": "The phone mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Remote"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Turn the phone mode on or off: remote.json written atomically, off written as phone false",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "phone"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The phone mode written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Remote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "phone is missing or no boolean",
             "content": {
               "application/problem+json": {
                 "schema": {

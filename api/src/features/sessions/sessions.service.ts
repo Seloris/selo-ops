@@ -1,9 +1,9 @@
-import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
 import { LaunchError, type SessionLauncher } from "../launches/launches.launcher.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
-import type { ExportRun, ExportUsage, OpsExportReader, ProjectFile, SessionFile } from "./sessions.export.js";
+import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
@@ -11,7 +11,8 @@ import type { GitPlace, OutsideSession, OutsideSessionReader, PermissionWait } f
 import type { SessionArchiveRepository, SessionLinkRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLink, SessionStop } from "./sessions.table.js";
-import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionsResponse, type SessionTrails, type Usage } from "./sessions.schema.js";
+import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
+import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -130,6 +131,51 @@ const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== u
 // `session` BR-28: the states whose turn ended, or that Selo Ops or an interruption stopped.
 const REPLY_STATES = new Set<Session["state"]>(["awaiting-commit", "turn-ended", "job-done", "stopped"]);
 
+// `session` BR-30: « en attente » while its hook waits and its deadline, by the API's clock, is still ahead.
+const isHeld = (wait: PendingFile, now: number) => wait.waiting && wait.waitUntil != null && Date.parse(wait.waitUntil) > now;
+
+const toWait = (wait: PendingFile, now: number): SessionWait => ({
+  stamp: wait.stamp,
+  kind: wait.kind,
+  agentId: wait.agentId ?? null,
+  at: wait.at,
+  isWaiting: isHeld(wait, now),
+  waitUntil: wait.waitUntil ?? null,
+  questions:
+    wait.kind === "question"
+      ? (wait.questions ?? []).map((q) => ({
+          question: q.question,
+          header: q.header ?? null,
+          options: q.options.map((o) => ({ label: o.label, description: o.description ?? null })),
+          multiSelect: q.multiSelect ?? false,
+        }))
+      : null,
+  toolName: wait.toolName ?? null,
+  summary: wait.summary ?? null,
+  description: wait.description ?? null,
+});
+
+// `session` BR-33: the answer fits the wait it goes to, else a 400 naming the question at fault.
+function answerOf(wait: PendingFile, body: WaitAnswerBody): WaitAnswer {
+  if ("behavior" in body) {
+    if (wait.kind !== "permission") throw new ValidationError({ body: ["A question's wait takes answers, not a behavior"] });
+    return body.behavior === "deny" && body.message ? { stamp: wait.stamp, behavior: "deny", message: body.message } : { stamp: wait.stamp, behavior: body.behavior };
+  }
+  if (wait.kind !== "question") throw new ValidationError({ body: ["A permission's wait takes a behavior, not answers"] });
+  const questions = wait.questions ?? [];
+  const errors: Record<string, string[]> = {};
+  for (const text of Object.keys(body.answers)) if (!questions.some((q) => q.question === text)) errors[`body.answers.${text}`] = ["No question of the wait"];
+  for (const q of questions) {
+    const answer = body.answers[q.question];
+    const field = `body.answers.${q.question}`;
+    if (answer === undefined) errors[field] = ["Every question takes an answer"];
+    else if (Array.isArray(answer) && !q.multiSelect) errors[field] = ["A single-select question takes one answer"];
+    else if (Array.isArray(answer) && answer.some((label) => !q.options.some((o) => o.label === label))) errors[field] = ["Each label is one of the question's options"];
+  }
+  if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+  return { stamp: wait.stamp, answers: body.answers };
+}
+
 // A session of the export, else a running one outside selo: its current run, and what its status file gave it.
 interface FoundSession {
   runId: string;
@@ -155,6 +201,9 @@ function toSession(
   imageRequestRunIds: Set<string>,
   // A live process holds the session outside the background, or a reply already went to this run (`session` BR-28).
   isReplyBlocked: boolean,
+  // `session` BR-30: the session's waits, oldest first, and the API's time.
+  pending: PendingFile[],
+  now: number,
 ): Omit<Session, "note"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -185,7 +234,14 @@ function toSession(
   // A session Selo Ops stopped is « Arrêtée » whatever its run's phase, until a new run (`session` BR-26).
   const isStopped = isStoppedOn(stop, current.id);
   const canStop = stopRefusalOf({ runId: current.id, isClosed, link: link ?? null }, stop) === null;
-  const state = isStopped ? "stopped" : permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase;
+  // `session` BR-31: Claude Code shows no dialog while a hook waits, so its wait holds the session whatever else says; a
+  // read-only one shows only while Claude Code says the session waits on it. A stopped or closed session's hook is gone.
+  const held = pending.find((w) => isHeld(w, now));
+  const waits = isClosed || isStopped ? [] : pending.filter((w) => isHeld(w, now) || (w.kind === "question" ? isMissedQuestion : permissionWait !== undefined));
+  const waitState = held && (held.kind === "question" ? "awaiting-answer" : "awaiting-permission");
+  const state = isStopped ? "stopped" : (waitState ?? (permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase));
+  const waitQuestion = waits.find((w) => w.kind === "question")?.questions?.[0]?.question;
+  const waitSummary = waits.find((w) => w.kind === "permission")?.summary;
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
   return {
@@ -210,9 +266,11 @@ function toSession(
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
     canArchive: !isArchived,
-    // The export holds no text for a question it missed; one it kept is an earlier question's.
-    question: isMissedQuestion ? null : (current.question ?? null),
-    permissionTool: permissionWait?.tool ?? null,
+    // The session file holds no text for a question asked through the dialog, the wait does (sessions-live FR-15); a
+    // question it kept is an earlier one's.
+    question: waitQuestion ?? (isMissedQuestion ? null : (current.question ?? null)),
+    permissionTool: waitSummary ?? permissionWait?.tool ?? null,
+    waits: waits.map((w) => toWait(w, now)),
     pendingCommit: current.pendingCommit ? { subject: current.pendingCommit.subject, body: current.pendingCommit.body ?? "" } : null,
     error: current.error ?? null,
     recap: current.recap?.text ?? null,
@@ -293,6 +351,8 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     canArchive: !isArchived,
     question: null,
     permissionTool: outside.permissionWait?.tool ?? null,
+    // `session` BR-30: the plugin that writes the waits writes the export too.
+    waits: [],
     pendingCommit: null,
     error: null,
     recap: null,
@@ -375,6 +435,7 @@ export function createSessionService({
   questionRuns,
   launcher,
   appSettings,
+  waitFiles,
   replyStopPoll = REPLY_STOP_POLL,
   clock,
 }: {
@@ -394,6 +455,8 @@ export function createSessionService({
   // Resumes a CLI session with a reply (`session` BR-29).
   launcher: Pick<SessionLauncher, "resume">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch">;
+  // `session` BR-33: the waits' pending files read at answer time, and the answers written.
+  waitFiles: WaitFiles;
   replyStopPoll?: { intervalMs: number; attempts: number };
   clock: Clock;
 }) {
@@ -465,7 +528,10 @@ export function createSessionService({
 
   const service = {
     async list(): Promise<SessionsResponse> {
-      const { sessions, projects, deletedSessionIds, transcriptStarts, imageRequestRunIds } = opsExport.read();
+      const { sessions, projects, deletedSessionIds, transcriptStarts, imageRequestRunIds, pending } = opsExport.read();
+      const now = clock.now().getTime();
+      const pendingOf = new Map<string, PendingFile[]>();
+      for (const wait of [...pending].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) pendingOf.set(wait.sessionId, [...(pendingOf.get(wait.sessionId) ?? []), wait]);
       // A session with no run yet holds no request: nothing to show.
       const withRun = sessions.flatMap((file) => {
         const current = currentOf(file);
@@ -498,6 +564,8 @@ export function createSessionService({
               idleSince.get(file.sessionId),
               imageRequestRunIds,
               heldElsewhere.has(file.sessionId) || repliedRun.get(file.sessionId) === current.id,
+              pendingOf.get(file.sessionId) ?? [],
+              now,
             )),
           ),
           ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
@@ -551,6 +619,16 @@ export function createSessionService({
       } finally {
         replying.delete(id);
       }
+    },
+
+    // sessions-live FR-75, `session` BR-33: checked against the pending file as it is now, never the listed copy. Read,
+    // checked and written with no await between them, so a second answer sent meanwhile finds the first one's file.
+    answerWait(id: string, stamp: string, body: WaitAnswerBody): void {
+      const wait = waitFiles.pending(stamp);
+      if (wait === null || wait.stamp !== stamp || wait.sessionId !== id || !isHeld(wait, clock.now().getTime()) || waitFiles.hasAnswer(stamp)) {
+        throw new ConflictError("wait_resolved", "The wait is answered, gone, not held by its hook or past its deadline");
+      }
+      waitFiles.write(answerOf(wait, body));
     },
 
     async unarchive(id: string): Promise<void> {

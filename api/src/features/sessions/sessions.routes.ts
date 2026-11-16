@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { conversationQuerySchema, fileDiffQuerySchema, noteBodySchema, replyBodySchema, sessionParamsSchema } from "./sessions.schema.js";
+import { conversationQuerySchema, fileDiffQuerySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
 const note = { params: sessionParamsSchema, body: noteBodySchema };
 const reply = { params: sessionParamsSchema, body: replyBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
+const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 
 // Public, like the whole application (see app.ts).
@@ -26,6 +27,11 @@ export function sessionsRoutes({ sessions }: { sessions: SessionService }): Rout
   router.post("/v1/sessions/:id/reply", validate(reply), async (_req, res) => {
     const { params, body } = inputOf<typeof reply>(res);
     await sessions.reply(params.id, body);
+    res.status(204).end();
+  });
+  router.post("/v1/sessions/:id/waits/:stamp/answer", validate(answer), (_req, res) => {
+    const { params, body } = inputOf<typeof answer>(res);
+    sessions.answerWait(params.id, params.stamp, body);
     res.status(204).end();
   });
   router.delete("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {

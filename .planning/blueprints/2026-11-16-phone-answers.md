@@ -37,6 +37,16 @@ Pages: `sessions-live` · Domain: `session`, `app` · Components: `api`, `web`
 - Demo → `seedDemo` writes `remote.json` on and pending files in its own export folder: a single-select question with descriptions, two questions one of them multi-select, a waiting Bash permission with its description, a read-only question, a read-only permission on the seeded permission wait, one past its deadline; deadlines 30 min after the demo starts (a browser test never races them); no hook consumes an answer, so a second one shows « Déjà résolue »
 - Delta beyond the request → ~BR-02 and +BR-31 (the state while a hook waits), +FR-74 (time left, read-only reasons), +BR-33 (the answer's checks)
 
+### Decided during build
+- One answer at a time per stamp → no in-memory set: the answer's pending file is read, checked and the answer written with no await between them, so a second answer sent meanwhile finds the first one's file and gets the 409 (a set would never hold two; departs from « an in-memory set as the reply's »)
+- Waits of a stopped or closed session → none shown (Selo Ops' stop or the session's end took its hook with it; an answer would reach no one)
+- Several waiting waits → the oldest one gives the state; a read-only wait shows while BR-16's or BR-17's condition holds, whatever wait gives the state
+- FR-15's text → the oldest shown question's first question, the oldest shown permission's readable line
+- An unknown session or a wait of another session → `409 wait_resolved`, no 404 (the pending file's `sessionId` decides); the body's shape is a 400 before the file is read, the fit to the wait a 400 after the 409 checks
+- A deny's blank message → left out, the hook's own default message reaches Claude
+- `PUT /v1/remote` → `200 {phone, at}`, `at` null while off (the file keeps the time of the write)
+- Demo → its waits in `seed/demo.waits.ts`, on sessions it already has (the single-select on « Solde mensuel », the two questions on the harbor review, a subagent's Bash permission on the selo-ops build, the read-only permission on the photo-cache purge, a read-only question and one past its deadline on the one-step checkout, whose CLI process the demo makes await an answer)
+
 ## Stages
 1. api — `feat(phone-answers): api — the export's waits on a session, their answer and the phone mode`
 2. web — `feat(phone-answers): web — « Je suis au téléphone » and the answer to a question or a permission`
@@ -47,7 +57,7 @@ Pages: `sessions-live` · Domain: `session`, `app` · Components: `api`, `web`
 - browser: demo: the switch toggles and holds after a reload; a single-select question answered by a tap → toast, then after a reload the same again → « Déjà résolue »; two questions with a multi-select; a permission allowed, another denied with a message; read-only waits with their reason and no control; the row's time left; at 1280, 640 and 360 px
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

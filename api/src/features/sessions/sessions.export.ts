@@ -105,6 +105,32 @@ export const sessionFileSchema = z.object({
   usage: usageSchema.nullish().catch(null),
 });
 
+// `session` BR-30: a question asked through Claude Code's dialog, or a permission prompt, that the selo-feed plugin's hook
+// writes to `pending/{stamp}.json` (its scripts/remote.mjs, ops-export §9.2); schema version 1 only.
+const pendingQuestionSchema = z.object({
+  question: z.string(),
+  header: z.string().nullish(),
+  options: z.array(z.object({ label: z.string(), description: z.string().nullish() })),
+  multiSelect: z.boolean().nullish(),
+});
+
+export const pendingFileSchema = z.object({
+  schemaVersion: z.literal(1),
+  stamp: z.string(),
+  kind: z.enum(["question", "permission"]),
+  sessionId: z.string(),
+  agentId: z.string().nullish(),
+  cwd: z.string().nullish(),
+  at: z.iso.datetime(),
+  // True while the hook waits for Selo Ops' answer (phone mode on), until `waitUntil`.
+  waiting: z.boolean(),
+  waitUntil: z.iso.datetime().nullish(),
+  questions: z.array(pendingQuestionSchema).nullish(),
+  toolName: z.string().nullish(),
+  summary: z.string().nullish(),
+  description: z.string().nullish(),
+});
+
 export const BLUEPRINT_STATES = ["draft", "ready", "building", "review", "merging", "done", "legacy"] as const;
 
 const sheetSchema = z.object({
@@ -166,6 +192,7 @@ export type ExportTrailEntry = z.infer<typeof trailEntrySchema>;
 export type ExportUsage = z.infer<typeof usageSchema>;
 export type ExportRunUsage = z.infer<typeof runUsageSchema>;
 export type SessionFile = z.infer<typeof sessionFileSchema>;
+export type PendingFile = z.infer<typeof pendingFileSchema>;
 export type ProjectFile = z.infer<typeof projectFileSchema>;
 // What a test or the demo writes: the planning fields may be left out, as an older export does.
 export type ProjectFileInput = z.input<typeof projectFileSchema>;
@@ -182,6 +209,8 @@ export interface OpsExport {
   transcriptStarts: Map<string, number>;
   // The main runs whose request is empty because their prompt is an image with no text, by run id (`session` BR-10).
   imageRequestRunIds: Set<string>;
+  // `session` BR-30: every wait the hook wrote, whatever its session.
+  pending: PendingFile[];
 }
 
 export interface OpsExportReader {
@@ -239,6 +268,7 @@ export function createOpsExportReader(opsDir: string): OpsExportReader {
         deletedSessionIds: new Set(deleted.map((file) => file.sessionId)),
         transcriptStarts,
         imageRequestRunIds,
+        pending: readFolder(join(opsDir, "pending"), pendingFileSchema),
       };
     },
   };

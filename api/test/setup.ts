@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -9,7 +9,7 @@ import type { Pusher } from "../src/features/push/push.pusher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
 import type { SessionStopper } from "../src/features/sessions/sessions.stopper.js";
-import type { ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
+import type { PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
 import type { Clock } from "../src/shared/clock.js";
 import { rootKeyOf } from "./factories.js";
@@ -40,13 +40,23 @@ function createOpsDir() {
   const seed = {
     session: (file: SessionFile) => write("sessions", `${file.sessionId}.json`, JSON.stringify(file)),
     project: (file: ProjectFileInput) => write("projects", `${rootKeyOf(file.root)}.json`, JSON.stringify(file)),
-    raw: (sub: "sessions" | "projects", name: string, content: string) => write(sub, name, content),
+    // `session` BR-30: a wait the selo-feed hook writes; BR-32: the phone mode Selo Ops writes, here as raw text.
+    pending: (file: PendingFile) => write("pending", `${file.stamp}.json`, JSON.stringify(file)),
+    remote: (content: string) => write(".", "remote.json", content),
+    answer: (stamp: string, content: string) => write("answers", `${stamp}.json`, content),
+    raw: (sub: "sessions" | "projects" | "pending", name: string, content: string) => write(sub, name, content),
+  };
+  // What Selo Ops wrote into the export's folder: an answer (null when none), the names in `answers/`, `remote.json` (null when none).
+  const written = {
+    answer: (stamp: string): unknown => (existsSync(join(dir, "answers", `${stamp}.json`)) ? JSON.parse(readFileSync(join(dir, "answers", `${stamp}.json`), "utf8")) : null),
+    answerNames: () => (existsSync(join(dir, "answers")) ? readdirSync(join(dir, "answers")) : []),
+    remote: (): unknown => (existsSync(join(dir, "remote.json")) ? JSON.parse(readFileSync(join(dir, "remote.json"), "utf8")) : null),
+    names: () => readdirSync(dir),
   };
   const clear = () => {
-    rmSync(join(dir, "sessions"), { recursive: true, force: true });
-    rmSync(join(dir, "projects"), { recursive: true, force: true });
+    for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true, force: true });
   };
-  return { dir, seed, clear };
+  return { dir, seed, written, clear };
 }
 
 // Claude Code's status files of running processes: another temporary folder, emptied by reset().
@@ -309,5 +319,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll }: { 
     settings.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear };
+  return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear };
 }

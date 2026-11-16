@@ -1,6 +1,6 @@
 import type { Question } from "../src/features/questions/questions.table.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
-import type { ExportBlueprint, ExportMockup, ExportRun, ExportRunUsage, ExportSheet, ExportUsage, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
+import type { ExportBlueprint, ExportMockup, ExportRun, ExportRunUsage, ExportSheet, ExportUsage, PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
 
 // One `build{Entity}(overrides)` per entity: the only way a test builds a row.
@@ -59,6 +59,34 @@ export function buildSessionFile(overrides: Partial<SessionFile> = {}): SessionF
     runs: current ? [current] : [],
     ...overrides,
     current,
+  };
+}
+
+// `session` BR-30: a single-select question its hook waits on, from EPOCH to 570 s later; a UUID stamp, as the hook's.
+export function buildPendingFile(overrides: Partial<PendingFile> = {}): PendingFile {
+  counter += 1;
+  return {
+    schemaVersion: 1,
+    stamp: `5e1c0d2a-7b3f-4c91-8a6e-${String(counter).padStart(12, "0")}`,
+    kind: "question",
+    sessionId: "00000000-0000-4000-8000-000000000000",
+    agentId: null,
+    cwd: null,
+    at: EPOCH,
+    waiting: true,
+    waitUntil: "2026-01-01T00:09:30.000Z",
+    questions: [
+      {
+        question: "Which colour?",
+        header: "Colour",
+        options: [
+          { label: "Blue", description: "The brand's" },
+          { label: "Red", description: null },
+        ],
+        multiSelect: false,
+      },
+    ],
+    ...overrides,
   };
 }
 

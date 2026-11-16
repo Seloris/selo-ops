@@ -77,6 +77,37 @@ const runSummarySchema = z.object({
   usage: runUsageSchema.nullable(),
 });
 
+// `session` BR-30: a question or a permission the selo-feed hook wrote for the session, as Claude Code gave it.
+export const sessionWaitSchema = z
+  .object({
+    // The wait's id, a UUID: its answer is sent to it (`session` BR-33).
+    stamp: z.string(),
+    kind: z.enum(["question", "permission"]),
+    // Set when a subagent asked.
+    agentId: z.string().nullable(),
+    at: z.iso.datetime(),
+    // « en attente »: the hook waits for Selo Ops' answer and `waitUntil` is still ahead by the API's clock; false: read-only.
+    isWaiting: z.boolean(),
+    // When the hook stops waiting; null when it never waited (phone mode off), past once the deadline passed.
+    waitUntil: z.iso.datetime().nullable(),
+    // `question` only: its 1 to 4 questions.
+    questions: z
+      .array(
+        z.object({
+          question: z.string(),
+          header: z.string().nullable(),
+          options: z.array(z.object({ label: z.string(), description: z.string().nullable() })),
+          multiSelect: z.boolean(),
+        }),
+      )
+      .nullable(),
+    // `permission` only: the tool, a readable line of its input, and Bash's description of the command.
+    toolName: z.string().nullable(),
+    summary: z.string().nullable(),
+    description: z.string().nullable(),
+  })
+  .meta({ id: "SessionWait" });
+
 export const sessionSchema = z
   .object({
     id: z.string(),
@@ -108,8 +139,12 @@ export const sessionSchema = z
     // `session` BR-21: the person's note on the session, null when none.
     note: z.string().nullable(),
     question: z.string().nullable(),
-    // `awaiting-permission` only: the shell command to allow, else the tool's name; null when the transcript names none.
+    // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
+    // null when neither names one.
     permissionTool: z.string().nullable(),
+    // `session` BR-31: the waits shown, oldest first: those the hook holds, and a read-only one while Claude Code says the
+    // session waits on it (BR-16, BR-17); empty for a closed or stopped session, and outside selo.
+    waits: z.array(sessionWaitSchema),
     pendingCommit: z.object({ subject: z.string(), body: z.string() }).nullable(),
     error: z.string().nullable(),
     recap: z.string().nullable(),
@@ -208,6 +243,19 @@ export const replyBodySchema = z.object({
 });
 export type ReplyBody = z.infer<typeof replyBodySchema>;
 
+// `session` BR-33: the stamp names a file, so it is a UUID, nothing else.
+export const waitParamsSchema = z.object({ id: z.string().min(1), stamp: z.uuid() });
+
+export const ANSWER_MAX = 2000;
+const answerTextSchema = z.string().trim().min(1).max(ANSWER_MAX);
+// A question's answer: each question's text to an option's label or a free text, or for a multi-select its labels; a
+// permission's: allow, or deny with an optional message to Claude. Checked against the wait's pending file by the service.
+export const waitAnswerBodySchema = z.union([
+  z.strictObject({ answers: z.record(z.string(), z.union([answerTextSchema, z.array(answerTextSchema).min(1)])) }),
+  z.strictObject({ behavior: z.enum(["allow", "deny"]), message: z.string().trim().max(ANSWER_MAX).optional() }),
+]);
+export type WaitAnswerBody = z.infer<typeof waitAnswerBodySchema>;
+
 export const fileDiffQuerySchema = z.object({ file: z.string().min(1).max(1000) });
 
 // A byte offset into the transcript, as a query parameter: digits only (no sign, exponent nor space), a safe integer.
@@ -299,6 +347,7 @@ export const fileSummarySchema = z
   .meta({ id: "FileSummary" });
 
 export type Session = z.infer<typeof sessionSchema>;
+export type SessionWait = z.infer<typeof sessionWaitSchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type InstalledPlugin = z.infer<typeof installedPluginSchema>;
 export type SessionsResponse = z.infer<typeof sessionsResponseSchema>;
@@ -385,6 +434,18 @@ registry.registerPath({
     ),
     502: problem("Claude Code was not found (claude_not_found), failed to stop (stop_failed) or to resume the session (reply_failed), its own words as the detail, or started a copy under another id, left running (reply_copy)"),
     504: problem("The session's process did not end within 20 s of its stop (stop_not_landed), or Claude Code did not stop (stop_timeout) or resume it (reply_timeout) within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/waits/{stamp}/answer",
+  summary: "Answer a question or a permission the session's hook waits on: the answer written to the export's answers folder for the hook to read",
+  request: { params: waitParamsSchema, body: { content: { "application/json": { schema: waitAnswerBodySchema } } } },
+  responses: {
+    204: { description: "Written; the hook hands it to Claude Code" },
+    400: problem("The stamp is no UUID, a text is blank or longer than 2000 characters, or the answer does not fit the wait: a question unknown or left unanswered, several answers or a label no option holds, the wrong kind"),
+    409: problem("The wait is answered, gone, not held by its hook, past its deadline, another session's, or answered meanwhile (wait_resolved)"),
   },
 });
 

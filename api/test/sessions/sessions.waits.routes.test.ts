@@ -1,0 +1,407 @@
+import request from "supertest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { ExportRun, PendingFile } from "../../src/features/sessions/sessions.export.js";
+import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
+import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { buildPendingFile, buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
+import { createTestContext } from "../setup.js";
+
+// The questions and permissions the selo-feed hook writes into the export (`session` BR-30, BR-31), and Selo Ops' answer
+// to them (`session` BR-33): files in a temporary export folder, never a real `claude`.
+
+const EPOCH = Date.parse("2026-01-01T00:00:00.000Z");
+const at = (ms: number) => new Date(EPOCH + ms).toISOString();
+
+const permission = (overrides: Partial<PendingFile> = {}) =>
+  buildPendingFile({ kind: "permission", questions: undefined, toolName: "Bash", summary: "npm test", description: "Run the tests", ...overrides });
+
+const twoQuestions = (overrides: Partial<PendingFile> = {}) =>
+  buildPendingFile({
+    questions: [
+      { question: "Which colour?", header: "Colour", options: [{ label: "Blue", description: null }, { label: "Red", description: null }], multiSelect: false },
+      { question: "Which sizes?", header: null, options: [{ label: "S", description: null }, { label: "M", description: null }, { label: "L", description: null }], multiSelect: true },
+    ],
+    ...overrides,
+  });
+
+describe("waits of the export", () => {
+  let ctx: Awaited<ReturnType<typeof createTestContext>>;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  beforeEach(async () => {
+    await ctx.reset();
+  });
+
+  const only = async (): Promise<Session> => {
+    const res = await request(ctx.app).get("/v1/sessions");
+    expect(res.status).toBe(200);
+    const { sessions } = sessionsResponseSchema.parse(res.body);
+    expect(sessions).toHaveLength(1);
+    return sessions[0];
+  };
+
+  // A session of the export in the given phase, with the waits given tied to it.
+  const exported = (phase: ExportRun["phase"], ...waits: PendingFile[]) => {
+    const file = buildSessionFile({ current: buildRun({ phase }) });
+    ctx.seed.session(file);
+    for (const wait of waits) ctx.seed.pending({ ...wait, sessionId: file.sessionId });
+    return file;
+  };
+
+  describe("GET /v1/sessions", () => {
+    it("gives a session its waiting question, whole, and reads « awaiting-answer » over working", async () => {
+      // Arrange
+      const wait = buildPendingFile();
+      exported("working", wait);
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.state).toBe("awaiting-answer");
+      expect(session.question).toBe("Which colour?");
+      expect(session.waits).toEqual([
+        {
+          stamp: wait.stamp,
+          kind: "question",
+          agentId: null,
+          at: wait.at,
+          isWaiting: true,
+          waitUntil: wait.waitUntil,
+          questions: [
+            { question: "Which colour?", header: "Colour", options: [{ label: "Blue", description: "The brand's" }, { label: "Red", description: null }], multiSelect: false },
+          ],
+          toolName: null,
+          summary: null,
+          description: null,
+        },
+      ]);
+    });
+
+    it.each(["turn-ended", "job-done", "awaiting-commit"] as const)("reads a waiting permission « awaiting-permission » over %s, with its readable line", async (phase) => {
+      // Arrange
+      exported(phase, permission({ agentId: "agent-7" }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "awaiting-permission", permissionTool: "npm test" });
+      expect(session.waits[0]).toMatchObject({ kind: "permission", agentId: "agent-7", toolName: "Bash", summary: "npm test", description: "Run the tests", questions: null });
+    });
+
+    it("lists several waits oldest first, the state from the oldest waiting one", async () => {
+      // Arrange
+      const newer = buildPendingFile({ at: at(2_000) });
+      const older = permission({ at: at(1_000) });
+      exported("working", newer, older);
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.state).toBe("awaiting-permission");
+      expect(session.waits.map((w) => w.stamp)).toEqual([older.stamp, newer.stamp]);
+    });
+
+    it("keeps « Arrêtée » for a session Selo Ops stopped, its waits hidden", async () => {
+      // Arrange
+      const file = buildSessionFile({ current: buildRun({ phase: "working" }) });
+      ctx.seed.session(file);
+      ctx.seed.pending(buildPendingFile({ sessionId: file.sessionId }));
+      await createSessionLinkRepository(ctx.db).saveMany([{ sessionId: file.sessionId, origin: "cli", jobId: "bg-1", bridgeSessionId: null, desktopSessionId: null }]);
+      expect((await request(ctx.app).post(`/v1/sessions/${file.sessionId}/stop`)).status).toBe(204);
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "stopped", waits: [] });
+    });
+
+    it("skips an unreadable wait and one of another schema version", async () => {
+      // Arrange
+      const file = exported("working");
+      ctx.seed.raw("pending", "a.json", "{ not json");
+      ctx.seed.raw("pending", "b.json", JSON.stringify({ ...buildPendingFile({ sessionId: file.sessionId }), schemaVersion: 2 }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "working", waits: [] });
+    });
+
+    it("ignores a wait of no session of the export", async () => {
+      // Arrange
+      exported("working");
+      ctx.seed.pending(buildPendingFile({ sessionId: "11111111-1111-4111-8111-111111111111" }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.waits).toEqual([]);
+    });
+
+    it("hides a read-only question while Claude Code says the session awaits no answer", async () => {
+      // Arrange
+      exported("working", buildPendingFile({ waiting: false, waitUntil: null }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "working", waits: [] });
+    });
+
+    it("shows a read-only question while the session is « awaiting-answer » by Claude Code's status file, with its text", async () => {
+      // Arrange
+      const file = exported("working", buildPendingFile({ waiting: false, waitUntil: null }));
+      ctx.seed.running(buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "waiting", waitingFor: "input needed" }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "awaiting-answer", question: "Which colour?" });
+      expect(session.waits).toMatchObject([{ isWaiting: false, waitUntil: null }]);
+    });
+
+    it("shows a read-only permission only while the session waits on a permission dialog", async () => {
+      // Arrange
+      const file = exported("working", permission({ waiting: false, waitUntil: null }));
+      ctx.seed.running(buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "waiting", waitingFor: "permission prompt" }));
+      ctx.seed.transcript(file.rootKey, file.sessionId, [{ type: "user", message: { role: "user", content: "Fix the build" } }]);
+      ctx.clock.set(at(14_999));
+      const tooSoon = await only();
+      ctx.clock.set(at(15_000));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(tooSoon).toMatchObject({ state: "working", waits: [] });
+      expect(session).toMatchObject({ state: "awaiting-permission", permissionTool: "npm test" });
+      expect(session.waits).toHaveLength(1);
+    });
+
+    it("turns a wait past its deadline read-only, by the API's clock", async () => {
+      // Arrange
+      const file = exported("working", buildPendingFile());
+      ctx.seed.running(buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "waiting", waitingFor: "input needed" }));
+      ctx.clock.set(at(570_000));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.state).toBe("awaiting-answer");
+      expect(session.waits).toMatchObject([{ isWaiting: false, waitUntil: at(570_000) }]);
+    });
+
+    it("hides a wait past its deadline once nothing else holds the session", async () => {
+      // Arrange
+      exported("turn-ended", buildPendingFile());
+      ctx.clock.set(at(570_000));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "turn-ended", waits: [] });
+    });
+  });
+
+  describe("POST /v1/sessions/:id/waits/:stamp/answer", () => {
+    const answer = (sessionId: string, stamp: string, body: unknown) => request(ctx.app).post(`/v1/sessions/${sessionId}/waits/${stamp}/answer`).send(body);
+
+    it("writes a question's answer, a label, and leaves no temp file", async () => {
+      // Arrange
+      const wait = buildPendingFile();
+      const file = exported("working", wait);
+
+      // Act
+      const res = await answer(file.sessionId, wait.stamp, { answers: { "Which colour?": "Blue" } });
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, answers: { "Which colour?": "Blue" } });
+      expect(ctx.written.answerNames()).toEqual([`${wait.stamp}.json`]);
+    });
+
+    it("writes a free text, trimmed, and a multi-select's labels", async () => {
+      // Arrange
+      const wait = twoQuestions();
+      const file = exported("working", wait);
+
+      // Act
+      const res = await answer(file.sessionId, wait.stamp, { answers: { "Which colour?": "  Green, please  ", "Which sizes?": ["S", "L"] } });
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, answers: { "Which colour?": "Green, please", "Which sizes?": ["S", "L"] } });
+    });
+
+    it("takes one free text for a multi-select", async () => {
+      // Arrange
+      const wait = twoQuestions();
+      const file = exported("working", wait);
+
+      // Act
+      const res = await answer(file.sessionId, wait.stamp, { answers: { "Which colour?": "Red", "Which sizes?": "XL only" } });
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(ctx.written.answer(wait.stamp)).toMatchObject({ answers: { "Which sizes?": "XL only" } });
+    });
+
+    it("writes an allow, and a deny with its message", async () => {
+      // Arrange
+      const allowed = permission();
+      const denied = permission();
+      const file = exported("working", allowed, denied);
+
+      // Act
+      const allow = await answer(file.sessionId, allowed.stamp, { behavior: "allow" });
+      const deny = await answer(file.sessionId, denied.stamp, { behavior: "deny", message: " Pas maintenant. " });
+
+      // Assert
+      expect([allow.status, deny.status]).toEqual([204, 204]);
+      expect(ctx.written.answer(allowed.stamp)).toEqual({ stamp: allowed.stamp, behavior: "allow" });
+      expect(ctx.written.answer(denied.stamp)).toEqual({ stamp: denied.stamp, behavior: "deny", message: "Pas maintenant." });
+    });
+
+    it("writes a deny with no message as a bare deny", async () => {
+      // Arrange
+      const wait = permission();
+      const file = exported("working", wait);
+
+      // Act
+      const res = await answer(file.sessionId, wait.stamp, { behavior: "deny", message: "   " });
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(ctx.written.answer(wait.stamp)).toEqual({ stamp: wait.stamp, behavior: "deny" });
+    });
+
+    describe("409 wait_resolved", () => {
+      const refused = async (sessionId: string, stamp: string) => {
+        const res = await answer(sessionId, stamp, { answers: { "Which colour?": "Blue" } });
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe("wait_resolved");
+        expect(ctx.written.answerNames().filter((n) => n.startsWith(stamp))).toHaveLength(ctx.written.answer(stamp) === null ? 0 : 1);
+      };
+
+      it("when the wait has no pending file", async () => {
+        const file = exported("working");
+        await refused(file.sessionId, buildPendingFile().stamp);
+      });
+
+      it("when the hook does not wait", async () => {
+        const wait = buildPendingFile({ waiting: false, waitUntil: null });
+        const file = exported("working", wait);
+        await refused(file.sessionId, wait.stamp);
+      });
+
+      it("when the deadline passed, by the API's clock", async () => {
+        const wait = buildPendingFile();
+        const file = exported("working", wait);
+        ctx.clock.set(at(570_000));
+        await refused(file.sessionId, wait.stamp);
+      });
+
+      it("when an answer is already there", async () => {
+        const wait = buildPendingFile();
+        const file = exported("working", wait);
+        ctx.seed.answer(wait.stamp, JSON.stringify({ stamp: wait.stamp, answers: { "Which colour?": "Red" } }));
+        await refused(file.sessionId, wait.stamp);
+        expect(ctx.written.answer(wait.stamp)).toMatchObject({ answers: { "Which colour?": "Red" } });
+      });
+
+      it("when the wait is another session's", async () => {
+        const wait = buildPendingFile();
+        exported("working", wait);
+        const other = exported("working");
+        await refused(other.sessionId, wait.stamp);
+      });
+
+      it("for a second answer sent meanwhile", async () => {
+        // Arrange
+        const wait = buildPendingFile();
+        const file = exported("working", wait);
+
+        // Act
+        const [first, second] = await Promise.all([
+          answer(file.sessionId, wait.stamp, { answers: { "Which colour?": "Blue" } }),
+          answer(file.sessionId, wait.stamp, { answers: { "Which colour?": "Red" } }),
+        ]);
+
+        // Assert
+        expect([first.status, second.status].sort()).toEqual([204, 409]);
+        expect(ctx.written.answerNames()).toEqual([`${wait.stamp}.json`]);
+      });
+    });
+
+    describe("400", () => {
+      const invalid = async (stamp: string, body: unknown, wait?: PendingFile) => {
+        const file = exported("working", ...(wait ? [wait] : []));
+        const res = await answer(file.sessionId, stamp, body);
+        expect(res.status).toBe(400);
+        expect(ctx.written.answerNames()).toEqual([]);
+      };
+
+      it("when the stamp is no UUID", async () => {
+        await invalid("..%2F..%2Fsessions%2Fx", { behavior: "allow" });
+      });
+
+      it("for an unknown question", async () => {
+        const wait = buildPendingFile();
+        await invalid(wait.stamp, { answers: { "Which colour?": "Blue", "Which shape?": "Round" } }, wait);
+      });
+
+      it("for a question left unanswered", async () => {
+        const wait = twoQuestions();
+        await invalid(wait.stamp, { answers: { "Which colour?": "Blue" } }, wait);
+      });
+
+      it("for a label no option of the multi-select holds", async () => {
+        const wait = twoQuestions();
+        await invalid(wait.stamp, { answers: { "Which colour?": "Blue", "Which sizes?": ["S", "XXL"] } }, wait);
+      });
+
+      it("for several answers to a single-select question", async () => {
+        const wait = buildPendingFile();
+        await invalid(wait.stamp, { answers: { "Which colour?": ["Blue", "Red"] } }, wait);
+      });
+
+      it("for an answer of the wrong kind", async () => {
+        const wait = buildPendingFile();
+        await invalid(wait.stamp, { behavior: "allow" }, wait);
+      });
+
+      it("for answers to a permission", async () => {
+        const wait = permission();
+        await invalid(wait.stamp, { answers: { "Which colour?": "Blue" } }, wait);
+      });
+
+      it("for a text of 2001 characters", async () => {
+        const wait = buildPendingFile();
+        await invalid(wait.stamp, { answers: { "Which colour?": "x".repeat(2001) } }, wait);
+      });
+
+      it("for a deny message of 2001 characters", async () => {
+        const wait = permission();
+        await invalid(wait.stamp, { behavior: "deny", message: "x".repeat(2001) }, wait);
+      });
+
+      it("for a blank text", async () => {
+        const wait = buildPendingFile();
+        await invalid(wait.stamp, { answers: { "Which colour?": "   " } }, wait);
+      });
+    });
+  });
+});

@@ -44,9 +44,33 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Assert
     expect(res.status).toBe(200);
-    const waiting = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.state === "awaiting-permission");
+    const waiting = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.state === "awaiting-permission" && !s.waits.some((w) => w.isWaiting));
     expect(waiting).toHaveLength(1);
     expect(waiting[0]).toMatchObject({ isOutsideSelo: false, flow: "pilot", skill: "fastlane", permissionTool: expect.stringMatching(/\S/) });
+  });
+
+  it("holds the phone mode on and every kind of wait the browser test answers, a second answer refused", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const remote = await request(app).get("/v1/remote");
+    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+    const waits = sessions.flatMap((s) => s.waits);
+
+    // Assert
+    expect(remote.body).toMatchObject({ phone: true });
+    const held = waits.filter((w) => w.isWaiting);
+    expect(held.map((w) => w.kind).sort()).toEqual(["permission", "question", "question"]);
+    expect(held.some((w) => w.questions?.some((q) => q.multiSelect))).toBe(true);
+    expect(held.some((w) => w.agentId !== null)).toBe(true);
+    const readOnly = waits.filter((w) => !w.isWaiting);
+    expect(readOnly.map((w) => [w.kind, w.waitUntil === null])).toEqual(expect.arrayContaining([["permission", true], ["question", true], ["question", false]]));
+    const single = held.find((w) => w.questions?.length === 1);
+    const session = sessions.find((s) => s.waits.includes(single!));
+    const body = { answers: { [single!.questions![0]!.question]: single!.questions![0]!.options[0]!.label } };
+    expect((await request(app).post(`/v1/sessions/${session!.id}/waits/${single!.stamp}/answer`).send(body)).status).toBe(204);
+    expect((await request(app).post(`/v1/sessions/${session!.id}/waits/${single!.stamp}/answer`).send(body)).status).toBe(409);
   });
 
   it("shows every case of usage the browser test needs", async () => {

@@ -25,6 +25,9 @@ import { createOutsideSessionReader } from "./features/sessions/sessions.outside
 import { createSessionArchiveRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
+import { createWaitFiles } from "./features/sessions/sessions.waits.js";
+import { remoteRoutes } from "./features/remote/remote.routes.js";
+import { createRemoteService } from "./features/remote/remote.service.js";
 import type { SessionStopper } from "./features/sessions/sessions.stopper.js";
 import { createSettingsFile } from "./features/settings/settings.file.js";
 import { createAppSettingsRepository } from "./features/settings/settings.repository.js";
@@ -39,7 +42,7 @@ import { hostGuard } from "./shared/hosts.js";
 export interface AppContext {
   db: Database;
   clock: Clock;
-  // The selo ops export folder, read on each request, never written.
+  // The selo ops export folder, read on each request; written only for the phone mode and the answers to the waits (`session` BR-01).
   opsDir: string;
   // Claude Code's status files of running processes, read on each list, never written.
   claudeSessionsDir: string;
@@ -90,10 +93,12 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     questionRuns: questionRepository,
     launcher: sessionLauncher,
     appSettings,
+    waitFiles: createWaitFiles(opsDir),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     clock,
   });
   app.use(sessionsRoutes({ sessions }));
+  app.use(remoteRoutes({ remote: createRemoteService({ opsDir, clock }) }));
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots: createSlotReader() });
   app.use(projectsRoutes({ projects }));
   app.use(
