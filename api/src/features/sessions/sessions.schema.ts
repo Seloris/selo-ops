@@ -290,6 +290,7 @@ export type FileDiff = z.infer<typeof fileDiffSchema>;
 export type SessionTrails = z.infer<typeof sessionTrailsSchema>;
 export type FileSummary = z.infer<typeof fileSummarySchema>;
 export type Conversation = z.infer<typeof conversationSchema>;
+export type ConversationQuery = z.infer<typeof conversationQuerySchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
 export type ConversationPart = ConversationMessage["parts"][number];
 

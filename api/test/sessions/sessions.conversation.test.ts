@@ -176,6 +176,60 @@ describe("conversation reader", () => {
     ]);
   });
 
+  it("hides the thinking of a reply stopped for a tool call whose call line is not written yet", () => {
+    // Arrange
+    const reply = (block: unknown) => ({ type: "assistant", timestamp: AT, message: { id: "m1", model: "claude-opus-5-5", stop_reason: "tool_use", content: [block] } });
+    const path = transcript([prompt("Run it"), reply(thinking("I will run the tests."))]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages.map((m) => m.role)).toEqual(["person"]);
+  });
+
+  it("folds a paste in a slash command's arguments and shows a bash-mode command as typed", () => {
+    // Arrange
+    const path = transcript([
+      prompt('<command-name>/selo-flow:pilot</command-name>\n<command-args>fix this <pasted_content id="p1">\nTypeError: x\n</pasted_content></command-args>'),
+      prompt("<bash-input>git status</bash-input>"),
+      prompt("<bash-stdout>On branch main</bash-stdout><bash-stderr></bash-stderr>"),
+    ]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages.map((m) => m.parts)).toEqual([
+      [
+        { kind: "text", text: "/selo-flow:pilot fix this" },
+        { kind: "pasted", text: "TypeError: x" },
+      ],
+      [{ kind: "text", text: "! git status" }],
+    ]);
+  });
+
+  it("reads lines longer than a chunk and multi-byte text across the chunks whole", () => {
+    // Arrange: tool results of 100 KB between French prompts, 230 prompts so the page cuts inside them
+    const big = "é".repeat(50_000);
+    const lines = Array.from({ length: 230 }, (_, i) => [
+      prompt(`Étape ${i} « déjà vu » 🎉`),
+      prompt([{ type: "tool_result", tool_use_id: `t${i}`, content: big }]),
+    ]).flat();
+    const path = transcript(lines);
+
+    // Act
+    const latest = read(path);
+    const older = read(path, { before: latest.before ?? -1 });
+
+    // Assert
+    expect(latest.messages).toHaveLength(200);
+    expect(latest.messages[0]?.parts).toEqual([{ kind: "text", text: "Étape 30 « déjà vu » 🎉" }]);
+    expect(latest.messages[199]?.parts).toEqual([{ kind: "text", text: "Étape 229 « déjà vu » 🎉" }]);
+    expect(older.messages.map((m) => m.parts[0])).toEqual(Array.from({ length: 30 }, (_, i) => ({ kind: "text", text: `Étape ${i} « déjà vu » 🎉` })));
+    expect(older.before).toBeNull();
+  });
+
   it("leaves out a last line still being written", () => {
     // Arrange
     const path = transcript([prompt("Whole")], '{"type":"user","message":{"content":"Half');

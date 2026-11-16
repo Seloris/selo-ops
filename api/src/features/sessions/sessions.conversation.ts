@@ -1,6 +1,6 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { ValidationError } from "../../shared/errors.js";
-import type { Conversation, ConversationMessage, ConversationPart } from "./sessions.schema.js";
+import type { Conversation, ConversationMessage, ConversationPart, ConversationQuery } from "./sessions.schema.js";
 
 // `session` BR-27: a session's conversation, read from its own transcript only, never written. A transcript grows to
 // megabytes: a page reads backwards from its end (or from `before`) until its messages are whole, so it costs its tail.
@@ -8,11 +8,6 @@ import type { Conversation, ConversationMessage, ConversationPart } from "./sess
 export const CONVERSATION_PAGE = 200;
 const CHUNK_BYTES = 64 * 1024;
 const NEWLINE = 0x0a;
-
-export interface ConversationQuery {
-  before?: number | undefined;
-  from?: number | undefined;
-}
 
 export interface ConversationReader {
   // Null when the transcript is missing or unreadable. An offset past the end or not at a line start is a 400.
@@ -26,13 +21,15 @@ interface Line {
 
 type Item =
   | { kind: "person"; offset: number; at: string | null; parts: ConversationPart[] }
-  | { kind: "claude"; offset: number; at: string | null; id: string; blocks: unknown[] };
+  | { kind: "claude"; offset: number; at: string | null; id: string; blocks: unknown[]; isToolStop: boolean };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const stringOf = (value: unknown) => (typeof value === "string" ? value : null);
 
 const COMMAND_NAME = /<command-name>([\s\S]*?)<\/command-name>/;
 const COMMAND_ARGS = /<command-args>([\s\S]*?)<\/command-args>/;
+// A shell command the person typed in bash mode (`!`), shown as typed; its output stays a wrapper.
+const BASH_INPUT = /<bash-input>([\s\S]*?)<\/bash-input>/g;
 const PASTED = /<pasted_content(?:\s[^>]*)?>([\s\S]*?)<\/pasted_content>/g;
 // What Claude Code wraps in the person's name (a reminder, a view context, a command's output, a task notification):
 // custom tags, a hyphen or an underscore in their name, which no tag a person types in prose has.
@@ -45,12 +42,16 @@ function textParts(raw: string): ConversationPart[] {
   const command = COMMAND_NAME.exec(raw);
   if (command) {
     const args = COMMAND_ARGS.exec(raw)?.[1]?.trim() ?? "";
-    return [{ kind: "text", text: `${(command[1] ?? "").trim()}${args ? ` ${args}` : ""}` }];
+    // The arguments may hold a paste: folded as in any prompt.
+    return textParts(`${(command[1] ?? "").trim()}${args ? ` ${args}` : ""}`);
   }
   if (raw.trimStart().startsWith(INTERRUPTED)) return [];
   const parts: ConversationPart[] = [];
   const pushText = (text: string) => {
-    const kept = text.replace(WRAPPER, "").trim();
+    const kept = text
+      .replace(BASH_INPUT, (_, command: string) => `! ${command.trim()}`)
+      .replace(WRAPPER, "")
+      .trim();
     if (kept !== "") parts.push({ kind: "text", text: kept });
   };
   let last = 0;
@@ -87,8 +88,9 @@ function targetOf(input: unknown): string | null {
   return null;
 }
 
-// sessions-live FR-70: one reply of the model, its text and tool calls in order; its thinking only when nothing else shows.
-function claudeParts(blocks: unknown[]): ConversationPart[] {
+// sessions-live FR-70: one reply of the model, its text and tool calls in order; its thinking only when nothing else shows
+// and the reply was not stopped for a tool call (that call, on a line of its own, is not written yet).
+function claudeParts(blocks: unknown[], isToolStop: boolean): ConversationPart[] {
   const parts: ConversationPart[] = [];
   const thinking: string[] = [];
   for (const block of blocks) {
@@ -99,7 +101,7 @@ function claudeParts(blocks: unknown[]): ConversationPart[] {
     const thought = block.type === "thinking" ? stringOf(block.thinking)?.trim() : null;
     if (thought) thinking.push(thought);
   }
-  return parts.length > 0 || thinking.length === 0 ? parts : [{ kind: "text", text: thinking.join("\n\n") }];
+  return parts.length > 0 || thinking.length === 0 || isToolStop ? parts : [{ kind: "text", text: thinking.join("\n\n") }];
 }
 
 // One line as an item of the thread, null when it is none (a tool result, a meta line, a subagent's, Claude Code's own).
@@ -121,13 +123,16 @@ function itemOf({ offset, bytes }: Line): Item | null {
   if (value.type !== "assistant" || !isRecord(value.message)) return null;
   // `<synthetic>`: a message Claude Code wrote itself, no model answered it.
   if (value.message.model === "<synthetic>" || !Array.isArray(value.message.content)) return null;
-  return { kind: "claude", offset, at, id: stringOf(value.message.id) ?? `line:${offset}`, blocks: value.message.content };
+  // Claude Code writes each line of a reply with the reply's final stop reason.
+  const isToolStop = value.message.stop_reason === "tool_use";
+  return { kind: "claude", offset, at, id: stringOf(value.message.id) ?? `line:${offset}`, blocks: value.message.content, isToolStop };
 }
 
 // A reply is the assistant lines sharing one `message.id`, placed at its first line; a person's message closes it.
 function messagesOf(items: Item[]): ConversationMessage[] {
-  const messages: (ConversationMessage & { blocks?: unknown[] })[] = [];
-  let replies = new Map<string, ConversationMessage & { blocks: unknown[] }>();
+  type Reply = ConversationMessage & { blocks: unknown[]; isToolStop: boolean };
+  const messages: (ConversationMessage | Reply)[] = [];
+  let replies = new Map<string, Reply>();
   for (const item of items) {
     if (item.kind === "person") {
       messages.push({ offset: item.offset, role: "person", at: item.at, parts: item.parts });
@@ -137,16 +142,18 @@ function messagesOf(items: Item[]): ConversationMessage[] {
     const open = replies.get(item.id);
     if (open) {
       open.blocks.push(...item.blocks);
+      open.isToolStop ||= item.isToolStop;
       continue;
     }
-    const reply = { offset: item.offset, role: "claude" as const, at: item.at, parts: [], blocks: [...item.blocks] };
+    const reply: Reply = { offset: item.offset, role: "claude", at: item.at, parts: [], blocks: [...item.blocks], isToolStop: item.isToolStop };
     replies.set(item.id, reply);
     messages.push(reply);
   }
-  return messages.flatMap(({ blocks, ...message }) => {
-    if (blocks === undefined) return [message];
-    const parts = claudeParts(blocks);
-    return parts.length > 0 ? [{ ...message, parts }] : [];
+  return messages.flatMap((message): ConversationMessage[] => {
+    if (!("blocks" in message)) return [message];
+    const { offset, role, at, blocks, isToolStop } = message;
+    const parts = claudeParts(blocks, isToolStop);
+    return parts.length > 0 ? [{ offset, role, at, parts }] : [];
   });
 }
 
