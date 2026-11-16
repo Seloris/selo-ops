@@ -41,5 +41,5 @@ Pages: `sessions-live` · Domain: `session`, `app` · Components: `api`, `web`
 - [x] Stage 1 — api
 - [x] Stage 2 — web
 - [x] Review
-- [ ] Browser test
-- [ ] Spec merged
+- [x] Browser test
+- [x] Spec merged

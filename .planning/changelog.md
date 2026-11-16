@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-16
 
+- Changed — Questions and permissions are now answered in Selo Ops by default: the header switch is renamed « Répondre dans Selo Ops », on unless you turn it off (amber while off), and each waiting question or permission has « Répondre dans Claude Code » to send it back to Claude Code's own dialog at once. ([blueprint](blueprints/2026-11-16-answers-first.md))
 - Added — The detail of a running CLI session now has « Écran »: what Claude Code shows in its terminal, read-only, as plain text laid out as on the screen and refreshed every 5 s while the section is open; folded by default in the side panel. ([blueprint](blueprints/2026-11-16-session-screen.md))
 - Fixed — Answering an idle CLI session from its detail now resumes that same session, instead of starting a copy of it beside the original.
 - Changed — The « Nouvelle session » window is reworked for the phone: one column, every button and choice large enough to tap, and « Lancer la session » stays in sight above the keyboard while you type; its « WIP » notice is gone.
