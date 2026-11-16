@@ -85,9 +85,7 @@ Done: [blueprints/2026-11-16-web-push.md](blueprints/2026-11-16-web-push.md), la
 
 ### 5. « Nouvelle session » for the phone
 
-- Redo the window marked WIP (`sessions-live` FR-44 to FR-47), phone first, « Simple » mode first.
-- A mockup first (`/selo-flow:mockup`), then the lane that builds it.
-- Depends on: nothing.
+Done: fastlane `2bf9842`, built without a mockup (the person was away): to review on a real phone.
 
 ### 6. Reply to an idle session
 
