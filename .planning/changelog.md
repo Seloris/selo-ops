@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-16
 
+- Added — A session's detail now has « Conversation »: the exchange between you and Claude read from its transcript, the newest at the bottom and updated live, with « Plus anciens » for older messages, pastes folded and each tool call on one line; it works for sessions outside selo too and reads well on a phone. ([blueprint](blueprints/2026-11-16-conversation.md))
 - Added — While « Lancer les sessions en CLI » is on, an « Action suivante » gets « Lancer » beside « Copier » (a click on the list's icon opens it too): after a short confirmation giving the command, the folder and the permission mode, it starts the command in a new background session, the session it comes from left as it is. ([blueprint](blueprints/2026-11-16-next-start.md))
 - Added — Selo Ops can now be opened from your phone through a private VPN (Tailscale), once you list the machine's VPN name in `SELO_OPS_ALLOWED_HOSTS` (see `docs/phone-access.md`); any other address, and any change sent from a foreign web page, is refused.
 - Fixed — A session started from Selo Ops is tied to its real Claude Code session from its launch, so its « CLI » tag and « Arrêter » no longer depend on Selo Ops seeing it run first.
