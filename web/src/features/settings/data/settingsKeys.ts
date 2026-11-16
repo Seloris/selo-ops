@@ -4,4 +4,8 @@ export const settingsKeys = {
   read: (opening: number) => [...settingsKeys.all, opening] as const,
   // Apart from the window's reads, which a save removes: the sessions page keeps this one.
   cliLaunch: ["cli-launch"] as const,
+  // app FR-05, sessions-live FR-42: the notify choice, the same on every device.
+  notify: ["notify"] as const,
+  // app FR-16: the VAPID public key a device subscribes with.
+  pushKey: ["push-key"] as const,
 };

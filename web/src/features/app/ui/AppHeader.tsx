@@ -1,5 +1,5 @@
+import type { ComponentProps } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import type { NotifySetting } from "../../../shared/lib/notifications.ts";
 import type { Theme } from "../../../shared/lib/theme.ts";
 import { GearIcon, MoonIcon, QuestionIcon, SunIcon } from "../../../shared/ui/icons.tsx";
 import { NavTabs } from "../../../shared/ui/NavTabs.tsx";
@@ -18,7 +18,7 @@ export function AppHeader({
 }: {
   theme: Theme;
   onTheme: (theme: Theme) => void;
-  notify: NotifySetting;
+  notify: ComponentProps<typeof NotifyMenu>;
   // On the help page itself, « Aide » is its current link, not a popup.
   isHelpPage: boolean;
   onHelp(): void;
@@ -51,7 +51,7 @@ export function AppHeader({
         label={t("app.nav.helpLabel")}
         tabs={[isHelpPage ? { label: t("app.nav.help"), to: "/help", icon: <QuestionIcon /> } : { label: t("app.nav.help"), onClick: onHelp, icon: <QuestionIcon /> }]}
       />
-      {notify.permission !== "unsupported" && <NotifyMenu notify={notify} />}
+      <NotifyMenu {...notify} />
       <NavTabs label={t("settings.nav.open")} tabs={[{ label: t("settings.nav.open"), onClick: onSettings, icon: <GearIcon /> }]} />
       <Segmented
         label={t("app.theme.label")}

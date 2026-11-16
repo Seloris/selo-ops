@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router";
 import { AppHeaderContext } from "../../../shared/lib/appHeader.ts";
-import { useSessionFlags } from "../../../shared/lib/flags.ts";
-import { useNotifySetting } from "../../../shared/lib/notifications.ts";
+import { toggleState } from "../../../shared/lib/flags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { useTheme } from "../../../shared/lib/theme.ts";
 import { Toast } from "../../../shared/ui/Toast.tsx";
+import { useNotifyChoice } from "../../settings/data/useNotifyChoice.ts";
 import { useSaveSettingsMutation } from "../../settings/data/useSaveSettingsMutation.ts";
 import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
-import { useStateNotifier } from "../data/useStateNotifier.ts";
+import { usePushDevice } from "../data/usePushDevice.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
 import { AppHeader } from "../ui/AppHeader.tsx";
 
@@ -17,9 +17,10 @@ import { AppHeader } from "../ui/AppHeader.tsx";
 // its height goes to --app-header-h, for a page that fills the rest of the screen. A page may hide it (sessions-live FR-58).
 export function AppLayout() {
   const [theme, setTheme] = useTheme();
-  const notify = useNotifySetting();
-  const { notifyIds } = useSessionFlags();
-  useStateNotifier(notify.states, notifyIds);
+  // app FR-05: the states that notify, kept by Selo Ops, and this device's registration.
+  const { choice, update } = useNotifyChoice();
+  const device = usePushDevice();
+  const notify = { states: choice.states, onToggle: (state: (typeof choice.states)[number]) => update((c) => toggleState(c, state)), device };
   const { pathname } = useLocation();
   // The page the popup was opened on: on another page (back, forward), it is closed, never left over the new page.
   const [helpOpenOn, setHelpOpenOn] = useState<string | null>(null);

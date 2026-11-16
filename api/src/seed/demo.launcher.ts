@@ -1,4 +1,5 @@
 import type { SessionLauncher } from "../features/launches/launches.launcher.js";
+import type { Pusher } from "../features/push/push.pusher.js";
 import type { SessionStopper } from "../features/sessions/sessions.stopper.js";
 
 // The demo never starts nor stops Claude Code: its launcher and its stopper answer a success after a short delay.
@@ -9,6 +10,11 @@ export function createDemoLauncher(delayMs = DEMO_LAUNCH_DELAY_MS): SessionLaunc
   return {
     launch: () => new Promise((resolve) => setTimeout(() => resolve({ id: "demo1234", sessionId: null }), delayMs)),
   };
+}
+
+// The demo never sends a push: its watch is not started, and a push would succeed without leaving the machine.
+export function createDemoPusher(): Pusher {
+  return { send: () => Promise.resolve() };
 }
 
 export function createDemoStopper(delayMs = DEMO_STOP_DELAY_MS): SessionStopper {

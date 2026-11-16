@@ -61,6 +61,18 @@
   right: 0;
 }
 
+/* On a phone the header wraps and the trigger may sit far from the right edge: the panel spans the screen, under it. */
+@media (max-width: 600px) {
+  .end {
+    position: fixed;
+    top: auto;
+    left: 16px;
+    right: 16px;
+    min-width: 0;
+    margin-top: 6px;
+  }
+}
+
 .note {
   max-width: 280px;
   margin: 0;

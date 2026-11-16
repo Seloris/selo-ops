@@ -1,0 +1,122 @@
+import { generateVAPIDKeys } from "web-push";
+import type { Session, SessionState, SessionsResponse } from "../sessions/sessions.schema.js";
+import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { statusCodeOf, type Pusher, type VapidKeys } from "./push.pusher.js";
+import type { PushDeviceRepository } from "./push.repository.js";
+import { notifyChoiceSchema, type NotifyChoice, type PushDevice } from "./push.schema.js";
+
+const VAPID_KEYS = "vapidKeys";
+const NOTIFY_CHOICE = "notifyChoice";
+
+// The app's own labels (web's fr.json), for the notification the API writes.
+const STATE_LABELS: Record<SessionState, string> = {
+  "awaiting-answer": "Attend ta réponse",
+  "awaiting-permission": "Attend ta permission",
+  "awaiting-commit": "Commit à valider",
+  stopped: "Arrêtée",
+  working: "En cours",
+  "turn-ended": "Tour terminé",
+  "job-done": "Job done",
+};
+// app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job.
+const FLAG_STATES: ReadonlySet<SessionState> = new Set(["turn-ended", "job-done"]);
+// A push payload holds about 4 KB: a longer request is cut, short enough in characters for 4-byte ones too.
+const BODY_MAX = 500;
+// The push service says the device is gone: it is unregistered (app FR-15).
+const GONE = new Set([404, 410]);
+
+const EMPTY: NotifyChoice = { states: [], flagged: [], notify: [] };
+const unique = <T>(values: T[]) => [...new Set(values)];
+
+function normalize({ states, flagged, notify }: NotifyChoice): NotifyChoice {
+  const flaggedIds = unique(flagged);
+  return { states: unique(states), flagged: flaggedIds, notify: unique(notify).filter((id) => flaggedIds.includes(id)) };
+}
+
+const isVapidKeys = (value: unknown): value is VapidKeys =>
+  typeof value === "object" && value !== null && typeof (value as VapidKeys).publicKey === "string" && typeof (value as VapidKeys).privateKey === "string";
+
+function requestOf(s: Session): string {
+  if (!s.request) return s.isRequestImage ? "Image seule, sans texte" : "Demande non lisible dans l’export";
+  const text = s.isRequestCut ? `${s.request}…` : s.request;
+  return text.length > BODY_MAX ? `${text.slice(0, BODY_MAX)}…` : text;
+}
+
+// app FR-05: its state and its project, with its request; `tag` gives one notification per session on a device.
+const payloadOf = (s: Session, projectNames: Map<string, string>) =>
+  JSON.stringify({
+    title: `${STATE_LABELS[s.state]} · ${projectNames.get(s.projectId) ?? s.projectId}`,
+    body: requestOf(s),
+    tag: s.id,
+    url: `/?session=${encodeURIComponent(s.id)}`,
+  });
+
+export function createPushService({
+  appSettings,
+  devices,
+  sessions,
+  pusher,
+}: {
+  appSettings: Pick<AppSettingsRepository, "read" | "write" | "writeOnce">;
+  devices: PushDeviceRepository;
+  sessions: { list(): Promise<SessionsResponse> };
+  pusher: Pusher;
+}) {
+  // Generated on first need, then kept: every registration was made with this public key.
+  const keys = async (): Promise<VapidKeys> => {
+    const stored = await appSettings.read(VAPID_KEYS);
+    if (isVapidKeys(stored)) return stored;
+    await appSettings.writeOnce(VAPID_KEYS, generateVAPIDKeys());
+    return (await appSettings.read(VAPID_KEYS)) as VapidKeys;
+  };
+  const readChoice = async (): Promise<NotifyChoice> => {
+    const parsed = notifyChoiceSchema.safeParse(await appSettings.read(NOTIFY_CHOICE));
+    return parsed.success ? parsed.data : EMPTY;
+  };
+  const send = async (device: PushDevice, payload: string, vapid: VapidKeys) => {
+    try {
+      await pusher.send(device, payload, vapid);
+    } catch (error) {
+      if (GONE.has(statusCodeOf(error) ?? 0)) await devices.remove(device.endpoint);
+      else console.error(`push to ${new URL(device.endpoint).host} failed:`, error instanceof Error ? error.message : error);
+    }
+  };
+
+  return {
+    publicKey: async () => ({ publicKey: (await keys()).publicKey }),
+    register: (device: PushDevice) => devices.save(device),
+    readChoice,
+    saveChoice: async (choice: NotifyChoice) => {
+      const next = normalize(choice);
+      await appSettings.write(NOTIFY_CHOICE, next);
+      return next;
+    },
+    // app FR-15: a watch remembers the last state of every open session; its first tick is a baseline, then a session
+    // notifies only when its state differs from the previous read, so it never raises twice for the same state.
+    watch() {
+      let previous: Map<string, SessionState> | null = null;
+      return {
+        async tick(): Promise<void> {
+          const list = await sessions.list();
+          const open = list.sessions.filter((s) => !s.isClosed && !s.isArchived);
+          const before = previous;
+          // Merged, never replaced: a session missing from one read (a file locked for a moment) keeps its last state.
+          previous = new Map([...(before ?? []), ...open.map((s): [string, SessionState] => [s.id, s.state])]);
+          if (before === null) return;
+          const changed = open.filter((s) => before.get(s.id) !== s.state);
+          if (changed.length === 0) return;
+          const choice = await readChoice();
+          const raised = changed.filter((s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state)));
+          if (raised.length === 0) return;
+          const targets = await devices.list();
+          if (targets.length === 0) return;
+          const vapid = await keys();
+          const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
+          await Promise.allSettled(raised.flatMap((s) => targets.map((device) => send(device, payloadOf(s, projectNames), vapid))));
+        },
+      };
+    },
+  };
+}
+
+export type PushService = ReturnType<typeof createPushService>;

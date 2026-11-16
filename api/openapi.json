@@ -1637,6 +1637,91 @@
           }
         ]
       },
+      "PushKey": {
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "publicKey"
+        ]
+      },
+      "PushDevice": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 2000,
+            "format": "uri"
+          },
+          "expirationTime": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "keys": {
+            "type": "object",
+            "properties": {
+              "p256dh": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "auth": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "p256dh",
+              "auth"
+            ]
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ]
+      },
+      "NotifyChoice": {
+        "type": "object",
+        "properties": {
+          "states": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionState"
+            },
+            "maxItems": 20
+          },
+          "flagged": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 2000
+          },
+          "notify": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "states",
+          "flagged",
+          "notify"
+        ]
+      },
       "QuestionsResponse": {
         "type": "object",
         "properties": {
@@ -3115,6 +3200,103 @@
           },
           "404": {
             "description": "The session is neither in the export nor running outside selo",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/push/key": {
+      "get": {
+        "summary": "The VAPID public key a device subscribes with, generated on first need",
+        "responses": {
+          "200": {
+            "description": "The public key, base64url",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKey"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/push/devices": {
+      "post": {
+        "summary": "Register a device for web push, or update its keys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDevice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The device is registered"
+          },
+          "400": {
+            "description": "An endpoint that is no https: URL, or missing keys",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notify": {
+      "get": {
+        "summary": "The states that notify, the flagged sessions and their switches, the same on every device",
+        "responses": {
+          "200": {
+            "description": "The notify choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifyChoice"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace the notify choice; a switch of a session not flagged is dropped",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotifyChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The notify choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifyChoice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An unknown state, or a malformed list",
             "content": {
               "application/problem+json": {
                 "schema": {

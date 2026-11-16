@@ -71,6 +71,13 @@
       "when": 1793214641778,
       "tag": "0009_drop_desktop_session_links",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794826488978,
+      "tag": "0010_push_devices",
+      "breakpoints": true
     }
   ]
 }

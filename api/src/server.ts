@@ -3,6 +3,7 @@ import { readConfig } from "./config.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { createClaudeLauncher } from "./features/launches/launches.launcher.js";
+import { createWebPusher } from "./features/push/push.pusher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
 import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
 import { systemClock } from "./shared/clock.js";
@@ -12,7 +13,7 @@ const db = openDatabase(config.PGLITE_DIR);
 await migrateDatabase(db);
 // `question` BR-04: a run cut by the previous stop has no process left to answer.
 await createQuestionRepository(db).interruptRunning(systemClock.now());
-createApp({
+const app = createApp({
   db,
   clock: systemClock,
   opsDir: config.opsDir,
@@ -23,7 +24,23 @@ createApp({
   questionRunner: createClaudeRunner({ bin: config.CLAUDE_BIN }),
   sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN, jobsDir: config.claudeJobsDir }),
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
+  pusher: createWebPusher(),
   allowedHosts: config.allowedHosts,
-}).listen(config.PORT, config.API_HOST, () => {
+});
+app.listen(config.PORT, config.API_HOST, () => {
   console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);
 });
+
+// app FR-15: the sessions watched every 5 s, the app open or not; the next tick waits for this one, and a failed one
+// never stops the watch.
+const WATCH_MS = 5000;
+const watch = app.pushWatch();
+const watchLoop = async () => {
+  try {
+    await watch.tick();
+  } catch (error) {
+    console.error("push watch failed:", error instanceof Error ? error.message : error);
+  }
+  setTimeout(() => void watchLoop(), WATCH_MS);
+};
+void watchLoop();

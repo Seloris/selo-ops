@@ -13,6 +13,9 @@ import { router } from "./router.tsx";
 // Before the first paint: no flash of the other scheme.
 applyTheme(readTheme());
 
+// app FR-15: the service worker that shows the pushes, wherever the browser has one (a secure context only).
+if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+
 const queryClient = new QueryClient();
 
 createRoot(document.getElementById("root")!).render(

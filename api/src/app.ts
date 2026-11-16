@@ -5,6 +5,10 @@ import type { SessionLauncher } from "./features/launches/launches.launcher.js";
 import { launchesRoutes } from "./features/launches/launches.routes.js";
 import { createLaunchService } from "./features/launches/launches.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
+import type { Pusher } from "./features/push/push.pusher.js";
+import { createPushDeviceRepository } from "./features/push/push.repository.js";
+import { pushRoutes } from "./features/push/push.routes.js";
+import { createPushService } from "./features/push/push.service.js";
 import { projectsRoutes } from "./features/projects/projects.routes.js";
 import { createProjectService } from "./features/projects/projects.service.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
@@ -51,6 +55,8 @@ export interface AppContext {
   sessionLauncher: SessionLauncher;
   // Stops a CLI session (`session` BR-26): Claude Code in the server, a fake in the tests and the demo.
   sessionStopper: SessionStopper;
+  // Sends the web pushes (app FR-15): web-push in the server, a fake in the tests and the demo.
+  pusher: Pusher;
   // `question` BR-04: 5 minutes unless a test says otherwise.
   questionTimeoutMs?: number;
   // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
@@ -58,7 +64,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, questionTimeoutMs, allowedHosts = [] }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, pusher, questionTimeoutMs, allowedHosts = [] }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   app.use(express.json());
@@ -93,6 +99,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const appSettings = createAppSettingsRepository(db);
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings }) }));
   app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks }) }));
+  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), sessions, pusher });
+  app.use(pushRoutes({ push }));
   app.use(errorHandler);
-  return app;
+  // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand.
+  return Object.assign(app, { pushWatch: () => push.watch() });
 }

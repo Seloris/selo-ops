@@ -2,3 +2,4 @@
 export * from "../features/sessions/sessions.table.js";
 export * from "../features/questions/questions.table.js";
 export * from "../features/settings/settings.table.js";
+export * from "../features/push/push.table.js";

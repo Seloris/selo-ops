@@ -1,9 +1,8 @@
 import { t } from "../../../shared/lib/i18n/index.ts";
-import type { SessionFlags } from "../../../shared/lib/flags.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { FlagIcon } from "../../../shared/ui/icons.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
-import styles from "./FlagControls.module.css";
+import type { SessionFlags } from "../data/useSessionFlags.ts";
 
 // sessions-live FR-42: the flag, yellow on a yellow pill once set, so that it shows without hovering.
 export function FlagButton({ id, flags }: { id: string; flags: SessionFlags }) {
@@ -20,14 +19,8 @@ export function FlagButton({ id, flags }: { id: string; flags: SessionFlags }) {
   );
 }
 
-// sessions-live FR-42: on a flagged session only, and only where the browser has notifications.
+// sessions-live FR-42: on a flagged session only.
 export function NotifySwitch({ id, flags }: { id: string; flags: SessionFlags }) {
-  if (!flags.isFlagged(id) || flags.permission === "unsupported") return null;
-  const isDenied = flags.permission === "denied";
-  return (
-    <span className={styles.notify}>
-      <Switch label={t("sessions.flag.notify")} checked={flags.isNotified(id)} disabled={isDenied} onChange={() => flags.toggleNotify(id)} />
-      {isDenied && <span className={styles.denied}>{t("sessions.flag.denied")}</span>}
-    </span>
-  );
+  if (!flags.isFlagged(id)) return null;
+  return <Switch label={t("sessions.flag.notify")} checked={flags.isNotified(id)} onChange={() => flags.toggleNotify(id)} />;
 }

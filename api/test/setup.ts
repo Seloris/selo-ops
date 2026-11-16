@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../src/app.js";
 import { migrateDatabase, openDatabase, type Database } from "../src/db/client.js";
 import type { LaunchInput, SessionLauncher } from "../src/features/launches/launches.launcher.js";
+import type { Pusher } from "../src/features/push/push.pusher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
 import type { SessionStopper } from "../src/features/sessions/sessions.stopper.js";
@@ -211,6 +212,34 @@ function createFakeStopper() {
   return { stopper, stops, answer, clear };
 }
 
+export interface FakePush {
+  endpoint: string;
+  publicKey: string;
+  payload: { title: string; body: string; tag: string; url: string };
+}
+
+// Never a real push service: each push is recorded and answers what the test set, a success by default (null), else the
+// push service's status code.
+function createFakePusher() {
+  const pushes: FakePush[] = [];
+  let outcome: (endpoint: string) => number | null = () => null;
+  const pusher: Pusher = {
+    send: (device, payload, keys) => {
+      pushes.push({ endpoint: device.endpoint, publicKey: keys.publicKey, payload: JSON.parse(payload) as FakePush["payload"] });
+      const statusCode = outcome(device.endpoint);
+      return statusCode === null ? Promise.resolve() : Promise.reject(Object.assign(new Error(`push service answered ${statusCode}`), { statusCode }));
+    },
+  };
+  const answer = (next: (endpoint: string) => number | null) => {
+    outcome = next;
+  };
+  const clear = () => {
+    pushes.length = 0;
+    outcome = () => null;
+  };
+  return { pusher, pushes, answer, clear };
+}
+
 export async function createTestContext({ questionTimeoutMs }: { questionTimeoutMs?: number } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
@@ -224,6 +253,7 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
   const questions = createFakeRunner();
   const launcher = createFakeLauncher();
   const stopper = createFakeStopper();
+  const pusher = createFakePusher();
   const app = createApp({
     db,
     clock,
@@ -235,6 +265,7 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
     questionRunner: questions.runner,
     sessionLauncher: launcher.launcher,
     sessionStopper: stopper.stopper,
+    pusher: pusher.pusher,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
   });
   const seed = {
@@ -249,6 +280,7 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
     await questions.clear();
     launcher.clear();
     stopper.clear();
+    pusher.clear();
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
       where table_schema = 'public' and table_name <> '__drizzle_migrations'
@@ -264,5 +296,5 @@ export async function createTestContext({ questionTimeoutMs }: { questionTimeout
     settings.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, stops: stopper.stops, answerStop: stopper.answer, reset, clearStatus: statuses.clear };
+  return { app, db, clock, seed, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, stops: stopper.stops, answerStop: stopper.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear };
 }

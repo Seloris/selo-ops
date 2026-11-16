@@ -11,3 +11,8 @@
   background: var(--accent-soft);
   border-radius: 9px;
 }
+
+/* app FR-05: this device's activation, above the states. */
+.activate {
+  padding: 6px 10px;
+}

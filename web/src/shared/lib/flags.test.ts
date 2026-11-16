@@ -1,26 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { parseFlags, toggleFlag, toggleNotify } from "./flags.ts";
+import { carryOverOf, toggleFlag, toggleNotify, toggleState, type NotifyChoice } from "./flags.ts";
 
-describe("session flags", () => {
+const choice = (flagged: string[], notify: string[], states: NotifyChoice["states"] = []): NotifyChoice => ({ states, flagged, notify });
+
+describe("notify choice", () => {
   it("flags then unflags a session", () => {
-    const flagged = toggleFlag({ flagged: [], notify: [] }, "a");
-    expect(flagged).toEqual({ flagged: ["a"], notify: [] });
-    expect(toggleFlag(flagged, "a")).toEqual({ flagged: [], notify: [] });
+    const flagged = toggleFlag(choice([], []), "a");
+    expect(flagged).toEqual(choice(["a"], []));
+    expect(toggleFlag(flagged, "a")).toEqual(choice([], []));
   });
 
   it("notifies only for a flagged session", () => {
-    expect(toggleNotify({ flagged: [], notify: [] }, "a")).toEqual({ flagged: [], notify: [] });
-    expect(toggleNotify({ flagged: ["a"], notify: [] }, "a")).toEqual({ flagged: ["a"], notify: ["a"] });
-    expect(toggleNotify({ flagged: ["a"], notify: ["a"] }, "a")).toEqual({ flagged: ["a"], notify: [] });
+    expect(toggleNotify(choice([], []), "a")).toEqual(choice([], []));
+    expect(toggleNotify(choice(["a"], []), "a")).toEqual(choice(["a"], ["a"]));
+    expect(toggleNotify(choice(["a"], ["a"]), "a")).toEqual(choice(["a"], []));
   });
 
   it("stops the notifications when unflagged", () => {
-    expect(toggleFlag({ flagged: ["a", "b"], notify: ["a", "b"] }, "a")).toEqual({ flagged: ["b"], notify: ["b"] });
+    expect(toggleFlag(choice(["a", "b"], ["a", "b"]), "a")).toEqual(choice(["b"], ["b"]));
   });
 
-  it("reads a stored value defensively", () => {
-    expect(parseFlags(null)).toEqual({ flagged: [], notify: [] });
-    expect(parseFlags("x")).toEqual({ flagged: [], notify: [] });
-    expect(parseFlags({ flagged: ["a", 3], notify: ["a", "b"] })).toEqual({ flagged: ["a"], notify: ["a"] });
+  it("checks then unchecks a state, the flags kept", () => {
+    const checked = toggleState(choice(["a"], ["a"]), "job-done");
+    expect(checked).toEqual(choice(["a"], ["a"], ["job-done"]));
+    expect(toggleState(checked, "job-done")).toEqual(choice(["a"], ["a"]));
+  });
+
+  it("carries over what the browser stored, read defensively", () => {
+    expect(carryOverOf({ flagged: ["a", 3], notify: ["a", "b"] }, ["stopped", 1, "sleeping"])).toEqual(choice(["a"], ["a"], ["stopped"]));
+    expect(carryOverOf(null, ["job-done"])).toEqual(choice([], [], ["job-done"]));
+  });
+
+  it("carries over nothing when the browser stored nothing", () => {
+    expect(carryOverOf(null, null)).toBeNull();
+    expect(carryOverOf("x", "y")).toBeNull();
+    expect(carryOverOf({ flagged: [], notify: ["a"] }, [])).toBeNull();
   });
 });

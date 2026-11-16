@@ -75,7 +75,7 @@ export function SessionCards({
                 <span className={styles.value}>{closeText(s)}</span>
               </span>
             </button>
-            {actions.flags.isFlagged(s.id) && actions.flags.permission !== "unsupported" && (
+            {actions.flags.isFlagged(s.id) && (
               <div className={styles.command}>
                 <NotifySwitch id={s.id} flags={actions.flags} />
               </div>
