@@ -5,6 +5,7 @@ import { basename, dirname, join } from "node:path";
 import type { Database } from "../db/client.js";
 import type { ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
 import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.outside.js";
+import { seedConversation } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
 import { seedQuestions } from "./demo.questions.js";
 import { historySessions } from "./demo.stats.js";
@@ -510,6 +511,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (usage) file.usage = sumUsage([current, ...subagents, ...earlier].flatMap((r) => (r.usage ? [r.usage] : [])));
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
+    if (s.id === CONVERSATION_SESSION) seedConversation(folders.claudeProjectsDir, file, now, s.age);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
     if (s.stoppedAge !== undefined) await stops.save({ sessionId: s.id, runId: current.id, stoppedAt: new Date(now - s.stoppedAge * 1000) });
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
@@ -529,6 +531,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 }
 
 const DEMO_SELO_FEED_VERSION = "2.8.0";
+// The session whose « Conversation » holds over 200 messages (sessions-live FR-68).
+const CONVERSATION_SESSION = "3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13";
 
 function seedInstalledPlugins(file: string, root: string) {
   const entry = (version: string, projectPath?: string) => ({
@@ -596,8 +600,8 @@ function seedOutside(folders: DemoFolders, root: string, now: number) {
     };
     writeJson(folders.claudeSessionsDir, `${o.id}.json`, status);
     const lines = [
-      { type: "user", uuid: `${o.id}:prompt`, sessionId: o.id, message: { role: "user", content: o.prompt } },
-      { type: "assistant", sessionId: o.id, message: { id: `${o.id}:reply`, model: o.model, role: "assistant", content: [{ type: "text", text: "…" }] } },
+      { type: "user", uuid: `${o.id}:prompt`, timestamp: new Date(updatedAt - 60_000).toISOString(), sessionId: o.id, message: { role: "user", content: o.prompt } },
+      { type: "assistant", timestamp: new Date(updatedAt).toISOString(), sessionId: o.id, message: { id: `${o.id}:reply`, model: o.model, role: "assistant", content: [{ type: "text", text: "…" }] } },
       { type: "last-prompt", lastPrompt: o.prompt, sessionId: o.id },
     ];
     const transcriptDir = join(folders.claudeProjectsDir, keyOf(cwd));

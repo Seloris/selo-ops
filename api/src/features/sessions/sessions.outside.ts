@@ -64,6 +64,8 @@ export interface OutsideSession {
   permissionWait: PermissionWait | null;
   git: GitPlace | null;
   transcript: Transcript | null;
+  // The transcript its process writes, null when none is found (`session` BR-27).
+  transcriptPath: string | null;
 }
 
 // An open session of the export, whose running process may wait on a permission dialog.
@@ -88,6 +90,8 @@ export interface OutsideSessionReader {
   // `exported`: the session ids of every export file, which are never sessions outside selo. `open`: the export's open
   // sessions, checked for a permission wait. `now`: epoch milliseconds, from the service's clock.
   read(query: { exported: Set<string>; open?: OpenExportSession[]; now: number }): ClaudeSessionsRead;
+  // The transcript Claude Code keeps for an export session's id under its folder, null when none is found (`session` BR-27).
+  exportTranscript(session: OpenExportSession): string | null;
 }
 
 // As the selo plugin writes paths in the export (its slots.mjs normRoot): forward slashes, upper-case drive letter.
@@ -373,7 +377,7 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
             // gone or locked between the lookup and the read: the session shows without it until the next read
           }
           const permissionWait = permissionWaitOf(status, now, () => path);
-          return { status, folder: normRoot(status.cwd), state: stateOf(status), permissionWait, git: gitPlaceOf(status.cwd), transcript };
+          return { status, folder: normRoot(status.cwd), state: stateOf(status), permissionWait, git: gitPlaceOf(status.cwd), transcript, transcriptPath: path };
         });
       // `session` BR-16, BR-17, BR-23: the export's open sessions, by the same status files; a closed one is never asked for.
       const permissionWaits = new Map<string, PermissionWait>();
@@ -389,5 +393,6 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
       }
       return { outside, permissionWaits, answerWaits, idleSince };
     },
+    exportTranscript: (session) => exportTranscriptOf(projectsDir, session),
   };
 }

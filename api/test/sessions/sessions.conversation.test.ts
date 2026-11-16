@@ -1,0 +1,270 @@
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { createConversationReader } from "../../src/features/sessions/sessions.conversation.js";
+import { ValidationError } from "../../src/shared/errors.js";
+
+// `session` BR-27, sessions-live FR-67 to FR-70: the reader on jsonl fixtures in a temporary folder, never a real ~/.claude.
+
+const dir = mkdtempSync(join(tmpdir(), "selo-ops-conversation-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+let fileCount = 0;
+const toLine = (l: unknown) => (typeof l === "string" ? l : JSON.stringify(l));
+const transcript = (lines: unknown[], tail = "") => {
+  fileCount += 1;
+  const path = join(dir, `t-${fileCount}.jsonl`);
+  writeFileSync(path, lines.map(toLine).join("\n") + "\n" + tail);
+  return path;
+};
+
+const AT = "2026-01-01T09:00:00.000Z";
+const prompt = (content: unknown, extra: Record<string, unknown> = {}) => ({ type: "user", timestamp: AT, message: { role: "user", content }, ...extra });
+const toolResult = () => prompt([{ type: "tool_result", tool_use_id: "t1", content: "a long output" }]);
+const assistant = (id: string, block: unknown, extra: Record<string, unknown> = {}) => ({
+  type: "assistant",
+  timestamp: AT,
+  message: { id, model: "claude-opus-5-5", role: "assistant", content: [block] },
+  ...extra,
+});
+const text = (value: string) => ({ type: "text", text: value });
+const thinking = (value: string) => ({ type: "thinking", thinking: value, signature: "sig" });
+const tool = (name: string, input: Record<string, unknown>) => ({ type: "tool_use", id: `t-${name}`, name, input });
+
+const reader = createConversationReader();
+const read = (path: string, query: { before?: number; from?: number } = {}) => {
+  const page = reader.read(path, query);
+  if (page === null) throw new Error("unavailable");
+  return page;
+};
+
+describe("conversation reader", () => {
+  it("gives a person's prompt with its time and line breaks", () => {
+    // Arrange
+    const path = transcript([prompt("Fix the build\nthen the tests")]);
+
+    // Act
+    const { messages, before } = read(path);
+
+    // Assert
+    expect(messages).toEqual([{ offset: 0, role: "person", at: AT, parts: [{ kind: "text", text: "Fix the build\nthen the tests" }] }]);
+    expect(before).toBeNull();
+  });
+
+  it("gives a slash command as typed and hides its expanded skill", () => {
+    // Arrange
+    const path = transcript([
+      prompt("<command-message>selo-flow:pilot</command-message>\n<command-name>/selo-flow:pilot</command-name>\n<command-args>add a due date</command-args>"),
+      prompt([text("Base directory for this skill: …\n# Pilot")], { isMeta: true }),
+    ]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages.map((m) => m.parts)).toEqual([[{ kind: "text", text: "/selo-flow:pilot add a due date" }]]);
+  });
+
+  it("gives a paste as its own part, between the text around it", () => {
+    // Arrange
+    const path = transcript([prompt('Look at this\n\n<pasted_content id="p1">\nline 1\nline 2\nline 3\n</pasted_content>\n\nThanks')]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages[0]?.parts).toEqual([
+      { kind: "text", text: "Look at this" },
+      { kind: "pasted", text: "line 1\nline 2\nline 3" },
+      { kind: "text", text: "Thanks" },
+    ]);
+  });
+
+  it("gives an image as an image part and drops Claude Code's wrappers around a prompt", () => {
+    // Arrange
+    const path = transcript([prompt([{ type: "image", source: { type: "base64", data: "AAAA" } }, text("<system-reminder>Be brief</system-reminder>\nWhat is it?")])]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages[0]?.parts).toEqual([{ kind: "image" }, { kind: "text", text: "What is it?" }]);
+  });
+
+  it("never gives as messages the tool results nor what Claude Code writes in the person's name", () => {
+    // Arrange
+    const path = transcript([
+      toolResult(),
+      prompt("<task-notification><task-id>a1</task-id><summary>Agent done</summary></task-notification>"),
+      prompt("<local-command-stdout>Model set</local-command-stdout>"),
+      prompt("This session continues a previous one.", { isCompactSummary: true }),
+      prompt("Shown in the transcript only", { isVisibleInTranscriptOnly: true }),
+      prompt("[Request interrupted by user for tool use]"),
+      prompt("A subagent's task", { isSidechain: true }),
+      assistant("m-side", text("A subagent's answer"), { isSidechain: true }),
+      { type: "assistant", timestamp: AT, message: { id: "m-syn", model: "<synthetic>", content: [text("No response requested.")] } },
+      { type: "attachment", timestamp: AT },
+      "{ not json",
+    ]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages).toEqual([]);
+  });
+
+  it("groups a reply's lines by message id, its text and each tool call's target in order, its thinking hidden", () => {
+    // Arrange
+    const path = transcript([
+      prompt("Go"),
+      assistant("m1", thinking("")),
+      assistant("m1", text("Reading first.")),
+      assistant("m1", tool("Read", { file_path: "api/src/app.ts" })),
+      toolResult(),
+      assistant("m1", tool("Bash", { command: "npm test\n--watch", description: "Run tests" })),
+      assistant("m1", tool("Grep", { pattern: "createApp", path: "api" })),
+      assistant("m1", tool("WebFetch", { url: "https://example.test/doc" })),
+      assistant("m1", tool("Agent", { description: "Review the work", prompt: "…" })),
+      assistant("m1", tool("Skill", { skill: "selo-flow:review" })),
+      assistant("m1", tool("TodoWrite", { todos: [] })),
+      assistant("m1", { type: "server_tool_use", id: "s1", name: "advisor", input: {} }),
+    ]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages).toHaveLength(2);
+    expect(messages[1]?.role).toBe("claude");
+    expect(messages[1]?.parts).toEqual([
+      { kind: "text", text: "Reading first." },
+      { kind: "tool", name: "Read", target: "api/src/app.ts" },
+      { kind: "tool", name: "Bash", target: "npm test" },
+      { kind: "tool", name: "Grep", target: "createApp" },
+      { kind: "tool", name: "WebFetch", target: "https://example.test/doc" },
+      { kind: "tool", name: "Agent", target: "Review the work" },
+      { kind: "tool", name: "Skill", target: "selo-flow:review" },
+      { kind: "tool", name: "TodoWrite", target: null },
+      { kind: "tool", name: "advisor", target: null },
+    ]);
+  });
+
+  it("shows a reply's plain thinking when it has neither text nor tool call, never beside a tool call, and drops an empty one", () => {
+    // Arrange
+    const path = transcript([
+      prompt("Hi"),
+      assistant("m1", thinking("Hello! What should we build?")),
+      prompt("Run it"),
+      assistant("m2", thinking("I will run the tests.")),
+      assistant("m2", tool("Bash", { command: "npm test" })),
+      prompt("Again"),
+      assistant("m3", thinking("")),
+    ]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages.map((m) => [m.role, m.parts])).toEqual([
+      ["person", [{ kind: "text", text: "Hi" }]],
+      ["claude", [{ kind: "text", text: "Hello! What should we build?" }]],
+      ["person", [{ kind: "text", text: "Run it" }]],
+      ["claude", [{ kind: "tool", name: "Bash", target: "npm test" }]],
+      ["person", [{ kind: "text", text: "Again" }]],
+    ]);
+  });
+
+  it("leaves out a last line still being written", () => {
+    // Arrange
+    const path = transcript([prompt("Whole")], '{"type":"user","message":{"content":"Half');
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages.map((m) => m.parts[0])).toEqual([{ kind: "text", text: "Whole" }]);
+  });
+
+  describe("pages", () => {
+    // Long lines, so that the backward reads cut lines in their middle.
+    const pad = "x".repeat(900);
+    const many = (count: number) => Array.from({ length: count }, (_, i) => [prompt(`Prompt ${i} ${pad}`), assistant(`m${i}`, text(`Reply ${i}`)), assistant(`m${i}`, tool("Read", { file_path: `f${i}.ts` }))]).flat();
+    const label = (m: { parts: { kind: string; text?: string }[] }) => (m.parts[0]?.text ?? "").split(" ").slice(0, 2).join(" ");
+
+    it("gives the latest 200 messages whole, then the 200 before the oldest, down to the start", () => {
+      // Arrange: 250 prompts, 500 messages
+      const path = transcript(many(250));
+
+      // Act
+      const latest = read(path);
+      const older = read(path, { before: latest.before ?? -1 });
+      const oldest = read(path, { before: older.before ?? -1 });
+
+      // Assert
+      expect(latest.messages).toHaveLength(200);
+      expect(label(latest.messages[0] ?? { parts: [] })).toBe("Prompt 150");
+      expect(latest.messages[latest.messages.length - 1]?.parts).toEqual([
+        { kind: "text", text: "Reply 249" },
+        { kind: "tool", name: "Read", target: "f249.ts" },
+      ]);
+      expect(latest.before).toBe(latest.messages[0]?.offset);
+      expect(label(older.messages[0] ?? { parts: [] })).toBe("Prompt 50");
+      expect(older.messages[older.messages.length - 1]?.parts).toHaveLength(2);
+      expect(oldest.messages).toHaveLength(100);
+      expect(oldest.messages[0]?.offset).toBe(0);
+      expect(oldest.before).toBeNull();
+    });
+
+    it("gives the oldest message of a page whole when it is a reply of several lines", () => {
+      // Arrange: 501 messages, the oldest of the latest 200 is a reply
+      const path = transcript([...many(250), prompt("Last")]);
+
+      // Act
+      const { messages, before } = read(path);
+
+      // Assert
+      expect(messages[0]?.parts).toEqual([
+        { kind: "text", text: "Reply 150" },
+        { kind: "tool", name: "Read", target: "f150.ts" },
+      ]);
+      expect(before).toBe(messages[0]?.offset);
+    });
+
+    it("gives from an offset every message after it, those written since included", () => {
+      // Arrange
+      const path = transcript(many(150));
+      const first = read(path);
+      appendFileSync(path, [prompt("New prompt"), assistant("m-new", text("New reply"))].map(toLine).join("\n") + "\n");
+
+      // Act
+      const refreshed = read(path, { from: first.before ?? 0 });
+
+      // Assert
+      expect(first.messages).toHaveLength(200);
+      expect(refreshed.messages).toHaveLength(202);
+      expect(refreshed.messages.slice(0, 200)).toEqual(first.messages);
+      expect(refreshed.messages.slice(-2).map((m) => m.parts)).toEqual([[{ kind: "text", text: "New prompt" }], [{ kind: "text", text: "New reply" }]]);
+      expect(refreshed.before).toBe(first.before);
+    });
+  });
+
+  it("refuses an offset that is not at a line start or past the end", () => {
+    // Arrange
+    const path = transcript([prompt("One"), prompt("Two")]);
+
+    // Act and assert
+    expect(() => reader.read(path, { before: 3 })).toThrow(ValidationError);
+    expect(() => reader.read(path, { from: 3 })).toThrow(ValidationError);
+    expect(() => reader.read(path, { from: 1_000_000 })).toThrow(ValidationError);
+  });
+
+  it("is unavailable when the transcript is missing", () => {
+    // Act
+    const page = reader.read(join(dir, "missing.jsonl"), {});
+
+    // Assert
+    expect(page).toBeNull();
+  });
+});

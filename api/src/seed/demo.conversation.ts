@@ -1,0 +1,67 @@
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { SessionFile } from "../features/sessions/sessions.export.js";
+
+// sessions-live FR-67 to FR-70: one export session's transcript, over 200 messages so « Plus anciens » shows: a slash
+// prompt with its expanded skill, a paste, an image, replies with hidden thinking, a thinking-only reply, tool calls of
+// each target kind and their results. Its oldest lines are from the day before, so their time carries the day.
+
+const EXCHANGES = 120;
+const PASTE = ["Client;Mois;Solde", "C-102;2026-09;1 240,00", "C-102;2026-10;980,50", "C-117;2026-10;-35,00", "C-117;2026-11;410,00"].join("\n");
+const TOOLS: [string, Record<string, unknown>][] = [
+  ["Read", { file_path: "api/src/features/invoices/invoices.service.ts" }],
+  ["Bash", { command: "npx vitest run test/invoices/balance.routes.test.ts\n# then the full suite", description: "Run the balance tests" }],
+  ["Grep", { pattern: "monthlyBalance|creditNote", path: "api/src" }],
+  ["WebFetch", { url: "https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-TRUNC" }],
+  ["Agent", { description: "Review the monthly balance stage against its blueprint", subagent_type: "reviewer", prompt: "…" }],
+  ["Skill", { skill: "selo-flow:review" }],
+  ["Edit", { file_path: "web/src/features/customers/ui/BalanceTable.tsx", old_string: "…", new_string: "…" }],
+  ["TodoWrite", { todos: [] }],
+];
+
+export function seedConversation(projectsDir: string, file: SessionFile, now: number, newestAge: number): void {
+  const lines: Record<string, unknown>[] = [];
+  // Each step's number, turned into a time once they are all counted: three minutes apart, the last `newestAge` seconds ago.
+  let tick = 0;
+  const at = () => tick++;
+  const user = (content: unknown, extra: Record<string, unknown> = {}) => lines.push({ type: "user", timestamp: at(), sessionId: file.sessionId, message: { role: "user", content }, ...extra });
+  const reply = (id: string, ...blocks: unknown[]) => {
+    const timestamp = at();
+    for (const block of blocks) lines.push({ type: "assistant", timestamp, sessionId: file.sessionId, message: { id, model: file.model, role: "assistant", content: [block] } });
+  };
+  const result = (id: string) => user([{ type: "tool_result", tool_use_id: id, content: "ok — 12 lines" }]);
+  const thinking = (text: string) => ({ type: "thinking", thinking: text, signature: "c2ln" });
+
+  user("<command-message>selo-flow:build</command-message>\n<command-name>/selo-flow:build</command-name>\n<command-args>.planning/blueprints/2026-11-14-monthly-balance.md</command-args>");
+  user([{ type: "text", text: "Base directory for this skill: …\n\n# Build a blueprint\n\nRead the rules first…" }], { isMeta: true });
+  reply("msg_0", thinking(""), { type: "text", text: "Je lis le blueprint, puis les specs qu’il nomme." }, { type: "tool_use", id: "t0", name: "Read", input: { file_path: ".planning/blueprints/2026-11-14-monthly-balance.md" } });
+  result("t0");
+  for (let i = 1; i <= EXCHANGES; i += 1) {
+    const [name, input] = TOOLS[i % TOOLS.length] ?? ["Read", {}];
+    if (i === 3) user(`Voici l’export du mois dernier, pour vérifier les soldes :\n\n<pasted_content id="paste-1">\n${PASTE}\n</pasted_content>\n\nLe solde de C-117 doit rester négatif.`);
+    else if (i === 7) user([{ type: "image", source: { type: "base64", media_type: "image/png", data: "iVBORw0KGgo=" } }, { type: "text", text: "Le tableau déborde sur mobile, regarde." }]);
+    else user(i % 2 === 0 ? `Étape ${i} : on continue avec la suite ?` : `Ok pour le point ${i}.\nVérifie aussi les avoirs.`);
+    if (i === 5) {
+      // A reply some models write in their thinking only.
+      reply(`msg_${i}`, thinking("Les avoirs se déduisent du mois de leur émission, pas de celui de la facture d’origine. Je garde cette règle pour la suite."));
+      continue;
+    }
+    reply(`msg_${i}`, thinking(i % 3 === 0 ? "Hidden reasoning before the call." : ""), { type: "text", text: `Point ${i} traité.\nJe passe à la vérification.` }, { type: "tool_use", id: `t${i}`, name, input });
+    result(`t${i}`);
+    if (i % 4 === 0) {
+      reply(`msg_${i}b`, { type: "tool_use", id: `t${i}b`, name: "Bash", input: { command: "git status --short" } });
+      result(`t${i}b`);
+    }
+  }
+  user("<system-reminder>The task tools haven't been used recently.</system-reminder>", { isMeta: true });
+  user("Parfait. Quelle question te reste-t-il ?");
+  reply("msg_last", thinking(""), { type: "text", text: "Une seule : un avoir émis le mois suivant doit-il corriger le solde du mois de la facture, ou celui de son émission ?" });
+
+  for (const line of lines) if (typeof line.timestamp === "number") line.timestamp = new Date(now - newestAge * 1000 - (tick - 1 - line.timestamp) * 180_000).toISOString();
+  const dir = join(projectsDir, file.rootKey);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${file.sessionId}.jsonl`);
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const modifiedAt = new Date(now - newestAge * 1000);
+  utimesSync(path, modifiedAt, modifiedAt);
+}

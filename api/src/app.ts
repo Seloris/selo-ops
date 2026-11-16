@@ -13,6 +13,7 @@ import type { QuestionRunner } from "./features/questions/questions.runner.js";
 import { createQuestionService } from "./features/questions/questions.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
 import { createOpsExportReader } from "./features/sessions/sessions.export.js";
+import { createConversationReader } from "./features/sessions/sessions.conversation.js";
 import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
@@ -38,7 +39,7 @@ export interface AppContext {
   opsDir: string;
   // Claude Code's status files of running processes, read on each list, never written.
   claudeSessionsDir: string;
-  // Claude Code's transcripts, read for the sessions outside selo only, never written.
+  // Claude Code's transcripts, read for the sessions outside selo, the permission waits and a session's conversation, never written.
   claudeProjectsDir: string;
   // Claude Code's list of installed plugins, read on each list for the selo plugins' versions, never written.
   claudePluginsFile: string;
@@ -76,6 +77,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     links: sessionLinks,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
     git: createGitDiffReader(),
+    conversations: createConversationReader(),
     questionRuns: questionRepository,
     clock,
   });

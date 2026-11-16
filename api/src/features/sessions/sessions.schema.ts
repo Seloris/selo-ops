@@ -191,6 +191,56 @@ export const noteBodySchema = z.object({ text: z.string().trim().max(NOTE_MAX) }
 
 export const fileDiffQuerySchema = z.object({ file: z.string().min(1).max(1000) });
 
+// A byte offset into the transcript, as a query parameter: digits only (no sign, exponent nor space), a safe integer.
+const offsetSchema = z
+  .string()
+  .regex(/^\d{1,15}$/, "Expected a non-negative integer")
+  .transform(Number);
+
+// `session` BR-27: the path is never the caller's; only offsets, checked against the file once it is resolved.
+export const conversationQuerySchema = z
+  .object({
+    // The older page: the messages before this offset, the `before` of the oldest page shown.
+    before: offsetSchema.optional(),
+    // The refresh: every message from this offset on.
+    from: offsetSchema.optional(),
+  })
+  .refine((q) => q.before === undefined || q.from === undefined, { message: "Give before or from, not both", path: ["from"] });
+
+// A message's content in the order it was written: the person's text, a paste folded, an image; Claude's text and tool calls.
+const conversationPartSchema = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("text"), text: z.string() }),
+    z.object({ kind: z.literal("pasted"), text: z.string() }),
+    z.object({ kind: z.literal("image") }),
+    // `target`: the file, the command's first line, the pattern, the URL, the subagent's task or the skill; null when none.
+    z.object({ kind: z.literal("tool"), name: z.string(), target: z.string().nullable() }),
+  ])
+  .meta({ id: "ConversationPart" });
+
+export const conversationMessageSchema = z
+  .object({
+    // The byte offset of its first line in the transcript: unique, oldest first.
+    offset: z.number().int(),
+    role: z.enum(["person", "claude"]),
+    // When Claude Code wrote its first line; null when the line has no date.
+    at: z.string().nullable(),
+    parts: z.array(conversationPartSchema),
+  })
+  .meta({ id: "ConversationMessage" });
+
+// `session` BR-27, sessions-live FR-67 to FR-70: a session's transcript read as messages.
+export const conversationSchema = z
+  .object({
+    // False when the transcript is missing or unreadable: nothing else is read.
+    isAvailable: z.boolean(),
+    // Oldest first.
+    messages: z.array(conversationMessageSchema),
+    // The offset of the oldest message given, to read the older ones before it; null when none lies before it.
+    before: z.number().int().nullable(),
+  })
+  .meta({ id: "Conversation" });
+
 // A part of a diff, cut at 200 000 characters.
 const diffTextSchema = z.object({ diff: z.string(), isCut: z.boolean() });
 
@@ -239,6 +289,9 @@ export type Usage = z.infer<typeof usageSchema>;
 export type FileDiff = z.infer<typeof fileDiffSchema>;
 export type SessionTrails = z.infer<typeof sessionTrailsSchema>;
 export type FileSummary = z.infer<typeof fileSummarySchema>;
+export type Conversation = z.infer<typeof conversationSchema>;
+export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
+export type ConversationPart = ConversationMessage["parts"][number];
 
 const problem = (description: string) => ({
   description,
@@ -354,5 +407,17 @@ registry.registerPath({
     400: problem("The file is missing"),
     404: problem("The session is not in the export, or did not touch the file"),
     502: problem("git did not answer: timed out, missing or killed"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/sessions/{id}/conversation",
+  summary: "The session's conversation read from its own transcript: the latest 200 messages, the 200 before an offset, or every message from an offset",
+  request: { params: sessionParamsSchema, query: conversationQuerySchema },
+  responses: {
+    200: { description: "The messages, oldest first, or isAvailable false when the transcript is missing or unreadable", content: { "application/json": { schema: conversationSchema } } },
+    400: problem("before or from is not a non-negative integer, both are given, or the offset is past the transcript's end or not at a line start"),
+    404: problem("The session is neither in the export nor running outside selo"),
   },
 });

@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { fileDiffQuerySchema, noteBodySchema, sessionParamsSchema } from "./sessions.schema.js";
+import { conversationQuerySchema, fileDiffQuerySchema, noteBodySchema, sessionParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
 const note = { params: sessionParamsSchema, body: noteBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
+const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 
 // Public, like the whole application (see app.ts).
 export function sessionsRoutes({ sessions }: { sessions: SessionService }): Router {
@@ -39,6 +40,10 @@ export function sessionsRoutes({ sessions }: { sessions: SessionService }): Rout
   router.get("/v1/sessions/:id/diff", validate(diff), async (_req, res) => {
     const { params, query } = inputOf<typeof diff>(res);
     res.json(await sessions.fileDiff(params.id, query.file));
+  });
+  router.get("/v1/sessions/:id/conversation", validate(conversation), async (_req, res) => {
+    const { params, query } = inputOf<typeof conversation>(res);
+    res.json(await sessions.conversation(params.id, query));
   });
   return router;
 }

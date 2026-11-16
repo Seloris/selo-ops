@@ -19,6 +19,10 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Thinking → hidden, shown only as the text of a reply with neither text nor tool call (fleet-architecture §9.12), judged per reply, never per transcript line (each block is a line of its own)
 - Prompts → a slash command as typed and its expanded skill hidden; a paste folded with its line count; the latest 200 messages, then « Plus anciens » by 200 (the request)
 
+### Decided during build
+- « [Request interrupted by user…] » lines → never messages (Claude Code writes them in the person's name, FR-69)
+- Messages Claude Code writes in Claude's name (`<synthetic>` model: « No response requested. », an API error) → never messages (FR-70: a message of Claude is one reply of the model)
+
 ## Technical defaults
 - API → `GET /v1/sessions/:id/conversation` with an optional `before` (an older page) or `from` (the refresh) byte offset, each a non-negative integer at a line start of the file (else 400); the transcript resolved on the server from the session found (the export's `transcriptPath`, else the `exportTranscriptOf` lookup; outside selo, `findTranscript`); an unknown id 404, a missing or unreadable transcript `isAvailable: false`; the response gives the messages and the offset of the oldest one (null at the transcript's start)
 - Reading → backwards from the end (or from `before`) in chunks until 200 messages are whole, so a transcript of megabytes costs its tail; the reader injected into `createSessionService` as `git` is, tested on jsonl fixtures in a temp folder, never a real `~/.claude`
@@ -27,6 +31,17 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Text → plain text with line breaks kept, no markdown (no markdown library in `web`; shortcut: markdown reads raw, a library is a later choice)
 - Section → `conversation` in `DETAIL_SECTIONS`, not in the panel's default folded list; first of the wide stack in full screen; a new `--hue-conversation` token (light and dark in overrides.css) and a speech-bubble icon
 - Demo → one export session gets a seeded transcript: a slash prompt with its expanded skill, a paste, replies with hidden thinking, a thinking-only reply, tool calls of each target kind and their results, over 200 messages
+
+### Decided during build
+- `before` and `from` together → 400 (one read is either an older page or the refresh)
+- Response → `{ isAvailable, messages: [{ offset, role: person | claude, at, parts }], before }`, a part `text`, `pasted`, `image` or `tool` (`name`, `target`); a message's `offset` (its first line's) is its key and lets the web join pages (unique, ordered)
+- Offsets → digits only (`^\d{1,15}$`), a repeated parameter refused; checked against the resolved file (≤ its size, 0 or after a newline)
+- Whole lines only → a last line without its newline is one Claude Code is still writing, read on the next refresh
+- Wrappers in a person's text → every custom tag block (a hyphen or an underscore in its name: `system-reminder`, `task-notification`, `local-command-stdout`, `artifact-view-context`…) dropped wherever it sits; `<pasted_content>` split out wherever it sits; image blocks in their place
+- Tool target → the first non-empty of `file_path`, `command`, `pattern`, `url`, `description`, `skill`, its first line; `server_tool_use` (the advisor) shown as a tool line, its result never
+- Tool results → their lines never parsed (matched raw on `"type":"tool_result"`, which any text escapes), since they weigh megabytes
+- Refresh → reads its whole span from `from` each time (shortcut: fine for a local transcript; a cache by size when a thread left open for hours weighs too much)
+- Path → resolved in the service without the link sync of `findSession` (a 5 s read writes nothing); `OutsideSession` gives its `transcriptPath`, `OutsideSessionReader.exportTranscript` the lookup under the session's folder
 
 ## Stages
 1. api — `feat(conversation): api — a session's transcript read as messages, the latest 200 first`
@@ -38,7 +53,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - browser: demo, the seeded session's detail at 1280, 640 and 360 px: opens on the newest message, « Plus anciens » adds older ones above without a jump, a paste unfolds, a tool line shows its whole target, the thinking-only reply shows, no request while folded; a session outside selo shows its conversation
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

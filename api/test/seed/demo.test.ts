@@ -7,7 +7,7 @@ import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { fileDiffSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
@@ -200,5 +200,25 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(all.projects.length).toBeGreaterThanOrEqual(3);
     expect(week.totals.questions).toBeGreaterThan(0);
     expect(week.topSessions.length).toBeGreaterThan(0);
+  });
+  it("seeds a conversation of over 200 messages with each kind of part, and one for a session outside selo", async () => {
+    // Arrange
+    const app = await demoApp();
+    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+    const outside = sessions.find((s) => s.isOutsideSelo);
+
+    // Act
+    const latest = conversationSchema.parse((await request(app).get("/v1/sessions/3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13/conversation")).body);
+    const older = conversationSchema.parse((await request(app).get(`/v1/sessions/3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13/conversation?before=${latest.before}`)).body);
+    const ofOutside = conversationSchema.parse((await request(app).get(`/v1/sessions/${outside?.id}/conversation`)).body);
+
+    // Assert
+    expect(latest.messages).toHaveLength(200);
+    expect(latest.before).not.toBeNull();
+    const parts = [...older.messages, ...latest.messages].flatMap((m) => m.parts);
+    expect(new Set(parts.map((p) => p.kind))).toEqual(new Set(["text", "pasted", "image", "tool"]));
+    expect(older.messages[0]?.parts).toEqual([{ kind: "text", text: "/selo-flow:build .planning/blueprints/2026-11-14-monthly-balance.md" }]);
+    expect(older.before).toBeNull();
+    expect(ofOutside.messages.length).toBeGreaterThan(0);
   });
 });
