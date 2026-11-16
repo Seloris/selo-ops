@@ -357,7 +357,7 @@ describe("stopConfirmOf (sessions-live FR-64)", () => {
 });
 
 const stateLabelOf = (state: Session["state"]) =>
-  ({ "awaiting-answer": "Attend ta réponse", "awaiting-permission": "Attend ta permission", "awaiting-commit": "Commit à valider", stopped: "Arrêtée", working: "En cours", "turn-ended": "Tour terminé", "job-done": "Job done" })[state];
+  ({ "awaiting-answer": "Attend ta réponse", "awaiting-permission": "Attend ta permission", "awaiting-commit": "Commit à valider", "start-blocked": "Bloquée au démarrage", stopped: "Arrêtée", working: "En cours", starting: "Démarrage…", "turn-ended": "Tour terminé", "job-done": "Job done" })[state];
 
 describe("archiveConfirmOf (sessions-live FR-22, FR-65)", () => {
   it("archives a finished session with no note nor flag at once", () => {
@@ -718,5 +718,44 @@ describe("metaWidth", () => {
 
   it("makes room for the fir tree of a worktree's session (sessions-live FR-52)", () => {
     expect(metaWidth(buildSession({ flow: "fastlane", folder: "C:/WS/ops/.claude/worktrees/x" }), null)).toBe("fastlane".length + 4);
+  });
+});
+
+describe("launched sessions not yet seen by the export (sessions-live FR-77)", () => {
+  const launch = (overrides: Partial<Session> = {}) => buildSession({ flow: "launch", state: "starting", origin: "cli", canStop: true, hasScreen: true, ...overrides });
+
+  it("reads « lancement » as type of work, in no lane colour", () => {
+    // Act / Assert
+    expect(workLabel(launch())).toBe("lancement");
+    expect(laneColor(launch())).toBeUndefined();
+  });
+
+  it("pulses blue « Démarrage… » and shows amber « Bloquée au démarrage » (FR-10)", () => {
+    // Act / Assert
+    expect(toneOf(launch())).toBe("pulse");
+    expect(toneOf(launch({ state: "start-blocked" }))).toBe("warn");
+  });
+
+  it("awaits nothing while it starts, then says what to do once blocked", () => {
+    // Act
+    const awaited = awaitedOf(launch({ state: "start-blocked" }));
+
+    // Assert
+    expect(awaitedOf(launch())).toBeNull();
+    expect(calmText(launch())).toBe("Rien : Claude Code démarre la session.");
+    expect(awaited).toMatchObject({ kind: "start", label: "Démarrage bloqué", text: "Regarde l’Écran, réponds au PC ou arrête-la", isCode: false });
+    expect(rowContext(launch({ state: "start-blocked" }))).toMatchObject({ kind: "awaited" });
+  });
+
+  it("reads « — » for its effort and an unknown closing, since only the export gives them (FR-30)", () => {
+    // Act / Assert
+    expect(modelText(launch())).toBe(modelText(buildSession({ isOutsideSelo: true })));
+    expect(closeText(launch())).toBe("Inconnu avant le démarrage");
+  });
+
+  it("stops without confirmation, whatever its state", () => {
+    // Act / Assert
+    expect(stopConfirmOf(launch())).toBeNull();
+    expect(stopConfirmOf(launch({ state: "start-blocked" }))).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
-import { isOpen, isTodo, type Session } from "../data/sessionView.ts";
+import { isLaunch, isOpen, isTodo, type Session } from "../data/sessionView.ts";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
 import { StartNextButton } from "./NextAction.tsx";
 import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
@@ -111,21 +111,26 @@ export function SessionCards({
               </div>
             )}
             <div className={styles.foot}>
-              <Button variant="primary" size="sm" title={t("sessions.actions.open")} onClick={() => actions.onResume(s)}>
-                <OpenIcon />
-                {t("sessions.actions.openShort")}
-              </Button>
-              {hasNext && (
-                <Button size="sm" aria-expanded={isNextOpen} onClick={() => actions.onToggleNext(s.id)}>
-                  <PromptIcon />
-                  {t("sessions.actions.next")}
-                </Button>
+              {/* sessions-live FR-77: a launch the export has not seen yet offers only « Arrêter » and « Écran ». */}
+              {!isLaunch(s) && (
+                <>
+                  <Button variant="primary" size="sm" title={t("sessions.actions.open")} onClick={() => actions.onResume(s)}>
+                    <OpenIcon />
+                    {t("sessions.actions.openShort")}
+                  </Button>
+                  {hasNext && (
+                    <Button size="sm" aria-expanded={isNextOpen} onClick={() => actions.onToggleNext(s.id)}>
+                      <PromptIcon />
+                      {t("sessions.actions.next")}
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => actions.onEditNote(s)}>
+                    <NoteIcon />
+                    {t("sessions.actions.note")}
+                  </Button>
+                  <FlagButton id={s.id} flags={actions.flags} />
+                </>
               )}
-              <Button size="sm" onClick={() => actions.onEditNote(s)}>
-                <NoteIcon />
-                {t("sessions.actions.note")}
-              </Button>
-              <FlagButton id={s.id} flags={actions.flags} />
               {s.canStop && (
                 <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
                   <StopIcon />

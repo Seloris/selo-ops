@@ -15,18 +15,22 @@ export const STATE_ORDER: Record<SessionState, number> = {
   "awaiting-answer": 1,
   "awaiting-permission": 2,
   "awaiting-commit": 3,
-  stopped: 4,
-  working: 5,
-  "turn-ended": 6,
-  "job-done": 7,
+  "start-blocked": 4,
+  stopped: 5,
+  working: 6,
+  starting: 7,
+  "turn-ended": 8,
+  "job-done": 9,
 };
 
 const BUCKET: Record<SessionState, Bucket> = {
   "awaiting-answer": "todo",
   "awaiting-permission": "todo",
   "awaiting-commit": "todo",
+  "start-blocked": "todo",
   stopped: "todo",
   working: "run",
+  starting: "run",
   "turn-ended": "rest",
   "job-done": "done",
 };
@@ -37,6 +41,8 @@ export const bucketOf = (state: SessionState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
 export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
 export const isOpen = (s: Session) => !s.isClosed && !s.isArchived;
+// `session` BR-35, BR-36: a session Selo Ops launched that the export has not seen yet.
+export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
 // `session` BR-04.
 export const isTodo = (s: Session) => isOpen(s) && bucketOf(s.state) === "todo";
 

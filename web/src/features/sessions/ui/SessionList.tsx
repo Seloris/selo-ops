@@ -3,7 +3,7 @@ import type { SessionFlags } from "../data/useSessionFlags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
-import { isOpen, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
+import { isLaunch, isOpen, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
 import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import { laneColor, requestText, rowContext, workLabel } from "./sessionText.ts";
 import { FlagButton } from "./FlagControls.tsx";
@@ -103,7 +103,8 @@ export function SessionList({
                 {s.usage && <span className={styles.tokens}><TokenCount count={totalTokens(s.usage.tokens)} /></span>}
               </span>
             </button>
-            <span className={styles.actions}>
+            {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
+            {!isLaunch(s) && <span className={styles.actions}>
               <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
               <FlagButton id={s.id} flags={actions.flags} />
               <IconButton
@@ -117,7 +118,7 @@ export function SessionList({
               <IconButton label={t("sessions.actions.open")} tone="accent" onClick={() => actions.onResume(s)}>
                 <OpenIcon />
               </IconButton>
-            </span>
+            </span>}
           </li>
         );
       })}

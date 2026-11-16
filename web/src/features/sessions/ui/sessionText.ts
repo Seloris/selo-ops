@@ -2,7 +2,7 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
-import { ageMs, bucketOf, isFinished, isOpen, isTodo, worktreeOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isTodo, worktreeOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 
 // The words and tones a session shows, shared by its row, its card and its detail.
@@ -22,6 +22,7 @@ export const stateLabel = (s: Session) => t(`sessions.state.${s.state}` as Messa
 // `session` BR-22: an autonomous pilot reads « pilot autonome ».
 function flowLabel(s: Pick<Session, "flow" | "mode">): string {
   if (s.flow === "free") return t("sessions.lane.free");
+  if (s.flow === "launch") return t("sessions.lane.launch");
   return s.flow === "pilot" && s.mode === "autonomous" ? t("sessions.lane.pilotAutonomous") : s.flow;
 }
 
@@ -130,12 +131,12 @@ export function blockerTone(b: Session["blockers"][number]): DotTone {
 export function toneOf(s: Session): DotTone {
   if (!isOpen(s)) return "off";
   if (isTodo(s)) return s.state === "stopped" ? "danger" : "warn";
-  if (s.state === "working") return "pulse";
+  if (s.state === "working" || s.state === "starting") return "pulse";
   if (s.state === "turn-ended") return "turn";
   return s.state === "job-done" ? "done" : "idle";
 }
 
-export type AwaitedKind = "question" | "permission" | "commit" | "error";
+export type AwaitedKind = "question" | "permission" | "commit" | "start" | "error";
 
 export interface Awaited {
   kind: AwaitedKind;
@@ -160,6 +161,11 @@ export function awaitedOf(s: Session): Awaited | null {
     const tool = s.permissionTool;
     const text = tool === null ? t("sessions.awaited.permissionUnknown") : t("sessions.awaited.permissionTool", { tool });
     return { kind: "permission", label: t("sessions.awaited.permission"), text, full: text, isCode: tool !== null };
+  }
+  // sessions-live FR-77: a launch stuck on a dialog of Claude Code's start, which only its screen shows.
+  if (s.state === "start-blocked") {
+    const text = t("sessions.awaited.startBlockedHint");
+    return { kind: "start", label: t("sessions.awaited.startBlocked"), text, full: text, isCode: false };
   }
   if (s.state === "awaiting-commit") {
     const subject = s.pendingCommit?.subject ?? "";
@@ -202,6 +208,7 @@ export function calmText(s: Session): string {
     const step = stepText(s);
     return step ? t("sessions.calm.workingStep", { step }) : t("sessions.calm.working");
   }
+  if (s.state === "starting") return t("sessions.calm.starting");
   if (s.state === "turn-ended") return t("sessions.calm.turnEnded");
   if (s.state === "job-done") return t("sessions.calm.jobDone");
   return t("sessions.calm.none");
@@ -252,7 +259,8 @@ export interface Confirm {
 // sessions-live FR-64: a session that works or waits on the person is stopped after a confirmation naming its state;
 // a finished one at once (null).
 export function stopConfirmOf(s: Session): Confirm | null {
-  if (isFinished(s)) return null;
+  // sessions-live FR-77: a launch the export has not seen yet has done nothing to lose.
+  if (isFinished(s) || isLaunch(s)) return null;
   return {
     title: t("sessions.stopConfirm.title"),
     message: [t("sessions.stopConfirm.notDone", { state: stateLabel(s) }), t("sessions.stopConfirm.after")].join(" "),
@@ -336,14 +344,16 @@ export const outdatedIdsOf = (sessions: Session[], plugins: InstalledPlugin[]): 
 export function modelText(s: Session): string {
   const tokens = s.usage ? formatTokens(totalTokens(s.usage.tokens)) : t("sessions.facts.unknown");
   const model = t("sessions.facts.modelTokens", { model: s.model ?? t("sessions.facts.unknown"), tokens });
-  // sessions-live FR-30: only the export gives the effort.
-  const effort = s.effort ?? (s.isOutsideSelo ? t("sessions.facts.unknown") : null);
+  // sessions-live FR-30, FR-77: only the export gives the effort.
+  const effort = s.effort ?? (s.isOutsideSelo || isLaunch(s) ? t("sessions.facts.unknown") : null);
   return effort ? t("sessions.facts.modelEffort", { model, effort }) : model;
 }
 
 // sessions-live FR-19: whether a session outside selo can be closed is unknown, its empty blockers say nothing.
 export function closeText(s: Session): string {
   if (s.isOutsideSelo) return t("sessions.close.outside");
+  // sessions-live FR-77: nor before the export sees a launched session.
+  if (isLaunch(s)) return t("sessions.close.launch");
   const blockers = shownBlockers(s);
   return blockers.length ? t("sessions.close.short", { reasons: blockers.map(blockerLabel).join(" · ") }) : t("sessions.close.yes");
 }

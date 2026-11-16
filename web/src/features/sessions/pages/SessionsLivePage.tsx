@@ -19,6 +19,7 @@ import {
   closedSessions,
   countsOf,
   groupSessions,
+  isLaunch,
   isOpen,
   openCountByProject,
   type Block,
@@ -214,7 +215,8 @@ export function SessionsLivePage() {
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
   // sessions-live FR-68: the transcript is read while « Conversation » is unfolded, never folded.
   const isConversationUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("conversation");
-  const conversation = useConversationQuery(selected?.id ?? "", selected !== null && isConversationUnfolded);
+  // sessions-live FR-77: a launch the export has not seen yet has no conversation to read.
+  const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && isConversationUnfolded);
   // sessions-live FR-76: the screen is read while « Écran » is unfolded, never folded (`session` BR-34).
   const isScreenUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("screen");
   const screen = useScreenQuery(selected?.id ?? "", selected !== null && selected.hasScreen && isScreenUnfolded);
@@ -305,12 +307,13 @@ export function SessionsLivePage() {
       onError: failed,
     });
 
-  // sessions-live FR-64: the session stays listed, « Arrêtée »; a failed stop shows its error.
-  const stopNow = (id: string) =>
-    stop.mutate(id, {
+  // sessions-live FR-64: the session stays listed, « Arrêtée », a launch not yet seen by the export leaves it (FR-77);
+  // a failed stop shows its error.
+  const stopNow = (session: Session) =>
+    stop.mutate(session.id, {
       onSuccess: () => {
         setAsked(null);
-        showToast({ title: t("sessions.toast.stopped"), hint: t("sessions.toast.stoppedHint") });
+        showToast({ title: t("sessions.toast.stopped"), hint: t(isLaunch(session) ? "sessions.toast.stoppedLaunchHint" : "sessions.toast.stoppedHint") });
       },
       onError: (error) => showToast({ title: t("sessions.toast.stopFailed"), hint: errorText(error), tone: "danger" }),
     });
@@ -423,7 +426,7 @@ export function SessionsLivePage() {
     onStop: (s) => {
       // sessions-live FR-64: a session that works or waits on the person asks first.
       const confirm = stopConfirmOf(s);
-      if (confirm === null) stopNow(s.id);
+      if (confirm === null) stopNow(s);
       else ask({ kind: "stop", session: s, confirm });
     },
     onArchive: (s) => {
@@ -674,7 +677,7 @@ export function SessionsLivePage() {
         cancelLabel={t("sessions.archiveConfirm.cancel")}
         isPending={pending.isPending}
         error={pending.isError ? errorText(pending.error) : null}
-        onConfirm={() => asked && (asked.kind === "stop" ? stopNow(asked.session.id) : archiveNow(asked.session.id))}
+        onConfirm={() => asked && (asked.kind === "stop" ? stopNow(asked.session) : archiveNow(asked.session.id))}
         onCancel={() => {
           pending.reset();
           setAsked(null);

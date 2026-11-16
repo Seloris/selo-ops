@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isLaunch,
   archivedSessions,
   closedSessions,
   countsOf,
@@ -100,6 +101,38 @@ describe("sortSessions", () => {
 
     // Assert
     expect(ids(sorted)).toEqual(["ask-new", "ask-old", "permission", "commit", "stopped", "working", "turn", "done"]);
+  });
+});
+
+describe("a launched session not yet seen by the export (`session` BR-35)", () => {
+  it("sorts « Bloquée au démarrage » after the commits and « Démarrage… » after the sessions at work", () => {
+    // Arrange
+    const commit = buildSession({ id: "commit", state: "awaiting-commit" });
+    const blocked = buildSession({ id: "blocked", state: "start-blocked" });
+    const stopped = buildSession({ id: "stopped", state: "stopped" });
+    const working = buildSession({ id: "working", state: "working" });
+    const starting = buildSession({ id: "starting", state: "starting" });
+    const turn = buildSession({ id: "turn", state: "turn-ended" });
+
+    // Act
+    const sorted = sortSessions([turn, starting, working, stopped, blocked, commit]);
+
+    // Assert
+    expect(ids(sorted)).toEqual(["commit", "blocked", "stopped", "working", "starting", "turn"]);
+  });
+
+  it("counts « Bloquée au démarrage » among those to handle, never « Démarrage… » (`session` BR-04)", () => {
+    // Act
+    const counts = countsOf([buildSession({ state: "start-blocked" }), buildSession({ state: "starting" })]);
+
+    // Assert
+    expect(counts).toMatchObject({ open: 2, todo: 1 });
+  });
+
+  it("is told by its type of work « launch »", () => {
+    // Act / Assert
+    expect(isLaunch(buildSession({ flow: "launch", state: "starting" }))).toBe(true);
+    expect(isLaunch(buildSession({ flow: "free" }))).toBe(false);
   });
 });
 

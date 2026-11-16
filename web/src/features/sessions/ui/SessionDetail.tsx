@@ -6,7 +6,7 @@ import { Fragment, useId, useState, type ComponentProps, type CSSProperties, typ
 import { ArchiveIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, isTodo, type Session } from "../data/sessionView.ts";
+import { ageMs, isLaunch, isTodo, type Session } from "../data/sessionView.ts";
 import type { DetailSection } from "./detailSections.ts";
 import type { FileSummary } from "../data/useFileSummaryQuery.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
@@ -444,7 +444,7 @@ export function SessionDetail({
         <span>{s.effort ?? unknown}</span>
         <span className={styles.key}>{t("sessions.detail.permissions")}</span>
         <span>{s.permissionMode ?? unknown}</span>
-        {!s.isOutsideSelo && (
+        {!s.isOutsideSelo && !isLaunch(s) && (
           <>
             <span className={styles.key}>{t("sessions.detail.blueprint")}</span>
             <span className={styles.mono}>{s.blueprint ?? unknown}</span>
@@ -498,15 +498,20 @@ export function SessionDetail({
           <span>{t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}</span>
         </div>
         <div className={styles.actions}>
-          <Button variant="primary" size="sm" onClick={() => actions.onResume(s)}>
-            <OpenIcon />
-            {t("sessions.actions.open")}
-          </Button>
-          <Button size="sm" onClick={() => actions.onEditNote(s)}>
-            <NoteIcon />
-            {t("sessions.actions.note")}
-          </Button>
-          <FlagButton id={s.id} flags={actions.flags} />
+          {/* sessions-live FR-77: a launch the export has not seen yet offers only « Arrêter » and « Écran ». */}
+          {!isLaunch(s) && (
+            <>
+              <Button variant="primary" size="sm" onClick={() => actions.onResume(s)}>
+                <OpenIcon />
+                {t("sessions.actions.open")}
+              </Button>
+              <Button size="sm" onClick={() => actions.onEditNote(s)}>
+                <NoteIcon />
+                {t("sessions.actions.note")}
+              </Button>
+              <FlagButton id={s.id} flags={actions.flags} />
+            </>
+          )}
           {s.canStop && (
             <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
               <StopIcon />
@@ -530,10 +535,17 @@ export function SessionDetail({
             </span>
           )}
         </div>
-        <NotifySwitch id={s.id} flags={actions.flags} />
+        {!isLaunch(s) && <NotifySwitch id={s.id} flags={actions.flags} />}
       </div>
 
-      {isFullscreen ? (
+      {isLaunch(s) ? (
+        // sessions-live FR-77: before the export sees it, only what it awaits, its screen and its settings.
+        <div className={styles.body}>
+          {awaitedSection}
+          {screenSection}
+          {settingsSection}
+        </div>
+      ) : isFullscreen ? (
         // Full screen only: the sections become cards in two stacks, the narrow one with the state of the session
         // and its outcome (what is awaited, closing, recap and files), the wide one with the conversation, the screen, the usage, the subagents and the settings.
         <div className={`${styles.body} ${styles.cards}`}>
