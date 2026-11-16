@@ -96,10 +96,7 @@ Done: [blueprints/2026-11-16-web-push.md](blueprints/2026-11-16-web-push.md), la
 
 ### 6. Reply to an idle session
 
-- For a CLI session whose turn ended (a commit proposed as text, « continue », a free follow-up): buttons for the usual replies and a free-text field.
-- Sent by resuming the session with a prompt (Q4), no terminal.
-- A session open elsewhere (desktop app, terminal) is not resumed this way, since that would run a second copy beside the open one; the `Stop` hook (Q6) is the candidate for those, built only if the need shows.
-- Depends on: step 0 (Q4, Q5).
+Done: [blueprints/2026-11-16-idle-reply.md](blueprints/2026-11-16-idle-reply.md), built (`0487673`, `b0a0ed9`, spec merged `8585844`). Not tried against a real `claude` yet.
 
 ### 7. Conversation in the detail
 
