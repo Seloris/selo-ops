@@ -236,7 +236,7 @@ function toSession(
   const canStop = stopRefusalOf({ runId: current.id, isClosed, link: link ?? null }, stop) === null;
   // `session` BR-31: Claude Code shows no dialog while a hook waits, so its wait holds the session whatever else says; a
   // read-only one shows only while Claude Code says the session waits on it. A stopped or closed session's hook is gone.
-  const held = pending.find((w) => isHeld(w, now));
+  const held = isClosed ? undefined : pending.find((w) => isHeld(w, now));
   const waits = isClosed || isStopped ? [] : pending.filter((w) => isHeld(w, now) || (w.kind === "question" ? isMissedQuestion : permissionWait !== undefined));
   const waitState = held && (held.kind === "question" ? "awaiting-answer" : "awaiting-permission");
   const state = isStopped ? "stopped" : (waitState ?? (permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase));

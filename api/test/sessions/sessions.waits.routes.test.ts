@@ -122,6 +122,31 @@ describe("waits of the export", () => {
       expect(session).toMatchObject({ state: "stopped", waits: [] });
     });
 
+    it("keeps the phase of a session ended in Claude Code, its waits hidden", async () => {
+      // Arrange
+      const file = buildSessionFile({ status: "ended", current: buildRun({ phase: "turn-ended" }) });
+      ctx.seed.session(file);
+      ctx.seed.pending(buildPendingFile({ sessionId: file.sessionId }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "turn-ended", isClosed: true, waits: [] });
+    });
+
+    it("skips a wait whose stamp is no UUID", async () => {
+      // Arrange
+      const file = exported("working");
+      ctx.seed.pending(buildPendingFile({ sessionId: file.sessionId, stamp: "not-a-uuid" }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "working", waits: [] });
+    });
+
     it("skips an unreadable wait and one of another schema version", async () => {
       // Arrange
       const file = exported("working");

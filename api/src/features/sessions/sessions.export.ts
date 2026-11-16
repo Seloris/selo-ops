@@ -116,7 +116,8 @@ const pendingQuestionSchema = z.object({
 
 export const pendingFileSchema = z.object({
   schemaVersion: z.literal(1),
-  stamp: z.string(),
+  // A UUID, as the answer route takes it: a wait no answer could reach is not listed.
+  stamp: z.uuid(),
   kind: z.enum(["question", "permission"]),
   sessionId: z.string(),
   agentId: z.string().nullish(),
