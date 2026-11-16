@@ -39,6 +39,9 @@ const WAITS: DemoWait[] = [
   // A subagent's Bash permission, with its description.
   { stamp: "c3f5e4d6-7d80-4b92-8c13-d4e5f6a7b803", sessionId: "7c3a9e51-0f2b-4d84-a6e7-b19d4c2f8a03", kind: "permission", agentId: "agent-0", waiting: true, age: 4,
     toolName: "Bash", summary: "npm run build && npx eslint src/features/sessions", description: "Construire le front et linter la feature sessions" },
+  // The main session's own permission on the same session, newer: several waits show oldest first.
+  { stamp: "a7d9c8b0-b1c4-4fd6-8a57-b8c9daebfc07", sessionId: "7c3a9e51-0f2b-4d84-a6e7-b19d4c2f8a03", kind: "permission", agentId: null, waiting: true, age: 2,
+    toolName: "Edit", summary: "web/src/features/sessions/ui/SessionRow.tsx", description: null },
   // Read-only: the permission dialog Claude Code shows (the session's seeded permission wait, `session` BR-16).
   { stamp: "d4a6f5e7-8e91-4ca3-9d24-e5f6a7b8c904", sessionId: "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18", kind: "permission", agentId: null, waiting: false, age: 240,
     toolName: "Bash", summary: "rm -rf android/app/build/intermediates/photo-cache && npx react-native run-android --variant=debug",

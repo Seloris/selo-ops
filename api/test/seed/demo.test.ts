@@ -61,7 +61,7 @@ describe("demo", { timeout: 30_000 }, () => {
     // Assert
     expect(remote.body).toMatchObject({ phone: true });
     const held = waits.filter((w) => w.isWaiting);
-    expect(held.map((w) => w.kind).sort()).toEqual(["permission", "question", "question"]);
+    expect(held.map((w) => w.kind).sort()).toEqual(["permission", "permission", "question", "question"]);
     expect(held.some((w) => w.questions?.some((q) => q.multiSelect))).toBe(true);
     expect(held.some((w) => w.agentId !== null)).toBe(true);
     const readOnly = waits.filter((w) => !w.isWaiting);
