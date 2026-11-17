@@ -3,28 +3,37 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
+import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { BUG_ANALYSIS_MAX } from "./bugAnalysis.ts";
 // The « Note » dialog's recipe (FR-40).
 import styles from "./NoteDialog.module.css";
 
-// sessions-live FR-99: « Analyser le bug », a small dialog with the person's optional text; open while mounted, like
-// « Note » (FR-40). A refused send keeps it and its text, its reason under the button.
+export type FeedbackKind = "bug" | "other";
+
+// sessions-live FR-99: « Faire un retour », a small dialog with the person's choice, « Bug » first, and their text,
+// optional for « Bug », required for « Autre »; open while mounted, like « Note » (FR-40). A refused send keeps it and
+// its text, its reason under the button. `bugOff`: why « Bug » cannot be sent, null while it can.
 export function BugAnalysisDialog({
   isPending,
   error,
+  bugOff,
   onSend,
   onClose,
 }: {
   isPending: boolean;
   error: string | null;
-  onSend(text: string): void;
+  bugOff: string | null;
+  onSend(kind: FeedbackKind, text: string): void;
   onClose(): void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [kind, setKind] = useState<FeedbackKind>("bug");
   const [text, setText] = useState("");
+  const isOther = kind === "other";
+  const blocked = isOther ? (text.trim() === "" ? t("sessions.bugAnalysis.emptyOther") : null) : bugOff;
   const send = () => {
-    if (!isPending) onSend(text.trim());
+    if (!isPending && blocked === null) onSend(kind, text.trim());
   };
 
   useEffect(() => {
@@ -53,8 +62,17 @@ export function BugAnalysisDialog({
         }}
       >
         <h2 id="bug-analysis-dialog-title">{t("sessions.bugAnalysis.title")}</h2>
-        <p className={styles.hint}>{t("sessions.bugAnalysis.hint")}</p>
-        <Field label={t("sessions.bugAnalysis.label")} error={null}>
+        <Segmented
+          label={t("sessions.bugAnalysis.kind")}
+          options={[
+            { value: "bug", label: t("sessions.bugAnalysis.kind.bug") },
+            { value: "other", label: t("sessions.bugAnalysis.kind.other") },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+        <p className={styles.hint}>{t(isOther ? "sessions.bugAnalysis.hintOther" : "sessions.bugAnalysis.hint")}</p>
+        <Field label={t(isOther ? "sessions.bugAnalysis.labelOther" : "sessions.bugAnalysis.label")} error={null}>
           {(control) => (
             <TextArea
               {...control}
@@ -77,10 +95,12 @@ export function BugAnalysisDialog({
           <Button variant="quiet" disabled={isPending} onClick={onClose}>
             {t("sessions.bugAnalysis.cancel")}
           </Button>
-          <Button type="submit" variant="primary" disabled={isPending} title={t("sessions.bugAnalysis.shortcut")}>
-            {t("sessions.bugAnalysis.send")}
+          <Button type="submit" variant="primary" disabled={isPending || blocked !== null} title={blocked ?? t("sessions.bugAnalysis.shortcut")}>
+            {t(isOther ? "sessions.bugAnalysis.sendOther" : "sessions.bugAnalysis.send")}
           </Button>
         </div>
+        {/* « Bug » with the monitor off says why at once: a disabled button's title shows only on hover. */}
+        {!isOther && bugOff !== null && <p className={styles.hint}>{bugOff}</p>}
         {error !== null && <ErrorMessage>{error}</ErrorMessage>}
       </form>
     </dialog>

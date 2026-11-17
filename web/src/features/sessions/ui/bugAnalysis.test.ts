@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { Session } from "../data/sessionView.ts";
 import type { SeloSettings } from "../../settings/ui/settingsForm.ts";
-import { bugAnalysisBlock, bugAnalysisBlockText, bugAnalysisErrorText, hasBugAnalysis } from "./bugAnalysis.ts";
+import { bugAnalysisErrorText, feedbackCommand, hasBugAnalysis, isBugMonitorOff } from "./bugAnalysis.ts";
 
 const session = { isBugMonitor: false, isOutsideSelo: false, flow: "fastlane" };
 const settings = (cliLaunch: boolean, bugMonitor: boolean) => ({ seloOps: { cliLaunch, bugMonitor } }) as SeloSettings;
@@ -17,27 +18,25 @@ describe("hasBugAnalysis", () => {
   });
 });
 
-describe("bugAnalysisBlock", () => {
-  it("is free while both switches are on", () => {
-    expect(bugAnalysisBlock(settings(true, true), false)).toBeNull();
+describe("isBugMonitorOff", () => {
+  it("is off until « Moniteur de bugs » reads on", () => {
+    expect(isBugMonitorOff(settings(true, true))).toBe(false);
+    expect(isBugMonitorOff(settings(true, false))).toBe(true);
+    expect(isBugMonitorOff(undefined)).toBe(true);
+  });
+});
+
+describe("feedbackCommand", () => {
+  it("names the session first, then the person's text, so a text starting with a dash still starts no option", () => {
+    expect(feedbackCommand({ id: "s-1", name: "Accueil", request: "Change the home", isRequestCut: false, isRequestImage: false } as Session, "- le bouton est trop petit")).toBe(
+      "Retour sur la session s-1 (« Accueil ») :\n\n- le bouton est trop petit",
+    );
   });
 
-  it("says the CLI mode first, then « Moniteur de bugs »", () => {
-    expect(bugAnalysisBlock(settings(false, false), false)).toBe("cliOff");
-    expect(bugAnalysisBlock(settings(false, true), false)).toBe("cliOff");
-    expect(bugAnalysisBlock(settings(true, false), false)).toBe("monitorOff");
-  });
-
-  it("gives FR-60's reason while the settings cannot be read, and stays disabled while they load", () => {
-    expect(bugAnalysisBlock(undefined, true)).toBe("apiDown");
-    expect(bugAnalysisBlock(undefined, false)).toBe("cliOff");
-    expect(bugAnalysisBlock(settings(true, true), true)).toBeNull();
-  });
-
-  it("says each reason in the page's words", () => {
-    expect(bugAnalysisBlockText("apiDown")).toBe("API injoignable : les réglages n’ont pas pu être lus");
-    expect(bugAnalysisBlockText("cliOff")).toBe("Active le mode CLI dans Réglages");
-    expect(bugAnalysisBlockText("monitorOff")).toBe("Active « Moniteur de bugs » dans Réglages");
+  it("falls back on the session's request when it has no name", () => {
+    expect(feedbackCommand({ id: "s-2", name: null, request: "Add a filter", isRequestCut: true, isRequestImage: false } as Session, "Ajoute un tri")).toBe(
+      "Retour sur la session s-2 (« Add a filter… ») :\n\nAjoute un tri",
+    );
   });
 });
 

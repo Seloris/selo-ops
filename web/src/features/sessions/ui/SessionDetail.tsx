@@ -114,7 +114,7 @@ export function SessionDetail({
   newSessionOff: string | null;
   // sessions-live FR-96: « Orchestrer la suite », only for a free session of a project the export holds.
   onOrchestrateFrom: ((session: Session) => void) | undefined;
-  // sessions-live FR-99: why « Analyser le bug » is disabled, null when it is not, and its dialog.
+  // sessions-live FR-99: why « Faire un retour » is disabled, null when it is not, and its dialog.
   bugAnalysisOff: string | null;
   onAnalyseBug: (session: Session) => void;
 }) {

@@ -46,8 +46,8 @@ import { useSessionTrailsQuery } from "../data/useSessionTrailsQuery.ts";
 import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
 import { useBugAnalysisMutation } from "../data/useBugAnalysisMutation.ts";
-import { BugAnalysisDialog } from "../ui/BugAnalysisDialog.tsx";
-import { bugAnalysisBlock, bugAnalysisBlockText, bugAnalysisErrorText } from "../ui/bugAnalysis.ts";
+import { BugAnalysisDialog, type FeedbackKind } from "../ui/BugAnalysisDialog.tsx";
+import { bugAnalysisErrorText, feedbackCommand, isBugMonitorOff } from "../ui/bugAnalysis.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
@@ -205,8 +205,11 @@ export function SessionsLivePage() {
   const [bulkAsked, setBulkAsked] = useState<{ confirm: Confirm; sessions: Session[] } | null>(null);
   // sessions-live FR-40: the session whose note is being written.
   const [noteFor, setNoteFor] = useState<Session | null>(null);
-  // sessions-live FR-99: the session being sent to the bug monitor.
+  // sessions-live FR-99: the session whose « Faire un retour » is open, and its send while it runs or once it failed.
   const [analysisFor, setAnalysisFor] = useState<Session | null>(null);
+  // Tied to its session: a send that ends after its dialog was closed (a repeated Échap) touches no other one.
+  const [feedbackSend, setFeedbackSend] = useState<{ sessionId: string; isPending: boolean; error: string | null } | null>(null);
+  const feedbackLaunch = useLaunchSessionMutation();
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
   // FR-96: with the form « Orchestrer la suite » opens it on.
   const [newSession, setNewSession] = useState<{ folder: string | null; preset?: Partial<NewSessionForm> } | null>(null);
@@ -222,7 +225,6 @@ export function SessionsLivePage() {
   const newSessionOff = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
   const isNewSessionOff = newSessionOff !== null;
   const newSessionOffText = newSessionOff && t(`sessions.new.${newSessionOff}`);
-  const bugAnalysisOff = bugAnalysisBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
   const launch = useLaunchSessionMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
@@ -501,6 +503,44 @@ export function SessionsLivePage() {
           { projectId: project.id, body: { folder, command, title, isAutoMode, source: { sessionId: s.id, runId: s.runId } } },
           {
             onSuccess: () => done(t("sessions.toast.launched", { project: project.name }), t("sessions.toast.launchedHint")),
+            onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
+          },
+        );
+      },
+      (error: Error) => fail(error.message || t("sessions.toast.failedUnknown")),
+    );
+  };
+
+  // sessions-live FR-99: « Bug » sends the session to the bug monitor (`bug-monitor` BR-08); « Autre » starts a new
+  // session in the checkout holding its folder, the person's text after the session's reference, in the « Mode auto »
+  // FR-61 last remembered (`session` BR-24). A refused or failed send keeps the dialog, its reason under the button.
+  const sendFeedback = (s: Session, kind: FeedbackKind, text: string) => {
+    setFeedbackSend({ sessionId: s.id, isPending: true, error: null });
+    const fail = (error: string) => setFeedbackSend((cur) => (cur?.sessionId === s.id ? { sessionId: s.id, isPending: false, error } : cur));
+    const sent = (toast: Omit<ToastState, "id">) => {
+      setFeedbackSend((cur) => (cur?.sessionId === s.id ? null : cur));
+      setAnalysisFor((cur) => (cur?.id === s.id ? null : cur));
+      showToast(toast);
+    };
+    if (kind === "bug") {
+      bugAnalysis.mutate(
+        { id: s.id, text },
+        {
+          onSuccess: () => sent({ title: t("sessions.bugAnalysis.sent") }),
+          onError: (error) => fail(error instanceof ActionFailure ? bugAnalysisErrorText(error.code, error.message) : errorText(error)),
+        },
+      );
+      return;
+    }
+    fetchProjects().then(
+      (data) => {
+        const request = nextLaunchOf(s.folder, { summary: text, command: feedbackCommand(s, text) }, data.projects, parsePrefs(readStored(PREFS_KEY)));
+        if (!request) return fail(t("sessions.bugAnalysis.noProject"));
+        const { project, folder, command, title, isAutoMode } = request;
+        feedbackLaunch.mutate(
+          { projectId: project.id, body: { folder, command, title, isAutoMode } },
+          {
+            onSuccess: () => sent({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
             onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
           },
         );
@@ -896,9 +936,9 @@ export function SessionsLivePage() {
             onShowScreen={showScreen}
             newSessionOff={newSessionOffText}
             onOrchestrateFrom={canOrchestrateSelected ? (s) => openNewSessionDialog(s.folder, orchestratePresetOf(s)) : undefined}
-            bugAnalysisOff={bugAnalysisOff && bugAnalysisBlockText(bugAnalysisOff)}
+            bugAnalysisOff={newSessionOffText}
             onAnalyseBug={(s) => {
-              bugAnalysis.reset();
+              setFeedbackSend(null);
               setAnalysisFor(s);
             }}
             subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
@@ -982,19 +1022,10 @@ export function SessionsLivePage() {
       {analysisFor && (
         <BugAnalysisDialog
           key={analysisFor.id}
-          isPending={bugAnalysis.isPending}
-          error={bugAnalysis.isError ? (bugAnalysis.error instanceof ActionFailure ? bugAnalysisErrorText(bugAnalysis.error.code, bugAnalysis.error.message) : errorText(bugAnalysis.error)) : null}
-          onSend={(text) =>
-            bugAnalysis.mutate(
-              { id: analysisFor.id, text },
-              {
-                onSuccess: () => {
-                  setAnalysisFor(null);
-                  showToast({ title: t("sessions.bugAnalysis.sent") });
-                },
-              },
-            )
-          }
+          isPending={feedbackSend?.sessionId === analysisFor.id && feedbackSend.isPending}
+          error={feedbackSend?.sessionId === analysisFor.id ? feedbackSend.error : null}
+          bugOff={isBugMonitorOff(cliLaunch.data) ? t("sessions.bugAnalysis.monitorOff") : null}
+          onSend={(kind, text) => sendFeedback(analysisFor, kind, text)}
           onClose={() => setAnalysisFor(null)}
         />
       )}
