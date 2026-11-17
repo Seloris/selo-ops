@@ -4,12 +4,12 @@ import { DictationContext, dictationBlock, insertDictation, type DictationBlock 
 // app FR-19: a recording stops on its own after 10 minutes.
 const MAX_RECORDING_MS = 10 * 60 * 1000;
 
-export type DictationNote = DictationBlock | "micDenied" | "keyRejected" | "failed";
+export type DictationNote = DictationBlock | "micDenied" | "whisperMissing" | "failed";
 export type DictationPhase = "idle" | "recording" | "transcribing";
 
 const noteOf = (error: unknown): DictationNote => {
   const code = error instanceof Error ? error.message : "";
-  return code === "dictation_key_rejected" ? "keyRejected" : code === "dictation_not_configured" ? "noKey" : "failed";
+  return code === "dictation_whisper_missing" ? "whisperMissing" : code === "dictation_not_configured" ? "noWhisper" : "failed";
 };
 
 // app FR-19, FR-20: records from the microphone, then puts the text heard into the field as if typed, so that the
@@ -36,7 +36,7 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
   const block = dictationBlock({
     isSecure: window.isSecureContext,
     canRecord: typeof MediaRecorder !== "undefined" && navigator.mediaDevices !== undefined,
-    hasKey: dictation.hasKey,
+    hasWhisper: dictation.hasWhisper,
   });
 
   const insert = (text: string) => {

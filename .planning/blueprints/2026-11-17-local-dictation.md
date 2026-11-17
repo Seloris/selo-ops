@@ -33,6 +33,10 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 - How does a refused path answer? → `400 validation_failed` keyed `body.seloOps.whisperProgram` or `body.seloOps.whisperModel`, `File not found: {path}`, checked before Claude Code's settings file is written, so a refused save writes nothing (`settings` BR-05).
 - What does the demo seed as paths? → two empty files in its scratch folder (`whisper/whisper-cli.exe`, `whisper/ggml-demo.bin`), so the existence check holds while its transcriber stays a fake.
 - How do the tests reach `execFile`? → injected into the whisper transcriber, as `runClaude` takes its `spawn`.
+- How does the window learn which path was refused? → the save's problem kept as its error's `cause`; `refusedPaths` reads the field errors and takes each path from the changes that save sent, said under its field while the general save error stays hidden.
+- What are the two notes renamed? → `noKey` → `noWhisper`, `keyRejected` → `whisperMissing` (their codes `dictation_not_configured`, `dictation_whisper_missing`).
+- Whisper fields → plain text fields, 500 characters at most, no file picker (a browser gives no full path).
+- Output past `execFile`'s 1 MB buffer → `502 dictation_failed`, not a timeout (review).
 
 ## Stages
 1. api — `feat(local-dictation): api — dictation through whisper.cpp on this machine, OpenAI and its key gone`
@@ -45,7 +49,7 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [-] Browser test: demo at 1280 px passed (both fields shown, a missing and a relative path refused with « Fichier introuvable : {chemin} », emptied paths removed, « Dicter » then says to set the model); 375 px not reached (the browser window kept its minimum width); a real dictation not run (no whisper.cpp nor model on this machine, no microphone in the test browser)
 - [ ] Spec merged

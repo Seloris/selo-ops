@@ -2,20 +2,20 @@ import { createContext } from "react";
 
 // app FR-19: what the shared text field needs to dictate, given once by the app shell; null outside it (no button).
 export interface Dictation {
-  // `settings` BR-07: whether an OpenAI key is saved, never the key.
-  hasKey: boolean;
-  // The text heard; rejects with the API's problem code as its message (`dictation_key_rejected`, …), "" when none.
+  // `settings` BR-07: whether the program and the model of « Dictée » are both set.
+  hasWhisper: boolean;
+  // The text heard; rejects with the API's problem code as its message (`dictation_whisper_missing`, …), "" when none.
   transcribe(audio: Blob): Promise<string>;
 }
 
 export const DictationContext = createContext<Dictation | null>(null);
 
-export type DictationBlock = "insecure" | "noKey";
+export type DictationBlock = "insecure" | "noWhisper";
 
-// app FR-20: why dictation cannot run here, null when it can; the browser's limits first, a key cannot lift them.
-export function dictationBlock({ isSecure, canRecord, hasKey }: { isSecure: boolean; canRecord: boolean; hasKey: boolean }): DictationBlock | null {
+// app FR-20: why dictation cannot run here, null when it can; the browser's limits first, a model cannot lift them.
+export function dictationBlock({ isSecure, canRecord, hasWhisper }: { isSecure: boolean; canRecord: boolean; hasWhisper: boolean }): DictationBlock | null {
   if (!isSecure || !canRecord) return "insecure";
-  return hasKey ? null : "noKey";
+  return hasWhisper ? null : "noWhisper";
 }
 
 // app FR-19: the text heard put in place of the selection, a space before it after a word, cut to the field's limit

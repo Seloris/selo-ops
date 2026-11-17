@@ -9,7 +9,8 @@ export function useSaveSettingsMutation() {
   return useMutation({
     mutationFn: async (changes: components["schemas"]["SeloSettingChanges"]) => {
       const { data, error } = await api.PATCH("/v1/settings", { body: changes });
-      if (error !== undefined) throw new Error(problemMessage(error));
+      // The problem kept as the cause: the window reads its field errors (app FR-21).
+      if (error !== undefined) throw new Error(problemMessage(error), { cause: error });
       return data;
     },
     onSuccess: async () => {

@@ -209,17 +209,6 @@
   border-radius: var(--radius-control);
 }
 
-.keySaved {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
-
-.keySaved > button {
-  margin-left: auto;
-}
-
 .dictationDesc {
   font-size: 0.8em;
   line-height: 1.35;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canChooseWorkerCheck, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { canChooseWorkerCheck, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -25,7 +25,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, workerCheck: false, phone: true, waitSeconds: 570, hasOpenaiKey: false };
+const off = { cliLaunch: false, workerCheck: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -116,19 +116,25 @@ describe("changesOf", () => {
     });
   });
 
-  it("saves a typed OpenAI key, trimmed, and counts a blank one as no change (app FR-21)", () => {
-    const initial = choicesOf(empty, catalog, off);
-    expect(initial.openaiKey).toBe("");
-    expect(changesOf(initial, { ...initial, openaiKey: "  sk-abc  " }, catalog)).toEqual({ seloOps: { openaiKey: "sk-abc" } });
-    expect(changesOf(initial, { ...initial, openaiKey: "   " }, catalog)).toEqual({});
+  it("saves a Whisper path typed, trimmed, and counts the same path as no change (app FR-21)", () => {
+    const initial = choicesOf(empty, catalog, { ...off, whisperModel: "D:/models/ggml.bin" });
+    expect(initial).toMatchObject({ whisperProgram: "", whisperModel: "D:/models/ggml.bin" });
+    expect(changesOf(initial, { ...initial, whisperProgram: "  D:/whisper/whisper-cli.exe  " }, catalog)).toEqual({ seloOps: { whisperProgram: "D:/whisper/whisper-cli.exe" } });
+    expect(changesOf(initial, { ...initial, whisperModel: " D:/models/ggml.bin " }, catalog)).toEqual({});
+    expect(changesOf(initial, { ...initial, whisperProgram: "   " }, catalog)).toEqual({});
   });
 
-  it("removes a saved key on « Supprimer », and saves the new one typed after it (app FR-21)", () => {
-    const initial = choicesOf(empty, catalog, { ...off, hasOpenaiKey: true });
-    expect(initial.hasOpenaiKey).toBe(true);
-    expect(changesOf(initial, { ...initial }, catalog)).toEqual({});
-    expect(changesOf(initial, { ...initial, hasOpenaiKey: false }, catalog)).toEqual({ seloOps: { openaiKey: null } });
-    expect(changesOf(initial, { ...initial, hasOpenaiKey: false, openaiKey: "sk-new" }, catalog)).toEqual({ seloOps: { openaiKey: "sk-new" } });
+  it("removes a saved Whisper path once its field is emptied (app FR-21)", () => {
+    const initial = choicesOf(empty, catalog, { ...off, whisperProgram: "D:/whisper/whisper-cli.exe" });
+    expect(changesOf(initial, { ...initial, whisperProgram: " " }, catalog)).toEqual({ seloOps: { whisperProgram: null } });
+  });
+
+  it("names the Whisper paths the API refused, from its field errors (app FR-21)", () => {
+    const sent = { SELO_COMMIT: "auto" as const, seloOps: { whisperProgram: "whisper-cli.exe", whisperModel: "D:/models/absent.bin" } };
+    expect(refusedPaths({ errors: { "body.seloOps.whisperModel": ["File not found: D:/models/absent.bin"] } }, sent)).toEqual({ whisperModel: "D:/models/absent.bin" });
+    expect(refusedPaths({ errors: { "body.seloOps.whisperProgram": ["File not found"], "body.SELO_COMMIT": ["bad"] } }, sent)).toEqual({ whisperProgram: "whisper-cli.exe" });
+    expect(refusedPaths({ detail: "The settings file could not be written" }, sent)).toEqual({});
+    expect(refusedPaths(undefined, undefined)).toEqual({});
   });
 
   it("counts « Autre » holding the same delay as no change", () => {

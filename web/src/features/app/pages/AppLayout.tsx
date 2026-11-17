@@ -10,6 +10,7 @@ import { useNotifyChoice } from "../../settings/data/useNotifyChoice.ts";
 import { useSaveSettingsMutation } from "../../settings/data/useSaveSettingsMutation.ts";
 import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
+import { refusedPaths } from "../../settings/ui/settingsForm.ts";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
 import { usePendingBuildsQuery } from "../data/usePendingBuilds.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
@@ -104,6 +105,7 @@ export function AppLayout() {
           loadError={settingsQuery.isError ? settingsQuery.error.message || t("settings.dialog.errorUnknown") : null}
           isSaving={saveSettings.isPending}
           saveError={saveSettings.isError ? saveSettings.error.message || t("settings.dialog.errorUnknown") : null}
+          refused={saveSettings.isError ? refusedPaths(saveSettings.error.cause, saveSettings.variables) : {}}
           onSave={(changes) =>
             saveSettings.mutate(changes, {
               // app FR-11: the window closes, a toast says so.

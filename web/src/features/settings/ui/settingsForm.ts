@@ -25,9 +25,19 @@ export interface SettingsChoices {
   isPhone: boolean;
   waitChoice: string;
   waitOther: string;
-  // app FR-21: whether a key is saved (« Supprimer » turns it off), and the key typed, "" while none (`settings` BR-07: never read back).
-  hasOpenaiKey: boolean;
-  openaiKey: string;
+  // app FR-21: the program and the model of « Dictée » as typed, "" while not set (`settings` BR-07).
+  whisperProgram: string;
+  whisperModel: string;
+}
+
+export const WHISPER_PATHS = ["whisperProgram", "whisperModel"] as const;
+export type WhisperPath = (typeof WHISPER_PATHS)[number];
+
+// app FR-21: the paths a failed save refused, from the API's field errors (`body.seloOps.{path}`), each with the
+// path that save sent, so that a field edited since never shows a path nobody checked.
+export function refusedPaths(problem: unknown, sent: SettingChanges | undefined): Partial<Record<WhisperPath, string>> {
+  const errors = typeof problem === "object" && problem !== null ? (problem as { errors?: Record<string, unknown> }).errors : undefined;
+  return Object.fromEntries(WHISPER_PATHS.filter((which) => errors?.[`body.seloOps.${which}`] !== undefined).map((which) => [which, sent?.seloOps?.[which] ?? ""]));
 }
 
 // app FR-18: 1 min, 3 min, 5 min, 9 min 30; `settings` BR-06: whole seconds from 30 to 570.
@@ -68,8 +78,8 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     waitChoice: WAIT_PRESETS.includes(seloOps.waitSeconds) ? String(seloOps.waitSeconds) : "other",
     // « Autre » opens on the delay saved, so that choosing it changes nothing until the field does.
     waitOther: String(seloOps.waitSeconds),
-    hasOpenaiKey: seloOps.hasOpenaiKey,
-    openaiKey: "",
+    whisperProgram: seloOps.whisperProgram ?? "",
+    whisperModel: seloOps.whisperModel ?? "",
   };
 }
 
@@ -116,10 +126,11 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (current.isPhone !== initial.isPhone) seloOps.phone = current.isPhone;
   const waitSeconds = waitSecondsOf(current);
   if (waitSeconds !== null && waitSeconds !== waitSecondsOf(initial)) seloOps.waitSeconds = waitSeconds;
-  // app FR-21: a key typed replaces the saved one; « Supprimer » with none typed removes it.
-  const openaiKey = current.openaiKey.trim();
-  if (openaiKey !== "") seloOps.openaiKey = openaiKey;
-  else if (initial.hasOpenaiKey && !current.hasOpenaiKey) seloOps.openaiKey = null;
+  // app FR-21: a path changed is saved trimmed; an emptied field removes it.
+  for (const which of WHISPER_PATHS) {
+    const path = current[which].trim();
+    if (path !== initial[which].trim()) seloOps[which] = path === "" ? null : path;
+  }
   if (Object.keys(seloOps).length > 0) changes.seloOps = seloOps;
   return changes as SettingChanges;
 }

@@ -35,16 +35,16 @@ describe("insertDictation", () => {
 });
 
 describe("dictationBlock", () => {
-  it("is null on a secure page with a recorder and a key", () => {
-    expect(dictationBlock({ isSecure: true, canRecord: true, hasKey: true })).toBeNull();
+  it("is null on a secure page with a recorder and both Whisper paths set", () => {
+    expect(dictationBlock({ isSecure: true, canRecord: true, hasWhisper: true })).toBeNull();
   });
 
-  it("says insecure on a page served otherwise, or without a recorder, before the key", () => {
-    expect(dictationBlock({ isSecure: false, canRecord: true, hasKey: true })).toBe("insecure");
-    expect(dictationBlock({ isSecure: true, canRecord: false, hasKey: false })).toBe("insecure");
+  it("says insecure on a page served otherwise, or without a recorder, before the paths", () => {
+    expect(dictationBlock({ isSecure: false, canRecord: true, hasWhisper: true })).toBe("insecure");
+    expect(dictationBlock({ isSecure: true, canRecord: false, hasWhisper: false })).toBe("insecure");
   });
 
-  it("says noKey while no key is saved", () => {
-    expect(dictationBlock({ isSecure: true, canRecord: true, hasKey: false })).toBe("noKey");
+  it("says noWhisper while the program or the model is not set", () => {
+    expect(dictationBlock({ isSecure: true, canRecord: true, hasWhisper: false })).toBe("noWhisper");
   });
 });

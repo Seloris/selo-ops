@@ -26,6 +26,8 @@ import {
   type SettingsChoices,
   WAIT_PRESETS,
   waitSecondsOf,
+  WHISPER_PATHS,
+  type WhisperPath,
 } from "./settingsForm.ts";
 import styles from "./SettingsDialog.module.css";
 
@@ -75,12 +77,13 @@ function withCode(text: string, name: string, code: string): ReactNode {
   );
 }
 
-// app FR-08 to FR-13, FR-18: the person's selo settings, read from the file when the window opens, and Selo Ops' own.
+// app FR-08 to FR-13, FR-18, FR-21: the person's selo settings, read from the file when the window opens, and Selo Ops' own.
 export function SettingsDialog({
   settings,
   loadError,
   isSaving,
   saveError,
+  refused,
   onSave,
   onClose,
 }: {
@@ -89,6 +92,8 @@ export function SettingsDialog({
   loadError: string | null;
   isSaving: boolean;
   saveError: string | null;
+  // app FR-21: the Whisper paths the last save refused, as sent, each said under its field instead of saveError.
+  refused: Partial<Record<WhisperPath, string>>;
   onSave(changes: SettingChanges): void;
   onClose(): void;
 }) {
@@ -126,7 +131,7 @@ export function SettingsDialog({
           <Preview settings={settings} changes={changes} />
         </div>
       )}
-      {saveError !== null && <ErrorMessage>{t("settings.saveError", { message: saveError })}</ErrorMessage>}
+      {saveError !== null && Object.keys(refused).length === 0 && <ErrorMessage>{t("settings.saveError", { message: saveError })}</ErrorMessage>}
       <div className={styles.actions}>
         <span className={styles.hint}>{pending > 0 ? tn("settings.foot.pending", pending) : null}</span>
         <Button variant="quiet" disabled={isSaving} onClick={onClose}>
@@ -211,32 +216,16 @@ export function SettingsDialog({
         </fieldset>
         <fieldset className={styles.section}>
           <SectionHead label={t("settings.dictation.label")} when="now" />
-          {/* app FR-21, `settings` BR-07: a saved key is never shown, only that there is one. */}
+          {/* app FR-21, `settings` BR-07: full paths of files on this machine; a path to no file is refused under its field. */}
           <div className={styles.dictation}>
-            {choices.hasOpenaiKey ? (
-              <div className={styles.keySaved}>
-                <span className={styles.name}>{t("settings.openaiKey.label")}</span>
-                <span className={styles.flag}>{t("settings.openaiKey.saved")}</span>
-                <Button variant="quiet" size="sm" onClick={() => setChoices((c) => ({ ...c, hasOpenaiKey: false }))}>
-                  {t("settings.openaiKey.remove")}
-                </Button>
-              </div>
-            ) : (
-              <Field label={t("settings.openaiKey.label")} error={null}>
+            {WHISPER_PATHS.map((which) => (
+              <Field key={which} label={t(`settings.${which}.label`)} error={refused[which] !== undefined ? t("settings.whisper.notFound", { path: refused[which] }) : null}>
                 {(control) => (
-                  <TextInput
-                    {...control}
-                    type="password"
-                    autoComplete="new-password"
-                    spellCheck={false}
-                    maxLength={200}
-                    value={choices.openaiKey}
-                    onChange={(event) => setChoices((c) => ({ ...c, openaiKey: event.target.value }))}
-                  />
+                  <TextInput {...control} spellCheck={false} maxLength={500} value={choices[which]} onChange={(event) => setChoices((c) => ({ ...c, [which]: event.target.value }))} />
                 )}
               </Field>
-            )}
-            <span className={styles.dictationDesc}>{t("settings.openaiKey.desc")}</span>
+            ))}
+            <span className={styles.dictationDesc}>{t("settings.whisper.desc")}</span>
           </div>
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>

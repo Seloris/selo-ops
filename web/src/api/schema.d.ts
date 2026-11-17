@@ -49,7 +49,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Transcribe a dictation's audio through OpenAI, with the key of « Dictée »; nothing kept */
+        /** Transcribe a dictation's audio on this machine, with the program and the model of « Dictée »; nothing kept */
         post: {
             parameters: {
                 query?: never;
@@ -59,9 +59,7 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "audio/webm": string;
-                    "audio/mp4": string;
-                    "audio/ogg": string;
+                    "audio/wav": string;
                 };
             };
             responses: {
@@ -74,7 +72,7 @@ export interface paths {
                         "application/json": components["schemas"]["Transcription"];
                     };
                 };
-                /** @description An empty body, or a type other than webm, mp4 or ogg audio */
+                /** @description An empty body, or a type other than audio/wav */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -83,7 +81,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description No OpenAI key saved (dictation_not_configured) */
+                /** @description The program or the model is not saved (dictation_not_configured), or a saved one is gone (dictation_whisper_missing) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -101,7 +99,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description OpenAI refused the key (dictation_key_rejected) or failed (dictation_failed) */
+                /** @description whisper.cpp failed (dictation_failed) */
                 502: {
                     headers: {
                         [name: string]: unknown;
@@ -110,7 +108,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description OpenAI did not answer within 60 s */
+                /** @description whisper.cpp did not end within 5 minutes (dictation_timeout) */
                 504: {
                     headers: {
                         [name: string]: unknown;
@@ -1518,7 +1516,7 @@ export interface paths {
                         "application/json": components["schemas"]["SeloSettings"];
                     };
                 };
-                /** @description An unknown key, or a value not allowed (a delay outside 30 to 570 seconds) */
+                /** @description An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2114,7 +2112,8 @@ export interface components {
             workerCheck: boolean;
             phone: boolean;
             waitSeconds: number;
-            hasOpenaiKey: boolean;
+            whisperProgram: string | null;
+            whisperModel: string | null;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -2142,7 +2141,8 @@ export interface components {
                 workerCheck?: boolean;
                 phone?: boolean;
                 waitSeconds?: number;
-                openaiKey?: string | null;
+                whisperProgram?: string | null;
+                whisperModel?: string | null;
             };
         };
         StatsResponse: {
