@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../data/sessionView.ts";
-import { currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, spanText, trailChapters, trailLines, trailPath, type Subagent, type TrailEntry, type TrailRun } from "./trail.ts";
+import { currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, spanText, trailChapters, trailLines, trailPath, type Subagent, type TrailEntry, type TrailRun } from "./trail.ts";
 
 describe("skillColor", () => {
   it("colours the lane skills, build as a blueprint, mockup as its flow, and leaves the others neutral", () => {
@@ -385,5 +385,17 @@ describe("earlierRuns", () => {
 
     // Assert
     expect(starts).toEqual([at(1), at(5)]);
+  });
+
+  it("gives the current run's own prompt, else the session's request when no run is listed", () => {
+    // Arrange
+    const session = { request: "Orchestre la refonte", isRequestCut: false, isRequestImage: false };
+    const events = { since: at(1), request: "Selo Ops : du nouveau dans tes sessions enfants", isRequestCut: true, isRequestImage: false, usage: null };
+
+    // Act
+    const prompts = [currentRunPrompt({ ...session, runs: [{ ...events, since: at(0), request: "Orchestre la refonte" }, events] }), currentRunPrompt({ ...session, runs: [] })];
+
+    // Assert
+    expect(prompts.map((p) => p.request)).toEqual(["Selo Ops : du nouveau dans tes sessions enfants", "Orchestre la refonte"]);
   });
 });

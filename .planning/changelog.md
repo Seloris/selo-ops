@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Fixed — An orchestrator's title on Sessions live now stays your request instead of turning into « Selo Ops : du nouveau dans tes sessions enfants… » each time Selo Ops tells it about its sub-sessions; its « Déroulé » still lists those messages.
 - Fixed — A session an orchestrator starts now keeps its accented letters (é, è, ê) in its request and title instead of « � » diamonds; sessions already started keep their diamonds, which came in with their request.
 - Changed — In a session's detail on Sessions live, « Écran » is now a tab after « Conversation », filling the panel, instead of a folded section at the bottom of « Détails »; « Voir l'écran » opens that tab, and « Conversation » stays the tab shown by default.
 - Fixed — Sub-sessions an orchestrator starts stay nested under it on Sessions live again: a second Selo Ops API started on the same checkout now stops at once instead of silently losing the links it recorded.

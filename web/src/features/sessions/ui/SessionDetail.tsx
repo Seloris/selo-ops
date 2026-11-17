@@ -16,7 +16,7 @@ import type { ConversationThread as Thread } from "../data/useConversationQuery.
 import { ConversationThread } from "./ConversationThread.tsx";
 import { fileTotals } from "./fileTotals.ts";
 import { FileTree, LineCounts } from "./FileTree.tsx";
-import { bareStep, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
+import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
@@ -412,8 +412,8 @@ export function SessionDetail({
           <li className={styles.prompt}>
             <div className={styles.promptRow}>
               <span className={styles.when}>{runTimeText(currentRunSince(s) ?? lastChapter.at, now)}</span>
-              <span className={styles.promptText} title={requestText(s)}>
-                {requestText(s)}
+              <span className={styles.promptText} title={runRequestText(currentRunPrompt(s))}>
+                {runRequestText(currentRunPrompt(s))}
               </span>
               <span className={styles.how}>
                 <span>{t("sessions.trail.currentPrompt")}</span>

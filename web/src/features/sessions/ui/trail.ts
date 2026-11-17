@@ -50,6 +50,9 @@ export type TrailRun = SessionTrails["runs"][number];
 // The current prompt's start: its run's, the latest kept, else its first line kept.
 export const currentRunSince = (s: Pick<Session, "runs" | "trail">): string | null => s.runs[s.runs.length - 1]?.since ?? s.trail[0]?.at ?? null;
 
+// The current run's own prompt: the session's request skips Selo Ops' events prompts (`session` BR-10), this line never does.
+export const currentRunPrompt = (s: Pick<Session, "runs" | "request" | "isRequestCut" | "isRequestImage">) => s.runs[s.runs.length - 1] ?? s;
+
 // sessions-live FR-41: the session's earlier prompts that kept a history, oldest first; none outside selo. A prompt
 // that started with the current one or after (a history read across a new prompt) is never an earlier one.
 export function earlierRuns(s: Pick<Session, "isOutsideSelo" | "runs" | "trail">, runs: readonly TrailRun[] | undefined): TrailRun[] {
