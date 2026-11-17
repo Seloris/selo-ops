@@ -30,7 +30,7 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), apiUrl: "http://127.0.0.1:3101" });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: folders.codeDir, bugsDir: join(folders.scratchDir, "bugs") } });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.

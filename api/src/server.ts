@@ -43,6 +43,7 @@ const app = createApp({
   webDir: config.WEB_DIST_DIR,
   rebuildStateFile: config.rebuildStateFile,
   apiUrl: config.apiUrl,
+  bugMonitor: config.bugMonitor,
 });
 serve(app);
 console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);

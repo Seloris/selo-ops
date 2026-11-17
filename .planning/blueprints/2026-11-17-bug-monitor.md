@@ -26,6 +26,10 @@ Pages: none (« Réglages » of `app`) · Domain: `bug-monitor` (new), `session`
 - Where is the list? → One JSON file per bug in `.claude/local/bugs/` of Selo Ops' checkout, the file named by its id (git-ignored: never in any session's `git status`; the monitor's own folder, so auto mode writes it without leaving it; one file per entry, written once by the monitor, so that the later screen changing a status never races the monitor's writes, and a malformed write costs one bug, not the list).
 - How is it seen? → A CLI session named « Moniteur de bugs » in Sessions live, its switch in « Réglages » › « Lancement », off by default; no page (the launch screen is the next work).
 
+### Decided during build
+- Events queued before the switch went off? → Kept, sent once it is on again (BR-04 keeps them until sent; BR-02 « gets no events » read as none sent while off).
+- A closed monitor in Sessions live? → « Répondre » is offered on it too (BR-28: the monitor open or closed is resumable, for the person as for Selo Ops).
+
 ## Technical defaults
 - Record and queue → one `app_settings` entry (monitor session id, events), zod fallback, no table nor migration; the switch in the settings route and contract (`seloOps.bugMonitor`), handoff regenerated.
 - Reuse → `sessions.orchestrators.ts`' queue, cut, bound, retry and in-flight guard serve a second recipient (its header and its resume rule), not a copy; fed on the same watch tick.
@@ -33,6 +37,12 @@ Pages: none (« Réglages » of `app`) · Domain: `bug-monitor` (new), `session`
 - Start → the launch service, CLI mode, Selo Ops' checkout (two levels above the API's module) once the export lists it, request « Moniteur de bugs », auto mode; the name saved in the names store after the launch (as `git show 041ccd8^` had it); a failed start retried a minute later. Shortcut: a launch whose session id Claude Code does not name is not recorded and a minute later another starts, as the old worker; upgrade if seen.
 - Reading a session → the monitor `curl`s Selo Ops' session and conversation routes on `apiUrl`, given in each prompt (`session` BR-27: no path handed over).
 - Prompts → pure functions with their tests; the instructions in English, the events prompt opening with one French line; both restate the bug folder, the entry's keys `id` (`{YYYYMMDD-HHmmss}-{n}`), `status` (`open`, `launched`, `fixed`, `dismissed`), `project` (name, folder), `sessionId`, `title`, `description`, `evidence`, `fixPrompt`, `createdAt`, `updatedAt` (ISO 8601), and the rules of BR-05; the folder from config, `BUGS_DIR` overriding it for tests and the demo.
+
+### Decided during build
+- Shared queue code → `sessions.orchestrators.ts` exports `storeOf` (the serialized `app_settings` value), `batchOf` (header + oldest events within 20 000), `afterSent` and `eventSender` (resume readiness, person's stop, in-flight guard, retry a minute later); the orchestrator and the monitor both use them (orchestrator tests unchanged and green).
+- Keys → switch `bugMonitor`, record `bugMonitorState` (`{ sessionId, events }`) in `app_settings`; `projects.projectIdOf` restored (removed with the worker) to find Selo Ops' project.
+- Closed monitor → the sessions list reads the recorded id and lets `canReply` through a closed session for it alone; a session held by a live process outside the background still refuses.
+- Start → not awaited by the tick, one at a time (a module-level guard), the id recorded before the name is saved; the launch's request « Moniteur de bugs » makes its Remote Control name « selo-ops · Moniteur de bugs ».
 
 ## Stages
 1. api — `feat(bug-monitor): api — the « Moniteur de bugs » session, its « Job done » events and its switch`
@@ -44,7 +54,7 @@ Pages: none (« Réglages » of `app`) · Domain: `bug-monitor` (new), `session`
 - browser (demo): « Réglages › Lancement », the switch on and off with the CLI mode, saved; 1280 and 375 px.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

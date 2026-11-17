@@ -4,6 +4,7 @@ import { LaunchError, type SessionLauncher } from "../launches/launches.launcher
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
+import { bugMonitorIdOf } from "./sessions.bugmonitor.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
@@ -212,6 +213,8 @@ function toSession(
   isInBackground: boolean,
   // sessions-live FR-89: the « Action suivante » launched from the session, every run's.
   nextLaunches: SessionNextLaunch[],
+  // `session` BR-28, `bug-monitor` BR-04: the bug monitor is resumed open or closed.
+  isClosedResumable: boolean,
 ): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -312,7 +315,7 @@ function toSession(
     canStop,
     hasScreen: canStop && isInBackground,
     runId: current.id,
-    canReply: !isClosed && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
+    canReply: (!isClosed || isClosedResumable) && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
     createdAt: new Date(createdAt).toISOString(),
@@ -552,7 +555,7 @@ export function createSessionService({
   questionRuns: { runSessionIds(): Promise<Set<string>> };
   // Resumes a CLI session with a reply (`session` BR-29).
   launcher: Pick<SessionLauncher, "resume">;
-  appSettings: Pick<AppSettingsRepository, "isCliLaunch">;
+  appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read">;
   // `session` BR-33: the waits' pending files read at answer time, and the answers written.
   waitFiles: WaitFiles;
   replyStopPoll?: { intervalMs: number; attempts: number };
@@ -662,6 +665,7 @@ export function createSessionService({
       for (const l of await nextLaunches.list()) launchedNextOf.set(l.sessionId, [...(launchedNextOf.get(l.sessionId) ?? []), l]);
       const parentOf = new Map((await parents.list()).map((p) => [p.sessionId, p.parentId]));
       const orchestratorIds = new Set((await orchestrators.list()).map((o) => o.sessionId));
+      const bugMonitorId = await bugMonitorIdOf(appSettings);
       const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator">): Session => ({
         ...session,
         note: noteOf.get(session.id) ?? null,
@@ -700,6 +704,7 @@ export function createSessionService({
               now,
               inBackground.has(file.sessionId),
               launchedNextOf.get(file.sessionId) ?? [],
+              file.sessionId === bugMonitorId,
             )),
           ),
           ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),

@@ -190,6 +190,9 @@ function createFakeRunner() {
 // (a resume continuing the session under its own id).
 // The API's address the orchestrator's instructions give (`session` BR-39).
 export const API_URL = "http://127.0.0.1:3000";
+// `bug-monitor` BR-01: Selo Ops' own checkout is `code.repo(BUG_MONITOR_ROOT)`, seeded by the test that needs it.
+export const BUG_MONITOR_ROOT = "selo-ops";
+export const BUGS_DIR = join(tmpdir(), "selo-ops-bugs");
 
 export const LAUNCHED_SESSION_ID = "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13";
 const launchedByDefault = () => Promise.resolve<BackgroundJob>({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID });
@@ -349,6 +352,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     isProcessAlive: (pid) => processAlive(pid),
     rebuildStateFile: buildState.file,
     apiUrl: API_URL,
+    bugMonitor: { root: join(code.dir, BUG_MONITOR_ROOT), bugsDir: BUGS_DIR },
   });
   const seed = {
     ...ops.seed,

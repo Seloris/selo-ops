@@ -3,6 +3,7 @@ import type { Database } from "../../db/client.js";
 import { appSettings } from "./settings.table.js";
 
 const CLI_LAUNCH = "cliLaunch";
+const BUG_MONITOR = "bugMonitor";
 
 // The program and the model of « Dictée » (`settings` BR-07): each row named after its setting.
 export interface WhisperPaths {
@@ -15,6 +16,9 @@ export interface AppSettingsRepository {
   // Off while never set.
   isCliLaunch(): Promise<boolean>;
   setCliLaunch(isOn: boolean): Promise<void>;
+  // « Moniteur de bugs » (`bug-monitor` BR-02): off while never set.
+  isBugMonitor(): Promise<boolean>;
+  setBugMonitor(isOn: boolean): Promise<void>;
   // Null while not saved; null removes it.
   whisperPaths(): Promise<WhisperPaths>;
   setWhisperPath(which: keyof WhisperPaths, path: string | null): Promise<void>;
@@ -36,6 +40,8 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
   return {
     isCliLaunch: async () => (await read(CLI_LAUNCH)) === true,
     setCliLaunch: (isOn) => write(CLI_LAUNCH, isOn),
+    isBugMonitor: async () => (await read(BUG_MONITOR)) === true,
+    setBugMonitor: (isOn) => write(BUG_MONITOR, isOn),
     whisperPaths: async () => {
       const pathOf = (value: unknown) => (typeof value === "string" ? value : null);
       return { whisperProgram: pathOf(await read("whisperProgram")), whisperModel: pathOf(await read("whisperModel")) };

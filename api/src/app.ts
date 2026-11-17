@@ -28,6 +28,7 @@ import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
 import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
+import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createOrchestratorEvents } from "./features/sessions/sessions.orchestrators.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
@@ -86,10 +87,12 @@ export interface AppContext {
   webDir?: string | undefined;
   // `app` FR-22: the rebuild script's state file, read on each request; none (the demo): nothing pending.
   rebuildStateFile?: string | undefined;
+  // `bug-monitor` BR-01, BR-06: Selo Ops' own checkout the monitor starts in, and the bug list's folder.
+  bugMonitor: BugMonitorConfig;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -152,16 +155,20 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, stops: sessionStops, sessions, clock });
+  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, names: sessionNames, config: bugMonitor, apiUrl, clock });
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
-  // sessions per tick for the pushes, the orchestrators' events (`session` BR-42) and the children done (BR-40).
+  // sessions per tick for the pushes, the orchestrators' events (`session` BR-42), the bug monitor (`bug-monitor` BR-02,
+  // BR-03) and the children done (BR-40).
   const watch = () => {
     const pushes = push.watch();
     const events = orchestratorEvents.watch();
+    const monitor = bugMonitors.watch();
     return {
       async tick(): Promise<void> {
         const list = await sessions.list();
         const changed = await pushes.tick(list);
         await events.tick(list, changed);
+        await monitor.tick(list, changed);
         await sessions.archiveDoneChildren(changed);
       },
     };

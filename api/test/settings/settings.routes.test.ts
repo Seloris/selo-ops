@@ -288,7 +288,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null });
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {
@@ -347,6 +347,38 @@ describe("settings routes", () => {
 
       // Assert
       expect(res.status).toBe(400);
+    });
+  });
+
+  // `bug-monitor` BR-02, `settings` BR-05: « Moniteur de bugs », off by default, in Selo Ops' database.
+  describe("seloOps.bugMonitor", () => {
+    it("is saved, read back and turned off again, the file left untouched", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+
+      // Act
+      const on = await save({ seloOps: { cliLaunch: true, bugMonitor: true } });
+      const readOn = await read();
+      await save({ seloOps: { bugMonitor: false } });
+
+      // Assert
+      expect(on.status).toBe(200);
+      expect(settingsSchema.parse(on.body).seloOps).toMatchObject({ cliLaunch: true, bugMonitor: true });
+      expect(readOn.seloOps.bugMonitor).toBe(true);
+      expect((await read()).seloOps).toMatchObject({ cliLaunch: true, bugMonitor: false });
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    it("is saved beside an unreadable file", async () => {
+      // Arrange
+      ctx.settings.write("{ broken");
+
+      // Act
+      const res = await save({ seloOps: { bugMonitor: true } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body)).toMatchObject({ state: "unreadable", seloOps: { bugMonitor: true } });
     });
   });
 

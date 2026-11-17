@@ -18,9 +18,11 @@ const envSchema = z.object({
   WEB_DIST_DIR: z.string().min(1).optional(),
   // `app` FR-22: the rebuild script's state file; this checkout's by default, the only one the demo reads when set.
   REBUILD_STATE_FILE: z.string().min(1).optional(),
+  // `bug-monitor` BR-06: the bug list's folder; this checkout's `.claude/local/bugs` by default.
+  BUGS_DIR: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; rebuildStateFile: string; apiUrl: string };
+export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; rebuildStateFile: string; apiUrl: string; bugMonitor: { root: string; bugsDir: string } };
 
 // The repository the running API comes from, two folders above this file in src/ and in dist/ alike.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -47,5 +49,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     rebuildStateFile: parsed.REBUILD_STATE_FILE ?? join(REPO_ROOT, ".claude", "local", "rebuild-state.json"),
     // `session` BR-39: the address an orchestrator posts its children to.
     apiUrl: `http://${parsed.API_HOST === "0.0.0.0" ? "127.0.0.1" : parsed.API_HOST}:${String(parsed.PORT)}`,
+    // `bug-monitor` BR-01, BR-06: the monitor starts in this checkout and writes its bug list beside Selo Ops' other local
+    // files that git ignores.
+    bugMonitor: { root: REPO_ROOT, bugsDir: parsed.BUGS_DIR ?? join(REPO_ROOT, ".claude", "local", "bugs") },
   };
 }

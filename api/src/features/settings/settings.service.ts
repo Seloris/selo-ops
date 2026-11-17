@@ -43,7 +43,7 @@ export function createSettingsService({ file, appSettings, remote }: { file: Set
     const valueOf = (v: unknown) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
     const values = Object.fromEntries(SETTING_KEYS.map((key) => [key, valueOf(env?.[key])])) as SettingValues;
     const { phone, waitSeconds } = remote.read();
-    const seloOps = { cliLaunch: await appSettings.isCliLaunch(), phone, waitSeconds, ...(await appSettings.whisperPaths()) };
+    const seloOps = { cliLaunch: await appSettings.isCliLaunch(), bugMonitor: await appSettings.isBugMonitor(), phone, waitSeconds, ...(await appSettings.whisperPaths()) };
     return { path: file.path, state: read.state, error: read.state === "unreadable" ? read.error : null, values, catalog: CATALOG, seloOps };
   };
 
@@ -85,6 +85,7 @@ export function createSettingsService({ file, appSettings, remote }: { file: Set
       const read = saveFile(changes);
       if (seloOps?.phone !== undefined || seloOps?.waitSeconds !== undefined) remote.save({ phone: seloOps.phone, waitSeconds: seloOps.waitSeconds });
       if (seloOps?.cliLaunch !== undefined) await appSettings.setCliLaunch(seloOps.cliLaunch);
+      if (seloOps?.bugMonitor !== undefined) await appSettings.setBugMonitor(seloOps.bugMonitor);
       for (const { which, path } of paths) await appSettings.setWhisperPath(which, path);
       return toSettings(read);
     },

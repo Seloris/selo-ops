@@ -2463,6 +2463,9 @@
           "cliLaunch": {
             "type": "boolean"
           },
+          "bugMonitor": {
+            "type": "boolean"
+          },
           "phone": {
             "type": "boolean"
           },
@@ -2486,6 +2489,7 @@
         },
         "required": [
           "cliLaunch",
+          "bugMonitor",
           "phone",
           "waitSeconds",
           "whisperProgram",
@@ -2610,6 +2614,9 @@
             "type": "object",
             "properties": {
               "cliLaunch": {
+                "type": "boolean"
+              },
+              "bugMonitor": {
                 "type": "boolean"
               },
               "phone": {

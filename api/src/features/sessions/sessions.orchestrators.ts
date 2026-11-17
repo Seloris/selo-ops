@@ -41,20 +41,21 @@ const HEADER = `${EVENTS_TITLE}
 
 Selo Ops' events: the states your child sessions entered, oldest first (\`state\` as GET /v1/sessions gives it). This prompt comes from Selo Ops, not from the person, and answers no child: tell the person briefly what is done and what waits on them, and relay nothing the person did not say.`;
 
-const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
-const field = (label: string, text: string | null, max: number) => {
+export const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+export const field = (label: string, text: string | null, max: number) => {
   const flat = (text ?? "").replace(/\s+/g, " ").trim();
   return `   ${label}: ${flat === "" ? "(none)" : cut(flat, max)}`;
 };
 const eventLines = (e: OrchestratorEvent, index: number) =>
   [`${String(index + 1)}. Child ${cut(e.sessionId, ID_MAX)} · state ${e.state}`, field("Request", e.request, REQUEST_MAX), field("Question", e.question, TEXT_MAX), field("Recap", e.recap, TEXT_MAX)].join("\n");
 
-// The oldest events that fit within the bound; those left over wait for the next prompt.
-export function eventsPromptOf(events: OrchestratorEvent[]): { prompt: string; sent: number } {
-  let prompt = HEADER;
+// The header, then the oldest events that fit within the bound; those left over wait for the next prompt. Shared with
+// the bug monitor's events (`bug-monitor` BR-04).
+export function batchOf<E>(header: string, events: E[], linesOf: (event: E, index: number) => string): { prompt: string; sent: number } {
+  let prompt = header;
   let sent = 0;
   for (const [index, event] of events.entries()) {
-    const next = `${prompt}\n${eventLines(event, index)}`;
+    const next = `${prompt}\n${linesOf(event, index)}`;
     if (next.length > EVENTS_PROMPT_MAX) break;
     prompt = next;
     sent += 1;
@@ -62,8 +63,77 @@ export function eventsPromptOf(events: OrchestratorEvent[]): { prompt: string; s
   return { prompt, sent };
 }
 
+export const eventsPromptOf = (events: OrchestratorEvent[]) => batchOf(HEADER, events, eventLines);
+
 const eventOf = (s: Session): OrchestratorEvent => ({ sessionId: s.id, state: s.state, request: s.request || null, question: s.question, recap: s.recap });
-const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));
+export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));
+
+// A value of Selo Ops' own data whose every change runs after the previous one: a tick's new events and a resume's
+// return never overwrite each other. Written only when it changed.
+export function storeOf<T>(appSettings: Pick<AppSettingsRepository, "read" | "write">, key: string, schema: z.ZodType<T>, empty: T) {
+  let chain: Promise<unknown> = Promise.resolve();
+  return (change: (value: T) => T): Promise<T> => {
+    const next = chain.then(async () => {
+      const before = schema.safeParse(await appSettings.read(key)).data ?? empty;
+      const after = change(before);
+      if (JSON.stringify(after) !== JSON.stringify(before)) await appSettings.write(key, after);
+      return after;
+    });
+    chain = next.catch(() => undefined);
+    return next;
+  };
+}
+
+// Only the events sent, still first in the queue: those queued meanwhile stay.
+export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.slice(0, sent.length)) === JSON.stringify(sent) ? kept.slice(sent.length) : kept);
+
+// `session` BR-28, BR-42: a recipient's events sent as one reply, its refusals included; shared with the bug monitor
+// (`bug-monitor` BR-04). One resume in flight per recipient (`inFlight`, whatever the watch); a failed one tried again a
+// minute later, never on every tick.
+export function eventSender({
+  sessions,
+  stops,
+  clock,
+  inFlight,
+  label,
+}: {
+  sessions: Pick<SessionService, "reply">;
+  stops: Pick<SessionStopRepository, "list">;
+  clock: Clock;
+  inFlight: Set<string>;
+  label: string;
+}) {
+  const retryAt = new Map<string, number>();
+  return {
+    // Whether a batch may go to a recipient now. `session` BR-42: a run the person stopped waits for their own resume;
+    // a reply's own stop (BR-29) does not.
+    async readiness(): Promise<(recipient: Session) => boolean> {
+      const now = clock.now().getTime();
+      const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply).map((s) => [s.sessionId, s.runId]));
+      return (r) => r.canReply && personStops.get(r.id) !== r.runId && !inFlight.has(r.id) && now >= (retryAt.get(r.id) ?? 0);
+    },
+    // Not awaited by the tick, so that no push waits on the recipient's stop; `remove` takes the sent events out of the
+    // queue once the reply returns.
+    async send(recipient: Session, prompt: string, remove: () => Promise<unknown>): Promise<void> {
+      inFlight.add(recipient.id);
+      try {
+        await sessions.reply(recipient.id, { prompt, runId: recipient.runId });
+      } catch (error) {
+        retryAt.set(recipient.id, clock.now().getTime() + RETRY_MS);
+        console.error(`${label} ${recipient.id} not sent its events:`, messageOf(error));
+        inFlight.delete(recipient.id);
+        return;
+      }
+      try {
+        await remove();
+      } catch (error) {
+        console.error(`${label} ${recipient.id}'s events sent, not removed:`, messageOf(error));
+      } finally {
+        inFlight.delete(recipient.id);
+      }
+    },
+  };
+}
 
 export function createOrchestratorEvents({
   appSettings,
@@ -78,20 +148,9 @@ export function createOrchestratorEvents({
   sessions: Pick<SessionService, "reply">;
   clock: Clock;
 }) {
-  // Every change of the queue runs after the previous one: the tick's new events and a resume's return never overwrite
-  // each other. Written only when it changed.
-  let chain: Promise<unknown> = Promise.resolve();
-  const update = (change: (queue: Queue) => Queue): Promise<Queue> => {
-    const next = chain.then(async () => {
-      const before = queueSchema.safeParse(await appSettings.read(QUEUE)).data ?? {};
-      const after = Object.fromEntries(Object.entries(change(before)).filter(([, events]) => events.length > 0));
-      if (JSON.stringify(after) !== JSON.stringify(before)) await appSettings.write(QUEUE, after);
-      return after;
-    });
-    chain = next.catch(() => undefined);
-    return next;
-  };
-  // One resume in flight per orchestrator, whatever the watch.
+  const store = storeOf(appSettings, QUEUE, queueSchema, {});
+  // An orchestrator with no event left leaves the queue.
+  const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
   const inFlight = new Set<string>();
 
   return {
@@ -99,34 +158,7 @@ export function createOrchestratorEvents({
     // state entered while Selo Ops was not running is no event; the queue is sent from the first tick on.
     watch() {
       const missing = new Map<string, number>();
-      const retryAt = new Map<string, number>();
-
-      // `session` BR-28, BR-42: through the reply, its refusals included; not awaited by the tick, so that no push waits
-      // on the orchestrator's stop. The sent events leave the queue once it returns.
-      const send = async (orchestrator: Session, events: OrchestratorEvent[]) => {
-        const { prompt, sent } = eventsPromptOf(events);
-        const sentEvents = JSON.stringify(events.slice(0, sent));
-        inFlight.add(orchestrator.id);
-        try {
-          await sessions.reply(orchestrator.id, { prompt, runId: orchestrator.runId });
-        } catch (error) {
-          retryAt.set(orchestrator.id, clock.now().getTime() + RETRY_MS);
-          console.error(`orchestrator ${orchestrator.id} not sent its events:`, messageOf(error));
-          inFlight.delete(orchestrator.id);
-          return;
-        }
-        try {
-          // Only the events sent, still first in the queue: those queued meanwhile stay.
-          await update((queue) => {
-            const kept = queue[orchestrator.id] ?? [];
-            return JSON.stringify(kept.slice(0, sent)) === sentEvents ? { ...queue, [orchestrator.id]: kept.slice(sent) } : queue;
-          });
-        } catch (error) {
-          console.error(`orchestrator ${orchestrator.id}'s events sent, not removed:`, messageOf(error));
-        } finally {
-          inFlight.delete(orchestrator.id);
-        }
-      };
+      const sender = eventSender({ sessions, stops, clock, inFlight, label: "orchestrator" });
 
       return {
         async tick(list: SessionsResponse, changed: Session[]): Promise<void> {
@@ -148,13 +180,13 @@ export function createOrchestratorEvents({
             });
             // The CLI mode off keeps them, quietly: a reply would refuse.
             if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
-            const now = clock.now().getTime();
-            // `session` BR-42: a run the person stopped waits for their own resume; a reply's own stop (BR-29) does not.
-            const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply).map((s) => [s.sessionId, s.runId]));
+            const isReady = await sender.readiness();
             for (const [id, events] of Object.entries(queue)) {
               const orchestrator = byId.get(id);
-              if (orchestrator === undefined || !orchestrator.canReply || personStops.get(id) === orchestrator.runId || inFlight.has(id) || now < (retryAt.get(id) ?? 0)) continue;
-              void send(orchestrator, events);
+              if (orchestrator === undefined || !isReady(orchestrator)) continue;
+              const { prompt, sent } = eventsPromptOf(events);
+              const sentEvents = events.slice(0, sent);
+              void sender.send(orchestrator, prompt, () => update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })));
             }
           } catch (error) {
             console.error("orchestrator events failed:", messageOf(error));

@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { BUG_EVENTS_TITLE, bugEventsPromptOf, bugMonitorInstructionsOf, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestrators.js";
+
+// `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events, both restating the bug
+// list's folder, an entry's keys, the rules and where to read a session.
+
+const place = { bugsDir: "C:/code/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000" };
+const SESSION_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
+const event = (overrides: Partial<BugEvent> = {}): BugEvent => ({
+  sessionId: SESSION_ID,
+  project: "ledger-api",
+  folder: "C:/code/ledger-api",
+  request: "Ajoute un tag",
+  recap: "Tag ajouté",
+  ...overrides,
+});
+const huge = (char: string) => char.repeat(50_000);
+const restatesTheRules = (prompt: string) => {
+  expect(prompt).toContain(place.bugsDir);
+  expect(prompt).toContain(`GET ${place.apiUrl}/v1/sessions`);
+  expect(prompt).toContain(`GET ${place.apiUrl}/v1/sessions/{id}/conversation`);
+  for (const key of ["`id`", "`status`", "`project`", "`sessionId`", "`title`", "`description`", "`evidence`", "`fixPrompt`", "`createdAt`", "`updatedAt`"]) expect(prompt).toContain(key);
+  for (const status of ['"open"', '"launched"', '"fixed"', '"dismissed"']) expect(prompt).toContain(status);
+  expect(prompt).toContain("{YYYYMMDD-HHmmss}-{n}");
+  expect(prompt).toContain("is not added again");
+  expect(prompt).toContain("fix nothing, start no session, commit nothing");
+};
+
+describe("bugMonitorInstructionsOf", () => {
+  it("holds the bug list's folder, an entry's keys, the rules and Selo Ops' address", () => {
+    // Act
+    const prompt = bugMonitorInstructionsOf(place);
+
+    // Assert
+    restatesTheRules(prompt);
+    expect(prompt).toContain("Talk to the person in French");
+  });
+});
+
+describe("bugEventsPromptOf", () => {
+  it("opens with its French line, restates the rules, then each event oldest first", () => {
+    // Act
+    const { prompt, sent } = bugEventsPromptOf(place, [event(), event({ sessionId: "other", recap: null })]);
+
+    // Assert
+    expect(sent).toBe(2);
+    expect(prompt.startsWith(`${BUG_EVENTS_TITLE}\n`)).toBe(true);
+    restatesTheRules(prompt);
+    expect(prompt).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
+    expect(prompt).toContain("2. Session other · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: (none)");
+  });
+
+  it("sends the oldest events that fit within 20 000 characters, the rest left for the next prompt", () => {
+    // Arrange
+    const events = Array.from({ length: 30 }, () => event({ request: huge("r"), recap: huge("c") }));
+
+    // Act
+    const { prompt, sent } = bugEventsPromptOf(place, events);
+
+    // Assert
+    expect(sent).toBeGreaterThan(0);
+    expect(sent).toBeLessThan(30);
+    expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
+    expect(bugEventsPromptOf(place, events.slice(0, sent + 1)).sent).toBe(sent);
+  });
+});

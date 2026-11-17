@@ -49,10 +49,10 @@ export const settingValuesSchema = z
   .meta({ id: "SeloSettingValues" });
 
 // `settings` BR-05: Selo Ops' own settings, readable and saved even when the file is unreadable: « Lancer les sessions en CLI »
-// in its database, the phone mode and its delay (`session` BR-32, `settings` BR-06) in the export's folder;
+// and « Moniteur de bugs » (`bug-monitor` BR-02) in its database, the phone mode and its delay (`session` BR-32, `settings` BR-06) in the export's folder;
 // the program and the model of « Dictée » in its database, full paths, no secret (`settings` BR-07).
 const waitSecondsSchema = z.number().int().min(WAIT_SECONDS_MIN).max(WAIT_SECONDS_MAX);
-export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema, whisperProgram: z.string().nullable(), whisperModel: z.string().nullable() }).meta({ id: "SeloOpsSettings" });
+export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean(), bugMonitor: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema, whisperProgram: z.string().nullable(), whisperModel: z.string().nullable() }).meta({ id: "SeloOpsSettings" });
 
 export const settingsSchema = z
   .object({
@@ -90,7 +90,7 @@ export const settingChangesSchema = z
     SELO_COMMIT: change(z.literal("auto")),
     SELO_PILOT: change(z.literal("auto")),
     SELO_LAND: change(z.literal("auto")),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

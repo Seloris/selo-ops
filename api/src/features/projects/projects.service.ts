@@ -216,6 +216,11 @@ export function createProjectService({ opsExport, planning, slots }: { opsExport
       if (checkout === undefined) throw new ValidationError({ "body.folder": ["Not a checkout nor a worktree of the project"] });
       return { name: group.base.manifest?.name ?? lastSegment(group.base.root), root: checkout.root };
     },
+    // `bug-monitor` BR-01: the project one of whose checkouts is this folder, null when the export lists none.
+    projectIdOf: (folder: string): string | null => {
+      const group = checkoutsOf().groups.find((g) => [g.base, ...g.worktrees].some((c) => norm(c.root) === norm(folder)));
+      return group === undefined ? null : keyOf(group.base.root);
+    },
   };
 }
 
