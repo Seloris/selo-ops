@@ -6,10 +6,11 @@ export type Blueprint = components["schemas"]["Blueprint"];
 export type Mockup = components["schemas"]["Mockup"];
 export type SpecSheet = components["schemas"]["SpecSheet"];
 
-// sessions-live FR-44: « Simple » asks what to do and whether the person stays; « Avancé » offers every skill and flag.
+// sessions-live FR-44: « Simple » asks how and what to do; « Avancé » offers every skill and flag.
 export type Mode = "simple" | "advanced";
-// sessions-live FR-45: « Je reste là » runs the pilot with its questions, « Je m'absente » the autonomous pilot.
-export type Presence = "stay" | "leave";
+// sessions-live FR-45: « Confier à l'agent » runs the autonomous pilot, « Orchestrer » an orchestrator (FR-90),
+// « Je reste là » the pilot with its questions.
+export type SimpleCard = "agent" | "orchestrate" | "stay";
 
 // sessions-live FR-46: what the « Avancé » mode offers, in its groups and order.
 // `autonomous`: « Confier à l'agent », the pilot with `— autonomous`; `pilot`: « Laisser selo choisir la voie ».
@@ -28,11 +29,13 @@ export type PilotLane = "agent" | "fastlane" | "blueprint";
 export interface Resume {
   kind: "blueprint" | "mockup";
   file: string;
+  // Only a worktree holds the file (`project` BR-01): a new worktree from the base branch would miss it (FR-95).
+  isWorktreeOnly: boolean;
 }
 
 export interface NewSessionForm {
   mode: Mode;
-  presence: Presence;
+  card: SimpleCard;
   resume: Resume | null;
   skill: SkillId;
   request: string;
@@ -49,11 +52,13 @@ export interface NewSessionForm {
   touches: string[];
   // fastlane and blueprint: « Partir d'une maquette ».
   mockupFile: string | null;
+  // FR-95: « Nouveau worktree », for the pilot choices from a request.
+  newWorktree: boolean;
 }
 
 export const EMPTY_FORM: NewSessionForm = {
   mode: "simple",
-  presence: "stay",
+  card: "agent",
   resume: null,
   skill: "autonomous",
   request: "",
@@ -66,24 +71,37 @@ export const EMPTY_FORM: NewSessionForm = {
   stage: null,
   touches: [],
   mockupFile: null,
+  newWorktree: true,
 };
 
-// sessions-live FR-49, FR-61: the mode, the choice and « Mode auto » made last, as the browser keeps them.
+// sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last, as
+// the browser keeps them.
 export interface NewSessionPrefs {
   mode: Mode;
-  presence: Presence;
+  card: SimpleCard;
+  newWorktree: boolean;
   isAutoMode: boolean;
 }
-export const PREFS_KEY = "selo-ops/new-session";
+// A new key: the choices kept under the old one are dropped once, so that every window opens on the new defaults.
+export const PREFS_KEY = "selo-ops/new-session-v2";
 export function parsePrefs(raw: unknown): NewSessionPrefs {
   const r = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
-  return { mode: r.mode === "advanced" ? "advanced" : "simple", presence: r.presence === "leave" ? "leave" : "stay", isAutoMode: r.isAutoMode === true };
+  const card = r.card === "orchestrate" || r.card === "stay" ? r.card : "agent";
+  return { mode: r.mode === "advanced" ? "advanced" : "simple", card, newWorktree: r.newWorktree !== false, isAutoMode: r.isAutoMode !== false };
 }
 
 export const usesBlueprint = (f: NewSessionForm) => f.skill === "build" || (f.skill === "autonomous" && f.fromBlueprint);
 export const isRequestOptional = (skill: SkillId) => skill === "review" || skill === "try";
 export const hasNoBrowser = (skill: SkillId) => skill === "autonomous" || skill === "pilot" || skill === "fastlane" || skill === "build";
 export const hasMockupOption = (skill: SkillId) => skill === "fastlane" || skill === "blueprint";
+
+// sessions-live FR-95: « Nouveau worktree » shows for both pilot choices from a request, in « Simple » unless a blueprint
+// or a mockup only a worktree holds is chosen.
+export function offersNewWorktree(f: NewSessionForm): boolean {
+  if (f.mode === "advanced") return (f.skill === "autonomous" && !f.fromBlueprint) || f.skill === "pilot";
+  return f.card !== "orchestrate" && f.resume?.kind !== "blueprint" && f.resume?.isWorktreeOnly !== true;
+}
+export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWorktree(f);
 
 // The selo skill a choice runs: both pilot choices run `/selo-flow:pilot`.
 export const seloSkillOf = (skill: SkillId) => (skill === "autonomous" ? "pilot" : skill);
@@ -99,18 +117,22 @@ function flagsOf(f: NewSessionForm): string[] {
   if (f.skill === "fastlane" && f.iterate) flags.push("iterate");
   if (f.skill === "build" && f.stage !== null) flags.push(`stage ${f.stage}`);
   if (hasNoBrowser(f.skill) && f.noBrowser) flags.push("no browser");
+  if (isNewWorktree(f)) flags.push("worktree");
   if (f.skill === "autonomous") flags.push("autonomous");
   return flags;
 }
 
 const joined = (parts: string[]) => parts.filter((part) => part !== "").join(" ");
 
-// sessions-live FR-47: « Simple » runs the pilot, or builds a chosen blueprint while the person stays.
+// sessions-live FR-47: « Simple » runs the pilot, or builds a chosen blueprint while the person stays; « Orchestrer »
+// gives the request alone (FR-90).
 function simpleCommand(f: NewSessionForm): string {
-  const leave = f.presence === "leave" ? ["— autonomous"] : [];
-  if (f.resume?.kind === "blueprint") return f.presence === "leave" ? joined(["/selo-flow:pilot", f.resume.file, ...leave]) : `/selo-flow:build ${f.resume.file}`;
+  if (f.card === "orchestrate") return f.request.trim();
+  const autonomous = f.card === "agent" ? ["— autonomous"] : [];
+  if (f.resume?.kind === "blueprint") return f.card === "agent" ? joined(["/selo-flow:pilot", f.resume.file, ...autonomous]) : `/selo-flow:build ${f.resume.file}`;
   const mockup = f.resume?.kind === "mockup" ? [`— mockup ${f.resume.file}`] : [];
-  return joined(["/selo-flow:pilot", f.request.trim(), ...mockup, ...leave]);
+  const worktree = isNewWorktree(f) ? ["— worktree"] : [];
+  return joined(["/selo-flow:pilot", f.request.trim(), ...mockup, ...worktree, ...autonomous]);
 }
 
 export function commandOf(f: NewSessionForm): string {
@@ -121,7 +143,7 @@ export function commandOf(f: NewSessionForm): string {
 }
 
 export function canOpen(f: NewSessionForm): boolean {
-  if (f.mode === "simple") return f.resume?.kind === "blueprint" || f.request.trim() !== "";
+  if (f.mode === "simple") return (f.card !== "orchestrate" && f.resume?.kind === "blueprint") || f.request.trim() !== "";
   if (usesBlueprint(f)) return f.blueprintFile !== null;
   return isRequestOptional(f.skill) || f.request.trim() !== "";
 }
@@ -131,7 +153,7 @@ export const buildableBlueprints = (p: ProjectOverview) => p.blueprints.filter((
 
 // The blueprint or mockup file the command names, whose checkout the session must open in.
 function chosenFile(f: NewSessionForm): string | null {
-  if (f.mode === "simple") return f.resume?.file ?? null;
+  if (f.mode === "simple") return f.card === "orchestrate" ? null : (f.resume?.file ?? null);
   if (usesBlueprint(f)) return f.blueprintFile;
   return hasMockupOption(f.skill) ? f.mockupFile : null;
 }

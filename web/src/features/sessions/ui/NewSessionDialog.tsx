@@ -5,7 +5,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { DropdownCheck, DropdownNote } from "../../../shared/ui/Dropdown.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
-import { BackIcon, BlueprintIcon, CloseIcon, DomainIcon, ImageIcon, PageIcon, PlusIcon, PromptIcon, RobotIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
+import { BackIcon, BlueprintIcon, CloseIcon, DomainIcon, ImageIcon, PageIcon, PlusIcon, PromptIcon, RobotIcon, TerminalIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
@@ -24,8 +24,10 @@ import {
   folderOf,
   hasMockupOption,
   hasNoBrowser,
+  isNewWorktree,
   isRequestOptional,
   launchTitleOf,
+  offersNewWorktree,
   launchErrorKey,
   projectOfFolder,
   type LaunchRequest,
@@ -33,8 +35,8 @@ import {
   type NewSessionForm,
   type NewSessionPrefs,
   type PilotLane,
-  type Presence,
   type ProjectOverview,
+  type SimpleCard,
   type SkillId,
   type SpecSheet,
 } from "./newSession.ts";
@@ -45,9 +47,11 @@ const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill
 const skillName = (skill: SkillId) =>
   skill === "free" ? t("sessions.lane.free") : skill === "autonomous" ? t("sessions.lane.pilotAutonomous") : skill === "orchestrate" ? t("sessions.lane.orchestrator") : skill;
 const LANES: PilotLane[] = ["agent", "fastlane", "blueprint"];
-const PRESENCES: { value: Presence; skill: string; icon: ReactNode }[] = [
-  { value: "stay", skill: "pilot", icon: <PromptIcon /> },
-  { value: "leave", skill: t("sessions.lane.pilotAutonomous"), icon: <RobotIcon /> },
+// sessions-live FR-45: the two main cases first, « Je reste là » smaller and last.
+const CARDS: { value: SimpleCard; name: MessageKey; hint: MessageKey; skill: string; icon: ReactNode }[] = [
+  { value: "agent", name: "sessions.new.skill.autonomous.label", hint: "sessions.new.skill.autonomous.when", skill: t("sessions.lane.pilotAutonomous"), icon: <RobotIcon /> },
+  { value: "orchestrate", name: "sessions.new.skill.orchestrate.label", hint: "sessions.new.skill.orchestrate.when", skill: t("sessions.lane.orchestrator"), icon: <TreeIcon /> },
+  { value: "stay", name: "sessions.new.card.stay", hint: "sessions.new.card.stayHint", skill: "pilot", icon: <PromptIcon /> },
 ];
 // `app` FR-04: a page spec indigo with a window, a domain sheet (the `app` sheet with them) pink with a book.
 const isPage = (s: SpecSheet) => s.kind === "page";
@@ -78,7 +82,7 @@ export function NewSessionDialog({
   projects: ProjectOverview[] | null;
   error: string | null;
   folder: string | null;
-  // FR-49, FR-61: the mode, the choice and « Mode auto » made last.
+  // FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last.
   prefs: NewSessionPrefs;
   onPrefs(prefs: NewSessionPrefs): void;
   onCopy(command: string): Promise<boolean>;
@@ -89,7 +93,7 @@ export function NewSessionDialog({
   onClose(): void;
 }) {
   const [projectId, setProjectId] = useState<string | null>(null);
-  const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, presence: prefs.presence });
+  const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree });
   const [isAutoMode, setAutoMode] = useState(prefs.isAutoMode);
   // FR-61: the recap stands in for the form, which keeps its state behind it for « Retour ».
   const [isRecap, setRecap] = useState(false);
@@ -106,7 +110,7 @@ export function NewSessionDialog({
   const mockups = project?.mockups ?? [];
   const command = commandOf(form);
   // FR-90: an orchestrator gets Selo Ops' instructions after its request (`session` BR-39), said in the foot and the recap.
-  const isOrchestrator = form.mode === "advanced" && form.skill === "orchestrate";
+  const isOrchestrator = form.mode === "advanced" ? form.skill === "orchestrate" : form.card === "orchestrate";
   const shownCommand = isOrchestrator ? `${command} ${t("sessions.new.orchestratorSuffix")}` : command;
   const target = project ? folderOf(project, form) : null;
   const isReady = project !== null && canOpen(form);
@@ -115,7 +119,8 @@ export function NewSessionDialog({
     const next = { ...form, ...patch };
     setForm(next);
     setCopied(null);
-    if (next.mode !== form.mode || next.presence !== form.presence) onPrefs({ mode: next.mode, presence: next.presence, isAutoMode });
+    if (next.mode !== form.mode || next.card !== form.card || next.newWorktree !== form.newWorktree)
+      onPrefs({ mode: next.mode, card: next.card, newWorktree: next.newWorktree, isAutoMode });
   };
   const openRecap = () => {
     if (!isReady) return;
@@ -124,7 +129,7 @@ export function NewSessionDialog({
   };
   const changeAutoMode = (on: boolean) => {
     setAutoMode(on);
-    onPrefs({ mode: form.mode, presence: form.presence, isAutoMode: on });
+    onPrefs({ mode: form.mode, card: form.card, newWorktree: form.newWorktree, isAutoMode: on });
   };
   const start = () => {
     if (project && target && isReady && !launch.isPending) onLaunch({ project, folder: target, command, title: launchTitleOf(project, form), isAutoMode, isOrchestrator });
@@ -137,6 +142,18 @@ export function NewSessionDialog({
       )}
     </Field>
   );
+
+  const option = (label: string, flag: string, hint: string, checked: boolean, onChange: (on: boolean) => void, disabled = false) => (
+    <div key={flag} className={styles.option}>
+      <Switch label={label} checked={checked} disabled={disabled} onChange={onChange} />
+      <code className={styles.flag}>{flag}</code>
+      <span className={styles.hint}>{hint}</span>
+    </div>
+  );
+
+  // FR-95: « Nouveau worktree », in « Simple » under both pilot cards and in the options of « Avancé ».
+  const worktreeOption = () =>
+    offersNewWorktree(form) && option(t("sessions.new.worktree"), "— worktree", t("sessions.new.worktreeHint"), form.newWorktree, (on) => update({ newWorktree: on }));
 
   // ---- « Simple » (FR-45) ----
 
@@ -159,37 +176,46 @@ export function NewSessionDialog({
   };
 
   const resumables = [
-    ...blueprints.map((b) => ({ kind: "blueprint" as const, file: b.file, title: b.title, state: b.state })),
-    ...mockups.map((m) => ({ kind: "mockup" as const, file: m.file, title: m.title, state: null })),
+    ...blueprints.map((b) => ({ kind: "blueprint" as const, file: b.file, title: b.title, state: b.state, isWorktreeOnly: b.worktreeBranch !== null })),
+    ...mockups.map((m) => ({ kind: "mockup" as const, file: m.file, title: m.title, state: null, isWorktreeOnly: m.worktreeBranch !== null })),
   ];
+  const isPilotCard = form.card !== "orchestrate";
 
   const simple = (
     <>
-      {form.resume?.kind === "blueprint" ? (
+      <div className={styles.field}>
+        <span className={styles.label}>{t("sessions.new.how")}</span>
+        <div className={styles.presence} role="group" aria-label={t("sessions.new.how")}>
+          {CARDS.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              aria-pressed={form.card === c.value}
+              className={styles.presenceCard}
+              data-small={c.value === "stay" || undefined}
+              onClick={() => update({ card: c.value })}
+            >
+              <span className={styles.presenceIcon}>{c.icon}</span>
+              <span className={styles.presenceName}>{t(c.name)}</span>
+              <span className={styles.presenceHint}>{t(c.hint)}</span>
+              <span className={styles.presenceSkill}>{c.skill}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {isPilotCard && form.resume?.kind === "blueprint" ? (
         <div className={styles.field}>
           <span className={styles.label}>{t("sessions.new.what")}</span>
           {resumeCard()}
         </div>
       ) : (
         <>
-          {form.resume?.kind === "mockup" && resumeCard()}
+          {isPilotCard && form.resume?.kind === "mockup" && resumeCard()}
           {requestArea(t("sessions.new.what"), t("sessions.new.whatPlaceholder"), true)}
         </>
       )}
-      <div className={styles.field}>
-        <span className={styles.label}>{t("sessions.new.presence")}</span>
-        <div className={styles.presence} role="group" aria-label={t("sessions.new.presence")}>
-          {PRESENCES.map((p) => (
-            <button key={p.value} type="button" aria-pressed={form.presence === p.value} className={styles.presenceCard} onClick={() => update({ presence: p.value })}>
-              <span className={styles.presenceIcon}>{p.icon}</span>
-              <span className={styles.presenceName}>{t(`sessions.new.presence.${p.value}` as MessageKey)}</span>
-              <span className={styles.presenceHint}>{t(`sessions.new.presence.${p.value}Hint` as MessageKey)}</span>
-              <span className={styles.presenceSkill}>{p.skill}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      {form.resume === null && resumables.length > 0 && (
+      {worktreeOption()}
+      {isPilotCard && form.resume === null && resumables.length > 0 && (
         <>
           <div className={styles.divider}>{t("sessions.new.or")}</div>
           <div className={styles.field}>
@@ -210,7 +236,7 @@ export function NewSessionDialog({
                       {t(`sessions.new.blueprintState.${r.state}` as MessageKey)}
                     </span>
                   )}
-                  <Button size="sm" onClick={() => update({ resume: { kind: r.kind, file: r.file }, ...(r.kind === "mockup" && form.request.trim() === "" ? { request: r.title } : {}) })}>
+                  <Button size="sm" onClick={() => update({ resume: { kind: r.kind, file: r.file, isWorktreeOnly: r.isWorktreeOnly }, ...(r.kind === "mockup" && form.request.trim() === "" ? { request: r.title } : {}) })}>
                     {t("sessions.new.choose")}
                   </Button>
                 </div>
@@ -230,14 +256,6 @@ export function NewSessionDialog({
   );
 
   // ---- « Avancé » (FR-46) ----
-
-  const option = (label: string, flag: string, hint: string, checked: boolean, onChange: (on: boolean) => void, disabled = false) => (
-    <div key={flag} className={styles.option}>
-      <Switch label={label} checked={checked} disabled={disabled} onChange={onChange} />
-      <code className={styles.flag}>{flag}</code>
-      <span className={styles.hint}>{hint}</span>
-    </div>
-  );
 
   const blueprintPicker = (
     <div className={styles.rows} role="group" aria-label={t("sessions.new.blueprint")}>
@@ -368,6 +386,7 @@ export function NewSessionDialog({
       </div>
     ),
     hasNoBrowser(form.skill) && option(t("sessions.new.noBrowser"), "— no browser", t("sessions.new.noBrowserHint"), form.noBrowser, (on) => update({ noBrowser: on })),
+    worktreeOption(),
   ].filter(Boolean);
 
   const advanced = (
@@ -534,7 +553,7 @@ export function NewSessionDialog({
             </>
           )}
           {isRecap ? (
-            <Recap projectName={project.name} folder={target ?? project.root} command={shownCommand} isAutoMode={isAutoMode} launch={launch} onAutoMode={changeAutoMode} />
+            <Recap projectName={project.name} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} launch={launch} onAutoMode={changeAutoMode} />
           ) : (
             <div className={styles.body}>{form.mode === "simple" ? simple : advanced}</div>
           )}
@@ -573,6 +592,7 @@ function RecapFoot({ launch, onBack, onStart }: { launch: LaunchState; onBack():
 function Recap({
   projectName,
   folder,
+  isNewWorktree,
   command,
   isAutoMode,
   launch,
@@ -580,6 +600,8 @@ function Recap({
 }: {
   projectName: string;
   folder: string;
+  // FR-95: selo moves the session to a new worktree of its own.
+  isNewWorktree: boolean;
   command: string;
   isAutoMode: boolean;
   launch: LaunchState;
@@ -592,7 +614,10 @@ function Recap({
         <dt>{t("sessions.recap.project")}</dt>
         <dd>{projectName}</dd>
         <dt>{t("sessions.recap.folder")}</dt>
-        <dd className={styles.mono}>{folder}</dd>
+        <dd>
+          <span className={styles.mono}>{folder}</span>
+          {isNewWorktree && <span className={styles.then}> {t("sessions.recap.thenWorktree")}</span>}
+        </dd>
         <dt>{t("sessions.recap.command")}</dt>
         <dd>
           <code className={styles.recapCommand}>{command}</code>

@@ -27,6 +27,13 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Remembered choices → a new storage key, the « Simple » card in place of the stay / leave choice; the old key is ignored.
 - Help page → unchanged (its lane chooser is not the window).
 
+### Decided during build
+- The orchestrator's `{folder}` and a follow-up's worktree name → `{folder}` is the project's `root`; a follow-up's `--worktree {name}` takes the last segment of that worktree's `root` from GET /v1/projects (selo names a worktree after its folder).
+- How does the command tell a worktree's mockup from a base checkout's? → the chosen resume carries whether only a worktree holds its file, set on « Choisir » (the command stays a function of the form alone).
+- « Orchestrer » in « Simple » with a blueprint or a mockup chosen → hidden and ignored while that card is on, kept for a pilot card (FR-45: « Reprendre » under the pilot cards only).
+- « Nouveau worktree » in « Avancé » → the same remembered switch as in « Simple » (FR-49 keeps one).
+- « Je reste là » smaller → a row of its own under the two main cards, tighter padding and icon.
+
 ## Stages
 1. api — `feat(new-session-window): api — an orchestrator starts each subject in its own worktree`
 2. web — `feat(new-session-window): web — the new session window leads with the agent and the orchestrator, in a new worktree`
@@ -38,7 +45,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

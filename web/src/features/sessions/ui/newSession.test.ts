@@ -7,6 +7,7 @@ import {
   folderOf,
   launchTitleOf,
   nextLaunchOf,
+  isNewWorktree,
   parsePrefs,
   projectOfFolder,
   type Blueprint,
@@ -15,7 +16,7 @@ import {
   type ProjectOverview,
 } from "./newSession.ts";
 
-const simple = (overrides: Partial<NewSessionForm> = {}): NewSessionForm => ({ ...EMPTY_FORM, ...overrides });
+const simple = (overrides: Partial<NewSessionForm> = {}): NewSessionForm => ({ ...EMPTY_FORM, newWorktree: false, ...overrides });
 const form = (overrides: Partial<NewSessionForm> = {}): NewSessionForm => simple({ mode: "advanced", ...overrides });
 
 const blueprint = (file: string, state: Blueprint["state"]): Blueprint => ({
@@ -58,29 +59,47 @@ const project = (id: string, root: string, worktrees: string[] = [], blueprints:
   slots: [],
 });
 
-describe("commandOf in « Simple » (sessions-live FR-45, FR-47)", () => {
-  it("opens on « Je reste là »: the pilot on the request", () => {
-    expect(commandOf(simple({ request: "  Archiver en lot  " }))).toBe("/selo-flow:pilot Archiver en lot");
+describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => {
+  it("opens on « Confier à l'agent » in a new worktree: the autonomous pilot on the request", () => {
+    expect(commandOf({ ...EMPTY_FORM, request: "  Archiver en lot  " })).toBe("/selo-flow:pilot Archiver en lot — worktree — autonomous");
   });
 
-  it("ends with `— autonomous` on « Je m'absente »", () => {
-    expect(commandOf(simple({ request: "x", presence: "leave" }))).toBe("/selo-flow:pilot x — autonomous");
+  it("drops `— worktree` with « Nouveau worktree » off", () => {
+    expect(commandOf(simple({ request: "x" }))).toBe("/selo-flow:pilot x — autonomous");
   });
 
-  it("builds a chosen blueprint, or hands it to the autonomous pilot", () => {
-    const resume = { kind: "blueprint", file: ".planning/blueprints/b.md" } as const;
-    expect(commandOf(simple({ resume, request: "ignored" }))).toBe("/selo-flow:build .planning/blueprints/b.md");
-    expect(commandOf(simple({ resume, presence: "leave" }))).toBe("/selo-flow:pilot .planning/blueprints/b.md — autonomous");
+  it("runs the pilot with its questions on « Je reste là », in a new worktree when asked", () => {
+    expect(commandOf(simple({ request: "x", card: "stay" }))).toBe("/selo-flow:pilot x");
+    expect(commandOf(simple({ request: "x", card: "stay", newWorktree: true }))).toBe("/selo-flow:pilot x — worktree");
   });
 
-  it("gives the pilot a chosen mockup after the request, before `— autonomous`", () => {
-    const resume = { kind: "mockup", file: ".planning/mockups/m.html" } as const;
-    expect(commandOf(simple({ resume, request: "x" }))).toBe("/selo-flow:pilot x — mockup .planning/mockups/m.html");
-    expect(commandOf(simple({ resume, request: "x", presence: "leave" }))).toBe("/selo-flow:pilot x — mockup .planning/mockups/m.html — autonomous");
+  it("builds a chosen blueprint, or hands it to the autonomous pilot, never in a new worktree", () => {
+    const resume = { kind: "blueprint", file: ".planning/blueprints/b.md", isWorktreeOnly: false } as const;
+    expect(commandOf(simple({ resume, request: "ignored", card: "stay", newWorktree: true }))).toBe("/selo-flow:build .planning/blueprints/b.md");
+    expect(commandOf(simple({ resume, newWorktree: true }))).toBe("/selo-flow:pilot .planning/blueprints/b.md — autonomous");
+    expect(isNewWorktree(simple({ resume, newWorktree: true }))).toBe(false);
+  });
+
+  it("gives the pilot a base checkout's mockup after the request, then `— worktree`, then `— autonomous`", () => {
+    const resume = { kind: "mockup", file: ".planning/mockups/m.html", isWorktreeOnly: false } as const;
+    expect(commandOf(simple({ resume, request: "x", card: "stay" }))).toBe("/selo-flow:pilot x — mockup .planning/mockups/m.html");
+    expect(commandOf(simple({ resume, request: "x", newWorktree: true }))).toBe("/selo-flow:pilot x — mockup .planning/mockups/m.html — worktree — autonomous");
+  });
+
+  it("leaves out `— worktree` for a mockup only a worktree holds", () => {
+    const resume = { kind: "mockup", file: ".planning/mockups/w.html", isWorktreeOnly: true } as const;
+    expect(commandOf(simple({ resume, request: "x", newWorktree: true }))).toBe("/selo-flow:pilot x — mockup .planning/mockups/w.html — autonomous");
+    expect(isNewWorktree(simple({ resume, request: "x", newWorktree: true }))).toBe(false);
+  });
+
+  it("gives « Orchestrer » the request alone, Selo Ops adding its instructions (FR-90)", () => {
+    expect(commandOf(simple({ card: "orchestrate", request: " Prépare la 2.4 ", newWorktree: true }))).toBe("Prépare la 2.4");
+    expect(isNewWorktree(simple({ card: "orchestrate", request: "x", newWorktree: true }))).toBe(false);
+    expect(canOpen(simple({ card: "orchestrate", request: " " }))).toBe(false);
   });
 
   it("ignores what only « Avancé » sets", () => {
-    expect(commandOf(simple({ skill: "fastlane", request: "x", iterate: true, noBrowser: true, touches: ["a.md"], mockupFile: "m.html" }))).toBe("/selo-flow:pilot x");
+    expect(commandOf(simple({ skill: "fastlane", request: "x", card: "stay", iterate: true, noBrowser: true, touches: ["a.md"], mockupFile: "m.html" }))).toBe("/selo-flow:pilot x");
   });
 });
 
@@ -146,6 +165,17 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
     expect(commandOf(form({ skill: "build", blueprintFile: "b.md", touches: ["a.md"] }))).toBe("/selo-flow:build b.md");
   });
 
+  it("adds `— worktree` after `— no browser`, before `— autonomous`, for both pilot choices from a request (FR-95)", () => {
+    expect(commandOf(form({ request: "x", noBrowser: true, newWorktree: true }))).toBe("/selo-flow:pilot x — no browser — worktree — autonomous");
+    expect(commandOf(form({ skill: "pilot", request: "x", newWorktree: true }))).toBe("/selo-flow:pilot x — worktree");
+  });
+
+  it("leaves out `— worktree` for a blueprint and for the other skills", () => {
+    expect(commandOf(form({ fromBlueprint: true, blueprintFile: "b.md", newWorktree: true }))).toBe("/selo-flow:pilot b.md — autonomous");
+    expect(commandOf(form({ skill: "fastlane", request: "x", newWorktree: true }))).toBe("/selo-flow:fastlane x");
+    expect(commandOf(form({ skill: "build", blueprintFile: "b.md", newWorktree: true }))).toBe("/selo-flow:build b.md");
+  });
+
   it("gives fastlane and blueprint the chosen mockup as their first flag", () => {
     expect(commandOf(form({ skill: "fastlane", request: "x", mockupFile: "m.html", iterate: true }))).toBe("/selo-flow:fastlane x — mockup m.html — iterate");
     expect(commandOf(form({ skill: "blueprint", request: "x", mockupFile: "m.html" }))).toBe("/selo-flow:blueprint x — mockup m.html");
@@ -157,8 +187,8 @@ describe("canOpen (sessions-live FR-47)", () => {
   it("waits in « Simple » for the request, a chosen blueprint going without one", () => {
     expect(canOpen(simple({ request: " " }))).toBe(false);
     expect(canOpen(simple({ request: "x" }))).toBe(true);
-    expect(canOpen(simple({ resume: { kind: "blueprint", file: "b.md" } }))).toBe(true);
-    expect(canOpen(simple({ resume: { kind: "mockup", file: "m.html" } }))).toBe(false);
+    expect(canOpen(simple({ resume: { kind: "blueprint", file: "b.md", isWorktreeOnly: false } }))).toBe(true);
+    expect(canOpen(simple({ resume: { kind: "mockup", file: "m.html", isWorktreeOnly: false } }))).toBe(false);
   });
 
   it("waits for the request", () => {
@@ -187,7 +217,7 @@ describe("launchTitleOf (sessions-live FR-61, `session` BR-24)", () => {
   });
 
   it("names it after the chosen blueprint's title", () => {
-    expect(launchTitleOf(p, simple({ resume: { kind: "blueprint", file: inWorktree.file } }))).toBe("Tags");
+    expect(launchTitleOf(p, simple({ resume: { kind: "blueprint", file: inWorktree.file, isWorktreeOnly: true } }))).toBe("Tags");
     expect(launchTitleOf(p, form({ skill: "build", blueprintFile: inWorktree.file }))).toBe("Tags");
   });
 
@@ -219,7 +249,7 @@ describe("nextLaunchOf (sessions-live FR-66, `session` BR-24)", () => {
   const ops = project("ops", "C:/WS/ops", ["C:/WS/ops/.claude/worktrees/x"]);
   const sample = project("todo", "C:/WS/ops/samples/todo");
   const step = { summary: "Construire les 2 étapes", command: "/selo-flow:build .planning/blueprints/a.md" };
-  const prefs = { mode: "simple" as const, presence: "stay" as const, isAutoMode: false };
+  const prefs = { mode: "simple" as const, card: "agent" as const, newWorktree: true, isAutoMode: false };
 
   it("starts in the base checkout holding the session's folder", () => {
     expect(nextLaunchOf("C:/WS/ops", step, [ops], prefs)).toEqual({ project: ops, folder: "C:/WS/ops", command: step.command, title: step.summary, isAutoMode: false });
@@ -264,17 +294,17 @@ describe("folderOf (sessions-live FR-47)", () => {
 
   it("opens in the worktree holding a mockup only it holds", () => {
     const q = project("q", "C:/q", ["C:/q/.claude/worktrees/x"], [], [mockup("m"), mockup("w", "wt")]);
-    expect(folderOf(q, simple({ resume: { kind: "mockup", file: mockup("w").file }, request: "x" }))).toBe("C:/q/.claude/worktrees/x");
+    expect(folderOf(q, simple({ resume: { kind: "mockup", file: mockup("w").file, isWorktreeOnly: true }, request: "x" }))).toBe("C:/q/.claude/worktrees/x");
     expect(folderOf(q, form({ skill: "fastlane", request: "x", mockupFile: mockup("w").file }))).toBe("C:/q/.claude/worktrees/x");
     expect(folderOf(q, form({ skill: "fastlane", request: "x", mockupFile: mockup("m").file }))).toBe("C:/q");
   });
 
   it("starts the recap's session in the worktree that alone holds the chosen blueprint (sessions-live FR-61)", () => {
-    expect(folderOf(p, simple({ presence: "leave", resume: { kind: "blueprint", file: inWorktree.file } }))).toBe("C:/p/.claude/worktrees/x");
+    expect(folderOf(p, simple({ resume: { kind: "blueprint", file: inWorktree.file, isWorktreeOnly: true } }))).toBe("C:/p/.claude/worktrees/x");
   });
 
   it("opens « Simple » on a chosen blueprint in the worktree that alone holds it", () => {
-    expect(folderOf(p, simple({ resume: { kind: "blueprint", file: inWorktree.file } }))).toBe("C:/p/.claude/worktrees/x");
+    expect(folderOf(p, simple({ resume: { kind: "blueprint", file: inWorktree.file, isWorktreeOnly: true } }))).toBe("C:/p/.claude/worktrees/x");
   });
 
   it("ignores the blueprint once the form takes a request", () => {
@@ -289,21 +319,20 @@ describe("buildableBlueprints (sessions-live FR-45, FR-46)", () => {
   });
 });
 
-describe("parsePrefs (sessions-live FR-49)", () => {
-  it("opens « Simple » and « Je reste là » the first time", () => {
-    expect(parsePrefs(null)).toEqual({ mode: "simple", presence: "stay", isAutoMode: false });
+describe("parsePrefs (sessions-live FR-49, FR-61, FR-95)", () => {
+  const defaults = { mode: "simple", card: "agent", newWorktree: true, isAutoMode: true };
+
+  it("opens « Simple » on « Confier à l'agent », « Nouveau worktree » and « Mode auto » on, the first time", () => {
+    expect(parsePrefs(null)).toEqual(defaults);
   });
 
-  it("keeps the mode and the choice made last", () => {
-    expect(parsePrefs({ mode: "advanced", presence: "leave" })).toEqual({ mode: "advanced", presence: "leave", isAutoMode: false });
-  });
-
-  it("keeps « Mode auto » on once chosen (sessions-live FR-61)", () => {
-    expect(parsePrefs({ mode: "simple", presence: "stay", isAutoMode: true })).toEqual({ mode: "simple", presence: "stay", isAutoMode: true });
+  it("keeps the mode, the card and the switches chosen last", () => {
+    expect(parsePrefs({ mode: "advanced", card: "orchestrate", newWorktree: false, isAutoMode: false })).toEqual({ mode: "advanced", card: "orchestrate", newWorktree: false, isAutoMode: false });
+    expect(parsePrefs({ card: "stay" })).toEqual({ ...defaults, card: "stay" });
   });
 
   it("falls back on each value it does not know", () => {
-    expect(parsePrefs({ mode: "expert", presence: 3, isAutoMode: "yes" })).toEqual({ mode: "simple", presence: "stay", isAutoMode: false });
-    expect(parsePrefs("advanced")).toEqual({ mode: "simple", presence: "stay", isAutoMode: false });
+    expect(parsePrefs({ mode: "expert", card: "leave", newWorktree: "no", isAutoMode: "yes" })).toEqual(defaults);
+    expect(parsePrefs("advanced")).toEqual(defaults);
   });
 });
