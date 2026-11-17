@@ -2293,6 +2293,18 @@
               "string",
               "null"
             ]
+          },
+          "SELO_PILOT": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "SELO_LAND": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2303,7 +2315,9 @@
           "SELO_MODEL_RUNNER",
           "SELO_MODEL_EXPLORER",
           "SELO_ROUTING",
-          "SELO_COMMIT"
+          "SELO_COMMIT",
+          "SELO_PILOT",
+          "SELO_LAND"
         ]
       },
       "SeloOpsSettings": {
@@ -2415,6 +2429,24 @@
             ]
           },
           "SELO_COMMIT": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "auto"
+            ]
+          },
+          "SELO_PILOT": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "auto"
+            ]
+          },
+          "SELO_LAND": {
             "type": [
               "string",
               "null"

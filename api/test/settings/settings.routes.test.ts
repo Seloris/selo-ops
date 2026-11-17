@@ -45,7 +45,7 @@ describe("settings routes", () => {
 
       // Assert
       expect(settings.state).toBe("ok");
-      expect(settings.values).toMatchObject({ SELO_MODELS: "turbo", SELO_MODEL_REVIEWER: "fable", SELO_ROUTING: "on", SELO_COMMIT: null });
+      expect(settings.values).toMatchObject({ SELO_MODELS: "turbo", SELO_MODEL_REVIEWER: "fable", SELO_ROUTING: "on", SELO_COMMIT: null, SELO_PILOT: null, SELO_LAND: null });
       expect(settings.values).not.toHaveProperty("OTHER");
     });
 
@@ -135,14 +135,26 @@ describe("settings routes", () => {
 
     it("removes the key of a setting brought back to its default", async () => {
       // Arrange
-      ctx.settings.write(JSON.stringify({ env: { SELO_MODELS: "lean", SELO_ROUTING: "on", SELO_COMMIT: "auto", SELO_MODEL_RUNNER: "sonnet" } }));
+      ctx.settings.write(
+        JSON.stringify({ env: { SELO_MODELS: "lean", SELO_ROUTING: "on", SELO_COMMIT: "auto", SELO_PILOT: "auto", SELO_LAND: "auto", SELO_MODEL_RUNNER: "sonnet" } }),
+      );
 
       // Act
-      const res = await save({ SELO_MODELS: null, SELO_ROUTING: null, SELO_COMMIT: null, SELO_MODEL_RUNNER: null });
+      const res = await save({ SELO_MODELS: null, SELO_ROUTING: null, SELO_COMMIT: null, SELO_PILOT: null, SELO_LAND: null, SELO_MODEL_RUNNER: null });
 
       // Assert
       expect(res.status).toBe(200);
       expect(fileJson()).toEqual({ env: {} });
+    });
+
+    it("writes the autonomous pilot and the landing without a yes", async () => {
+      // Act
+      const res = await save({ SELO_PILOT: "auto", SELO_LAND: "auto" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body).values).toMatchObject({ SELO_PILOT: "auto", SELO_LAND: "auto" });
+      expect(fileJson()).toEqual({ env: { SELO_PILOT: "auto", SELO_LAND: "auto" } });
     });
 
     it("keeps a role pinned to its preset's model", async () => {
@@ -249,6 +261,8 @@ describe("settings routes", () => {
       ["a default value", { SELO_MODELS: "standard" }],
       ["routing set to off", { SELO_ROUTING: "off" }],
       ["commit set to ask", { SELO_COMMIT: "ask" }],
+      ["pilot set to ask", { SELO_PILOT: "ask" }],
+      ["landing set to ask", { SELO_LAND: "ask" }],
     ])("returns 400 and writes nothing for %s", async (_case, body) => {
       // Arrange
       ctx.settings.write('{"env":{}}');

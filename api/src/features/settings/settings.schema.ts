@@ -22,6 +22,8 @@ export const SETTING_KEYS = [
   "SELO_MODEL_EXPLORER",
   "SELO_ROUTING",
   "SELO_COMMIT",
+  "SELO_PILOT",
+  "SELO_LAND",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
@@ -40,6 +42,8 @@ export const settingValuesSchema = z
     SELO_MODEL_EXPLORER: valueSchema,
     SELO_ROUTING: valueSchema,
     SELO_COMMIT: valueSchema,
+    SELO_PILOT: valueSchema,
+    SELO_LAND: valueSchema,
   })
   .meta({ id: "SeloSettingValues" });
 
@@ -79,6 +83,8 @@ export const settingChangesSchema = z
     SELO_MODEL_EXPLORER: change(modelSchema),
     SELO_ROUTING: change(z.literal("on")),
     SELO_COMMIT: change(z.literal("auto")),
+    SELO_PILOT: change(z.literal("auto")),
+    SELO_LAND: change(z.literal("auto")),
     seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
