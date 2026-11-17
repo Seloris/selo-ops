@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, choicesOf, isCliLaunchOn, presetSummary, previewOf, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { changesOf, choicesOf, isCliLaunchOn, presetSummary, previewOf, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -22,8 +22,8 @@ const empty: SettingValues = {
   SELO_COMMIT: null,
 };
 
-// `settings` BR-05: Selo Ops' own settings, off by default.
-const off = { cliLaunch: false };
+// `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
+const off = { cliLaunch: false, phone: true, waitSeconds: 570 };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -80,14 +80,58 @@ describe("changesOf", () => {
     const initial = choicesOf(empty, catalog, off);
     expect(initial.isCliLaunch).toBe(false);
     expect(changesOf(initial, { ...initial, isCliLaunch: true }, catalog)).toEqual({ seloOps: { cliLaunch: true } });
-    const on = choicesOf(empty, catalog, { cliLaunch: true });
+    const on = choicesOf(empty, catalog, { ...off, cliLaunch: true });
     expect(changesOf(on, { ...on, isCliLaunch: false }, catalog)).toEqual({ seloOps: { cliLaunch: false } });
+  });
+
+  it("saves the phone mode and its delay with Selo Ops' own settings, in one part (app FR-18)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(changesOf(initial, { ...initial, isPhone: false }, catalog)).toEqual({ seloOps: { phone: false } });
+    expect(changesOf(initial, { ...initial, waitChoice: "180" }, catalog)).toEqual({ seloOps: { waitSeconds: 180 } });
+    expect(changesOf(initial, { ...initial, isCliLaunch: true, isPhone: false, waitChoice: "other", waitOther: "45" }, catalog)).toEqual({
+      seloOps: { cliLaunch: true, phone: false, waitSeconds: 45 },
+    });
+  });
+
+  it("counts « Autre » holding the same delay as no change", () => {
+    const initial = choicesOf(empty, catalog, { ...off, waitSeconds: 180 });
+    expect(changesOf(initial, { ...initial, waitChoice: "other", waitOther: "180" }, catalog)).toEqual({});
+  });
+
+  it("leaves out a delay outside 30 to 570 seconds", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(changesOf(initial, { ...initial, waitChoice: "other", waitOther: "20" }, catalog)).toEqual({});
   });
 
   it("counts a setting moved and moved back as no change", () => {
     const initial = choicesOf({ ...empty, SELO_MODELS: "turbo" }, catalog, off);
     const moved = { ...initial, preset: "lean" };
     expect(changesOf(initial, { ...moved, preset: "standard" }, catalog)).toEqual({});
+  });
+});
+
+describe("delay before Claude Code (app FR-18, `settings` BR-06)", () => {
+  it("opens on its preset when the delay is one", () => {
+    const choices = choicesOf(empty, catalog, { ...off, waitSeconds: 300 });
+    expect(choices.waitChoice).toBe("300");
+    expect(waitSecondsOf(choices)).toBe(300);
+  });
+
+  it("opens on « Autre », its seconds in the field, when the delay is no preset", () => {
+    const choices = choicesOf(empty, catalog, { ...off, waitSeconds: 120 });
+    expect(choices).toMatchObject({ waitChoice: "other", waitOther: "120" });
+    expect(waitSecondsOf(choices)).toBe(120);
+  });
+
+  it("reads the bounds 30 and 570 as valid", () => {
+    const choices = choicesOf(empty, catalog, off);
+    expect(waitSecondsOf({ ...choices, waitChoice: "other", waitOther: "30" })).toBe(30);
+    expect(waitSecondsOf({ ...choices, waitChoice: "other", waitOther: " 570 " })).toBe(570);
+  });
+
+  it.each(["29", "571", "30.5", "", "abc", "1e2", "-60"])("refuses « %s » in « Autre »", (text) => {
+    const choices = choicesOf(empty, catalog, off);
+    expect(waitSecondsOf({ ...choices, waitChoice: "other", waitOther: text })).toBeNull();
   });
 });
 
@@ -119,7 +163,7 @@ describe("previewOf", () => {
 });
 
 describe("isCliLaunchOn (sessions-live FR-60)", () => {
-  const settings = (cliLaunch: boolean) => ({ seloOps: { cliLaunch } }) as SeloSettings;
+  const settings = (cliLaunch: boolean) => ({ seloOps: { ...off, cliLaunch } }) as SeloSettings;
 
   it("is on only once the settings say so", () => {
     expect(isCliLaunchOn(settings(true))).toBe(true);

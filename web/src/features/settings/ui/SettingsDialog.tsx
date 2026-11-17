@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { Field } from "../../../shared/ui/Field.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { UndoIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
@@ -10,6 +11,7 @@ import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
+import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import {
   changesOf,
   choicesOf,
@@ -21,6 +23,8 @@ import {
   type SeloSettings,
   type SettingChanges,
   type SettingsChoices,
+  WAIT_PRESETS,
+  waitSecondsOf,
 } from "./settingsForm.ts";
 import styles from "./SettingsDialog.module.css";
 
@@ -43,6 +47,21 @@ const presetText = (preset: string, catalog: Catalog) =>
       .join(" ; "),
   });
 
+// app FR-18: « 1 min », « 9 min 30 ».
+const waitLabel = (seconds: number) =>
+  seconds % 60 === 0 ? t("settings.wait.minutes", { minutes: seconds / 60 }) : t("settings.wait.minutesSeconds", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
+
+// app FR-08: a section's title, then when its settings apply.
+function SectionHead({ label, when, sub }: { label: string; when: "now" | "next"; sub?: string }) {
+  return (
+    <legend className={styles.sectionHead}>
+      <span className={styles.label}>{label}</span>
+      {sub !== undefined && <span className={styles.sub}>{sub}</span>}
+      <span className={styles.when}>{t(`settings.when.${when}`)}</span>
+    </legend>
+  );
+}
+
 // A message with one placeholder shown as code (a path, `env`).
 function withCode(text: string, name: string, code: string): ReactNode {
   const [before, after] = text.split(`{${name}}`);
@@ -55,7 +74,7 @@ function withCode(text: string, name: string, code: string): ReactNode {
   );
 }
 
-// app FR-08 to FR-12: the person's selo settings, read from the file when the window opens.
+// app FR-08 to FR-13, FR-18: the person's selo settings, read from the file when the window opens, and Selo Ops' own.
 export function SettingsDialog({
   settings,
   loadError,
@@ -91,8 +110,11 @@ export function SettingsDialog({
   const isUnreadable = settings.state === "unreadable";
   const changes = changesOf(initial, choices, catalog);
   const count = Object.keys(changes).length;
-  // app FR-13: « Lancer les sessions en CLI » is no `env` key.
+  // app FR-13, FR-18: Selo Ops' own settings are no `env` key; they count one by one.
   const hasEnvChanges = Object.keys(changes).some((key) => key !== "seloOps");
+  const pending = Object.keys(changes).filter((key) => key !== "seloOps").length + Object.keys(changes.seloOps ?? {}).length;
+  // app FR-18: « Autre » out of `settings` BR-06's bounds is refused under its field, « Enregistrer » disabled meanwhile.
+  const isWaitInvalid = waitSecondsOf(choices) === null;
   const setRole = (role: Role, model: string) => setChoices((c) => ({ ...c, roles: { ...c.roles, [role]: model } }));
 
   const footer = (
@@ -105,12 +127,12 @@ export function SettingsDialog({
       )}
       {saveError !== null && <ErrorMessage>{t("settings.saveError", { message: saveError })}</ErrorMessage>}
       <div className={styles.actions}>
-        <span className={styles.hint}>{count > 0 ? tn("settings.foot.pending", count) : isUnreadable ? null : t("settings.foot.hint")}</span>
+        <span className={styles.hint}>{pending > 0 ? tn("settings.foot.pending", pending) : null}</span>
         <Button variant="quiet" disabled={isSaving} onClick={onClose}>
           {isUnreadable ? t("settings.foot.close") : t("settings.foot.cancel")}
         </Button>
-        {/* app FR-12, FR-13: an unreadable file still saves Selo Ops' own settings. */}
-        <Button variant="primary" disabled={count === 0 || isSaving} onClick={() => onSave(changes)}>
+        {/* app FR-12, FR-13, FR-18: an unreadable file still saves Selo Ops' own settings. */}
+        <Button variant="primary" disabled={count === 0 || isWaitInvalid || isSaving} onClick={() => onSave(changes)}>
           {isSaving ? t("settings.foot.saving") : t("settings.foot.save")}
         </Button>
       </div>
@@ -141,11 +163,65 @@ export function SettingsDialog({
             </div>
           </div>
         )}
+        <fieldset className={styles.section}>
+          <SectionHead label={t("settings.answers.label")} when="now" />
+          <div className={styles.option}>
+            <Switch label={t("settings.phone.label")} checked={choices.isPhone} onChange={(isPhone) => setChoices((c) => ({ ...c, isPhone }))} />
+            <span className={styles.flag}>{t("settings.phone.where")}</span>
+            <span className={styles.desc}>{t("settings.phone.desc")}</span>
+          </div>
+          {/* Settable while the switch is off: it applies once the phone mode is on again. */}
+          <div className={styles.wait}>
+            <span className={styles.name}>{t("settings.wait.label")}</span>
+            <Segmented
+              label={t("settings.wait.label")}
+              value={choices.waitChoice}
+              onChange={(waitChoice) => setChoices((c) => ({ ...c, waitChoice }))}
+              options={[...WAIT_PRESETS.map((s) => ({ value: String(s), label: waitLabel(s) })), { value: "other", label: t("settings.wait.other") }]}
+            />
+            {choices.waitChoice === "other" && (
+              <div className={styles.waitOther}>
+                <Field label={t("settings.wait.seconds")} error={isWaitInvalid ? t("settings.wait.invalid") : null}>
+                  {(control) => (
+                    <TextInput {...control} inputMode="numeric" value={choices.waitOther} onChange={(event) => setChoices((c) => ({ ...c, waitOther: event.target.value }))} />
+                  )}
+                </Field>
+              </div>
+            )}
+          </div>
+        </fieldset>
+        <fieldset className={styles.section}>
+          <SectionHead label={t("settings.launch.label")} when="now" />
+          <div className={styles.option}>
+            <Switch label={t("settings.cliLaunch.label")} checked={choices.isCliLaunch} onChange={(isCliLaunch) => setChoices((c) => ({ ...c, isCliLaunch }))} />
+            <span className={styles.flag}>{t("settings.cliLaunch.where")}</span>
+            <span className={styles.desc}>{t("settings.cliLaunch.desc")}</span>
+          </div>
+        </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
-          <legend className={styles.sectionHead}>
-            <span className={styles.label}>{t("settings.models.label")}</span>
-            <span className={styles.sub}>{t("settings.models.sub")}</span>
-          </legend>
+          <SectionHead label={t("settings.work.label")} when="next" />
+          <div className={styles.option}>
+            <Switch label={t("settings.routing.label")} checked={choices.isRouting} disabled={isUnreadable} onChange={(isRouting) => setChoices((c) => ({ ...c, isRouting }))} />
+            <span className={styles.flag}>
+              SELO_ROUTING = <b>{choices.isRouting ? "on" : "off"}</b>
+            </span>
+            <span className={styles.desc}>{t("settings.routing.desc")}</span>
+          </div>
+          <div className={styles.option}>
+            <Switch
+              label={t("settings.commit.label")}
+              checked={choices.isAutoCommit}
+              disabled={isUnreadable}
+              onChange={(isAutoCommit) => setChoices((c) => ({ ...c, isAutoCommit }))}
+            />
+            <span className={styles.flag}>
+              SELO_COMMIT = <b>{choices.isAutoCommit ? "auto" : "ask"}</b>
+            </span>
+            <span className={styles.desc}>{t("settings.commit.desc")}</span>
+          </div>
+        </fieldset>
+        <fieldset className={styles.section} disabled={isUnreadable}>
+          <SectionHead label={t("settings.models.label")} sub={t("settings.models.sub")} when="next" />
           <div className={styles.preset}>
             <span className={styles.name}>
               {t("settings.preset.label")} <span className={styles.key}>SELO_MODELS</span>
@@ -198,40 +274,6 @@ export function SettingsDialog({
                 </div>
               );
             })}
-          </div>
-        </fieldset>
-        <fieldset className={styles.section} disabled={isUnreadable}>
-          <legend className={styles.sectionHead}>
-            <span className={styles.label}>{t("settings.work.label")}</span>
-          </legend>
-          <div className={styles.option}>
-            <Switch label={t("settings.routing.label")} checked={choices.isRouting} disabled={isUnreadable} onChange={(isRouting) => setChoices((c) => ({ ...c, isRouting }))} />
-            <span className={styles.flag}>
-              SELO_ROUTING = <b>{choices.isRouting ? "on" : "off"}</b>
-            </span>
-            <span className={styles.desc}>{t("settings.routing.desc")}</span>
-          </div>
-          <div className={styles.option}>
-            <Switch
-              label={t("settings.commit.label")}
-              checked={choices.isAutoCommit}
-              disabled={isUnreadable}
-              onChange={(isAutoCommit) => setChoices((c) => ({ ...c, isAutoCommit }))}
-            />
-            <span className={styles.flag}>
-              SELO_COMMIT = <b>{choices.isAutoCommit ? "auto" : "ask"}</b>
-            </span>
-            <span className={styles.desc}>{t("settings.commit.desc")}</span>
-          </div>
-        </fieldset>
-        <fieldset className={styles.section}>
-          <legend className={styles.sectionHead}>
-            <span className={styles.label}>{t("settings.seloOps.label")}</span>
-          </legend>
-          <div className={styles.option}>
-            <Switch label={t("settings.cliLaunch.label")} checked={choices.isCliLaunch} onChange={(isCliLaunch) => setChoices((c) => ({ ...c, isCliLaunch }))} />
-            <span className={styles.flag}>{t("settings.cliLaunch.where")}</span>
-            <span className={styles.desc}>{t("settings.cliLaunch.desc")}</span>
           </div>
         </fieldset>
       </div>

@@ -17,6 +17,23 @@ export interface SettingsChoices {
   isAutoCommit: boolean;
   // app FR-13: « Lancer les sessions en CLI » (`settings` BR-05).
   isCliLaunch: boolean;
+  // app FR-18: « Répondre dans Selo Ops » (`session` BR-32) and its delay: a preset's seconds, or "other" and the field's text.
+  isPhone: boolean;
+  waitChoice: string;
+  waitOther: string;
+}
+
+// app FR-18: 1 min, 3 min, 5 min, 9 min 30; `settings` BR-06: whole seconds from 30 to 570.
+export const WAIT_PRESETS = [60, 180, 300, 570];
+const WAIT_MIN = 30;
+const WAIT_MAX = 570;
+
+// The delay the choices give, null when « Autre » holds no whole number of seconds within the bounds.
+export function waitSecondsOf(choices: SettingsChoices): number | null {
+  const text = choices.waitChoice === "other" ? choices.waitOther.trim() : choices.waitChoice;
+  if (!/^\d+$/.test(text)) return null;
+  const seconds = Number(text);
+  return seconds >= WAIT_MIN && seconds <= WAIT_MAX ? seconds : null;
 }
 
 export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as SettingKey;
@@ -37,6 +54,10 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     isRouting: values.SELO_ROUTING === "on",
     isAutoCommit: values.SELO_COMMIT === "auto",
     isCliLaunch: seloOps.cliLaunch,
+    isPhone: seloOps.phone,
+    waitChoice: WAIT_PRESETS.includes(seloOps.waitSeconds) ? String(seloOps.waitSeconds) : "other",
+    // « Autre » opens on the delay saved, so that choosing it changes nothing until the field does.
+    waitOther: String(seloOps.waitSeconds),
   };
 }
 
@@ -64,8 +85,13 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   }
   if (current.isRouting !== initial.isRouting) changes.SELO_ROUTING = current.isRouting ? "on" : null;
   if (current.isAutoCommit !== initial.isAutoCommit) changes.SELO_COMMIT = current.isAutoCommit ? "auto" : null;
-  // `settings` BR-05: kept in Selo Ops' data, not in `env`.
-  if (current.isCliLaunch !== initial.isCliLaunch) changes.seloOps = { cliLaunch: current.isCliLaunch };
+  // `settings` BR-05: kept by Selo Ops, not in `env`; a delay out of bounds is left out (« Enregistrer » is disabled meanwhile).
+  const seloOps: NonNullable<SettingChanges["seloOps"]> = {};
+  if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;
+  if (current.isPhone !== initial.isPhone) seloOps.phone = current.isPhone;
+  const waitSeconds = waitSecondsOf(current);
+  if (waitSeconds !== null && waitSeconds !== waitSecondsOf(initial)) seloOps.waitSeconds = waitSeconds;
+  if (Object.keys(seloOps).length > 0) changes.seloOps = seloOps;
   return changes as SettingChanges;
 }
 

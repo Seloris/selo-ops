@@ -6,14 +6,14 @@ import { NavTabs } from "../../../shared/ui/NavTabs.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import styles from "./AppHeader.module.css";
 import { NotifyMenu } from "./NotifyMenu.tsx";
-import { PhoneSwitch } from "./PhoneSwitch.tsx";
+import { PhoneIndicator } from "./PhoneIndicator.tsx";
 
 // app FR-02, FR-03, FR-05, FR-08 and FR-17: the header every page shares.
 export function AppHeader({
   theme,
   onTheme,
   notify,
-  phone,
+  isPhoneOn,
   isHelpPage,
   onHelp,
   onSettings,
@@ -21,7 +21,8 @@ export function AppHeader({
   theme: Theme;
   onTheme: (theme: Theme) => void;
   notify: ComponentProps<typeof NotifyMenu>;
-  phone: ComponentProps<typeof PhoneSwitch>;
+  // app FR-17: the phone mode as read; off, its indicator shows.
+  isPhoneOn: boolean;
   // On the help page itself, « Aide » is its current link, not a popup.
   isHelpPage: boolean;
   onHelp(): void;
@@ -54,7 +55,7 @@ export function AppHeader({
         label={t("app.nav.helpLabel")}
         tabs={[isHelpPage ? { label: t("app.nav.help"), to: "/help", icon: <QuestionIcon /> } : { label: t("app.nav.help"), onClick: onHelp, icon: <QuestionIcon /> }]}
       />
-      <PhoneSwitch {...phone} />
+      {!isPhoneOn && <PhoneIndicator onClick={onSettings} />}
       <NotifyMenu {...notify} />
       <NavTabs label={t("settings.nav.open")} tabs={[{ label: t("settings.nav.open"), onClick: onSettings, icon: <GearIcon /> }]} />
       <Segmented

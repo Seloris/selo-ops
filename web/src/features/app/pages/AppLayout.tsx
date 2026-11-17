@@ -11,7 +11,7 @@ import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
-import { useRemoteQuery, useSaveRemoteMutation } from "../data/useRemote.ts";
+import { useRemoteQuery } from "../data/useRemote.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
 import { AppHeader } from "../ui/AppHeader.tsx";
 
@@ -23,15 +23,8 @@ export function AppLayout() {
   const { choice, update } = useNotifyChoice();
   const device = usePushDevice();
   const notify = { states: choice.states, onToggle: (state: (typeof choice.states)[number]) => update((c) => toggleState(c, state)), device };
-  // app FR-17: the phone mode as read, on until read otherwise (its default); a failed save toasts its error and keeps it.
+  // app FR-17: the phone mode as read, on until read otherwise (its default), so that the indicator never flashes.
   const remote = useRemoteQuery();
-  const saveRemote = useSaveRemoteMutation();
-  const [phoneError, setPhoneError] = useState<{ id: number; message: string } | null>(null);
-  const phone = {
-    isOn: remote.data?.phone ?? true,
-    isSaving: saveRemote.isPending,
-    onChange: (isOn: boolean) => saveRemote.mutate(isOn, { onError: (error) => setPhoneError({ id: Date.now(), message: error.message || t("app.phone.failedUnknown") }) }),
-  };
   const { pathname } = useLocation();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
   useDesktopBridge(choice);
@@ -42,7 +35,8 @@ export function AppLayout() {
   const [settingsOpening, setSettingsOpening] = useState<number | null>(null);
   const settingsQuery = useSettingsQuery(settingsOpening);
   const saveSettings = useSaveSettingsMutation();
-  const [savedToast, setSavedToast] = useState<number | null>(null);
+  // app FR-11: the toast's id, and whether a setting of `env` changed, which only the next sessions read.
+  const [savedToast, setSavedToast] = useState<{ id: number; isEnv: boolean } | null>(null);
   // Closed while a save runs, the save still ends with its toast: its state is cleared at the next opening only.
   const openSettings = () => {
     if (!saveSettings.isPending) saveSettings.reset();
@@ -71,7 +65,7 @@ export function AppLayout() {
     <div ref={shellRef}>
       {!isHeaderHidden && (
         <div ref={headerRef}>
-          <AppHeader theme={theme} onTheme={setTheme} notify={notify} phone={phone} isHelpPage={pathname === "/help"} onHelp={() => setHelpOpenOn(pathname)} onSettings={openSettings} />
+          <AppHeader theme={theme} onTheme={setTheme} notify={notify} isPhoneOn={remote.data?.phone ?? true} isHelpPage={pathname === "/help"} onHelp={() => setHelpOpenOn(pathname)} onSettings={openSettings} />
         </div>
       )}
       <AppHeaderContext value={setHeaderHidden}>
@@ -89,7 +83,9 @@ export function AppLayout() {
               // app FR-11: the window closes, a toast says so.
               onSuccess: () => {
                 closeSettings();
-                setSavedToast(Date.now());
+                // app FR-17, FR-18: the phone mode is saved with the settings; the header follows at once.
+                void remote.refetch();
+                setSavedToast({ id: Date.now(), isEnv: Object.keys(changes).some((key) => key !== "seloOps") });
               },
             })
           }
@@ -97,13 +93,8 @@ export function AppLayout() {
         />
       )}
       {savedToast !== null && (
-        <Toast key={savedToast} title={t("settings.toast.title")} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setSavedToast(null)}>
-          <span>{t("settings.toast.detail")}</span>
-        </Toast>
-      )}
-      {phoneError !== null && (
-        <Toast key={phoneError.id} title={t("app.phone.failed")} tone="danger" duration={6_000} closeLabel={t("app.toast.close")} onClose={() => setPhoneError(null)}>
-          <span>{phoneError.message}</span>
+        <Toast key={savedToast.id} title={t("settings.toast.title")} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setSavedToast(null)}>
+          {savedToast.isEnv && <span>{t("settings.toast.detail")}</span>}
         </Toast>
       )}
       <ScrollRestoration />

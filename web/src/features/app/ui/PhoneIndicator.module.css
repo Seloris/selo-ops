@@ -1,0 +1,36 @@
+/* app FR-17: a header tab in amber, shown only while the phone mode is off: questions go to Claude Code. */
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--control-h) - 4px);
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 0.93em;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.indicator:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent);
+}
+
+.indicator:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+@media (max-width: 639px) {
+  .label {
+    display: none;
+  }
+
+  .indicator {
+    padding: 0 8px;
+  }
+}

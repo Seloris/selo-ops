@@ -1270,42 +1270,7 @@ export interface paths {
                 };
             };
         };
-        /** Turn the phone mode on or off: remote.json written atomically, off written as phone false */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        phone: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description The phone mode written */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Remote"];
-                    };
-                };
-                /** @description phone is missing or no boolean */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1346,7 +1311,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database */
+        /** Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database and remote.json */
         patch: {
             parameters: {
                 query?: never;
@@ -1369,7 +1334,7 @@ export interface paths {
                         "application/json": components["schemas"]["SeloSettings"];
                     };
                 };
-                /** @description An unknown key, or a value not allowed */
+                /** @description An unknown key, or a value not allowed (a delay outside 30 to 570 seconds) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1930,6 +1895,8 @@ export interface components {
         };
         SeloOpsSettings: {
             cliLaunch: boolean;
+            phone: boolean;
+            waitSeconds: number;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -1950,6 +1917,8 @@ export interface components {
             SELO_COMMIT?: "auto" | null;
             seloOps?: {
                 cliLaunch?: boolean;
+                phone?: boolean;
+                waitSeconds?: number;
             };
         };
         StatsResponse: {
