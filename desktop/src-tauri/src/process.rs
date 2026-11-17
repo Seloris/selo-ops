@@ -13,6 +13,9 @@ use tauri::{AppHandle, Manager, Url};
 // shortcut: the checkout is the one `npm run tauri build` ran in, compiled in; a setting once another path is needed.
 const CHECKOUT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const SETTINGS_FILE: &str = "desktop.json";
+// The start page, where a failure shows, at the address WebView2 serves the app's own files on Windows: the window's
+// URL read at setup is still about:blank in a release build.
+const START_PAGE: &str = "http://tauri.localhost/index.html";
 const API_PORT: u16 = 3000;
 const WEB_PORT: u16 = 5173;
 const READY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -214,8 +217,6 @@ struct State {
     base: Option<String>,
     // A page a deep link or a notification asked for before Selo Ops was up.
     pending: Option<String>,
-    // The app's own start page, where a failure shows.
-    local: Option<Url>,
 }
 
 #[derive(Default)]
@@ -226,12 +227,6 @@ pub struct Runner {
 }
 
 impl Runner {
-    pub fn set_local(&self, url: Url) {
-        if let Ok(mut state) = self.state.lock() {
-            state.local = Some(url);
-        }
-    }
-
     // Stops what the app started (FR-04): on quit, on a mode switch, on a restart.
     pub fn stop(&self) {
         // Taken under the lock, stopped after it: a deep link meanwhile must not wait for taskkill.
@@ -272,8 +267,8 @@ fn navigate(app: &AppHandle, url: &str) {
     }
 }
 
-fn show_local(app: &AppHandle, local: Option<Url>, reason: &str) {
-    let (Some(window), Some(mut url)) = (app.get_webview_window("main"), local) else { return };
+fn show_local(app: &AppHandle, reason: &str) {
+    let (Some(window), Ok(mut url)) = (app.get_webview_window("main"), Url::parse(START_PAGE)) else { return };
     url.set_fragment(if reason.is_empty() { None } else { Some(reason) });
     let _ = window.navigate(url);
 }
@@ -286,8 +281,7 @@ pub fn start(app: &AppHandle) {
         let runner = app.state::<Runner>();
         let Ok(_one_at_a_time) = runner.starting.lock() else { return };
         runner.stop();
-        let local = runner.state.lock().ok().and_then(|state| state.local.clone());
-        show_local(&app, local.clone(), "");
+        show_local(&app, "");
         let mode = load_settings(&app).mode;
         match start_mode(mode, Path::new(CHECKOUT)) {
             Ok(child) => {
@@ -299,7 +293,7 @@ pub fn start(app: &AppHandle) {
                 };
                 navigate(&app, &format!("{}{path}", mode.url()));
             }
-            Err(reason) => show_local(&app, local, &reason),
+            Err(reason) => show_local(&app, &reason),
         }
     });
 }

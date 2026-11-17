@@ -40,9 +40,6 @@ pub fn run() {
                 process::save_settings(handle, &settings);
             }
             tray::create(handle, settings.mode)?;
-            if let Some(window) = app.get_webview_window("main") {
-                app.state::<Runner>().set_local(window.url()?);
-            }
             #[cfg(debug_assertions)]
             app.deep_link().register_all()?;
             let links = handle.clone();
