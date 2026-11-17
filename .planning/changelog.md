@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Fixed — A session you answered from Selo Ops no longer stays « Arrêtée » once the reply resumed it: it shows its real state again, « Job done » included, even when Claude Code carries on in the same run.
 - Changed — On Sessions live, the session rows, their sub-sessions and the project blocks are tighter: less padding, smaller gaps and a shorter indent, so more sessions fit on the screen with the same content.
 - Changed — On Sessions live, the bug monitor's type of work now reads « agent » instead of « libre », in its row, its card and its detail.
 - Fixed — After a `/clear` in the bug monitor, the session that goes on stays the bug monitor: same name, still pinned at the top with its bug count, its sub-sessions under it, and it keeps getting the sessions to analyse; no second monitor starts. ([blueprint](blueprints/2026-11-17-bug-monitor-clear.md))

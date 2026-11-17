@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
 
@@ -54,6 +54,8 @@ export interface SessionStopRepository {
   list(): Promise<SessionStop[]>;
   find(sessionId: string): Promise<SessionStop | undefined>;
   save(stop: SessionStop): Promise<void>;
+  // A reply's own stop only (`session` BR-26): a person's stays.
+  removeBeforeReply(sessionId: string): Promise<void>;
 }
 
 export function createSessionStopRepository(db: Database): SessionStopRepository {
@@ -65,6 +67,9 @@ export function createSessionStopRepository(db: Database): SessionStopRepository
         .insert(sessionStops)
         .values(stop)
         .onConflictDoUpdate({ target: sessionStops.sessionId, set: { runId: stop.runId, stoppedAt: stop.stoppedAt, isBeforeReply: stop.isBeforeReply } });
+    },
+    removeBeforeReply: async (sessionId) => {
+      await db.delete(sessionStops).where(and(eq(sessionStops.sessionId, sessionId), eq(sessionStops.isBeforeReply, true)));
     },
   };
 }

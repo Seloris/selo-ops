@@ -771,7 +771,7 @@ export function createSessionService({
       await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now() });
     },
 
-    // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée ».
+    // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée » until the resume goes.
     async reply(id: string, { prompt, runId, isNextAction }: ReplyBody): Promise<void> {
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
       if (replying.has(id) || repliedRun.get(id) === runId) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
@@ -811,8 +811,11 @@ export function createSessionService({
         }
         // An unknown session id (its job's state file unread) is no copy: the status file gives the new job id once seen.
         if (resumed.sessionId !== null && resumed.sessionId !== id) throw new AppError(502, "reply_copy", resumed.sessionId);
-        if (resumed.sessionId === id) await links.saveMany([{ sessionId: id, origin: "cli", jobId: jobIdOf(resumed.id), bridgeSessionId: null, desktopSessionId: null }]);
         repliedRun.set(id, runId);
+        // `session` BR-26: the resume went, so a reply's stop, this one's or a failed one's, no longer holds the session
+        // « Arrêtée », even when the export goes on with the same run.
+        await stops.removeBeforeReply(id);
+        if (resumed.sessionId === id) await links.saveMany([{ sessionId: id, origin: "cli", jobId: jobIdOf(resumed.id), bridgeSessionId: null, desktopSessionId: null }]);
         // sessions-live FR-89: the run's « Action suivante » launched here; the reply went whatever the record does.
         if (isNextAction === true) {
           try {

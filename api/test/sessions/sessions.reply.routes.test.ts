@@ -226,6 +226,50 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(await only()).toMatchObject({ state: "stopped", canReply: true, runId: run.id });
   });
 
+  it("drops its own stop once the resume went, so a run the export goes on with reads its own phase, never « Arrêtée »", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle("awaiting-commit");
+    seedRunning(file.sessionId);
+    ctx.answerStop(() => {
+      ctx.clearStatus();
+      return Promise.resolve();
+    });
+
+    // Act: the export goes on with the same run, which ends in « Job done ».
+    const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
+    ctx.seed.session({ ...file, current: { ...run, phase: "job-done" } });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(await ctx.db.select().from(sessionStops)).toEqual([]);
+    expect(await only()).toMatchObject({ state: "job-done", runId: run.id });
+  });
+
+  it("drops a failed reply's stop once a later reply's resume went, with no process left to stop", async () => {
+    // Arrange: a first reply stopped the process, then its resume failed.
+    await turnCliOn();
+    const { file, run } = await seedIdle("turn-ended");
+    seedRunning(file.sessionId);
+    ctx.answerStop(() => {
+      ctx.clearStatus();
+      return Promise.resolve();
+    });
+    ctx.answerResume(() => Promise.reject(new LaunchError("launch-failed", "Not logged in")));
+    expect((await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id })).status).toBe(502);
+    ctx.answerResume((input) => Promise.resolve({ id: NEW_JOB_ID, sessionId: input.sessionId }));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
+    ctx.seed.session({ ...file, current: { ...run, phase: "job-done" } });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.stops).toEqual([JOB_ID]);
+    expect(await ctx.db.select().from(sessionStops)).toEqual([]);
+    expect(await only()).toMatchObject({ state: "job-done", runId: run.id });
+  });
+
   it("returns 502 reply_copy and links nothing when Claude Code started a copy under another id", async () => {
     // Arrange
     await turnCliOn();
