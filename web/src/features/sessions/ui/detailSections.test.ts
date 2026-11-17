@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { parseFoldedSections, toggleSection, type FoldedSections, panelTabsOf, parsePanelTab, shownPanelTab } from "./detailSections.ts";
 
-const DEFAULTS = { panel: ["trail", "screen", "runs"], fullscreen: ["runs"], version: 4 };
+const DEFAULTS = { panel: ["trail", "screen"], fullscreen: [], version: 5 };
 
 describe("parseFoldedSections", () => {
   it("keeps the known sections of each layout, once each", () => {
-    expect(parseFoldedSections({ panel: ["usage", "agents", "usage"], fullscreen: ["usage"], version: 4 })).toEqual({ panel: ["usage", "agents"], fullscreen: ["usage"], version: 4 });
+    expect(parseFoldedSections({ panel: ["usage", "agents", "usage"], fullscreen: ["usage"], version: 5 })).toEqual({ panel: ["usage", "agents"], fullscreen: ["usage"], version: 5 });
   });
 
   it("drops what is not a known section, the former « Conversation » and « Fichiers » among them", () => {
-    expect(parseFoldedSections({ panel: ["usage", "files", "conversation", 3, null], fullscreen: [], version: 4 }).panel).toEqual(["usage"]);
+    expect(parseFoldedSections({ panel: ["usage", "files", "conversation", 3, null], fullscreen: [], version: 5 }).panel).toEqual(["usage"]);
   });
 
-  it("folds the run's history, « Écran » and the worker's past runs in the usual view, the past runs alone in full screen, by default", () => {
+  it("folds the run's history and « Écran » in the usual view, nothing in full screen, by default", () => {
     expect(parseFoldedSections(undefined)).toEqual(DEFAULTS);
     expect(parseFoldedSections("files")).toEqual(DEFAULTS);
     expect(parseFoldedSections(["recap", "close"])).toEqual(DEFAULTS);
@@ -22,26 +22,27 @@ describe("parseFoldedSections", () => {
     expect(parseFoldedSections({ panel: ["trail", "files", "usage", "agents", "settings", "screen"], fullscreen: ["usage"], version: 2 })).toEqual(DEFAULTS);
   });
 
-  it("keeps a set stored before the worker's past runs, the past runs folded in it", () => {
-    expect(parseFoldedSections({ panel: ["usage"], fullscreen: [], version: 3 })).toEqual({ panel: ["usage", "runs"], fullscreen: ["runs"], version: 4 });
+  it("keeps a set stored with the worker's past runs or before them, the past runs dropped", () => {
+    expect(parseFoldedSections({ panel: ["usage"], fullscreen: [], version: 3 })).toEqual({ panel: ["usage"], fullscreen: [], version: 5 });
+    expect(parseFoldedSections({ panel: ["trail", "runs"], fullscreen: ["runs"], version: 4 })).toEqual({ panel: ["trail"], fullscreen: [], version: 5 });
   });
 
   it("keeps an empty list as nothing folded, and defaults a missing layout", () => {
-    expect(parseFoldedSections({ panel: [], version: 4 })).toEqual({ panel: [], fullscreen: DEFAULTS.fullscreen, version: 4 });
-    expect(parseFoldedSections({ fullscreen: ["usage"], version: 4 })).toEqual({ panel: DEFAULTS.panel, fullscreen: ["usage"], version: 4 });
+    expect(parseFoldedSections({ panel: [], version: 5 })).toEqual({ panel: [], fullscreen: DEFAULTS.fullscreen, version: 5 });
+    expect(parseFoldedSections({ fullscreen: ["usage"], version: 5 })).toEqual({ panel: DEFAULTS.panel, fullscreen: ["usage"], version: 5 });
   });
 });
 
 describe("toggleSection", () => {
-  const folded: FoldedSections = { panel: ["usage"], fullscreen: [], version: 4 };
+  const folded: FoldedSections = { panel: ["usage"], fullscreen: [], version: 5 };
 
   it("folds an open section of one layout only", () => {
-    expect(toggleSection(folded, "panel", "agents")).toEqual({ panel: ["usage", "agents"], fullscreen: [], version: 4 });
-    expect(toggleSection(folded, "fullscreen", "agents")).toEqual({ panel: ["usage"], fullscreen: ["agents"], version: 4 });
+    expect(toggleSection(folded, "panel", "agents")).toEqual({ panel: ["usage", "agents"], fullscreen: [], version: 5 });
+    expect(toggleSection(folded, "fullscreen", "agents")).toEqual({ panel: ["usage"], fullscreen: ["agents"], version: 5 });
   });
 
   it("opens a folded section", () => {
-    expect(toggleSection(folded, "panel", "usage")).toEqual({ panel: [], fullscreen: [], version: 4 });
+    expect(toggleSection(folded, "panel", "usage")).toEqual({ panel: [], fullscreen: [], version: 5 });
   });
 });
 

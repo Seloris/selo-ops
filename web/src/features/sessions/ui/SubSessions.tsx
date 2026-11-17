@@ -4,24 +4,21 @@ import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx"
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isOpen, type Session } from "../data/sessionView.ts";
 import { AgeLabel, StateLabel } from "./SessionBits.tsx";
-import { createdText, requestText, stateLabel, titleText, toneOf } from "./sessionText.ts";
+import { requestText, stateLabel, titleText, toneOf } from "./sessionText.ts";
 import styles from "./SubSessions.module.css";
 
 // sessions-live FR-91, FR-92: sub-sessions one line each — the state (its dot, or its badge with `isBadge`), the title and
-// the age; a click opens one. `depths`: how far each sits under the first parent (a card lists its grandchildren too);
-// `isCreated` adds the day and time each was created before its age (the worker's past runs, FR-94).
+// the age; a click opens one. `depths`: how far each sits under the first parent (a card lists its grandchildren too).
 export function SubSessionList({
   sessions,
   now,
   isBadge = false,
-  isCreated = false,
   depths,
   onOpen,
 }: {
   sessions: Session[];
   now: number;
   isBadge?: boolean;
-  isCreated?: boolean;
   depths?: ReadonlyMap<string, number>;
   onOpen: (id: string) => void;
 }) {
@@ -41,7 +38,6 @@ export function SubSessionList({
               {titleText(s)}
             </span>
             <span className={styles.age}>
-              {isCreated && `${createdText(s.createdAt, now)} · `}
               <AgeLabel session={s} now={now} />
             </span>
           </button>

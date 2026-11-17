@@ -12,8 +12,6 @@ import {
   sortSessions,
   nestSessions,
   unfoldedSessions,
-  withoutOlderWorkerRuns,
-  pastWorkerRuns,
   type Project,
   type Session,
 } from "./sessionView.ts";
@@ -48,7 +46,6 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     note: null,
     name: null,
     parentId: null,
-    isWorkerRun: false,
     question: null,
     permissionTool: null,
     waits: [],
@@ -502,66 +499,5 @@ describe("sub-sessions (sessions-live FR-91)", () => {
 
     // Assert
     expect(ids(shown)).toEqual(["p1", "p2", "c2"]);
-  });
-});
-
-// sessions-live FR-93, FR-94: the worker's runs (`worker` BR-10) as one session, the newest run, the others in its centre.
-describe("worker runs", () => {
-  const filters = { projectIds: null, search: "" };
-  const projects = new Map<string, Project>();
-  const run = (id: string, minutesAgo: number, overrides: Partial<Session> = {}) =>
-    buildSession({ id, isWorkerRun: true, name: "Worker Vérificateur", createdAt: ago(minutesAgo), updatedAt: ago(minutesAgo), ...overrides });
-
-  it.each([
-    ["open", {}],
-    ["closed", { isClosed: true, state: "job-done" as const }],
-    ["archived", { isArchived: true, archivedAt: ago(1), state: "turn-ended" as const }],
-  ])("lists only the newest run, %s, the other sessions kept", (_, newest) => {
-    // Arrange
-    const sessions = [run("w1", 300, { isArchived: true, archivedAt: ago(200) }), run("w3", 10, newest), run("w2", 100, { isArchived: true, archivedAt: ago(5) }), buildSession({ id: "other" })];
-
-    // Act
-    const listed = withoutOlderWorkerRuns(sessions);
-
-    // Assert
-    expect(ids(listed)).toEqual(["w3", "other"]);
-  });
-
-  it("leaves the older runs out of « Archivées », the counts and the search", () => {
-    // Arrange
-    const sessions = withoutOlderWorkerRuns([run("w1", 300, { isArchived: true, archivedAt: ago(200) }), run("w2", 100, { state: "turn-ended" }), run("w0", 400, { isClosed: true })]);
-
-    // Act
-    const archived = archivedSessions(sessions, filters, projects);
-    const counts = countsOf(sessions);
-    const found = sessions.filter((s) => matches(s, { ...filters, search: "vérificateur" }, projects));
-
-    // Assert
-    expect(ids(archived)).toEqual([]);
-    expect(counts.open).toBe(1);
-    expect(ids(found)).toEqual(["w2"]);
-  });
-
-  it("gives a run's centre every other run, newest first", () => {
-    // Arrange
-    const sessions = [run("w1", 300), run("w3", 10), run("w2", 100), buildSession({ id: "other" })];
-
-    // Act
-    const past = pastWorkerRuns(sessions, sessions[0]!);
-
-    // Assert
-    expect(ids(past)).toEqual(["w3", "w2"]);
-  });
-
-  it("gives no history to a single run, nor to a session that is not a run", () => {
-    // Arrange
-    const sessions = [run("w1", 300), buildSession({ id: "other" })];
-
-    // Act
-    const single = pastWorkerRuns(sessions, sessions[0]!);
-    const other = pastWorkerRuns(sessions, sessions[1]!);
-
-    // Assert
-    expect([single, other]).toEqual([[], []]);
   });
 });

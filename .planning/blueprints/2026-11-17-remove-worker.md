@@ -45,7 +45,8 @@ Pages: `sessions-live` · Domain: `worker`, `session`, `settings`, `app` · Comp
 ### Decided during build
 - The tests' `WORKER_API_URL` constant? → Renamed `API_URL`, `createApp`'s `apiUrl` (the orchestrator's tests read it).
 - The migrations' numbers? → `0018_drop_worker_runs` (generated) and `0019_drop_worker_settings` (custom SQL), tested by replaying 0019 over seeded rows.
-- `launchCallOf`, written for the worker and the orchestrator? → Kept, the orchestrator's alone now; its comment no longer cites the worker.
+- `launchCallOf`, written for the worker and the orchestrator? → Kept, the orchestrator's alone now, no longer exported; its comment no longer cites the worker.
+- A folds set stored at 3 or 4? → Kept, the past runs' key dropped (the person's folds survive the bump to 5).
 
 ## Stages
 1. api — `feat(remove-worker): api — the Vérificateur worker, its switch and its runs gone`
@@ -58,7 +59,7 @@ Pages: `sessions-live` · Domain: `worker`, `session`, `settings`, `app` · Comp
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test (scenarios at desktop width; the browser window would not shrink to 375 px)
 - [ ] Spec merged

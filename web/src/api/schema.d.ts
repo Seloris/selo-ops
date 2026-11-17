@@ -1766,7 +1766,6 @@ export interface components {
             note: string | null;
             name: string | null;
             parentId: string | null;
-            isWorkerRun: boolean;
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];
@@ -2109,7 +2108,6 @@ export interface components {
         };
         SeloOpsSettings: {
             cliLaunch: boolean;
-            workerCheck: boolean;
             phone: boolean;
             waitSeconds: number;
             whisperProgram: string | null;
@@ -2138,7 +2136,6 @@ export interface components {
             SELO_LAND?: "auto" | null;
             seloOps?: {
                 cliLaunch?: boolean;
-                workerCheck?: boolean;
                 phone?: boolean;
                 waitSeconds?: number;
                 whisperProgram?: string | null;

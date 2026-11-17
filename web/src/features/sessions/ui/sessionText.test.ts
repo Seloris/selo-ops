@@ -61,7 +61,6 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     note: null,
     name: null,
     parentId: null,
-    isWorkerRun: false,
     question: null,
     permissionTool: null,
     waits: [],

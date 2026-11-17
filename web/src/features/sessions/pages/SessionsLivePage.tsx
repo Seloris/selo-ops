@@ -25,8 +25,6 @@ import {
   isOpen,
   openCountByProject,
   unfoldedSessions,
-  pastWorkerRuns,
-  withoutOlderWorkerRuns,
   type Block,
   type Bucket,
   type Filters,
@@ -588,18 +586,16 @@ export function SessionsLivePage() {
   };
 
   const filters: Filters = { projectIds, search };
-  // sessions-live FR-93: the worker's older runs out of every list, count and search; still opened from its centre.
-  const listed = withoutOlderWorkerRuns(sessions);
-  const counts = query.data ? countsOf(listed) : null;
-  const openByProject = openCountByProject(listed);
+  const counts = query.data ? countsOf(sessions) : null;
+  const openByProject = openCountByProject(sessions);
   const outdatedIds = outdatedIdsOf(sessions, query.data?.plugins ?? []);
-  const blocks = groupSessions(listed, settings.grouping, filters, projectsById);
-  const closed = closedSessions(listed, filters, projectsById);
-  const closedTotal = listed.filter((s) => s.isClosed && !s.isArchived).length;
+  const blocks = groupSessions(sessions, settings.grouping, filters, projectsById);
+  const closed = closedSessions(sessions, filters, projectsById);
+  const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived).length;
   // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
   const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));
-  const archived = archivedSessions(listed, filters, projectsById, shownIds);
-  const hasArchives = listed.some((s) => s.isArchived);
+  const archived = archivedSessions(sessions, filters, projectsById, shownIds);
+  const hasArchives = sessions.some((s) => s.isArchived);
   const isList = settings.view === "list";
   const isPanelOpen = selected !== null;
   const shownLists = [...blocks.map((b) => ({ list: b.sessions, showProject: b.kind !== "project" })), { list: closed.sessions, showProject: true }, { list: archived, showProject: true }];
@@ -879,7 +875,6 @@ export function SessionsLivePage() {
             onShowScreen={showScreen}
             subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
-            pastRuns={pastWorkerRuns(sessions, selected)}
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
