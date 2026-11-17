@@ -51,7 +51,7 @@ export function createRemoteService({ opsDir, clock }: { opsDir: string; clock: 
       return stateOf(next);
     },
 
-    // `session` BR-32: on until the person turns it off; an existing file, even unreadable, is the person's and stays.
+    // `session` BR-32: on until the person turns it off; an existing file, even unreadable, is never touched here.
     turnOnWhenAbsent(): void {
       if (!existsSync(file)) this.save({ phone: true });
     },

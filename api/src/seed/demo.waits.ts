@@ -73,7 +73,7 @@ function writeJson(dir: string, name: string, data: unknown) {
 }
 
 export function seedWaits(opsDir: string, claudeSessionsDir: string, cwdOf: (sessionId: string) => string, now: number): void {
-  writeJson(opsDir, "remote.json", { schemaVersion: 1, phone: true, at: new Date(now - 3_600_000).toISOString() });
+  writeJson(opsDir, "remote.json", { schemaVersion: 1, phone: true, at: new Date(now - 3_600_000).toISOString(), waitSeconds: 570 });
   for (const { age, until, ...wait } of WAITS) {
     const file: PendingFile = {
       schemaVersion: 1,

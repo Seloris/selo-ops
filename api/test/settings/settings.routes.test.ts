@@ -427,6 +427,19 @@ describe("settings routes", () => {
       expect((await read()).seloOps.cliLaunch).toBe(false);
     });
 
+    it("rewrites an unreadable remote.json with the phone mode off, as read, and the delay saved", async () => {
+      // Arrange
+      ctx.seed.remote("{ not json");
+      ctx.clock.set("2026-11-17T10:00:00.000Z");
+
+      // Act
+      const res = await save({ seloOps: { waitSeconds: 60 } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: false, at: "2026-11-17T10:00:00.000Z", waitSeconds: 60 });
+    });
+
     it("saves them beside an unreadable settings file", async () => {
       // Arrange
       ctx.settings.write("{ broken");
