@@ -1,0 +1,2087 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Détail en trois colonnes</title>
+<meta name="selo:mockup" content="validated">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Sessions live de Selo Ops : liste compacte, session au centre, panneau Détails / Conversation à droite, conversation en markdown rendu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-tile, --brand-ring, --brand-dot   the Selo Ops mark in the header (app FR-03), the colours of public/icon.svg: night tile, teal ring, lime dot; the same in both themes, so set once here
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the night tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-tile: #070b14;
+  --brand-ring: #5eead4;
+  --brand-dot: #84cc16;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  color-scheme: dark;
+}
+
+
+/* ---------- mockup: plates and the pieces of the sessions page they draw ---------- */
+body { padding-block: 28px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.m-page { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+.m-intro h1 { margin: 0; font-size: var(--title-size); font-weight: var(--title-weight); letter-spacing: var(--title-tracking); text-wrap: balance; }
+.m-lead { margin: 8px 0 0; color: var(--text-muted); max-width: 80ch; }
+.plate { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.plate > h2 { margin: 0; font-size: 1.3em; font-weight: 500; }
+.plate > p, .plate > ul { margin: 0; color: var(--text-muted); max-width: 84ch; }
+.plate > ul { padding-left: 20px; }
+.plate b { color: var(--text); font-weight: 500; }
+.scroll { overflow-x: auto; padding-bottom: 8px; }
+.cap { margin: 0 0 6px; font-size: 0.82em; font-weight: 600; color: var(--text-muted); }
+.row-plates { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+
+.frame { width: 1280px; height: 860px; display: flex; flex-direction: column; border: var(--panel-border); border-radius: var(--radius); background-color: var(--bg); background-image: var(--bg-image); box-shadow: var(--shadow-card); overflow: hidden; }
+.phone { width: 360px; height: 760px; display: flex; flex-direction: column; border: var(--panel-border); border-radius: var(--radius); background-color: var(--bg); background-image: var(--bg-image); box-shadow: var(--shadow-card); overflow: hidden; flex: none; }
+
+svg.i { width: 15px; height: 15px; flex: none; }
+.mono { font-family: var(--font-mono); font-size: 0.93em; }
+.muted { color: var(--text-muted); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* app header and page header, as today */
+.appbar { display: flex; align-items: center; gap: 16px; padding: 10px 18px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: 0.02em; }
+.brand .tile { width: 24px; height: 24px; border-radius: 8px; background: var(--brand-tile); display: grid; place-items: center; filter: var(--brand-glow); }
+.brand .tile i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--brand-ring); display: grid; place-items: center; }
+.brand .tile i::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--brand-dot); }
+.brand em { font-style: normal; color: var(--brand-suffix); }
+.nav { display: flex; gap: 2px; }
+.nav span { padding: 4px 11px; border-radius: var(--radius-control); color: var(--text-muted); font-size: 0.92em; }
+.nav span.on { background: var(--surface-2); color: var(--text); font-weight: 500; }
+.sp { flex: 1; }
+.hbtn { display: inline-flex; align-items: center; gap: 6px; font-size: 0.88em; color: var(--text-muted); }
+.pagehead { display: flex; align-items: baseline; gap: 12px; padding: 4px 18px 8px; }
+.pagehead h1 { margin: 0; font-size: 26px; font-weight: var(--title-weight); letter-spacing: var(--title-tracking); }
+.pagehead .subtitle { font-size: 0.9em; color: var(--text-muted); }
+.pagehead .subtitle b { color: var(--text); }
+.pagehead .subtitle .w { color: var(--warn); }
+.settings { display: flex; align-items: center; gap: 14px; padding: 0 18px 10px; font-size: 0.86em; color: var(--text-muted); }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.seg span { padding: 2px 10px; border-radius: calc(var(--radius-control) - 3px); }
+.seg span.on { background: var(--accent-soft); color: var(--accent-soft-text); font-weight: 600; }
+.searchbox { display: flex; align-items: center; gap: 8px; width: 300px; height: calc(var(--control-h) - 8px); padding: 0 12px; border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); background: var(--control-bg); color: var(--text-muted); }
+
+/* three columns: compact list, the session, the side panel */
+.work { flex: 1; min-height: 0; display: grid; grid-template-columns: 296px 12px minmax(0, 1fr) 12px 452px; padding: 0 14px 14px; }
+.grip { display: grid; place-items: center; }
+.grip::before { content: ""; width: 4px; height: 40px; border-radius: var(--radius-pill); background: var(--border); }
+.col { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); backdrop-filter: var(--blur); overflow: hidden; }
+
+/* compact list */
+.clist { flex: 1; overflow: hidden; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.ghead { display: flex; align-items: baseline; gap: 6px; padding: 8px 8px 4px; font-size: 0.78em; color: var(--text-muted); }
+.ghead b { color: var(--text); font-size: 1.12em; font-weight: 600; }
+.ghead .todo { margin-left: auto; color: var(--text); font-weight: 600; }
+.ghead .todo::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--warn); vertical-align: 1px; }
+.crow { position: relative; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 1px 9px; align-items: center; padding: 7px 10px 7px 10px; border: var(--border-width) solid transparent; border-radius: var(--radius-control); cursor: pointer; }
+.crow:hover { background: var(--item-bg); border-color: var(--border); }
+.crow.todo { background: color-mix(in srgb, var(--warn) 7%, transparent); }
+.crow.halt { background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.crow.sel { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 28%, transparent); }
+.crow .req { font-size: 0.87em; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crow .end { display: flex; align-items: center; gap: 6px; font-size: 0.74em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.crow .end .flag { color: var(--flag); }
+.crow .end .note { color: var(--mark); }
+.crow .sub { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.75em; color: var(--text-muted); }
+.crow .sub .lane { font-family: var(--font-mono); white-space: nowrap; }
+.crow .sub .ctx { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.crow .sub .ctx.w { color: var(--warn); }
+.crow .sub .ctx.r { color: var(--danger); }
+.crow .sub .ctx.next { color: var(--hue-next); font-family: var(--font-mono); }
+.crow .sub .tree { color: var(--lane-fastlane); }
+.crow .sub svg.i { width: 12px; height: 12px; }
+.crow .hover-acts { display: none; position: absolute; right: 6px; top: 5px; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); }
+.crow.hov .hover-acts { display: flex; }
+.crow.hov .end { visibility: hidden; }
+.ib { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--text-muted); }
+.ib:hover { background: var(--surface-2); color: var(--text); }
+.ib.on-mark { color: var(--mark); }
+.ib.on-flag { color: var(--flag); background: var(--flag-soft); }
+.ib.next { color: var(--hue-next); }
+.ib svg.i { width: 15px; height: 15px; }
+.listfoot { padding: 8px 14px; border-top: var(--border-width) solid var(--border); font-size: 0.78em; color: var(--text-muted); display: flex; justify-content: space-between; }
+
+/* state dots (sessions-live FR-10) */
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.dot.wait { background: var(--warn); }
+.dot.run { background: var(--working); box-shadow: 0 0 0 3px color-mix(in srgb, var(--working) 25%, transparent); animation: pulse 1.6s ease-in-out infinite; }
+.dot.done { background: var(--done); }
+.dot.turn { border: 2px solid var(--done); }
+.dot.halt { background: var(--danger); }
+.dot.closed { border: 2px solid var(--text-muted); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--working) 0%, transparent); } }
+
+/* lanes (sessions-live FR-29) */
+.ln-pilot { color: var(--lane-pilot); } .ln-fast { color: var(--lane-fastlane); } .ln-bp { color: var(--lane-blueprint); }
+.ln-free { color: var(--lane-free); } .ln-mock { color: var(--lane-mockup); } .ln-iter { color: var(--lane-iterate); }
+
+/* the session: head and action sections */
+.dhead { display: flex; flex-direction: column; gap: 8px; padding: 14px 20px 12px; border-bottom: var(--border-width) solid var(--border); }
+.dline { display: flex; align-items: center; gap: 8px; }
+.state { display: inline-flex; align-items: center; gap: 6px; padding: 1px 10px 1px 8px; border-radius: var(--radius-pill); font-size: 0.78em; font-weight: 600; line-height: 1.8; color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.state .dot { width: 7px; height: 7px; background: var(--tone); }
+.tag { font-size: 0.72em; padding: 0 7px; border-radius: 6px; border: var(--border-width) solid var(--border); color: var(--text-muted); line-height: 1.6; }
+.dtitle { margin: 0; font-size: 1.14em; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
+.dnote { display: flex; gap: 6px; font-size: 0.88em; color: var(--text-muted); }
+.dnote svg { color: var(--mark); margin-top: 3px; }
+.dmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 0.84em; color: var(--text-muted); }
+.dmeta .mono { font-size: 0.92em; }
+.dacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.btn.sm { height: calc(var(--control-h) - 8px); padding: 0 12px; font-size: 0.86em; }
+.btn.warnout { background: transparent; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.dbody { flex: 1; min-height: 0; overflow: hidden; padding: 0 20px 16px; }
+.sec { padding: 12px 0; border-bottom: var(--border-width) solid var(--border); }
+.sec:last-child { border-bottom: 0; }
+.stitle { display: flex; align-items: center; gap: 8px; font-size: 0.84em; font-weight: 600; }
+.stitle .count { color: var(--text-muted); font-weight: 500; }
+.stitle .sum { flex: 1; min-width: 0; color: var(--text-muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stitle .fold { margin-left: auto; color: var(--text-muted); }
+.chip { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; color: var(--h); background: color-mix(in srgb, var(--h) 16%, transparent); flex: none; }
+.chip svg.i { width: 13px; height: 13px; }
+.sbody { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; font-size: 0.9em; }
+.waitcard { padding: 12px 14px; border-radius: var(--radius-control); border: var(--border-width) solid color-mix(in srgb, var(--warn) 35%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); display: flex; flex-direction: column; gap: 8px; }
+.waitcard .top { display: flex; align-items: center; gap: 8px; font-size: 0.86em; color: var(--warn); font-weight: 600; }
+.waitcard .top .left { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+.waitcard .q { font-weight: 500; font-size: 1.04em; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { padding: 6px 14px; border-radius: var(--radius-control); background: var(--surface-2); border: var(--border-width) solid var(--border); font-weight: 500; font-size: 0.92em; }
+.opt.other { color: var(--text-muted); background: transparent; }
+.nextrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--hue-next) 9%, transparent); }
+.nextrow .cmd { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 0.86em; color: var(--hue-next); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blockers { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.blockers li { display: flex; gap: 8px; align-items: baseline; }
+.blockers .dot { width: 7px; height: 7px; transform: translateY(-1px); }
+.blockers .dot.g { background: var(--text-muted); }
+.commit { display: flex; gap: 10px; font-size: 0.92em; }
+.commit .h { font-family: var(--font-mono); color: var(--text-muted); }
+
+/* side panel: tabs */
+.tabs { display: flex; align-items: center; gap: 4px; padding: 10px 12px 0; border-bottom: var(--border-width) solid var(--border); }
+.tab { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px 10px; font-size: 0.9em; font-weight: 500; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab .n { font-size: 0.82em; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.tab.on { color: var(--text); border-bottom-color: var(--text); }
+.tab.on svg.i { color: var(--hue-conversation); }
+.tab.on.det svg.i { color: var(--text); }
+.tabs .live { margin-left: auto; font-size: 0.76em; color: var(--text-muted); display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
+.tabs .live .dot { width: 6px; height: 6px; background: var(--working); }
+.pbody { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+
+/* conversation thread */
+.thread { height: 100%; overflow: hidden; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.older { align-self: center; font-size: 0.8em; color: var(--text-muted); padding: 3px 12px; border-radius: var(--radius-pill); border: var(--border-width) solid var(--border); }
+.msg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.msg .who { display: flex; align-items: baseline; gap: 8px; font-size: 0.8em; }
+.msg .who b { font-weight: 600; }
+.msg .who .muted { font-variant-numeric: tabular-nums; }
+.msg.person { align-self: flex-end; max-width: 88%; padding: 9px 12px; border-radius: var(--radius-control) var(--radius-control) 4px var(--radius-control); background: color-mix(in srgb, var(--hue-conversation) 11%, var(--surface)); border: var(--border-width) solid color-mix(in srgb, var(--hue-conversation) 28%, var(--border)); font-size: 0.9em; }
+.msg.person .who b { color: var(--hue-conversation); }
+.msg.claude { font-size: 0.9em; }
+.msg.claude .who .av { width: 16px; height: 16px; border-radius: 5px; display: inline-grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); align-self: center; }
+.msg.claude .who .av svg { width: 10px; height: 10px; }
+.slash { font-family: var(--font-mono); font-size: 0.92em; color: var(--hue-conversation); }
+.pasted { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 0.86em; color: var(--text-muted); padding: 2px 10px 2px 6px; border-radius: var(--radius-pill); background: var(--surface-2); }
+.pasted svg.i { width: 12px; height: 12px; }
+.tools { display: flex; flex-direction: column; gap: 1px; padding: 2px 0; }
+.tool { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 0.86em; color: var(--text-muted); padding: 2px 0; }
+.tool svg.i { width: 12px; height: 12px; }
+.tool .tn { color: var(--text); font-weight: 500; flex: none; }
+.tool .tt { font-family: var(--font-mono); font-size: 0.92em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.tools .more { font-size: 0.82em; color: var(--text-muted); padding-left: 19px; }
+.newpill { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: var(--radius-pill); background: var(--pop-bg); border: var(--border-width) solid color-mix(in srgb, var(--hue-conversation) 45%, var(--border)); color: var(--hue-conversation); font-size: 0.82em; font-weight: 600; box-shadow: var(--shadow-pop); }
+.msg.fresh { position: relative; }
+.msg.fresh::before { content: ""; position: absolute; left: -14px; top: 4px; bottom: 4px; width: 3px; border-radius: var(--radius-pill); background: var(--hue-conversation); opacity: 0.7; }
+
+/* markdown inside a message */
+.md { display: flex; flex-direction: column; gap: 8px; line-height: 1.55; overflow-wrap: anywhere; min-width: 0; }
+.md > * { margin: 0; }
+.md h2 { font-size: 1.12em; font-weight: 600; margin-top: 4px; }
+.md h3 { font-size: 1em; font-weight: 600; margin-top: 2px; }
+.md h4 { font-size: 0.86em; font-weight: 600; color: var(--text-muted); }
+.md strong { font-weight: 600; }
+.md ul, .md ol { padding-left: 20px; display: flex; flex-direction: column; gap: 3px; }
+.md li > ul, .md li > ol { margin-top: 3px; }
+.md li::marker { color: var(--text-muted); }
+.md code { font-family: var(--font-mono); font-size: 0.86em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); border: var(--border-width) solid var(--border); }
+.md a { color: var(--hue-conversation); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--hue-conversation) 45%, transparent); }
+.md blockquote { padding: 2px 0 2px 12px; border-left: 3px solid var(--border); color: var(--text-muted); }
+.md hr { border: 0; border-top: var(--border-width) solid var(--border); }
+.codeblock { border-radius: var(--radius-control); border: var(--border-width) solid var(--border); background: color-mix(in srgb, var(--bg) 70%, transparent); overflow: hidden; }
+.codeblock .cb-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; font-size: 0.76em; color: var(--text-muted); border-bottom: var(--border-width) solid var(--border); }
+.codeblock .cb-head .copy { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 7px; }
+.codeblock .cb-head .copy:hover { background: var(--surface-2); color: var(--text); }
+.codeblock .cb-head svg.i { width: 12px; height: 12px; }
+.codeblock pre { margin: 0; padding: 10px 12px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.82em; line-height: 1.6; }
+.codeblock pre .k { color: var(--lane-pilot); }
+.codeblock pre .s { color: var(--lane-fastlane); }
+.codeblock pre .c { color: var(--text-muted); font-style: italic; }
+.codeblock pre .f { color: var(--hue-conversation); }
+.codeblock pre .add { color: var(--delta-add); }
+.codeblock pre .del { color: var(--delta-remove); }
+.codeblock.commitmsg { border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.codeblock.commitmsg .cb-head { color: var(--warn); }
+.mdtable { overflow-x: auto; border-radius: var(--radius-control); border: var(--border-width) solid var(--border); }
+.mdtable table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+.mdtable th { text-align: left; font-weight: 600; padding: 6px 10px; background: var(--surface-2); }
+.mdtable td { padding: 6px 10px; border-top: var(--border-width) solid var(--border); vertical-align: top; }
+.mdtable td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.task { list-style: none; margin-left: -18px; display: flex; gap: 7px; align-items: baseline; }
+.task .box { width: 13px; height: 13px; border-radius: 4px; border: 1.5px solid var(--text-muted); flex: none; transform: translateY(2px); display: grid; place-items: center; }
+.task .box.on { background: var(--done); border-color: var(--done); color: var(--bg); }
+.task .box svg { width: 9px; height: 9px; }
+.jobdone { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--done) 9%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--done) 35%, transparent); }
+.jobdone .jd-head { display: flex; align-items: center; gap: 7px; font-weight: 600; color: var(--done); font-size: 0.92em; }
+.jobdone .jd-recap { font-size: 0.95em; }
+.jobdone .jd-line { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 0.82em; color: var(--text-muted); }
+.jobdone .jd-line .mono { color: var(--text); }
+.jobdone .jd-next { display: flex; align-items: center; gap: 8px; font-size: 0.82em; padding-top: 6px; border-top: var(--border-width) solid color-mix(in srgb, var(--done) 25%, transparent); }
+.jobdone .jd-next .mono { color: var(--hue-next); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.statusline { display: flex; gap: 8px; align-items: baseline; font-size: 0.86em; padding: 6px 10px; border-radius: var(--radius-control); background: var(--surface-2); }
+.statusline .lab { font-family: var(--font-mono); font-size: 0.9em; color: var(--text-muted); }
+
+/* details tab */
+.dpane { height: 100%; overflow: hidden; padding: 0 16px 16px; }
+.kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 5px 12px; font-size: 0.88em; }
+.kv dt { color: var(--text-muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ftree { display: flex; flex-direction: column; gap: 2px; font-size: 0.86em; }
+.ftree .fr { display: flex; align-items: center; gap: 7px; padding: 2px 4px; border-radius: 6px; }
+.ftree .fr.d1 { padding-left: 20px; } .ftree .fr.d2 { padding-left: 36px; }
+.ftree .fr .fo { color: var(--hue-files); }
+.ftree .fr .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ftree .fr .a { color: var(--delta-add); font-variant-numeric: tabular-nums; }
+.ftree .fr .r { color: var(--delta-remove); font-variant-numeric: tabular-nums; }
+.ftree .fr .st { width: 14px; text-align: center; font-size: 0.86em; color: var(--text-muted); font-weight: 600; }
+.ftree svg.i { width: 13px; height: 13px; }
+.usage { display: flex; align-items: baseline; gap: 10px; }
+.usage .big { font-size: 1.6em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bar { display: flex; height: 8px; border-radius: var(--radius-pill); overflow: hidden; background: var(--surface-2); }
+.bar i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8em; color: var(--text-muted); }
+.legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; background: var(--c); }
+.agent { display: flex; align-items: center; gap: 8px; font-size: 0.88em; }
+.agent .ty { font-family: var(--font-mono); font-size: 0.9em; color: var(--hue-agents); }
+.agent .task { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-muted); margin: 0; }
+
+/* states of the thread */
+.states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 1000px; }
+.minipanel { min-height: 130px; display: flex; flex-direction: column; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); overflow: hidden; }
+.minipanel .pbody { display: grid; place-items: center; padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.9em; }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--hue-conversation); animation: spin 0.9s linear infinite; margin: 0 auto 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* markdown showcase plate */
+.showcase { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.showcase .col { max-width: 520px; }
+.showcase .thread { height: auto; }
+.before { padding: 10px 14px; font-size: 0.9em; white-space: pre-wrap; font-family: var(--font-sans); line-height: 1.45; color: var(--text); margin: 0; }
+
+/* phone */
+.ptop { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: var(--border-width) solid var(--border); }
+.ptop .back { color: var(--text-muted); }
+.ptop .t { flex: 1; min-width: 0; font-weight: 500; font-size: 0.92em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.phone .tabs { padding: 4px 8px 0; }
+.phone .tab { flex: 1; justify-content: center; padding: 8px 4px 10px; font-size: 0.86em; }
+.phone .clist { padding: 6px 6px; }
+.phone .dbody, .phone .dhead { padding-left: 14px; padding-right: 14px; }
+.phone .thread { padding: 12px 12px; }
+.phone .msg.person { max-width: 92%; }
+
+@media (max-width: 900px) {
+  .showcase, .states { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* round 2: next action launch, rename, more actions */
+.work { grid-template-columns: 284px 12px minmax(0, 1fr) 12px 420px; }
+.nextcard { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--hue-next) 8%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--hue-next) 22%, transparent); }
+.nextcard + .nextcard { margin-top: 2px; }
+.nextcard.alt { background: transparent; border-color: var(--border); }
+.nsum { font-size: 0.92em; font-weight: 500; }
+.ncmd { font-family: var(--font-mono); font-size: 0.82em; color: var(--hue-next); overflow-wrap: anywhere; }
+.nacts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 2px; position: relative; }
+.nhint { font-size: 0.78em; color: var(--text-muted); }
+.btn.launch { background: color-mix(in srgb, var(--hue-next) 20%, transparent); color: var(--hue-next); }
+.btn.launch:hover { background: color-mix(in srgb, var(--hue-next) 28%, transparent); }
+.split { display: inline-flex; }
+.split .btn:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.split .btn.chev { padding: 0 8px; border-radius: 0 var(--radius-control) var(--radius-control) 0; border-left: var(--border-width) solid color-mix(in srgb, var(--hue-next) 35%, transparent); }
+.split .btn.chev.open { background: color-mix(in srgb, var(--hue-next) 32%, transparent); }
+.menu { position: absolute; z-index: 2; top: calc(100% + 6px); left: 0; width: 320px; padding: 4px; border-radius: var(--radius-control); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); backdrop-filter: var(--blur); font-size: 0.9em; }
+.menu.static { position: static; }
+.mi { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 7px 10px; border-radius: 8px; }
+.mi:hover, .mi.hl { background: var(--surface-2); }
+.mi .d { grid-column: 2 / 4; font-size: 0.82em; color: var(--text-muted); }
+.mi .k { font-size: 0.78em; color: var(--text-muted); }
+.mi .tick { color: var(--hue-next); }
+.mi.dis { color: var(--text-muted); }
+.mi.dis .lbl { opacity: 0.6; }
+.mi.danger { color: var(--danger); }
+.msep { height: var(--border-width); background: var(--border); margin: 4px 6px; }
+.mhead { padding: 6px 10px 2px; font-size: 0.76em; color: var(--text-muted); font-weight: 600; }
+.mfoot { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px; font-size: 0.8em; color: var(--text-muted); }
+.mfoot .sw { width: 26px; height: 15px; border-radius: var(--radius-pill); background: var(--accent); position: relative; flex: none; }
+.mfoot .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent-text); }
+.mini { background: var(--surface); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); backdrop-filter: var(--blur); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mini > .stitle { margin-bottom: 2px; }
+.dlg { width: 440px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border-radius: var(--radius); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); }
+.dlg h3 { margin: 0; font-size: 1.1em; font-weight: 500; }
+.dlg .hint { margin: 0; font-size: 0.88em; color: var(--text-muted); }
+.dlg .fieldrow { display: flex; flex-direction: column; gap: 6px; }
+.dlg .lab { font-size: var(--label-size); font-weight: var(--label-weight); }
+.dlg .inp { height: var(--control-h); display: flex; align-items: center; padding: 0 12px; border-radius: var(--radius-control); border: var(--border-width) solid var(--control-border-on); background: var(--control-bg); box-shadow: 0 0 0 3px var(--focus); }
+.dlg .inp .caret { width: 1.5px; height: 18px; background: var(--text); margin-left: 1px; }
+.dlg .cnt { align-self: flex-end; font-size: 0.78em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dlg .orig { font-size: 0.84em; color: var(--text-muted); padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface-2); }
+.dlg .btns { display: flex; gap: 8px; justify-content: flex-end; }
+.dlg .btns .sp { flex: 1; }
+.dsub { font-size: 0.84em; color: var(--text-muted); overflow-wrap: anywhere; }
+.dsub b { font-weight: 500; color: var(--text-muted); }
+.crow .req .rn { color: var(--text-muted); font-weight: 400; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; max-width: 1100px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.tab.on.files svg.i { color: var(--hue-files); }
+.fsum { display: flex; align-items: center; gap: 8px; padding: 12px 0 10px; font-size: 0.88em; font-variant-numeric: tabular-nums; }
+.fsum .a { color: var(--delta-add); } .fsum .r { color: var(--delta-remove); }
+.ffilter { display: flex; align-items: center; gap: 8px; height: calc(var(--control-h) - 8px); padding: 0 10px; margin-bottom: 10px; border-radius: var(--radius-control); border: var(--border-width) solid var(--control-border); background: var(--control-bg); color: var(--text-muted); font-size: 0.86em; }
+.fhint { margin: 12px 0 0; font-size: 0.8em; color: var(--text-muted); }
+.phone .tab { gap: 4px; }
+
+/* round 3: one-line global header, the list's settings in its own column */
+.topbar { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px 0 16px; flex: none; }
+.topbar .brand { font-size: 0.92em; }
+.topbar .nav span { padding: 3px 10px; font-size: 0.88em; }
+.vsep { width: var(--border-width); height: 20px; background: var(--border); }
+.ptitle { font-weight: 600; font-size: 0.98em; }
+.pcount { font-size: 0.84em; color: var(--text-muted); }
+.pcount b { color: var(--warn); font-weight: 600; }
+.fresh { font-size: 0.8em; color: var(--text-muted); }
+.btn.xs { height: calc(var(--control-h) - 10px); padding: 0 11px; font-size: 0.84em; }
+.ibs { display: flex; gap: 0; }
+.listtop { display: flex; align-items: center; gap: 4px; padding: 8px 8px 2px; }
+.lsearch { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: calc(var(--control-h) - 10px); padding: 0 8px 0 10px; border-radius: var(--radius-control); border: var(--border-width) solid var(--control-border); background: var(--control-bg); color: var(--text-muted); font-size: 0.84em; }
+.lsearch kbd { margin-left: auto; font: inherit; font-size: 0.86em; padding: 0 6px; border-radius: 5px; border: var(--border-width) solid var(--border); }
+.lsearch svg.i { width: 13px; height: 13px; }
+.ib.filt { position: relative; }
+.nbadge { position: absolute; top: 2px; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-text); font-size: 9px; font-style: normal; font-weight: 600; display: grid; place-items: center; }
+.filters { width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 12px; border-radius: var(--radius-control); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); font-size: 0.88em; }
+.filters .fl { display: flex; flex-direction: column; gap: 6px; }
+.filters .fl > span:first-child { font-size: 0.86em; font-weight: 600; color: var(--text-muted); }
+.filters .seg { align-self: flex-start; }
+.filters .chk { display: flex; align-items: center; gap: 8px; }
+.filters .chk i { width: 15px; height: 15px; border-radius: 5px; border: 1.5px solid var(--text-muted); display: grid; place-items: center; }
+.filters .chk i.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.filters .chk i svg { width: 10px; height: 10px; }
+.filters .chk .c { margin-left: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.filters .reset { align-self: flex-start; color: var(--text-muted); font-size: 0.9em; text-decoration: underline; text-underline-offset: 2px; }
+.cmpwrap { display: flex; flex-direction: column; gap: 16px; }
+.cmp { width: 1280px; border: var(--panel-border); border-radius: var(--radius); background-color: var(--bg); background-image: var(--bg-image); overflow: hidden; }
+.frame { height: 820px; }
+
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-chat" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5V10.5h-2z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5v4H2.5V4h4"/></symbol>
+  <symbol id="i-next" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 8h9M8 4.5L11.5 8 8 11.5M13.5 3.5v9"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M8 1.5l4 5H9.5l3 4h-9l3-4H4zM8 10.5v4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1.5 4h5l1.5 1.5h6.5v8h-13z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V2.5h-8v8h3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-full" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4L6 8l4 4"/></symbol>
+  <symbol id="i-ask" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5V10.5h-2z"/><path d="M6.8 5.6a1.3 1.3 0 1 1 1.6 1.3c-.3.1-.4.3-.4.6M8 9h.01"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.5M6 9h.01M10 9h.01"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z"/></symbol>
+  <symbol id="i-term" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5l3.5 3.5L3 11.5M8.5 12h4.5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z"/></symbol>
+  <symbol id="i-read" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+  <symbol id="i-commit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.5"/><path d="M1.5 8h4M10.5 8h4"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 2.5-3 3-7 4"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l3-4"/></symbol>
+  <symbol id="i-agents" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5.5" cy="5.5" r="2"/><circle cx="11" cy="6.5" r="1.5"/><path d="M2 13c.5-2.5 2-3.5 3.5-3.5S8.5 10.5 9 13M9.5 10.5c.5-.5 1-.7 1.5-.7 1.3 0 2.5.9 3 3.2"/></symbol>
+  <symbol id="i-recap" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h10M3 8h10M3 12h6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M8 1.5l5 2v4c0 3.5-2.5 5.5-5 7-2.5-1.5-5-3.5-5-7v-4z"/><path d="M5.8 8l1.6 1.6L10.5 6.5"/></symbol>
+  <symbol id="i-trail" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><path d="M4 5v6M7 3.5h6M7 12.5h6"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5V4M9.5 1.5V4M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="4" width="8" height="8" rx="1.5"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="3" width="12" height="3" rx="1"/><path d="M3 6v7h10V6M6.5 9h3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11.5" rx="1.5"/><path d="M6 2.5h4v2H6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5v9l7-4.5z"/></symbol>
+  <symbol id="i-rename" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5h7M2 10.5h5M11.5 2.5v11M10 2.5h3M10 13.5h3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></symbol>
+  <symbol id="i-new" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 6v4M6 8h4"/></symbol>
+  <symbol id="i-here" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5V10.5h-2z"/><path d="M6.5 5.5l2.5 1.5-2.5 1.5z" fill="currentColor"/></symbol>
+  <symbol id="i-help" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.5-.7 1v.3M8 11.3h.01"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14h3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z"/></symbol>
+  <symbol id="i-zen" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></symbol>
+  <symbol id="i-select" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.3-3.6"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h6v6M12 4l-8 8"/></symbol>
+</svg>
+
+
+<div class="m-page">
+<div class="m-intro">
+<h1>Sessions live — détail en trois colonnes</h1>
+<p class="m-lead">Quand une session est ouverte, la liste se resserre en une colonne de 284 px, la session prend le centre (ce qu'on attend de toi, l'action suivante, la fermeture, le récap), et un panneau à droite porte trois onglets : « Détails » (consommation, sous-agents, modèle, écran), « Fichiers » (les fichiers modifiés) et « Conversation », la discussion en markdown rendu. L'action suivante se lance directement, ici ou dans une nouvelle session, et la session se renomme. Sans session ouverte, la liste reprend toute la largeur, comme aujourd'hui.</p>
+</div>
+
+<section class="plate">
+<h2>0 · Header global sur une ligne</h2>
+<ul>
+<li><b>Une ligne de 48 px au lieu de trois</b> (environ 150 px aujourd'hui) : la marque, la navigation, puis le titre de la page en petit avec ses compteurs, « Mis à jour il y a 2 s » (les versions des plugins au survol), « Nouvelle session », et des icônes pour Aide, Notifications, Réglages, Thème et Mode zen.</li>
+<li><b>Les réglages de la liste vont dans la colonne de la liste</b> : la recherche (raccourci <span class="mono">/</span>), un bouton « Affichage et filtres » qui ouvre Affichage, Regrouper, Projets et Fermées, avec une pastille qui compte les réglages changés, et « Sélectionner des sessions ».</li>
+<li>Le mode zen reste utile : il retire la ligne du haut.</li>
+</ul>
+<div class="scroll"><div class="cmpwrap">
+<div>
+<p class="cap">Aujourd'hui · trois lignes</p>
+<div class="cmp">
+  <div class="appbar">
+    <span class="brand"><span class="tile"><i></i></span>SELO <em>OPS</em></span>
+    <span class="nav"><span class="on">Live</span><span>Projets</span><span>Stats</span></span>
+    <span class="sp"></span>
+    <span class="hbtn">Aide</span><span class="hbtn">Réglages</span>
+    <span class="seg"><span>Clair</span><span class="on">Sombre</span></span>
+  </div>
+  <div class="pagehead">
+    <h1>Sessions live</h1>
+    <span class="subtitle">22 sessions ouvertes · 6 projets · <b class="w">● 14 à traiter</b></span>
+    <span class="sp"></span>
+    <span class="hbtn mono">selo-flow 3.0.0 · selo-feed 3.0.0</span>
+    <span class="hbtn">Mis à jour il y a 2 s</span>
+    <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-plus"/></svg>Nouvelle session</button>
+  </div>
+  <div class="settings">
+    Affichage <span class="seg"><span class="on">Liste</span><span>Cartes</span></span>
+    Regrouper <span class="seg"><span class="on">Par projet</span><span>Par statut</span><span>Aucun</span></span>
+    <span class="sp"></span>
+    <span class="searchbox"><svg class="i"><use href="#i-search"/></svg>Rechercher : demande, blueprint, branche…</span>
+  </div>
+</div>
+</div>
+<div>
+<p class="cap">Proposé · une ligne</p>
+<div class="cmp"><div class="topbar">
+  <span class="brand"><span class="tile"><i></i></span>SELO <em>OPS</em></span>
+  <span class="nav"><span class="on">Live</span><span>Projets</span><span>Stats</span></span>
+  <span class="vsep"></span>
+  <span class="ptitle">Sessions live</span>
+  <span class="pcount">22 ouvertes · 6 projets · <b>● 14 à traiter</b></span>
+  <span class="sp"></span>
+  <span class="fresh" title="selo-flow 3.0.0 · selo-feed 3.0.0">Mis à jour il y a 2 s</span>
+  <button class="btn btn-quiet xs" type="button"><svg class="i"><use href="#i-plus"/></svg>Nouvelle session</button>
+  <span class="ibs"><span class="ib" title="Aide"><svg class="i"><use href="#i-help"/></svg></span><span class="ib" title="Notifications"><svg class="i"><use href="#i-bell"/></svg></span><span class="ib" title="Réglages"><svg class="i"><use href="#i-gear"/></svg></span><span class="ib" title="Thème : Sombre"><svg class="i"><use href="#i-moon"/></svg></span><span class="ib" title="Mode zen"><svg class="i"><use href="#i-zen"/></svg></span></span>
+</div>
+</div>
+</div>
+</div></div>
+<div class="row-plates">
+<div>
+<p class="cap">Tête de la colonne liste</p>
+<div class="col" style="width:284px"><div class="listtop">
+    <span class="lsearch"><svg class="i"><use href="#i-search"/></svg>Rechercher…<kbd>/</kbd></span>
+    <span class="ib filt" title="Affichage et filtres"><svg class="i"><use href="#i-filter"/></svg><i class="nbadge">1</i></span>
+    <span class="ib" title="Sélectionner des sessions"><svg class="i"><use href="#i-select"/></svg></span>
+</div>
+<div style="height:10px"></div></div>
+</div>
+<div>
+<p class="cap">« Affichage et filtres » ouvert</p>
+<div class="filters">
+  <div class="fl"><span>Affichage</span><span class="seg"><span class="on">Liste</span><span>Cartes</span></span></div>
+  <div class="fl"><span>Regrouper</span><span class="seg"><span class="on">Par projet</span><span>Par statut</span><span>Aucun</span></span></div>
+  <div class="fl"><span>Projets</span>
+    <span class="chk"><i class="on"><svg><use href="#i-check"/></svg></i>atelier-web<span class="c">4</span></span>
+    <span class="chk"><i class="on"><svg><use href="#i-check"/></svg></i>harbor-mobile<span class="c">4</span></span>
+    <span class="chk"><i class="on"><svg><use href="#i-check"/></svg></i>selo-ops<span class="c">8</span></span>
+    <span class="chk"><i></i>ledger-api<span class="c">2</span></span>
+  </div>
+  <div class="fl"><span class="chk"><i></i>Afficher les fermées<span class="c">3</span></span></div>
+  <span class="reset">Tout remettre par défaut</span>
+</div>
+</div>
+</div>
+</section>
+
+<section class="plate">
+<h2>1 · Bureau 1280 px — onglet « Conversation »</h2>
+<p>La session qui attend une réponse est ouverte. Au centre, la question à trancher ; à droite, la conversation qui y mène, suivie en direct. Les deux poignées partagent la largeur entre les trois colonnes.</p>
+<div class="scroll"><div class="frame">
+<div class="topbar">
+  <span class="brand"><span class="tile"><i></i></span>SELO <em>OPS</em></span>
+  <span class="nav"><span class="on">Live</span><span>Projets</span><span>Stats</span></span>
+  <span class="vsep"></span>
+  <span class="ptitle">Sessions live</span>
+  <span class="pcount">22 ouvertes · 6 projets · <b>● 14 à traiter</b></span>
+  <span class="sp"></span>
+  <span class="fresh" title="selo-flow 3.0.0 · selo-feed 3.0.0">Mis à jour il y a 2 s</span>
+  <button class="btn btn-quiet xs" type="button"><svg class="i"><use href="#i-plus"/></svg>Nouvelle session</button>
+  <span class="ibs"><span class="ib" title="Aide"><svg class="i"><use href="#i-help"/></svg></span><span class="ib" title="Notifications"><svg class="i"><use href="#i-bell"/></svg></span><span class="ib" title="Réglages"><svg class="i"><use href="#i-gear"/></svg></span><span class="ib" title="Thème : Sombre"><svg class="i"><use href="#i-moon"/></svg></span><span class="ib" title="Mode zen"><svg class="i"><use href="#i-zen"/></svg></span></span>
+</div>
+
+<div class="work"><div class="col">
+  <div class="listtop">
+    <span class="lsearch"><svg class="i"><use href="#i-search"/></svg>Rechercher…<kbd>/</kbd></span>
+    <span class="ib filt" title="Affichage et filtres"><svg class="i"><use href="#i-filter"/></svg><i class="nbadge">1</i></span>
+    <span class="ib" title="Sélectionner des sessions"><svg class="i"><use href="#i-select"/></svg></span>
+</div>
+
+  <div class="clist">
+    <div class="ghead"><b>atelier-web</b><span class="mono">main</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo sel" title="Attend ta réponse">
+      <span class="dot wait"></span><span class="req">Refaire la page de paiement en une seule étape : adresse, livraison et carte</span><span class="end"><svg class="i note"><use href="#i-note"/></svg>34 s</span>
+      <span class="sub"><span class="lane ln-pilot">pilot autonome › build</span><svg class="i tree"><use href="#i-tree"/></svg><span class="ctx w">Je garde la validation côté serveur…</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Une fiche produit avec la galerie à gauche et le choix de la taille</span><span class="end">2 min</span>
+      <span class="sub"><span class="lane ln-mock">libre › mockup</span><span class="ctx w">Autre chose, ou on valide ?</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Garder le code promo quand on revient au panier</span><span class="end">6 min</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx w mono">feat(cart): keep promo code…</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot done"></span><span class="req">Le filtre par taille se vide quand on revient en arrière</span><span class="end">9 min</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx">Rien d'attendu</span></span>
+    </div>
+
+    <div class="ghead"><b>harbor-mobile</b><span class="mono">develop</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Relire le travail d'hier sur la synchro des photos</span><span class="end">53 s</span>
+      <span class="sub"><span class="lane ln-free">libre › review</span><span class="ctx w">Encore 29 min 18</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Mode hors-ligne pour la liste des tournées</span><span class="end">48 min</span>
+      <span class="sub"><span class="lane ln-pilot">pilot autonome › blueprint</span><svg class="i tree"><use href="#i-tree"/></svg><span class="ctx w">Aucune réponse recommandée</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Purger le cache des photos de tournée au démarrage</span><span class="end"><svg class="i flag"><use href="#i-flag"/></svg>4 min</span>
+      <span class="sub"><span class="lane ln-pilot">pilot › fastlane</span><span class="ctx w mono">Autoriser : rm -rf android/app/build…</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot turn"></span><span class="req">Tester la connexion avec le compte livreur</span><span class="end">34 min</span>
+      <span class="sub"><span class="lane ln-free">libre › try</span><span class="ctx">Rien d'attendu</span></span>
+    </div>
+
+    <div class="ghead"><b>selo-ops</b><span class="mono">main</span><span class="todo">5</span><span>· 8</span></div>
+    <div class="crow">
+      <span class="dot run"></span><span class="req">Resserrer les lignes de la liste des sessions</span><span class="end">51 s</span>
+      <span class="sub"><span class="lane ln-iter">fastlane › itération</span><span class="ctx">Étape 2 · code du web</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot done"></span><span class="req">Réponses dans Réglages, sections par effet</span><span class="end">1 h</span>
+      <span class="sub"><span class="lane ln-bp">blueprint</span><span class="ctx next">/selo-flow:build answers…</span></span>
+    </div>
+    <div class="crow halt">
+      <span class="dot halt"></span><span class="req">Ligne de commande pour l'app de bureau</span><span class="end">2 h</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx r">Interrompue, sans message d'erreur</span></span>
+    </div>
+  </div>
+  <div class="listfoot"><span>Archivées · 335</span><span>Fermées · 3</span></div>
+</div>
+
+<span class="grip"></span><div class="col">
+  <div class="dhead">
+    <div class="dline">
+      <span class="state" style="--tone: var(--warn)"><span class="dot"></span>Attend ta réponse</span>
+      <span class="mono ln-pilot" style="font-size:.82em">pilot autonome › build</span>
+      <span class="tag">CLI</span>
+      <span class="sp"></span>
+      <span class="ib" title="Plein écran"><svg class="i"><use href="#i-full"/></svg></span>
+      <span class="ib" title="Fermer"><svg class="i"><use href="#i-close"/></svg></span>
+    </div>
+    <h2 class="dtitle">Refaire la page de paiement en une seule étape : adresse, livraison et carte sur le même écran, validation en direct de chaque champ, et un récapitulatif fixe à droite sur grand écran</h2>
+    <div class="dnote"><svg class="i"><use href="#i-note"/></svg>Après : vérifier le récap fixe sur iPad, puis demander la relecture à Inès</div>
+    <div class="dmeta">
+      <span>atelier-web</span>
+      <span class="mono"><svg class="i" style="width:12px;height:12px;vertical-align:-2px"><use href="#i-branch"/></svg> claude/one-step-checkout</span>
+      <span><svg class="i" style="width:12px;height:12px;vertical-align:-2px;color:var(--lane-fastlane)"><use href="#i-tree"/></svg> one-step-checkout</span>
+      <span>claude-opus-5-5 · high</span>
+      <span>créée le 17 nov. à 06:22 · mis à jour il y a 34 s</span>
+    </div>
+    <div class="dacts">
+      <button class="btn btn-primary sm" type="button"><svg class="i"><use href="#i-open"/></svg>Ouvrir dans Claude Code</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-rename"/></svg>Renommer</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-note"/></svg>Note</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-stop"/></svg>Arrêter</button>
+      <span class="ib" title="Marquer comme importante"><svg class="i"><use href="#i-flag"/></svg></span>
+      <span class="ib" title="Plus d'actions"><svg class="i"><use href="#i-more"/></svg></span>
+      <span class="sp"></span>
+      <button class="btn warnout sm" type="button"><svg class="i"><use href="#i-archive"/></svg>Archiver</button>
+</div>
+
+
+  </div>
+  <div class="dbody">
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--warn)"><svg class="i"><use href="#i-ask"/></svg></span>Ce qui est attendu<span class="count">2 questions</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="waitcard">
+          <div class="top"><span class="tag" style="color:var(--warn);border-color:currentColor">Sous-agent</span>Question 1 sur 2<span class="left">Encore 8 min 12</span></div>
+          <div class="q">Je garde la validation côté serveur en plus ?</div>
+          <div class="opts"><span class="opt">Oui</span><span class="opt">Non</span><span class="opt other">Autre réponse…</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-next)"><svg class="i"><use href="#i-next"/></svg></span>Action suivante<span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="nextcard">
+          <div class="nsum">Construire l'étape 3 : le récap fixe sur grand écran</div>
+          <div class="ncmd">/selo-flow:build .planning/blueprints/2026-11-17-one-step-checkout.md --stage 3</div>
+          <div class="nacts">
+            <span class="split"><button class="btn sm launch" type="button"><svg class="i"><use href="#i-play"/></svg>Lancer dans une nouvelle session</button><button class="btn sm launch chev" type="button" aria-label="Choisir où lancer"><svg class="i"><use href="#i-down"/></svg></button></span>
+            <span class="ib" title="Copier la commande"><svg class="i"><use href="#i-copy"/></svg></span>
+            <span class="nhint">« Dans cette session » revient une fois le tour fini.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-close)"><svg class="i"><use href="#i-shield"/></svg></span>Peut-on fermer la session ?<span class="sum">Pas encore · 2 choses bloquent la fermeture</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <ul class="blockers">
+          <li><span class="dot wait"></span><span>Claude attend ta réponse dans la session.</span></li>
+          <li><span class="dot g"></span><span>Le travail n’a pas fini par JOB DONE : laisse-le aboutir ou relance-le.</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-recap)"><svg class="i"><use href="#i-recap"/></svg></span>Récap et commits<span class="count">2</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="commit"><span class="h">a41c9e2</span><span>feat(one-step-checkout): api — validate address, shipping and card in one request</span></div>
+        <div class="commit"><span class="h">7d02b18</span><span>feat(one-step-checkout): web — one page, live field checks</span></div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-trail)"><svg class="i"><use href="#i-trail"/></svg></span>Déroulé de la session<span class="sum"><span class="ln-pilot mono">pilot</span> › <span class="ln-bp mono">blueprint</span> › build · Étape 3 · 41 min</span><span class="fold"><svg class="i"><use href="#i-right"/></svg></span></div>
+    </div>
+  </div>
+</div>
+
+<span class="grip"></span><div class="col">
+  <div class="tabs">
+    <span class="tab det"><svg class="i"><use href="#i-info"/></svg>Détails</span>
+    <span class="tab"><svg class="i"><use href="#i-file"/></svg>Fichiers<span class="n">5</span></span>
+    <span class="tab on"><svg class="i"><use href="#i-chat"/></svg>Conversation<span class="n">38</span></span>
+    <span class="live"><span class="dot"></span>suit les nouveaux</span>
+  </div>
+  <div class="pbody">
+    <div class="thread">
+      <span class="older">Plus anciens</span>
+      <div class="msg claude">
+        <div class="who"><span class="av"><svg><use href="#i-spark"/></svg></span><b>Claude</b><span class="muted">06:48</span></div>
+        <div class="md">
+          <p>L'étape 2 est commitée. Voici où en est le web :</p>
+          <ul>
+            <li><strong>Une seule page</strong> : adresse, livraison et carte s'enchaînent dans <code>CheckoutPage.tsx</code>.</li>
+            <li>Chaque champ est vérifié <strong>à la sortie du champ</strong>, pas à chaque frappe.</li>
+            <li>Le récapitulatif reste fixe à droite au-dessus de <code>1024px</code>.</li>
+          </ul>
+        </div>
+        <div class="tools">
+          <div class="tool"><svg class="i"><use href="#i-edit"/></svg><span class="tn">Edit</span><span class="tt">web/src/features/checkout/pages/CheckoutPage.tsx</span></div>
+          <div class="tool"><svg class="i"><use href="#i-term"/></svg><span class="tn">Bash</span><span class="tt">cd web &amp;&amp; npx vitest run</span></div>
+        </div>
+      </div>
+      <div class="msg person">
+        <div class="who"><b>Toi</b><span class="muted">06:51</span></div>
+        <div>Et si la carte est refusée, on garde ce qui a été saisi ?</div>
+      </div>
+      <div class="msg claude fresh">
+        <div class="who"><span class="av"><svg><use href="#i-spark"/></svg></span><b>Claude</b><span class="muted">06:53</span></div>
+        <div class="md">
+          <p>Oui. Un refus ne vide que le champ <strong>CVC</strong>, comme le demande Stripe :</p>
+          <div class="codeblock">
+            <div class="cb-head"><span class="mono">ts</span><span class="copy"><svg class="i"><use href="#i-copy"/></svg>Copier</span></div>
+<pre><span class="k">if</span> (result.error?.code === <span class="s">"card_declined"</span>) {
+  form.<span class="f">resetField</span>(<span class="s">"cvc"</span>); <span class="c">// the rest stays typed</span>
+}</pre>
+          </div>
+          <p>Avant l'étape 3, une question au sous-agent de l'API : faut-il garder la validation côté serveur en plus ?</p>
+        </div>
+        <div class="tools">
+          <div class="tool"><svg class="i"><use href="#i-bot"/></svg><span class="tn">Agent</span><span class="tt">Check the server-side rules of the checkout endpoint</span></div>
+        </div>
+      </div>
+    </div>
+    <span class="newpill"><svg class="i" style="width:12px;height:12px"><use href="#i-down"/></svg>2 nouveaux messages</span>
+  </div>
+</div>
+
+</div>
+</div></div>
+</section>
+
+<section class="plate">
+<h2>2 · Bureau 1280 px — onglet « Détails »</h2>
+<p>Le même écran, onglet « Détails » : les sections de référence quittent le centre et se replient ici comme aujourd'hui. Le centre ne garde que ce sur quoi tu agis.</p>
+<div class="scroll"><div class="frame">
+<div class="topbar">
+  <span class="brand"><span class="tile"><i></i></span>SELO <em>OPS</em></span>
+  <span class="nav"><span class="on">Live</span><span>Projets</span><span>Stats</span></span>
+  <span class="vsep"></span>
+  <span class="ptitle">Sessions live</span>
+  <span class="pcount">22 ouvertes · 6 projets · <b>● 14 à traiter</b></span>
+  <span class="sp"></span>
+  <span class="fresh" title="selo-flow 3.0.0 · selo-feed 3.0.0">Mis à jour il y a 2 s</span>
+  <button class="btn btn-quiet xs" type="button"><svg class="i"><use href="#i-plus"/></svg>Nouvelle session</button>
+  <span class="ibs"><span class="ib" title="Aide"><svg class="i"><use href="#i-help"/></svg></span><span class="ib" title="Notifications"><svg class="i"><use href="#i-bell"/></svg></span><span class="ib" title="Réglages"><svg class="i"><use href="#i-gear"/></svg></span><span class="ib" title="Thème : Sombre"><svg class="i"><use href="#i-moon"/></svg></span><span class="ib" title="Mode zen"><svg class="i"><use href="#i-zen"/></svg></span></span>
+</div>
+
+<div class="work"><div class="col">
+  <div class="listtop">
+    <span class="lsearch"><svg class="i"><use href="#i-search"/></svg>Rechercher…<kbd>/</kbd></span>
+    <span class="ib filt" title="Affichage et filtres"><svg class="i"><use href="#i-filter"/></svg><i class="nbadge">1</i></span>
+    <span class="ib" title="Sélectionner des sessions"><svg class="i"><use href="#i-select"/></svg></span>
+</div>
+
+  <div class="clist">
+    <div class="ghead"><b>atelier-web</b><span class="mono">main</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo sel" title="Attend ta réponse">
+      <span class="dot wait"></span><span class="req">Refaire la page de paiement en une seule étape : adresse, livraison et carte</span><span class="end"><svg class="i note"><use href="#i-note"/></svg>34 s</span>
+      <span class="sub"><span class="lane ln-pilot">pilot autonome › build</span><svg class="i tree"><use href="#i-tree"/></svg><span class="ctx w">Je garde la validation côté serveur…</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Une fiche produit avec la galerie à gauche et le choix de la taille</span><span class="end">2 min</span>
+      <span class="sub"><span class="lane ln-mock">libre › mockup</span><span class="ctx w">Autre chose, ou on valide ?</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Garder le code promo quand on revient au panier</span><span class="end">6 min</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx w mono">feat(cart): keep promo code…</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot done"></span><span class="req">Le filtre par taille se vide quand on revient en arrière</span><span class="end">9 min</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx">Rien d'attendu</span></span>
+    </div>
+
+    <div class="ghead"><b>harbor-mobile</b><span class="mono">develop</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Relire le travail d'hier sur la synchro des photos</span><span class="end">53 s</span>
+      <span class="sub"><span class="lane ln-free">libre › review</span><span class="ctx w">Encore 29 min 18</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Mode hors-ligne pour la liste des tournées</span><span class="end">48 min</span>
+      <span class="sub"><span class="lane ln-pilot">pilot autonome › blueprint</span><svg class="i tree"><use href="#i-tree"/></svg><span class="ctx w">Aucune réponse recommandée</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Purger le cache des photos de tournée au démarrage</span><span class="end"><svg class="i flag"><use href="#i-flag"/></svg>4 min</span>
+      <span class="sub"><span class="lane ln-pilot">pilot › fastlane</span><span class="ctx w mono">Autoriser : rm -rf android/app/build…</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot turn"></span><span class="req">Tester la connexion avec le compte livreur</span><span class="end">34 min</span>
+      <span class="sub"><span class="lane ln-free">libre › try</span><span class="ctx">Rien d'attendu</span></span>
+    </div>
+
+    <div class="ghead"><b>selo-ops</b><span class="mono">main</span><span class="todo">5</span><span>· 8</span></div>
+    <div class="crow">
+      <span class="dot run"></span><span class="req">Resserrer les lignes de la liste des sessions</span><span class="end">51 s</span>
+      <span class="sub"><span class="lane ln-iter">fastlane › itération</span><span class="ctx">Étape 2 · code du web</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot done"></span><span class="req">Réponses dans Réglages, sections par effet</span><span class="end">1 h</span>
+      <span class="sub"><span class="lane ln-bp">blueprint</span><span class="ctx next">/selo-flow:build answers…</span></span>
+    </div>
+    <div class="crow halt">
+      <span class="dot halt"></span><span class="req">Ligne de commande pour l'app de bureau</span><span class="end">2 h</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx r">Interrompue, sans message d'erreur</span></span>
+    </div>
+  </div>
+  <div class="listfoot"><span>Archivées · 335</span><span>Fermées · 3</span></div>
+</div>
+
+<span class="grip"></span><div class="col">
+  <div class="dhead">
+    <div class="dline">
+      <span class="state" style="--tone: var(--warn)"><span class="dot"></span>Attend ta réponse</span>
+      <span class="mono ln-pilot" style="font-size:.82em">pilot autonome › build</span>
+      <span class="tag">CLI</span>
+      <span class="sp"></span>
+      <span class="ib" title="Plein écran"><svg class="i"><use href="#i-full"/></svg></span>
+      <span class="ib" title="Fermer"><svg class="i"><use href="#i-close"/></svg></span>
+    </div>
+    <h2 class="dtitle">Refaire la page de paiement en une seule étape : adresse, livraison et carte sur le même écran, validation en direct de chaque champ, et un récapitulatif fixe à droite sur grand écran</h2>
+    <div class="dnote"><svg class="i"><use href="#i-note"/></svg>Après : vérifier le récap fixe sur iPad, puis demander la relecture à Inès</div>
+    <div class="dmeta">
+      <span>atelier-web</span>
+      <span class="mono"><svg class="i" style="width:12px;height:12px;vertical-align:-2px"><use href="#i-branch"/></svg> claude/one-step-checkout</span>
+      <span><svg class="i" style="width:12px;height:12px;vertical-align:-2px;color:var(--lane-fastlane)"><use href="#i-tree"/></svg> one-step-checkout</span>
+      <span>claude-opus-5-5 · high</span>
+      <span>créée le 17 nov. à 06:22 · mis à jour il y a 34 s</span>
+    </div>
+    <div class="dacts">
+      <button class="btn btn-primary sm" type="button"><svg class="i"><use href="#i-open"/></svg>Ouvrir dans Claude Code</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-rename"/></svg>Renommer</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-note"/></svg>Note</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-stop"/></svg>Arrêter</button>
+      <span class="ib" title="Marquer comme importante"><svg class="i"><use href="#i-flag"/></svg></span>
+      <span class="ib" title="Plus d'actions"><svg class="i"><use href="#i-more"/></svg></span>
+      <span class="sp"></span>
+      <button class="btn warnout sm" type="button"><svg class="i"><use href="#i-archive"/></svg>Archiver</button>
+</div>
+
+
+  </div>
+  <div class="dbody">
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--warn)"><svg class="i"><use href="#i-ask"/></svg></span>Ce qui est attendu<span class="count">2 questions</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="waitcard">
+          <div class="top"><span class="tag" style="color:var(--warn);border-color:currentColor">Sous-agent</span>Question 1 sur 2<span class="left">Encore 8 min 12</span></div>
+          <div class="q">Je garde la validation côté serveur en plus ?</div>
+          <div class="opts"><span class="opt">Oui</span><span class="opt">Non</span><span class="opt other">Autre réponse…</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-next)"><svg class="i"><use href="#i-next"/></svg></span>Action suivante<span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="nextcard">
+          <div class="nsum">Construire l'étape 3 : le récap fixe sur grand écran</div>
+          <div class="ncmd">/selo-flow:build .planning/blueprints/2026-11-17-one-step-checkout.md --stage 3</div>
+          <div class="nacts">
+            <span class="split"><button class="btn sm launch" type="button"><svg class="i"><use href="#i-play"/></svg>Lancer dans une nouvelle session</button><button class="btn sm launch chev" type="button" aria-label="Choisir où lancer"><svg class="i"><use href="#i-down"/></svg></button></span>
+            <span class="ib" title="Copier la commande"><svg class="i"><use href="#i-copy"/></svg></span>
+            <span class="nhint">« Dans cette session » revient une fois le tour fini.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-close)"><svg class="i"><use href="#i-shield"/></svg></span>Peut-on fermer la session ?<span class="sum">Pas encore · 2 choses bloquent la fermeture</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <ul class="blockers">
+          <li><span class="dot wait"></span><span>Claude attend ta réponse dans la session.</span></li>
+          <li><span class="dot g"></span><span>Le travail n’a pas fini par JOB DONE : laisse-le aboutir ou relance-le.</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-recap)"><svg class="i"><use href="#i-recap"/></svg></span>Récap et commits<span class="count">2</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="commit"><span class="h">a41c9e2</span><span>feat(one-step-checkout): api — validate address, shipping and card in one request</span></div>
+        <div class="commit"><span class="h">7d02b18</span><span>feat(one-step-checkout): web — one page, live field checks</span></div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-trail)"><svg class="i"><use href="#i-trail"/></svg></span>Déroulé de la session<span class="sum"><span class="ln-pilot mono">pilot</span> › <span class="ln-bp mono">blueprint</span> › build · Étape 3 · 41 min</span><span class="fold"><svg class="i"><use href="#i-right"/></svg></span></div>
+    </div>
+  </div>
+</div>
+
+<span class="grip"></span><div class="col">
+  <div class="tabs">
+    <span class="tab on det"><svg class="i"><use href="#i-info"/></svg>Détails</span>
+    <span class="tab"><svg class="i"><use href="#i-file"/></svg>Fichiers<span class="n">5</span></span>
+    <span class="tab"><svg class="i"><use href="#i-chat"/></svg>Conversation<span class="n">38</span></span>
+  </div>
+  <div class="pbody">
+    <div class="dpane">
+      <div class="sec">
+        <div class="stitle"><span class="chip" style="--h: var(--hue-usage)"><svg class="i"><use href="#i-gauge"/></svg></span>Consommation<span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+        <div class="sbody">
+          <div class="usage"><span class="big">2,4 M</span><span class="muted">tokens consommés · claude-opus-5-5 · 212 appels</span></div>
+          <div class="bar"><i style="width:4%;background:var(--kind-input)"></i><i style="width:81%;background:var(--kind-cache-read)"></i><i style="width:11%;background:var(--kind-cache-write)"></i><i style="width:4%;background:var(--kind-output)"></i></div>
+          <div class="legend"><span style="--c:var(--kind-input)">Entrée 96 k</span><span style="--c:var(--kind-cache-read)">Cache lu 1,9 M</span><span style="--c:var(--kind-cache-write)">Cache écrit 264 k</span><span style="--c:var(--kind-output)">Sortie 98 k</span></div>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="stitle"><span class="chip" style="--h: var(--hue-agents)"><svg class="i"><use href="#i-agents"/></svg></span>Sous-agents<span class="count">2</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+        <div class="sbody">
+          <div class="agent"><span class="dot wait"></span><span class="ty">general-purpose</span><p class="task">Check the server-side rules of the checkout endpoint</p><span class="muted tnum">41 k</span></div>
+          <div class="agent"><span class="dot done"></span><span class="ty">runner</span><p class="task">web tests</p><span class="muted tnum">12 k</span></div>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="stitle"><span class="chip" style="--h: var(--text-muted)"><svg class="i"><use href="#i-cpu"/></svg></span>Modèle et permissions<span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+        <div class="sbody">
+          <dl class="kv">
+            <dt>Modèle</dt><dd class="mono">claude-opus-5-5</dd>
+            <dt>Effort</dt><dd>high</dd>
+            <dt>Permissions</dt><dd>auto</dd>
+            <dt>Blueprint</dt><dd class="mono">2026-11-17-one-step-checkout.md</dd>
+            <dt>Dossier</dt><dd class="mono">…/atelier-web/.claude/worktrees/one-step-checkout</dd>
+            <dt>Écrit par</dt><dd class="mono">selo-feed 3.0.0</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="stitle"><span class="chip" style="--h: var(--text-muted)"><svg class="i"><use href="#i-term"/></svg></span>Écran<span class="sum">ce que Claude Code affiche</span><span class="fold"><svg class="i"><use href="#i-right"/></svg></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+</div></div>
+</section>
+
+<section class="plate">
+<h2>2 bis · Bureau 1280 px — onglet « Fichiers »</h2>
+<p>Les fichiers modifiés ont leur onglet, compté dans son titre : les totaux, un filtre, l'arbre avec les lignes ajoutées et retirées et le statut ; « Explorer » ou un clic sur un fichier ouvre la fenêtre « Fichiers modifiés » de FR-55, inchangée.</p>
+<div class="scroll"><div class="frame">
+<div class="topbar">
+  <span class="brand"><span class="tile"><i></i></span>SELO <em>OPS</em></span>
+  <span class="nav"><span class="on">Live</span><span>Projets</span><span>Stats</span></span>
+  <span class="vsep"></span>
+  <span class="ptitle">Sessions live</span>
+  <span class="pcount">22 ouvertes · 6 projets · <b>● 14 à traiter</b></span>
+  <span class="sp"></span>
+  <span class="fresh" title="selo-flow 3.0.0 · selo-feed 3.0.0">Mis à jour il y a 2 s</span>
+  <button class="btn btn-quiet xs" type="button"><svg class="i"><use href="#i-plus"/></svg>Nouvelle session</button>
+  <span class="ibs"><span class="ib" title="Aide"><svg class="i"><use href="#i-help"/></svg></span><span class="ib" title="Notifications"><svg class="i"><use href="#i-bell"/></svg></span><span class="ib" title="Réglages"><svg class="i"><use href="#i-gear"/></svg></span><span class="ib" title="Thème : Sombre"><svg class="i"><use href="#i-moon"/></svg></span><span class="ib" title="Mode zen"><svg class="i"><use href="#i-zen"/></svg></span></span>
+</div>
+
+<div class="work"><div class="col">
+  <div class="listtop">
+    <span class="lsearch"><svg class="i"><use href="#i-search"/></svg>Rechercher…<kbd>/</kbd></span>
+    <span class="ib filt" title="Affichage et filtres"><svg class="i"><use href="#i-filter"/></svg><i class="nbadge">1</i></span>
+    <span class="ib" title="Sélectionner des sessions"><svg class="i"><use href="#i-select"/></svg></span>
+</div>
+
+  <div class="clist">
+    <div class="ghead"><b>atelier-web</b><span class="mono">main</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo sel" title="Attend ta réponse">
+      <span class="dot wait"></span><span class="req">Refaire la page de paiement en une seule étape : adresse, livraison et carte</span><span class="end"><svg class="i note"><use href="#i-note"/></svg>34 s</span>
+      <span class="sub"><span class="lane ln-pilot">pilot autonome › build</span><svg class="i tree"><use href="#i-tree"/></svg><span class="ctx w">Je garde la validation côté serveur…</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Une fiche produit avec la galerie à gauche et le choix de la taille</span><span class="end">2 min</span>
+      <span class="sub"><span class="lane ln-mock">libre › mockup</span><span class="ctx w">Autre chose, ou on valide ?</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Garder le code promo quand on revient au panier</span><span class="end">6 min</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx w mono">feat(cart): keep promo code…</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot done"></span><span class="req">Le filtre par taille se vide quand on revient en arrière</span><span class="end">9 min</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx">Rien d'attendu</span></span>
+    </div>
+
+    <div class="ghead"><b>harbor-mobile</b><span class="mono">develop</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Relire le travail d'hier sur la synchro des photos</span><span class="end">53 s</span>
+      <span class="sub"><span class="lane ln-free">libre › review</span><span class="ctx w">Encore 29 min 18</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Mode hors-ligne pour la liste des tournées</span><span class="end">48 min</span>
+      <span class="sub"><span class="lane ln-pilot">pilot autonome › blueprint</span><svg class="i tree"><use href="#i-tree"/></svg><span class="ctx w">Aucune réponse recommandée</span></span>
+    </div>
+    <div class="crow todo">
+      <span class="dot wait"></span><span class="req">Purger le cache des photos de tournée au démarrage</span><span class="end"><svg class="i flag"><use href="#i-flag"/></svg>4 min</span>
+      <span class="sub"><span class="lane ln-pilot">pilot › fastlane</span><span class="ctx w mono">Autoriser : rm -rf android/app/build…</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot turn"></span><span class="req">Tester la connexion avec le compte livreur</span><span class="end">34 min</span>
+      <span class="sub"><span class="lane ln-free">libre › try</span><span class="ctx">Rien d'attendu</span></span>
+    </div>
+
+    <div class="ghead"><b>selo-ops</b><span class="mono">main</span><span class="todo">5</span><span>· 8</span></div>
+    <div class="crow">
+      <span class="dot run"></span><span class="req">Resserrer les lignes de la liste des sessions</span><span class="end">51 s</span>
+      <span class="sub"><span class="lane ln-iter">fastlane › itération</span><span class="ctx">Étape 2 · code du web</span></span>
+    </div>
+    <div class="crow">
+      <span class="dot done"></span><span class="req">Réponses dans Réglages, sections par effet</span><span class="end">1 h</span>
+      <span class="sub"><span class="lane ln-bp">blueprint</span><span class="ctx next">/selo-flow:build answers…</span></span>
+    </div>
+    <div class="crow halt">
+      <span class="dot halt"></span><span class="req">Ligne de commande pour l'app de bureau</span><span class="end">2 h</span>
+      <span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx r">Interrompue, sans message d'erreur</span></span>
+    </div>
+  </div>
+  <div class="listfoot"><span>Archivées · 335</span><span>Fermées · 3</span></div>
+</div>
+
+<span class="grip"></span><div class="col">
+  <div class="dhead">
+    <div class="dline">
+      <span class="state" style="--tone: var(--warn)"><span class="dot"></span>Attend ta réponse</span>
+      <span class="mono ln-pilot" style="font-size:.82em">pilot autonome › build</span>
+      <span class="tag">CLI</span>
+      <span class="sp"></span>
+      <span class="ib" title="Plein écran"><svg class="i"><use href="#i-full"/></svg></span>
+      <span class="ib" title="Fermer"><svg class="i"><use href="#i-close"/></svg></span>
+    </div>
+    <h2 class="dtitle">Refaire la page de paiement en une seule étape : adresse, livraison et carte sur le même écran, validation en direct de chaque champ, et un récapitulatif fixe à droite sur grand écran</h2>
+    <div class="dnote"><svg class="i"><use href="#i-note"/></svg>Après : vérifier le récap fixe sur iPad, puis demander la relecture à Inès</div>
+    <div class="dmeta">
+      <span>atelier-web</span>
+      <span class="mono"><svg class="i" style="width:12px;height:12px;vertical-align:-2px"><use href="#i-branch"/></svg> claude/one-step-checkout</span>
+      <span><svg class="i" style="width:12px;height:12px;vertical-align:-2px;color:var(--lane-fastlane)"><use href="#i-tree"/></svg> one-step-checkout</span>
+      <span>claude-opus-5-5 · high</span>
+      <span>créée le 17 nov. à 06:22 · mis à jour il y a 34 s</span>
+    </div>
+    <div class="dacts">
+      <button class="btn btn-primary sm" type="button"><svg class="i"><use href="#i-open"/></svg>Ouvrir dans Claude Code</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-rename"/></svg>Renommer</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-note"/></svg>Note</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-stop"/></svg>Arrêter</button>
+      <span class="ib" title="Marquer comme importante"><svg class="i"><use href="#i-flag"/></svg></span>
+      <span class="ib" title="Plus d'actions"><svg class="i"><use href="#i-more"/></svg></span>
+      <span class="sp"></span>
+      <button class="btn warnout sm" type="button"><svg class="i"><use href="#i-archive"/></svg>Archiver</button>
+</div>
+
+
+  </div>
+  <div class="dbody">
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--warn)"><svg class="i"><use href="#i-ask"/></svg></span>Ce qui est attendu<span class="count">2 questions</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="waitcard">
+          <div class="top"><span class="tag" style="color:var(--warn);border-color:currentColor">Sous-agent</span>Question 1 sur 2<span class="left">Encore 8 min 12</span></div>
+          <div class="q">Je garde la validation côté serveur en plus ?</div>
+          <div class="opts"><span class="opt">Oui</span><span class="opt">Non</span><span class="opt other">Autre réponse…</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-next)"><svg class="i"><use href="#i-next"/></svg></span>Action suivante<span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="nextcard">
+          <div class="nsum">Construire l'étape 3 : le récap fixe sur grand écran</div>
+          <div class="ncmd">/selo-flow:build .planning/blueprints/2026-11-17-one-step-checkout.md --stage 3</div>
+          <div class="nacts">
+            <span class="split"><button class="btn sm launch" type="button"><svg class="i"><use href="#i-play"/></svg>Lancer dans une nouvelle session</button><button class="btn sm launch chev" type="button" aria-label="Choisir où lancer"><svg class="i"><use href="#i-down"/></svg></button></span>
+            <span class="ib" title="Copier la commande"><svg class="i"><use href="#i-copy"/></svg></span>
+            <span class="nhint">« Dans cette session » revient une fois le tour fini.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-close)"><svg class="i"><use href="#i-shield"/></svg></span>Peut-on fermer la session ?<span class="sum">Pas encore · 2 choses bloquent la fermeture</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <ul class="blockers">
+          <li><span class="dot wait"></span><span>Claude attend ta réponse dans la session.</span></li>
+          <li><span class="dot g"></span><span>Le travail n’a pas fini par JOB DONE : laisse-le aboutir ou relance-le.</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-recap)"><svg class="i"><use href="#i-recap"/></svg></span>Récap et commits<span class="count">2</span><span class="fold"><svg class="i"><use href="#i-down"/></svg></span></div>
+      <div class="sbody">
+        <div class="commit"><span class="h">a41c9e2</span><span>feat(one-step-checkout): api — validate address, shipping and card in one request</span></div>
+        <div class="commit"><span class="h">7d02b18</span><span>feat(one-step-checkout): web — one page, live field checks</span></div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-trail)"><svg class="i"><use href="#i-trail"/></svg></span>Déroulé de la session<span class="sum"><span class="ln-pilot mono">pilot</span> › <span class="ln-bp mono">blueprint</span> › build · Étape 3 · 41 min</span><span class="fold"><svg class="i"><use href="#i-right"/></svg></span></div>
+    </div>
+  </div>
+</div>
+
+<span class="grip"></span><div class="col">
+  <div class="tabs">
+    <span class="tab det"><svg class="i"><use href="#i-info"/></svg>Détails</span>
+    <span class="tab on det files"><svg class="i"><use href="#i-file"/></svg>Fichiers<span class="n">5</span></span>
+    <span class="tab"><svg class="i"><use href="#i-chat"/></svg>Conversation<span class="n">38</span></span>
+  </div>
+  <div class="pbody">
+    <div class="dpane">
+      <div class="fsum"><span class="a">+184</span><span class="r">−41</span><span class="muted">· 5 fichiers · 2 non commités</span><span class="sp"></span><button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-full"/></svg>Explorer</button></div>
+      <div class="ffilter"><svg class="i"><use href="#i-search"/></svg>Filtrer les fichiers…</div>
+      <div class="ftree">
+            <div class="fr"><svg class="i fo"><use href="#i-folder"/></svg><span class="nm">api/src/features/checkout</span><span class="muted">2</span></div>
+            <div class="fr d1"><svg class="i"><use href="#i-file"/></svg><span class="nm">checkoutRoutes.ts</span><span class="a">+42</span><span class="r">−8</span><span class="st">M</span></div>
+            <div class="fr d1"><svg class="i"><use href="#i-file"/></svg><span class="nm">validateCheckout.ts</span><span class="a">+61</span><span class="r">−0</span><span class="st">A</span></div>
+            <div class="fr"><svg class="i fo"><use href="#i-folder"/></svg><span class="nm">web/src/features/checkout</span><span class="muted">3</span></div>
+            <div class="fr d1"><svg class="i"><use href="#i-file"/></svg><span class="nm">CheckoutPage.tsx</span><span class="a">+58</span><span class="r">−27</span><span class="st">M</span></div>
+            <div class="fr d1"><svg class="i"><use href="#i-file"/></svg><span class="nm">CheckoutSummary.module.css</span><span class="a">+19</span><span class="r">−6</span><span class="st">M</span></div>
+            <div class="fr d1"><svg class="i"><use href="#i-file"/></svg><span class="nm">checkout.md</span><span class="a">+4</span><span class="r">−0</span><span class="st">M</span></div>
+          </div>
+      <p class="fhint">Clique un fichier pour voir son diff dans la fenêtre « Fichiers modifiés ».</p>
+    </div>
+  </div>
+</div>
+
+</div>
+</div></div>
+</section>
+
+<section class="plate">
+<h2>3 · La liste compacte</h2>
+<ul>
+<li>Une ligne par session sur deux lignes de texte serrées : le point d'état (couleurs de FR-10, libellé au survol), la demande coupée, l'âge ; dessous, le type de travail dans la couleur de sa voie, le sapin du worktree, puis le contexte (question en ambre, étape, action suivante en violet).</li>
+<li>Le badge d'état disparaît de la liste : il reste dans le détail. La note (crayon bleu) et le marqueur (drapeau jaune) restent visibles en petit à côté de l'âge.</li>
+<li>Les boutons « Action suivante », « Marquer comme importante », « Note » et « Ouvrir dans Claude Code » n'apparaissent qu'au survol, à la place de l'âge.</li>
+<li>En-tête de projet sur une ligne : nom, branche, à traiter, total.</li>
+</ul>
+<div class="row-plates">
+<div>
+<p class="cap">Au repos, une ligne sélectionnée</p>
+<div class="col" style="width:284px">
+  <div class="clist">
+    <div class="ghead"><b>atelier-web</b><span class="mono">main</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo sel"><span class="dot wait"></span><span class="req">Refaire la page de paiement en une seule étape</span><span class="end"><svg class="i note"><use href="#i-note"/></svg>34 s</span><span class="sub"><span class="lane ln-pilot">pilot autonome › build</span><svg class="i tree"><use href="#i-tree"/></svg><span class="ctx w">Je garde la validation…</span></span></div>
+    <div class="crow"><span class="dot run"></span><span class="req">Resserrer les lignes de la liste des sessions</span><span class="end">51 s</span><span class="sub"><span class="lane ln-iter">fastlane › itération</span><span class="ctx">Étape 2 · code du web</span></span></div>
+    <div class="crow"><span class="dot done"></span><span class="req">Réponses dans Réglages</span><span class="end">1 h</span><span class="sub"><span class="lane ln-bp">blueprint</span><span class="ctx next">/selo-flow:build answers…</span></span></div>
+    <div class="crow"><span class="dot turn"></span><span class="req">Tester la connexion livreur</span><span class="end">34 min</span><span class="sub"><span class="lane ln-free">libre › try</span><span class="ctx">Rien d'attendu</span></span></div>
+    <div class="crow halt"><span class="dot halt"></span><span class="req">Ligne de commande pour l'app de bureau</span><span class="end">2 h</span><span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx r">Interrompue, sans message d'erreur</span></span></div>
+  </div>
+</div>
+</div>
+<div>
+<p class="cap">Au survol : les actions remplacent l'âge</p>
+<div class="col" style="width:284px">
+  <div class="clist">
+    <div class="ghead"><b>harbor-mobile</b><span class="mono">develop</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo hov"><span class="dot wait"></span><span class="req">Purger le cache des photos de tournée au démarrage</span><span class="end"><svg class="i flag"><use href="#i-flag"/></svg>4 min</span><span class="sub"><span class="lane ln-pilot">pilot › fastlane</span><span class="ctx w mono">Autoriser : rm -rf android/…</span></span>
+      <span class="hover-acts"><span class="ib on-flag" title="Retirer le marqueur important"><svg class="i"><use href="#i-flag"/></svg></span><span class="ib" title="Note"><svg class="i"><use href="#i-note"/></svg></span><span class="ib" title="Ouvrir dans Claude Code"><svg class="i"><use href="#i-open"/></svg></span></span></div>
+    <div class="crow hov"><span class="dot done"></span><span class="req">Réponses dans Réglages, sections par effet</span><span class="end">1 h</span><span class="sub"><span class="lane ln-bp">blueprint</span><span class="ctx next">/selo-flow:build answers…</span></span>
+      <span class="hover-acts"><span class="ib next" title="Action suivante"><svg class="i"><use href="#i-next"/></svg></span><span class="ib" title="Marquer comme importante"><svg class="i"><use href="#i-flag"/></svg></span><span class="ib on-mark" title="Note"><svg class="i"><use href="#i-note"/></svg></span><span class="ib" title="Ouvrir dans Claude Code"><svg class="i"><use href="#i-open"/></svg></span></span></div>
+  </div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="plate">
+<h2>4 · La conversation en markdown</h2>
+<p>À gauche, un message tel qu'il s'affiche aujourd'hui (texte brut, retours à la ligne gardés). À droite, le même fil rendu : titres, gras, listes et cases à cocher, <b>code en ligne</b>, <b>blocs de code avec leur langage et « Copier »</b>, tableaux qui défilent de côté, citations, liens. Les formes de selo ont leur rendu : le pied « JOB DONE » devient une carte verte avec ses commits et son « Next: », un message de commit à valider un bloc ambré, la ligne « Status: » une bande discrète. Les appels d'outils restent une ligne chacun (FR-70), regroupés sous le texte.</p>
+<div class="showcase">
+<div>
+<p class="cap">Aujourd'hui</p>
+<div class="col"><pre class="before">## Ce qui change
+
+**Une seule page** au lieu de trois étapes :
+- adresse, livraison et carte s'enchaînent
+- chaque champ est vérifié à la sortie du champ
+
+| Étape | Avant | Après |
+|---|---|---|
+| Adresse | 1 page | même page |
+
+```ts
+form.resetField("cvc");
+```
+
+---
+## ✅ JOB DONE
+> Paiement en une page, champs vérifiés en direct
+`7d02b18` feat(one-step-checkout): web — one page · branch `one-step-checkout` · not merged</pre></div>
+</div>
+<div>
+<p class="cap">Proposé</p>
+<div class="col">
+<div class="thread">
+  <div class="msg person">
+    <div class="who"><b>Toi</b><span class="muted">06:22</span></div>
+    <div><span class="slash">/selo-flow:pilot</span> Refaire la page de paiement en une seule étape <span class="slash">--autonomous</span></div>
+    <span class="pasted"><svg class="i"><use href="#i-right"/></svg><svg class="i"><use href="#i-paste"/></svg>Texte collé (24 lignes)</span>
+  </div>
+  <div class="msg claude">
+    <div class="who"><span class="av"><svg><use href="#i-spark"/></svg></span><b>Claude</b><span class="muted">07:04</span></div>
+    <div class="md">
+      <h2>Ce qui change</h2>
+      <p><strong>Une seule page</strong> au lieu de trois étapes, sur la route <code>/checkout</code> :</p>
+      <ul>
+        <li>adresse, livraison et carte s'enchaînent ;</li>
+        <li>chaque champ est vérifié à la sortie du champ :
+          <ul><li>code postal contre le pays choisi ;</li><li>carte par Stripe Elements, sans aller-retour serveur.</li></ul>
+        </li>
+      </ul>
+      <h3>Étapes</h3>
+      <ul>
+        <li class="task"><span class="box on"><svg><use href="#i-check"/></svg></span>Étape 1 · api</li>
+        <li class="task"><span class="box on"><svg><use href="#i-check"/></svg></span>Étape 2 · web</li>
+        <li class="task"><span class="box"></span>Étape 3 · récap fixe sur grand écran</li>
+      </ul>
+      <div class="mdtable"><table>
+        <thead><tr><th>Étape</th><th>Avant</th><th>Après</th></tr></thead>
+        <tbody>
+          <tr><td>Adresse</td><td>1 page</td><td>même page</td></tr>
+          <tr><td>Livraison</td><td>1 page</td><td>même page</td></tr>
+          <tr><td>Temps médian</td><td class="num">2 min 40</td><td class="num">1 min 05</td></tr>
+        </tbody>
+      </table></div>
+      <blockquote>Le récap fixe ne s'affiche qu'au-dessus de 1024 px : sur iPad en portrait il passe sous le formulaire.</blockquote>
+      <div class="codeblock">
+        <div class="cb-head"><span class="mono">diff</span><span class="copy"><svg class="i"><use href="#i-copy"/></svg>Copier</span></div>
+<pre><span class="del">- &lt;CheckoutSteps step={step} /&gt;</span>
+<span class="add">+ &lt;CheckoutForm onFieldBlur={validateField} /&gt;</span>
+<span class="add">+ &lt;CheckoutSummary sticky /&gt;</span></pre>
+      </div>
+      <p>Détails dans le <a href="#">blueprint</a>.</p>
+      <div class="jobdone">
+        <div class="jd-head"><svg class="i"><use href="#i-check"/></svg>JOB DONE</div>
+        <div class="jd-recap">Paiement en une page, champs vérifiés en direct et récap fixe sur grand écran</div>
+        <div class="jd-line"><span class="mono">7d02b18</span>feat(one-step-checkout): web — one page, live field checks · branche <span class="mono">one-step-checkout</span> · non fusionné</div>
+        <div class="jd-next"><svg class="i" style="color:var(--hue-next)"><use href="#i-next"/></svg><span class="mono">/selo-flow:build … --stage 3</span></div>
+      </div>
+    </div>
+    <div class="tools">
+      <div class="tool"><svg class="i"><use href="#i-read"/></svg><span class="tn">Read</span><span class="tt">.planning/pages/checkout.md</span></div>
+      <div class="tool"><svg class="i"><use href="#i-edit"/></svg><span class="tn">Edit</span><span class="tt">web/src/features/checkout/ui/CheckoutSummary.module.css</span></div>
+      <div class="tool"><svg class="i"><use href="#i-commit"/></svg><span class="tn">Bash</span><span class="tt">git add web/src/features/checkout &amp;&amp; git commit --only -m "feat(one-step-checkout): web…"</span></div>
+      <span class="more">+ 9 autres appels</span>
+    </div>
+  </div>
+  <div class="msg claude">
+    <div class="who"><span class="av"><svg><use href="#i-spark"/></svg></span><b>Claude</b><span class="muted">07:12</span></div>
+    <div class="md">
+      <p>Le récap est prêt. Je propose ce commit :</p>
+      <div class="statusline"><span class="lab">Status</span><span>Étape 3 codée et testée, commit à valider.</span></div>
+      <div class="codeblock commitmsg">
+        <div class="cb-head"><svg class="i"><use href="#i-commit"/></svg>Commit à valider<span class="copy"><svg class="i"><use href="#i-copy"/></svg>Copier</span></div>
+<pre>feat(one-step-checkout): web — sticky summary on wide screens
+
+Spec: pending (.planning/blueprints/2026-11-17-one-step-checkout.md)</pre>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="plate">
+<h2>5 · États de l'onglet « Conversation »</h2>
+<p>Les textes de FR-67, inchangés, au centre du panneau.</p>
+<div class="states">
+  <div class="minipanel"><div class="tabs"><span class="tab det"><svg class="i"><use href="#i-info"/></svg>Détails</span><span class="tab"><svg class="i"><use href="#i-file"/></svg>Fichiers</span><span class="tab on"><svg class="i"><use href="#i-chat"/></svg>Conversation</span></div><div class="pbody"><div><div class="spinner"></div>Lecture de la conversation…</div></div></div>
+  <div class="minipanel"><div class="tabs"><span class="tab det"><svg class="i"><use href="#i-info"/></svg>Détails</span><span class="tab"><svg class="i"><use href="#i-file"/></svg>Fichiers</span><span class="tab on"><svg class="i"><use href="#i-chat"/></svg>Conversation<span class="n">0</span></span></div><div class="pbody">Aucun message pour l'instant.</div></div>
+  <div class="minipanel"><div class="tabs"><span class="tab det"><svg class="i"><use href="#i-info"/></svg>Détails</span><span class="tab"><svg class="i"><use href="#i-file"/></svg>Fichiers</span><span class="tab on"><svg class="i"><use href="#i-chat"/></svg>Conversation</span></div><div class="pbody">Conversation indisponible : transcript introuvable ou illisible.</div></div>
+</div>
+</section>
+
+<section class="plate">
+<h2>6 · Téléphone 360 px</h2>
+<p>La liste compacte remplit l'écran ; un tap ouvre la session en plein écran avec quatre onglets : « Session » (le centre du bureau), « Détails », « Fichiers » et « Fil » (la conversation, nom court pour tenir sur 360 px). Le retour ramène à la liste.</p>
+<div class="row-plates">
+<div>
+<p class="cap">Liste</p>
+<div class="phone">
+  <div class="appbar" style="padding:10px 12px"><span class="brand"><span class="tile"><i></i></span>SELO <em>OPS</em></span><span class="sp"></span><span class="hbtn"><svg class="i"><use href="#i-plus"/></svg></span></div>
+  <div class="pagehead" style="padding:0 12px 8px;flex-wrap:wrap;gap:4px 10px"><h1 style="font-size:22px">Sessions live</h1><span class="subtitle">22 ouvertes · <b class="w">● 14 à traiter</b></span></div>
+  <div class="clist">
+    <div class="ghead"><b>atelier-web</b><span class="mono">main</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo"><span class="dot wait"></span><span class="req">Refaire la page de paiement en une seule étape</span><span class="end">34 s</span><span class="sub"><span class="lane ln-pilot">pilot autonome › build</span><span class="ctx w">Je garde la validation…</span></span></div>
+    <div class="crow todo"><span class="dot wait"></span><span class="req">Une fiche produit avec la galerie à gauche</span><span class="end">2 min</span><span class="sub"><span class="lane ln-mock">libre › mockup</span><span class="ctx w">Autre chose, ou on valide ?</span></span></div>
+    <div class="crow todo"><span class="dot wait"></span><span class="req">Garder le code promo au retour au panier</span><span class="end">6 min</span><span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx w mono">feat(cart): keep promo…</span></span></div>
+    <div class="crow"><span class="dot done"></span><span class="req">Le filtre par taille se vide au retour</span><span class="end">9 min</span><span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx">Rien d'attendu</span></span></div>
+    <div class="ghead"><b>harbor-mobile</b><span class="mono">develop</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo"><span class="dot wait"></span><span class="req">Relire le travail d'hier sur la synchro</span><span class="end">53 s</span><span class="sub"><span class="lane ln-free">libre › review</span><span class="ctx w">Encore 29 min 18</span></span></div>
+    <div class="crow todo"><span class="dot wait"></span><span class="req">Mode hors-ligne pour les tournées</span><span class="end">48 min</span><span class="sub"><span class="lane ln-pilot">pilot autonome › blueprint</span><span class="ctx w">Aucune réponse…</span></span></div>
+    <div class="crow"><span class="dot turn"></span><span class="req">Tester la connexion livreur</span><span class="end">34 min</span><span class="sub"><span class="lane ln-free">libre › try</span><span class="ctx">Rien d'attendu</span></span></div>
+    <div class="ghead"><b>selo-ops</b><span class="mono">main</span><span class="todo">5</span><span>· 8</span></div>
+    <div class="crow"><span class="dot run"></span><span class="req">Resserrer les lignes de la liste</span><span class="end">51 s</span><span class="sub"><span class="lane ln-iter">fastlane › itération</span><span class="ctx">Étape 2 · code du web</span></span></div>
+  </div>
+</div>
+</div>
+<div>
+<p class="cap">Session · onglet « Session »</p>
+<div class="phone">
+  <div class="ptop"><span class="back"><svg class="i"><use href="#i-left"/></svg></span><span class="t">Refaire la page de paiement…</span><span class="ib"><svg class="i"><use href="#i-open"/></svg></span></div>
+  <div class="tabs"><span class="tab on det">Session</span><span class="tab">Détails</span><span class="tab">Fichiers</span><span class="tab">Fil <span class="n">38</span></span></div>
+  <div class="dhead" style="border-bottom:0;padding-bottom:4px">
+    <div class="dline"><span class="state" style="--tone: var(--warn)"><span class="dot"></span>Attend ta réponse</span><span class="mono ln-pilot" style="font-size:.78em">pilot autonome › build</span></div>
+    <h2 class="dtitle" style="font-size:1em">Refaire la page de paiement en une seule étape : adresse, livraison et carte sur le même écran…</h2>
+    <div class="dmeta"><span>atelier-web</span><span class="mono">claude/one-step-checkout</span></div>
+  </div>
+  <div class="dbody">
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--warn)"><svg class="i"><use href="#i-ask"/></svg></span>Ce qui est attendu</div>
+      <div class="sbody"><div class="waitcard"><div class="top">Question 1 sur 2<span class="left">8 min 12</span></div><div class="q">Je garde la validation côté serveur en plus ?</div><div class="opts"><span class="opt">Oui</span><span class="opt">Non</span><span class="opt other">Autre…</span></div></div></div>
+    </div>
+    <div class="sec">
+      <div class="stitle"><span class="chip" style="--h: var(--hue-next)"><svg class="i"><use href="#i-next"/></svg></span>Action suivante</div>
+      <div class="sbody"><div class="nextrow"><span class="cmd">/selo-flow:build … --stage 3</span><span class="ib"><svg class="i"><use href="#i-copy"/></svg></span></div></div>
+    </div>
+    <div class="sec"><div class="stitle"><span class="chip" style="--h: var(--hue-close)"><svg class="i"><use href="#i-shield"/></svg></span>Peut-on fermer ?<span class="sum">Pas encore · 2</span><span class="fold"><svg class="i"><use href="#i-right"/></svg></span></div></div>
+    <div class="sec"><div class="stitle"><span class="chip" style="--h: var(--hue-recap)"><svg class="i"><use href="#i-recap"/></svg></span>Récap et commits<span class="count">2</span><span class="fold"><svg class="i"><use href="#i-right"/></svg></span></div></div>
+  </div>
+</div>
+</div>
+<div>
+<p class="cap">Session · onglet « Fil »</p>
+<div class="phone">
+  <div class="ptop"><span class="back"><svg class="i"><use href="#i-left"/></svg></span><span class="t">Refaire la page de paiement…</span><span class="ib"><svg class="i"><use href="#i-open"/></svg></span></div>
+  <div class="tabs"><span class="tab det">Session</span><span class="tab">Détails</span><span class="tab">Fichiers</span><span class="tab on">Fil <span class="n">38</span></span></div>
+  <div class="pbody">
+    <div class="thread">
+      <div class="msg person"><div class="who"><b>Toi</b><span class="muted">06:51</span></div><div>Et si la carte est refusée, on garde ce qui a été saisi ?</div></div>
+      <div class="msg claude">
+        <div class="who"><span class="av"><svg><use href="#i-spark"/></svg></span><b>Claude</b><span class="muted">06:53</span></div>
+        <div class="md">
+          <p>Oui. Un refus ne vide que le champ <strong>CVC</strong> :</p>
+          <div class="codeblock"><div class="cb-head"><span class="mono">ts</span><span class="copy"><svg class="i"><use href="#i-copy"/></svg></span></div>
+<pre><span class="k">if</span> (code === <span class="s">"card_declined"</span>)
+  form.<span class="f">resetField</span>(<span class="s">"cvc"</span>);</pre></div>
+          <p>Question au sous-agent de l'API avant l'étape 3.</p>
+        </div>
+        <div class="tools"><div class="tool"><svg class="i"><use href="#i-bot"/></svg><span class="tn">Agent</span><span class="tt">Check the server-side rules…</span></div></div>
+      </div>
+    </div>
+    <span class="newpill"><svg class="i" style="width:12px;height:12px"><use href="#i-down"/></svg>1 nouveau message</span>
+  </div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="plate">
+<h2>7 · Action suivante : lancer au lieu de copier</h2>
+<p>Chaque commande de l'action suivante a un bouton « Lancer » en deux parties : le grand côté lance le choix par défaut, le chevron ouvre le choix. <b>Par défaut : « Dans cette session »</b> quand Selo Ops peut la reprendre (session CLI, tour fini), <b>sinon « Dans une nouvelle session »</b>, dans le dossier de la session (le worktree s'il y en a un). « Copier » passe dans le menu et reste en icône à côté.</p>
+<div class="grid2">
+<div>
+<p class="cap">Session CLI au tour fini · menu ouvert</p>
+<div class="mini" style="padding-bottom:190px">
+  <div class="stitle"><span class="chip" style="--h: var(--hue-next)"><svg class="i"><use href="#i-next"/></svg></span>Action suivante<span class="count">2</span></div>
+  <div class="nextcard">
+    <div class="nsum">Construire les 3 étapes, de préférence dans une nouvelle session</div>
+    <div class="ncmd">/selo-flow:pilot .planning/blueprints/2026-11-17-one-step-checkout.md</div>
+    <div class="nacts">
+      <span class="split"><button class="btn sm launch" type="button"><svg class="i"><use href="#i-here"/></svg>Lancer dans cette session</button><button class="btn sm launch chev open" type="button" aria-label="Choisir où lancer"><svg class="i"><use href="#i-down"/></svg></button></span>
+      <span class="ib" title="Copier la commande"><svg class="i"><use href="#i-copy"/></svg></span>
+      <div class="menu">
+        <div class="mhead">Où lancer ?</div>
+        <div class="mi hl"><svg class="i tick"><use href="#i-check"/></svg><span class="lbl">Dans cette session</span><span class="k">par défaut</span><span class="d">Reprend la conversation : Claude garde tout le contexte.</span></div>
+        <div class="mi"><svg class="i"><use href="#i-new"/></svg><span class="lbl">Dans une nouvelle session</span><span></span><span class="d">Repart d'un contexte vide, dans le worktree one-step-checkout.</span></div>
+        <div class="msep"></div>
+        <div class="mi"><svg class="i"><use href="#i-copy"/></svg><span class="lbl">Copier la commande</span><span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<div>
+<p class="cap">Session qui attend ta réponse · « Dans cette session » indisponible</p>
+<div class="mini" style="padding-bottom:190px">
+  <div class="stitle"><span class="chip" style="--h: var(--hue-next)"><svg class="i"><use href="#i-next"/></svg></span>Action suivante</div>
+  <div class="nextcard">
+    <div class="nsum">Construire l'étape 3 : le récap fixe sur grand écran</div>
+    <div class="ncmd">/selo-flow:build .planning/blueprints/2026-11-17-one-step-checkout.md --stage 3</div>
+    <div class="nacts">
+      <span class="split"><button class="btn sm launch" type="button"><svg class="i"><use href="#i-new"/></svg>Lancer dans une nouvelle session</button><button class="btn sm launch chev open" type="button" aria-label="Choisir où lancer"><svg class="i"><use href="#i-down"/></svg></button></span>
+      <span class="ib" title="Copier la commande"><svg class="i"><use href="#i-copy"/></svg></span>
+      <div class="menu">
+        <div class="mhead">Où lancer ?</div>
+        <div class="mi dis"><svg class="i"><use href="#i-here"/></svg><span class="lbl">Dans cette session</span><span></span><span class="d">Indisponible : la session attend ta réponse. Revient une fois le tour fini.</span></div>
+        <div class="mi hl"><svg class="i tick"><use href="#i-check"/></svg><span class="lbl">Dans une nouvelle session</span><span class="k">par défaut</span><span class="d">Repart d'un contexte vide, dans le worktree one-step-checkout.</span></div>
+        <div class="msep"></div>
+        <div class="mi"><svg class="i"><use href="#i-copy"/></svg><span class="lbl">Copier la commande</span><span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+<ul>
+<li>Autres raisons d'indisponibilité, sur la même ligne grise : « Ouverte dans l'app Claude ou un terminal : continue-la là-bas », « La session travaille encore », « Mode CLI désactivé dans Réglages » (seul « Copier » reste alors).</li>
+<li>Dans la liste compacte, l'icône « Action suivante » au survol lance le choix par défaut ; le menu complet est dans le détail.</li>
+</ul>
+</section>
+
+<section class="plate">
+<h2>8 · Renommer une session</h2>
+<p>« Renommer », dans la barre d'actions, ouvre une petite fenêtre. Le nom remplace la demande comme titre dans la liste et le détail ; la demande reste lisible sous le nom, et la recherche trouve les deux. « Revenir à la demande » efface le nom.</p>
+<div class="grid2">
+<div>
+<p class="cap">La fenêtre</p>
+<div class="dlg">
+  <h3>Renommer la session</h3>
+  <p class="hint">Un nom court pour la retrouver dans la liste.</p>
+  <div class="fieldrow"><span class="lab">Nom</span><span class="inp">Paiement en une page<span class="caret"></span></span><span class="cnt">20 / 80</span></div>
+  <div class="orig">Demande : Refaire la page de paiement en une seule étape : adresse, livraison et carte sur le même écran…</div>
+  <div class="btns"><button class="btn btn-quiet sm" type="button">Revenir à la demande</button><span class="sp"></span><button class="btn btn-quiet sm" type="button">Annuler</button><button class="btn btn-primary sm" type="button">Enregistrer</button></div>
+</div>
+</div>
+<div>
+<p class="cap">Après : le détail et la liste</p>
+<div class="mini">
+  <div class="dline"><span class="state" style="--tone: var(--warn)"><span class="dot"></span>Attend ta réponse</span><span class="mono ln-pilot" style="font-size:.82em">pilot autonome › build</span><span class="tag">CLI</span></div>
+  <h2 class="dtitle">Paiement en une page</h2>
+  <div class="dsub"><b>Demande :</b> Refaire la page de paiement en une seule étape : adresse, livraison et carte sur le même écran, validation en direct de chaque champ…</div>
+</div>
+<div class="col" style="width:284px;margin-top:16px">
+  <div class="clist">
+    <div class="ghead"><b>atelier-web</b><span class="mono">main</span><span class="todo">3</span><span>· 4</span></div>
+    <div class="crow todo sel"><span class="dot wait"></span><span class="req">Paiement en une page</span><span class="end"><svg class="i note"><use href="#i-note"/></svg>34 s</span><span class="sub"><span class="lane ln-pilot">pilot autonome › build</span><svg class="i tree"><use href="#i-tree"/></svg><span class="ctx w">Je garde la validation…</span></span></div>
+    <div class="crow todo"><span class="dot wait"></span><span class="req">Une fiche produit avec la galerie à gauche</span><span class="end">2 min</span><span class="sub"><span class="lane ln-mock">libre › mockup</span><span class="ctx w">Autre chose, ou on valide ?</span></span></div>
+  </div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="plate">
+<h2>9 · Barre d'actions et « Plus d'actions »</h2>
+<p>La barre du détail garde en boutons les actions de tous les jours : « Ouvrir dans Claude Code », « Renommer », « Note », « Arrêter », le drapeau, et « Archiver » à droite. Le bouton « ⋯ » range le reste. Les entrées marquées <b>nouveau</b> sont des propositions.</p>
+<div class="grid2">
+<div>
+<p class="cap">La barre</p>
+<div class="mini">
+<div class="dacts">
+      <button class="btn btn-primary sm" type="button"><svg class="i"><use href="#i-open"/></svg>Ouvrir dans Claude Code</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-rename"/></svg>Renommer</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-note"/></svg>Note</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-stop"/></svg>Arrêter</button>
+      <span class="ib" title="Marquer comme importante"><svg class="i"><use href="#i-flag"/></svg></span>
+      <span class="ib" title="Plus d'actions"><svg class="i"><use href="#i-more"/></svg></span>
+      <span class="sp"></span>
+      <button class="btn warnout sm" type="button"><svg class="i"><use href="#i-archive"/></svg>Archiver</button>
+</div>
+
+
+</div>
+</div>
+<div>
+<p class="cap">« Plus d'actions » ouvert</p>
+<div class="menu static">
+  <div class="mi"><svg class="i"><use href="#i-play"/></svg><span class="lbl">Reprendre la session</span><span class="k">nouveau</span><span class="d">Une session « Arrêtée » repart en CLI, au même endroit, avec son contexte.</span></div>
+  <div class="mi"><svg class="i"><use href="#i-term"/></svg><span class="lbl">Copier la commande de reprise</span><span class="k">nouveau</span><span class="d mono">claude --resume 3f9c…a21e</span></div>
+  <div class="mi"><svg class="i"><use href="#i-copy"/></svg><span class="lbl">Copier l'identifiant</span><span class="k">nouveau</span></div>
+  <div class="mi"><svg class="i"><use href="#i-term"/></svg><span class="lbl">Voir l'écran</span><span></span><span class="d">Ouvre « Détails » sur la section « Écran ».</span></div>
+  <div class="msep"></div>
+  <div class="mi danger"><svg class="i"><use href="#i-archive"/></svg><span class="lbl">Arrêter et archiver</span><span></span></div>
+</div>
+</div>
+</div>
+</section>
+
+</div>
+</body>
+</html>
