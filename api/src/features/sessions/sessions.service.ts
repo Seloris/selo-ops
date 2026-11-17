@@ -4,7 +4,7 @@ import { LaunchError, type SessionLauncher } from "../launches/launches.launcher
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
-import { bugMonitorIdOf } from "./sessions.bugmonitor.js";
+import { bugMonitorIdOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
 import { EVENTS_TITLE } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
@@ -777,7 +777,10 @@ export function createSessionService({
       if (replying.has(id) || repliedRun.get(id) === runId) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
       try {
-        const session = (await service.list()).sessions.find((s) => s.id === id);
+        const listed = (await service.list()).sessions.find((s) => s.id === id);
+        // `bug-monitor` BR-11: the monitor Claude Code went on in after a `/clear` gets its events before its first run.
+        const runlessRoot = listed === undefined && id === (await bugMonitorIdOf(appSettings)) ? service.runlessRootOf(id) : null;
+        const session = listed ?? (runlessRoot === null ? undefined : { runId: NO_RUN_YET, canReply: true, folder: runlessRoot });
         if (session === undefined) throw new NotFoundError("Session", id);
         if (session.runId !== runId) throw new ConflictError("run_changed", REPLY_REFUSALS.run_changed);
         if (!session.canReply) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
@@ -785,7 +788,8 @@ export function createSessionService({
         const live = outsideSessions.liveStatusesOf(id);
         const running = live.find((status) => status.kind === BACKGROUND_KIND);
         if (running !== undefined) {
-          const jobId = jobIdOf(running.jobId) ?? (await findSession(id)).link?.jobId ?? null;
+          // A monitor with no run yet is no session `findSession` finds: its link, written when it was followed (`bug-monitor` BR-11).
+          const jobId = jobIdOf(running.jobId) ?? (listed === undefined ? (await links.list()).find((l) => l.sessionId === id)?.jobId : (await findSession(id)).link?.jobId) ?? null;
           if (jobId === null) throw new ConflictError("no_job_id", REPLY_REFUSALS.no_job_id);
           await stopNow(id, runId, jobId, true);
           // Claude Code removes the status file before its process ends, and its daemon holds the session a moment after the
@@ -820,6 +824,12 @@ export function createSessionService({
       } finally {
         replying.delete(id);
       }
+    },
+
+    // `bug-monitor` BR-10: the folder of a session whose export file holds no run yet, else null.
+    runlessRootOf(id: string): string | null {
+      const file = opsExport.read().sessions.find((s) => s.sessionId === id);
+      return file !== undefined && currentOf(file) === null ? file.root : null;
     },
 
     // sessions-live FR-75, `session` BR-33: checked against the pending file as it is now, never the listed copy. Read,

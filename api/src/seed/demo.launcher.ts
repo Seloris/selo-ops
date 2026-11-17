@@ -19,6 +19,8 @@ export function createDemoLauncher(delayMs = DEMO_LAUNCH_DELAY_MS): SessionLaunc
   return {
     launch: () => new Promise((resolve) => setTimeout(() => resolve({ id: DEMO_LAUNCH_JOB_ID, sessionId: randomUUID() }), delayMs)),
     resume: ({ sessionId }) => new Promise((resolve) => setTimeout(() => resolve({ id: "demo5678", sessionId }), delayMs)),
+    // The demo's jobs are never cleared.
+    currentSessionOf: () => Promise.resolve(null),
   };
 }
 

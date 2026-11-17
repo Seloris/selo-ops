@@ -217,6 +217,8 @@ function createFakeLauncher() {
   const resumes: ResumeInput[] = [];
   let outcome = launchedByDefault;
   let resumeOutcome = resumedByDefault;
+  // `bug-monitor` BR-10: a job's current session, unknown by default.
+  let jobSession: (jobId: string) => string | null = () => null;
   const launcher: SessionLauncher = {
     launch: (input) => {
       launches.push(input);
@@ -226,6 +228,7 @@ function createFakeLauncher() {
       resumes.push(input);
       return resumeOutcome(input);
     },
+    currentSessionOf: (jobId) => Promise.resolve(jobSession(jobId)),
   };
   const answer = (next: () => Promise<BackgroundJob>) => {
     outcome = next;
@@ -233,13 +236,17 @@ function createFakeLauncher() {
   const answerResume = (next: (input: ResumeInput) => Promise<BackgroundJob>) => {
     resumeOutcome = next;
   };
+  const answerJobSession = (next: (jobId: string) => string | null) => {
+    jobSession = next;
+  };
   const clear = () => {
     launches.length = 0;
     resumes.length = 0;
     outcome = launchedByDefault;
     resumeOutcome = resumedByDefault;
+    jobSession = () => null;
   };
-  return { launcher, launches, answer, resumes, answerResume, clear };
+  return { launcher, launches, answer, resumes, answerResume, answerJobSession, clear };
 }
 
 // Never the real `claude stop`: each stop is recorded and answers what the test set, a success by default.
@@ -403,5 +410,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     bugs.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

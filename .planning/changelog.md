@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Fixed — After a `/clear` in the bug monitor, the session that goes on stays the bug monitor: same name, still pinned at the top with its bug count, its sub-sessions under it, and it keeps getting the sessions to analyse; no second monitor starts. ([blueprint](blueprints/2026-11-17-bug-monitor-clear.md))
 - Changed — In a session's detail on Sessions live, « Analyser le bug » becomes « Faire un retour »: you choose « Bug » to send the session to the bug monitor as before, or « Autre » to start a new session on the same project with your feedback and a reference to the original session.
 - Changed — The bug monitor now writes every bug in French, its fix prompt included, which says what goes wrong, where and what the fix must achieve, even after an English session; the « Bugs » page words its failures in French, « erreur inconnue » when it has no words for one. ([blueprint](blueprints/2026-11-17-bug-french.md))
 - Added — The « Bugs » page now searches and filters bugs by status, sets a bug's status by hand, and launches its fix in Selo Ops through « Nouvelle session »; the « Bugs » tab and the bug monitor's session show the count of open bugs, and « Debug » is gone. ([blueprint](blueprints/2026-11-17-bug-monitor-count.md))

@@ -152,6 +152,8 @@ export interface SessionParentRepository {
   list(): Promise<SessionParent[]>;
   // `session` BR-38: kept for good, the first link of a session stays.
   save(parent: SessionParent): Promise<void>;
+  // `bug-monitor` BR-11: the children of a session Claude Code went on from after a `/clear` follow its successor.
+  moveChildren(fromId: string, toId: string): Promise<void>;
 }
 
 export function createSessionParentRepository(db: Database): SessionParentRepository {
@@ -159,6 +161,9 @@ export function createSessionParentRepository(db: Database): SessionParentReposi
     list: () => db.select().from(sessionParents),
     save: async (parent) => {
       await db.insert(sessionParents).values(parent).onConflictDoNothing();
+    },
+    moveChildren: async (fromId, toId) => {
+      await db.update(sessionParents).set({ parentId: toId }).where(eq(sessionParents.parentId, fromId));
     },
   };
 }

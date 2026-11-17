@@ -158,7 +158,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
-  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, names: sessionNames, config: bugMonitor, apiUrl, clock });
+  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors }));
   app.use(bugsRoutes({ bugs }));

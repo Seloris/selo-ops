@@ -8,9 +8,9 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { BUG_EVENTS_TITLE, BUG_MONITOR_NAME } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionNames } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLinks, sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
-import { buildProjectFile, buildRun, buildSessionFile } from "../factories.js";
+import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
 import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `bug-monitor` BR-01 to BR-04: one « Moniteur de bugs » session started in Selo Ops' checkout while both switches are
@@ -21,6 +21,10 @@ const MONITOR_ID = LAUNCHED_SESSION_ID;
 const NEXT_MONITOR_ID = "3a7c1e90-5b2d-4f86-8e14-c9d0b2a6f357";
 const OTHER_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
 const SECOND_ID = "8e1d4c27-0b3a-4f65-a9d2-c7e0b5f81a46";
+const SUCCESSOR_ID = "c4e2a817-9d3b-4f60-b5a1-7e8d0c2f9b34";
+const CHILD_ID = "6d0f2b93-1e4c-4a75-8b3d-f2a9c6e1d058";
+// The monitor's job, as its launch recorded it (the fake launcher answers `bg-1234` by default).
+const MONITOR_JOB = "bg-1234";
 const slash = (path: string) => path.replace(/\\/g, "/");
 
 describe("bug monitor", () => {
@@ -188,7 +192,7 @@ describe("bug monitor", () => {
       await watch.tick();
 
       // Assert
-      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [] });
+      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [] });
       expect(ctx.stops).toEqual([]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
       expect(ctx.launches).toHaveLength(1);
@@ -357,6 +361,175 @@ describe("bug monitor", () => {
       // Assert
       expect(afterOneRead.sessionId).toBe(MONITOR_ID);
       expect(ctx.launches).toHaveLength(2);
+    });
+  });
+
+  describe("after a /clear", () => {
+    // `bug-monitor` BR-10: Claude Code went on in the monitor's job under a new session id, whose export holds no run yet.
+    const clear = () => {
+      ctx.answerJobSession((jobId) => (jobId === MONITOR_JOB ? SUCCESSOR_ID : null));
+      ctx.seed.session(buildSessionFile({ sessionId: SUCCESSOR_ID, root: seloOps, runs: [], current: null }));
+    };
+    const fullState = async () => (await state()) as Awaited<ReturnType<typeof state>> & { predecessors?: string[] };
+
+    it("records the successor as the monitor, with the predecessor's name, children and job", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      await ctx.db.insert(sessionParents).values({ sessionId: CHILD_ID, parentId: MONITOR_ID, how: "named", linkedAt: ctx.clock.now() });
+      clear();
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect(await fullState()).toMatchObject({ sessionId: SUCCESSOR_ID, predecessors: [MONITOR_ID] });
+      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: SUCCESSOR_ID, name: BUG_MONITOR_NAME, updatedAt: ctx.clock.now() }]);
+      expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId])).toEqual([[CHILD_ID, SUCCESSOR_ID]]);
+      expect((await ctx.db.select().from(sessionLinks).where(eq(sessionLinks.sessionId, SUCCESSOR_ID)))[0]).toMatchObject({ origin: "cli", jobId: MONITOR_JOB });
+      expect((await list()).find((s) => s.id === MONITOR_ID)).toMatchObject({ isBugMonitor: false, name: null, isArchived: false });
+    });
+
+    it("keeps the queued events for the successor, followed with the CLI mode off too", async () => {
+      // Arrange
+      const { watch, other } = await start("working");
+      move(other, "job-done");
+      await watch.tick();
+      await switches(true, false);
+      clear();
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      const after = await fullState();
+      expect(after.sessionId).toBe(SUCCESSOR_ID);
+      expect(after.events.map((e) => e.sessionId)).toEqual([OTHER_ID]);
+    });
+
+    it.each([
+      ["ended", (monitor: SessionFile) => void move(monitor, "turn-ended", {}, { status: "ended" })],
+      ["missing from the export", () => ctx.seed.raw("sessions", `${MONITOR_ID}.json`, "{ not json")],
+    ])("starts no new monitor with the predecessor %s, read after read", async (_, leave) => {
+      // Arrange
+      const { watch, monitor } = await start("turn-ended");
+      clear();
+      leave(monitor);
+
+      // Act
+      await watch.tick();
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect((await state()).sessionId).toBe(SUCCESSOR_ID);
+      expect(ctx.launches).toHaveLength(1);
+    });
+
+    it("waits a minute for the export file of a successor the job already names, then forgets it as missing", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      ctx.answerJobSession((jobId) => (jobId === MONITOR_JOB ? SUCCESSOR_ID : null));
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9999", sessionId: NEXT_MONITOR_ID }));
+
+      // Act
+      await watch.tick();
+      await watch.tick();
+      await watch.tick();
+      const withinTheMinute = await state();
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 60_000).toISOString());
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect(withinTheMinute.sessionId).toBe(SUCCESSOR_ID);
+      await recorded(NEXT_MONITOR_ID);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("follows a chain of clears, and never moves back to a predecessor its job still names", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      const third = "1b7e3d60-4a2c-4e98-9f15-d3c6a0b8e472";
+      clear();
+      await watch.tick();
+
+      // Act
+      ctx.answerJobSession((jobId) => (jobId === MONITOR_JOB ? third : null));
+      await watch.tick();
+      const afterChain = await fullState();
+      ctx.answerJobSession((jobId) => (jobId === MONITOR_JOB ? MONITOR_ID : null));
+      await watch.tick();
+
+      // Assert
+      expect(afterChain).toMatchObject({ sessionId: third, predecessors: [MONITOR_ID, SUCCESSOR_ID] });
+      expect(await fullState()).toMatchObject({ sessionId: third, predecessors: [MONITOR_ID, SUCCESSOR_ID] });
+      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: third, name: BUG_MONITOR_NAME, updatedAt: ctx.clock.now() }]);
+    });
+
+    it("queues no event when the predecessor enters « Job done »", async () => {
+      // Arrange
+      const { watch, monitor } = await start("working");
+      clear();
+      await watch.tick();
+
+      // Act
+      move(monitor, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect((await state()).events).toEqual([]);
+    });
+
+    it.each([
+      ["names the same session (no clear, a compaction)", () => MONITOR_ID],
+      ["cannot be read", () => null],
+    ])("changes nothing while the job's state %s", async (_, current) => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      ctx.answerJobSession(current);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect(await fullState()).toMatchObject({ sessionId: MONITOR_ID, predecessors: [] });
+      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: MONITOR_ID, name: BUG_MONITOR_NAME, updatedAt: ctx.clock.now() }]);
+    });
+
+    it("sends the events to a successor with no run yet through the reply path, its process stopped first", async () => {
+      // Arrange
+      const { watch, other } = await start("turn-ended");
+      clear();
+      await watch.tick();
+      ctx.seed.running(buildRunningStatusFile({ sessionId: SUCCESSOR_ID, kind: "bg", jobId: MONITOR_JOB, status: "idle", cwd: seloOps }));
+      ctx.answerStop(() => {
+        ctx.clearStatus();
+        return Promise.resolve();
+      });
+
+      // Act
+      move(other, "job-done");
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      expect(ctx.stops).toEqual([MONITOR_JOB]);
+      expect(ctx.resumes[0]!.sessionId).toBe(SUCCESSOR_ID);
+      expect(slash(ctx.resumes[0]!.cwd)).toBe(seloOps);
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Session ${OTHER_ID}`);
+      await vi.waitFor(async () => expect((await state()).events).toEqual([]));
+    });
+
+    it("reads a monitor recorded before its predecessors were kept", async () => {
+      // Arrange
+      file(MONITOR_ID, seloOps, "turn-ended");
+      await ctx.db.insert(appSettings).values({ key: "bugMonitorState", value: { sessionId: MONITOR_ID, events: [] } });
+
+      // Act
+      const sessions = await list();
+
+      // Assert
+      expect(sessions.find((s) => s.id === MONITOR_ID)).toMatchObject({ isBugMonitor: true });
     });
   });
 

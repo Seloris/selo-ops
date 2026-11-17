@@ -49,6 +49,8 @@ export interface SessionLauncher {
   launch(input: LaunchInput): Promise<BackgroundJob>;
   // `session` BR-29: a session id other than the one resumed is a copy Claude Code started.
   resume(input: ResumeInput): Promise<BackgroundJob>;
+  // `bug-monitor` BR-10: the session a job goes on in now (another one after a `/clear`), null when unreadable.
+  currentSessionOf(jobId: string): Promise<string | null>;
 }
 
 export const NAME_MAX = 40;
@@ -81,18 +83,19 @@ export const resumeArgsOf = ({ sessionId, prompt }: Omit<ResumeInput, "cwd">): s
 // `--bg` returns at once; past this delay the start is a failure.
 export const LAUNCH_TIMEOUT_MS = 30_000;
 const ID_MAX = 200;
-const jobStateSchema = z.object({ sessionId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) });
+const SESSION_ID = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+// `sessionId`: the session the job started with; `resumeSessionId`: the one it goes on in, another after a `/clear`.
+const jobStateSchema = z.object({ sessionId: SESSION_ID, resumeSessionId: SESSION_ID.optional().catch(undefined) });
 
 // `claude --bg` prints `backgrounded · {job id}`, then hints that name the job again.
 const printedIdOf = (stdout: string) => /^backgrounded\s+·\s+(\S+)/m.exec(stdout)?.[1]?.slice(0, ID_MAX) ?? null;
 
-// The job's state file also holds the session's environment: only its session id is kept.
-async function sessionIdOf(jobsDir: string, printedId: string | null): Promise<string | null> {
-  const jobId = jobIdOf(printedId);
+// The job's state file also holds the session's environment: only its session ids are kept.
+async function jobStateOf(jobsDir: string, id: string | null): Promise<z.infer<typeof jobStateSchema> | null> {
+  const jobId = jobIdOf(id);
   if (jobId === null) return null;
   try {
-    const state = jobStateSchema.safeParse(JSON.parse(await readFile(join(jobsDir, jobId, "state.json"), "utf8")));
-    return state.data?.sessionId ?? null;
+    return jobStateSchema.safeParse(JSON.parse(await readFile(join(jobsDir, jobId, "state.json"), "utf8"))).data ?? null;
   } catch {
     return null;
   }
@@ -122,10 +125,14 @@ export function createClaudeLauncher({
     }
     if (run.exitCode !== 0) throw new LaunchError("launch-failed", run.stderr.trim() || run.stdout.trim() || `exit code ${String(run.exitCode)}`);
     const id = printedIdOf(run.stdout);
-    return { id, sessionId: await sessionIdOf(jobsDir, id) };
+    return { id, sessionId: (await jobStateOf(jobsDir, id))?.sessionId ?? null };
   };
   return {
     launch: ({ cwd, ...input }) => runInBackground(launchArgsOf(input), cwd),
     resume: ({ cwd, ...input }) => runInBackground(resumeArgsOf(input), cwd),
+    currentSessionOf: async (jobId) => {
+      const state = await jobStateOf(jobsDir, jobId);
+      return state === null ? null : (state.resumeSessionId ?? state.sessionId);
+    },
   };
 }

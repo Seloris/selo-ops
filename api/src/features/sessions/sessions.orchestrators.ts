@@ -87,6 +87,9 @@ export function storeOf<T>(appSettings: Pick<AppSettingsRepository, "read" | "wr
 // Only the events sent, still first in the queue: those queued meanwhile stay.
 export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.slice(0, sent.length)) === JSON.stringify(sent) ? kept.slice(sent.length) : kept);
 
+// A listed session, or the bug monitor with no run yet (`bug-monitor` BR-11).
+export type Recipient = Pick<Session, "id" | "runId" | "canReply">;
+
 // `session` BR-28, BR-42: a recipient's events sent as one reply, its refusals included; shared with the bug monitor
 // (`bug-monitor` BR-04). One resume in flight per recipient (`inFlight`, whatever the watch); a failed one tried again a
 // minute later, never on every tick.
@@ -107,14 +110,14 @@ export function eventSender({
   return {
     // Whether a batch may go to a recipient now. `session` BR-42: a run the person stopped waits for their own resume;
     // a reply's own stop (BR-29) does not.
-    async readiness(): Promise<(recipient: Session) => boolean> {
+    async readiness(): Promise<(recipient: Recipient) => boolean> {
       const now = clock.now().getTime();
       const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply).map((s) => [s.sessionId, s.runId]));
       return (r) => r.canReply && personStops.get(r.id) !== r.runId && !inFlight.has(r.id) && now >= (retryAt.get(r.id) ?? 0);
     },
     // Not awaited by the tick, so that no push waits on the recipient's stop; `remove` takes the sent events out of the
     // queue once the reply returns.
-    async send(recipient: Session, prompt: string, remove: () => Promise<unknown>): Promise<void> {
+    async send(recipient: Recipient, prompt: string, remove: () => Promise<unknown>): Promise<void> {
       inFlight.add(recipient.id);
       try {
         await sessions.reply(recipient.id, { prompt, runId: recipient.runId });

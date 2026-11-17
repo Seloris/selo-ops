@@ -268,3 +268,37 @@ describe("resume", () => {
     await expect(resumed).rejects.toMatchObject({ code: "launch-failed", detail: "No conversation found" });
   });
 });
+
+// `bug-monitor` BR-10: after a `/clear`, the job goes on under the session it names as `resumeSessionId`.
+describe("currentSessionOf", () => {
+  const clearedId = "270e7e33-fa0a-41c7-9158-b763361eb090";
+  const neverSpawn: Spawn = () => {
+    throw new Error("no claude");
+  };
+
+  it("gives the job's current session, else the one it started with", async () => {
+    // Arrange
+    const jobsDir = jobsDirWith({ cleared01: { sessionId: SESSION_ID, resumeSessionId: clearedId }, plain001: { sessionId: SESSION_ID } });
+    const { launcher } = launcherWith(neverSpawn, undefined, jobsDir);
+
+    // Act
+    const cleared = await launcher.currentSessionOf("cleared01");
+    const plain = await launcher.currentSessionOf("plain001");
+
+    // Assert
+    expect(cleared).toBe(clearedId);
+    expect(plain).toBe(SESSION_ID);
+  });
+
+  it("gives none for a missing job, a malformed id, or a job id outside Claude Code's jobs", async () => {
+    // Arrange
+    const jobsDir = jobsDirWith({ odd00001: { sessionId: SESSION_ID, resumeSessionId: "--dangerous" } });
+    const { launcher } = launcherWith(neverSpawn, undefined, jobsDir);
+
+    // Act
+    const answers = await Promise.all(["missing1", "odd00001", "../escape"].map((jobId) => launcher.currentSessionOf(jobId)));
+
+    // Assert
+    expect(answers).toEqual([null, SESSION_ID, null]);
+  });
+});
