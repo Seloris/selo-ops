@@ -1721,6 +1721,7 @@ export interface components {
             note: string | null;
             name: string | null;
             parentId: string | null;
+            isWorkerRun: boolean;
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];

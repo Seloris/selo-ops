@@ -1,31 +1,35 @@
 // sessions-live FR-31: the sections of the centre and of « Détails » the person folded, remembered in the browser for
 // every session, one set for the usual view and one for the full screen.
 
-export const DETAIL_SECTIONS = ["awaited", "next", "children", "close", "recap", "screen", "trail", "agents", "usage", "settings"] as const;
+export const DETAIL_SECTIONS = ["awaited", "next", "children", "runs", "close", "recap", "screen", "trail", "agents", "usage", "settings"] as const;
 export type DetailSection = (typeof DETAIL_SECTIONS)[number];
 
 export type DetailLayout = "panel" | "fullscreen";
 // 3 since the three columns (sessions-live FR-19): a set stored before held the crowded side panel's folds, so it
-// gives way to the new defaults.
-const VERSION = 3;
+// gives way to the new defaults; 4 since the worker's past runs (FR-94), folded at first: a set stored at 3 keeps its
+// folds and gains them.
+const VERSION = 4;
 export type FoldedSections = Record<DetailLayout, DetailSection[]> & { version: typeof VERSION };
 
-// The usual view folds how the session ran and its screen, which runs Claude Code every 5 s; the full screen folds none.
+// The usual view folds how the session ran and its screen, which runs Claude Code every 5 s; both fold the worker's past
+// runs (FR-94).
 export const DEFAULT_FOLDED: Readonly<Record<DetailLayout, readonly DetailSection[]>> = {
-  panel: ["trail", "screen"],
-  fullscreen: [],
+  panel: ["trail", "screen", "runs"],
+  fullscreen: ["runs"],
 };
 
 const isSection = (value: unknown): value is DetailSection => DETAIL_SECTIONS.includes(value as DetailSection);
 
 // What the browser's storage holds for one layout: a list of known sections, else that layout's default.
-function parseList(raw: unknown, layout: DetailLayout): DetailSection[] {
-  return Array.isArray(raw) ? [...new Set(raw.filter(isSection))] : [...DEFAULT_FOLDED[layout]];
+function parseList(raw: unknown, layout: DetailLayout, added: DetailSection[]): DetailSection[] {
+  return Array.isArray(raw) ? [...new Set([...raw.filter(isSection), ...added])] : [...DEFAULT_FOLDED[layout]];
 }
 
 export function parseFoldedSections(raw: unknown): FoldedSections {
-  const o = typeof raw === "object" && raw !== null && !Array.isArray(raw) && (raw as Record<string, unknown>).version === VERSION ? (raw as Record<string, unknown>) : {};
-  return { panel: parseList(o.panel, "panel"), fullscreen: parseList(o.fullscreen, "fullscreen"), version: VERSION };
+  const version = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>).version : undefined;
+  const o = version === VERSION || version === 3 ? (raw as Record<string, unknown>) : {};
+  const added: DetailSection[] = version === 3 ? ["runs"] : [];
+  return { panel: parseList(o.panel, "panel", added), fullscreen: parseList(o.fullscreen, "fullscreen", added), version: VERSION };
 }
 
 export function toggleSection(folded: FoldedSections, layout: DetailLayout, section: DetailSection): FoldedSections {

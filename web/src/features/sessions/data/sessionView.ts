@@ -73,6 +73,19 @@ export function worktreeOf(folder: string): string | null {
   return /[\\/]\.claude[\\/]worktrees[\\/]([^\\/]+)/.exec(folder)?.[1] ?? null;
 }
 
+const byCreation = (a: Session, b: Session) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
+
+// sessions-live FR-93: the worker's runs (`worker` BR-10) as one session, the newest, whatever its state; the older ones
+// out of every list, count and search.
+export function withoutOlderWorkerRuns(sessions: Session[]): Session[] {
+  const newest = sessions.filter((s) => s.isWorkerRun).sort(byCreation)[0];
+  return sessions.filter((s) => !s.isWorkerRun || s === newest);
+}
+
+// sessions-live FR-94: in a run's centre, the worker's other runs, newest first.
+export const pastWorkerRuns = (sessions: Session[], session: Session): Session[] =>
+  session.isWorkerRun ? sessions.filter((s) => s.isWorkerRun && s.id !== session.id).sort(byCreation) : [];
+
 export interface Counts {
   open: number;
   projects: number;

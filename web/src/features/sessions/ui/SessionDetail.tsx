@@ -65,6 +65,7 @@ export function SessionDetail({
   onShowScreen,
   subSessions,
   parent,
+  pastRuns,
 }: {
   layout: "columns" | "tabs";
   // FR-83: the tab chosen, remembered by the page; shown only when the session has it.
@@ -105,6 +106,8 @@ export function SessionDetail({
   // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
   subSessions: Session[];
   parent: Session | null;
+  // sessions-live FR-94: the worker's other runs, newest first; empty for any other session.
+  pastRuns: Session[];
 }) {
   // sessions-live FR-88: « Plus d'actions » open.
   const [isMoreOpen, setMoreOpen] = useState(false);
@@ -181,6 +184,12 @@ export function SessionDetail({
   const childrenSection = subSessions.length > 0 && (
     <Section icon={<RobotIcon />} hue="muted" count={subSessions.length} title={t("sessions.detail.subSessions")} {...fold("children")}>
       <SubSessionList sessions={subSessions} now={now} isBadge onOpen={actions.onOpen} />
+    </Section>
+  );
+  // sessions-live FR-94: « Exécutions précédentes », each past run's badge, title, creation and age, a click opening it.
+  const runsSection = pastRuns.length > 0 && (
+    <Section icon={<TrailIcon />} hue="muted" count={pastRuns.length} title={t("sessions.detail.pastRuns")} {...fold("runs")}>
+      <SubSessionList sessions={pastRuns} now={now} isBadge isCreated onOpen={actions.onOpen} />
     </Section>
   );
   const closeSection = (
@@ -646,6 +655,7 @@ export function SessionDetail({
         {!isLaunch(s) && (
           <>
             {nextSection}
+            {runsSection}
             {childrenSection}
             {closeSection}
             {recapSection}

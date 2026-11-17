@@ -343,6 +343,7 @@
   "sessions.detail.subagents": "Sous-agents",
   "sessions.detail.subSessions": "Sous-sessions",
   "sessions.detail.launchedBy": "Lancée par {title}",
+  "sessions.detail.pastRuns": "Exécutions précédentes",
   "sessions.tree.children_one": "{count} sous-session",
   "sessions.tree.children_other": "{count} sous-sessions",
   "sessions.detail.files": "Fichiers modifiés",
