@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
+import type { SessionNameRepository } from "../sessions/sessions.repository.js";
 import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
@@ -46,6 +47,7 @@ export function createWorkerService({
   sessions,
   projects,
   launches,
+  names,
   opsDir,
   config,
   clock,
@@ -54,6 +56,7 @@ export function createWorkerService({
   sessions: Pick<SessionService, "stop" | "archive" | "transcriptOf">;
   projects: Pick<ProjectService, "projectIdOf">;
   launches: Pick<LaunchService, "launch">;
+  names: Pick<SessionNameRepository, "save">;
   opsDir: string;
   config: WorkerConfig;
   clock: Clock;
@@ -133,6 +136,8 @@ export function createWorkerService({
             // A worker Claude Code did not name cannot be followed: the events left wait a minute, never a worker per tick.
             if (launched.sessionId === null) retryAt = now + RETRY_MS;
             await save({ sessionId: launched.sessionId, events: events.slice(sent) });
+            // `worker` BR-09: written to the store directly, the worker not being listed yet; a failure leaves it unnamed, never relaunched.
+            if (launched.sessionId !== null) await names.save({ sessionId: launched.sessionId, name: WORKER_TITLE, updatedAt: clock.now() }).catch((error: unknown) => console.error("worker not named:", messageOf(error)));
           } catch (error) {
             console.error("worker not started:", messageOf(error));
             retryAt = now + RETRY_MS;

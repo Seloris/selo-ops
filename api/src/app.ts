@@ -92,12 +92,13 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const sessionLaunches = createSessionLaunchRepository(db);
   const sessionNextLaunches = createSessionNextLaunchRepository(db);
   const appSettings = createAppSettingsRepository(db);
+  const sessionNames = createSessionNameRepository(db);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
     archives: createSessionArchiveRepository(db),
     notes: createSessionNoteRepository(db),
-    names: createSessionNameRepository(db),
+    names: sessionNames,
     stops: createSessionStopRepository(db),
     stopper: sessionStopper,
     screenReader: sessionScreenReader,
@@ -131,7 +132,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const launches = createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, clock });
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
-  const workers = createWorkerService({ appSettings, sessions, projects, launches, opsDir, config: worker, clock });
+  const workers = createWorkerService({ appSettings, sessions, projects, launches, names: sessionNames, opsDir, config: worker, clock });
   app.use(pushRoutes({ push }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);

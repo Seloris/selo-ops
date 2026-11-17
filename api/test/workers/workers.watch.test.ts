@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { sessionArchives } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionNames } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildSessionFile, buildStatusFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, WORKER_API_URL, WORKER_LOG, WORKER_ROOT } from "../setup.js";
@@ -47,6 +47,7 @@ describe("the « Vérificateur » worker", () => {
     ctx.seed.session(file);
     return file;
   };
+  const storedNames = async () => (await ctx.db.select().from(sessionNames)).map((r) => [r.sessionId, r.name]);
   const storedEvents = async () => {
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "worker"));
     return (row?.value as { events: { sessionId: string }[] } | undefined)?.events.map((e) => e.sessionId) ?? [];
@@ -86,6 +87,40 @@ describe("the « Vérificateur » worker", () => {
     expect(launch.command).toContain(`${WORKER_API_URL}/v1/projects/${rootKeyOf(root)}/sessions`);
     expect(launch.command).toContain("Lesquelles lancer ?");
     expect(await storedEvents()).toEqual([]);
+  });
+
+  it("names the worker « Worker Vérificateur » as soon as its launch gives its session id, shown in the sessions list", async () => {
+    // Arrange
+    await turnOn();
+    const file = seedSession("working");
+    const watch = ctx.watch();
+    await watch.tick();
+
+    // Act
+    move(file, "job-done");
+    await watch.tick();
+    const res = await request(ctx.app).get("/v1/sessions").expect(200);
+
+    // Assert
+    expect(await storedNames()).toEqual([[LAUNCHED_SESSION_ID, "Worker Vérificateur"]]);
+    expect(res.body.sessions.find((s: { id: string }) => s.id === LAUNCHED_SESSION_ID)).toMatchObject({ name: "Worker Vérificateur" });
+  });
+
+  it("names no worker whose launch gives no session id", async () => {
+    // Arrange
+    await turnOn();
+    const file = seedSession("working");
+    const watch = ctx.watch();
+    await watch.tick();
+    ctx.answerLaunch(() => Promise.resolve({ id: "bg-1234", sessionId: null }));
+
+    // Act
+    move(file, "job-done");
+    await watch.tick();
+
+    // Assert
+    expect(ctx.launches).toHaveLength(1);
+    expect(await storedNames()).toEqual([]);
   });
 
   it("takes a session « Arrêtée » by an interruption as an event", async () => {
@@ -168,6 +203,13 @@ describe("the « Vérificateur » worker", () => {
     expect(prompt).toContain("You are the « Vérificateur »");
     expect(prompt).toContain(WORKER_LOG);
     expect(await storedEvents()).toEqual([]);
+    // `worker` BR-09: the fresh worker named too, the archived one keeping its name.
+    expect((await storedNames()).sort()).toEqual(
+      [
+        [LAUNCHED_SESSION_ID, "Worker Vérificateur"],
+        [SECOND_WORKER_ID, "Worker Vérificateur"],
+      ].sort(),
+    );
   });
 
   it("takes a session that ends its job and its process within one tick as an event", async () => {
