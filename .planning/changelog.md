@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Changed — The « Nouvelle session » window now opens on « Confier à l’agent », with « Orchestrer » beside it and « Je reste là » smaller below; a request runs in a new worktree of its own by default, so several subjects move in parallel, « Mode auto » is on the first time, and an orchestrator starts each subject in its own worktree. ([blueprint](blueprints/2026-11-17-new-session-window.md))
 - Changed — « Dicter » now transcribes about twice as fast with a CPU build of whisper.cpp, Whisper using every processor thread; pointing « Programme whisper.cpp » at a CUDA or Vulkan build makes it near instant.
 - Changed — While « Dicter » records, its button now turns rose with a pulsing ring and shows your microphone's live level in moving bars beside the time elapsed; during « Transcription… » its icon breathes until the text arrives.
 - Changed — On Sessions live, an orchestrator now reads « orchestrateur » in violet as its type of work, in the list, the cards, the detail and its « Déroulé de la session », instead of « libre ».
