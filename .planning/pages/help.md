@@ -18,7 +18,7 @@ A static page that explains how selo works, so that a person picks a lane and fo
 ## Lifecycle
 
 - **FR-04** — « Le parcours d'un travail » shows the nine steps of a piece of work as numbered tiles in order (Grill, Blueprint, Un oui, Étages, Revue, Suites, Navigateur, Spec fusionnée, JOB DONE), each with a hint of a few words and one dot per lane that runs it, the dots named in a legend above the tiles.
-- **FR-05** — « Où vont les commits » shows three short cards: the base branch (committed as the work goes, a fastlane's commits waiting for the person's yes unless their `SELO_COMMIT` is `auto`), a worktree (commits on its branch, then one squashed commit on the base branch on the person's yes) and `git push` (never by an agent: a human pushes).
+- **FR-05** — « Où vont les commits » shows three short cards: the base branch (committed as the work goes, a fastlane's commits waiting for the person's yes unless their `SELO_COMMIT` is `auto`), a worktree (commits on its branch, then one squashed commit on the base branch on the person's yes, unless their `SELO_LAND` is `auto`: made at once and shown once made) and `git push` (never by an agent: a human pushes).
 
 ## Specs tab
 
