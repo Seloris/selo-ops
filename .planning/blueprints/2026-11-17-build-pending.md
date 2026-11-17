@@ -3,7 +3,7 @@
 Pages: none · Domain: `app` · Components: `api`, `web`
 
 ## Spec delta
-- app + FR-22 — While the last rebuild of the API, the interface or the desktop app on landing was skipped for an install to run or failed, every page shows under the header, in amber, « Build {cible} en attente depuis {heure} » (skipped) or « Build {cible} en échec depuis {heure} » (failed) per target, with the command that unblocks it (`npm ci` in its folder then `node scripts/rebuild-dist.mjs` at the root; for a failure, that command and the log `.claude/local/rebuild.log`), read again every 5 s, gone once that target builds, so that a stale interface served by the desktop app does not go unnoticed.
+- app + FR-22 — While the last rebuild of the API, the interface or the desktop app on landing was skipped for an install to run or failed, every page shows under the header, in amber, « Build {cible} en attente depuis {heure} » (skipped) or « Build {cible} en échec depuis {heure} » (failed) per target ({heure} the time alone today, the day and the time before), with the one command to copy that unblocks it, run from the root (`cd {cible} && npm ci && cd .. && node scripts/rebuild-dist.mjs`; for a failure, `node scripts/rebuild-dist.mjs` and the log « Journal : .claude/local/rebuild.log »), its « Copier » turning to « Copiée » for 2 s, or « Copie refusée » when the browser refuses, read again every 5 s, gone once that target builds, and hidden with the header while a page hides it (`sessions-live` FR-58), so that a stale interface served by the desktop app does not go unnoticed.
 - app + Non-goal: « Running the install or the rebuild from Selo Ops: the banner names the command, the person runs it. »
 
 ## Business decisions
@@ -24,6 +24,9 @@ Pages: none · Domain: `app` · Components: `api`, `web`
 - How the blocked targets sit in the state file → under a `pending` key beside the built commits, `{reason, since, commit}` per target; `since` kept while the reason stays the same, reset when it changes (install → failed is a new problem); the file written to a temp file then renamed (the loop still reads the built commits as before; the API never reads it half-written)
 - A pending target whose folder no longer differs from its built commit → its entry dropped (its build matches the code again)
 - The route → `GET /v1/builds/pending`, `{ pending: [{ target, reason, since }] }` in the order api, web, desktop, an entry of another shape skipped (the commit stays in the file, nothing on the page reads it)
+- The banner and a hidden header (`sessions-live` FR-58) → the banner sits in the header's measured block and hides with it (a page that fills the screen keeps its room; the banner is back with the header)
+- The command → one line to copy, run from the root (`cd {target} && npm ci && cd .. && node scripts/rebuild-dist.mjs`, or the rebuild alone for a failure), « Copier » turning to « Copiée » for 2 s (« Copie refusée » when the browser refuses); « depuis » the time alone today, the day before it otherwise
+- The delta's FR-22 completed with what the build chose for the banner (the time format, the one command, the copy states, hidden with the header) (the review: otherwise the merged spec says less than the code)
 - The file's path → `REBUILD_STATE_FILE`, else this checkout's `.claude/local/rebuild-state.json`; the demo reads one only when `REBUILD_STATE_FILE` is set (the browser test needs a banner without touching the real file the desktop app reads)
 
 ## Stages
@@ -37,7 +40,7 @@ Pages: none · Domain: `app` · Components: `api`, `web`
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

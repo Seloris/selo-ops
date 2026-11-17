@@ -11,11 +11,13 @@ import { useSaveSettingsMutation } from "../../settings/data/useSaveSettingsMuta
 import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
+import { usePendingBuildsQuery } from "../data/usePendingBuilds.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
 import { useTranscribe } from "../data/useTranscribe.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
 import { AppHeader } from "../ui/AppHeader.tsx";
+import { PendingBuildBanner } from "../ui/PendingBuildBanner.tsx";
 
 // app FR-03: every page renders under the shared header, which scrolls away with the page;
 // its height goes to --app-header-h, for a page that fills the rest of the screen. A page may hide it (sessions-live FR-58).
@@ -29,6 +31,8 @@ export function AppLayout() {
   const remote = useRemoteQuery();
   // app FR-19: every text field on several lines dictates through it.
   const dictation = useTranscribe();
+  // app FR-22: the rebuilds left behind; a failed read keeps what was last read, the next one in 5 s.
+  const pendingBuilds = usePendingBuildsQuery().data ?? [];
   const { pathname } = useLocation();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
   useDesktopBridge(choice);
@@ -84,6 +88,8 @@ export function AppLayout() {
             startSlotRef={setStartSlot}
             endSlotRef={setEndSlot}
           />
+          {/* Inside the measured block: a page that fills the rest of the screen leaves room for it. */}
+          {pendingBuilds.length > 0 && <PendingBuildBanner builds={pendingBuilds} />}
         </div>
       )}
       <AppHeaderContext value={headerContext}>

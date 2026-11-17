@@ -4,6 +4,42 @@
  */
 
 export interface paths {
+    "/v1/builds/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rebuilds on landing skipped for an install or failed, read from the rebuild script's state file: none when it is absent or unreadable */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The pending builds */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PendingBuilds"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transcribe": {
         parameters: {
             query?: never;
@@ -1566,6 +1602,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PendingBuilds: {
+            pending: components["schemas"]["PendingBuild"][];
+        };
+        PendingBuild: {
+            /** @enum {string} */
+            target: "api" | "web" | "desktop";
+            /** @enum {string} */
+            reason: "install" | "failed";
+            /** Format: date-time */
+            since: string;
+        };
         Transcription: {
             text: string;
         };
