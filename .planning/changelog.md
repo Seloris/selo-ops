@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Added — Every page shows an amber banner under the header while the latest rebuild of the API, the interface or the desktop app was skipped for an install or failed, with since when and the command to copy that unblocks it; it goes once that part builds. A skipped interface now rebuilds once `npm ci` has run, instead of waiting forever. ([blueprint](blueprints/2026-11-17-build-pending.md))
 - Fixed — On Sessions live, when the settings cannot be read because the API is unreachable, the disabled « Nouvelle session » buttons now say « API injoignable » on hover instead of asking to turn the CLI mode on.
 - Fixed — On Sessions live, « Nouvelle session » no longer stays disabled when the Windows app opens before the API is up: the settings are read again every 5 seconds until they load, no reload needed.
 - Changed — A finished sub-session started in the background by an orchestrator or the « Vérificateur » is now stopped when Selo Ops archives it, as « Archiver » does, instead of staying open in Claude Code; it reads « Arrêtée » under its parent.
