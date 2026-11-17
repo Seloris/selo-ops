@@ -101,3 +101,11 @@
 .toggleOpen .chevron {
   transform: rotate(90deg);
 }
+
+/* sessions-live FR-82: beside an open session, one line, nothing wraps. */
+.compactHead {
+  flex-wrap: nowrap;
+  min-height: 32px;
+  font-size: 0.88em;
+  white-space: nowrap;
+}

@@ -17,13 +17,6 @@
   gap: 8px;
 }
 
-/* Below 900px the detail already covers the screen. */
-@media (max-width: 900px) {
-  .fullscreen {
-    display: none;
-  }
-}
-
 .state {
   display: flex;
   flex: 1;
@@ -76,10 +69,178 @@
   margin-top: 2px;
 }
 
-.body {
+/* sessions-live FR-18, FR-83: the centre and the panel, two cards of the page's grid, each scrolling inside itself. */
+.column {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--blur);
+}
+
+.scroll {
   flex: 1;
+  min-height: 0;
   overflow: auto;
+}
+
+.sections {
   padding: 0 20px 16px;
+}
+
+/* FR-83, FR-84: the tabs, the shown one underlined, each with its count. */
+.tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px 0;
+  overflow-x: auto;
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: calc(-1 * var(--border-width));
+  padding: 8px 12px 10px;
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tab svg {
+  width: 15px;
+  height: 15px;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--focus);
+  border-radius: calc(var(--radius-control) - 4px);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}
+
+.tab-files[aria-selected="true"] svg {
+  color: var(--hue-files);
+}
+
+.tab-conversation[aria-selected="true"] svg {
+  color: var(--hue-conversation);
+}
+
+.tabCount {
+  padding: 0 6px;
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
+.short {
+  display: none;
+}
+
+.tabBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* FR-84: below 1024 px, the session covers the screen: the back button and the request, then the tabs. */
+.single {
+  height: 100%;
+}
+
+.single .tab {
+  flex: 1;
+  justify-content: center;
+}
+
+.top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 0;
+}
+
+.topTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 639px) {
+  .wide {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .single .tab {
+    gap: 4px;
+    padding: 8px 4px 10px;
+  }
+
+  .single .tab svg {
+    display: none;
+  }
+
+  .sections,
+  .head {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* FR-54: the totals and « Explorer », then the filter, then the tree. */
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+}
+
+.filesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.totals {
+  font-size: 0.86em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .section {
@@ -177,10 +338,8 @@
 .hueClose { --hue: var(--hue-close); }
 .hueRecap { --hue: var(--hue-recap); }
 .hueAgents { --hue: var(--hue-agents); }
-.hueFiles { --hue: var(--hue-files); }
 .hueUsage { --hue: var(--hue-usage); }
 .hueTrail { --hue: var(--hue-trail); }
-.hueConversation { --hue: var(--hue-conversation); }
 
 .count {
   padding: 0 7px;
@@ -673,39 +832,4 @@ button.promptRow:hover .foldc {
 
 .key {
   color: var(--text-muted);
-}
-
-/* Full screen only (sessions-live FR-37): the sections become cards in two stacks side by side, each stack as tall
-   as its own cards; the wide stack holds the usage and the files. A folded card shrinks to its title. */
-.cards {
-  display: grid;
-  grid-template-columns: minmax(340px, 650px) minmax(0, 768px);
-  justify-content: start;
-  align-items: start;
-  gap: 16px;
-  padding: 16px 20px 24px;
-}
-
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.cards .section,
-.cards .section:last-child {
-  padding: var(--item-pad);
-  background: var(--item-bg);
-  border: var(--item-border);
-  border-radius: var(--item-radius);
-}
-
-/* sessions-live FR-54: « Explorer » above the tree. */
-.openFiles {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-  font-size: 0.9em;
 }

@@ -1,0 +1,37 @@
+/* A grip between two columns: a short bar in its middle, always visible, longer on hover. */
+.grip {
+  position: relative;
+  align-self: stretch;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text-muted) 35%, transparent);
+  transition: background 0.15s ease, height 0.15s ease;
+}
+
+.grip:hover::after,
+.grip:active::after {
+  height: 72px;
+  background: var(--text-muted);
+}
+
+.grip:focus-visible::after {
+  background: var(--focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grip::after {
+    transition: none;
+  }
+}

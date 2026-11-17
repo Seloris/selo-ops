@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { safeHref, splitShapes } from "./markdownShapes.ts";
+
+describe("splitShapes", () => {
+  it("leaves plain Markdown as one part", () => {
+    expect(splitShapes("## Title\n\n- a\n- b\n")).toEqual([{ kind: "markdown", text: "## Title\n\n- a\n- b" }]);
+  });
+
+  it("takes the done footer out, with its recap, commits, changelog and next steps", () => {
+    const text = [
+      "Built.",
+      "",
+      "---",
+      "## ✅ JOB DONE",
+      "> Paiement en une page",
+      "`7d02b18` feat(one-step-checkout): web — one page · branch `one-step-checkout` · not merged",
+      "Changelog: Added — One page checkout.",
+      "Next: Construire l'étape 3 · `/selo-flow:build x.md --stage 3`",
+      "Next: Relire",
+    ].join("\n");
+    expect(splitShapes(text)).toEqual([
+      { kind: "markdown", text: "Built." },
+      {
+        kind: "done",
+        recap: "Paiement en une page",
+        commits: [{ hash: "7d02b18", subject: "feat(one-step-checkout): web — one page", where: "branch `one-step-checkout` · not merged" }],
+        changelog: "Added — One page checkout.",
+        next: [
+          { summary: "Construire l'étape 3", prompt: "/selo-flow:build x.md --stage 3" },
+          { summary: "Relire", prompt: null },
+        ],
+      },
+    ]);
+  });
+
+  it("takes a commit message proposed in the closing code block out, and a Status line in place", () => {
+    const text = "Le récap est prêt.\n\nStatus: Étape 3 codée, commit à valider.\n\n```\nfeat(x): web — sticky summary\n\nSpec: pending (a.md)\n```\n";
+    expect(splitShapes(text)).toEqual([
+      { kind: "markdown", text: "Le récap est prêt." },
+      { kind: "status", text: "Étape 3 codée, commit à valider." },
+      { kind: "commit", message: "feat(x): web — sticky summary\n\nSpec: pending (a.md)" },
+    ]);
+  });
+
+  it("keeps a closing code block that is no commit, and a Status line inside a code block, as Markdown", () => {
+    const text = "Voici :\n\n```ts\nconst a = 1;\nStatus: not a line\n```";
+    expect(splitShapes(text)).toEqual([{ kind: "markdown", text }]);
+  });
+});
+
+describe("splitShapes, a done heading that ends nothing", () => {
+  it("keeps a done heading inside a code block, or followed by more text, as Markdown", () => {
+    const quoted = "The footer reads:\n\n```\n---\n## ✅ JOB DONE\n> recap\n```\n\nThat is all.";
+    expect(splitShapes(quoted)).toEqual([{ kind: "markdown", text: quoted }]);
+    const middle = "## ✅ JOB DONE\n\nThen I kept going.";
+    expect(splitShapes(middle)).toEqual([{ kind: "markdown", text: middle }]);
+  });
+
+  it("takes a style commit as a commit to approve", () => {
+    expect(splitShapes("Ready:\n\n```\nstyle(app): tidy the header\n```")).toEqual([
+      { kind: "markdown", text: "Ready:" },
+      { kind: "commit", message: "style(app): tidy the header" },
+    ]);
+  });
+});
+
+describe("safeHref", () => {
+  it("lets web and mail addresses through", () => {
+    expect(safeHref("https://example.com/a")).toBe("https://example.com/a");
+    expect(safeHref("mailto:a@b.c")).toBe("mailto:a@b.c");
+  });
+
+  it("refuses any other scheme or path", () => {
+    expect(safeHref("javascript:alert(1)")).toBeNull();
+    expect(safeHref("file:///etc/passwd")).toBeNull();
+    expect(safeHref("../blueprints/a.md")).toBeNull();
+  });
+});

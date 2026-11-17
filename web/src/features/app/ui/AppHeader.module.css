@@ -1,10 +1,11 @@
 /* No band of its own: the page's glows run under the header, as under the rest of the page. */
+/* app FR-03: one line, 48 px high. */
 .bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px 20px;
-  padding: 14px 32px 0;
+  gap: 6px 14px;
+  min-height: 48px;
+  padding: 0 16px;
 }
 
 /* app FR-03: the mark and the wordmark, side by side. */
@@ -50,12 +51,34 @@
   color: var(--brand-suffix);
 }
 
-.grow {
+/* What the page puts after the tabs takes the rest of the line. */
+.slot {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
 }
 
-@media (max-width: 900px) {
+.endSlot {
+  display: contents;
+}
+
+/* A phone has no room for one line: the page's part wraps under the tabs. */
+/* Too narrow for one line: the page's part takes a line of its own under the rest (an empty one stays a spacer). */
+@media (max-width: 1099px) {
   .bar {
-    padding: 12px 16px 0;
+    flex-wrap: wrap;
+    padding: 6px 16px;
+  }
+
+  .slot:not(:empty) {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 639px) {
+  .bar {
+    padding: 6px 12px;
   }
 }

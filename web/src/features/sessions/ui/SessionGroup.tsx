@@ -18,23 +18,26 @@ export function SessionGroup({ header, isFlat = false, children }: { header: Rea
 }
 
 // sessions-live FR-12.
-// FR-60: `isNewSessionOff` while « Lancer les sessions en CLI » is off.
+// FR-60: `isNewSessionOff` while « Lancer les sessions en CLI » is off. FR-82: `isCompact` beside an open session, its
+// name, branch and counts on one line.
 export function ProjectHeader({
   project,
   count,
   todoCount,
   isNewSessionOff,
   onNewSession,
+  isCompact = false,
 }: {
   project: Project;
   count: number;
   todoCount: number;
   isNewSessionOff: boolean;
   onNewSession?: () => void;
+  isCompact?: boolean;
 }) {
-  const changed = changedText(project);
+  const changed = isCompact ? null : changedText(project);
   return (
-    <div className={styles.head}>
+    <div className={`${styles.head} ${isCompact ? styles.compactHead : ""}`}>
       <span className={styles.name}>{project.name}</span>
       <span className={styles.meta}>
         <BranchIcon />
@@ -44,7 +47,7 @@ export function ProjectHeader({
       <span className={styles.count}>
         {todoCount > 0 && <b>{t("sessions.group.todo", { count: todoCount })}</b>}
         <span>{tn("sessions.group.sessions", count)}</span>
-        {onNewSession && (
+        {onNewSession && !isCompact && (
           <IconButton
             label={t("sessions.new.openIn", { project: project.name })}
             tooltip={isNewSessionOff ? t("sessions.new.cliOff") : undefined}

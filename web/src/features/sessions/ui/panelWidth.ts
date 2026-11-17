@@ -15,3 +15,22 @@ export function clampPanelWidth(width: number, totalWidth: number): number {
 export function parsePanelWidth(raw: unknown): number | null {
   return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
 }
+
+// sessions-live FR-27: the three columns of an open session, the list and the panel sized by their grips, the centre
+// taking the rest; a width that does not fit gives way to the minima, the centre's first.
+export const MIN_LIST_COLUMN = 240;
+export const DEFAULT_LIST_COLUMN = 284;
+export const MIN_CENTRE_COLUMN = 420;
+export const MIN_SIDE_COLUMN = 320;
+export const DEFAULT_SIDE_COLUMN = 420;
+// The two grips between the columns, 12 px each.
+export const GRIP_COLUMN = 12;
+export const GRIPS_WIDTH = 2 * GRIP_COLUMN;
+
+const within = (width: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, width)));
+
+export function clampColumns(list: number, side: number, totalWidth: number): { list: number; side: number } {
+  const room = totalWidth - GRIPS_WIDTH - MIN_CENTRE_COLUMN;
+  const shownList = within(list, MIN_LIST_COLUMN, room - MIN_SIDE_COLUMN);
+  return { list: shownList, side: within(side, MIN_SIDE_COLUMN, room - shownList) };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_LIST_WIDTH, MIN_PANEL_WIDTH, clampPanelWidth, parsePanelWidth } from "./panelWidth.ts";
+import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, GRIPS_WIDTH, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_LIST_WIDTH, MIN_PANEL_WIDTH, MIN_SIDE_COLUMN, clampColumns, clampPanelWidth, parsePanelWidth } from "./panelWidth.ts";
 
 describe("clampPanelWidth", () => {
   it("keeps a width that leaves room for both sides", () => {
@@ -33,5 +33,24 @@ describe("parsePanelWidth", () => {
     expect(parsePanelWidth(Number.NaN)).toBeNull();
     expect(parsePanelWidth(undefined)).toBeNull();
     expect(parsePanelWidth(-5)).toBeNull();
+  });
+});
+
+describe("clampColumns", () => {
+  it("keeps widths that leave the centre its minimum", () => {
+    expect(clampColumns(DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, 1280)).toEqual({ list: 284, side: 420 });
+  });
+
+  it("never goes below each column's minimum", () => {
+    expect(clampColumns(100, 100, 1600)).toEqual({ list: MIN_LIST_COLUMN, side: MIN_SIDE_COLUMN });
+  });
+
+  it("gives way to the centre's minimum, the panel first", () => {
+    expect(clampColumns(284, 900, 1280)).toEqual({ list: 284, side: 1280 - GRIPS_WIDTH - MIN_CENTRE_COLUMN - 284 });
+    expect(clampColumns(900, 320, 1280)).toEqual({ list: 1280 - GRIPS_WIDTH - MIN_CENTRE_COLUMN - MIN_SIDE_COLUMN, side: 320 });
+  });
+
+  it("keeps the minima when the window is too narrow for all three", () => {
+    expect(clampColumns(284, 420, 800)).toEqual({ list: MIN_LIST_COLUMN, side: MIN_SIDE_COLUMN });
   });
 });

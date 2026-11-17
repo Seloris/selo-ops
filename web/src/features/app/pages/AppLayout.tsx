@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router";
 import { AppHeaderContext } from "../../../shared/lib/appHeader.ts";
 import { toggleState } from "../../../shared/lib/flags.ts";
@@ -46,6 +46,10 @@ export function AppLayout() {
   const shellRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [isHeaderHidden, setHeaderHidden] = useState(false);
+  // app FR-03: the two places of the header's line a page fills (sessions-live FR-01), gone while the header is hidden.
+  const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
+  const [endSlot, setEndSlot] = useState<HTMLElement | null>(null);
+  const headerContext = useMemo(() => ({ setHidden: setHeaderHidden, slots: { start: startSlot, end: endSlot } }), [startSlot, endSlot]);
 
   useLayoutEffect(() => {
     const header = headerRef.current;
@@ -65,10 +69,20 @@ export function AppLayout() {
     <div ref={shellRef}>
       {!isHeaderHidden && (
         <div ref={headerRef}>
-          <AppHeader theme={theme} onTheme={setTheme} notify={notify} isPhoneOn={remote.data?.phone ?? true} isHelpPage={pathname === "/help"} onHelp={() => setHelpOpenOn(pathname)} onSettings={openSettings} />
+          <AppHeader
+            theme={theme}
+            onTheme={setTheme}
+            notify={notify}
+            isPhoneOn={remote.data?.phone ?? true}
+            isHelpPage={pathname === "/help"}
+            onHelp={() => setHelpOpenOn(pathname)}
+            onSettings={openSettings}
+            startSlotRef={setStartSlot}
+            endSlotRef={setEndSlot}
+          />
         </div>
       )}
-      <AppHeaderContext value={setHeaderHidden}>
+      <AppHeaderContext value={headerContext}>
         <Outlet />
       </AppHeaderContext>
       {isHelpOpen && <HelpDialog onClose={() => setHelpOpenOn(null)} />}

@@ -11,11 +11,6 @@
   list-style: none;
 }
 
-/* The detail is open: the badge column narrows (sessions-live FR-18). */
-.narrow {
-  --badge-col: 128px;
-}
-
 .row {
   grid-column: 1 / -1;
   display: grid;
@@ -346,4 +341,150 @@
     width: auto;
     max-width: none;
   }
+}
+
+/* sessions-live FR-82: the compact list while a session is open — the state's dot, the request and the age, then the
+   type of work, the tree and the context; the buttons take the age's place on hover or focus. */
+.compact {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border-radius: calc(var(--radius-control) - 2px);
+}
+
+.crow:hover {
+  background: var(--surface-2);
+}
+
+.cmain {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  grid-template-areas: "dot request" "warn meta";
+  gap: 3px 9px;
+  align-items: center;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 0.88em;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.cmain:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.cdot {
+  grid-area: dot;
+  display: grid;
+  place-items: center;
+}
+
+/* FR-82: the warning of FR-39 under the dot, kept in sight when the buttons show. */
+.cwarn {
+  grid-area: warn;
+  display: grid;
+  place-items: center;
+}
+
+.crequest {
+  grid-area: request;
+  min-width: 0;
+  padding-right: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.cmeta {
+  grid-area: meta;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.92em;
+}
+
+.clane {
+  flex: none;
+  margin-right: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.cmeta .context {
+  flex: 1;
+  margin-left: 6px;
+}
+
+.cmeta .tree {
+  margin-left: 0;
+}
+
+/* The age, with the note's and the flag's marks, at the end of the request's line. */
+.cage {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 0 0;
+  font-size: 0.8em;
+  white-space: nowrap;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.cnote,
+.cflag {
+  display: grid;
+}
+
+.cnote svg,
+.cflag svg {
+  width: 12px;
+  height: 12px;
+}
+
+.cnote {
+  color: var(--mark);
+}
+
+.cflag {
+  color: var(--flag);
+}
+
+.cactions {
+  grid-column: 2;
+  grid-row: 1;
+  display: none;
+  align-items: center;
+  padding: 2px 4px 0 0;
+}
+
+.crow:hover .cage,
+.crow:focus-within .cage {
+  display: none;
+}
+
+.crow:hover .cactions,
+.crow:focus-within .cactions {
+  display: flex;
 }

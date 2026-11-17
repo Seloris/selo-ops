@@ -1,14 +1,14 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, Ref } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import type { Theme } from "../../../shared/lib/theme.ts";
 import { GearIcon, MoonIcon, QuestionIcon, SunIcon } from "../../../shared/ui/icons.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { NavTabs } from "../../../shared/ui/NavTabs.tsx";
-import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import styles from "./AppHeader.module.css";
 import { NotifyMenu } from "./NotifyMenu.tsx";
 import { PhoneIndicator } from "./PhoneIndicator.tsx";
 
-// app FR-02, FR-03, FR-05, FR-08 and FR-17: the header every page shares.
+// app FR-02, FR-03, FR-05, FR-08 and FR-17: the header every page shares, one line; a page fills its two slots.
 export function AppHeader({
   theme,
   onTheme,
@@ -17,6 +17,8 @@ export function AppHeader({
   isHelpPage,
   onHelp,
   onSettings,
+  startSlotRef,
+  endSlotRef,
 }: {
   theme: Theme;
   onTheme: (theme: Theme) => void;
@@ -27,6 +29,9 @@ export function AppHeader({
   isHelpPage: boolean;
   onHelp(): void;
   onSettings(): void;
+  // Where a page puts its part of the line: after the tabs, and after the icons.
+  startSlotRef: Ref<HTMLDivElement>;
+  endSlotRef: Ref<HTMLDivElement>;
 }) {
   return (
     <header className={styles.bar}>
@@ -50,23 +55,21 @@ export function AppHeader({
           { label: t("app.nav.debug"), note: t("app.nav.soon") },
         ]}
       />
-      <span className={styles.grow} />
+      <div ref={startSlotRef} className={styles.slot} />
       <NavTabs
         label={t("app.nav.helpLabel")}
-        tabs={[isHelpPage ? { label: t("app.nav.help"), to: "/help", icon: <QuestionIcon /> } : { label: t("app.nav.help"), onClick: onHelp, icon: <QuestionIcon /> }]}
+        tabs={[
+          isHelpPage ? { label: t("app.nav.help"), to: "/help", icon: <QuestionIcon />, isIconOnly: true } : { label: t("app.nav.help"), onClick: onHelp, icon: <QuestionIcon />, isIconOnly: true },
+        ]}
       />
       {!isPhoneOn && <PhoneIndicator onClick={onSettings} />}
       <NotifyMenu {...notify} />
-      <NavTabs label={t("settings.nav.open")} tabs={[{ label: t("settings.nav.open"), onClick: onSettings, icon: <GearIcon /> }]} />
-      <Segmented
-        label={t("app.theme.label")}
-        value={theme}
-        onChange={onTheme}
-        options={[
-          { value: "light", label: t("app.theme.light"), icon: <SunIcon /> },
-          { value: "dark", label: t("app.theme.dark"), icon: <MoonIcon /> },
-        ]}
-      />
+      <NavTabs label={t("settings.nav.open")} tabs={[{ label: t("settings.nav.open"), onClick: onSettings, icon: <GearIcon />, isIconOnly: true }]} />
+      {/* One icon that toggles Clair and Sombre, named after the theme it switches to. */}
+      <IconButton label={theme === "dark" ? t("app.theme.toLight") : t("app.theme.toDark")} onClick={() => onTheme(theme === "dark" ? "light" : "dark")}>
+        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+      </IconButton>
+      <div ref={endSlotRef} className={styles.endSlot} />
     </header>
   );
 }

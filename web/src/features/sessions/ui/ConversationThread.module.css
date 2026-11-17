@@ -1,10 +1,77 @@
-/* sessions-live FR-68: the thread scrolls inside its section; the page keeps what the person reads in place itself. */
+/* sessions-live FR-68: the thread fills its tab and scrolls inside it; the page keeps what the person reads in place itself. */
+.wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .thread {
-  max-height: 60vh;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior: contain;
-  padding-right: 4px;
+  padding: 12px 14px 16px;
+}
+
+.notice {
+  margin: 0;
+  padding: 16px;
+}
+
+/* FR-68: the chip of the messages that arrived below what the person reads. */
+.newChip {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.84em;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-pop);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.newChip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.newChip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+/* FR-70: the tool calls under the text, « + N autres appels » after the first three. */
+.tools {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+}
+
+.more {
+  align-self: flex-start;
+  padding: 0;
+  font: inherit;
+  font-size: 0.84em;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--text);
 }
 
 .older {
@@ -114,8 +181,14 @@
 .tool {
   align-items: baseline;
   font-family: var(--font-mono);
-  font-size: 0.88em;
+  font-size: 0.84em;
   color: var(--text-muted);
+}
+
+/* The same call in a row, counted. */
+.repeat {
+  flex: none;
+  font-weight: 600;
 }
 
 button.tool {
@@ -144,8 +217,7 @@ button.tool {
 /* A phone reads the thread first: it takes the screen's width and more of its height. */
 @media (max-width: 639px) {
   .thread {
-    max-height: 70vh;
-    padding-right: 0;
+    padding: 12px;
   }
 
   .message {

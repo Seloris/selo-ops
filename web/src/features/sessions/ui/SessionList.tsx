@@ -2,10 +2,11 @@ import { useState, type CSSProperties, type MouseEvent } from "react";
 import type { SessionFlags } from "../data/useSessionFlags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
+import { FlagIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
+import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isLaunch, isOpen, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
 import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
-import { laneColor, requestText, rowContext, workLabel } from "./sessionText.ts";
+import { laneColor, requestText, rowContext, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { FlagButton } from "./FlagControls.tsx";
 import { NextButton } from "./NextAction.tsx";
 import { totalTokens } from "./usage.ts";
@@ -41,7 +42,6 @@ export function SessionList({
   outdatedIds,
   actions,
   showProject,
-  isNarrow,
   metaChars,
   pickedIds,
 }: {
@@ -52,15 +52,13 @@ export function SessionList({
   outdatedIds: ReadonlySet<string>;
   actions: SessionActions;
   showProject: boolean;
-  // The detail is open: the badge column narrows (sessions-live FR-18).
-  isNarrow: boolean;
   // The longest second line of every list on the page, so all their columns line up (FR-11).
   metaChars: number;
   // sessions-live FR-78: in selection mode, the picked sessions; a row that can be archived then toggles on a click.
   pickedIds: ReadonlySet<string> | null;
 }) {
   return (
-    <ul className={`${styles.rows} ${isNarrow ? styles.narrow : ""}`} style={{ "--meta-ch": metaChars } as CSSProperties}>
+    <ul className={styles.rows} style={{ "--meta-ch": metaChars } as CSSProperties}>
       {sessions.map((s) => {
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
         const isPickable = pickedIds !== null && s.canArchive;
@@ -104,21 +102,100 @@ export function SessionList({
               </span>
             </button>
             {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
-            {!isLaunch(s) && <span className={styles.actions}>
-              <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
-              <FlagButton id={s.id} flags={actions.flags} />
-              <IconButton
-                label={s.note ? t("sessions.actions.editNote") : t("sessions.actions.note")}
-                tone={s.note ? "mark" : "muted"}
-                tooltip={s.note ? <NoteTip note={s.note} /> : undefined}
-                onClick={() => actions.onEditNote(s)}
-              >
-                <NoteIcon />
-              </IconButton>
-              <IconButton label={t("sessions.actions.open")} tone="accent" onClick={() => actions.onResume(s)}>
-                <OpenIcon />
-              </IconButton>
-            </span>}
+            {!isLaunch(s) && <RowActions session={s} actions={actions} className={styles.actions} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// sessions-live FR-11: the buttons that close a row, across both lines; FR-82: in a compact row, shown on hover.
+function RowActions({ session: s, actions, className }: { session: Session; actions: SessionActions; className: string | undefined }) {
+  return (
+    <span className={className}>
+      <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
+      <FlagButton id={s.id} flags={actions.flags} />
+      <IconButton
+        label={s.note ? t("sessions.actions.editNote") : t("sessions.actions.note")}
+        tone={s.note ? "mark" : "muted"}
+        tooltip={s.note ? <NoteTip note={s.note} /> : undefined}
+        onClick={() => actions.onEditNote(s)}
+      >
+        <NoteIcon />
+      </IconButton>
+      <IconButton label={t("sessions.actions.open")} tone="accent" onClick={() => actions.onResume(s)}>
+        <OpenIcon />
+      </IconButton>
+    </span>
+  );
+}
+
+// sessions-live FR-82: while a session is open, one compact row per session — the state's dot, the request and the age
+// with the note's and the flag's marks, then the type of work, the worktree's tree and the context; the buttons of FR-11
+// in the age's place while the row is hovered or focused.
+export function CompactSessionList({
+  sessions,
+  now,
+  selectedId,
+  outdatedIds,
+  actions,
+  pickedIds,
+}: {
+  sessions: Session[];
+  now: number;
+  selectedId: string | null;
+  outdatedIds: ReadonlySet<string>;
+  actions: SessionActions;
+  pickedIds: ReadonlySet<string> | null;
+}) {
+  return (
+    <ul className={styles.compact}>
+      {sessions.map((s) => {
+        const isPickable = pickedIds !== null && s.canArchive;
+        const isPicked = isPickable && pickedIds.has(s.id);
+        return (
+          <li key={s.id} className={`${styles.crow} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
+            <button type="button" className={styles.cmain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
+              {isPickable ? (
+                <span className={styles.cdot}>
+                  <PickMark isPicked={isPicked} />
+                </span>
+              ) : (
+                <span className={styles.cdot} role="img" aria-label={stateLabel(s)} title={stateLabel(s)}>
+                  <StatusDot tone={toneOf(s)} />
+                </span>
+              )}
+              {outdatedIds.has(s.id) && (
+                <span className={styles.cwarn}>
+                  <PluginWarning session={s} />
+                </span>
+              )}
+              <span className={styles.crequest} title={requestText(s)}>
+                {requestText(s)}
+              </span>
+              <span className={styles.cmeta}>
+                <span className={styles.clane} style={{ color: laneColor(s) }}>
+                  {workLabel(s)}
+                </span>
+                <WorktreeMark session={s} />
+                <RowContext session={s} now={now} />
+              </span>
+            </button>
+            <span className={styles.cage}>
+              {s.note && (
+                <span className={styles.cnote} title={s.note}>
+                  <NoteIcon />
+                </span>
+              )}
+              {actions.flags.isFlagged(s.id) && (
+                <span className={styles.cflag} title={t("sessions.row.flagged")}>
+                  <FlagIcon isFilled />
+                </span>
+              )}
+              <AgeLabel session={s} now={now} />
+            </span>
+            {!isLaunch(s) && <RowActions session={s} actions={actions} className={styles.cactions} />}
           </li>
         );
       })}

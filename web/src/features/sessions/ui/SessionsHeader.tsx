@@ -1,12 +1,11 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { PlusIcon, RefreshIcon } from "../../../shared/ui/icons.tsx";
-import { PageTitle } from "../../../shared/ui/PageTitle.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Counts } from "../data/sessionView.ts";
 import styles from "./SessionsHeader.module.css";
 
-// sessions-live FR-01 and FR-02.
+// sessions-live FR-01, FR-02 and FR-43: the page's part of the header's line (`app` FR-03).
 export function SessionsHeader({
   counts,
   updatedSeconds,
@@ -26,42 +25,30 @@ export function SessionsHeader({
 }) {
   return (
     <div className={styles.top}>
-      <div className={styles.brand}>
-        <PageTitle>{t("sessions.page.title")}</PageTitle>
-        {counts && (
-          <p className={styles.sub}>
-            <span>
-              {tn("sessions.subtitle.open", counts.open)} · {tn("sessions.subtitle.projects", counts.projects)} ·
-            </span>
-            <span className={styles.todo}>
-              <StatusDot tone="warn" />
-              <b>{t("sessions.subtitle.todo", { count: counts.todo })}</b>
-            </span>
-          </p>
-        )}
-      </div>
-      <span className={styles.grow} />
-      {plugins && (
-        <span className={styles.plugins} title={t("sessions.updated.plugins")}>
-          {plugins}
-        </span>
+      <h1 className={styles.title}>{t("sessions.page.title")}</h1>
+      {counts && (
+        <p className={styles.sub}>
+          <span className={styles.counts}>
+            {tn("sessions.subtitle.open", counts.open)} · {tn("sessions.subtitle.projects", counts.projects)} ·
+          </span>
+          <span className={styles.todo}>
+            <StatusDot tone="warn" />
+            <b>{t("sessions.subtitle.todo", { count: counts.todo })}</b>
+          </span>
+        </p>
       )}
+      <span className={styles.grow} />
+      {/* FR-02: the plugins' versions in its tooltip. */}
       {updatedSeconds !== null && (
-        <span className={styles.updated}>
+        <span className={styles.updated} title={plugins ? `${t("sessions.updated.plugins")} : ${plugins}` : undefined}>
           <span className={isRefreshing ? styles.spin : ""}>
             <RefreshIcon />
           </span>
           {t("sessions.updated.text", { seconds: updatedSeconds })}
         </span>
       )}
-      {/* sessions-live FR-43: below 640 px, its icon alone. */}
-      <Button
-        size="sm"
-        aria-label={t("sessions.new.open")}
-        title={isNewSessionOff ? t("sessions.new.cliOff") : t("sessions.new.open")}
-        disabled={isNewSessionOff}
-        onClick={onNewSession}
-      >
+      {/* FR-43: below 640 px, its icon alone. */}
+      <Button size="sm" aria-label={t("sessions.new.open")} title={isNewSessionOff ? t("sessions.new.cliOff") : t("sessions.new.open")} disabled={isNewSessionOff} onClick={onNewSession}>
         <PlusIcon />
         <span className={styles.newLabel}>{t("sessions.new.open")}</span>
       </Button>

@@ -1,67 +1,88 @@
+/* The head of the list column: the search, then its icon buttons. */
 .bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px 22px;
-  padding: 6px 32px 14px;
+  gap: 6px;
+  padding: 10px 0 8px;
 }
-
-.control {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.label {
-  font-size: 0.87em;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.control > .label {
-  font-weight: 500;
-}
-
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  height: calc(var(--control-h) - 4px);
-  font-size: 0.87em;
-  white-space: nowrap;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.on {
-  color: var(--text);
-}
-
 
 .search {
   position: relative;
-  width: 460px;
-  max-width: 100%;
-  margin-left: auto;
+  flex: 1;
+  min-width: 0;
 }
 
 .search input {
   padding-right: 40px;
 }
 
-.clear {
+.clear,
+.key {
   position: absolute;
   top: 50%;
   right: 4px;
   transform: translateY(-50%);
 }
 
-@media (max-width: 900px) {
-  .bar {
-    padding: 6px 16px 12px;
-  }
+/* FR-07: the shortcut, shown while the field is empty. */
+.key {
+  right: 10px;
+  min-width: 20px;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  text-align: center;
+  color: var(--text-muted);
+  border: var(--border-width) solid var(--border);
+  border-radius: calc(var(--radius-control) - 4px);
+  pointer-events: none;
+}
 
-  .search {
-    width: 100%;
-  }
+/* FR-81: the count of settings not at their default. */
+.pill {
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border-radius: var(--radius-pill);
+}
+
+.panel {
+  display: grid;
+  gap: 10px;
+  padding: 6px 6px 4px;
+}
+
+.control {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-size: 0.84em;
+  color: var(--text-muted);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.grow {
+  flex: 1;
+}
+
+.reset {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 4px 2px;
 }

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
-import { useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
+import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -8,11 +9,12 @@ import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { useNow } from "../../../shared/lib/useNow.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
-import { Drawer, type DrawerResize } from "../../../shared/ui/Drawer.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
-import { OpenIcon } from "../../../shared/ui/icons.tsx";
+import { Grip } from "../../../shared/ui/Grip.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
+import { FocusIcon, OpenIcon } from "../../../shared/ui/icons.tsx";
 import { Toast, type ToastTone } from "../../../shared/ui/Toast.tsx";
 import {
   archivedSessions,
@@ -55,29 +57,32 @@ import { isCliLaunchOn } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, launchErrorKey, nextLaunchOf, parsePrefs, type LaunchRequest, type NewSessionPrefs } from "../ui/newSession.ts";
 import { NextStartFacts } from "../ui/NextAction.tsx";
 import { SessionCards } from "../ui/SessionCards.tsx";
-import { parseFoldedSections, toggleSection, type FoldedSections } from "../ui/detailSections.ts";
+import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
 import { SessionDetail } from "../ui/SessionDetail.tsx";
 import { NoteDialog } from "../ui/NoteDialog.tsx";
 import { NoteText } from "../ui/SessionBits.tsx";
 import { ArchivedToggle, ClosedHeader, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
-import { SessionList, type SessionActions } from "../ui/SessionList.tsx";
+import { CompactSessionList, SessionList, type SessionActions } from "../ui/SessionList.tsx";
 import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
-import { ZenStrip, type ZenPill } from "../ui/ZenStrip.tsx";
-import { MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, clampPanelWidth, parsePanelWidth } from "../ui/panelWidth.ts";
+import { changedSettingsCount } from "../ui/listSettings.ts";
+import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
 import { actionErrorText, archiveConfirmOf, bulkArchiveConfirmOf, metaWidth, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import { buildFileTree, orderedFiles } from "../ui/fileTree.ts";
 import styles from "./SessionsLivePage.module.css";
 
-// sessions-live FR-08, FR-27, FR-31 and FR-58: the view, the grouping, the detail's width, its folded sections and the
-// zen mode are remembered in the browser.
+// sessions-live FR-08, FR-27, FR-31, FR-58 and FR-83: the view, the grouping, the columns' widths, the panel's tab, the
+// folded sections and the zen mode are remembered in the browser.
 const SETTINGS_KEY = "selo-ops/sessions-live/settings";
 interface Settings {
   view: View;
   grouping: Grouping;
-  panelWidth: number | null;
+  // The list's and the panel's widths chosen with their grips; null: their default.
+  listWidth: number | null;
+  sideWidth: number | null;
+  panelTab: PanelTab;
   foldedSections: FoldedSections;
   // The unchecked projects, not the checked ones: a project that appears later shows by default.
   hiddenProjectIds: string[];
@@ -90,7 +95,9 @@ function readSettings(): Settings {
   return {
     view: o.view === "cards" ? "cards" : "list",
     grouping: o.grouping === "status" || o.grouping === "none" ? o.grouping : "project",
-    panelWidth: parsePanelWidth(o.panelWidth),
+    listWidth: parsePanelWidth(o.listWidth),
+    sideWidth: parsePanelWidth(o.sideWidth),
+    panelTab: parsePanelTab(o.panelTab),
     foldedSections: parseFoldedSections(o.foldedSections),
     hiddenProjectIds: Array.isArray(o.hiddenProjectIds) ? o.hiddenProjectIds.filter((id): id is string => typeof id === "string") : [],
     isZen: o.isZen === true,
@@ -108,6 +115,22 @@ interface ToastState {
   // A command the browser refused to copy: shown selected, to copy by hand.
   blockedCommand?: string;
 }
+
+// sessions-live FR-27, FR-84: three columns from 1024 px, one below.
+const NARROW = "(max-width: 1023px)";
+const subscribeNarrow = (onChange: () => void) => {
+  const media = window.matchMedia(NARROW);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+};
+const isNarrowNow = () => window.matchMedia(NARROW).matches;
+
+// A key typed outside a text field and with no window open (sessions-live FR-07, FR-58).
+const isFreeKey = (e: KeyboardEvent) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector("dialog[open]")) return false;
+  const target = e.target;
+  return !(target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select")));
+};
 
 // sessions-live FR-20: a link click, not a page navigation, so a browser with no handler for `claude://`
 // keeps the dashboard.
@@ -134,11 +157,21 @@ export function SessionsLivePage() {
   const selectedId = params.get("session");
 
   const [settings, setSettings] = useState(readSettings);
-  const [isProjectsOpen, setProjectsOpen] = useState(false);
+  const [isFiltersOpen, setFiltersOpen] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
   const [search, setSearch] = useState("");
   const [isArchivedOpen, setArchivedOpen] = useState(false);
   const [nextShown, setNextShown] = useState<Set<string>>(() => new Set());
+  const isNarrow = useSyncExternalStore(subscribeNarrow, isNarrowNow);
+  // sessions-live FR-84: « Session » at each opening of a session.
+  const [narrowTab, setNarrowTab] = useState<NarrowTab>("session");
+  const [narrowFor, setNarrowFor] = useState(selectedId);
+  if (narrowFor !== selectedId) {
+    setNarrowFor(selectedId);
+    setNarrowTab("session");
+  }
+  const searchRef = useRef<HTMLInputElement>(null);
+  const slots = useAppHeaderSlots();
   const [toast, setToast] = useState<ToastState | null>(null);
   // sessions-live FR-22, FR-64, FR-65: the session whose archive or stop waits for the person's confirmation, with its words.
   const [asked, setAsked] = useState<{ kind: "archive" | "stop"; session: Session; confirm: Confirm } | null>(null);
@@ -160,9 +193,8 @@ export function SessionsLivePage() {
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
   const isDialogOpen = noteFor !== null || asked !== null || bulkAsked !== null || newSession !== null || nextStart !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
-  const [isResizing, setResizing] = useState(false);
-  // sessions-live FR-37: the detail alone on the screen, header and settings hidden, the browser in full screen
-  // when it allows it; not remembered.
+  // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
+  // screen when it allows it; not remembered.
   const [isFullscreen, setFullscreen] = useState(false);
 
   const updateSettings = (patch: Partial<Settings>) => {
@@ -171,62 +203,57 @@ export function SessionsLivePage() {
     writeStored(SETTINGS_KEY, next);
   };
 
-  // sessions-live FR-58: the zen mode hides the app's header, the page's header and its settings bar.
-  useHiddenAppHeader(settings.isZen);
+  // sessions-live FR-58: the zen mode hides the header's line; FR-37: so does the full screen.
   const toggleZen = () => {
-    setProjectsOpen(false);
+    setFiltersOpen(false);
     updateSettings({ isZen: !settings.isZen });
   };
 
-  // sessions-live FR-27: while the edge moves, the width goes straight to the page's style (no re-render
-  // of the list per pixel); once it stops, it becomes a setting, stored. A double click goes back to the default.
+  // sessions-live FR-27: while a grip moves, the width goes straight to the page's style (no re-render of the list per
+  // pixel); once it stops, it becomes a setting, stored. A double click goes back to the default.
   const appRef = useRef<HTMLDivElement>(null);
-  const panelResize: DrawerResize = {
-    label: t("sessions.detail.resize"),
-    min: MIN_PANEL_WIDTH,
-    max: clampPanelWidth(Number.POSITIVE_INFINITY, window.innerWidth),
-    step: PANEL_WIDTH_STEP,
-    onResize: (width) => {
-      appRef.current?.style.setProperty("--drawer-chosen-w", `${clampPanelWidth(width, window.innerWidth)}px`);
-      setResizing(true);
-    },
-    onResizeEnd: (width) => {
-      setResizing(false);
-      updateSettings({ panelWidth: clampPanelWidth(width, window.innerWidth) });
-    },
-    onReset: () => {
-      setResizing(false);
-      updateSettings({ panelWidth: null });
-    },
+  const workRef = useRef<HTMLDivElement>(null);
+  const listWidth = settings.listWidth ?? DEFAULT_LIST_COLUMN;
+  const sideWidth = settings.sideWidth ?? DEFAULT_SIDE_COLUMN;
+  // The grid's width, its padding left out.
+  const workWidth = () => {
+    const work = workRef.current;
+    if (!work) return window.innerWidth;
+    const style = getComputedStyle(work);
+    return work.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   };
+  // In full screen there is no list nor its grip: the room they would take is given back to the clamp.
+  const clampedList = (width: number) => clampColumns(width, sideWidth, workWidth()).list;
+  const clampedSide = (width: number) => (isFullscreen ? clampColumns(MIN_LIST_COLUMN, width, workWidth() + MIN_LIST_COLUMN + GRIP_COLUMN) : clampColumns(listWidth, width, workWidth())).side;
 
   const sessions = useMemo(() => query.data?.sessions ?? [], [query.data]);
   const projects = useMemo(() => query.data?.projects ?? [], [query.data]);
   const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
-  // sessions-live FR-54, FR-55: git is read for the files once their section is unfolded or their window open
-  // (`session` BR-01); FR-51: the diff of the file the window shows.
+  useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
+  // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
+  const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected) }) : [];
+  const shownTab: PanelTab | null = !selected ? null : isNarrow ? (narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : null) : shownPanelTab(tabs, settings.panelTab);
+  const folded = settings.foldedSections[isFullscreen ? "fullscreen" : "panel"];
+  // sessions-live FR-54, FR-55: git is read for the files once their tab shows or their window opens (`session` BR-01);
+  // FR-51: the diff of the file the window shows.
   const filesWindow = filesOpen !== null && filesOpen.sessionId === selected?.id ? filesOpen : null;
   // Another session shown, or none: the window closed with the one it was open on, never shown again on Forward.
   if (filesOpen !== null && filesOpen.sessionId !== selectedId) setFilesOpen(null);
-  const isFilesUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("files");
   const fileSummary = useFileSummaryQuery(
     selected?.id ?? "",
-    selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (isFilesUnfolded || filesWindow !== null),
+    selected !== null && !selected.isOutsideSelo && selected.touchedFiles.length > 0 && (shownTab === "files" || filesWindow !== null),
   );
   // sessions-live FR-41: the earlier prompts' history, read while « Déroulé de la session » is unfolded.
-  const isTrailUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("trail");
+  const isTrailUnfolded = !folded.includes("trail");
   const latestRun = selected?.runs[selected.runs.length - 1]?.since ?? "";
   const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selected !== null && !selected.isOutsideSelo && selected.runs.length > 1 && isTrailUnfolded);
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
-  // sessions-live FR-68: the transcript is read while « Conversation » is unfolded, never folded.
-  const isConversationUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("conversation");
-  // sessions-live FR-77: a launch the export has not seen yet has no conversation to read.
-  const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && isConversationUnfolded);
-  // sessions-live FR-76: the screen is read while « Écran » is unfolded, never folded (`session` BR-34).
-  const isScreenUnfolded = !settings.foldedSections[isFullscreen ? "fullscreen" : "panel"].includes("screen");
-  const screen = useScreenQuery(selected?.id ?? "", selected !== null && selected.hasScreen && isScreenUnfolded);
+  // sessions-live FR-68: the transcript is read while its tab shows (a launch not yet seen by the export has none, FR-80).
+  const conversation = useConversationQuery(selected?.id ?? "", shownTab === "conversation");
+  // sessions-live FR-76: the screen is read while « Détails » shows it unfolded (`session` BR-34).
+  const screen = useScreenQuery(selected?.id ?? "", selected !== null && selected.hasScreen && shownTab === "details" && !folded.includes("screen"));
   const openFiles = (file: string | null) => {
     if (!selected) return;
     setFilesOpen({ sessionId: selected.id, file: file ?? orderedFiles(buildFileTree(selected.touchedFiles))[0] ?? null, isFromExplorer: file === null });
@@ -261,35 +288,38 @@ export function SessionsLivePage() {
     void appRef.current?.requestFullscreen?.().catch(() => undefined);
   };
 
-  // Échap closes the projects' list first, then leaves the full screen, then closes the detail, then leaves selection mode; an open dialog
-  // takes it for itself.
+  // Échap closes « Affichage et filtres » first, then leaves the full screen, then closes the session, then leaves
+  // selection mode; an open dialog takes it for itself.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || isDialogOpen) return;
-      if (isProjectsOpen) setProjectsOpen(false);
+      if (isFiltersOpen) setFiltersOpen(false);
       else if (isFullscreen) setFullscreen(false);
       else if (selectedId) closeDetail();
       else if (!archiveMany.isPending) setPicked(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isProjectsOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending]);
+  }, [isFiltersOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending]);
 
-  // sessions-live FR-58: Z switches the zen mode, outside a text field and with no window open.
+  // sessions-live FR-58: Z switches the zen mode; FR-07: « / » focuses the search, while the list shows.
   const onZenKey = useEffectEvent(toggleZen);
+  const isListHidden = selectedId !== null && (isFullscreen || isNarrow);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Not in the detail's full screen, where nothing would show the change.
-      if ((e.key !== "z" && e.key !== "Z") || e.ctrlKey || e.metaKey || e.altKey || e.repeat || isDialogOpen || isFullscreen) return;
-      if (document.querySelector("dialog[open]")) return;
-      const target = e.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select"))) return;
-      e.preventDefault();
-      onZenKey();
+      if (isDialogOpen || !isFreeKey(e)) return;
+      // Not in the full screen, where nothing would show the change.
+      if ((e.key === "z" || e.key === "Z") && !isFullscreen) {
+        e.preventDefault();
+        onZenKey();
+      } else if (e.key === "/" && !isListHidden) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isDialogOpen, isFullscreen]);
+  }, [isDialogOpen, isFullscreen, isListHidden]);
 
   const toastId = useRef(0);
   const showToast = useCallback((next: Omit<ToastState, "id">) => {
@@ -404,7 +434,7 @@ export function SessionsLivePage() {
     onOpen: (id) => {
       // sessions-live FR-78: in selection mode, a session that can be archived is picked, not opened.
       if (picked !== null && sessions.some((s) => s.id === id && s.canArchive)) return togglePicked(id);
-      setProjectsOpen(false);
+      setFiltersOpen(false);
       setParams((p) => {
         const next = new URLSearchParams(p);
         next.set("session", id);
@@ -490,9 +520,12 @@ export function SessionsLivePage() {
   const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
   const metaChars = Math.max(0, ...shownLists.flatMap(({ list, showProject }) => list.map((s) => metaWidth(s, showProject ? projectName(s.projectId) : null))));
 
+  // sessions-live FR-82: compact while a session is open, in either view.
   const renderSessions = (list: Session[], showProject: boolean) =>
-    isList ? (
-      <SessionList sessions={list} showProject={showProject} isNarrow={isPanelOpen} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+    isPanelOpen ? (
+      <CompactSessionList sessions={list} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+    ) : isList ? (
+      <SessionList sessions={list} showProject={showProject} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     ) : (
       <SessionCards sessions={list} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     );
@@ -571,6 +604,7 @@ export function SessionsLivePage() {
           project={project}
           count={b.sessions.length}
           todoCount={b.todoCount}
+          isCompact={isPanelOpen}
           isNewSessionOff={isNewSessionOff}
           onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
         />
@@ -588,147 +622,174 @@ export function SessionsLivePage() {
         : t("sessions.empty.none");
 
   const isOnlyDetail = isPanelOpen && isFullscreen;
-
-  // sessions-live FR-59: one pill per setting that is not its default, its « × » putting it back.
-  const checkedProjects = projectIds === null ? null : projects.filter((p) => projectIds.has(p.id));
-  const zenPills: ZenPill[] = [
-    settings.view === "cards" && { key: "view", label: t("sessions.zen.cards"), onClear: () => updateSettings({ view: "list" }) },
-    settings.grouping !== "project" && {
-      key: "grouping",
-      label: t(settings.grouping === "status" ? "sessions.zen.groupStatus" : "sessions.zen.groupNone"),
-      onClear: () => updateSettings({ grouping: "project" }),
-    },
-    checkedProjects !== null && {
-      key: "projects",
-      label:
-        checkedProjects.length === 0
-          ? t("sessions.zen.projectsNone")
-          : checkedProjects.length === 1
-            ? (checkedProjects[0]?.name ?? "")
-            : t("sessions.settings.projectsSome", { count: checkedProjects.length }),
-      onClear: () => updateSettings({ hiddenProjectIds: [] }),
-    },
-    showClosed && { key: "closed", label: t("sessions.zen.showClosed"), onClear: () => setShowClosed(false) },
-    search.trim() !== "" && { key: "search", label: t("sessions.zen.search", { search: search.trim() }), onClear: () => setSearch("") },
-  ].filter((p): p is ZenPill => p !== false);
+  // sessions-live FR-81: the settings not at their default, and putting them all back.
+  const changedCount = changedSettingsCount({ view: settings.view, grouping: settings.grouping, hiddenProjectCount: projects.filter((p) => hidden.has(p.id)).length, showClosed });
+  const resetSettings = () => {
+    setShowClosed(false);
+    updateSettings({ view: "list", grouping: "project", hiddenProjectIds: [] });
+  };
   const updatedSeconds = query.dataUpdatedAt ? Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000)) : null;
+
+  // sessions-live FR-27: the grip that sizes the list (left of the centre) and the one that sizes the panel (right of it).
+  const listGrip = (
+    <Grip
+      label={t("sessions.columns.listResize")}
+      width={listWidth}
+      min={MIN_LIST_COLUMN}
+      max={Math.max(MIN_LIST_COLUMN, window.innerWidth - MIN_CENTRE_COLUMN - MIN_SIDE_COLUMN)}
+      step={PANEL_WIDTH_STEP}
+      side="before"
+      onResize={(width) => appRef.current?.style.setProperty("--list-w", `${clampedList(width)}px`)}
+      onResizeEnd={(width) => updateSettings({ listWidth: clampedList(width) })}
+      onReset={() => {
+        appRef.current?.style.setProperty("--list-w", `${DEFAULT_LIST_COLUMN}px`);
+        updateSettings({ listWidth: null });
+      }}
+    />
+  );
+  const sideGrip = (
+    <Grip
+      label={t("sessions.columns.sideResize")}
+      width={sideWidth}
+      min={MIN_SIDE_COLUMN}
+      max={Math.max(MIN_SIDE_COLUMN, window.innerWidth - MIN_CENTRE_COLUMN)}
+      step={PANEL_WIDTH_STEP}
+      side="after"
+      onResize={(width) => appRef.current?.style.setProperty("--side-w", `${clampedSide(width)}px`)}
+      onResizeEnd={(width) => updateSettings({ sideWidth: clampedSide(width) })}
+      onReset={() => {
+        appRef.current?.style.setProperty("--side-w", `${DEFAULT_SIDE_COLUMN}px`);
+        updateSettings({ sideWidth: null });
+      }}
+    />
+  );
 
   return (
     <div
       ref={appRef}
-      className={`${styles.app} ${isPanelOpen ? styles.withPanel : ""} ${isOnlyDetail ? styles.fullscreen : ""} ${settings.panelWidth !== null || isResizing ? styles.sized : ""} ${isResizing ? styles.resizing : ""}`}
-      style={settings.panelWidth !== null ? ({ "--drawer-chosen-w": `${settings.panelWidth}px` } as CSSProperties) : undefined}
+      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${isOnlyDetail ? styles.fullscreen : ""}`}
+      style={{ "--list-w": `${listWidth}px`, "--side-w": `${sideWidth}px` } as CSSProperties}
     >
-      {!isOnlyDetail && settings.isZen && (
-        <ZenStrip
-          counts={counts}
-          pills={zenPills}
-          updatedSeconds={updatedSeconds}
-          isRefreshing={query.isFetching}
-          isNewSessionOff={isNewSessionOff}
-          onNewSession={() => openNewSessionDialog(latestFolder)}
-          onLeave={toggleZen}
-        />
-      )}
-      {!isOnlyDetail && !settings.isZen && (
-        <SessionsHeader
-          counts={counts}
-          updatedSeconds={updatedSeconds}
-          isRefreshing={query.isFetching}
-          plugins={pluginsText(query.data?.plugins ?? [])}
-          isNewSessionOff={isNewSessionOff}
-          onNewSession={() => openNewSessionDialog(latestFolder)}
-        />
-      )}
-      {!isOnlyDetail && !settings.isZen && <SettingsBar
-        view={settings.view}
-        onView={(view) => updateSettings({ view })}
-        grouping={settings.grouping}
-        onGrouping={(grouping) => updateSettings({ grouping })}
-        projects={projects.map((p) => ({ project: p, openCount: openByProject.get(p.id) ?? 0 }))}
-        projectIds={projectIds}
-        onToggleProject={toggleProject}
-        onAllProjects={() => updateSettings({ hiddenProjectIds: [] })}
-        isProjectsOpen={isProjectsOpen}
-        onToggleProjects={() => setProjectsOpen((o) => !o)}
-        onCloseProjects={() => setProjectsOpen(false)}
-        showClosed={showClosed}
-        closedCount={closedTotal}
-        onShowClosed={setShowClosed}
-        search={search}
-        onSearch={setSearch}
-        isSelecting={picked !== null}
-        onSelect={() => !archiveMany.isPending && setPicked((current) => (current === null ? new Set() : null))}
-        onZen={toggleZen}
-      />}
-      <div className={styles.body}>
-        <main className={styles.content}>
-          {query.isPending ? (
-            <LoadingState>{t("sessions.page.loading")}</LoadingState>
-          ) : query.isError && !query.data ? (
-            <div className={styles.error}>
-              <ErrorMessage>{t("sessions.page.error", { message: query.error.message || t("sessions.page.errorUnknown") })}</ErrorMessage>
-              <Button size="sm" onClick={() => void query.refetch()}>
-                {t("sessions.page.retry")}
-              </Button>
-            </div>
-          ) : (
-            <>
-              {query.isError && <ErrorMessage>{t("sessions.page.refreshError", { message: query.error.message || t("sessions.page.errorUnknown") })}</ErrorMessage>}
-              {picked !== null && (
-                <SelectionBar
-                  count={pickedShown.length}
-                  pickableCount={pickable.length}
-                  isPending={archiveMany.isPending}
-                  onToggleAll={() => setPicked(pickedShown.length === pickable.length ? new Set() : new Set(pickable.map((s) => s.id)))}
-                  onArchive={onArchivePicked}
-                  onLeave={() => setPicked(null)}
-                />
-              )}
-              {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
-              {blocks.map((b) => (
-                <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))}>
-                  {renderSessions(b.sessions, b.kind !== "project")}
-                </SessionGroup>
-              ))}
-              {showClosed && closed.length > 0 && (
-                <SessionGroup header={<ClosedHeader count={closed.length} />}>{renderSessions(closed, true)}</SessionGroup>
-              )}
-              {hasArchives && (
-                <SessionGroup
-                  isFlat={!isArchivedOpen || archived.length === 0}
-                  header={<ArchivedToggle count={archived.length} isOpen={isArchivedOpen} onToggle={() => setArchivedOpen((o) => !o)} />}
-                >
-                  {isArchivedOpen && archived.length > 0 && renderSessions(archived, true)}
-                </SessionGroup>
-              )}
-            </>
-          )}
-        </main>
-        <Drawer isOpen={isPanelOpen} label={t("sessions.detail.label")} resize={isFullscreen ? undefined : panelResize}>
-          {selected && (
-            <SessionDetail
-              key={selected.id}
-              session={selected}
-              projectName={projectName(selected.projectId)}
-              now={now}
-              isPluginOutdated={outdatedIds.has(selected.id)}
-              foldedSections={settings.foldedSections[isFullscreen ? "fullscreen" : "panel"]}
-              actions={actions}
-              isFullscreen={isFullscreen}
-              fileSummary={fileSummary.data}
-              earlierTrails={trails.data?.runs}
-              conversation={conversation}
-              screen={{ text: screen.data?.text, isFailed: screen.isError }}
-              reply={replyOf(selected)}
-              waitAnswers={waitAnswersOf(selected)}
-              onOpenFiles={openFiles}
-              onClose={closeDetail}
-              onToggleFullscreen={toggleFullscreen}
-              onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
+      {/* sessions-live FR-01, FR-02, FR-43 and FR-58: the page's part of the header's line. */}
+      {slots.start &&
+        createPortal(
+          <SessionsHeader
+            counts={counts}
+            updatedSeconds={updatedSeconds}
+            isRefreshing={query.isFetching}
+            plugins={pluginsText(query.data?.plugins ?? [])}
+            isNewSessionOff={isNewSessionOff}
+            onNewSession={() => openNewSessionDialog(latestFolder)}
+          />,
+          slots.start,
+        )}
+      {slots.end &&
+        createPortal(
+          <IconButton label={t("sessions.zen.enter")} onClick={toggleZen}>
+            <FocusIcon />
+          </IconButton>,
+          slots.end,
+        )}
+      <div ref={workRef} className={styles.work}>
+        <section className={styles.list} aria-label={t("sessions.page.title")}>
+          <div className={styles.listHead}>
+            <SettingsBar
+              view={settings.view}
+              onView={(view) => updateSettings({ view })}
+              grouping={settings.grouping}
+              onGrouping={(grouping) => updateSettings({ grouping })}
+              projects={projects.map((p) => ({ project: p, openCount: openByProject.get(p.id) ?? 0 }))}
+              projectIds={projectIds}
+              onToggleProject={toggleProject}
+              onAllProjects={() => updateSettings({ hiddenProjectIds: [] })}
+              isFiltersOpen={isFiltersOpen}
+              onToggleFilters={() => setFiltersOpen((o) => !o)}
+              onCloseFilters={() => setFiltersOpen(false)}
+              changedCount={changedCount}
+              onReset={resetSettings}
+              showClosed={showClosed}
+              closedCount={closedTotal}
+              onShowClosed={setShowClosed}
+              search={search}
+              onSearch={setSearch}
+              searchRef={searchRef}
+              isSelecting={picked !== null}
+              onSelect={() => !archiveMany.isPending && setPicked((current) => (current === null ? new Set() : null))}
+              isZen={settings.isZen}
+              onLeaveZen={toggleZen}
             />
-          )}
-        </Drawer>
+          </div>
+          <div className={styles.content}>
+            {query.isPending ? (
+              <LoadingState>{t("sessions.page.loading")}</LoadingState>
+            ) : query.isError && !query.data ? (
+              <div className={styles.error}>
+                <ErrorMessage>{t("sessions.page.error", { message: query.error.message || t("sessions.page.errorUnknown") })}</ErrorMessage>
+                <Button size="sm" onClick={() => void query.refetch()}>
+                  {t("sessions.page.retry")}
+                </Button>
+              </div>
+            ) : (
+              <>
+                {query.isError && <ErrorMessage>{t("sessions.page.refreshError", { message: query.error.message || t("sessions.page.errorUnknown") })}</ErrorMessage>}
+                {picked !== null && (
+                  <SelectionBar
+                    count={pickedShown.length}
+                    pickableCount={pickable.length}
+                    isPending={archiveMany.isPending}
+                    onToggleAll={() => setPicked(pickedShown.length === pickable.length ? new Set() : new Set(pickable.map((s) => s.id)))}
+                    onArchive={onArchivePicked}
+                    onLeave={() => setPicked(null)}
+                  />
+                )}
+                {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
+                {blocks.map((b) => (
+                  <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))}>
+                    {renderSessions(b.sessions, b.kind !== "project")}
+                  </SessionGroup>
+                ))}
+                {showClosed && closed.length > 0 && <SessionGroup header={<ClosedHeader count={closed.length} />}>{renderSessions(closed, true)}</SessionGroup>}
+                {hasArchives && (
+                  <SessionGroup
+                    isFlat={!isArchivedOpen || archived.length === 0}
+                    header={<ArchivedToggle count={archived.length} isOpen={isArchivedOpen} onToggle={() => setArchivedOpen((o) => !o)} />}
+                  >
+                    {isArchivedOpen && archived.length > 0 && renderSessions(archived, true)}
+                  </SessionGroup>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+        {selected && !isNarrow && !isFullscreen && listGrip}
+        {selected && (
+          <SessionDetail
+            key={selected.id}
+            layout={isNarrow ? "tabs" : "columns"}
+            panelTab={settings.panelTab}
+            onPanelTab={(panelTab) => updateSettings({ panelTab })}
+            narrowTab={narrowTab}
+            onNarrowTab={setNarrowTab}
+            between={sideGrip}
+            session={selected}
+            projectName={projectName(selected.projectId)}
+            now={now}
+            isPluginOutdated={outdatedIds.has(selected.id)}
+            foldedSections={folded}
+            actions={actions}
+            isFullscreen={isFullscreen}
+            fileSummary={fileSummary.data}
+            earlierTrails={trails.data?.runs}
+            conversation={conversation}
+            screen={{ text: screen.data?.text, isFailed: screen.isError }}
+            reply={replyOf(selected)}
+            waitAnswers={waitAnswersOf(selected)}
+            onOpenFiles={openFiles}
+            onClose={closeDetail}
+            onToggleFullscreen={toggleFullscreen}
+            onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
+          />
+        )}
       </div>
       <ConfirmDialog
         isOpen={asked !== null}

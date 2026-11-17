@@ -6,17 +6,22 @@ import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx"
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import type { ConversationMessage, ConversationPart } from "../data/conversation.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
-import { pasteLineCount } from "./conversationText.ts";
+import { condenseMessages, groupTools, pasteLineCount, type ToolPart } from "./conversationText.ts";
+import { MessageMarkdown } from "./MessageMarkdown.tsx";
 import { runTimeText } from "./usage.ts";
 import styles from "./ConversationThread.module.css";
 
 // How close to its bottom the person counts as reading the newest message.
 const BOTTOM_PX = 32;
+// sessions-live FR-70: the tool calls shown under a reply before « + N autres appels ».
+const SHOWN_TOOLS = 3;
 
-// sessions-live FR-67 to FR-70: the session's transcript as a read-only thread, oldest first, scrolling inside the section.
+// sessions-live FR-67 to FR-70: the session's transcript as a read-only thread, oldest first, scrolling inside its tab.
 export function ConversationThread({ thread, now }: { thread: Thread; now: number }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const isAtBottom = useRef(true);
+  // FR-68: whether the person reads the bottom, and the newest message they saw there, for the chip of new messages.
+  const [isReadingBottom, setReadingBottom] = useState(true);
+  const [seenOffset, setSeenOffset] = useState(-1);
   const shown = useRef<{ first: number; height: number } | null>(null);
   const { messages } = thread;
   // FR-68: opens on the newest message, follows what grows below while the person is at the bottom, and keeps what they
@@ -31,20 +36,26 @@ export function ConversationThread({ thread, now }: { thread: Thread; now: numbe
     }
     const before = shown.current;
     if (before !== null && first < before.first) box.scrollTop += box.scrollHeight - before.height;
-    else if (before === null || (isAtBottom.current && box.scrollHeight > before.height)) box.scrollTop = box.scrollHeight;
+    else if (before === null || (isReadingBottom && box.scrollHeight > before.height)) box.scrollTop = box.scrollHeight;
     shown.current = { first, height: box.scrollHeight };
   });
-  if (thread.error !== null) return <ErrorMessage>{thread.error}</ErrorMessage>;
-  if (thread.isLoading) return <LoadingState>{t("sessions.conversation.loading")}</LoadingState>;
-  if (!thread.isAvailable) return <p className={styles.muted}>{t("sessions.conversation.unavailable")}</p>;
-  if (messages.length === 0) return <p className={styles.muted}>{t("sessions.conversation.empty")}</p>;
+  if (thread.error !== null) return <div className={styles.notice}><ErrorMessage>{thread.error}</ErrorMessage></div>;
+  if (thread.isLoading) return <div className={styles.notice}><LoadingState>{t("sessions.conversation.loading")}</LoadingState></div>;
+  if (!thread.isAvailable) return <p className={`${styles.notice} ${styles.muted}`}>{t("sessions.conversation.unavailable")}</p>;
+  if (messages.length === 0) return <p className={`${styles.notice} ${styles.muted}`}>{t("sessions.conversation.empty")}</p>;
+  // FR-70: a run of tool calls reads as one message.
+  const shownMessages = condenseMessages(messages);
+  const unseen = isReadingBottom ? 0 : shownMessages.filter((m) => m.offset > seenOffset).length;
   return (
+    <div className={styles.wrap}>
     <div
       ref={scroller}
       className={styles.thread}
       onScroll={(event) => {
         const box = event.currentTarget;
-        isAtBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < BOTTOM_PX;
+        const isBottom = box.scrollHeight - box.scrollTop - box.clientHeight < BOTTOM_PX;
+        setReadingBottom(isBottom);
+        if (isBottom) setSeenOffset(messages[messages.length - 1]?.offset ?? -1);
       }}
     >
       {thread.hasOlder && (
@@ -55,10 +66,17 @@ export function ConversationThread({ thread, now }: { thread: Thread; now: numbe
         </div>
       )}
       <ol className={styles.messages}>
-        {messages.map((m) => (
+        {shownMessages.map((m) => (
           <Message key={m.offset} message={m} now={now} />
         ))}
       </ol>
+    </div>
+      {unseen > 0 && (
+        <button type="button" className={styles.newChip} onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight })}>
+          <ChevronDownIcon />
+          {tn("sessions.conversation.new", unseen)}
+        </button>
+      )}
     </div>
   );
 }
@@ -71,15 +89,46 @@ function Message({ message, now }: { message: ConversationMessage; now: number }
         <b>{t(isPerson ? "sessions.conversation.person" : "sessions.conversation.claude")}</b>
         {message.at && <span className={styles.muted}>{runTimeText(message.at, now)}</span>}
       </div>
-      {message.parts.map((part, i) => (
-        <Part key={i} part={part} />
-      ))}
+      {isPerson ? message.parts.map((part, i) => <Part key={i} part={part} />) : <ClaudeParts parts={message.parts} />}
     </li>
   );
 }
 
+// FR-70, FR-85: Claude's text as Markdown, its consecutive text parts as one, then its tool calls under it, the same call
+// in a row on one line with « ×N », the first three lines shown and the others behind « + N autres appels ».
+function ClaudeParts({ parts }: { parts: ConversationPart[] }) {
+  const [isAllTools, setAllTools] = useState(false);
+  const blocks: (ConversationPart | { kind: "markdown"; text: string })[] = [];
+  for (const part of parts) {
+    if (part.kind === "tool") continue;
+    const last = blocks[blocks.length - 1];
+    if (part.kind === "text" && last?.kind === "markdown") last.text += `\n\n${part.text}`;
+    else blocks.push(part.kind === "text" ? { kind: "markdown", text: part.text } : part);
+  }
+  const toolLines = groupTools(parts.filter((p): p is ToolPart => p.kind === "tool"));
+  const shownLines = isAllTools ? toolLines : toolLines.slice(0, SHOWN_TOOLS);
+  const hiddenCalls = toolLines.slice(shownLines.length).reduce((n, line) => n + line.count, 0);
+  return (
+    <>
+      {blocks.map((block, i) => (block.kind === "markdown" ? <MessageMarkdown key={i} text={block.text} /> : <Part key={i} part={block} />))}
+      {toolLines.length > 0 && (
+        <div className={styles.tools}>
+          {shownLines.map((line, i) => (
+            <Part key={i} part={line.tool} count={line.count} />
+          ))}
+          {hiddenCalls > 0 && (
+            <button type="button" className={styles.more} onClick={() => setAllTools(true)}>
+              {tn("sessions.conversation.moreTools", hiddenCalls)}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 // A paste and a tool line fold and unfold on a tap; the rest shows as it is.
-function Part({ part }: { part: ConversationPart }) {
+function Part({ part, count = 1 }: { part: ConversationPart; count?: number }) {
   const [isOpen, setIsOpen] = useState(false);
   if (part.kind === "text") return <p className={styles.text}>{part.text}</p>;
   if (part.kind === "image") return <span className={styles.image}>{t("sessions.conversation.image")}</span>;
@@ -97,6 +146,7 @@ function Part({ part }: { part: ConversationPart }) {
   const line = (
     <>
       <span className={styles.toolName}>{part.name}</span>
+      {count > 1 && <span className={styles.repeat}>{t("sessions.conversation.repeat", { count })}</span>}
       {part.target && <span className={isOpen ? styles.targetWhole : styles.target}>{part.target}</span>}
     </>
   );

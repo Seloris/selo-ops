@@ -1,27 +1,37 @@
+/* sessions-live FR-01: the page's title, its counts, « Mis à jour » and « Nouvelle session », in the header's line. */
 .top {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
-  padding: 18px 32px 10px;
+  gap: 8px 16px;
+  padding-left: 8px;
+  border-left: var(--border-width) solid var(--border);
 }
 
-.brand {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
-  min-width: 0;
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.95em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
 }
 
 .sub {
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 0.93em;
+  font-size: 0.87em;
+  white-space: nowrap;
   color: var(--text-muted);
+}
+
+.counts {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .todo {
@@ -43,17 +53,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.87em;
+  font-size: 0.84em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--text-muted);
-}
-
-.plugins {
-  font-family: var(--font-mono);
-  font-size: 0.8em;
-  white-space: nowrap;
-  color: var(--text-muted);
+  cursor: default;
 }
 
 .updated svg {
@@ -71,13 +75,27 @@
   to { transform: rotate(360deg); }
 }
 
-@media (max-width: 900px) {
-  .top {
-    padding: 14px 16px 8px;
+/* On the header's line, with its tabs: « à traiter » alone until the screen is wide; on a line of its own (below
+   1100 px, app FR-03), the counts again, the title's rule dropped. */
+@media (min-width: 1100px) and (max-width: 1365px) {
+  .counts {
+    display: none;
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 1099px) {
+  .top {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .top {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
   .newLabel {
     display: none;
   }

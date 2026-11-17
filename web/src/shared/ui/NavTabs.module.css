@@ -51,6 +51,12 @@ button.tab:focus-visible {
   background: var(--surface-2);
 }
 
+.iconOnly {
+  padding: 0;
+  width: calc(var(--control-h) - 4px);
+  justify-content: center;
+}
+
 .disabled {
   cursor: default;
   opacity: 0.6;

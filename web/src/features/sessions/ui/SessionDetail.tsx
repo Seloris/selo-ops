@@ -2,12 +2,15 @@ import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import { ArchiveIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
+import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { ArchiveIcon, BackIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, isLaunch, isTodo, type Session } from "../data/sessionView.ts";
-import type { DetailSection } from "./detailSections.ts";
+import { ageMs, isLaunch, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
+import { panelTabsOf, shownPanelTab, type DetailSection, type NarrowTab, type PanelTab } from "./detailSections.ts";
+import { filterPaths } from "./fileTree.ts";
+import { condenseMessages } from "./conversationText.ts";
 import type { FileSummary } from "../data/useFileSummaryQuery.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
 import { ConversationThread } from "./ConversationThread.tsx";
@@ -28,7 +31,15 @@ import extras from "./NextAction.module.css";
 
 // sessions-live FR-19 to FR-23: everything the export knows of one session, and its actions. A session outside selo
 // (sessions-live FR-30) shows no recap, commits, subagents, files modified nor blueprint: only the export gives them.
+// From 1024 px, the centre (FR-19), then `between` (the page's grip), then the panel and its tabs (FR-83), as three
+// cells of the page's grid; below, one column whose tabs put « Session » before the panel's (FR-84).
 export function SessionDetail({
+  layout,
+  panelTab,
+  onPanelTab,
+  narrowTab,
+  onNarrowTab,
+  between,
   session: s,
   projectName,
   now,
@@ -47,6 +58,14 @@ export function SessionDetail({
   onToggleSection,
   onOpenFiles,
 }: {
+  layout: "columns" | "tabs";
+  // FR-83: the tab chosen, remembered by the page; shown only when the session has it.
+  panelTab: PanelTab;
+  onPanelTab: (tab: PanelTab) => void;
+  // FR-84: the tab shown below 1024 px, « Session » at each opening.
+  narrowTab: NarrowTab;
+  onNarrowTab: (tab: NarrowTab) => void;
+  between: ReactNode;
   session: Session;
   projectName: string;
   now: number;
@@ -58,9 +77,9 @@ export function SessionDetail({
   fileSummary: FileSummary | undefined;
   // The earlier prompts' history, once read (sessions-live FR-41).
   earlierTrails: readonly TrailRun[] | undefined;
-  // The session's transcript as messages, read while « Conversation » is unfolded (sessions-live FR-67, FR-68).
+  // The session's transcript as messages, read while its tab shows (sessions-live FR-67, FR-68).
   conversation: Thread;
-  // sessions-live FR-76: the session's screen, undefined until its first read while « Écran » is unfolded.
+  // sessions-live FR-76: the session's screen, undefined until its first read while « Écran » shows unfolded.
   screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   reply: ComponentProps<typeof ReplyForm> | null;
@@ -79,6 +98,9 @@ export function SessionDetail({
   // The earlier prompts the person unfolded, by their start: folded until then.
   const [runChoices, setRunChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
   const toggleRun = (id: string, isOpen: boolean) => setRunChoices((choices) => new Map(choices).set(id, !isOpen));
+  // sessions-live FR-54: the text the files are filtered on.
+  const [fileFilter, setFileFilter] = useState("");
+  const panelId = useId();
   const awaited = awaitedOf(s);
   const blockers = shownBlockers(s);
   const tag = ageDisplay(s, now);
@@ -153,19 +175,6 @@ export function SessionDetail({
           ))}
         </ul>
       )}
-    </Section>
-  );
-  // sessions-live FR-67: for a session outside selo too; mounted while unfolded only, so it opens on its newest message.
-  const conversationFold = fold("conversation");
-  const conversationSection = (
-    <Section
-      icon={<ChatIcon />}
-      hue="conversation"
-      count={conversation.messages.length}
-      title={t("sessions.detail.conversation")}
-      {...conversationFold}
-    >
-      {!conversationFold.isFolded && <ConversationThread thread={conversation} now={now} />}
     </Section>
   );
   // sessions-live FR-76: only for a session that has a screen; its text as on the terminal, scrolling sideways.
@@ -380,7 +389,7 @@ export function SessionDetail({
       </ol>
     </Section>
   );
-  const agentsSection = !s.isOutsideSelo && (
+  const agentsSection = !s.isOutsideSelo && !isLaunch(s) && (
     <Section icon={<RobotIcon />} hue="agents" count={s.subagents.length} title={t("sessions.detail.subagents")} summary={s.subagents.length ? [...new Set(s.subagents.map((a) => a.type))].join(" · ") : t("sessions.detail.none")} {...fold("agents", s.subagents.length === 0)}>
       <ul className={styles.lines}>
         {s.subagents.map((a, i) => (
@@ -405,36 +414,39 @@ export function SessionDetail({
       )}
     </Section>
   );
+  // sessions-live FR-54: the « Fichiers » tab, its totals, « Explorer » and the filter above the tree.
   const fileStats = fileSummary?.isAvailable ? fileSummary.files : null;
   const totals = fileStats ? fileTotals(fileStats) : null;
-  const filesFold = fold("files", s.touchedFiles.length === 0);
-  const filesSection = !s.isOutsideSelo && (
-    <Section
-      icon={<FolderIcon />}
-      hue="files"
-      count={s.touchedFiles.length}
-      title={t("sessions.detail.files")}
-      summary={s.touchedFiles.length ? s.touchedFiles.map((f) => f.split("/").pop()).join(" · ") : t("sessions.detail.none")}
-      aside={
-        totals && !filesFold.isFolded ? (
-          <>
-            <LineCounts added={totals.added} removed={totals.removed} />
-            {totals.uncommitted > 0 && ` · ${tn("sessions.files.uncommitted", totals.uncommitted)}`}
-          </>
-        ) : null
-      }
-      {...filesFold}
-    >
-      <div className={styles.openFiles}>
-        <Button size="sm" onClick={() => onOpenFiles(null)}>
-          <PopOutIcon />
-          {t("sessions.files.explore")}
-        </Button>
-        <span className={styles.muted}>{t("sessions.files.hint")}</span>
-      </div>
-      <FileTree paths={s.touchedFiles} selected={null} onSelect={(file) => onOpenFiles(file)} stats={fileStats ? new Map(fileStats.map((f) => [f.file, f])) : undefined} />
-    </Section>
-  );
+  const shownFiles = filterPaths(s.touchedFiles, fileFilter);
+  const filesTab =
+    s.touchedFiles.length === 0 ? (
+      <p className={styles.muted}>{t("sessions.detail.none")}</p>
+    ) : (
+      <>
+        <div className={styles.filesHead}>
+          <span className={styles.totals}>
+            {totals && (
+              <>
+                <LineCounts added={totals.added} removed={totals.removed} />
+                {" · "}
+              </>
+            )}
+            {tn("sessions.files.count", s.touchedFiles.length)}
+            {totals && totals.uncommitted > 0 && ` · ${tn("sessions.files.uncommitted", totals.uncommitted)}`}
+          </span>
+          <Button size="sm" onClick={() => onOpenFiles(null)}>
+            <PopOutIcon />
+            {t("sessions.files.explore")}
+          </Button>
+        </div>
+        <SearchInput placeholder={t("sessions.files.filter")} aria-label={t("sessions.files.filter")} value={fileFilter} onChange={(e) => setFileFilter(e.target.value)} />
+        {shownFiles.length > 0 ? (
+          <FileTree paths={shownFiles} selected={null} onSelect={(file) => onOpenFiles(file)} stats={fileStats ? new Map(fileStats.map((f) => [f.file, f])) : undefined} />
+        ) : (
+          <p className={styles.muted}>{t("sessions.files.noMatch")}</p>
+        )}
+      </>
+    );
   const settingsSection = (
     <Section icon={<SlidersIcon />} hue="muted" title={t("sessions.detail.settings")} summary={[s.model, s.effort, s.permissionMode].filter(Boolean).join(" · ") || unknown} {...fold("settings")}>
       <div className={styles.kv}>
@@ -462,125 +474,216 @@ export function SessionDetail({
       </div>
     </Section>
   );
-  return (
-    <>
-      <div className={styles.head}>
-        <div className={styles.row}>
-          <span className={styles.state}>
-            <StateLabel session={s} />
-            {tag.isTag && <Tag>{tag.text}</Tag>}
+  const isColumns = layout === "columns";
+  const worktree = worktreeOf(s.folder);
+  const head = (
+    <div className={styles.head}>
+      <div className={styles.row}>
+        <span className={styles.state}>
+          <StateLabel session={s} />
+          <span className={styles.mono} style={{ color: laneColor(s) }}>
+            {workLabel(s)}
           </span>
+          <OriginTag session={s} />
+          {tag.isTag && <Tag>{tag.text}</Tag>}
+        </span>
+        {isColumns && (
           <span className={styles.headButtons}>
-            <span className={styles.fullscreen}>
-              <IconButton label={isFullscreen ? t("sessions.detail.exitFullscreenHint") : t("sessions.detail.fullscreenHint")} aria-pressed={isFullscreen} onClick={onToggleFullscreen}>
-                {isFullscreen ? <CollapseIcon /> : <ExpandIcon />}
-              </IconButton>
-            </span>
+            <IconButton label={isFullscreen ? t("sessions.detail.exitFullscreenHint") : t("sessions.detail.fullscreenHint")} aria-pressed={isFullscreen} onClick={onToggleFullscreen}>
+              {isFullscreen ? <CollapseIcon /> : <ExpandIcon />}
+            </IconButton>
             <IconButton label={t("sessions.detail.closeHint")} onClick={onClose}>
               <CloseIcon />
             </IconButton>
           </span>
-        </div>
-        <h2 className={styles.title}>{requestText(s)}</h2>
-        {s.note && <NoteText note={s.note} />}
-        <div className={styles.meta}>
-          <span>{projectName}</span>
-          {s.branch && (
-            <span className={styles.branch}>
-              <BranchIcon />
-              <span className={styles.mono}>{s.branch}</span>
-            </span>
-          )}
-          <span className={styles.mono} style={{ color: laneColor(s) }}>{workLabel(s)}</span>
-          <OriginTag session={s} />
-          {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
-          <span>{createdText(s.createdAt, now)}</span>
-          <span>{t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}</span>
-        </div>
-        <div className={styles.actions}>
-          {/* sessions-live FR-77: a launch the export has not seen yet offers only « Arrêter » and « Écran ». */}
-          {!isLaunch(s) && (
-            <>
-              <Button variant="primary" size="sm" onClick={() => actions.onResume(s)}>
-                <OpenIcon />
-                {t("sessions.actions.open")}
-              </Button>
-              <Button size="sm" onClick={() => actions.onEditNote(s)}>
-                <NoteIcon />
-                {t("sessions.actions.note")}
-              </Button>
-              <FlagButton id={s.id} flags={actions.flags} />
-            </>
-          )}
-          {s.canStop && (
-            <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
-              <StopIcon />
-              {t("sessions.actions.stop")}
-            </Button>
-          )}
-          {(s.canArchive || s.isArchived) && (
-            <span className={extras.archive}>
-              {s.canArchive && (
-                <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onArchive(s)}>
-                  <ArchiveIcon />
-                  {t("sessions.actions.archive")}
-                </Button>
-              )}
-              {s.isArchived && (
-                <Button size="sm" onClick={() => actions.onUnarchive(s.id)}>
-                  <UnarchiveIcon />
-                  {t("sessions.actions.unarchive")}
-                </Button>
-              )}
-            </span>
-          )}
-        </div>
-        {!isLaunch(s) && <NotifySwitch id={s.id} flags={actions.flags} />}
+        )}
       </div>
-
-      {isLaunch(s) ? (
-        // sessions-live FR-77: before the export sees it, only what it awaits, its screen and its settings.
-        <div className={styles.body}>
-          {awaitedSection}
-          {screenSection}
-          {settingsSection}
-        </div>
-      ) : isFullscreen ? (
-        // Full screen only: the sections become cards in two stacks, the narrow one with the state of the session
-        // and its outcome (what is awaited, closing, recap and files), the wide one with the conversation, the screen, the usage, the subagents and the settings.
-        <div className={`${styles.body} ${styles.cards}`}>
-          <div className={styles.stack}>
-            {awaitedSection}
+      <h2 className={styles.title}>{requestText(s)}</h2>
+      {s.note && <NoteText note={s.note} />}
+      <div className={styles.meta}>
+        <span>{projectName}</span>
+        {s.branch && (
+          <span className={styles.branch}>
+            <BranchIcon />
+            <span className={styles.mono}>{s.branch}</span>
+          </span>
+        )}
+        {worktree !== null && (
+          <span className={styles.branch} title={t("sessions.worktree.name", { name: worktree })}>
+            <TreeIcon />
+            {worktree}
+          </span>
+        )}
+        {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
+        <span>
+          {createdText(s.createdAt, now)} · {t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}
+        </span>
+      </div>
+      <div className={styles.actions}>
+        {/* sessions-live FR-80: a launch the export has not seen yet offers only « Arrêter » and « Écran ». */}
+        {!isLaunch(s) && (
+          <>
+            <Button variant="primary" size="sm" onClick={() => actions.onResume(s)}>
+              <OpenIcon />
+              {t("sessions.actions.open")}
+            </Button>
+            <Button size="sm" onClick={() => actions.onEditNote(s)}>
+              <NoteIcon />
+              {t("sessions.actions.note")}
+            </Button>
+          </>
+        )}
+        {s.canStop && (
+          <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
+            <StopIcon />
+            {t("sessions.actions.stop")}
+          </Button>
+        )}
+        {!isLaunch(s) && <FlagButton id={s.id} flags={actions.flags} />}
+        {(s.canArchive || s.isArchived) && (
+          <span className={extras.archive}>
+            {s.canArchive && (
+              <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onArchive(s)}>
+                <ArchiveIcon />
+                {t("sessions.actions.archive")}
+              </Button>
+            )}
+            {s.isArchived && (
+              <Button size="sm" onClick={() => actions.onUnarchive(s.id)}>
+                <UnarchiveIcon />
+                {t("sessions.actions.unarchive")}
+              </Button>
+            )}
+          </span>
+        )}
+      </div>
+      {!isLaunch(s) && <NotifySwitch id={s.id} flags={actions.flags} />}
+    </div>
+  );
+  // sessions-live FR-80: before the export sees it, only what it awaits, then its screen and settings in « Détails ».
+  const centre = (
+    <>
+      {head}
+      <div className={styles.sections}>
+        {awaitedSection}
+        {!isLaunch(s) && (
+          <>
             {nextSection}
             {closeSection}
             {recapSection}
             {trailSection}
-            {filesSection}
-          </div>
-          <div className={styles.stack}>
-            {conversationSection}
-            {screenSection}
-            {usageSection}
-            {agentsSection}
-            {settingsSection}
-          </div>
-        </div>
-      ) : (
-        <div className={styles.body}>
-          {awaitedSection}
-          {nextSection}
-          {closeSection}
-          {recapSection}
-          {conversationSection}
-          {screenSection}
-          {trailSection}
-          {filesSection}
-          {usageSection}
-          {agentsSection}
-          {settingsSection}
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </>
+  );
+  const tabs = panelTabsOf({ isOutsideSelo: s.isOutsideSelo, isLaunch: isLaunch(s) });
+  const tab = shownPanelTab(tabs, panelTab);
+  // Below 1024 px, a panel tab the session lacks shows « Session ».
+  const narrowShown: NarrowTab = narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : "session";
+  const panelOf = (shown: PanelTab) =>
+    shown === "conversation" ? (
+      <ConversationThread thread={conversation} now={now} />
+    ) : (
+      <div className={styles.scroll}>
+        <div className={styles.sections}>
+          {shown === "files" ? (
+            <div className={styles.files}>{filesTab}</div>
+          ) : (
+            <>
+              {!isLaunch(s) && usageSection}
+              {agentsSection}
+              {settingsSection}
+              {screenSection}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  const counts = { files: s.touchedFiles.length, conversation: condenseMessages(conversation.messages).length };
+  if (isColumns) {
+    return (
+      <>
+        <section className={styles.column} aria-label={t("sessions.detail.label")}>
+          <div className={styles.scroll}>{centre}</div>
+        </section>
+        {between}
+        <section className={styles.column} aria-label={t("sessions.detail.panel")}>
+          <PanelTabs tabs={tabs} shown={tab} counts={counts} onShow={(next) => onPanelTab(next as PanelTab)} panelId={panelId} />
+          <div id={panelId} role="tabpanel" className={styles.tabBody}>
+            {panelOf(tab)}
+          </div>
+        </section>
+      </>
+    );
+  }
+  return (
+    <section className={`${styles.column} ${styles.single}`} aria-label={t("sessions.detail.label")}>
+      <div className={styles.top}>
+        <IconButton label={t("sessions.detail.back")} onClick={onClose}>
+          <BackIcon />
+        </IconButton>
+        <span className={styles.topTitle}>{requestText(s)}</span>
+      </div>
+      <PanelTabs tabs={["session", ...tabs]} shown={narrowShown} counts={counts} onShow={onNarrowTab} panelId={panelId} />
+      <div id={panelId} role="tabpanel" className={styles.tabBody}>
+        {narrowShown === "session" ? <div className={styles.scroll}>{centre}</div> : panelOf(narrowShown)}
+      </div>
+    </section>
+  );
+}
+
+const TAB_ICONS: Record<NarrowTab, ReactNode> = { session: null, details: <SlidersIcon />, files: <FolderIcon />, conversation: <ChatIcon /> };
+
+// sessions-live FR-83, FR-84: the tabs, each with its count; ← and → move between them once one is focused.
+function PanelTabs({
+  tabs,
+  shown,
+  counts,
+  onShow,
+  panelId,
+}: {
+  tabs: NarrowTab[];
+  shown: NarrowTab;
+  counts: Partial<Record<NarrowTab, number>>;
+  onShow: (tab: NarrowTab) => void;
+  panelId: string;
+}) {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const next = tabs[(tabs.indexOf(shown) + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    if (next === undefined) return;
+    onShow(next);
+    e.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
+  };
+  return (
+    <div className={styles.tabs} role="tablist" onKeyDown={onKeyDown}>
+      {tabs.map((tab) => (
+        <button
+          key={tab}
+          type="button"
+          role="tab"
+          data-tab={tab}
+          className={`${styles.tab} ${styles[`tab-${tab}`] ?? ""}`}
+          aria-selected={tab === shown}
+          aria-controls={panelId}
+          tabIndex={tab === shown ? 0 : -1}
+          onClick={() => onShow(tab)}
+        >
+          {TAB_ICONS[tab]}
+          {tab === "conversation" ? (
+            <>
+              <span className={styles.wide}>{t("sessions.detail.tab.conversation")}</span>
+              <span className={styles.short}>{t("sessions.detail.tab.thread")}</span>
+            </>
+          ) : (
+            t(`sessions.detail.tab.${tab}`)
+          )}
+          {counts[tab] ? <span className={styles.tabCount}>{counts[tab]}</span> : null}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -591,10 +694,8 @@ const HUES = {
   close: styles.hueClose,
   recap: styles.hueRecap,
   agents: styles.hueAgents,
-  files: styles.hueFiles,
   usage: styles.hueUsage,
   trail: styles.hueTrail,
-  conversation: styles.hueConversation,
   next: extras.hueNext,
 };
 

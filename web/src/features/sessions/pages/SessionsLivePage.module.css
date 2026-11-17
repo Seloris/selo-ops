@@ -1,48 +1,64 @@
 .app {
-  /* 600px on a large screen; narrower below, so the list keeps room for the request. */
-  --drawer-w: clamp(420px, 36vw, 600px);
-  /* The shared header sits above: the page fills the rest of the screen. */
+  /* The shared header's line sits above: the page fills the rest of the screen. */
   height: calc(100vh - var(--app-header-h, 0px));
-  min-height: 640px;
+  min-height: 480px;
   display: flex;
   flex-direction: column;
-  /* clip, not hidden: a closed drawer parked off-screen must never be scrolled into view. */
   overflow: clip;
 }
 
-.body {
-  position: relative;
+/* sessions-live FR-18, FR-27: the list alone, or the list, the centre and the panel with a grip between each two. */
+.work {
   flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 32px;
+}
+
+.open .work {
+  grid-template-columns: minmax(240px, var(--list-w)) 12px minmax(420px, 1fr) 12px minmax(320px, var(--side-w));
+  padding: 0 14px 14px;
+}
+
+.list {
+  min-width: 0;
+  min-height: 0;
   display: flex;
-  overflow: clip;
+  flex-direction: column;
 }
 
 .content {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
   overflow: auto;
-  padding: 0 32px 48px;
-  transition: margin-right 0.22s ease;
+  padding-bottom: 48px;
 }
 
-.withPanel .content {
-  margin-right: var(--drawer-w);
+/* FR-82: with a session open, the compact list is a card like the centre and the panel. */
+.open .list {
+  overflow: hidden;
+  background: var(--surface);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--blur);
 }
 
-/* FR-27: the width chosen by dragging the edge (--drawer-chosen-w, set on the page),
-   bounded again when the window shrinks, with the bounds of panelWidth.ts (360px, 560px). */
-.sized {
-  --drawer-w: clamp(360px, var(--drawer-chosen-w), calc(100vw - 560px));
+.open .listHead {
+  padding: 0 8px;
 }
 
-/* FR-37: the detail takes the whole page; the list stays mounted beneath, hidden. */
-.fullscreen,
-.fullscreen.sized {
-  --drawer-w: 100%;
+.open .content {
+  gap: 4px;
+  padding: 0 6px 12px;
+}
+
+/* FR-37: the centre and the panel alone; the list stays mounted beneath, hidden. */
+.fullscreen {
   /* The browser's full screen puts this element alone on the screen: it brings the page's background. */
   height: 100vh;
   min-height: 0;
@@ -50,13 +66,13 @@
   background-image: var(--bg-image);
 }
 
-.fullscreen .content {
-  visibility: hidden;
+.fullscreen .work {
+  grid-template-columns: minmax(420px, 1fr) 12px minmax(320px, var(--side-w));
+  padding-top: 14px;
 }
 
-/* While the edge moves, the list follows it at once. */
-.resizing .content {
-  transition: none;
+.fullscreen .list {
+  display: none;
 }
 
 .error {
@@ -71,25 +87,22 @@
   color: var(--text-muted);
 }
 
-@media (max-width: 900px) {
-  /* The whole page scrolls; the detail covers the screen. */
-  .app {
-    --drawer-w: 100%;
-    height: auto;
-    min-height: 0;
+/* FR-84: below 1024 px, one column; an open session covers it with its tabs. */
+@media (max-width: 1023px) {
+  .work,
+  .open .work {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .content {
-    overflow: visible;
-    padding: 0 16px 32px;
+  .work {
+    padding: 0 16px;
   }
 
-  .withPanel .content {
-    margin-right: 0;
+  .open .work {
+    padding: 0 8px 8px;
   }
 
-  /* A chosen width never applies here: the detail covers the screen. */
-  .sized {
-    --drawer-w: 100%;
+  .open .list {
+    display: none;
   }
 }
