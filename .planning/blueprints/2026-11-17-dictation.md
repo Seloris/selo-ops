@@ -56,5 +56,5 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 - [x] Stage 1 — api
 - [x] Stage 2 — web
 - [x] Review
-- [ ] Browser test
-- [ ] Spec merged
+- [x] Browser test
+- [x] Spec merged

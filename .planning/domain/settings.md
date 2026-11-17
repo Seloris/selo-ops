@@ -19,6 +19,7 @@ What holds for the person's selo settings, whatever the page: its terms and its 
 - **BR-04** — A missing file reads as every setting at its default, and saving creates it; a file that is not valid JSON, or whose root or `env` is not an object, is unreadable and never written.
 - **BR-05** — « Lancer les sessions en CLI », « Worker de vérification » (`worker` BR-02), the phone mode and its delay (`session` BR-32) are settings of Selo Ops itself, never in Claude Code's settings file (BR-01), the same for every browser that opens this Selo Ops: the first two off by default, kept in its own data; the phone mode and its delay in the export's folder, where the selo-feed plugin reads them, a file there that is unreadable read as off and rewritten whole when either is saved.
 - **BR-06** — The delay before Claude Code is a whole number of seconds from 30 to 570, 570 (9 min 30) by default and when the file holds none or an invalid one, since the plugin's waiting hook is killed at 600 s; a value outside is refused and nothing is written.
+- **BR-07** — The OpenAI key of « Dictée » is a setting of Selo Ops itself, kept in its own data, never in Claude Code's settings file, whose `env` every session receives; no browser ever reads it back, only whether one is saved, and it leaves the machine only with a dictation's audio, to OpenAI.
 
 ## Non-goals
 
