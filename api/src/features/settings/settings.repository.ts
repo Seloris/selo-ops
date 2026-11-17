@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
+import { AppError } from "../../shared/errors.js";
 import { appSettings } from "./settings.table.js";
 
 const CLI_LAUNCH = "cliLaunch";
@@ -41,9 +42,14 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
       const value = await read(OPENAI_KEY);
       return typeof value === "string" ? value : null;
     },
+    // `settings` BR-07: a failed query's error holds its parameters, the key with them; the error handler logs a 500.
     setOpenaiKey: async (key) => {
-      if (key !== null) return write(OPENAI_KEY, key);
-      await db.delete(appSettings).where(eq(appSettings.key, OPENAI_KEY));
+      try {
+        if (key !== null) await write(OPENAI_KEY, key);
+        else await db.delete(appSettings).where(eq(appSettings.key, OPENAI_KEY));
+      } catch {
+        throw new AppError(500, "settings_write_failed", "The OpenAI key could not be saved");
+      }
     },
     read,
     write,
