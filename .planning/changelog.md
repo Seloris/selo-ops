@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. Newest day first, newest entry first under its day. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 2026-11-17
+
+- Added — The Windows app takes commands, for you or Claude to drive it without the tray: `selo-ops.exe --restart` restarts what it started, `--mode build` or `--mode dev` switches its mode, without bringing its window to the front.
+
 ## 2026-11-16
 
 - Changed — A session's waiting questions are easier to answer in its detail: several questions show one at a time, as slides with a tab per question ticked once answered, a choice moving on to the next one; short options sit side by side as buttons, and « Autre réponse… » unfolds the free text only when you want it, so a single question is just buttons to tap.

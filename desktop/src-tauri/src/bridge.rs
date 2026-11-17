@@ -1,7 +1,7 @@
 use tauri::{AppHandle, Manager, Url, Webview};
 use tauri_winrt_notification::Toast;
 
-use crate::process::Runner;
+use crate::process::{self, Mode, Runner};
 use crate::tray;
 
 // `desktop` BR-01: Selo Ops' own local addresses, the capability's too.
@@ -75,6 +75,30 @@ pub fn open_links(app: &AppHandle, links: &[Url]) {
     }
 }
 
+// `desktop` FR-09: what a launch of the app's exe asks of the app.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Cli {
+    Restart,
+    Mode(Mode),
+}
+
+pub fn cli_of(args: &[String]) -> Option<Cli> {
+    match args.iter().skip(1).map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["--restart"] => Some(Cli::Restart),
+        ["--mode", "build"] => Some(Cli::Mode(Mode::Build)),
+        ["--mode", "dev"] => Some(Cli::Mode(Mode::Dev)),
+        _ => None,
+    }
+}
+
+// The running app does it without coming to the front, so that a script or an agent can drive it.
+pub fn run_cli(app: &AppHandle, cli: Cli) {
+    match cli {
+        Cli::Restart => process::start(app),
+        Cli::Mode(mode) => tray::switch_mode(app, mode),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,6 +118,17 @@ mod tests {
         assert_eq!(session_path("/?session=abc"), Some("/?session=abc"));
         assert_eq!(session_path("//evil.example/x"), None);
         assert_eq!(session_path("https://evil.example/"), None);
+    }
+
+    #[test]
+    fn the_command_line_reads_restart_and_the_two_modes_only() {
+        let cli = |args: &[&str]| cli_of(&args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>());
+        assert_eq!(cli(&["selo-ops.exe", "--restart"]), Some(Cli::Restart));
+        assert_eq!(cli(&["selo-ops.exe", "--mode", "dev"]), Some(Cli::Mode(Mode::Dev)));
+        assert_eq!(cli(&["selo-ops.exe", "--mode", "build"]), Some(Cli::Mode(Mode::Build)));
+        assert_eq!(cli(&["selo-ops.exe"]), None);
+        assert_eq!(cli(&["selo-ops.exe", "--mode", "prod"]), None);
+        assert_eq!(cli(&["selo-ops.exe", "selo://projects"]), None);
     }
 
     #[test]

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::process::{self, Mode, Runner};
@@ -54,6 +54,27 @@ fn app_icon(app: &AppHandle) -> Image<'static> {
     app.default_window_icon().cloned().expect("the bundle's icon").to_owned()
 }
 
+// The mode's two checks, set again by the menu and by the command line (FR-04, FR-09).
+struct ModeChecks {
+    build: CheckMenuItem<Wry>,
+    dev: CheckMenuItem<Wry>,
+}
+
+// `desktop` FR-04, FR-09: a switch stops what the app started and starts the other mode; the same mode, nothing.
+pub fn switch_mode(app: &AppHandle, mode: Mode) {
+    if let Some(checks) = app.try_state::<ModeChecks>() {
+        // A click toggles a check: both are set again from the chosen mode.
+        let _ = checks.build.set_checked(mode == Mode::Build);
+        let _ = checks.dev.set_checked(mode == Mode::Dev);
+    }
+    let mut settings = process::load_settings(app);
+    if settings.mode != mode {
+        settings.mode = mode;
+        process::save_settings(app, &settings);
+        process::start(app);
+    }
+}
+
 // `desktop` FR-04: the tray icon and its menu.
 pub fn create(app: &AppHandle, mode: Mode) -> tauri::Result<()> {
     let build = CheckMenuItem::with_id(app, "mode-build", "Build", true, mode == Mode::Build, None::<&str>)?;
@@ -70,6 +91,7 @@ pub fn create(app: &AppHandle, mode: Mode) -> tauri::Result<()> {
             &MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?,
         ],
     )?;
+    app.manage(ModeChecks { build, dev });
     TrayIconBuilder::with_id(TRAY)
         .icon(app_icon(app))
         .tooltip("Selo Ops")
@@ -77,18 +99,7 @@ pub fn create(app: &AppHandle, mode: Mode) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "open" => show_window(app),
-            id @ ("mode-build" | "mode-dev") => {
-                let mode = if id == "mode-dev" { Mode::Dev } else { Mode::Build };
-                // A click toggles a check: both are set again from the chosen mode.
-                let _ = build.set_checked(mode == Mode::Build);
-                let _ = dev.set_checked(mode == Mode::Dev);
-                let mut settings = process::load_settings(app);
-                if settings.mode != mode {
-                    settings.mode = mode;
-                    process::save_settings(app, &settings);
-                    process::start(app);
-                }
-            }
+            id @ ("mode-build" | "mode-dev") => switch_mode(app, if id == "mode-dev" { Mode::Dev } else { Mode::Build }),
             "restart" => process::start(app),
             "autostart" => {
                 let launcher = app.autolaunch();

@@ -31,7 +31,7 @@ src-tauri/
     {module}.rs           one module per layer: process, tray, bridge
 ```
 
-The layers, in the order a stage implements them: `config` (`tauri.conf.json`, capability, icons), `process` (starting, watching and stopping what the app launches, the mode), `tray` (icon, menu, badge), `bridge` (the commands the page calls).
+The layers, in the order a stage implements them: `config` (`tauri.conf.json`, capability, icons), `process` (starting, watching and stopping what the app launches, the mode), `tray` (icon, menu, badge), `bridge` (the commands the page calls, and the exe's command line).
 
 ## Conventions
 
@@ -52,3 +52,4 @@ The layers, in the order a stage implements them: `config` (`tauri.conf.json`, c
 - Prerequisites, once: Rust (`rustup`, the `stable-x86_64-pc-windows-msvc` toolchain), Microsoft C++ Build Tools (« Desktop development with C++ »), WebView2 (shipped with Windows 11), Node 22 or later; then `npm ci` here, and `npm run build` in `api/` and `web/` for the « Build » mode.
 - Dev: `npm run tauri dev` (the app rebuilt on each Rust change; it starts Selo Ops in its remembered mode).
 - Installer: `npm run tauri build` → `src-tauri/target/release/bundle/msi/`; installed once on the host, rebuilt only when the Rust or the config changes.
+- Command line (`desktop` FR-09), on the installed app: `"C:/Program Files/Selo Ops/selo-ops.exe" --restart` restarts what the app started (an API rebuilt by the root's rebuild hook is picked up), `--mode build` or `--mode dev` switches the mode. To the running app it returns at once and prints nothing; when the app is not running, the call becomes the app, and Git Bash waits on it: run it detached (`cmd //c start "" "C:/Program Files/Selo Ops/selo-ops.exe" --restart`, or as a background command). Check the result on the mode's address (`http://localhost:3000/health` in « Build »).

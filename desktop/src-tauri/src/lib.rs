@@ -10,8 +10,12 @@ use process::Runner;
 
 pub fn run() {
     let app = tauri::Builder::default()
-        // `desktop` FR-07: first, so that a second launch only brings the running app to the front.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_window(app)))
+        // `desktop` FR-07, FR-09: first, so that a second launch only brings the running app to the front, or hands it
+        // its command.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| match bridge::cli_of(&args) {
+            Some(cli) => bridge::run_cli(app, cli),
+            None => tray::show_window(app),
+        }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .manage(Runner::default())
@@ -25,6 +29,14 @@ pub fn run() {
             if !cfg!(debug_assertions) && !settings.is_autostart_set {
                 let _ = app.autolaunch().enable();
                 settings.is_autostart_set = true;
+                process::save_settings(handle, &settings);
+            } else if !cfg!(debug_assertions) && app.autolaunch().is_enabled().unwrap_or(false) {
+                // Written again at each start: an install that renamed or moved the exe would leave it pointing nowhere.
+                let _ = app.autolaunch().enable();
+            }
+            // `desktop` FR-09: a first launch with `--mode` starts in that mode; `--restart` has nothing to restart yet.
+            if let Some(bridge::Cli::Mode(mode)) = bridge::cli_of(&std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()).collect::<Vec<_>>()) {
+                settings.mode = mode;
                 process::save_settings(handle, &settings);
             }
             tray::create(handle, settings.mode)?;
