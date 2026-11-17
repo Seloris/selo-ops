@@ -1,5 +1,6 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -398,6 +399,57 @@ describe("sessions routes", () => {
       // Assert
       expect(session.isRequestImage).toBe(true);
       expect(session.runs.map((r) => r.isRequestImage)).toEqual([false, true]);
+    });
+
+    it("keeps the latest person's request as the session's request while Selo Ops' events prompts follow it", async () => {
+      // Arrange
+      const events = `${EVENTS_TITLE}
+
+Selo Ops' events: the states your child sessions entered`;
+      const first = buildRun({ request: "Orchestre la refonte du header", since: "2026-01-01T08:00:00.000Z" });
+      const reply = buildRun({ request: "Ajoute aussi le footer", since: "2026-01-01T09:00:00.000Z" });
+      const current = buildRun({ request: events, since: "2026-01-01T11:00:00.000Z" });
+      const runs = [first, buildRun({ request: events, since: "2026-01-01T08:30:00.000Z" }), reply, current];
+      ctx.seed.session(buildSessionFile({ current, runs }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.request).toBe("Ajoute aussi le footer");
+      expect(session.runs.map((r) => r.request)).toEqual(["Orchestre la refonte du header", events, "Ajoute aussi le footer", events]);
+    });
+
+    it("takes the cut mark and the image-only mark of the run whose request the session shows", async () => {
+      // Arrange
+      const image = { type: "user", message: { role: "user", content: [{ type: "image", source: { data: "iVBOR" } }] } };
+      const transcriptPath = ctx.seed.transcript("C--code-ledger-api", "s-image-events", [image]);
+      const first = buildRun({ request: "", since: "2026-01-01T08:00:00.000Z", transcriptFrom: 0 });
+      const current = buildRun({ request: `${EVENTS_TITLE}
+
+${"x".repeat(200)}`.slice(0, 200), since: "2026-01-01T09:00:00.000Z" });
+      ctx.seed.session(buildSessionFile({ transcriptPath, current, runs: [first, current] }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ request: "", isRequestCut: false, isRequestImage: true });
+    });
+
+    it("shows Selo Ops' events prompt as the session's request when every run the export keeps is one", async () => {
+      // Arrange
+      const events = `${EVENTS_TITLE}
+
+Selo Ops' events`;
+      const current = buildRun({ request: events, since: "2026-01-01T09:00:00.000Z" });
+      ctx.seed.session(buildSessionFile({ current, runs: [buildRun({ request: events, since: "2026-01-01T08:00:00.000Z" }), current] }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.request).toBe(events);
     });
 
     it("groups the sessions of a worktree under their repository's project, each with its own branch", async () => {

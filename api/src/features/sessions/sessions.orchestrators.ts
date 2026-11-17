@@ -31,7 +31,7 @@ const RETRY_MS = 60_000;
 
 // The prompt is one argument of `claude`, as a launch's command: the same bound, well under Windows' command line.
 export const EVENTS_PROMPT_MAX = 20_000;
-// `session` BR-37: the first line becomes the orchestrator's row request, as any reply's does.
+// `session` BR-10: a run whose request opens with it never gives the orchestrator's row its request; its runs list still shows it.
 export const EVENTS_TITLE = "Selo Ops : du nouveau dans tes sessions enfants";
 // Cut so that the header and one event always fit: a batch always sends its oldest event.
 const ID_MAX = 200;

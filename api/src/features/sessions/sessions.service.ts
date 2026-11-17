@@ -5,6 +5,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
 import { bugMonitorIdOf } from "./sessions.bugmonitor.js";
+import { EVENTS_TITLE } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
@@ -117,6 +118,10 @@ export function modelOf(file: SessionFile): string | null {
 const mainRunsOf = (file: SessionFile, current: ExportRun) =>
   [...file.runs.filter((r) => !r.agentId && r.id !== current.id), ...(current.agentId ? [] : [current])].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 
+// `session` BR-10: Selo Ops' prompt of an orchestrator's events (BR-42) is never the session's request: the latest main run
+// whose request is not one gives it, the current run when every run the export keeps is one.
+const isEventsRun = (r: ExportRun) => cleanRequest(r.request ?? "").text.startsWith(EVENTS_TITLE);
+
 const toSubagent = (r: ExportRun) => ({
   type: r.request ?? "",
   task: r.task ?? null,
@@ -219,7 +224,9 @@ function toSession(
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
-  const { text, isCut } = cleanRequest(current.request ?? "");
+  const mainRuns = mainRunsOf(file, current);
+  const requestRun = isEventsRun(current) ? (mainRuns.filter((r) => !isEventsRun(r)).pop() ?? current) : current;
+  const { text, isCut } = cleanRequest(requestRun.request ?? "");
   const since = Date.parse(current.since);
   const subagents = file.runs.filter((r) => r.agentId && Date.parse(r.since) >= since);
   const isClosed = file.status === "ended";
@@ -268,7 +275,7 @@ function toSession(
     isTrailCut: current.trailCut ?? false,
     request: text,
     isRequestCut: isCut,
-    isRequestImage: imageRequestRunIds.has(current.id),
+    isRequestImage: imageRequestRunIds.has(requestRun.id),
     blueprint: current.blueprint ? `.planning/blueprints/${current.blueprint}.md` : null,
     step: current.step ?? null,
     substep: current.substep ?? null,
@@ -296,7 +303,7 @@ function toSession(
     subagents: subagents.map(toSubagent),
     usage: usageOf(file.usage),
     runUsage: current.usage ?? null,
-    runs: mainRunsOf(file, current).map((r) => {
+    runs: mainRuns.map((r) => {
       const request = cleanRequest(r.request ?? "");
       return {
         since: r.since,
