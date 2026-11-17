@@ -81,11 +81,12 @@ export const sessionNextLaunches = pgTable(
 export type SessionNextLaunch = typeof sessionNextLaunches.$inferSelect;
 
 // The session that started another one through Selo Ops' launch (`session` BR-38), recorded at the launch and kept for
-// good: `next` from an « Action suivante » in a new session, `named` when the launch named its parent (BR-40).
+// good: `next` from an « Action suivante » in a new session, `named` when the launch named its parent (BR-40), `embedded`
+// for the free session whose exchange an orchestrator's launch carried (BR-43).
 export const sessionParents = pgTable("session_parents", {
   sessionId: text().primaryKey(),
   parentId: text().notNull(),
-  how: text({ enum: ["next", "named"] }).notNull(),
+  how: text({ enum: ["next", "named", "embedded"] }).notNull(),
   linkedAt: timestamp({ withTimezone: true }).notNull(),
 });
 

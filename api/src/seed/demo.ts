@@ -580,6 +580,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   }
   const parents = createSessionParentRepository(db);
   for (const id of ORCHESTRATOR_CHILDREN) await parents.save({ sessionId: id, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 900 * 1000) });
+  // `session` BR-43: the free session listed under the orchestrator its exchange started, as a launch from it links it.
+  await parents.save({ sessionId: FREE_EXCHANGE_SESSION, parentId: ORCHESTRATOR, how: "embedded", linkedAt: new Date(now - 3000 * 1000) });
   await createSessionOrchestratorRepository(db).save({ sessionId: ORCHESTRATOR, request: "Préparer la version 2.4 : le mode hors-ligne des tournées, puis la purge du cache des photos", launchedAt: new Date(now - 3000 * 1000) });
   for (const h of historySessions({ now, rootOf: (project) => `${ROOT}/${project}`, repoOf, writtenBy: DEMO_SELO_FEED_VERSION })) {
     writeJson(join(opsDir, "sessions"), `${h.file.sessionId}.json`, h.file);

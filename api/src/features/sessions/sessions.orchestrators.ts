@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError } from "../../shared/errors.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import type { SessionOrchestratorRepository, SessionStopRepository } from "./sessions.repository.js";
+import type { SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { sessionStateSchema, type Session, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
@@ -138,12 +138,14 @@ export function eventSender({
 export function createOrchestratorEvents({
   appSettings,
   orchestrators,
+  parents,
   stops,
   sessions,
   clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
+  parents: Pick<SessionParentRepository, "list">;
   stops: Pick<SessionStopRepository, "list">;
   sessions: Pick<SessionService, "reply">;
   clock: Clock;
@@ -166,7 +168,9 @@ export function createOrchestratorEvents({
           try {
             const ids = new Set((await orchestrators.list()).map((o) => o.sessionId));
             const byId = new Map(list.sessions.map((s) => [s.id, s]));
-            const added = changed.filter((s) => s.parentId !== null && ids.has(s.parentId) && isEvent(s));
+            // `session` BR-41: the free session embedded in an orchestrator (BR-43) is the person's conversation, no event.
+            const embedded = new Set((await parents.list()).filter((p) => p.how === "embedded").map((p) => p.sessionId));
+            const added = changed.filter((s) => s.parentId !== null && ids.has(s.parentId) && !embedded.has(s.id) && isEvent(s));
             const queue = await update((before) => {
               const next: Queue = { ...before };
               for (const s of added) next[s.parentId!] = [...(next[s.parentId!] ?? []), eventOf(s)];

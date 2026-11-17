@@ -142,7 +142,7 @@ describe("demo", { timeout: 30_000 }, () => {
     ]);
   });
 
-  it("holds an orchestrator with two children waiting on the person or at work (`session` BR-38)", async () => {
+  it("holds an orchestrator with two children waiting on the person or at work (`session` BR-38), and the free session embedded in it (BR-43)", async () => {
     // Arrange
     const app = await demoApp();
 
@@ -152,7 +152,8 @@ describe("demo", { timeout: 30_000 }, () => {
     // Assert
     const { sessions } = sessionsResponseSchema.parse(res.body);
     const children = sessions.filter((s) => s.parentId !== null);
-    expect(children).toHaveLength(2);
+    expect(children).toHaveLength(3);
+    expect(children.find((c) => c.id === "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36")?.request).toBe("Pourquoi le build du front casse depuis ce matin ?");
     expect(new Set(children.map((c) => c.parentId)).size).toBe(1);
     expect(sessions.find((s) => s.id === children[0]?.parentId)?.isOrchestrator).toBe(true);
     expect(children.some((c) => c.state === "awaiting-answer")).toBe(true);

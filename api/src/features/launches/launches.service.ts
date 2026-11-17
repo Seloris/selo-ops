@@ -88,6 +88,15 @@ export function createLaunchService({
           console.error("parent link not recorded:", error instanceof Error ? error.message : error);
         }
       }
+      // `session` BR-43: the free session listed under the orchestrator, unless it has a parent already or is the
+      // orchestrator's own; the session started whatever the record does.
+      if (sessionId !== null && exchange !== null && input.freeSessionId !== undefined && input.freeSessionId !== parentId) {
+        try {
+          await parents.save({ sessionId: input.freeSessionId, parentId: sessionId, how: "embedded", linkedAt: clock.now() });
+        } catch (error) {
+          console.error("free session link not recorded:", error instanceof Error ? error.message : error);
+        }
+      }
       // `session` BR-41: an orchestrator is sent its children's states (BR-42); the session started whatever the record does.
       if (sessionId !== null && input.isOrchestrator === true) {
         try {

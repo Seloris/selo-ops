@@ -5,7 +5,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionOrchestrators } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildPendingFile, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -212,6 +212,28 @@ describe("orchestrator events", () => {
       expect(afterWorking).toEqual({});
       expect((await list()).find((s) => s.id === CHILD_ID)).toMatchObject({ state: "stopped", isStopped: true });
       expect(await queued()).toEqual({});
+    });
+
+    it.each<[string, ExportRun["phase"]]>([
+      ["« Tour terminé »", "turn-ended"],
+      ["« Job done »", "job-done"],
+    ])("queues nothing for, and never archives, the free session embedded in it entering %s", async (_, phase) => {
+      // Arrange
+      await launchOrchestrator().expect(201);
+      await ctx.db.insert(sessionParents).values({ sessionId: CHILD_ID, parentId: ORCHESTRATOR_ID, how: "embedded", linkedAt: ctx.clock.now() });
+      file(ORCHESTRATOR_ID, "working");
+      const child = file(CHILD_ID, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(child, phase);
+      await watch.tick();
+
+      // Assert
+      expect(await queued()).toEqual({});
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+      expect(ctx.stops).toEqual([]);
     });
 
     it("still archives a child done, after queuing its « Job done »", async () => {

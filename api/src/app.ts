@@ -160,7 +160,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(bugsRoutes({ bugs: createBugService({ bugsDir: bugMonitor.bugsDir, appSettings, monitor: bugMonitors, clock }) }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, stops: sessionStops, sessions, clock });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, clock });
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
   // sessions per tick for the pushes, the orchestrators' events (`session` BR-42), the bug monitor (`bug-monitor` BR-02,
   // BR-03) and the children done (BR-40).

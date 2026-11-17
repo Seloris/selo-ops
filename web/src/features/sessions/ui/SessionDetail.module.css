@@ -871,7 +871,7 @@ button.promptRow:hover .foldc {
   color: var(--text-muted);
 }
 
-/* sessions-live FR-92: « Lancée par {titre du parent} », under the project, opening the parent. */
+/* sessions-live FR-92: « Sous-session de {titre du parent} », under the project, opening the parent. */
 .launchedBy {
   justify-self: start;
   padding: 0;

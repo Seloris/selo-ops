@@ -1,10 +1,12 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { FIRST_PROMPT_MAX } from "../../src/features/launches/launches.prompt.js";
+import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { sessionParents } from "../../src/features/sessions/sessions.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // sessions-live FR-96, `session` BR-43: an orchestrator started from a free session's exchange, read from that session's
 // own transcript (a fake launcher here, never `claude`).
@@ -131,7 +133,7 @@ describe("POST /v1/projects/:id/sessions — from a free session's exchange", ()
     expect(res.status).toBe(201);
   });
 
-  it("records no parent: the orchestrator is a session of its own", async () => {
+  it("records the free session as the orchestrator's embedded child, listed with that parent, the orchestrator with none", async () => {
     // Arrange
     const id = freeSession([person("On garde le cache ?")]);
 
@@ -139,7 +141,48 @@ describe("POST /v1/projects/:id/sessions — from a free session's exchange", ()
     await launch({ freeSessionId: id }).expect(201);
 
     // Assert
+    expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: id, parentId: LAUNCHED_SESSION_ID, how: "embedded", linkedAt: ctx.clock.now() }]);
+    const sessions = sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
+    expect(sessions.find((s) => s.id === id)?.parentId).toBe(LAUNCHED_SESSION_ID);
+    expect(sessions.find((s) => s.id === LAUNCHED_SESSION_ID)?.parentId).toBeNull();
+    expect(firstPrompt()).toContain("now listed as your child");
+    expect(firstPrompt()).toContain("the free session whose exchange you were given aside");
+  });
+
+  it("keeps a free session's parent, and still starts the orchestrator", async () => {
+    // Arrange
+    const id = freeSession([person("On garde le cache ?")]);
+    await ctx.db.insert(sessionParents).values({ sessionId: id, parentId: UNKNOWN_ID, how: "named", linkedAt: ctx.clock.now() });
+
+    // Act
+    const res = await launch({ freeSessionId: id });
+
+    // Assert
+    expect(res.status).toBe(201);
+    expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: id, parentId: UNKNOWN_ID, how: "named", linkedAt: ctx.clock.now() }]);
+  });
+
+  it("links nothing when the launch did not return the orchestrator's session id", async () => {
+    // Arrange
+    const id = freeSession([person("On garde le cache ?")]);
+    ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-1234", sessionId: null }));
+
+    // Act
+    await launch({ freeSessionId: id }).expect(201);
+
+    // Assert
     expect(await ctx.db.select().from(sessionParents)).toEqual([]);
+  });
+
+  it("links no cycle when the launch also names the free session as the orchestrator's parent", async () => {
+    // Arrange
+    const id = freeSession([person("On garde le cache ?")]);
+
+    // Act
+    await launch({ freeSessionId: id, source: { sessionId: id, runId: "run-1" } }).expect(201);
+
+    // Assert
+    expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, parentId: id, how: "next", linkedAt: ctx.clock.now() }]);
   });
 
   it("refuses a free session of another project with 400", async () => {
@@ -200,5 +243,6 @@ describe("POST /v1/projects/:id/sessions — from a free session's exchange", ()
     const prompt = firstPrompt();
     expect(prompt.startsWith("Mets en œuvre ce que l'échange a conclu\n\nSelo Ops' orchestrator instructions")).toBe(true);
     expect(prompt).not.toContain("The exchange of the free session");
+    expect(await ctx.db.select().from(sessionParents)).toEqual([]);
   });
 });
