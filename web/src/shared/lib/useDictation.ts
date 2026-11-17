@@ -85,7 +85,6 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
       return;
     }
     const chunks: Blob[] = [];
-    const timer = window.setTimeout(() => rec.stop(), MAX_RECORDING_MS);
     rec.ondataavailable = (event) => chunks.push(event.data);
     rec.onstop = () => {
       window.clearTimeout(timer);
@@ -98,15 +97,25 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
         .then(insert, (error: unknown) => setNote(noteOf(error)))
         .finally(() => setPhase("idle"));
     };
+    // A recorder that refuses to start (a track already ended) says so and frees the microphone, never silently.
+    try {
+      rec.start();
+    } catch {
+      release();
+      setNote("failed");
+      return;
+    }
+    // Set once started: onstop, which clears it, only fires later.
+    const timer = window.setTimeout(() => rec.stop(), MAX_RECORDING_MS);
     recorder.current = rec;
-    rec.start();
     setStartedAt(Date.now());
     setPhase("recording");
   };
 
   const toggle = () => {
     if (phase === "recording") recorder.current?.stop();
-    else if (phase === "idle") void start();
+    // No unhandled rejection: every step of start() catches its own failure, this is the last guard.
+    else if (phase === "idle") start().catch(() => setNote("failed"));
   };
 
   return { phase, startedAt, note, isBlocked: block !== null, toggle };
