@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BUG_EVENTS_TITLE, bugEventsPromptOf, bugMonitorInstructionsOf, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { FIRST_PROMPT_MAX } from "../../src/features/launches/launches.prompt.js";
+import { BUG_EVENTS_TITLE, bugAnalysisPromptOf, bugAnalysisRequestOf, bugEventsPromptOf, bugMonitorInstructionsOf, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestrators.js";
 
 // `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events, both restating the bug
@@ -132,46 +133,40 @@ describe("the fix requests (`bug-monitor` BR-07)", () => {
   });
 });
 
-describe("the analysis requests (`bug-monitor` BR-08)", () => {
-  const analysis = (overrides: Partial<BugEvent> = {}, text: string | null = "Le bouton reste gris") => ({ kind: "analysis" as const, ...event(overrides), text });
-  const fix = (bugId: string) => ({ kind: "fix" as const, bugId, file: `${place.bugsDir}/${bugId}.json` });
+describe("the analysis session (`bug-monitor` BR-08)", () => {
+  const request = bugAnalysisRequestOf({ id: SESSION_ID, name: null, request: "Ajoute un tag" });
 
-  it("tells the monitor to analyse each one as an event, the person's note as its lead", () => {
-    // Act
-    const prompt = bugMonitorInstructionsOf(place);
-
-    // Assert
-    expect(prompt).toContain("analysis requests");
-    expect(prompt).toContain("the person's note as your lead");
+  it("is named by the session's name, else its request", () => {
+    // Act, Assert
+    expect(request).toBe(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :`);
+    expect(bugAnalysisRequestOf({ id: SESSION_ID, name: "Tags", request: "Ajoute un tag" })).toBe(`Retour bug sur la session ${SESSION_ID} (« Tags ») :`);
   });
 
-  it("lists them after the fix requests under their own heading, each with the person's note, never as a fix", () => {
+  it("opens with the request and the person's text, then the session as read and the monitor's steps, starting no session", () => {
     // Act
-    const { prompt, sent } = bugEventsPromptOf(place, [analysis({ sessionId: "first" }), event(), fix("20261117-101500-1"), analysis({ sessionId: "second" }, null)]);
+    const prompt = bugAnalysisPromptOf(place, request, "Le bouton reste gris", event());
 
     // Assert
-    expect(sent).toBe(4);
-    const events = prompt.indexOf("Events, oldest first:");
-    const fixes = prompt.indexOf("Fix requests, oldest first:");
-    const analyses = prompt.indexOf("Analysis requests, oldest first:");
-    expect(fixes).toBeGreaterThan(events);
-    expect(analyses).toBeGreaterThan(fixes);
-    expect(prompt.slice(events, analyses)).not.toContain("Session first");
-    expect(prompt.slice(fixes, analyses)).not.toContain("Bug undefined");
-    expect(prompt.slice(analyses)).toContain("1. Session first · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté\n   Person's note: Le bouton reste gris");
-    expect(prompt.slice(analyses)).toContain("2. Session second · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté\n   Person's note: (none)");
+    expect(prompt.startsWith(`${request}\nLe bouton reste gris\n\n`)).toBe(true);
+    expect(prompt).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
+    expect(prompt).toContain("their text above, when there is one, is your lead");
+    expect(prompt).toContain("fix nothing yourself, start no session, commit nothing");
+    expect(prompt).not.toContain("fix requests");
+    expect(prompt).toContain("Look for bugs of Selo Ops or selo only");
+    expect(prompt).toContain(`${place.bugsDir}/{id}.json`);
   });
 
-  it("sends only a prefix of the queue when the bound cuts it", () => {
-    // Arrange
-    const events = [...Array.from({ length: 30 }, () => event({ request: huge("r"), recap: huge("c") })), analysis()];
-
+  it("stays within the first prompt's size whatever the session's fields", () => {
     // Act
-    const { prompt, sent } = bugEventsPromptOf(place, events);
+    const prompt = bugAnalysisPromptOf(place, bugAnalysisRequestOf({ id: huge("i"), name: huge("n"), request: "" }), "x".repeat(2000), event({ request: huge("r"), recap: huge("c"), project: huge("p"), folder: huge("f") }));
 
     // Assert
-    expect(sent).toBeLessThan(30);
-    expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
-    expect(prompt).not.toContain("Analysis requests");
+    expect(prompt.length).toBeLessThanOrEqual(FIRST_PROMPT_MAX);
+  });
+
+  it("is no longer announced to the monitor", () => {
+    // Act, Assert
+    expect(bugMonitorInstructionsOf(place)).not.toContain("analysis requests");
   });
 });
+

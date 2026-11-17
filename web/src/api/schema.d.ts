@@ -659,7 +659,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a session to the bug monitor for analysis, with the person's optional text: queued with the monitor's events */
+        /** Send a session to the bug monitor for analysis, with the person's optional text: starts an analysis session under the recorded monitor */
         post: {
             parameters: {
                 query?: never;
@@ -677,7 +677,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Queued for the monitor */
+                /** @description The analysis session started */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -693,8 +693,17 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The export lists no such session */
+                /** @description The export lists no such session (not_found), or no project holds Selo Ops' checkout (checkout_not_found) */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No bug monitor is recorded yet (bug_monitor_not_started) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -704,6 +713,24 @@ export interface paths {
                 };
                 /** @description The session is the bug monitor (is_bug_monitor), « Moniteur de bugs » is off (bug_monitor_off) or « Lancer les sessions en CLI » is off (cli_launch_off) */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found) or failed to start the session (launch_failed), its own words as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not start the session within 30 s (launch_timeout) */
+                504: {
                     headers: {
                         [name: string]: unknown;
                     };

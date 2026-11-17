@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
-import { BusinessRuleError, NotFoundError } from "../../shared/errors.js";
+import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import { launchCallOf } from "../launches/launches.prompt.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
@@ -9,7 +9,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { afterSent, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, storeOf, type Recipient } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
-import { BUG_ANALYSIS_MAX, type Session, type SessionsResponse } from "./sessions.schema.js";
+import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 // `bug-monitor` BR-01 to BR-06: one session, kept for good, sent each « Job done » as an event and writing the bug list.
@@ -39,15 +39,19 @@ export type BugEvent = z.infer<typeof eventSchema>;
 // (those recorded before it have none).
 const fixSchema = z.object({ kind: z.literal("fix"), bugId: z.string(), file: z.string() });
 export type BugFixRequest = z.infer<typeof fixSchema>;
-// `bug-monitor` BR-08: a session the person sent to the monitor to analyse, with their text (null when left empty).
-const analysisSchema = eventSchema.extend({ kind: z.literal("analysis"), text: z.string().nullable() });
-export type BugAnalysisRequest = z.infer<typeof analysisSchema>;
-type QueuedEvent = BugEvent | BugFixRequest | BugAnalysisRequest;
+type QueuedEvent = BugEvent | BugFixRequest;
 const kindOf = (e: QueuedEvent) => ("kind" in e ? e.kind : "event");
-// The monitor recorded and its events not sent yet, oldest first, kept across restarts; an analysis tried before a
-// session event, which would take it with its extra keys stripped. `predecessors`: the sessions it went on from after a
-// `/clear` (BR-10), never events (BR-03); absent from a state recorded before them.
-const stateSchema = z.object({ sessionId: z.string().nullable(), events: z.array(z.union([fixSchema, analysisSchema, eventSchema])), predecessors: z.array(z.string()).default([]) });
+// The monitor recorded and its events not sent yet, oldest first, kept across restarts; an analysis request queued before
+// BR-08 started its own session reads as a plain event, its extra keys stripped. `predecessors`: the sessions it went on
+// from after a `/clear` (BR-10); `analyses`: the analysis sessions started for it (BR-08); neither is ever an event
+// (BR-03), and both are absent from a state recorded before them.
+const stateSchema = z.object({
+  sessionId: z.string().nullable(),
+  events: z.array(z.union([fixSchema, eventSchema])),
+  predecessors: z.array(z.string()).default([]),
+  // shortcut: the list only grows; trim it if it ever matters.
+  analyses: z.array(z.string()).default([]),
+});
 type BugMonitorState = z.infer<typeof stateSchema>;
 
 // `session` BR-28: the recorded monitor, resumed open or closed.
@@ -73,6 +77,14 @@ interface Place {
   root: string;
 }
 
+// `bug-monitor` BR-05: how a session is analysed, shared by the monitor's prompts and an analysis session's (BR-08);
+// `starts`: the sessions it may start.
+const stepsOf = ({ bugsDir, apiUrl }: Omit<Place, "root">, starts: string) => `1. Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions (its entry whose \`id\` matches; GET ${apiUrl}/v1/projects lists the projects) and GET ${apiUrl}/v1/sessions/{id}/conversation.
+2. Look for bugs of Selo Ops or selo only: a defect of Selo Ops the session met and left unfixed, or a failure of selo or Selo Ops while it ran (a wrong state, a hook or export failure, a broken step). Never a defect of another project: the session's own project is not yours to watch. A session that went well adds none.
+3. Read the bug list first: one JSON file per bug in ${bugsDir}. A bug the list already holds with \`status\` "open" or "launched" is not added again.
+4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; Selo Ops and the person set the others: "launched", "fixed", "dismissed"), \`project\` ({ "name", "folder" } of the analysed session's project, as Selo Ops lists it, for information only; null when none), \`sessionId\` (the analysed session's id, so that a fix can read that session's data again), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it in Selo Ops' checkout: what goes wrong, where, and what the fix must achieve, naming that session's id), \`createdAt\` and \`updatedAt\` (ISO 8601). Write \`title\`, \`description\`, \`evidence\` and \`fixPrompt\` in French, even when the session and its conversation are in English; keep code, paths, commands and ids as they are.
+5. Write nothing but new bug files: never rewrite nor delete one, fix nothing yourself, ${starts}, commit nothing.`;
+
 // Restated in each prompt: the monitor's context may be compacted or cleared between two of them.
 function rulesOf({ bugsDir, apiUrl, root }: Place): string {
   const folder = root.replace(/\\/g, "/");
@@ -89,17 +101,11 @@ function rulesOf({ bugsDir, apiUrl, root }: Place): string {
   });
   return `You are Selo Ops' bug monitor (« ${BUG_MONITOR_NAME} »). Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:
 
-1. Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions (its entry whose \`id\` matches; GET ${apiUrl}/v1/projects lists the projects) and GET ${apiUrl}/v1/sessions/{id}/conversation.
-2. Look for bugs of Selo Ops or selo only: a defect of Selo Ops the session met and left unfixed, or a failure of selo or Selo Ops while it ran (a wrong state, a hook or export failure, a broken step). Never a defect of another project: the session's own project is not yours to watch. A session that went well adds none.
-3. Read the bug list first: one JSON file per bug in ${bugsDir}. A bug the list already holds with \`status\` "open" or "launched" is not added again.
-4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; Selo Ops and the person set the others: "launched", "fixed", "dismissed"), \`project\` ({ "name", "folder" } of the analysed session's project, as Selo Ops lists it, for information only; null when none), \`sessionId\` (the analysed session's id, so that a fix can read that session's data again), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it in Selo Ops' checkout: what goes wrong, where, and what the fix must achieve, naming that session's id), \`createdAt\` and \`updatedAt\` (ISO 8601). Write \`title\`, \`description\`, \`evidence\` and \`fixPrompt\` in French, even when the session and its conversation are in English; keep code, paths, commands and ids as they are.
-5. Write nothing but new bug files: never rewrite nor delete one, fix nothing yourself, start no session but the fixes Selo Ops sends you, commit nothing.
+${stepsOf({ bugsDir, apiUrl }, "start no session but the fixes Selo Ops sends you")}
 
 Selo Ops also sends you fix requests: bugs the person sent you to fix, each already "launched". For each one, read the bug's file, then start one child session through Selo Ops' launch, in Selo Ops' checkout ${folder}:
    ${call}.
-   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {fixPrompt}, {sessionId} and {title}: the bug's, JSON-escaped (\\" \\\\ and \\n). One session per fix request, never one the person did not send you.
-
-Selo Ops also sends you analysis requests: sessions the person asks you to analyse, whatever their state, even one analysed before. Analyse each one as an event (steps 1 to 5), the person's note as your lead when there is one: the person saw something wrong there.`;
+   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {fixPrompt}, {sessionId} and {title}: the bug's, JSON-escaped (\\" \\\\ and \\n). One session per fix request, never one the person did not send you.`;
 }
 
 // `bug-monitor` BR-01: its first prompt.
@@ -112,21 +118,28 @@ const eventLines = (e: BugEvent, index: number) =>
 
 const fixLines = (e: BugFixRequest, index: number) => `${String(index + 1)}. Bug ${cut(e.bugId, ID_MAX)} · file ${cut(e.file, ID_MAX)}`;
 
-const analysisLines = (e: BugAnalysisRequest, index: number) => `${eventLines(e, index)}\n${field("Person's note", e.text, BUG_ANALYSIS_MAX)}`;
+// `bug-monitor` BR-08: an analysis session's request, the analysed session named by its name, else its request.
+export const bugAnalysisRequestOf = (s: Pick<Session, "id" | "name" | "request">) => `Retour bug sur la session ${cut(s.id, ID_MAX)} (« ${cut(s.name ?? s.request, REQUEST_MAX)} ») :`;
 
-// `bug-monitor` BR-04, BR-07, BR-08: the oldest queued items that fit within the bound, in queue order (only a prefix is
-// ever sent, `afterSent`), the session events, then the fix requests and the analysis requests under their own headings;
-// those left over wait.
+// `bug-monitor` BR-08: its first prompt, the person's text right after the request, then the session as read now and the
+// monitor's steps; every part bounded, so that it stays within the first prompt's size (`FIRST_PROMPT_MAX`).
+export const bugAnalysisPromptOf = (place: Omit<Place, "root">, request: string, text: string, e: BugEvent) =>
+  [
+    text === "" ? request : `${request}\n${text}`,
+    `You analyse this session for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_NAME} ») does: the person sent it as a bug report, whatever its state, even one analysed before; their text above, when there is one, is your lead: they saw something wrong there. Talk to the person in French.\n\n${eventLines(e, 0)}`,
+    stepsOf(place, "start no session"),
+  ].join("\n\n");
+
+// `bug-monitor` BR-04, BR-07: the oldest queued items that fit within the bound, in queue order (only a prefix is ever
+// sent, `afterSent`), the session events, then the fix requests under their own heading; those left over wait.
 export function bugEventsPromptOf(place: Place, events: QueuedEvent[]): { prompt: string; sent: number } {
   const promptOf = (batch: QueuedEvent[]) => {
     const sessions = batch.filter((e): e is BugEvent => kindOf(e) === "event");
     const fixes = batch.filter((e): e is BugFixRequest => kindOf(e) === "fix");
-    const analyses = batch.filter((e): e is BugAnalysisRequest => kindOf(e) === "analysis");
     return [
       `${BUG_EVENTS_TITLE}\n\n${rulesOf(place)}`,
       ...(sessions.length > 0 ? [`Events, oldest first:\n${sessions.map(eventLines).join("\n")}`] : []),
       ...(fixes.length > 0 ? [`Fix requests, oldest first:\n${fixes.map(fixLines).join("\n")}`] : []),
-      ...(analyses.length > 0 ? [`Analysis requests, oldest first:\n${analyses.map(analysisLines).join("\n")}`] : []),
     ].join("\n\n");
   };
   let sent = 0;
@@ -169,7 +182,7 @@ export function createBugMonitor({
   apiUrl: string;
   clock: Clock;
 }) {
-  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [] });
+  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], analyses: [] });
 
   // `bug-monitor` BR-10, BR-11: the recorded monitor's job goes on in another session after a `/clear`: that successor
   // becomes the monitor, with the predecessor's name, children and job. Every write is safe to run again, the state
@@ -201,8 +214,8 @@ export function createBugMonitor({
     // events, to a new monitor too (BR-02).
     queueFix: (fix: Omit<BugFixRequest, "kind">) => update((state) => ({ ...state, events: [...state.events, { kind: "fix" as const, ...fix }] })),
 
-    // `bug-monitor` BR-08: a session of the export but the monitor, as read now, queued as a fix is, whatever its state
-    // and however often.
+    // `bug-monitor` BR-08: for a session of the export but the monitor, whatever its state and however often, one analysis
+    // session started at once, the recorded monitor named as its parent (`session` BR-38).
     async analyse(id: string, text: string | undefined): Promise<void> {
       const list = await sessions.list();
       const session = list.sessions.find((s) => s.id === id && !s.isOutsideSelo && s.flow !== "launch");
@@ -210,8 +223,22 @@ export function createBugMonitor({
       if (session.isBugMonitor) throw new BusinessRuleError("is_bug_monitor", "The bug monitor does not analyse itself");
       if (!(await appSettings.isBugMonitor())) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
       if (!(await appSettings.isCliLaunch())) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      const event = eventOf(session, new Map(list.projects.map((p) => [p.id, p.name])));
-      await update((state) => ({ ...state, events: [...state.events, { kind: "analysis" as const, ...event, text: text || null }] }));
+      const { sessionId: monitorId } = await update((state) => state);
+      if (monitorId === null) throw new ConflictError("bug_monitor_not_started", "The bug monitor has not started yet");
+      const projectId = projects.projectIdOf(config.root);
+      if (projectId === null) throw new AppError(404, "checkout_not_found", "No project of the export holds Selo Ops' checkout");
+      const request = bugAnalysisRequestOf(session);
+      const launched = await launches.launch(projectId, {
+        folder: config.root,
+        command: bugAnalysisPromptOf(place, request, text ?? "", eventOf(session, new Map(list.projects.map((p) => [p.id, p.name])))),
+        // Within what the launch route takes as a title.
+        title: cut(text ? `${request} ${text}` : request, 2_000),
+        isAutoMode: true,
+        parentSessionId: monitorId,
+      });
+      const analysisId = launched.sessionId;
+      // BR-03: never an event; one Claude Code did not name cannot be told apart.
+      if (analysisId !== null) await update((state) => ({ ...state, analyses: [...state.analyses, analysisId] }));
     },
 
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline (BR-03).
@@ -274,8 +301,8 @@ export function createBugMonitor({
               const sessionId = found?.isArchived === true || missing >= MISSING_TICKS ? null : before.sessionId;
               monitor = sessionId === null ? undefined : (found ?? (runlessRoot === null ? undefined : { id: sessionId, runId: NO_RUN_YET, canReply: true }));
               // `bug-monitor` BR-03: switched off, no event; the CLI mode off still queues them, sent once it is on (BR-04);
-              // the sessions it went on from are no events either.
-              const isMonitor = (id: string) => id === before.sessionId || before.predecessors.includes(id);
+              // the sessions it went on from and the analysis sessions started for it (BR-08) are no events either.
+              const isMonitor = (id: string) => id === before.sessionId || before.predecessors.includes(id) || before.analyses.includes(id);
               const added = isMonitorOn ? changed.filter((s) => s.state === "job-done" && !isMonitor(s.id)).map((s) => eventOf(s, projectNames)) : [];
               return { ...before, sessionId, events: [...before.events, ...added] };
             });

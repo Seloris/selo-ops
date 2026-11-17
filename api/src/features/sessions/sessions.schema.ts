@@ -477,13 +477,16 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/bug-analysis",
-  summary: "Send a session to the bug monitor for analysis, with the person's optional text: queued with the monitor's events",
+  summary: "Send a session to the bug monitor for analysis, with the person's optional text: starts an analysis session under the recorded monitor",
   request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: bugAnalysisBodySchema } } } },
   responses: {
-    204: { description: "Queued for the monitor" },
+    204: { description: "The analysis session started" },
     400: problem("The text is longer than 2000 characters"),
-    404: problem("The export lists no such session"),
+    404: problem("The export lists no such session (not_found), or no project holds Selo Ops' checkout (checkout_not_found)"),
+    409: problem("No bug monitor is recorded yet (bug_monitor_not_started)"),
     422: problem("The session is the bug monitor (is_bug_monitor), « Moniteur de bugs » is off (bug_monitor_off) or « Lancer les sessions en CLI » is off (cli_launch_off)"),
+    502: problem("Claude Code was not found (claude_not_found) or failed to start the session (launch_failed), its own words as the detail"),
+    504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
   },
 });
 
