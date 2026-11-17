@@ -119,6 +119,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     launches: sessionLaunches,
     nextLaunches: sessionNextLaunches,
     parents: sessionParents,
+    orchestrators: sessionOrchestrators,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
     git: createGitDiffReader(),
     conversations: createConversationReader(),

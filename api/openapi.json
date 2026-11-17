@@ -791,6 +791,9 @@
               "null"
             ]
           },
+          "isOrchestrator": {
+            "type": "boolean"
+          },
           "question": {
             "type": [
               "string",
@@ -1104,6 +1107,7 @@
           "note",
           "name",
           "parentId",
+          "isOrchestrator",
           "question",
           "permissionTool",
           "waits",

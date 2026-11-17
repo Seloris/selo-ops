@@ -137,6 +137,24 @@ describe("sub-sessions", () => {
       // Assert
       expect(ctx.launches[0]?.command).toBe("/selo-flow:pilot Ajoute un tag --autonomous");
     });
+
+    it("lists an orchestrator as one before and after the export sees it (`session` BR-41)", async () => {
+      // Act
+      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
+
+      // Assert
+      expect((await listed(LAUNCHED_SESSION_ID))?.isOrchestrator).toBe(true);
+      seen("working");
+      expect((await listed(LAUNCHED_SESSION_ID))?.isOrchestrator).toBe(true);
+    });
+
+    it("lists a plain launch as no orchestrator", async () => {
+      // Act
+      await launch().expect(201);
+
+      // Assert
+      expect((await listed(LAUNCHED_SESSION_ID))?.isOrchestrator).toBe(false);
+    });
   });
 
   describe("the watch", () => {

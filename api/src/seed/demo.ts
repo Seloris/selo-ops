@@ -11,7 +11,7 @@ import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
-import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
 import { DEMO_STUCK_JOB_ID } from "./demo.launcher.js";
@@ -566,6 +566,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   }
   const parents = createSessionParentRepository(db);
   for (const id of ORCHESTRATOR_CHILDREN) await parents.save({ sessionId: id, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 900 * 1000) });
+  await createSessionOrchestratorRepository(db).save({ sessionId: ORCHESTRATOR, launchedAt: new Date(now - 3000 * 1000) });
   for (const h of historySessions({ now, rootOf: (project) => `${ROOT}/${project}`, repoOf, writtenBy: DEMO_SELO_FEED_VERSION })) {
     writeJson(join(opsDir, "sessions"), `${h.file.sessionId}.json`, h.file);
     await archives.save({ sessionId: h.file.sessionId, runId: h.runId, archivedAt: h.archivedAt });

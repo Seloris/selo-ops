@@ -138,7 +138,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const children = sessions.filter((s) => s.parentId !== null);
     expect(children).toHaveLength(2);
     expect(new Set(children.map((c) => c.parentId)).size).toBe(1);
-    expect(sessions.some((s) => s.id === children[0]?.parentId)).toBe(true);
+    expect(sessions.find((s) => s.id === children[0]?.parentId)?.isOrchestrator).toBe(true);
     expect(children.some((c) => c.state === "awaiting-answer")).toBe(true);
   });
 
