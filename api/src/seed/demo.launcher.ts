@@ -27,7 +27,7 @@ export function createDemoPusher(): Pusher {
   return { send: () => Promise.resolve() };
 }
 
-// app FR-19: the demo never calls OpenAI: a dictation answers a fixed French sentence after a short delay.
+// app FR-19: the demo never runs whisper.cpp: a dictation answers a fixed French sentence after a short delay.
 const DEMO_TRANSCRIBE_DELAY_MS = 800;
 export const DEMO_TRANSCRIPTION = "Ajoute un test pour le cas où la liste est vide.";
 export function createDemoTranscriber(): Transcriber {

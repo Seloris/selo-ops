@@ -3,7 +3,7 @@ import { readConfig } from "./config.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { createClaudeLauncher } from "./features/launches/launches.launcher.js";
-import { createOpenAiTranscriber } from "./features/dictation/dictation.transcriber.js";
+import { createWhisperTranscriber } from "./features/dictation/dictation.transcriber.js";
 import { createWebPusher } from "./features/push/push.pusher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
 import { createClaudeScreenReader } from "./features/sessions/sessions.screen.js";
@@ -35,7 +35,7 @@ const app = createApp({
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
   sessionScreenReader: createClaudeScreenReader({ bin: config.CLAUDE_BIN }),
   pusher: createWebPusher(),
-  transcriber: createOpenAiTranscriber(),
+  transcriber: createWhisperTranscriber(),
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,
   rebuildStateFile: config.rebuildStateFile,

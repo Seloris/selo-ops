@@ -1,5 +1,8 @@
-import { mkdirSync, rmSync } from "node:fs";
-import { eq } from "drizzle-orm";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
@@ -285,7 +288,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, workerCheck: false, phone: false, waitSeconds: 570, hasOpenaiKey: false });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, workerCheck: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null });
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {
@@ -379,63 +382,93 @@ describe("settings routes", () => {
     });
   });
 
-  // `settings` BR-07: the OpenAI key of « Dictée », in Selo Ops' database, never read back.
-  describe("seloOps.openaiKey", () => {
-    it("is saved trimmed, served only as hasOpenaiKey, the file left untouched", async () => {
+  // `settings` BR-07: the program and the model of « Dictée », full paths of existing files, in Selo Ops' database.
+  describe("seloOps.whisperProgram and seloOps.whisperModel", () => {
+    const dir = mkdtempSync(join(tmpdir(), "selo-whisper-"));
+    const program = join(dir, "whisper-cli.exe");
+    const model = join(dir, "ggml-custom.bin");
+    writeFileSync(program, "");
+    writeFileSync(model, "");
+    const stored = async (key: string) => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, key)))[0]?.value;
+
+    it("are saved trimmed and returned by GET, the file left untouched", async () => {
       // Arrange
       ctx.settings.write('{"env":{}}');
 
       // Act
-      const res = await save({ seloOps: { openaiKey: "  sk-test-key  " } });
+      const res = await save({ seloOps: { whisperProgram: `  ${program}  `, whisperModel: model } });
 
       // Assert
       expect(res.status).toBe(200);
-      expect(settingsSchema.parse(res.body).seloOps.hasOpenaiKey).toBe(true);
-      const get = await request(ctx.app).get("/v1/settings");
-      expect(JSON.stringify(get.body)).not.toContain("sk-test-key");
-      expect(JSON.stringify(res.body)).not.toContain("sk-test-key");
-      const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "openaiKey"));
-      expect(row?.value).toBe("sk-test-key");
+      expect(settingsSchema.parse(res.body).seloOps).toMatchObject({ whisperProgram: program, whisperModel: model });
+      expect((await read()).seloOps).toMatchObject({ whisperProgram: program, whisperModel: model });
+      expect([await stored("whisperProgram"), await stored("whisperModel")]).toEqual([program, model]);
       expect(ctx.settings.read()).toBe('{"env":{}}');
     });
 
-    it("is removed by null", async () => {
+    it("are removed by null, one at a time", async () => {
       // Arrange
-      await save({ seloOps: { openaiKey: "sk-test-key" } });
+      await save({ seloOps: { whisperProgram: program, whisperModel: model } });
 
       // Act
-      const res = await save({ seloOps: { openaiKey: null } });
+      const res = await save({ seloOps: { whisperModel: null } });
 
       // Assert
       expect(res.status).toBe(200);
-      expect((await read()).seloOps.hasOpenaiKey).toBe(false);
-      expect(await ctx.db.select().from(appSettings).where(eq(appSettings.key, "openaiKey"))).toEqual([]);
+      expect((await read()).seloOps).toMatchObject({ whisperProgram: program, whisperModel: null });
+      expect(await stored("whisperModel")).toBeUndefined();
     });
 
-    it("is saved beside an unreadable file", async () => {
+    it("returns 400 naming a path to no file, nothing saved, not even the file's keys", async () => {
       // Arrange
-      ctx.settings.write("{ broken");
+      ctx.settings.write('{"env":{}}');
+      const gone = join(dir, "missing.bin");
 
+      // Act
+      const res = await save({ SELO_COMMIT: "auto", seloOps: { whisperProgram: program, whisperModel: gone } });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect((res.body as ProblemDetails).errors).toEqual({ "body.seloOps.whisperModel": [`File not found: ${gone}`] });
+      expect((await read()).seloOps).toMatchObject({ whisperProgram: null, whisperModel: null });
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    it.each([
+      ["relative", "whisper-cli.exe"],
+      ["a folder", dir],
+      ["blank", "   "],
+      ["over 500 characters", join(dir, "k".repeat(501))],
+      ["not a string", 42],
+    ])("returns 400 for a path %s", async (_case, whisperProgram) => {
+      // Act
+      const res = await save({ seloOps: { whisperProgram } });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(Object.keys((res.body as ProblemDetails).errors ?? {})).toEqual(["body.seloOps.whisperProgram"]);
+      expect((await read()).seloOps.whisperProgram).toBeNull();
+    });
+
+    it("refuses the OpenAI key of before", async () => {
       // Act
       const res = await save({ seloOps: { openaiKey: "sk-test-key" } });
 
       // Assert
-      expect(res.status).toBe(200);
-      expect(settingsSchema.parse(res.body)).toMatchObject({ state: "unreadable", seloOps: { hasOpenaiKey: true } });
-      expect(ctx.settings.read()).toBe("{ broken");
+      expect(res.status).toBe(400);
     });
 
-    it.each([
-      ["blank", "   "],
-      ["over 200 characters", "k".repeat(201)],
-      ["not a string", 42],
-    ])("returns 400 for a key %s", async (_case, openaiKey) => {
+    it("leaves no OpenAI key once migrated", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values({ key: "openaiKey", value: "sk-old-key" });
+      const migrations = fileURLToPath(new URL("../../drizzle/", import.meta.url));
+      const file = readdirSync(migrations).find((f) => f.endsWith("_drop_openai_key.sql"));
+
       // Act
-      const res = await save({ seloOps: { openaiKey } });
+      await ctx.db.execute(sql.raw(readFileSync(join(migrations, file ?? "missing.sql"), "utf8")));
 
       // Assert
-      expect(res.status).toBe(400);
-      expect((await read()).seloOps.hasOpenaiKey).toBe(false);
+      expect(await stored("openaiKey")).toBeUndefined();
     });
   });
 

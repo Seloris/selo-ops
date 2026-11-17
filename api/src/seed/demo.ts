@@ -499,8 +499,14 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     components: [{ name: "web", mode: "demo", url: "http://localhost:5191", pid: 1 }],
   });
 
-  // app FR-21: a key saved, so that « Dicter » runs at once (the demo's transcriber is a fake: the key never leaves).
-  await createAppSettingsRepository(db).setOpenaiKey("sk-demo-not-a-real-key");
+  // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.
+  const whisperDir = join(folders.scratchDir, "whisper");
+  mkdirSync(whisperDir, { recursive: true });
+  const appSettings = createAppSettingsRepository(db);
+  for (const [which, name] of [["whisperProgram", "whisper-cli.exe"], ["whisperModel", "ggml-demo.bin"]] as const) {
+    writeFileSync(join(whisperDir, name), "");
+    await appSettings.setWhisperPath(which, join(whisperDir, name));
+  }
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);

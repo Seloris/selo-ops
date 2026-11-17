@@ -70,7 +70,7 @@ export interface AppContext {
   sessionScreenReader: SessionScreenReader;
   // Sends the web pushes (app FR-15): web-push in the server, a fake in the tests and the demo.
   pusher: Pusher;
-  // Transcribes a dictation (app FR-19): OpenAI in the server, a fake in the tests and the demo.
+  // Transcribes a dictation (app FR-19): whisper.cpp in the server, a fake in the tests and the demo.
   transcriber: Transcriber;
   // `question` BR-04: 5 minutes unless a test says otherwise.
   questionTimeoutMs?: number;

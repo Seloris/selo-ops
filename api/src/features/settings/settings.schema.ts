@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
@@ -49,9 +50,9 @@ export const settingValuesSchema = z
 
 // `settings` BR-05: Selo Ops' own settings, readable and saved even when the file is unreadable: « Lancer les sessions en CLI »
 // and « Worker de vérification » in its database, the phone mode and its delay (`session` BR-32, `settings` BR-06) in the export's folder;
-// the OpenAI key of « Dictée » in its database, served only as whether one is saved (`settings` BR-07).
+// the program and the model of « Dictée » in its database, full paths, no secret (`settings` BR-07).
 const waitSecondsSchema = z.number().int().min(WAIT_SECONDS_MIN).max(WAIT_SECONDS_MAX);
-export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean(), workerCheck: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema, hasOpenaiKey: z.boolean() }).meta({ id: "SeloOpsSettings" });
+export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean(), workerCheck: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema, whisperProgram: z.string().nullable(), whisperModel: z.string().nullable() }).meta({ id: "SeloOpsSettings" });
 
 export const settingsSchema = z
   .object({
@@ -74,6 +75,9 @@ export const settingsSchema = z
 // `settings` BR-03: only the changed keys; null removes a key, which a setting brought back to its default does.
 // A default value itself (`standard`, off, ask) is never written, so it is not accepted.
 const change = <T extends z.ZodType>(schema: T) => schema.nullable().optional();
+// `settings` BR-07: the full path of a file on this machine; that it exists is checked when saved.
+const NOT_FOUND = "File not found";
+const pathChange = change(z.string().trim().min(1, NOT_FOUND).max(500).refine(isAbsolute, NOT_FOUND));
 export const settingChangesSchema = z
   .strictObject({
     SELO_MODELS: change(z.enum(["standard", "lean"]).exclude([DEFAULT_PRESET])),
@@ -86,7 +90,7 @@ export const settingChangesSchema = z
     SELO_COMMIT: change(z.literal("auto")),
     SELO_PILOT: change(z.literal("auto")),
     SELO_LAND: change(z.literal("auto")),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), workerCheck: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), openaiKey: z.string().trim().min(1).max(200).nullable().optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), workerCheck: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 
@@ -114,7 +118,7 @@ registry.registerPath({
   request: { body: { content: { "application/json": { schema: settingChangesSchema } } } },
   responses: {
     200: settingsResponse,
-    400: problem("An unknown key, or a value not allowed (a delay outside 30 to 570 seconds)"),
+    400: problem("An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file)"),
     409: problem("The file is unreadable and a SELO_ key changed: nothing written"),
     500: problem("The file could not be written"),
   },

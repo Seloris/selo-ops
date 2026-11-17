@@ -297,12 +297,12 @@ function createFakePusher() {
 
 export const FAKE_TRANSCRIPTION = "Texte dicté par le faux transcripteur.";
 
-// Never OpenAI: each transcription is recorded (the file's extension, the key, the audio's size) and answers a fixed text.
+// Never whisper.cpp: each transcription is recorded (the program, the model, the audio's size) and answers a fixed text.
 function createFakeTranscriber() {
-  const transcriptions: { extension: string; key: string; size: number }[] = [];
+  const transcriptions: { program: string; model: string; size: number }[] = [];
   const transcriber: Transcriber = {
-    transcribe: ({ audio, extension, key }) => {
-      transcriptions.push({ extension, key, size: audio.length });
+    transcribe: ({ audio, program, model }) => {
+      transcriptions.push({ program, model, size: audio.length });
       return Promise.resolve(FAKE_TRANSCRIPTION);
     },
   };

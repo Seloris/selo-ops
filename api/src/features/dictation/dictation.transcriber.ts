@@ -1,41 +1,58 @@
-import { z } from "zod";
-import { AppError } from "../../shared/errors.js";
+import { execFile as nodeExecFile, type ExecFileException } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AppError, ConflictError } from "../../shared/errors.js";
 
 export interface TranscribeInput {
+  // 16 kHz mono WAV.
   audio: Buffer;
-  type: string;
-  extension: string;
-  key: string;
+  program: string;
+  model: string;
 }
 
-// Turns a dictation's audio into text (app FR-19): OpenAI in the server, a fake in the tests and the demo.
+// Turns a dictation's audio into text (app FR-19): whisper.cpp in the server, a fake in the tests and the demo.
 export interface Transcriber {
   transcribe(input: TranscribeInput): Promise<string>;
 }
 
-export const TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe";
-const URL = "https://api.openai.com/v1/audio/transcriptions";
-const TIMEOUT_MS = 60_000;
-const answerSchema = z.object({ text: z.string() });
+export class WhisperMissingError extends ConflictError {
+  constructor() {
+    super("dictation_whisper_missing", "The Whisper program or model saved in « Réglages » is gone");
+  }
+}
 
-// `settings` BR-07: the key and the audio go to OpenAI only, never into a message or a log (OpenAI's own error echoes the key).
-export function createOpenAiTranscriber(): Transcriber {
+export type ExecFile = (
+  file: string,
+  args: string[],
+  options: { timeout: number; windowsHide: boolean; maxBuffer: number; encoding: "utf8" },
+  callback: (error: ExecFileException | null, stdout: string, stderr: string) => void,
+) => unknown;
+
+// A first model load plus 10 minutes of audio on a CPU build.
+export const TIMEOUT_MS = 5 * 60 * 1000;
+const MAX_BUFFER = 1024 * 1024;
+
+// `settings` BR-07: the audio never leaves this machine; whisper.cpp's stderr never reaches an answer.
+export function createWhisperTranscriber({ execFile = nodeExecFile as ExecFile }: { execFile?: ExecFile } = {}): Transcriber {
   return {
-    transcribe: async ({ audio, type, extension, key }) => {
-      const form = new FormData();
-      form.append("model", TRANSCRIBE_MODEL);
-      form.append("file", new Blob([new Uint8Array(audio)], { type }), `dictation.${extension}`);
+    transcribe: async ({ audio, program, model }) => {
+      const wav = join(tmpdir(), `selo-dictation-${randomUUID()}.wav`);
       try {
-        const res = await fetch(URL, { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(TIMEOUT_MS) });
-        if (res.status === 401) throw new AppError(502, "dictation_key_rejected", "OpenAI refused the key");
-        if (!res.ok) throw new AppError(502, "dictation_failed", `OpenAI answered ${String(res.status)}`);
-        const answer = answerSchema.safeParse(await res.json());
-        if (!answer.success) throw new AppError(502, "dictation_failed", "OpenAI's answer holds no text");
-        return answer.data.text;
-      } catch (error) {
-        if (error instanceof AppError) throw error;
-        if (error instanceof Error && error.name === "TimeoutError") throw new AppError(504, "dictation_timeout", "OpenAI did not answer in time");
-        throw new AppError(502, "dictation_failed", "OpenAI could not be reached");
+        await writeFile(wav, audio);
+        // `-l auto`: the language heard (whisper.cpp defaults to English); `-nt -np`: the text alone on stdout.
+        const args = ["-m", model, "-f", wav, "-l", "auto", "-nt", "-np"];
+        return await new Promise<string>((resolve, reject) => {
+          execFile(program, args, { timeout: TIMEOUT_MS, windowsHide: true, maxBuffer: MAX_BUFFER, encoding: "utf8" }, (error, stdout) => {
+            if (error === null) return resolve(stdout.trim());
+            if (error.code === "ENOENT") return reject(new WhisperMissingError());
+            if (error.killed) return reject(new AppError(504, "dictation_timeout", "whisper.cpp did not end in time"));
+            reject(new AppError(502, "dictation_failed", `whisper.cpp failed (exit ${String(error.code ?? error.signal)})`));
+          });
+        });
+      } finally {
+        await rm(wav, { force: true });
       }
     },
   };

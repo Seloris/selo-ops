@@ -28,6 +28,12 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 - Web → `decodeAudioData`, then an `OfflineAudioContext` at 16 kHz mono, then a pure helper encoding PCM16 WAV; the `shared/lib` dictation context says whether both paths are set instead of whether a key is.
 - Desktop → no stage: the API it starts runs `whisper-cli` hidden.
 
+### Decided during build
+- Where is a saved path gone found? → in the dictation service before each run (a stat, a folder counted as gone), the same check as the save's; an `ENOENT` of the run maps to the same `409` (one helper `isFile`, two callers).
+- How does a refused path answer? → `400 validation_failed` keyed `body.seloOps.whisperProgram` or `body.seloOps.whisperModel`, `File not found: {path}`, checked before Claude Code's settings file is written, so a refused save writes nothing (`settings` BR-05).
+- What does the demo seed as paths? → two empty files in its scratch folder (`whisper/whisper-cli.exe`, `whisper/ggml-demo.bin`), so the existence check holds while its transcriber stays a fake.
+- How do the tests reach `execFile`? → injected into the whisper transcriber, as `runClaude` takes its `spawn`.
+
 ## Stages
 1. api — `feat(local-dictation): api — dictation through whisper.cpp on this machine, OpenAI and its key gone`
 2. web — `feat(local-dictation): web — WAV built in the browser, the Whisper paths in « Réglages »`
@@ -38,7 +44,7 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 - browser (demo): « Dictée » shows both fields at 1280 and 375 px, a non-existent path refused with its message, an emptied one removed; with no path, a press on « Dicter » says to set the model; a real dictation by hand with the person's `whisper-cli` and model (the pane has no microphone), and once in the desktop window.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

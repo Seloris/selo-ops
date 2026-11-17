@@ -2474,8 +2474,17 @@
             "minimum": 30,
             "maximum": 570
           },
-          "hasOpenaiKey": {
-            "type": "boolean"
+          "whisperProgram": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whisperModel": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2483,7 +2492,8 @@
           "workerCheck",
           "phone",
           "waitSeconds",
-          "hasOpenaiKey"
+          "whisperProgram",
+          "whisperModel"
         ]
       },
       "SeloSettingChanges": {
@@ -2617,13 +2627,21 @@
                 "minimum": 30,
                 "maximum": 570
               },
-              "openaiKey": {
+              "whisperProgram": {
                 "type": [
                   "string",
                   "null"
                 ],
                 "minLength": 1,
-                "maxLength": 200
+                "maxLength": 500
+              },
+              "whisperModel": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 500
               }
             },
             "additionalProperties": false
@@ -2946,22 +2964,10 @@
     },
     "/v1/transcribe": {
       "post": {
-        "summary": "Transcribe a dictation's audio through OpenAI, with the key of « Dictée »; nothing kept",
+        "summary": "Transcribe a dictation's audio on this machine, with the program and the model of « Dictée »; nothing kept",
         "requestBody": {
           "content": {
-            "audio/webm": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
-              }
-            },
-            "audio/mp4": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
-              }
-            },
-            "audio/ogg": {
+            "audio/wav": {
               "schema": {
                 "type": "string",
                 "format": "binary"
@@ -2981,7 +2987,7 @@
             }
           },
           "400": {
-            "description": "An empty body, or a type other than webm, mp4 or ogg audio",
+            "description": "An empty body, or a type other than audio/wav",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2991,7 +2997,7 @@
             }
           },
           "409": {
-            "description": "No OpenAI key saved (dictation_not_configured)",
+            "description": "The program or the model is not saved (dictation_not_configured), or a saved one is gone (dictation_whisper_missing)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3011,7 +3017,7 @@
             }
           },
           "502": {
-            "description": "OpenAI refused the key (dictation_key_rejected) or failed (dictation_failed)",
+            "description": "whisper.cpp failed (dictation_failed)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3021,7 +3027,7 @@
             }
           },
           "504": {
-            "description": "OpenAI did not answer within 60 s",
+            "description": "whisper.cpp did not end within 5 minutes (dictation_timeout)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4337,7 +4343,7 @@
             }
           },
           "400": {
-            "description": "An unknown key, or a value not allowed (a delay outside 30 to 570 seconds)",
+            "description": "An unknown key, or a value not allowed (a delay outside 30 to 570 seconds, a Whisper path that is not the full path of an existing file)",
             "content": {
               "application/problem+json": {
                 "schema": {

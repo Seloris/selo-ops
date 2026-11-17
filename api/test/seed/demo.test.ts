@@ -35,16 +35,17 @@ async function demoApp() {
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
-  it("transcribes a dictation with its seeded key, through its fake", async () => {
+  it("transcribes a dictation with its seeded program and model, through its fake", async () => {
     // Arrange
     const app = await demoApp();
 
     // Act
     const settings = settingsSchema.parse((await request(app).get("/v1/settings")).body);
-    const res = await request(app).post("/v1/transcribe").set("Content-Type", "audio/webm").send(Buffer.from("audio"));
+    const res = await request(app).post("/v1/transcribe").set("Content-Type", "audio/wav").send(Buffer.from("audio"));
 
     // Assert
-    expect(settings.seloOps.hasOpenaiKey).toBe(true);
+    expect(settings.seloOps.whisperProgram).not.toBeNull();
+    expect(settings.seloOps.whisperModel).not.toBeNull();
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ text: DEMO_TRANSCRIPTION });
   });

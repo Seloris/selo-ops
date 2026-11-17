@@ -1,11 +1,15 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { AppError } from "../../shared/errors.js";
 import { appSettings } from "./settings.table.js";
 
 const CLI_LAUNCH = "cliLaunch";
 const WORKER_CHECK = "workerCheck";
-const OPENAI_KEY = "openaiKey";
+
+// The program and the model of « Dictée » (`settings` BR-07): each row named after its setting.
+export interface WhisperPaths {
+  whisperProgram: string | null;
+  whisperModel: string | null;
+}
 
 // `settings` BR-05: Selo Ops' own settings, in its database.
 export interface AppSettingsRepository {
@@ -15,9 +19,9 @@ export interface AppSettingsRepository {
   // « Worker de vérification » (`worker` BR-02): off while never set.
   isWorkerCheck(): Promise<boolean>;
   setWorkerCheck(isOn: boolean): Promise<void>;
-  // The OpenAI key of « Dictée » (`settings` BR-07): null while none is saved; null removes it.
-  openaiKey(): Promise<string | null>;
-  setOpenaiKey(key: string | null): Promise<void>;
+  // Null while not saved; null removes it.
+  whisperPaths(): Promise<WhisperPaths>;
+  setWhisperPath(which: keyof WhisperPaths, path: string | null): Promise<void>;
   // Another value of Selo Ops' own (web push's keys and notify choice), undefined while never set.
   read(key: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
@@ -38,18 +42,13 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
     setCliLaunch: (isOn) => write(CLI_LAUNCH, isOn),
     isWorkerCheck: async () => (await read(WORKER_CHECK)) === true,
     setWorkerCheck: (isOn) => write(WORKER_CHECK, isOn),
-    openaiKey: async () => {
-      const value = await read(OPENAI_KEY);
-      return typeof value === "string" ? value : null;
+    whisperPaths: async () => {
+      const pathOf = (value: unknown) => (typeof value === "string" ? value : null);
+      return { whisperProgram: pathOf(await read("whisperProgram")), whisperModel: pathOf(await read("whisperModel")) };
     },
-    // `settings` BR-07: a failed query's error holds its parameters, the key with them; the error handler logs a 500.
-    setOpenaiKey: async (key) => {
-      try {
-        if (key !== null) await write(OPENAI_KEY, key);
-        else await db.delete(appSettings).where(eq(appSettings.key, OPENAI_KEY));
-      } catch {
-        throw new AppError(500, "settings_write_failed", "The OpenAI key could not be saved");
-      }
+    setWhisperPath: async (which, path) => {
+      if (path !== null) await write(which, path);
+      else await db.delete(appSettings).where(eq(appSettings.key, which));
     },
     read,
     write,

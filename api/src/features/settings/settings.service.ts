@@ -1,4 +1,5 @@
-import { AppError, ConflictError } from "../../shared/errors.js";
+import { AppError, ConflictError, ValidationError } from "../../shared/errors.js";
+import { isFile } from "../../shared/files.js";
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
@@ -42,7 +43,7 @@ export function createSettingsService({ file, appSettings, remote }: { file: Set
     const valueOf = (v: unknown) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
     const values = Object.fromEntries(SETTING_KEYS.map((key) => [key, valueOf(env?.[key])])) as SettingValues;
     const { phone, waitSeconds } = remote.read();
-    const seloOps = { cliLaunch: await appSettings.isCliLaunch(), workerCheck: await appSettings.isWorkerCheck(), phone, waitSeconds, hasOpenaiKey: (await appSettings.openaiKey()) !== null };
+    const seloOps = { cliLaunch: await appSettings.isCliLaunch(), workerCheck: await appSettings.isWorkerCheck(), phone, waitSeconds, ...(await appSettings.whisperPaths()) };
     return { path: file.path, state: read.state, error: read.state === "unreadable" ? read.error : null, values, catalog: CATALOG, seloOps };
   };
 
@@ -74,11 +75,18 @@ export function createSettingsService({ file, appSettings, remote }: { file: Set
     read: () => toSettings(readFile()),
     // `settings` BR-05: Selo Ops' own settings once the file is written, so that a failed write saves nothing.
     save: async ({ seloOps, ...changes }) => {
+      // `settings` BR-07: a path to no file refuses the whole save, before the file is written.
+      const paths = (["whisperProgram", "whisperModel"] as const).flatMap((which) => {
+        const path = seloOps?.[which];
+        return path === undefined ? [] : [{ which, path }];
+      });
+      const missing = paths.filter(({ path }) => path !== null && !isFile(path));
+      if (missing.length > 0) throw new ValidationError(Object.fromEntries(missing.map(({ which, path }) => [`body.seloOps.${which}`, [`File not found: ${String(path)}`]])));
       const read = saveFile(changes);
       if (seloOps?.phone !== undefined || seloOps?.waitSeconds !== undefined) remote.save({ phone: seloOps.phone, waitSeconds: seloOps.waitSeconds });
       if (seloOps?.cliLaunch !== undefined) await appSettings.setCliLaunch(seloOps.cliLaunch);
       if (seloOps?.workerCheck !== undefined) await appSettings.setWorkerCheck(seloOps.workerCheck);
-      if (seloOps?.openaiKey !== undefined) await appSettings.setOpenaiKey(seloOps.openaiKey);
+      for (const { which, path } of paths) await appSettings.setWhisperPath(which, path);
       return toSettings(read);
     },
   };

@@ -2,10 +2,10 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 
-// OpenAI's upload limit.
+// 10 minutes of 16 kHz mono 16-bit WAV is about 19.2 MB.
 export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
-// The recorder's types (webm on Chrome, mp4 on Safari, ogg on Firefox) and the extension OpenAI reads the format from.
-export const AUDIO_EXTENSIONS: Record<string, string> = { "audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg" };
+// The browser turns the recording into what whisper.cpp reads without ffmpeg.
+export const AUDIO_TYPE = "audio/wav";
 
 export const transcriptionSchema = z.object({ text: z.string() }).meta({ id: "Transcription" });
 export type Transcription = z.infer<typeof transcriptionSchema>;
@@ -14,19 +14,18 @@ const problem = (description: string) => ({
   description,
   content: { "application/problem+json": { schema: problemDetailsSchema } },
 });
-const audio = { schema: z.string().meta({ format: "binary" }) };
 
 registry.registerPath({
   method: "post",
   path: "/v1/transcribe",
-  summary: "Transcribe a dictation's audio through OpenAI, with the key of « Dictée »; nothing kept",
-  request: { body: { content: Object.fromEntries(Object.keys(AUDIO_EXTENSIONS).map((type) => [type, audio])) } },
+  summary: "Transcribe a dictation's audio on this machine, with the program and the model of « Dictée »; nothing kept",
+  request: { body: { content: { [AUDIO_TYPE]: { schema: z.string().meta({ format: "binary" }) } } } },
   responses: {
     200: { description: "The text heard", content: { "application/json": { schema: transcriptionSchema } } },
-    400: problem("An empty body, or a type other than webm, mp4 or ogg audio"),
-    409: problem("No OpenAI key saved (dictation_not_configured)"),
+    400: problem("An empty body, or a type other than audio/wav"),
+    409: problem("The program or the model is not saved (dictation_not_configured), or a saved one is gone (dictation_whisper_missing)"),
     413: problem("Audio over 25 MB"),
-    502: problem("OpenAI refused the key (dictation_key_rejected) or failed (dictation_failed)"),
-    504: problem("OpenAI did not answer within 60 s"),
+    502: problem("whisper.cpp failed (dictation_failed)"),
+    504: problem("whisper.cpp did not end within 5 minutes (dictation_timeout)"),
   },
 });
