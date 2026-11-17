@@ -56,6 +56,7 @@ import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { isCliLaunchOn } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, launchErrorKey, nextLaunchOf, parsePrefs, type LaunchRequest } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
+import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
 import { SessionDetail } from "../ui/SessionDetail.tsx";
@@ -181,7 +182,10 @@ export function SessionsLivePage() {
   const slots = useAppHeaderSlots();
   const [toast, setToast] = useState<ToastState | null>(null);
   // sessions-live FR-22, FR-64, FR-65: the session whose archive or stop waits for the person's confirmation, with its words.
-  const [asked, setAsked] = useState<{ kind: "archive" | "stop"; session: Session; confirm: Confirm } | null>(null);
+  // sessions-live FR-89: or the « Action suivante » already launched that waits for « Lancer quand même ».
+  const [asked, setAsked] = useState<
+    { kind: "archive" | "stop"; session: Session; confirm: Confirm } | { kind: "next"; session: Session; confirm: Confirm; step: NextCommand; place: LaunchPlace } | null
+  >(null);
   // sessions-live FR-78: the sessions picked in selection mode; null out of it.
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   // sessions-live FR-79: the selection whose archive waits for its confirmation, as it was when asked.
@@ -194,6 +198,8 @@ export function SessionsLivePage() {
   const [renameFor, setRenameFor] = useState<Session | null>(null);
   // sessions-live FR-66: the « Action suivante » launched, while it runs or once it failed (its error under its command).
   const [nextRun, setNextRun] = useState<{ sessionId: string; runId: string; command: string; isPending: boolean; error: string | null } | null>(null);
+  // sessions-live FR-89: the « Action suivante » launched here, marked at once, before the list carries them.
+  const [localLaunches, setLocalLaunches] = useState<LocalNextLaunch[]>([]);
   const projectsQuery = useProjectsQuery({ enabled: newSession !== null });
   // sessions-live FR-60: the « Nouvelle session » buttons wait on « Lancer les sessions en CLI ».
   const isNewSessionOff = !isCliLaunchOn(useCliLaunchQuery().data);
@@ -235,7 +241,7 @@ export function SessionsLivePage() {
   const clampedList = (width: number) => clampColumns(width, sideWidth, workWidth()).list;
   const clampedSide = (width: number) => (isFullscreen ? clampColumns(MIN_LIST_COLUMN, width, workWidth() + MIN_LIST_COLUMN + GRIP_COLUMN) : clampColumns(listWidth, width, workWidth())).side;
 
-  const sessions = useMemo(() => query.data?.sessions ?? [], [query.data]);
+  const sessions = useMemo(() => withLocalNextLaunches(query.data?.sessions ?? [], localLaunches), [query.data, localLaunches]);
   const projects = useMemo(() => query.data?.projects ?? [], [query.data]);
   const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
@@ -445,6 +451,7 @@ export function SessionsLivePage() {
     setNextRun({ sessionId: s.id, runId: s.runId, command: step.command, isPending: true, error: null });
     const done = (title: string, hint: string) => {
       setNextRun(null);
+      setLocalLaunches((launches) => [...launches, { sessionId: s.id, runId: s.runId, command: step.command.trim(), place, launchedAt: new Date().toISOString() }]);
       showToast({ title, hint });
     };
     // Under its command in the detail, and in a toast: a row, a card or another tab shows no command.
@@ -454,7 +461,7 @@ export function SessionsLivePage() {
     };
     if (place === "here") {
       nextReply.mutate(
-        { id: s.id, prompt: step.command, runId: s.runId },
+        { id: s.id, prompt: step.command, runId: s.runId, isNextAction: true },
         {
           onSuccess: () => done(t("sessions.toast.replied"), t("sessions.toast.repliedHint")),
           onError: (error) => fail(error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error)),
@@ -468,7 +475,7 @@ export function SessionsLivePage() {
         if (!request) return fail(t("sessions.launch.noProject"));
         const { project, folder, command, title, isAutoMode } = request;
         nextLaunch.mutate(
-          { projectId: project.id, body: { folder, command, title, isAutoMode } },
+          { projectId: project.id, body: { folder, command, title, isAutoMode, source: { sessionId: s.id, runId: s.runId } } },
           {
             onSuccess: () => done(t("sessions.toast.launched", { project: project.name }), t("sessions.toast.launchedHint")),
             onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
@@ -524,7 +531,12 @@ export function SessionsLivePage() {
           if (nextRun?.isPending) return;
           const steps = nextCommands(s);
           const step = steps.find((n) => n.command === command) ?? steps[0];
-          if (step) launchNext(s, step, place ?? launchChoiceOf(s, true)?.place ?? "new");
+          if (!step) return;
+          const where = place ?? launchChoiceOf(s, true)?.place ?? "new";
+          // sessions-live FR-89: launched already from this run: asked first, so one click too many never starts it twice.
+          const launched = launchedNextOf(s, step.command);
+          if (launched === null) launchNext(s, step, where);
+          else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, Date.now()), step, place: where });
         },
     onStop: (s) => {
       // sessions-live FR-64: a session that works or waits on the person asks first.
@@ -848,9 +860,18 @@ export function SessionsLivePage() {
         message={asked?.confirm.message ?? ""}
         confirmLabel={asked?.confirm.confirmLabel ?? ""}
         cancelLabel={t("sessions.archiveConfirm.cancel")}
-        isPending={pending.isPending}
-        error={pending.isError ? errorText(pending.error) : null}
-        onConfirm={() => asked && (asked.kind === "stop" ? stopNow(asked.session) : archiveNow(asked.session.id))}
+        confirmVariant={asked?.kind === "next" ? "primary" : "danger"}
+        isPending={asked?.kind !== "next" && pending.isPending}
+        error={asked?.kind !== "next" && pending.isError ? errorText(pending.error) : null}
+        onConfirm={() => {
+          if (asked?.kind === "next") {
+            setAsked(null);
+            launchNext(asked.session, asked.step, asked.place);
+          } else if (asked) {
+            if (asked.kind === "stop") stopNow(asked.session);
+            else archiveNow(asked.session.id);
+          }
+        }}
         onCancel={() => {
           pending.reset();
           setAsked(null);

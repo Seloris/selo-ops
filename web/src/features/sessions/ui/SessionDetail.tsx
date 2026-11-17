@@ -22,7 +22,8 @@ import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
-import { LaunchButton } from "./NextAction.tsx";
+import { LaunchButton, LaunchedMark } from "./NextAction.tsx";
+import { launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
@@ -145,24 +146,28 @@ export function SessionDetail({
   const nextSection = firstNext && (
     <Section icon={<PromptIcon />} hue="next" title={t("sessions.actions.next")} summary={firstNext.command} {...fold("next")}>
       <ul className={styles.nextSteps}>
-        {next.map(({ summary, command }) => (
-          <li key={command}>
-            {summary && <p className={styles.muted}>{summary}</p>}
-            <CommandBox command={command} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s, command)}>
-              {choice && (
-                <LaunchButton
-                  choice={choice}
-                  folder={newFolder}
-                  isPending={nextRun?.isPending === true}
-                  onLaunch={(place) => actions.onStartNext?.(s, command, place)}
-                  onCopy={() => actions.onCopyNext(s, command)}
-                />
-              )}
-            </CommandBox>
-            {!choice && <p className={extras.under}>{t("sessions.launch.off")}</p>}
-            {nextRun?.command === command && nextRun.error && <p className={`${extras.under} ${extras.failed}`}>{nextRun.error}</p>}
-          </li>
-        ))}
+        {next.map(({ summary, command }) => {
+          const launched = launchedNextOf(s, command);
+          return (
+            <li key={command}>
+              {summary && <p className={styles.muted}>{summary}</p>}
+              <CommandBox command={command} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s, command)}>
+                {choice && (
+                  <LaunchButton
+                    choice={choice}
+                    folder={newFolder}
+                    isPending={nextRun?.isPending === true}
+                    onLaunch={(place) => actions.onStartNext?.(s, command, place)}
+                    onCopy={() => actions.onCopyNext(s, command)}
+                  />
+                )}
+              </CommandBox>
+              {!choice && <p className={extras.under}>{t("sessions.launch.off")}</p>}
+              {launched && <LaunchedMark launch={launched} now={now} />}
+              {nextRun?.command === command && nextRun.error && <p className={`${extras.under} ${extras.failed}`}>{nextRun.error}</p>}
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );

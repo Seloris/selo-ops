@@ -7,12 +7,14 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { ChatIcon, CheckIcon, CopyIcon, PlusIcon, PromptIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
 import type { Session } from "../data/sessionView.ts";
 import type { LaunchPlace } from "./launchChoice.ts";
+import { launchedNextOf, launchedTitle, type NextLaunch } from "./nextLaunched.ts";
 import { nextCommand } from "./sessionText.ts";
 import styles from "./NextAction.module.css";
 
 // sessions-live FR-21: the row's « Action suivante » button copies the command as soon as the pointer rests on it;
 // its card shows the command and whether it is copied; a click copies it, or launches it where FR-66 launches by
 // default when `onStart` is given. A row without one keeps the slot, so the columns stay aligned.
+// sessions-live FR-89: launched already from the current run, a small check on the button, its label saying so.
 export function NextButton({ session, onCopy, onStart }: { session: Session; onCopy: (session: Session) => void; onStart?: (session: Session) => void }) {
   const [isCopied, setIsCopied] = useState(false);
   const timer = useRef<number>(undefined);
@@ -20,10 +22,11 @@ export function NextButton({ session, onCopy, onStart }: { session: Session; onC
   const command = nextCommand(session);
   if (!command) return <span className={styles.slot} aria-hidden="true" />;
   const icon = isCopied ? <CheckIcon /> : <PromptIcon />;
+  const launched = launchedNextOf(session, command);
   return (
     <span className={`${styles.slot} ${isCopied ? styles.copied : ""}`}>
       <IconButton
-        label={t("sessions.actions.next")}
+        label={t(launched ? "sessions.launched.rowLabel" : "sessions.actions.next")}
         tooltip={
           <span className={styles.tip}>
             <span className={styles.tipTitle}>
@@ -47,7 +50,23 @@ export function NextButton({ session, onCopy, onStart }: { session: Session; onC
         onClick={() => (onStart ?? onCopy)(session)}
       >
         {icon}
+        {launched && (
+          <span className={styles.launchedCheck} aria-hidden="true">
+            <CheckIcon />
+          </span>
+        )}
       </IconButton>
+    </span>
+  );
+}
+
+// sessions-live FR-89: the grey « Déjà lancée » mark beside a command launched from the current run, where and when in
+// its title.
+export function LaunchedMark({ launch, now }: { launch: NextLaunch; now: number }) {
+  return (
+    <span className={styles.launched} title={launchedTitle(launch, now)}>
+      <CheckIcon />
+      {t("sessions.launched.mark")}
     </span>
   );
 }

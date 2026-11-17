@@ -463,6 +463,7 @@ export interface paths {
                     "application/json": {
                         prompt: string;
                         runId: string;
+                        isNextAction?: boolean;
                     };
                 };
             };
@@ -1499,6 +1500,10 @@ export interface components {
             command: string;
             title: string;
             isAutoMode: boolean;
+            source?: {
+                sessionId: string;
+                runId: string;
+            };
         };
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
@@ -1640,6 +1645,13 @@ export interface components {
             nextSteps: {
                 summary: string;
                 command: string;
+            }[];
+            nextLaunches: {
+                command: string;
+                /** @enum {string} */
+                place: "here" | "new";
+                /** Format: date-time */
+                launchedAt: string;
             }[];
             model: string | null;
             effort: string | null;

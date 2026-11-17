@@ -52,6 +52,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     commits: [],
     nextAction: null,
     nextSteps: [],
+    nextLaunches: [],
     model: null,
     effort: null,
     permissionMode: null,

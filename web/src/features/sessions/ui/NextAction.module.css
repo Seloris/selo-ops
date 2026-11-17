@@ -1,5 +1,6 @@
 /* The row's slot, as wide as an icon button. */
 .slot {
+  position: relative;
   flex: none;
   display: inline-grid;
   width: calc(var(--control-h) - 8px);
@@ -111,4 +112,47 @@
 
 .failed {
   color: var(--danger);
+}
+
+/* sessions-live FR-89: « Déjà lancée », neutral grey: every hue of the page already means something. */
+.launched {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 1px 8px;
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.7;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.launched svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* The row's button: a small grey check at the icon's corner (sessions-live FR-89). */
+.launchedCheck {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.launchedCheck svg {
+  width: 8px;
+  height: 8px;
 }

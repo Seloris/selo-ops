@@ -25,6 +25,11 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 ### Decided during build
 - The source of a launch checked against the session list? → No: a source naming a gone session or an old run records a row never read (the page sends what it shows; a check would cost a read of the export for nothing).
 - A command launched twice on the same run? → One row, its place and time those of the latest launch (the title then says the latest).
+- A local « Dans cette session » mark before the list carries it? → It also withdraws the page's `canReply` on that run, so the default and « Répondre » turn at once, as the API's will (it refuses a second reply on the run).
+- A command whose export text carries spaces around it? → Matched trimmed, as the API keeps it (it trims what it launches).
+- After an API restart, a run whose « Action suivante » went as its reply? → No other reply offered on it: the kept row blocks it as the in-memory guard did.
+- The colour of « Lancer quand même »? → The primary button, not rose: rose is kept for what waits on the person and archiving (web/CLAUDE.md Design).
+- Local marks pruned? → Never: a run's are ignored once it changes, a reload drops them, and the list carries them by then (shortcut: they pile up while the page stays open, a few a day).
 
 ## Stages
 1. api — `feat(next-launched): api — the « Action suivante » launched, kept per run`
@@ -37,7 +42,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

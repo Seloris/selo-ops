@@ -8,8 +8,9 @@ import { sessionsKeys } from "./sessionsKeys.ts";
 export function useReplySessionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, prompt, runId }: { id: string; prompt: string; runId: string }) => {
-      const { error } = await api.POST("/v1/sessions/{id}/reply", { params: { path: { id } }, body: { prompt, runId } });
+    // `isNextAction`: the prompt is the run's « Action suivante », kept as launched (sessions-live FR-89).
+    mutationFn: async ({ id, prompt, runId, isNextAction }: { id: string; prompt: string; runId: string; isNextAction?: boolean }) => {
+      const { error } = await api.POST("/v1/sessions/{id}/reply", { params: { path: { id } }, body: { prompt, runId, isNextAction } });
       if (error !== undefined) throw actionFailureOf(error);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: sessionsKeys.list() }),
