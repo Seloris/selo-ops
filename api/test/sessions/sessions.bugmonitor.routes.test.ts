@@ -109,6 +109,27 @@ describe("bug monitor", () => {
       expect(ctx.launches).toEqual([]);
     });
 
+    it("records no monitor whose launch names no job id, and starts another a minute later", async () => {
+      // Arrange
+      await switches(true);
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: null, sessionId: MONITOR_ID }));
+      const watch = ctx.watch();
+
+      // Act
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.launches).toHaveLength(1));
+      await watch.tick();
+      const beforeTheMinute = ctx.launches.length;
+      ctx.clock.set("2026-01-01T00:01:00.000Z");
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-1234", sessionId: MONITOR_ID }));
+      await watch.tick();
+      await recorded(MONITOR_ID);
+
+      // Assert
+      expect(beforeTheMinute).toBe(1);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
     it("tries a failed start again a minute later, never on every tick", async () => {
       // Arrange
       await switches(true);
@@ -157,6 +178,24 @@ describe("bug monitor", () => {
   });
 
   describe("its events", () => {
+    it("queues the events while « Lancer les sessions en CLI » is off, and sends them once it is on", async () => {
+      // Arrange
+      const { other, watch } = await start("turn-ended");
+      await switches(true, false);
+
+      // Act
+      move(other, "job-done");
+      await watch.tick();
+      const whileOff = await state();
+      await switches(true);
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+
+      // Assert
+      expect(whileOff.events).toHaveLength(1);
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Session ${OTHER_ID}`);
+    });
+
     it("queues the « Job done » of another session only, with its project, folder, request and recap", async () => {
       // Arrange
       await switches(true);

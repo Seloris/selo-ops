@@ -3,7 +3,8 @@ import type { Clock } from "../../shared/clock.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import { afterSent, batchOf, eventSender, field, messageOf, storeOf } from "./sessions.orchestrators.js";
+import { jobIdOf } from "./sessions.links.js";
+import { afterSent, batchOf, cut, eventSender, field, messageOf, storeOf } from "./sessions.orchestrators.js";
 import type { SessionNameRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -68,7 +69,7 @@ export const bugMonitorInstructionsOf = (place: Place): string => `${rulesOf(pla
 Wait for Selo Ops' events; between them, answer the person.`;
 
 const eventLines = (e: BugEvent, index: number) =>
-  [`${String(index + 1)}. Session ${e.sessionId.slice(0, ID_MAX)} · project ${e.project.slice(0, ID_MAX)} · folder ${e.folder.slice(0, ID_MAX)}`, field("Request", e.request, REQUEST_MAX), field("Recap", e.recap, TEXT_MAX)].join("\n");
+  [`${String(index + 1)}. Session ${cut(e.sessionId, ID_MAX)} · project ${cut(e.project, ID_MAX)} · folder ${cut(e.folder, ID_MAX)}`, field("Request", e.request, REQUEST_MAX), field("Recap", e.recap, TEXT_MAX)].join("\n");
 
 // `bug-monitor` BR-04: the oldest events that fit within the bound, those left over for the next prompt.
 export const bugEventsPromptOf = (place: Place, events: BugEvent[]) => batchOf(`${BUG_EVENTS_TITLE}\n\n${rulesOf(place)}\n\nEvents, oldest first:`, events, eventLines);
@@ -123,8 +124,9 @@ export function createBugMonitor({
           const projectId = projects.projectIdOf(config.root);
           if (projectId === null) throw new Error(`the export lists no project for ${config.root}`);
           const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_NAME, isAutoMode: true });
-          // shortcut: a monitor Claude Code did not name cannot be followed, and another starts a minute later; upgrade if seen.
-          if (launched.sessionId === null) {
+          // shortcut: a monitor Claude Code did not name, or with no job id (never listed before the export sees it, so it
+          // could be forgotten as missing), cannot be followed, and another starts a minute later; upgrade if seen.
+          if (launched.sessionId === null || jobIdOf(launched.id) === null) {
             startAt = clock.now().getTime() + RETRY_MS;
             return;
           }
@@ -145,7 +147,8 @@ export function createBugMonitor({
         async tick(list: SessionsResponse, changed: Session[]): Promise<void> {
           // A failure never costs the tick its other work.
           try {
-            const isOn = (await appSettings.isBugMonitor()) && (await appSettings.isCliLaunch());
+            const isMonitorOn = await appSettings.isBugMonitor();
+            const isOn = isMonitorOn && (await appSettings.isCliLaunch());
             const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
             let monitor: Session | undefined;
             const state = await update((before) => {
@@ -155,8 +158,8 @@ export function createBugMonitor({
               // go to the next one.
               const sessionId = found?.isArchived === true || missing >= MISSING_TICKS ? null : before.sessionId;
               monitor = sessionId === null ? undefined : found;
-              // `bug-monitor` BR-03: switched off, no event.
-              const added = isOn ? changed.filter((s) => s.state === "job-done" && s.id !== before.sessionId).map((s) => eventOf(s, projectNames)) : [];
+              // `bug-monitor` BR-03: switched off, no event; the CLI mode off still queues them, sent once it is on (BR-04).
+              const added = isMonitorOn ? changed.filter((s) => s.state === "job-done" && s.id !== before.sessionId).map((s) => eventOf(s, projectNames)) : [];
               return { sessionId, events: [...before.events, ...added] };
             });
             // `bug-monitor` BR-02: switched off, the recorded monitor stays as it is and is sent nothing.

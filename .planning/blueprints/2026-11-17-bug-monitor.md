@@ -29,6 +29,7 @@ Pages: none (« Réglages » of `app`) · Domain: `bug-monitor` (new), `session`
 ### Decided during build
 - Events queued before the switch went off? → Kept, sent once it is on again (BR-04 keeps them until sent; BR-02 « gets no events » read as none sent while off).
 - A closed monitor in Sessions live? → « Répondre » is offered on it too (BR-28: the monitor open or closed is resumable, for the person as for Selo Ops).
+- « Moniteur de bugs » on, « Lancer les sessions en CLI » off? → « Job done » still queued (BR-03 names the monitor's switch alone), no start and no send until the CLI mode is on.
 
 ## Technical defaults
 - Record and queue → one `app_settings` entry (monitor session id, events), zod fallback, no table nor migration; the switch in the settings route and contract (`seloOps.bugMonitor`), handoff regenerated.
@@ -42,7 +43,7 @@ Pages: none (« Réglages » of `app`) · Domain: `bug-monitor` (new), `session`
 - Shared queue code → `sessions.orchestrators.ts` exports `storeOf` (the serialized `app_settings` value), `batchOf` (header + oldest events within 20 000), `afterSent` and `eventSender` (resume readiness, person's stop, in-flight guard, retry a minute later); the orchestrator and the monitor both use them (orchestrator tests unchanged and green).
 - Keys → switch `bugMonitor`, record `bugMonitorState` (`{ sessionId, events }`) in `app_settings`; `projects.projectIdOf` restored (removed with the worker) to find Selo Ops' project.
 - Closed monitor → the sessions list reads the recorded id and lets `canReply` through a closed session for it alone; a session held by a live process outside the background still refuses.
-- Start → not awaited by the tick, one at a time (a module-level guard), the id recorded before the name is saved; the launch's request « Moniteur de bugs » makes its Remote Control name « selo-ops · Moniteur de bugs ».
+- Start → not awaited by the tick, one at a time (one guard per app), the id recorded before the name is saved; a launch with no session id or no job id is not recorded and retried a minute later (unlisted until the export sees it, it would be forgotten as missing); the launch's request « Moniteur de bugs » makes its Remote Control name « selo-ops · Moniteur de bugs ».
 
 ## Stages
 1. api — `feat(bug-monitor): api — the « Moniteur de bugs » session, its « Job done » events and its switch`
