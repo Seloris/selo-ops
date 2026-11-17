@@ -106,9 +106,20 @@ describe("sub-sessions", () => {
       expect(started.command.startsWith("Prépare la version 2.4\n\nSelo Ops' orchestrator instructions:")).toBe(true);
       expect(started.command).toContain(`POST ${API_URL}/v1/projects/{project id}/sessions`);
       expect(started.command).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
-      expect(started.command).toContain('"command":"/selo-flow:pilot {work} --autonomous"');
+      expect(started.command).toContain('"command":"/selo-flow:pilot {work} --worktree --autonomous"');
       expect(started.command).toContain(`GET ${API_URL}/v1/sessions`);
       expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}.`);
+    });
+
+    it("tells an orchestrator to start each subject in its own worktree, a follow-up in that subject's, elsewhere only when asked", async () => {
+      // Act
+      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
+
+      // Assert
+      const [started] = ctx.launches;
+      expect(started.command).toContain("{folder}: the project's checkout, its `root`");
+      expect(started.command).toContain("A follow-up on a subject already started names that subject's worktree: --worktree {name} in place of --worktree");
+      expect(started.command).toContain("A piece the person asks to run elsewhere drops --worktree and starts in the checkout or worktree they name");
     });
 
     it("tells an orchestrator how to relay the person's answers to its own children, with the fields it reads them from", async () => {

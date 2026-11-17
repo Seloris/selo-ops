@@ -37,7 +37,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - browser: demo, 1280 px and 375 px — the window opens on Simple, « Confier à l'agent » and « Nouveau worktree » on, the foot's command; « Orchestrer » and « Je reste là » cards; a chosen blueprint drops the switch; Avancé « Confier à l'agent » shows the switch, fastlane does not; the recap reads « puis un nouveau worktree » and « Mode auto » on.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test
