@@ -22,6 +22,12 @@ Pages: `sessions-live` · Domain: `worker`, `session` · Components: `api`, `web
 - Demo → the seed holds three worker runs, two archived, so the history shows.
 - Order → built after `sub-sessions` (`Spec merged`): its uncommitted web stage edits the same session view, list, detail and page files and the generated web schema, and takes FR-90 to FR-92 of `sessions-live`; build waits for those files to be committed (the shared-checkout rule).
 
+### Decided during build
+- Where does the runs' table live? → In the sessions feature beside the names and parents (`worker_runs`: session id, started at), the list reading it as it reads them; the worker service saves through it (the same shape as `session_parents`).
+- When is a backfilled run said to start? → A named one at its name's date, the setting's current worker at the migration's time (no other date is kept for them).
+- Order of the two saves at launch? → The name, then the run, each failure logged on its own (`worker run not recorded:`), neither failing the launch nor the other.
+- Did the build wait for `sub-sessions`? → Its web stage and review fix were committed (525a636, 41e5b96) within the five minutes, its `Spec merged` not yet: the stages build on its committed code, the delta merge checks it first.
+
 ## Stages
 1. api — `feat(worker-runs): api — worker runs recorded at launch and flagged on every session`
 2. web — `feat(worker-runs): web — the worker as one row, « Exécutions précédentes » in its centre`
@@ -32,7 +38,7 @@ Pages: `sessions-live` · Domain: `worker`, `session` · Components: `api`, `web
 - browser (demo): one worker row, « Archivées » without the past runs, « Exécutions précédentes » unfolds and opens a past run, whose centre lists the others; at 1280 and 375 px.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

@@ -1,8 +1,11 @@
-import { eq } from "drizzle-orm";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { sessionArchives, sessionNames } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionNames, workerRuns } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildSessionFile, buildStatusFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, WORKER_API_URL, WORKER_LOG, WORKER_ROOT } from "../setup.js";
@@ -48,6 +51,7 @@ describe("the « Vérificateur » worker", () => {
     return file;
   };
   const storedNames = async () => (await ctx.db.select().from(sessionNames)).map((r) => [r.sessionId, r.name]);
+  const storedRuns = async () => (await ctx.db.select().from(workerRuns)).map((r) => r.sessionId);
   const storedEvents = async () => {
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "worker"));
     return (row?.value as { events: { sessionId: string }[] } | undefined)?.events.map((e) => e.sessionId) ?? [];
@@ -106,6 +110,26 @@ describe("the « Vérificateur » worker", () => {
     expect(res.body.sessions.find((s: { id: string }) => s.id === LAUNCHED_SESSION_ID)).toMatchObject({ name: "Worker Vérificateur" });
   });
 
+  it("records the worker's run as soon as its launch gives its session id, flagged in the sessions list, other sessions not (`worker` BR-10)", async () => {
+    // Arrange
+    await turnOn();
+    const file = seedSession("working");
+    const watch = ctx.watch();
+    await watch.tick();
+
+    // Act
+    move(file, "job-done");
+    await watch.tick();
+    seedWorker("working");
+    const res = await request(ctx.app).get("/v1/sessions").expect(200);
+
+    // Assert
+    expect(await storedRuns()).toEqual([LAUNCHED_SESSION_ID]);
+    const flagOf = (id: string) => res.body.sessions.find((s: { id: string }) => s.id === id)?.isWorkerRun;
+    expect(flagOf(LAUNCHED_SESSION_ID)).toBe(true);
+    expect(flagOf(file.sessionId)).toBe(false);
+  });
+
   it("names no worker whose launch gives no session id", async () => {
     // Arrange
     await turnOn();
@@ -121,6 +145,32 @@ describe("the « Vérificateur » worker", () => {
     // Assert
     expect(ctx.launches).toHaveLength(1);
     expect(await storedNames()).toEqual([]);
+    expect(await storedRuns()).toEqual([]);
+  });
+
+  it("records at the migration the sessions named « Worker Vérificateur » and the worker's current session, not the others (`worker` BR-10)", async () => {
+    // Arrange
+    const named = seedWorker("job-done", SECOND_WORKER_ID);
+    const renamed = seedSession("job-done");
+    const current = seedWorker("working");
+    await ctx.db.insert(sessionNames).values([
+      { sessionId: named.sessionId, name: "Worker Vérificateur", updatedAt: ctx.clock.now() },
+      { sessionId: renamed.sessionId, name: "Mon worker", updatedAt: ctx.clock.now() },
+    ]);
+    await ctx.db.insert(appSettings).values({ key: "worker", value: { sessionId: current.sessionId, events: [] } });
+    const dir = fileURLToPath(new URL("../../drizzle/", import.meta.url));
+    const file = readdirSync(dir).find((f) => f.endsWith(".sql") && readFileSync(join(dir, f), "utf8").includes('INSERT INTO "worker_runs"'));
+    // The backfill alone: the table already exists.
+    const backfill = readFileSync(join(dir, file ?? "missing.sql"), "utf8").split("--> statement-breakpoint").filter((q) => q.includes("INSERT"));
+
+    // Act
+    for (const q of backfill) await ctx.db.execute(sql.raw(q));
+    const res = await request(ctx.app).get("/v1/sessions").expect(200);
+
+    // Assert
+    expect((await storedRuns()).sort()).toEqual([current.sessionId, named.sessionId].sort());
+    const flagOf = (id: string) => res.body.sessions.find((s: { id: string }) => s.id === id)?.isWorkerRun;
+    expect([flagOf(named.sessionId), flagOf(current.sessionId), flagOf(renamed.sessionId)]).toEqual([true, true, false]);
   });
 
   it("takes a session « Arrêtée » by an interruption as an event", async () => {

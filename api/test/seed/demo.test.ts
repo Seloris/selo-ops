@@ -141,6 +141,20 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(children.some((c) => c.state === "awaiting-answer")).toBe(true);
   });
 
+  it("holds three runs of the worker, the newest at work and the two before it archived (`worker` BR-10)", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const res = await request(app).get("/v1/sessions");
+
+    // Assert
+    const runs = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.isWorkerRun);
+    expect(runs).toHaveLength(3);
+    expect(runs.filter((r) => r.isArchived)).toHaveLength(2);
+    expect(runs.every((r) => r.name === "Worker Vérificateur")).toBe(true);
+  });
+
   it("shows an interactive pilot, an autonomous pilot on build and a job done with its next steps", async () => {
     // Arrange
     const app = await demoApp();

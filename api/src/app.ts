@@ -25,7 +25,7 @@ import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
-import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionParentRepository, createSessionStopRepository, createWorkerRunRepository } from "./features/sessions/sessions.repository.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
@@ -99,6 +99,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const appSettings = createAppSettingsRepository(db);
   const sessionNames = createSessionNameRepository(db);
   const sessionParents = createSessionParentRepository(db);
+  const workerRuns = createWorkerRunRepository(db);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
@@ -113,6 +114,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     launches: sessionLaunches,
     nextLaunches: sessionNextLaunches,
     parents: sessionParents,
+    workerRuns,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
     git: createGitDiffReader(),
     conversations: createConversationReader(),
@@ -140,7 +142,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const launches = createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, apiUrl: worker.apiUrl, clock });
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
-  const workers = createWorkerService({ appSettings, sessions, projects, launches, names: sessionNames, opsDir, config: worker, clock });
+  const workers = createWorkerService({ appSettings, sessions, projects, launches, names: sessionNames, runs: workerRuns, opsDir, config: worker, clock });
   app.use(pushRoutes({ push }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);

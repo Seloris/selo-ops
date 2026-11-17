@@ -5,7 +5,7 @@ import { createWorkerService } from "../../src/features/workers/workers.service.
 import { buildRun, buildSessionFile } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, WORKER_API_URL, WORKER_LOG, WORKER_ROOT } from "../setup.js";
 
-// `worker` BR-09: a name save that fails never fails the worker's launch (a names store that rejects, the rest faked).
+// `worker` BR-09, BR-10: a name or run save that fails never fails the worker's launch (a store that rejects, the rest faked).
 
 describe("the « Vérificateur » worker's name", () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
@@ -22,7 +22,7 @@ describe("the « Vérificateur » worker's name", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps the launch and the saved state when its name save fails", async () => {
+  it("keeps the launch and the saved state when its name and run saves fail", async () => {
     // Arrange
     const file = buildSessionFile({ current: buildRun({ phase: "job-done" }) });
     ctx.seed.session(file);
@@ -41,6 +41,7 @@ describe("the « Vérificateur » worker's name", () => {
       projects: { projectIdOf: () => "selo-ops" },
       launches: { launch },
       names: { save: () => Promise.reject(new Error("database locked")) },
+      runs: { save: () => Promise.reject(new Error("database busy")) },
       opsDir: "ops",
       config: { root: WORKER_ROOT, apiUrl: WORKER_API_URL, logFile: WORKER_LOG },
       clock: ctx.clock,
@@ -54,5 +55,6 @@ describe("the « Vérificateur » worker's name", () => {
     expect(stored.get("worker")).toEqual({ sessionId: LAUNCHED_SESSION_ID, events: [] });
     expect(worker.sessionId()).toBe(LAUNCHED_SESSION_ID);
     expect(error).toHaveBeenCalledWith("worker not named:", "database locked");
+    expect(error).toHaveBeenCalledWith("worker run not recorded:", "database busy");
   });
 });

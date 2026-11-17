@@ -748,6 +748,9 @@
               "null"
             ]
           },
+          "isWorkerRun": {
+            "type": "boolean"
+          },
           "question": {
             "type": [
               "string",
@@ -1061,6 +1064,7 @@
           "note",
           "name",
           "parentId",
+          "isWorkerRun",
           "question",
           "permissionTool",
           "waits",

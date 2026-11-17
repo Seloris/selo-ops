@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionParents, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionParent, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionParents, sessionStops, workerRuns, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionParent, type SessionStop, type WorkerRun } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -159,6 +159,20 @@ export function createSessionParentRepository(db: Database): SessionParentReposi
     list: () => db.select().from(sessionParents),
     save: async (parent) => {
       await db.insert(sessionParents).values(parent).onConflictDoNothing();
+    },
+  };
+}
+
+export interface WorkerRunRepository {
+  list(): Promise<WorkerRun[]>;
+  save(run: WorkerRun): Promise<void>;
+}
+
+export function createWorkerRunRepository(db: Database): WorkerRunRepository {
+  return {
+    list: () => db.select().from(workerRuns),
+    save: async (run) => {
+      await db.insert(workerRuns).values(run).onConflictDoNothing();
     },
   };
 }

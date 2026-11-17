@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
-import type { SessionNameRepository } from "../sessions/sessions.repository.js";
+import type { SessionNameRepository, WorkerRunRepository } from "../sessions/sessions.repository.js";
 import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
@@ -48,6 +48,7 @@ export function createWorkerService({
   projects,
   launches,
   names,
+  runs,
   opsDir,
   config,
   clock,
@@ -57,6 +58,7 @@ export function createWorkerService({
   projects: Pick<ProjectService, "projectIdOf">;
   launches: Pick<LaunchService, "launch">;
   names: Pick<SessionNameRepository, "save">;
+  runs: Pick<WorkerRunRepository, "save">;
   opsDir: string;
   config: WorkerConfig;
   clock: Clock;
@@ -137,7 +139,11 @@ export function createWorkerService({
             if (launched.sessionId === null) retryAt = now + RETRY_MS;
             await save({ sessionId: launched.sessionId, events: events.slice(sent) });
             // `worker` BR-09: written to the store directly, the worker not being listed yet; a failure leaves it unnamed, never relaunched.
-            if (launched.sessionId !== null) await names.save({ sessionId: launched.sessionId, name: WORKER_TITLE, updatedAt: clock.now() }).catch((error: unknown) => console.error("worker not named:", messageOf(error)));
+            if (launched.sessionId !== null) {
+              await names.save({ sessionId: launched.sessionId, name: WORKER_TITLE, updatedAt: clock.now() }).catch((error: unknown) => console.error("worker not named:", messageOf(error)));
+              // `worker` BR-10: the same way, a failure leaves the session an ordinary one.
+              await runs.save({ sessionId: launched.sessionId, startedAt: clock.now() }).catch((error: unknown) => console.error("worker run not recorded:", messageOf(error)));
+            }
           } catch (error) {
             console.error("worker not started:", messageOf(error));
             retryAt = now + RETRY_MS;
