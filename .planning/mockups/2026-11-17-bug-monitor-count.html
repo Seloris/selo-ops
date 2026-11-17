@@ -1,0 +1,1358 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compteur du moniteur de bugs</title>
+<meta name="selo:mockup" content="validated">
+<meta name="description" content="Selo Ops : le nombre de bugs ouverts sur la session du moniteur de bugs, et une page « Bugs » pour consulter les bugs de Selo Ops et agir dessus.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-tile, --brand-ring, --brand-dot   the Selo Ops mark in the header (app FR-03), the colours of public/icon.svg: night tile, teal ring, lime dot; the same in both themes, so set once here
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the night tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-tile: #070b14;
+  --brand-ring: #5eead4;
+  --brand-dot: #84cc16;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  color-scheme: dark;
+}
+/* ---------- mockup: plates and the pieces of the sessions page they draw ---------- */
+body { padding-block: 28px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.m-page { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+.m-intro h1 { margin: 0; font-size: var(--title-size); font-weight: var(--title-weight); letter-spacing: var(--title-tracking); text-wrap: balance; }
+.m-lead { margin: 8px 0 0; color: var(--text-muted); max-width: 80ch; }
+.plate { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.plate > h2 { margin: 0; font-size: 1.3em; font-weight: 500; }
+.plate > p, .plate > ul { margin: 0; color: var(--text-muted); max-width: 84ch; }
+.plate > ul { padding-left: 20px; }
+.plate b { color: var(--text); font-weight: 500; }
+.scroll { overflow-x: auto; padding-bottom: 8px; }
+.cap { margin: 0 0 6px; font-size: 0.82em; font-weight: 600; color: var(--text-muted); }
+.row-plates { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+
+.frame { width: 1280px; height: 860px; display: flex; flex-direction: column; border: var(--panel-border); border-radius: var(--radius); background-color: var(--bg); background-image: var(--bg-image); box-shadow: var(--shadow-card); overflow: hidden; }
+.phone { width: 360px; height: 760px; display: flex; flex-direction: column; border: var(--panel-border); border-radius: var(--radius); background-color: var(--bg); background-image: var(--bg-image); box-shadow: var(--shadow-card); overflow: hidden; flex: none; }
+
+svg.i { width: 15px; height: 15px; flex: none; }
+.mono { font-family: var(--font-mono); font-size: 0.93em; }
+.muted { color: var(--text-muted); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* app header and page header, as today */
+.appbar { display: flex; align-items: center; gap: 16px; padding: 10px 18px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: 0.02em; }
+.brand .tile { width: 24px; height: 24px; border-radius: 8px; background: var(--brand-tile); display: grid; place-items: center; filter: var(--brand-glow); }
+.brand .tile i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--brand-ring); display: grid; place-items: center; }
+.brand .tile i::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--brand-dot); }
+.brand em { font-style: normal; color: var(--brand-suffix); }
+.nav { display: flex; gap: 2px; }
+.nav span { padding: 4px 11px; border-radius: var(--radius-control); color: var(--text-muted); font-size: 0.92em; }
+.nav span.on { background: var(--surface-2); color: var(--text); font-weight: 500; }
+.sp { flex: 1; }
+.hbtn { display: inline-flex; align-items: center; gap: 6px; font-size: 0.88em; color: var(--text-muted); }
+.pagehead { display: flex; align-items: baseline; gap: 12px; padding: 4px 18px 8px; }
+.pagehead h1 { margin: 0; font-size: 26px; font-weight: var(--title-weight); letter-spacing: var(--title-tracking); }
+.pagehead .subtitle { font-size: 0.9em; color: var(--text-muted); }
+.pagehead .subtitle b { color: var(--text); }
+.pagehead .subtitle .w { color: var(--warn); }
+.settings { display: flex; align-items: center; gap: 14px; padding: 0 18px 10px; font-size: 0.86em; color: var(--text-muted); }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.seg span { padding: 2px 10px; border-radius: calc(var(--radius-control) - 3px); }
+.seg span.on { background: var(--accent-soft); color: var(--accent-soft-text); font-weight: 600; }
+.searchbox { display: flex; align-items: center; gap: 8px; width: 300px; height: calc(var(--control-h) - 8px); padding: 0 12px; border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); background: var(--control-bg); color: var(--text-muted); }
+
+/* three columns: compact list, the session, the side panel */
+.work { flex: 1; min-height: 0; display: grid; grid-template-columns: 296px 12px minmax(0, 1fr) 12px 452px; padding: 0 14px 14px; }
+.grip { display: grid; place-items: center; }
+.grip::before { content: ""; width: 4px; height: 40px; border-radius: var(--radius-pill); background: var(--border); }
+.col { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); backdrop-filter: var(--blur); overflow: hidden; }
+
+/* compact list */
+.clist { flex: 1; overflow: hidden; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.ghead { display: flex; align-items: baseline; gap: 6px; padding: 8px 8px 4px; font-size: 0.78em; color: var(--text-muted); }
+.ghead b { color: var(--text); font-size: 1.12em; font-weight: 600; }
+.ghead .todo { margin-left: auto; color: var(--text); font-weight: 600; }
+.ghead .todo::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--warn); vertical-align: 1px; }
+.crow { position: relative; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 1px 9px; align-items: center; padding: 7px 10px 7px 10px; border: var(--border-width) solid transparent; border-radius: var(--radius-control); cursor: pointer; }
+.crow:hover { background: var(--item-bg); border-color: var(--border); }
+.crow.todo { background: color-mix(in srgb, var(--warn) 7%, transparent); }
+.crow.halt { background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.crow.sel { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 28%, transparent); }
+.crow .req { font-size: 0.87em; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crow .end { display: flex; align-items: center; gap: 6px; font-size: 0.74em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.crow .end .flag { color: var(--flag); }
+.crow .end .note { color: var(--mark); }
+.crow .sub { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.75em; color: var(--text-muted); }
+.crow .sub .lane { font-family: var(--font-mono); white-space: nowrap; }
+.crow .sub .ctx { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.crow .sub .ctx.w { color: var(--warn); }
+.crow .sub .ctx.r { color: var(--danger); }
+.crow .sub .ctx.next { color: var(--hue-next); font-family: var(--font-mono); }
+.crow .sub .tree { color: var(--lane-fastlane); }
+.crow .sub svg.i { width: 12px; height: 12px; }
+.crow .hover-acts { display: none; position: absolute; right: 6px; top: 5px; gap: 2px; padding: 2px; border-radius: var(--radius-control); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); }
+.crow.hov .hover-acts { display: flex; }
+.crow.hov .end { visibility: hidden; }
+.ib { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--text-muted); }
+.ib:hover { background: var(--surface-2); color: var(--text); }
+.ib.on-mark { color: var(--mark); }
+.ib.on-flag { color: var(--flag); background: var(--flag-soft); }
+.ib.next { color: var(--hue-next); }
+.ib svg.i { width: 15px; height: 15px; }
+.listfoot { padding: 8px 14px; border-top: var(--border-width) solid var(--border); font-size: 0.78em; color: var(--text-muted); display: flex; justify-content: space-between; }
+
+/* state dots (sessions-live FR-10) */
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.dot.wait { background: var(--warn); }
+.dot.run { background: var(--working); box-shadow: 0 0 0 3px color-mix(in srgb, var(--working) 25%, transparent); animation: pulse 1.6s ease-in-out infinite; }
+.dot.done { background: var(--done); }
+.dot.turn { border: 2px solid var(--done); }
+.dot.halt { background: var(--danger); }
+.dot.closed { border: 2px solid var(--text-muted); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--working) 0%, transparent); } }
+
+/* lanes (sessions-live FR-29) */
+.ln-pilot { color: var(--lane-pilot); } .ln-fast { color: var(--lane-fastlane); } .ln-bp { color: var(--lane-blueprint); }
+.ln-free { color: var(--lane-free); } .ln-mock { color: var(--lane-mockup); } .ln-iter { color: var(--lane-iterate); }
+
+/* the session: head and action sections */
+.dhead { display: flex; flex-direction: column; gap: 8px; padding: 14px 20px 12px; border-bottom: var(--border-width) solid var(--border); }
+.dline { display: flex; align-items: center; gap: 8px; }
+.state { display: inline-flex; align-items: center; gap: 6px; padding: 1px 10px 1px 8px; border-radius: var(--radius-pill); font-size: 0.78em; font-weight: 600; line-height: 1.8; color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
+.state .dot { width: 7px; height: 7px; background: var(--tone); }
+.tag { font-size: 0.72em; padding: 0 7px; border-radius: 6px; border: var(--border-width) solid var(--border); color: var(--text-muted); line-height: 1.6; }
+.dtitle { margin: 0; font-size: 1.14em; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
+.dnote { display: flex; gap: 6px; font-size: 0.88em; color: var(--text-muted); }
+.dnote svg { color: var(--mark); margin-top: 3px; }
+.dmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 0.84em; color: var(--text-muted); }
+.dmeta .mono { font-size: 0.92em; }
+.dacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.btn.sm { height: calc(var(--control-h) - 8px); padding: 0 12px; font-size: 0.86em; }
+.btn.warnout { background: transparent; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.dbody { flex: 1; min-height: 0; overflow: hidden; padding: 0 20px 16px; }
+.sec { padding: 12px 0; border-bottom: var(--border-width) solid var(--border); }
+.sec:last-child { border-bottom: 0; }
+.stitle { display: flex; align-items: center; gap: 8px; font-size: 0.84em; font-weight: 600; }
+.stitle .count { color: var(--text-muted); font-weight: 500; }
+.stitle .sum { flex: 1; min-width: 0; color: var(--text-muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stitle .fold { margin-left: auto; color: var(--text-muted); }
+.chip { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; color: var(--h); background: color-mix(in srgb, var(--h) 16%, transparent); flex: none; }
+.chip svg.i { width: 13px; height: 13px; }
+.sbody { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; font-size: 0.9em; }
+.waitcard { padding: 12px 14px; border-radius: var(--radius-control); border: var(--border-width) solid color-mix(in srgb, var(--warn) 35%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); display: flex; flex-direction: column; gap: 8px; }
+.waitcard .top { display: flex; align-items: center; gap: 8px; font-size: 0.86em; color: var(--warn); font-weight: 600; }
+.waitcard .top .left { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+.waitcard .q { font-weight: 500; font-size: 1.04em; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { padding: 6px 14px; border-radius: var(--radius-control); background: var(--surface-2); border: var(--border-width) solid var(--border); font-weight: 500; font-size: 0.92em; }
+.opt.other { color: var(--text-muted); background: transparent; }
+.nextrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--hue-next) 9%, transparent); }
+.nextrow .cmd { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 0.86em; color: var(--hue-next); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.blockers { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.blockers li { display: flex; gap: 8px; align-items: baseline; }
+.blockers .dot { width: 7px; height: 7px; transform: translateY(-1px); }
+.blockers .dot.g { background: var(--text-muted); }
+.commit { display: flex; gap: 10px; font-size: 0.92em; }
+.commit .h { font-family: var(--font-mono); color: var(--text-muted); }
+
+/* side panel: tabs */
+.tabs { display: flex; align-items: center; gap: 4px; padding: 10px 12px 0; border-bottom: var(--border-width) solid var(--border); }
+.tab { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px 10px; font-size: 0.9em; font-weight: 500; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab .n { font-size: 0.82em; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.tab.on { color: var(--text); border-bottom-color: var(--text); }
+.tab.on svg.i { color: var(--hue-conversation); }
+.tab.on.det svg.i { color: var(--text); }
+.tabs .live { margin-left: auto; font-size: 0.76em; color: var(--text-muted); display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
+.tabs .live .dot { width: 6px; height: 6px; background: var(--working); }
+.pbody { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+
+/* conversation thread */
+.thread { height: 100%; overflow: hidden; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.older { align-self: center; font-size: 0.8em; color: var(--text-muted); padding: 3px 12px; border-radius: var(--radius-pill); border: var(--border-width) solid var(--border); }
+.msg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.msg .who { display: flex; align-items: baseline; gap: 8px; font-size: 0.8em; }
+.msg .who b { font-weight: 600; }
+.msg .who .muted { font-variant-numeric: tabular-nums; }
+.msg.person { align-self: flex-end; max-width: 88%; padding: 9px 12px; border-radius: var(--radius-control) var(--radius-control) 4px var(--radius-control); background: color-mix(in srgb, var(--hue-conversation) 11%, var(--surface)); border: var(--border-width) solid color-mix(in srgb, var(--hue-conversation) 28%, var(--border)); font-size: 0.9em; }
+.msg.person .who b { color: var(--hue-conversation); }
+.msg.claude { font-size: 0.9em; }
+.msg.claude .who .av { width: 16px; height: 16px; border-radius: 5px; display: inline-grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); align-self: center; }
+.msg.claude .who .av svg { width: 10px; height: 10px; }
+.slash { font-family: var(--font-mono); font-size: 0.92em; color: var(--hue-conversation); }
+.pasted { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 0.86em; color: var(--text-muted); padding: 2px 10px 2px 6px; border-radius: var(--radius-pill); background: var(--surface-2); }
+.pasted svg.i { width: 12px; height: 12px; }
+.tools { display: flex; flex-direction: column; gap: 1px; padding: 2px 0; }
+.tool { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 0.86em; color: var(--text-muted); padding: 2px 0; }
+.tool svg.i { width: 12px; height: 12px; }
+.tool .tn { color: var(--text); font-weight: 500; flex: none; }
+.tool .tt { font-family: var(--font-mono); font-size: 0.92em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.tools .more { font-size: 0.82em; color: var(--text-muted); padding-left: 19px; }
+.newpill { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: var(--radius-pill); background: var(--pop-bg); border: var(--border-width) solid color-mix(in srgb, var(--hue-conversation) 45%, var(--border)); color: var(--hue-conversation); font-size: 0.82em; font-weight: 600; box-shadow: var(--shadow-pop); }
+.msg.fresh { position: relative; }
+.msg.fresh::before { content: ""; position: absolute; left: -14px; top: 4px; bottom: 4px; width: 3px; border-radius: var(--radius-pill); background: var(--hue-conversation); opacity: 0.7; }
+
+/* markdown inside a message */
+.md { display: flex; flex-direction: column; gap: 8px; line-height: 1.55; overflow-wrap: anywhere; min-width: 0; }
+.md > * { margin: 0; }
+.md h2 { font-size: 1.12em; font-weight: 600; margin-top: 4px; }
+.md h3 { font-size: 1em; font-weight: 600; margin-top: 2px; }
+.md h4 { font-size: 0.86em; font-weight: 600; color: var(--text-muted); }
+.md strong { font-weight: 600; }
+.md ul, .md ol { padding-left: 20px; display: flex; flex-direction: column; gap: 3px; }
+.md li > ul, .md li > ol { margin-top: 3px; }
+.md li::marker { color: var(--text-muted); }
+.md code { font-family: var(--font-mono); font-size: 0.86em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); border: var(--border-width) solid var(--border); }
+.md a { color: var(--hue-conversation); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--hue-conversation) 45%, transparent); }
+.md blockquote { padding: 2px 0 2px 12px; border-left: 3px solid var(--border); color: var(--text-muted); }
+.md hr { border: 0; border-top: var(--border-width) solid var(--border); }
+.codeblock { border-radius: var(--radius-control); border: var(--border-width) solid var(--border); background: color-mix(in srgb, var(--bg) 70%, transparent); overflow: hidden; }
+.codeblock .cb-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; font-size: 0.76em; color: var(--text-muted); border-bottom: var(--border-width) solid var(--border); }
+.codeblock .cb-head .copy { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 7px; }
+.codeblock .cb-head .copy:hover { background: var(--surface-2); color: var(--text); }
+.codeblock .cb-head svg.i { width: 12px; height: 12px; }
+.codeblock pre { margin: 0; padding: 10px 12px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.82em; line-height: 1.6; }
+.codeblock pre .k { color: var(--lane-pilot); }
+.codeblock pre .s { color: var(--lane-fastlane); }
+.codeblock pre .c { color: var(--text-muted); font-style: italic; }
+.codeblock pre .f { color: var(--hue-conversation); }
+.codeblock pre .add { color: var(--delta-add); }
+.codeblock pre .del { color: var(--delta-remove); }
+.codeblock.commitmsg { border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.codeblock.commitmsg .cb-head { color: var(--warn); }
+.mdtable { overflow-x: auto; border-radius: var(--radius-control); border: var(--border-width) solid var(--border); }
+.mdtable table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+.mdtable th { text-align: left; font-weight: 600; padding: 6px 10px; background: var(--surface-2); }
+.mdtable td { padding: 6px 10px; border-top: var(--border-width) solid var(--border); vertical-align: top; }
+.mdtable td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.task { list-style: none; margin-left: -18px; display: flex; gap: 7px; align-items: baseline; }
+.task .box { width: 13px; height: 13px; border-radius: 4px; border: 1.5px solid var(--text-muted); flex: none; transform: translateY(2px); display: grid; place-items: center; }
+.task .box.on { background: var(--done); border-color: var(--done); color: var(--bg); }
+.task .box svg { width: 9px; height: 9px; }
+.jobdone { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--done) 9%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--done) 35%, transparent); }
+.jobdone .jd-head { display: flex; align-items: center; gap: 7px; font-weight: 600; color: var(--done); font-size: 0.92em; }
+.jobdone .jd-recap { font-size: 0.95em; }
+.jobdone .jd-line { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 0.82em; color: var(--text-muted); }
+.jobdone .jd-line .mono { color: var(--text); }
+.jobdone .jd-next { display: flex; align-items: center; gap: 8px; font-size: 0.82em; padding-top: 6px; border-top: var(--border-width) solid color-mix(in srgb, var(--done) 25%, transparent); }
+.jobdone .jd-next .mono { color: var(--hue-next); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.statusline { display: flex; gap: 8px; align-items: baseline; font-size: 0.86em; padding: 6px 10px; border-radius: var(--radius-control); background: var(--surface-2); }
+.statusline .lab { font-family: var(--font-mono); font-size: 0.9em; color: var(--text-muted); }
+
+/* details tab */
+.dpane { height: 100%; overflow: hidden; padding: 0 16px 16px; }
+.kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 5px 12px; font-size: 0.88em; }
+.kv dt { color: var(--text-muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ftree { display: flex; flex-direction: column; gap: 2px; font-size: 0.86em; }
+.ftree .fr { display: flex; align-items: center; gap: 7px; padding: 2px 4px; border-radius: 6px; }
+.ftree .fr.d1 { padding-left: 20px; } .ftree .fr.d2 { padding-left: 36px; }
+.ftree .fr .fo { color: var(--hue-files); }
+.ftree .fr .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ftree .fr .a { color: var(--delta-add); font-variant-numeric: tabular-nums; }
+.ftree .fr .r { color: var(--delta-remove); font-variant-numeric: tabular-nums; }
+.ftree .fr .st { width: 14px; text-align: center; font-size: 0.86em; color: var(--text-muted); font-weight: 600; }
+.ftree svg.i { width: 13px; height: 13px; }
+.usage { display: flex; align-items: baseline; gap: 10px; }
+.usage .big { font-size: 1.6em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bar { display: flex; height: 8px; border-radius: var(--radius-pill); overflow: hidden; background: var(--surface-2); }
+.bar i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8em; color: var(--text-muted); }
+.legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; background: var(--c); }
+.agent { display: flex; align-items: center; gap: 8px; font-size: 0.88em; }
+.agent .ty { font-family: var(--font-mono); font-size: 0.9em; color: var(--hue-agents); }
+.agent .task { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-muted); margin: 0; }
+
+/* states of the thread */
+.states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 1000px; }
+.minipanel { min-height: 130px; display: flex; flex-direction: column; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); overflow: hidden; }
+.minipanel .pbody { display: grid; place-items: center; padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.9em; }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--hue-conversation); animation: spin 0.9s linear infinite; margin: 0 auto 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* markdown showcase plate */
+.showcase { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.showcase .col { max-width: 520px; }
+.showcase .thread { height: auto; }
+.before { padding: 10px 14px; font-size: 0.9em; white-space: pre-wrap; font-family: var(--font-sans); line-height: 1.45; color: var(--text); margin: 0; }
+
+/* phone */
+.ptop { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: var(--border-width) solid var(--border); }
+.ptop .back { color: var(--text-muted); }
+.ptop .t { flex: 1; min-width: 0; font-weight: 500; font-size: 0.92em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.phone .tabs { padding: 4px 8px 0; }
+.phone .tab { flex: 1; justify-content: center; padding: 8px 4px 10px; font-size: 0.86em; }
+.phone .clist { padding: 6px 6px; }
+.phone .dbody, .phone .dhead { padding-left: 14px; padding-right: 14px; }
+.phone .thread { padding: 12px 12px; }
+.phone .msg.person { max-width: 92%; }
+
+@media (max-width: 900px) {
+  .showcase, .states { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* round 2: next action launch, rename, more actions */
+.work { grid-template-columns: 284px 12px minmax(0, 1fr) 12px 420px; }
+.nextcard { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--hue-next) 8%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--hue-next) 22%, transparent); }
+.nextcard + .nextcard { margin-top: 2px; }
+.nextcard.alt { background: transparent; border-color: var(--border); }
+.nsum { font-size: 0.92em; font-weight: 500; }
+.ncmd { font-family: var(--font-mono); font-size: 0.82em; color: var(--hue-next); overflow-wrap: anywhere; }
+.nacts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 2px; position: relative; }
+.nhint { font-size: 0.78em; color: var(--text-muted); }
+.btn.launch { background: color-mix(in srgb, var(--hue-next) 20%, transparent); color: var(--hue-next); }
+.btn.launch:hover { background: color-mix(in srgb, var(--hue-next) 28%, transparent); }
+.split { display: inline-flex; }
+.split .btn:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.split .btn.chev { padding: 0 8px; border-radius: 0 var(--radius-control) var(--radius-control) 0; border-left: var(--border-width) solid color-mix(in srgb, var(--hue-next) 35%, transparent); }
+.split .btn.chev.open { background: color-mix(in srgb, var(--hue-next) 32%, transparent); }
+.menu { position: absolute; z-index: 2; top: calc(100% + 6px); left: 0; width: 320px; padding: 4px; border-radius: var(--radius-control); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); backdrop-filter: var(--blur); font-size: 0.9em; }
+.menu.static { position: static; }
+.mi { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 7px 10px; border-radius: 8px; }
+.mi:hover, .mi.hl { background: var(--surface-2); }
+.mi .d { grid-column: 2 / 4; font-size: 0.82em; color: var(--text-muted); }
+.mi .k { font-size: 0.78em; color: var(--text-muted); }
+.mi .tick { color: var(--hue-next); }
+.mi.dis { color: var(--text-muted); }
+.mi.dis .lbl { opacity: 0.6; }
+.mi.danger { color: var(--danger); }
+.msep { height: var(--border-width); background: var(--border); margin: 4px 6px; }
+.mhead { padding: 6px 10px 2px; font-size: 0.76em; color: var(--text-muted); font-weight: 600; }
+.mfoot { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px; font-size: 0.8em; color: var(--text-muted); }
+.mfoot .sw { width: 26px; height: 15px; border-radius: var(--radius-pill); background: var(--accent); position: relative; flex: none; }
+.mfoot .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent-text); }
+.mini { background: var(--surface); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); backdrop-filter: var(--blur); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mini > .stitle { margin-bottom: 2px; }
+.dlg { width: 440px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border-radius: var(--radius); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); }
+.dlg h3 { margin: 0; font-size: 1.1em; font-weight: 500; }
+.dlg .hint { margin: 0; font-size: 0.88em; color: var(--text-muted); }
+.dlg .fieldrow { display: flex; flex-direction: column; gap: 6px; }
+.dlg .lab { font-size: var(--label-size); font-weight: var(--label-weight); }
+.dlg .inp { height: var(--control-h); display: flex; align-items: center; padding: 0 12px; border-radius: var(--radius-control); border: var(--border-width) solid var(--control-border-on); background: var(--control-bg); box-shadow: 0 0 0 3px var(--focus); }
+.dlg .inp .caret { width: 1.5px; height: 18px; background: var(--text); margin-left: 1px; }
+.dlg .cnt { align-self: flex-end; font-size: 0.78em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dlg .orig { font-size: 0.84em; color: var(--text-muted); padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface-2); }
+.dlg .btns { display: flex; gap: 8px; justify-content: flex-end; }
+.dlg .btns .sp { flex: 1; }
+.dsub { font-size: 0.84em; color: var(--text-muted); overflow-wrap: anywhere; }
+.dsub b { font-weight: 500; color: var(--text-muted); }
+.crow .req .rn { color: var(--text-muted); font-weight: 400; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; max-width: 1100px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.tab.on.files svg.i { color: var(--hue-files); }
+.fsum { display: flex; align-items: center; gap: 8px; padding: 12px 0 10px; font-size: 0.88em; font-variant-numeric: tabular-nums; }
+.fsum .a { color: var(--delta-add); } .fsum .r { color: var(--delta-remove); }
+.ffilter { display: flex; align-items: center; gap: 8px; height: calc(var(--control-h) - 8px); padding: 0 10px; margin-bottom: 10px; border-radius: var(--radius-control); border: var(--border-width) solid var(--control-border); background: var(--control-bg); color: var(--text-muted); font-size: 0.86em; }
+.fhint { margin: 12px 0 0; font-size: 0.8em; color: var(--text-muted); }
+.phone .tab { gap: 4px; }
+
+/* round 3: one-line global header, the list's settings in its own column */
+.topbar { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px 0 16px; flex: none; }
+.topbar .brand { font-size: 0.92em; }
+.topbar .nav span { padding: 3px 10px; font-size: 0.88em; }
+.vsep { width: var(--border-width); height: 20px; background: var(--border); }
+.ptitle { font-weight: 600; font-size: 0.98em; }
+.pcount { font-size: 0.84em; color: var(--text-muted); }
+.pcount b { color: var(--warn); font-weight: 600; }
+.fresh { font-size: 0.8em; color: var(--text-muted); }
+.btn.xs { height: calc(var(--control-h) - 10px); padding: 0 11px; font-size: 0.84em; }
+.ibs { display: flex; gap: 0; }
+.listtop { display: flex; align-items: center; gap: 4px; padding: 8px 8px 2px; }
+.lsearch { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: calc(var(--control-h) - 10px); padding: 0 8px 0 10px; border-radius: var(--radius-control); border: var(--border-width) solid var(--control-border); background: var(--control-bg); color: var(--text-muted); font-size: 0.84em; }
+.lsearch kbd { margin-left: auto; font: inherit; font-size: 0.86em; padding: 0 6px; border-radius: 5px; border: var(--border-width) solid var(--border); }
+.lsearch svg.i { width: 13px; height: 13px; }
+.ib.filt { position: relative; }
+.nbadge { position: absolute; top: 2px; right: 2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-text); font-size: 9px; font-style: normal; font-weight: 600; display: grid; place-items: center; }
+.filters { width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 12px; border-radius: var(--radius-control); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); font-size: 0.88em; }
+.filters .fl { display: flex; flex-direction: column; gap: 6px; }
+.filters .fl > span:first-child { font-size: 0.86em; font-weight: 600; color: var(--text-muted); }
+.filters .seg { align-self: flex-start; }
+.filters .chk { display: flex; align-items: center; gap: 8px; }
+.filters .chk i { width: 15px; height: 15px; border-radius: 5px; border: 1.5px solid var(--text-muted); display: grid; place-items: center; }
+.filters .chk i.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.filters .chk i svg { width: 10px; height: 10px; }
+.filters .chk .c { margin-left: auto; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.filters .reset { align-self: flex-start; color: var(--text-muted); font-size: 0.9em; text-decoration: underline; text-underline-offset: 2px; }
+.cmpwrap { display: flex; flex-direction: column; gap: 16px; }
+.cmp { width: 1280px; border: var(--panel-border); border-radius: var(--radius); background-color: var(--bg); background-image: var(--bg-image); overflow: hidden; }
+.frame { height: 820px; }
+
+
+/* ---------- this mockup: the bug monitor's count and its bugs ---------- */
+/* proposed new token: the icon of the « Bugs notés » section (web CLAUDE.md § Design: one hue per section) */
+:root { --hue-bugs: #57534e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hue-bugs: #d6d3d1; } }
+:root[data-theme="light"] { --hue-bugs: #57534e; }
+:root[data-theme="dark"] { --hue-bugs: #d6d3d1; }
+
+.bugpill { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 6px; border-radius: var(--radius-pill); border: var(--border-width) solid var(--border); background: var(--surface-2); color: var(--text); font-size: 0.78em; font-weight: 600; line-height: 1.75; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bugpill svg.i { width: 12px; height: 12px; color: var(--hue-bugs); }
+.bugpill.xs { font-size: 0.7em; padding: 0 6px 0 4px; gap: 3px; line-height: 1.6; }
+.bugpill.xs svg.i { width: 11px; height: 11px; }
+.bugpill.link { cursor: pointer; }
+.bugpill.link:hover { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.crow .end .bugpill { font-size: 0.95em; }
+.bstat { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 0.76em; font-weight: 600; padding: 0 8px; border-radius: var(--radius-pill); border: var(--border-width) solid var(--border); color: var(--text); line-height: 1.7; }
+.bstat::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.bstat.launched { color: var(--text-muted); }
+.bstat.launched::before { background: transparent; border: 1.5px solid currentColor; width: 5px; height: 5px; }
+.bstat.fixed, .bstat.dismissed { color: var(--text-muted); }
+.bstat.fixed::before { content: "✓"; background: none; width: auto; height: auto; font-size: 0.95em; }
+.bstat.dismissed::before { content: "–"; background: none; width: auto; height: auto; }
+/* wide row (sessions-live FR-11) and card (FR-13), drawn to show where the count sits */
+.wlist { width: 1000px; display: flex; flex-direction: column; gap: var(--list-gap); padding: 12px; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); }
+.wrow { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto; gap: 3px 12px; align-items: center; padding: 9px 12px; border: var(--item-border); border-radius: var(--item-radius); background: var(--item-bg); }
+.wrow .req { font-weight: 500; font-size: 0.92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wrow .age { font-size: 0.8em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.wrow .acts { grid-row: 1 / 3; grid-column: 4; display: flex; gap: 2px; }
+.wrow .l2a { font-size: 0.78em; color: var(--text-muted); white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.wrow .l2b { grid-column: 2 / 4; display: flex; gap: 12px; align-items: center; font-size: 0.8em; color: var(--text-muted); min-width: 0; }
+.wrow .l2b .cnt { display: inline-flex; gap: 4px; align-items: center; }
+.wrow .l2b svg.i { width: 12px; height: 12px; }
+.wrow.todo { background: color-mix(in srgb, var(--warn) 7%, var(--item-bg)); }
+.state.hollow .dot { background: transparent; border: 2px solid var(--tone); width: 8px; height: 8px; }
+
+.card { width: 380px; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); font-size: 0.92em; }
+.card .ct { font-weight: 500; font-size: 1.05em; }
+.card .kv { grid-template-columns: 128px minmax(0, 1fr); }
+.card .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.ann { outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 3px; border-radius: 8px; }
+
+/* header nav: the « Bugs » tab and its count, in Debug's former place (app FR-03) */
+.nav span { display: inline-flex; align-items: center; gap: 6px; }
+.nav .n { font-size: 0.78em; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-2); border: var(--border-width) solid var(--border); color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.5; }
+
+/* the « Bugs » page: list on the left, the bug on the right */
+.bwork { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 12px 520px; padding: 0 14px 14px; }
+.btop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: var(--border-width) solid var(--border); font-size: 0.86em; }
+.btop .lsearch { flex: 0 1 220px; }
+.selectlike { display: inline-flex; align-items: center; gap: 6px; height: calc(var(--control-h) - 10px); padding: 0 10px; border-radius: var(--radius-control); border: var(--border-width) solid var(--control-border); background: var(--control-bg); color: var(--text); }
+.selectlike svg.i { width: 12px; height: 12px; color: var(--text-muted); }
+.monline { display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-size: 0.82em; color: var(--text-muted); border-bottom: var(--border-width) solid var(--border); }
+.monline .dot { width: 8px; height: 8px; }
+.monline a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.blist { flex: 1; overflow: hidden; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.brow { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 8px 10px; border: var(--border-width) solid transparent; border-radius: var(--radius-control); }
+.brow:hover { background: var(--item-bg); border-color: var(--border); }
+.brow.sel { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 28%, transparent); }
+.brow .ti { font-weight: 500; font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brow .age { font-size: 0.76em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.brow .bm { grid-column: 2 / 4; display: flex; gap: 10px; font-size: 0.78em; color: var(--text-muted); min-width: 0; white-space: nowrap; overflow: hidden; }
+.brow.closed .ti { color: var(--text-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-muted) 60%, transparent); }
+.bdet { flex: 1; min-height: 0; overflow: hidden; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; font-size: 0.92em; }
+.bdet h2 { margin: 0; font-size: 1.14em; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
+.bdet p { margin: 0; line-height: 1.5; }
+.bdet .lbl { font-size: 0.8em; font-weight: 600; color: var(--text-muted); margin-bottom: -6px; }
+.bdet .ev { margin: 0; font-family: var(--font-mono); font-size: 0.8em; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: var(--border-width) solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-muted); }
+.bdet .fix { display: flex; align-items: flex-start; gap: 8px; padding: 8px 8px 8px 10px; border-radius: 8px; background: var(--surface-2); border: var(--border-width) solid var(--border); }
+.bdet .fix .cmd { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 0.82em; line-height: 1.5; overflow-wrap: anywhere; }
+.bdet .dmeta a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.bdet .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 4px; }
+.bdet .launched { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-control); border: var(--border-width) solid var(--border); font-size: 0.9em; }
+.menu { width: 230px; padding: 6px; border-radius: var(--radius-control); background: var(--pop-bg); border: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; font-size: 0.88em; }
+.menu span { padding: 7px 10px; border-radius: 8px; display: flex; gap: 8px; align-items: center; }
+.menu span.cur { color: var(--text-muted); }
+.menu span:hover { background: var(--surface-2); }
+.state-msg { padding: 28px 20px; text-align: center; color: var(--text-muted); font-size: 0.9em; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.notice { margin: 8px 8px 0; padding: 7px 10px; border-radius: var(--radius-control); border: var(--border-width) solid var(--border); background: var(--surface-2); font-size: 0.8em; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-bug" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="5" width="7" height="8.5" rx="3.5"/><path d="M6 5V4a2 2 0 0 1 4 0v1M8 8v5.5M4.5 9H2M14 9h-2.5M4.8 6.5L3 5M11.2 6.5L13 5M4.8 11.8L3 13.5M11.2 11.8L13 13.5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5V10.5h-2z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.5v3.5M8 5h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5v4H2.5V4h4"/></symbol>
+  <symbol id="i-next" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 8h9M8 4.5L11.5 8 8 11.5M13.5 3.5v9"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M8 1.5l4 5H9.5l3 4h-9l3-4H4zM8 10.5v4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1.5 4h5l1.5 1.5h6.5v8h-13z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V2.5h-8v8h3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-full" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4L6 8l4 4"/></symbol>
+  <symbol id="i-ask" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5V10.5h-2z"/><path d="M6.8 5.6a1.3 1.3 0 1 1 1.6 1.3c-.3.1-.4.3-.4.6M8 9h.01"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.5M6 9h.01M10 9h.01"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z"/></symbol>
+  <symbol id="i-term" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5l3.5 3.5L3 11.5M8.5 12h4.5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z"/></symbol>
+  <symbol id="i-read" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+  <symbol id="i-commit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="2.5"/><path d="M1.5 8h4M10.5 8h4"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 2.5-3 3-7 4"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l3-4"/></symbol>
+  <symbol id="i-agents" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5.5" cy="5.5" r="2"/><circle cx="11" cy="6.5" r="1.5"/><path d="M2 13c.5-2.5 2-3.5 3.5-3.5S8.5 10.5 9 13M9.5 10.5c.5-.5 1-.7 1.5-.7 1.3 0 2.5.9 3 3.2"/></symbol>
+  <symbol id="i-recap" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4h10M3 8h10M3 12h6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M8 1.5l5 2v4c0 3.5-2.5 5.5-5 7-2.5-1.5-5-3.5-5-7v-4z"/><path d="M5.8 8l1.6 1.6L10.5 6.5"/></symbol>
+  <symbol id="i-trail" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><path d="M4 5v6M7 3.5h6M7 12.5h6"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5V4M9.5 1.5V4M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="4" width="8" height="8" rx="1.5"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="3" width="12" height="3" rx="1"/><path d="M3 6v7h10V6M6.5 9h3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11.5" rx="1.5"/><path d="M6 2.5h4v2H6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5v9l7-4.5z"/></symbol>
+  <symbol id="i-rename" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5h7M2 10.5h5M11.5 2.5v11M10 2.5h3M10 13.5h3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></symbol>
+  <symbol id="i-new" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 6v4M6 8h4"/></symbol>
+  <symbol id="i-here" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5V10.5h-2z"/><path d="M6.5 5.5l2.5 1.5-2.5 1.5z" fill="currentColor"/></symbol>
+  <symbol id="i-help" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.5-.7 1v.3M8 11.3h.01"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14h3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z"/></symbol>
+  <symbol id="i-zen" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></symbol>
+  <symbol id="i-select" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.3-3.6"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h6v6M12 4l-8 8"/></symbol>
+</svg>
+
+
+<div class="m-page">
+<div class="m-intro">
+<h1>Moniteur de bugs — un compteur sur sa session, une page « Bugs »</h1>
+<p class="m-lead">Le moniteur écrit déjà un fichier par bug trouvé, mais Selo Ops ne les relit pas. Proposé : sur la session du moniteur, une simple pastille, l'icône d'insecte et le nombre de bugs ouverts. En haut, un onglet « Bugs » à côté de Live, Projets et Stats, qui ouvre une page où l'on consulte les bugs de Selo Ops et où l'on agit dessus : lancer la correction, copier le prompt, changer le statut.</p>
+</div>
+
+<section class="plate">
+<h2>0 · Ce qui change par rapport à aujourd'hui</h2>
+<ul>
+<li><b>Aujourd'hui</b> : le moniteur n'est qu'une session nommée « Moniteur de bugs », « libre », CLI, le plus souvent « Tour terminé ». Ses bugs vivent dans <span class="mono">.claude/local/bugs/*.json</span>, que seul le moniteur lit. Le header a Live, Projets, Stats et « Debug » (grisé, « Bientôt »), qui ne mène nulle part.</li>
+<li><b>Sur la session du moniteur</b> : une pastille neutre, insecte + nombre de bugs ouverts, sur sa ligne (liste large et compacte), sa carte et la tête de sa session. Au survol : « 3 bugs ouverts · 6 notés en tout ». Un clic ouvre la page « Bugs ». Rien à 0. Pas de section ni de liste dans la session.</li>
+<li><b>Propre à Selo Ops</b> : la page ne liste que les bugs de Selo Ops lui-même (l'outil en développement), pas ceux des projets qu'il suit. Un bug peut être trouvé dans une session d'un autre projet (atelier-web, par exemple) : ce projet ne s'affiche que comme l'endroit où il a été vu (« trouvé dans … · atelier-web »). Pas de filtre par projet, et « Lancer la correction » vise toujours le checkout de selo-ops.</li>
+<li><b>Onglet « Bugs »</b> dans le header, après Stats, à la place de « Debug », retiré de l'app (Live / Projets / Stats / Bugs) ; nommé « Bugs de Selo Ops » au survol, la page titrée « Bugs de Selo Ops », avec le nombre de bugs ouverts en pastille (rien à 0).</li>
+<li><b>Page « Bugs »</b> : à gauche, la liste (filtres de statut, recherche) sous une ligne sur l'état du moniteur ; à droite, le bug choisi, avec sa description, sa preuve, son prompt de correction, la session où il a été trouvé et les actions « Lancer la correction », « Copier le prompt » et « Statut ».</li>
+<li>Couleurs : tout reste neutre (rien n'attend ta réponse) ; l'icône d'insecte prend une teinte de section nouvelle, <span class="mono">--hue-bugs</span> (pierre).</li>
+<li>Dans les plaques, le pointillé vert entoure ce qui est nouveau.</li>
+</ul>
+</section>
+
+<section class="plate">
+<h2>1 · Bureau 1280 px — la page « Bugs », un bug ouvert choisi</h2>
+<p>Filtre « Ouverts » par défaut, les plus récents d'abord. Le bug choisi se lit à droite ; l'adresse le garde.</p>
+<div class="scroll"><div class="frame">
+<div class="topbar">
+  <span class="brand"><span class="tile"><i></i></span>SELO <em>OPS</em></span>
+  <span class="nav"><span>Live</span><span>Projets</span><span>Stats</span><span class="on ann" title="Bugs de Selo Ops">Bugs<i class="n">3</i></span></span>
+  <span class="vsep"></span>
+  <span class="ptitle">Bugs de Selo Ops</span>
+  <span class="pcount">3 ouverts · 6 notés</span>
+  <span class="sp"></span>
+  <span class="fresh">Mis à jour il y a 3 s</span>
+  <span class="ibs"><span class="ib" title="Aide"><svg class="i"><use href="#i-help"/></svg></span><span class="ib" title="Notifications"><svg class="i"><use href="#i-bell"/></svg></span><span class="ib" title="Réglages"><svg class="i"><use href="#i-gear"/></svg></span><span class="ib" title="Thème"><svg class="i"><use href="#i-moon"/></svg></span></span>
+</div>
+<div class="bwork ann"><div class="col">
+  <div class="monline"><span class="dot turn"></span>Moniteur de bugs actif · dernière analyse il y a 8 min · <a>Ouvrir sa session</a></div>
+  <div class="btop">
+    <span class="lsearch"><svg class="i"><use href="#i-search"/></svg>Rechercher un bug…<kbd>/</kbd></span>
+    <span class="seg"><span class="on">Ouverts · 3</span><span>Lancés · 1</span><span>Corrigés · 1</span><span>Écartés · 1</span><span>Tous · 6</span></span>
+  </div>
+  <div class="blist">
+    <div class="brow sel"><span class="bstat">ouvert</span><span class="ti">L'état reste « En cours » après le JOB DONE quand un sous-agent finit après la session</span><span class="age">12 min</span><span class="bm"><span>trouvé dans « Resserrer les lignes de la liste des sessions » · selo-ops</span></span></div>
+    <div class="brow"><span class="bstat">ouvert</span><span class="ti">La question d'un sous-agent manque dans « Ce qui est attendu » une fois sa session fermée</span><span class="age">1 h</span><span class="bm"><span>trouvé dans « Garder le code promo quand on revient au panier » · atelier-web</span></span></div>
+    <div class="brow"><span class="bstat">ouvert</span><span class="ti">Le compteur « à traiter » du header compte encore une session archivée</span><span class="age">hier</span><span class="bm"><span>trouvé dans « Le filtre par taille se vide quand on revient en arrière » · atelier-web</span></span></div>
+  </div>
+</div>
+<span class="grip"></span><div class="col">
+  <div class="bdet">
+    <div class="dline"><span class="bstat">ouvert</span><span class="muted" style="font-size:.8em">20261117-164702-1</span><span class="sp"></span><span class="ib" title="Fermer"><svg class="i"><use href="#i-close"/></svg></span></div>
+    <h2>L'état reste « En cours » après le JOB DONE quand un sous-agent finit après la session</h2>
+    <div class="dmeta"><span>trouvé dans <a>Resserrer les lignes de la liste des sessions</a> · selo-ops</span><span>noté le 17 nov. à 16:47</span></div>
+    <div class="acts">
+      <button class="btn btn-primary sm" type="button"><svg class="i"><use href="#i-play"/></svg>Lancer la correction</button>
+      <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-copy"/></svg>Copier le prompt</button>
+      <button class="btn btn-quiet sm" type="button">Statut : ouvert<svg class="i"><use href="#i-down"/></svg></button>
+    </div>
+    <div class="lbl">Description</div>
+    <p>La session a fini par JOB DONE à 16:41, mais le sous-agent « reviewer » a écrit son dernier statut à 16:42 ; la ligne est restée « En cours » jusqu'à la relance suivante.</p>
+    <div class="lbl">Preuve</div>
+<pre class="ev">16:41:07 Stop · done footer read · state=job-done
+16:42:19 SubagentStop reviewer · state=working (overrides job-done)</pre>
+    <div class="lbl">Prompt de correction</div>
+    <div class="fix"><span class="cmd">/selo-flow:pilot Un SubagentStop reçu après le JOB DONE de la session ne doit pas la repasser « En cours »</span><span class="ib" title="Copier le prompt"><svg class="i"><use href="#i-copy"/></svg></span></div>
+  </div>
+</div>
+</div>
+</div></div>
+</section>
+
+<section class="plate">
+<h2>2 · Agir sur un bug — statut et lancement</h2>
+<p>« Statut » ouvre un menu : ouvert, lancé, corrigé, écarté, l'actuel grisé. « Lancer la correction » ouvre la fenêtre « Nouvelle session » sur selo-ops, le prompt déjà rempli ; une fois lancée, le bug passe « lancé » et garde le lien vers la session de correction. Un bug corrigé ou écarté reste lisible, grisé et barré, dans « Tous ».</p>
+<div class="row-plates">
+<div><p class="cap">Menu « Statut » ouvert</p>
+  <div class="col" style="width:420px;padding:14px 16px;gap:8px">
+    <div class="acts" style="display:flex;gap:6px"><button class="btn btn-primary sm" type="button"><svg class="i"><use href="#i-play"/></svg>Lancer la correction</button><button class="btn btn-quiet sm" type="button">Statut : ouvert<svg class="i"><use href="#i-down"/></svg></button></div>
+    <div class="menu ann" style="margin-left:170px"><span class="cur"><span class="bstat">ouvert</span>actuel</span><span><span class="bstat launched">lancé</span></span><span><span class="bstat fixed">corrigé</span></span><span><span class="bstat dismissed">écarté</span></span></div>
+  </div>
+</div>
+<div><p class="cap">Un bug « lancé »</p>
+  <div class="col" style="width:440px"><div class="bdet">
+    <div class="dline"><span class="bstat launched">lancé</span><span class="sp"></span></div>
+    <h2>« Nouvelle session » reste grisé après un échec de lecture des réglages</h2>
+    <div class="dmeta"><span>trouvé dans <a>Réponses dans Réglages, sections par effet</a> · selo-ops</span><span>noté le 15 nov.</span></div>
+    <div class="launched ann"><span class="dot run"></span><span style="flex:1">Correction lancée il y a 2 j dans <b>Nouvelle session grisée après un échec de lecture</b></span><a class="muted">Ouvrir</a></div>
+    <div class="acts"><button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-copy"/></svg>Copier le prompt</button><button class="btn btn-quiet sm" type="button">Statut : lancé<svg class="i"><use href="#i-down"/></svg></button></div>
+  </div></div>
+</div>
+<div><p class="cap">Filtre « Tous »</p>
+  <div class="col" style="width:420px"><div class="blist">
+    <div class="brow"><span class="bstat">ouvert</span><span class="ti">L'état reste « En cours » après le JOB DONE…</span><span class="age">12 min</span><span class="bm"><span>trouvé dans selo-ops</span></span></div>
+    <div class="brow"><span class="bstat">ouvert</span><span class="ti">La question d'un sous-agent manque dans « Ce qui est attendu »…</span><span class="age">1 h</span><span class="bm"><span>trouvé dans une session d'atelier-web</span></span></div>
+    <div class="brow"><span class="bstat">ouvert</span><span class="ti">Le compteur « à traiter » compte encore une session archivée</span><span class="age">hier</span><span class="bm"><span>trouvé dans atelier-web</span></span></div>
+    <div class="brow"><span class="bstat launched">lancé</span><span class="ti">« Nouvelle session » reste grisé après un échec…</span><span class="age">2 j</span><span class="bm"><span>trouvé dans selo-ops</span></span></div>
+    <div class="brow closed"><span class="bstat fixed">corrigé</span><span class="ti">Le Déroulé montre le prompt du tour précédent</span><span class="age">4 j</span><span class="bm"><span>trouvé dans selo-ops</span></span></div>
+    <div class="brow closed"><span class="bstat dismissed">écarté</span><span class="ti">Le diff d'un fichier renommé s'affiche vide</span><span class="age">5 j</span><span class="bm"><span>trouvé dans atelier-web</span></span></div>
+  </div></div>
+</div>
+</div>
+</section>
+
+<section class="plate">
+<h2>3 · États de la page « Bugs »</h2>
+<div class="states" style="max-width:1200px">
+  <div><p class="cap">Aucun bug noté</p><div class="minipanel"><div class="state-msg"><svg class="i" style="width:22px;height:22px;color:var(--hue-bugs)"><use href="#i-bug"/></svg>Aucun bug noté pour l'instant. Le moniteur en ajoute à chaque session « Job done » où il en trouve un.</div></div></div>
+  <div><p class="cap">Moniteur désactivé</p><div class="minipanel"><div class="monline"><span class="dot closed"></span>Moniteur de bugs désactivé · les bugs déjà notés restent ici</div><div class="state-msg">Active « Moniteur de bugs » dans Réglages pour noter les bugs des prochaines sessions.<button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-gear"/></svg>Ouvrir les réglages</button></div></div></div>
+  <div><p class="cap">Dossier des bugs illisible</p><div class="minipanel"><div class="state-msg" role="alert">Liste des bugs illisible : le dossier <span class="mono">.claude/local/bugs</span> est introuvable ou inaccessible.<button class="btn btn-quiet sm" type="button">Réessayer</button></div></div></div>
+  <div><p class="cap">Un fichier mal formé</p><div class="minipanel" style="min-height:0"><div class="notice">1 fichier de bug illisible ignoré : <span class="mono">20261116-091502-2.json</span></div><div class="blist"><div class="brow"><span class="bstat">ouvert</span><span class="ti">L'état reste « En cours » après le JOB DONE…</span><span class="age">12 min</span></div></div></div></div>
+  <div><p class="cap">Aucun bug pour ce filtre</p><div class="minipanel"><div class="state-msg">Aucun bug ne correspond à « export ».<a class="muted" style="text-decoration:underline">Tout afficher</a></div></div></div>
+  <div><p class="cap">Lecture</p><div class="minipanel"><div class="state-msg"><span class="spinner"></span>Lecture des bugs…</div></div></div>
+</div>
+</section>
+
+<section class="plate">
+<h2>4 · La session du moniteur — seulement le compteur</h2>
+<p>Sur sa ligne compacte, sa ligne large, sa carte et la tête de sa session : la pastille insecte + nombre. Un clic ouvre la page « Bugs ». Le reste de la session est inchangé.</p>
+<div class="row-plates">
+<div><p class="cap">Liste compacte</p>
+<div class="col" style="width:296px"><div class="clist">
+  <div class="ghead"><b>selo-ops</b><span class="mono">main</span><span class="todo">1</span><span>· 5</span></div>
+  <div class="crow todo"><span class="dot wait"></span><span class="req">Réponses dans Réglages, sections par effet</span><span class="end">4 min</span><span class="sub"><span class="lane ln-bp">blueprint</span><span class="ctx w">Je garde l'ancien réglage ?</span></span></div>
+  <div class="crow sel"><span class="dot turn"></span><span class="req">Moniteur de bugs</span><span class="end"><span class="bugpill xs ann" title="3 bugs ouverts · 6 notés en tout"><svg class="i"><use href="#i-bug"/></svg>3</span>8 min</span><span class="sub"><span class="lane ln-free">libre</span><span class="ctx">Rien d'attendu</span></span></div>
+  <div class="crow"><span class="dot run"></span><span class="req">Resserrer les lignes de la liste des sessions</span><span class="end">51 s</span><span class="sub"><span class="lane ln-iter">fastlane › itération</span><span class="ctx">Étape 2 · code du web</span></span></div>
+</div></div>
+</div>
+<div><p class="cap">Tête de la session</p>
+<div class="col" style="width:640px"><div class="dhead" style="border:0">
+  <div class="dline">
+    <span class="state hollow" style="--tone: var(--done)"><span class="dot"></span>Tour terminé</span>
+    <span class="mono ln-free" style="font-size:.82em">libre</span>
+    <span class="tag">CLI</span>
+    <span class="bugpill link ann" title="Ouvrir la page Bugs"><svg class="i"><use href="#i-bug"/></svg>3 bugs ouverts</span>
+    <span class="sp"></span>
+    <span class="ib" title="Plein écran"><svg class="i"><use href="#i-full"/></svg></span>
+    <span class="ib" title="Fermer"><svg class="i"><use href="#i-close"/></svg></span>
+  </div>
+  <h2 class="dtitle">Moniteur de bugs</h2>
+  <div class="dnote" style="color:var(--text-muted)">Demande : You are Selo Ops' bug monitor (« Moniteur de bugs »). Talk to the person in French…</div>
+  <div class="dmeta"><span>selo-ops</span><span class="mono">main</span><span>claude-opus-5-5 · high</span><span>créée le 12 nov. à 09:14 · mis à jour il y a 8 min</span></div>
+  <div class="dacts">
+    <button class="btn btn-primary sm" type="button"><svg class="i"><use href="#i-open"/></svg>Ouvrir dans Claude Code</button>
+    <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-rename"/></svg>Renommer</button>
+    <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-note"/></svg>Note</button>
+    <button class="btn btn-quiet sm" type="button"><svg class="i"><use href="#i-stop"/></svg>Arrêter</button>
+    <span class="ib"><svg class="i"><use href="#i-flag"/></svg></span><span class="ib"><svg class="i"><use href="#i-more"/></svg></span>
+    <span class="sp"></span>
+    <button class="btn warnout sm" type="button"><svg class="i"><use href="#i-archive"/></svg>Archiver</button>
+  </div>
+</div></div>
+</div>
+</div>
+<div class="scroll"><div class="wlist">
+  <div class="wrow">
+    <span class="state hollow" style="--tone: var(--done)"><span class="dot"></span>Tour terminé</span>
+    <span class="req">Moniteur de bugs</span><span class="age">il y a 8 min</span>
+    <span class="acts"><span class="ib"><svg class="i"><use href="#i-flag"/></svg></span><span class="ib"><svg class="i"><use href="#i-note"/></svg></span><span class="ib"><svg class="i"><use href="#i-open"/></svg></span></span>
+    <span class="l2a"><span class="mono ln-free">libre</span><span class="tag">CLI</span></span>
+    <span class="l2b"><span>Rien d'attendu</span><span class="cnt"><svg class="i"><use href="#i-file"/></svg>3</span><span>2,4 M</span><span class="bugpill xs ann" title="3 bugs ouverts · 6 notés en tout"><svg class="i"><use href="#i-bug"/></svg>3</span></span>
+  </div>
+</div></div>
+<div class="row-plates">
+<div class="card">
+  <div class="dline"><span class="state hollow" style="--tone: var(--done)"><span class="dot"></span>Tour terminé</span><span class="mono ln-free" style="font-size:.82em">libre</span><span class="tag">CLI</span><span class="sp"></span><span class="muted" style="font-size:.8em">il y a 8 min</span></div>
+  <div class="ct">Moniteur de bugs</div>
+  <dl class="kv">
+    <dt>Attendu</dt><dd>Rien d'attendu</dd>
+    <dt class="ann">Bugs notés</dt><dd class="ann"><span class="bugpill xs"><svg class="i"><use href="#i-bug"/></svg>3</span> ouverts · 6 en tout</dd>
+    <dt>Modèle</dt><dd>claude-opus-5-5 · 2,4 M jetons · high</dd>
+    <dt>Fermer ?</dt><dd>Pas encore</dd>
+  </dl>
+</div>
+</div>
+</section>
+
+<section class="plate">
+<h2>5 · Variante — le compteur sur chaque session analysée</h2>
+<p>Autre lecture de « marquer sur la session le nombre de bugs trouvés » : la pastille sur la session <b>où</b> les bugs ont été trouvés (bugs ouverts trouvés dans cette session), un clic ouvrant la page « Bugs » filtrée sur elle. Peut s'ajouter au compteur du moniteur ou le remplacer.</p>
+<div class="col" style="width:296px"><div class="clist">
+  <div class="ghead"><b>atelier-web</b><span class="mono">main</span><span>· 3</span></div>
+  <div class="crow"><span class="dot done"></span><span class="req">Le filtre par taille se vide quand on revient en arrière</span><span class="end"><span class="bugpill xs ann" title="1 bug ouvert trouvé dans cette session"><svg class="i"><use href="#i-bug"/></svg>1</span>1 h</span><span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx">Rien d'attendu</span></span></div>
+  <div class="crow"><span class="dot done"></span><span class="req">Garder le code promo quand on revient au panier</span><span class="end"><span class="bugpill xs ann" title="1 bug ouvert trouvé dans cette session"><svg class="i"><use href="#i-bug"/></svg>1</span>3 h</span><span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx">Rien d'attendu</span></span></div>
+  <div class="ghead"><b>selo-ops</b><span class="mono">main</span><span>· 5</span></div>
+  <div class="crow"><span class="dot done"></span><span class="req">Resserrer les lignes de la liste des sessions</span><span class="end"><span class="bugpill xs ann" title="1 bug ouvert trouvé dans cette session"><svg class="i"><use href="#i-bug"/></svg>1</span>12 min</span><span class="sub"><span class="lane ln-iter">fastlane › itération</span><span class="ctx">Rien d'attendu</span></span></div>
+  <div class="crow"><span class="dot done"></span><span class="req">Le numéro de slot à côté de l'arbre du worktree</span><span class="end">2 h</span><span class="sub"><span class="lane ln-fast">fastlane</span><span class="ctx">Rien d'attendu</span></span></div>
+</div></div>
+</section>
+
+<section class="plate">
+<h2>6 · Téléphone 360 px — la liste des bugs et un bug</h2>
+<p>Sous 1024 px, le bug choisi couvre l'écran, avec un retour à la liste (comme une session). Les filtres de statut défilent sur une ligne.</p>
+<div class="row-plates">
+<div class="phone">
+  <div class="topbar" style="gap:6px;padding:0 8px"><span class="brand"><span class="tile"><i></i></span></span><span class="nav"><span>Live</span><span>Projets</span><span class="on ann" title="Bugs de Selo Ops">Bugs<i class="n">3</i></span></span><span class="sp"></span><span class="ib"><svg class="i"><use href="#i-gear"/></svg></span></div>
+  <div class="col" style="margin:0 8px 8px;flex:1">
+    <div class="monline"><span class="dot turn"></span>Moniteur actif · il y a 8 min</div>
+    <div class="btop" style="flex-wrap:nowrap;overflow:hidden"><span class="seg" style="flex:none"><span class="on">Ouverts · 3</span><span>Lancés · 1</span><span>Tous · 6</span></span></div>
+    <div class="blist">
+      <div class="brow" style="grid-template-columns:minmax(0,1fr) auto"><span class="ti" style="white-space:normal">L'état reste « En cours » après le JOB DONE quand un sous-agent finit après la session</span><span class="age">12 min</span><span class="bm" style="grid-column:1/3"><span>trouvé dans selo-ops</span></span></div>
+      <div class="brow" style="grid-template-columns:minmax(0,1fr) auto"><span class="ti" style="white-space:normal">La question d'un sous-agent manque dans « Ce qui est attendu » une fois sa session fermée</span><span class="age">1 h</span><span class="bm" style="grid-column:1/3"><span>trouvé dans atelier-web</span></span></div>
+      <div class="brow" style="grid-template-columns:minmax(0,1fr) auto"><span class="ti" style="white-space:normal">Le compteur « à traiter » du header compte encore une session archivée</span><span class="age">hier</span><span class="bm" style="grid-column:1/3"><span>trouvé dans atelier-web</span></span></div>
+    </div>
+  </div>
+</div>
+<div class="phone">
+  <div class="ptop"><span class="ib back"><svg class="i"><use href="#i-left"/></svg></span><span class="t">Bugs</span><span class="bstat">ouvert</span></div>
+  <div class="bdet" style="padding:14px">
+    <h2>L'état reste « En cours » après le JOB DONE quand un sous-agent finit après la session</h2>
+    <div class="dmeta"><span>trouvé dans <a>Resserrer les lignes…</a></span><span>17 nov. 16:47</span></div>
+    <div class="acts"><button class="btn btn-primary sm" type="button"><svg class="i"><use href="#i-play"/></svg>Lancer la correction</button><button class="btn btn-quiet sm" type="button">Statut<svg class="i"><use href="#i-down"/></svg></button><span class="ib" title="Copier le prompt"><svg class="i"><use href="#i-copy"/></svg></span></div>
+    <div class="lbl">Description</div>
+    <p>La session a fini par JOB DONE à 16:41, mais le sous-agent « reviewer » a écrit son dernier statut à 16:42 ; la ligne est restée « En cours ».</p>
+    <div class="lbl">Preuve</div>
+<pre class="ev">16:42:19 SubagentStop reviewer · state=working</pre>
+    <div class="lbl">Prompt de correction</div>
+    <div class="fix"><span class="cmd">/selo-flow:pilot Un SubagentStop reçu après le JOB DONE…</span></div>
+  </div>
+</div>
+</div>
+</section>
+
+</div>
+</body>
+</html>

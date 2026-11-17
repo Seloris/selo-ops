@@ -19,7 +19,7 @@ import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
-import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AwaitedIcon, BugCountChip, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { LaunchButton, LaunchedMark } from "./NextAction.tsx";
@@ -542,6 +542,7 @@ export function SessionDetail({
           </span>
           <OriginTag session={s} />
           {tag.isTag && <Tag>{tag.text}</Tag>}
+          <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
         </span>
         {isColumns && (
           <span className={styles.headButtons}>

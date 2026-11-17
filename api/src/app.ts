@@ -150,7 +150,10 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings, remote }) }));
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, orchestrators: sessionOrchestrators, names: sessionNames, apiUrl, clock });
+  // The bug service queues fixes to the monitor, which launches through the launch service, which marks a bug's fix
+  // launched: the monitor is reached at call time, once built.
+  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, clock });
+  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, orchestrators: sessionOrchestrators, names: sessionNames, bugs, apiUrl, clock });
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
@@ -158,7 +161,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, names: sessionNames, config: bugMonitor, apiUrl, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors }));
-  app.use(bugsRoutes({ bugs: createBugService({ bugsDir: bugMonitor.bugsDir, appSettings, monitor: bugMonitors, clock }) }));
+  app.use(bugsRoutes({ bugs }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, clock });

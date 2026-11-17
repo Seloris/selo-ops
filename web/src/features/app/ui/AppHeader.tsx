@@ -1,5 +1,5 @@
 import type { ComponentProps, Ref } from "react";
-import { t } from "../../../shared/lib/i18n/index.ts";
+import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import type { Theme } from "../../../shared/lib/theme.ts";
 import { GearIcon, MoonIcon, QuestionIcon, SunIcon } from "../../../shared/ui/icons.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
@@ -8,12 +8,13 @@ import styles from "./AppHeader.module.css";
 import { NotifyMenu } from "./NotifyMenu.tsx";
 import { PhoneIndicator } from "./PhoneIndicator.tsx";
 
-// app FR-02, FR-03, FR-05, FR-08 and FR-17: the header every page shares, one line; a page fills its two slots.
+// app FR-02, FR-03, FR-05, FR-08, FR-17 and FR-23: the header every page shares, one line; a page fills its two slots.
 export function AppHeader({
   theme,
   onTheme,
   notify,
   isPhoneOn,
+  openBugs,
   isHelpPage,
   onHelp,
   onSettings,
@@ -25,6 +26,8 @@ export function AppHeader({
   notify: ComponentProps<typeof NotifyMenu>;
   // app FR-17: the phone mode as read; off, its indicator shows.
   isPhoneOn: boolean;
+  // app FR-23: the open bugs, in the « Bugs » tab's badge, none at 0.
+  openBugs: number;
   // On the help page itself, « Aide » is its current link, not a popup.
   isHelpPage: boolean;
   onHelp(): void;
@@ -52,8 +55,7 @@ export function AppHeader({
           { label: t("app.nav.live"), to: "/", end: true },
           { label: t("app.nav.projects"), to: "/projects" },
           { label: t("app.nav.stats"), to: "/stats" },
-          { label: t("app.nav.bugs"), to: "/bugs" },
-          { label: t("app.nav.debug"), note: t("app.nav.soon") },
+          { label: t("app.nav.bugs"), to: "/bugs", ...(openBugs > 0 ? { count: { text: String(openBugs), title: tn("app.nav.bugsOpen", openBugs) } } : {}) },
         ]}
       />
       <div ref={startSlotRef} className={styles.slot} />

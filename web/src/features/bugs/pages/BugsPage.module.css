@@ -42,6 +42,38 @@
   min-width: 0;
 }
 
+.list {
+  display: grid;
+  gap: 10px;
+}
+
+.skipped,
+.hint {
+  margin: 0;
+  font-size: 0.93em;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.tools {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* bugs FR-04: the status filters on one line, scrolling sideways when it does not fit. */
+.filters {
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.none {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
 /* bugs FR-02: below 1100 px one column, the detail in the list's place while a bug is open. */
 @media (max-width: 1099px) {
   .content {

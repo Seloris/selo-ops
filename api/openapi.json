@@ -12,7 +12,13 @@
           "bugs": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Bug"
+              "$ref": "#/components/schemas/BugEntry"
+            }
+          },
+          "skippedFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "isBugMonitorOn": {
@@ -20,12 +26,161 @@
           },
           "isCliLaunchOn": {
             "type": "boolean"
+          },
+          "seloOpsProject": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "folder"
+            ]
           }
         },
         "required": [
           "bugs",
+          "skippedFiles",
           "isBugMonitorOn",
-          "isCliLaunchOn"
+          "isCliLaunchOn",
+          "seloOpsProject"
+        ]
+      },
+      "BugEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\d{8}-\\d{6}-\\d+$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "launched",
+              "fixed",
+              "dismissed"
+            ]
+          },
+          "project": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "folder"
+            ]
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "fixPrompt": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fixSession": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "launchedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "sessionId",
+              "title",
+              "launchedAt"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "project",
+          "sessionId",
+          "title",
+          "description",
+          "evidence",
+          "fixPrompt",
+          "createdAt",
+          "updatedAt",
+          "fixSession"
+        ]
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status"
         ]
       },
       "Bug": {
@@ -97,40 +252,6 @@
           "fixPrompt",
           "createdAt",
           "updatedAt"
-        ]
-      },
-      "ProblemDetails": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "status": {
-            "type": "integer"
-          },
-          "detail": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          },
-          "errors": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        "required": [
-          "type",
-          "title",
-          "status"
         ]
       },
       "PendingBuilds": {
@@ -1528,6 +1649,10 @@
           "name": {
             "type": "string",
             "maxLength": 80
+          },
+          "bugId": {
+            "type": "string",
+            "pattern": "^\\d{8}-\\d{6}-\\d+$"
           }
         },
         "required": [
@@ -3060,7 +3185,7 @@
   "paths": {
     "/v1/bugs": {
       "get": {
-        "summary": "The bug monitor's bug list, newest first (an unreadable entry left out, a missing folder empty), and whether a bug can be sent to it",
+        "summary": "The bug monitor's bug list, newest first (an unreadable entry left out and named, a missing folder empty), and whether a bug can be sent to it",
         "responses": {
           "200": {
             "description": "The bugs",
@@ -3071,13 +3196,95 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The bug list's folder exists but cannot be read (bugs_unreadable), the folder as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bugs/{id}": {
+      "patch": {
+        "summary": "Sets a bug's status by hand: only its status and its date of last change are rewritten",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{8}-\\d{6}-\\d+$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "launched",
+                      "fixed",
+                      "dismissed"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bug, its status set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bug"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a bug id, or the status is not one of the four",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bug in the list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
     },
     "/v1/bugs/{id}/send": {
       "post": {
-        "summary": "Sends an open bug with a project to the bug monitor: the bug turns launched and a fix request is queued with its events",
+        "summary": "Sends an open bug to the bug monitor: the bug turns launched and a fix request is queued with its events",
         "parameters": [
           {
             "schema": {
@@ -3131,7 +3338,7 @@
             }
           },
           "422": {
-            "description": "The bug has no project (bug_no_project), or « Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off",
+            "description": "« Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4194,7 +4401,7 @@
             }
           },
           "404": {
-            "description": "No such project, or no such free session",
+            "description": "No such project, no such free session, or no such bug",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4204,7 +4411,17 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off",
+            "description": "« Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)",
             "content": {
               "application/problem+json": {
                 "schema": {

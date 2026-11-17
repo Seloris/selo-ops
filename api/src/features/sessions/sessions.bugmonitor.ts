@@ -62,27 +62,35 @@ const TEXT_MAX = 1_500;
 interface Place {
   bugsDir: string;
   apiUrl: string;
+  // Selo Ops' own checkout, where every fix runs (`bug-monitor` BR-06, BR-07).
+  root: string;
 }
 
 // Restated in each prompt: the monitor's context may be compacted or cleared between two of them.
-function rulesOf({ bugsDir, apiUrl }: Place): string {
-  // `bug-monitor` BR-07, `session` BR-38: the fix started as the monitor's child, in a new worktree of the bug's project.
+function rulesOf({ bugsDir, apiUrl, root }: Place): string {
+  const folder = root.replace(/\\/g, "/");
+  // `bug-monitor` BR-07, `session` BR-38: the fix started as the monitor's child, in a new worktree of Selo Ops' checkout.
   const call = launchCallOf({
     apiUrl,
     projectId: "{project id}",
-    body: { folder: "{folder}", command: "/selo-flow:pilot {fixPrompt} Reproduce the bug first, then fix it. --worktree --autonomous", title: "{title}", isAutoMode: true },
+    body: {
+      folder,
+      command: "/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --worktree --autonomous",
+      title: "{title}",
+      isAutoMode: true,
+    },
   });
   return `You are Selo Ops' bug monitor (« ${BUG_MONITOR_NAME} »). Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:
 
 1. Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions (its entry whose \`id\` matches; GET ${apiUrl}/v1/projects lists the projects) and GET ${apiUrl}/v1/sessions/{id}/conversation.
-2. Look for bugs: a defect the session met and left unfixed, or a failure of selo or Selo Ops while it ran (a wrong state, a hook or export failure, a broken step). A session that went well adds none.
+2. Look for bugs of Selo Ops or selo only: a defect of Selo Ops the session met and left unfixed, or a failure of selo or Selo Ops while it ran (a wrong state, a hook or export failure, a broken step). Never a defect of another project: the session's own project is not yours to watch. A session that went well adds none.
 3. Read the bug list first: one JSON file per bug in ${bugsDir}. A bug the list already holds with \`status\` "open" or "launched" is not added again.
-4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; "launched" is set by Selo Ops when the person sends you the bug, "fixed" and "dismissed" later by the person), \`project\` ({ "name", "folder" } of the project its fix belongs to, as Selo Ops lists it; null when none), \`sessionId\` (the session it was found in), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it), \`createdAt\` and \`updatedAt\` (ISO 8601).
+4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; Selo Ops and the person set the others: "launched", "fixed", "dismissed"), \`project\` ({ "name", "folder" } of the analysed session's project, as Selo Ops lists it, for information only; null when none), \`sessionId\` (the analysed session's id, so that a fix can read that session's data again), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it in Selo Ops' checkout: what goes wrong, where, and what the fix must achieve, naming that session's id), \`createdAt\` and \`updatedAt\` (ISO 8601). Write \`title\`, \`description\`, \`evidence\` and \`fixPrompt\` in French, even when the session and its conversation are in English; keep code, paths, commands and ids as they are.
 5. Write nothing but new bug files: never rewrite nor delete one, fix nothing yourself, start no session but the fixes Selo Ops sends you, commit nothing.
 
-Selo Ops also sends you fix requests: bugs the person sent you to fix, each already "launched". For each one, read the bug's file, then start one child session through Selo Ops' launch:
+Selo Ops also sends you fix requests: bugs the person sent you to fix, each already "launched". For each one, read the bug's file, then start one child session through Selo Ops' launch, in Selo Ops' checkout ${folder}:
    ${call}.
-   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is the bug's \`project.folder\`; {folder}: that \`project.folder\`; {fixPrompt} and {title}: the bug's, JSON-escaped (\\" \\\\ and \\n). One session per fix request, never one the person did not send you.
+   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {fixPrompt}, {sessionId} and {title}: the bug's, JSON-escaped (\\" \\\\ and \\n). One session per fix request, never one the person did not send you.
 
 Selo Ops also sends you analysis requests: sessions the person asks you to analyse, whatever their state, even one analysed before. Analyse each one as an event (steps 1 to 5), the person's note as your lead when there is one: the person saw something wrong there.`;
 }
@@ -149,7 +157,7 @@ export function createBugMonitor({
   clock: Clock;
 }) {
   const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [] });
-  const place = { bugsDir: config.bugsDir, apiUrl };
+  const place = { bugsDir: config.bugsDir, apiUrl, root: config.root };
   const inFlight = new Set<string>();
   // One start at a time, whatever the watch: a launch takes up to 30 s.
   let isStarting = false;

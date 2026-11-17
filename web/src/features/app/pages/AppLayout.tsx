@@ -16,6 +16,8 @@ import { usePendingBuildsQuery } from "../data/usePendingBuilds.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
 import { useTranscribe } from "../data/useTranscribe.ts";
+import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
+import { openCount } from "../../bugs/ui/bugView.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
 import { AppHeader } from "../ui/AppHeader.tsx";
 import { PendingBuildBanner } from "../ui/PendingBuildBanner.tsx";
@@ -34,6 +36,8 @@ export function AppLayout() {
   const dictation = useTranscribe();
   // app FR-22: the rebuilds left behind; a failed read keeps what was last read, the next one in 5 s.
   const pendingBuilds = usePendingBuildsQuery().data ?? [];
+  // app FR-23: the open bugs of the « Bugs » tab, read every 5 s, the page's query.
+  const bugs = useBugsQuery();
   const { pathname } = useLocation();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
   useDesktopBridge(choice);
@@ -83,6 +87,7 @@ export function AppLayout() {
             onTheme={setTheme}
             notify={notify}
             isPhoneOn={remote.data?.phone ?? true}
+            openBugs={openCount(bugs.data?.bugs ?? [])}
             isHelpPage={pathname === "/help"}
             onHelp={() => setHelpOpenOn(pathname)}
             onSettings={openSettings}

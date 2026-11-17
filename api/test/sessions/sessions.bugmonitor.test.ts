@@ -5,7 +5,7 @@ import { EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestr
 // `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events, both restating the bug
 // list's folder, an entry's keys, the rules and where to read a session.
 
-const place = { bugsDir: "C:/code/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000" };
+const place = { bugsDir: "C:/code/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000", root: "C:\\code\\selo-ops" };
 const SESSION_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
 const event = (overrides: Partial<BugEvent> = {}): BugEvent => ({
   sessionId: SESSION_ID,
@@ -26,6 +26,16 @@ const restatesTheRules = (prompt: string) => {
   expect(prompt).toContain("is not added again");
   expect(prompt).toContain("fix nothing yourself, start no session but the fixes Selo Ops sends you, commit nothing");
   expect(prompt).toContain("\"open\" or \"launched\" is not added again");
+  // `bug-monitor` BR-05: Selo Ops' and selo's bugs only, the analysed session's id kept for the fix.
+  expect(prompt).toContain("Look for bugs of Selo Ops or selo only");
+  expect(prompt).toContain("Never a defect of another project");
+  expect(prompt).toContain("`sessionId` (the analysed session's id");
+  expect(prompt).toContain("naming that session's id");
+  // `bug-monitor` BR-05: the four texts in French whatever the session's language, identifiers kept, the fix prompt explained.
+  expect(prompt).toContain("Write `title`, `description`, `evidence` and `fixPrompt` in French, even when the session and its conversation are in English");
+  expect(prompt).toContain("keep code, paths, commands and ids as they are");
+  expect(prompt).toContain("what goes wrong, where, and what the fix must achieve");
+  expect(prompt).not.toContain("all three in French");
 };
 
 describe("bugMonitorInstructionsOf", () => {
@@ -70,15 +80,18 @@ describe("bugEventsPromptOf", () => {
 describe("the fix requests (`bug-monitor` BR-07)", () => {
   const fix = (bugId: string) => ({ kind: "fix" as const, bugId, file: `${place.bugsDir}/${bugId}.json` });
 
-  it("gives the monitor the launch call naming itself as the parent and the pilot command", () => {
+  it("gives the monitor the launch call naming itself as the parent, in Selo Ops' checkout, with the session to read", () => {
     // Act
     const prompt = bugMonitorInstructionsOf(place);
 
     // Assert
     expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/sessions`);
     expect(prompt).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
-    expect(prompt).toContain("/selo-flow:pilot {fixPrompt} Reproduce the bug first, then fix it. --worktree --autonomous");
+    expect(prompt).toContain("/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --worktree --autonomous");
     expect(prompt).toContain('"isAutoMode":true');
+    expect(prompt).toContain('"folder":"C:/code/selo-ops"');
+    expect(prompt).toContain("whose `root` is C:/code/selo-ops");
+    expect(prompt).not.toContain("project.folder");
   });
 
   it("lists the session events, then the fix requests under their own heading, under the same title", () => {

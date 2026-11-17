@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
@@ -7,7 +7,8 @@ import { bugSchema, bugsResponseSchema } from "../../src/features/bugs/bugs.sche
 import { BUG_EVENTS_TITLE } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
-import { buildBug, buildProjectFile, buildRun, buildSessionFile } from "../factories.js";
+import { LaunchError } from "../../src/features/launches/launches.launcher.js";
+import { buildBug, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `bugs` FR-01, FR-03, `bug-monitor` BR-06, BR-07: the monitor's bug list (a temporary folder) and a bug sent to it,
@@ -41,25 +42,47 @@ describe("bugs", () => {
       const res = await request(ctx.app).get("/v1/bugs").expect(200);
 
       // Assert
-      expect(bugsResponseSchema.parse(res.body)).toEqual({ bugs: [], isBugMonitorOn: false, isCliLaunchOn: false });
+      expect(bugsResponseSchema.parse(res.body)).toEqual({ bugs: [], skippedFiles: [], isBugMonitorOn: false, isCliLaunchOn: false, seloOpsProject: null });
     });
 
-    it("lists the entries newest first, with the switches' state", async () => {
+    it("answers 503 with the folder when the bug list's folder exists but cannot be read", async () => {
+      // Arrange: a file where the folder should be.
+      writeFileSync(ctx.bugs.dir, "not a folder");
+
+      // Act
+      const res = await request(ctx.app).get("/v1/bugs").expect(503);
+
+      // Assert
+      expect(res.body.code).toBe("bugs_unreadable");
+      expect(res.body.detail).toBe(ctx.bugs.dir);
+    });
+
+    it("lists the entries newest first, with the switches' state and Selo Ops' own project", async () => {
       // Arrange
       const older = buildBug({ id: "20261116-090000-1", createdAt: "2026-11-16T09:00:00.000Z" });
       const newer = buildBug({ id: "20261117-090000-1", createdAt: "2026-11-17T09:00:00.000Z", project: null });
       seed(older);
       seed(newer);
       await switches(true, false);
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
 
       // Act
       const res = await request(ctx.app).get("/v1/bugs").expect(200);
 
       // Assert
-      expect(bugsResponseSchema.parse(res.body)).toEqual({ bugs: [newer, older], isBugMonitorOn: true, isCliLaunchOn: false });
+      const body = bugsResponseSchema.parse(res.body);
+      expect(body).toEqual({
+        bugs: [{ ...newer, fixSession: null }, { ...older, fixSession: null }],
+        skippedFiles: [],
+        isBugMonitorOn: true,
+        isCliLaunchOn: false,
+        seloOpsProject: { id: rootKeyOf(seloOps), folder: expect.any(String) as unknown },
+      });
+      expect(slash(body.seloOpsProject!.folder)).toBe(seloOps);
     });
 
-    it("leaves out a file that is not JSON, not an entry, not named after its id, or not a .json", async () => {
+    it("leaves out and names a file that is not JSON, not an entry, or not named after its id, and ignores what is not a .json", async () => {
       // Arrange
       const good = buildBug({ id: "20261117-090000-1" });
       seed(good);
@@ -74,7 +97,130 @@ describe("bugs", () => {
       error.mockRestore();
 
       // Assert
-      expect(bugsResponseSchema.parse(res.body).bugs).toEqual([good]);
+      const body = bugsResponseSchema.parse(res.body);
+      expect(body.bugs).toEqual([{ ...good, fixSession: null }]);
+      expect(body.skippedFiles).toEqual(["20261117-090000-2.json", "20261117-090000-3.json", "20261117-090000-4.json"]);
+    });
+  });
+
+  describe("PATCH /v1/bugs/{id}", () => {
+    const setStatus = (id: string, body: object) => request(ctx.app).patch(`/v1/bugs/${id}`).send(body);
+
+    it("rewrites only the status and the date of last change, keeping unknown keys, reopening included", async () => {
+      // Arrange
+      const bug = buildBug({ status: "launched" });
+      seed(bug, { severity: "high" });
+      ctx.clock.set(new Date("2026-11-17T12:00:00.000Z"));
+
+      // Act
+      const fixed = await setStatus(bug.id, { status: "fixed" }).expect(200);
+      ctx.clock.set(new Date("2026-11-17T13:00:00.000Z"));
+      await setStatus(bug.id, { status: "open" }).expect(200);
+
+      // Assert
+      expect(bugSchema.parse(fixed.body)).toEqual({ ...bug, status: "fixed", updatedAt: "2026-11-17T12:00:00.000Z" });
+      expect(ctx.bugs.read(`${bug.id}.json`)).toEqual({ ...bug, status: "open", updatedAt: "2026-11-17T13:00:00.000Z", severity: "high" });
+      expect(ctx.bugs.names()).toEqual([`${bug.id}.json`]);
+    });
+
+    it("refuses an unknown status or an id that is not a bug id, and answers 404 for a bug not in the list", async () => {
+      // Arrange
+      const bug = buildBug();
+      seed(bug);
+
+      // Act, Assert
+      expect((await setStatus(bug.id, { status: "pending" }).expect(400)).body.code).toBe("validation_failed");
+      expect((await setStatus(bug.id, { status: "fixed", extra: 1 }).expect(400)).body.code).toBe("validation_failed");
+      expect((await setStatus("abc", { status: "fixed" }).expect(400)).body.code).toBe("validation_failed");
+      expect((await setStatus("20261117-090000-9", { status: "fixed" }).expect(404)).body.code).toBe("not_found");
+      expect(ctx.bugs.read(`${bug.id}.json`)).toEqual(bug);
+    });
+  });
+
+  describe("POST /v1/projects/{id}/sessions with a bug", () => {
+    const seedSeloOps = () => {
+      const root = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root, manifest: { name: "selo-ops" } }));
+      return { root, id: rootKeyOf(root) };
+    };
+    const launchFix = (bugId: string) => {
+      const { root, id } = seedSeloOps();
+      return request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Corrige le bug", title: "Corrige le bug", isAutoMode: true, bugId });
+    };
+
+    it("sets the bug « lancé » once its fix session started, and keeps that session", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug();
+      seed(bug);
+      ctx.clock.set(new Date("2026-11-17T12:00:00.000Z"));
+
+      // Act
+      await launchFix(bug.id).expect(201);
+
+      // Assert
+      expect(ctx.bugs.read(`${bug.id}.json`)).toEqual({ ...bug, status: "launched", updatedAt: "2026-11-17T12:00:00.000Z" });
+      const [listed] = bugsResponseSchema.parse((await request(ctx.app).get("/v1/bugs").expect(200)).body).bugs;
+      expect(listed!.fixSession).toEqual({ sessionId: LAUNCHED_SESSION_ID, title: "Corrige le bug", launchedAt: "2026-11-17T12:00:00.000Z" });
+    });
+
+    it("leaves the bug as it was when the launch fails", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug();
+      seed(bug);
+      ctx.answerLaunch(() => Promise.reject(new LaunchError("launch-failed", "Not logged in")));
+
+      // Act
+      await launchFix(bug.id).expect(502);
+
+      // Assert
+      expect(ctx.bugs.read(`${bug.id}.json`)).toEqual(bug);
+      expect(bugsResponseSchema.parse((await request(ctx.app).get("/v1/bugs").expect(200)).body).bugs[0]!.fixSession).toBeNull();
+    });
+
+    it("starts no session for a bug not in the list or no longer open", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug({ status: "fixed" });
+      seed(bug);
+
+      // Act, Assert
+      expect((await launchFix("20261117-090000-9").expect(404)).body.code).toBe("not_found");
+      expect((await launchFix(bug.id).expect(409)).body.code).toBe("bug_not_open");
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("starts no session for a bug's fix in another project than Selo Ops' own", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug();
+      seed(bug);
+      seedSeloOps();
+      const other = slash(ctx.code.repo("ledger-api"));
+      ctx.seed.project(buildProjectFile({ root: other, manifest: { name: "ledger-api" } }));
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/projects/${rootKeyOf(other)}/sessions`).send({ folder: other, command: "Corrige", title: "Corrige", isAutoMode: true, bugId: bug.id }).expect(422);
+
+      // Assert
+      expect(res.body.code).toBe("bug_fix_elsewhere");
+      expect(ctx.launches).toEqual([]);
+      expect(ctx.bugs.read(`${bug.id}.json`)).toEqual(bug);
+    });
+
+    it("forgets the fix session once the person sets the bug's status by hand", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug();
+      seed(bug);
+      await launchFix(bug.id).expect(201);
+
+      // Act
+      await request(ctx.app).patch(`/v1/bugs/${bug.id}`).send({ status: "open" }).expect(200);
+
+      // Assert
+      expect(bugsResponseSchema.parse((await request(ctx.app).get("/v1/bugs").expect(200)).body).bugs[0]!.fixSession).toBeNull();
     });
   });
 
@@ -107,14 +253,27 @@ describe("bugs", () => {
       expect((await send(bug.id).expect(409)).body.code).toBe("bug_not_open");
     });
 
+    it("sends a bug that has no project", async () => {
+      // Arrange
+      await switches(true, true);
+      const bug = buildBug({ project: null });
+      seed(bug);
+
+      // Act
+      const res = await send(bug.id).expect(200);
+
+      // Assert
+      expect(bugSchema.parse(res.body).status).toBe("launched");
+      expect((await state()).events).toEqual([expect.objectContaining({ kind: "fix", bugId: bug.id })]);
+    });
+
     it.each([
-      ["bug_no_project", { project: null }, true, true],
-      ["bug_monitor_off", {}, false, true],
-      ["cli_launch_off", {}, true, false],
-    ] as const)("answers 422 %s, the bug left open and nothing queued", async (code, overrides, bugMonitor, cliLaunch) => {
+      ["bug_monitor_off", false, true],
+      ["cli_launch_off", true, false],
+    ] as const)("answers 422 %s, the bug left open and nothing queued", async (code, bugMonitor, cliLaunch) => {
       // Arrange
       await switches(bugMonitor, cliLaunch);
-      const bug = buildBug(overrides);
+      const bug = buildBug();
       seed(bug);
 
       // Act

@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
-import { BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import type { ProjectService } from "../projects/projects.service.js";
 import type { BugMonitor } from "../sessions/sessions.bugmonitor.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import { BUG_ID_PATTERN, bugSchema, type Bug, type BugsResponse } from "./bugs.schema.js";
+import { BUG_ID_PATTERN, bugFixSessionSchema, bugSchema, type Bug, type BugsResponse, type BugStatus } from "./bugs.schema.js";
 
 interface Entry {
   file: string;
@@ -13,8 +15,28 @@ interface Entry {
   bug: Bug;
 }
 
-// `bugs` FR-01, FR-03, `bug-monitor` BR-06, BR-07: the monitor's bug list, read on each request, and a bug sent to it.
-export function createBugService({ bugsDir, appSettings, monitor, clock }: { bugsDir: string; appSettings: Pick<AppSettingsRepository, "isBugMonitor" | "isCliLaunch">; monitor: Pick<BugMonitor, "queueFix">; clock: Clock }) {
+// `bug-monitor` BR-09: each bug's fix session, in Selo Ops' own data, never in the monitor's file.
+const FIX_SESSIONS = "bugFixSessions";
+const fixSessionsSchema = z.record(z.string(), bugFixSessionSchema);
+
+// `bugs` FR-01 to FR-06, `bug-monitor` BR-06 to BR-09: the monitor's bug list, read on each request; a bug sent to the
+// monitor, its status set by hand, its fix launched from Selo Ops.
+export function createBugService({
+  bugsDir,
+  root,
+  appSettings,
+  projects,
+  monitor,
+  clock,
+}: {
+  bugsDir: string;
+  // Selo Ops' own checkout, where every fix runs (`bug-monitor` BR-06).
+  root: string;
+  appSettings: Pick<AppSettingsRepository, "isBugMonitor" | "isCliLaunch" | "read" | "write">;
+  projects: Pick<ProjectService, "projectIdOf">;
+  monitor: Pick<BugMonitor, "queueFix">;
+  clock: Clock;
+}) {
   // A bad file is logged once, not on every 5 s refresh.
   const logged = new Set<string>();
   const skip = (name: string, why: string) => {
@@ -23,11 +45,13 @@ export function createBugService({ bugsDir, appSettings, monitor, clock }: { bug
     console.error(`bug ${name} skipped: ${why}`);
   };
 
+  // A missing folder is an empty list; one that exists but cannot be read is said (`bugs` FR-01).
   const names = (): string[] => {
     try {
       return readdirSync(bugsDir).filter((name) => name.endsWith(".json"));
-    } catch {
-      return [];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw new AppError(503, "bugs_unreadable", bugsDir);
     }
   };
 
@@ -50,6 +74,14 @@ export function createBugService({ bugsDir, appSettings, monitor, clock }: { bug
     }
   };
 
+  // Only an id of the folder's listing reaches a path.
+  const entryById = (id: string): Entry => {
+    const name = `${id}.json`;
+    const entry = BUG_ID_PATTERN.test(id) && names().includes(name) ? entryOf(name) : null;
+    if (entry === null) throw new NotFoundError("Bug", id);
+    return entry;
+  };
+
   // Written whole then renamed: the monitor never reads a half-written entry.
   const write = (file: string, text: string) => {
     const temp = `${file}.${String(process.pid)}.tmp`;
@@ -62,28 +94,74 @@ export function createBugService({ bugsDir, appSettings, monitor, clock }: { bug
     }
   };
 
+  // `bug-monitor` BR-09: only the status and the date of last change, unknown keys kept as the monitor wrote them.
+  const setStatusOf = (entry: Entry, status: BugStatus): Bug => {
+    const changes = { status, updatedAt: clock.now().toISOString() };
+    write(entry.file, `${JSON.stringify({ ...entry.data, ...changes }, null, 2)}\n`);
+    return { ...entry.bug, ...changes };
+  };
+
+  const fixSessions = async () => fixSessionsSchema.safeParse(await appSettings.read(FIX_SESSIONS)).data ?? {};
+  // A status set by hand or a send ends the fix session's tie: the detail never names an older session.
+  const dropFixSession = async (id: string) => {
+    const { [id]: dropped, ...rest } = await fixSessions();
+    if (dropped !== undefined) await appSettings.write(FIX_SESSIONS, rest);
+  };
+
   return {
     async list(): Promise<BugsResponse> {
-      const bugs = names()
-        .flatMap((name) => entryOf(name)?.bug ?? [])
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-      return { bugs, isBugMonitorOn: await appSettings.isBugMonitor(), isCliLaunchOn: await appSettings.isCliLaunch() };
+      const skippedFiles: string[] = [];
+      const entries = names().flatMap((name) => {
+        const entry = entryOf(name);
+        if (entry === null) skippedFiles.push(name);
+        return entry?.bug ?? [];
+      });
+      const fixes = await fixSessions();
+      const bugs = entries.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).map((bug) => ({ ...bug, fixSession: fixes[bug.id] ?? null }));
+      const projectId = projects.projectIdOf(root);
+      return {
+        bugs,
+        skippedFiles: skippedFiles.sort(),
+        isBugMonitorOn: await appSettings.isBugMonitor(),
+        isCliLaunchOn: await appSettings.isCliLaunch(),
+        seloOpsProject: projectId === null ? null : { id: projectId, folder: root },
+      };
+    },
+
+    // `bugs` FR-06: any of the four, reopening included.
+    async setStatus(id: string, status: BugStatus): Promise<Bug> {
+      const bug = setStatusOf(entryById(id), status);
+      await dropFixSession(id);
+      return bug;
+    },
+
+    // `bugs` FR-05: checked before the launch, so that a bug gone or no longer open never starts a session, nor one
+    // outside Selo Ops' own project (`bug-monitor` BR-06).
+    assertFixable(id: string, projectId: string): void {
+      const entry = entryById(id);
+      if (entry.bug.status !== "open") throw new ConflictError("bug_not_open", `Bug ${id} is ${entry.bug.status}, not open`);
+      if (projects.projectIdOf(root) !== projectId) throw new BusinessRuleError("bug_fix_elsewhere", "A bug's fix runs in Selo Ops' own project");
+    },
+
+    // `bug-monitor` BR-09: once its fix session started, the bug turns « lancé » and that session is kept; a status the
+    // person set during the launch stays.
+    async fixLaunched(id: string, session: { sessionId: string | null; title: string }): Promise<void> {
+      const entry = entryById(id);
+      if (entry.bug.status === "open") setStatusOf(entry, "launched");
+      if (session.sessionId === null) return;
+      const fix = { sessionId: session.sessionId, title: session.title, launchedAt: clock.now().toISOString() };
+      await appSettings.write(FIX_SESSIONS, { ...(await fixSessions()), [id]: fix });
     },
 
     async send(id: string): Promise<Bug> {
       const isBugMonitorOn = await appSettings.isBugMonitor();
       const isCliLaunchOn = await appSettings.isCliLaunch();
       // From the read to the write, nothing awaited: two sends of one bug never both see it open.
-      const name = `${id}.json`;
-      const entry = BUG_ID_PATTERN.test(id) && names().includes(name) ? entryOf(name) : null;
-      if (entry === null) throw new NotFoundError("Bug", id);
+      const entry = entryById(id);
       if (entry.bug.status !== "open") throw new ConflictError("bug_not_open", `Bug ${id} is ${entry.bug.status}, not open`);
-      if (entry.bug.project === null) throw new BusinessRuleError("bug_no_project", `Bug ${id} belongs to no project`);
       if (!isBugMonitorOn) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
       if (!isCliLaunchOn) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      const changes = { status: "launched" as const, updatedAt: clock.now().toISOString() };
-      // Unknown keys kept as the monitor wrote them.
-      write(entry.file, `${JSON.stringify({ ...entry.data, ...changes }, null, 2)}\n`);
+      const launched = setStatusOf(entry, "launched");
       try {
         await monitor.queueFix({ bugId: id, file: entry.file });
       } catch (error) {
@@ -95,7 +173,8 @@ export function createBugService({ bugsDir, appSettings, monitor, clock }: { bug
         }
         throw error;
       }
-      return { ...entry.bug, ...changes };
+      await dropFixSession(id);
+      return launched;
     },
   };
 }

@@ -6,7 +6,7 @@ import { isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/s
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
-import { AgeLabel, AwaitedIcon, MonitorMark, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AwaitedIcon, BugCountChip, MonitorMark, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, totalTokens } from "./usage.ts";
@@ -74,6 +74,7 @@ export function SessionCards({
                 <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span></span>
                 <OriginTag session={s} />
                 <span className={styles.end}>
+                  <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
                   <AgeLabel session={s} now={now} />
                   {outdatedIds.has(s.id) && <PluginWarning session={s} />}
                 </span>

@@ -20,6 +20,7 @@
    --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
    --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
    --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count and the « Bugs » page (sessions-live FR-100, bugs FR-01): stone
    --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
    --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status on the bugs page (bugs FR-01), in its tag, its dot and its selected row's outline: coral, sky, emerald, slate; no state colour
    --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
@@ -81,6 +82,7 @@
     --spec-blueprint: #0f766e;
     --hue-changelog: #86198f;
     --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
     --log-added: #059669;
     --log-changed: #3b5bdb;
     --log-fixed: #9333ea;
@@ -142,6 +144,7 @@
     --spec-blueprint: #2dd4bf;
     --hue-changelog: #f5d0fe;
     --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
     --log-added: #34d399;
     --log-changed: #91a7ff;
     --log-fixed: #d8b4fe;
@@ -222,6 +225,7 @@
   --spec-blueprint: #0f766e;
   --hue-changelog: #86198f;
   --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
   --log-added: #059669;
   --log-changed: #3b5bdb;
   --log-fixed: #9333ea;
@@ -302,6 +306,7 @@
   --spec-blueprint: #2dd4bf;
   --hue-changelog: #f5d0fe;
   --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
   --log-added: #34d399;
   --log-changed: #91a7ff;
   --log-fixed: #d8b4fe;

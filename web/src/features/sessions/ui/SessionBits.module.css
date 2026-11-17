@@ -42,6 +42,35 @@
   vertical-align: middle;
 }
 
+/* sessions-live FR-100: neutral, only its icon in the bugs' hue. */
+.bugChip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px 0 5px;
+  font-size: 0.78em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.7;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.bugChip:hover {
+  border-color: var(--text-muted);
+}
+
+.bugChip svg {
+  width: 12px;
+  height: 12px;
+  color: var(--hue-bugs);
+}
+
 /* A turn ended: the job-done green, lighter. */
 .tone-turn {
   --tone: var(--done);

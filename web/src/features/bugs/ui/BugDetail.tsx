@@ -1,15 +1,22 @@
-import { useId } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
+import { CopyIcon } from "../../../shared/ui/icons.tsx";
+import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
-import { blockText, dateText, statusColor, statusLabel, type Bug, type SendAvailability } from "./bugView.ts";
+import { ageText, blockText, dateText, fixBlockText, STATUSES, statusColor, statusLabel, type Bug, type FixAvailability, type SendAvailability } from "./bugView.ts";
 import styles from "./BugDetail.module.css";
 
-// bugs FR-02, FR-03: one bug's facts, its texts as Claude's Markdown, and « Envoyer au moniteur » on an open one.
+const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
+
+// bugs FR-02 to FR-06: one bug's facts, its texts as Claude's Markdown, « Lancer la correction » and « Envoyer au
+// moniteur » on an open one, and « Statut ».
 export function BugDetail({
   bug,
   now,
@@ -18,6 +25,12 @@ export function BugDetail({
   sentText,
   errorText,
   onSend,
+  fixAvailability,
+  onFix,
+  isStatusPending,
+  statusErrorText,
+  onStatus,
+  onCopyId,
   onBack,
 }: {
   bug: Bug;
@@ -27,9 +40,17 @@ export function BugDetail({
   sentText: string | null;
   errorText: string | null;
   onSend(): void;
+  fixAvailability: FixAvailability;
+  onFix(): void;
+  isStatusPending: boolean;
+  statusErrorText: string | null;
+  onStatus(status: Bug["status"]): void;
+  onCopyId(): void;
   onBack(): void;
 }) {
   const reasonId = useId();
+  const fixReasonId = useId();
+  const [isStatusOpen, setStatusOpen] = useState(false);
   return (
     <article className={styles.detail}>
       <BackButton onBack={onBack} />
@@ -59,25 +80,75 @@ export function BugDetail({
         )}
         <dt>{t("bugs.detail.session")}</dt>
         <dd>
-          <Link className={styles.link} to={`/?session=${encodeURIComponent(bug.sessionId)}`}>
+          <Link className={styles.link} to={sessionLink(bug.sessionId)}>
             {t("bugs.detail.openSession")}
           </Link>
         </dd>
+        <dt>{t("bugs.detail.sessionId")}</dt>
+        <dd className={styles.idLine}>
+          <span className={styles.mono}>{bug.sessionId}</span>
+          <IconButton label={t("bugs.detail.copyId")} onClick={onCopyId}>
+            <CopyIcon />
+          </IconButton>
+        </dd>
       </dl>
-      {availability !== "hidden" && (
-        <div className={styles.send}>
-          <Button variant="primary" disabled={availability !== "ready" || isSending} onClick={onSend} aria-describedby={availability !== "ready" ? reasonId : undefined}>
+      {bug.status === "launched" && bug.fixSession !== null && (
+        <p className={styles.launched}>
+          <StatusDot tone="pulse" />
+          <span className={styles.launchedText}>{t("bugs.fix.launched", { age: ageText(bug.fixSession.launchedAt, now), session: bug.fixSession.title })}</span>
+          <Link className={styles.link} to={sessionLink(bug.fixSession.sessionId)}>
+            {t("bugs.fix.open")}
+          </Link>
+        </p>
+      )}
+      <div className={styles.actions}>
+        {fixAvailability !== "hidden" && (
+          <Button variant="primary" size="sm" disabled={fixAvailability !== "ready"} onClick={onFix} title={fixAvailability !== "ready" ? fixBlockText(fixAvailability) : undefined} aria-describedby={fixAvailability !== "ready" ? fixReasonId : undefined}>
+            {t("bugs.fix.button")}
+          </Button>
+        )}
+        {availability !== "hidden" && (
+          <Button size="sm" disabled={availability !== "ready" || isSending} onClick={onSend} aria-describedby={availability !== "ready" ? reasonId : undefined}>
             {isSending ? t("bugs.send.sending") : t("bugs.send.button")}
           </Button>
-          {availability !== "ready" && (
-            <p id={reasonId} className={styles.reason}>
-              {blockText(availability)}
-            </p>
-          )}
-        </div>
+        )}
+        <Dropdown
+          size="sm"
+          trigger={t("bugs.status.button", { status: statusLabel(bug.status) })}
+          isOpen={isStatusOpen}
+          onToggle={() => setStatusOpen((open) => !open)}
+          onClose={() => setStatusOpen(false)}
+          closeLabel={t("app.toast.close")}
+          panelLabel={t("bugs.status.panel")}
+        >
+          {STATUSES.map((status) => (
+            <DropdownItem
+              key={status}
+              icon={<span className={styles.menuDot} style={{ "--bug-color": statusColor(status) } as CSSProperties} aria-hidden="true" />}
+              label={statusLabel(status)}
+              tag={status === bug.status ? t("bugs.status.current") : undefined}
+              disabled={status === bug.status || isStatusPending}
+              onSelect={() => {
+                setStatusOpen(false);
+                onStatus(status);
+              }}
+            />
+          ))}
+        </Dropdown>
+      </div>
+      {fixAvailability !== "hidden" && fixAvailability !== "ready" && (
+        <p id={fixReasonId} className={styles.reason}>
+          {fixBlockText(fixAvailability)}
+        </p>
+      )}
+      {availability !== "hidden" && availability !== "ready" && (
+        <p id={reasonId} className={styles.reason}>
+          {blockText(availability)}
+        </p>
       )}
       {/* Outside the button's block: a refusal still shows once the refreshed bug no longer offers it. */}
       {errorText !== null && <ErrorMessage>{errorText}</ErrorMessage>}
+      {statusErrorText !== null && <ErrorMessage>{statusErrorText}</ErrorMessage>}
       {sentText !== null && (
         <p role="status" className={styles.sent}>
           {sentText}

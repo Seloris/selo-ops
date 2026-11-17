@@ -76,3 +76,40 @@
     display: block;
   }
 }
+
+.idLine {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.menuDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bug-color);
+}
+
+/* bugs FR-05: the fix session started for a « lancé » bug. */
+.launched {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 0.93em;
+  background: var(--surface-2);
+  border-radius: var(--radius-control);
+}
+
+.launchedText {
+  flex: 1;
+  min-width: 0;
+}

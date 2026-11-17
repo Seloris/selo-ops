@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The bug monitor's bug list, newest first (an unreadable entry left out, a missing folder empty), and whether a bug can be sent to it */
+        /** The bug monitor's bug list, newest first (an unreadable entry left out and named, a missing folder empty), and whether a bug can be sent to it */
         get: {
             parameters: {
                 query?: never;
@@ -30,6 +30,15 @@ export interface paths {
                         "application/json": components["schemas"]["BugsResponse"];
                     };
                 };
+                /** @description The bug list's folder exists but cannot be read (bugs_unreadable), the folder as the detail */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
         put?: never;
@@ -38,6 +47,69 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/bugs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Sets a bug's status by hand: only its status and its date of last change are rewritten */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "open" | "launched" | "fixed" | "dismissed";
+                    };
+                };
+            };
+            responses: {
+                /** @description The bug, its status set */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Bug"];
+                    };
+                };
+                /** @description The id is not a bug id, or the status is not one of the four */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such bug in the list */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/bugs/{id}/send": {
@@ -49,7 +121,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends an open bug with a project to the bug monitor: the bug turns launched and a fix request is queued with its events */
+        /** Sends an open bug to the bug monitor: the bug turns launched and a fix request is queued with its events */
         post: {
             parameters: {
                 query?: never;
@@ -97,7 +169,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The bug has no project (bug_no_project), or « Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off */
+                /** @description « Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1174,7 +1246,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description No such project, or no such free session */
+                /** @description No such project, no such free session, or no such bug */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1183,8 +1255,17 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off */
+                /** @description « Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open) */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere) */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1780,9 +1861,48 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         BugsResponse: {
-            bugs: components["schemas"]["Bug"][];
+            bugs: components["schemas"]["BugEntry"][];
+            skippedFiles: string[];
             isBugMonitorOn: boolean;
             isCliLaunchOn: boolean;
+            seloOpsProject: {
+                id: string;
+                folder: string;
+            } | null;
+        };
+        BugEntry: {
+            id: string;
+            /** @enum {string} */
+            status: "open" | "launched" | "fixed" | "dismissed";
+            project: {
+                name: string;
+                folder: string;
+            } | null;
+            sessionId: string;
+            title: string;
+            description: string;
+            evidence: string;
+            fixPrompt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            fixSession: {
+                sessionId: string;
+                title: string;
+                /** Format: date-time */
+                launchedAt: string;
+            } | null;
+        };
+        ProblemDetails: {
+            type: string;
+            title: string;
+            status: number;
+            detail?: string;
+            code?: string;
+            errors?: {
+                [key: string]: string[];
+            };
         };
         Bug: {
             id: string;
@@ -1801,16 +1921,6 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-        };
-        ProblemDetails: {
-            type: string;
-            title: string;
-            status: number;
-            detail?: string;
-            code?: string;
-            errors?: {
-                [key: string]: string[];
-            };
         };
         PendingBuilds: {
             pending: components["schemas"]["PendingBuild"][];
@@ -2107,6 +2217,7 @@ export interface components {
             isOrchestrator?: boolean;
             freeSessionId?: string;
             name?: string;
+            bugId?: string;
         };
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];

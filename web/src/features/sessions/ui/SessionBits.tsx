@@ -1,5 +1,6 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import type { Session } from "../data/sessionView.ts";
@@ -75,6 +76,28 @@ export function NoteText({ note }: { note: string }) {
     <span className={styles.note}>
       <NoteIcon />
       <span>{note}</span>
+    </span>
+  );
+}
+
+// sessions-live FR-100: the bug monitor's session's count of open bugs, its totals on hover; a click opens « Bugs », not
+// the session (a span: the row is a button already; the « Bugs » tab's badge is the keyboard's way there).
+export function BugCountChip({ session, monitorBugs, onOpenBugs }: { session: Session; monitorBugs: MonitorBugs | null; onOpenBugs: () => void }) {
+  if (monitorBugs === null || !session.isBugMonitor) return null;
+  const label = `${tn("bugs.chip.open", monitorBugs.open)} · ${tn("bugs.chip.total", monitorBugs.total)}`;
+  return (
+    <span
+      role="link"
+      className={styles.bugChip}
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpenBugs();
+      }}
+    >
+      <BugIcon />
+      {monitorBugs.open}
     </span>
   );
 }

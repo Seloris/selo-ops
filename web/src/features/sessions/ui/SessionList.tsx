@@ -5,7 +5,8 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isLaunch, isOpen, isTodo, worktreeOf, type Session, type TreeNode } from "../data/sessionView.ts";
-import { AgeLabel, AwaitedIcon, FilesCount, MonitorMark, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
+import { AgeLabel, AwaitedIcon, BugCountChip, FilesCount, MonitorMark, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
@@ -38,6 +39,9 @@ export interface SessionActions {
   onCopyId: (session: Session) => void;
   // sessions-live FR-42: the pins, kept by Selo Ops.
   flags: SessionFlags;
+  // sessions-live FR-100: the bug monitor's session and its open bugs, null at 0; its chip opens « Bugs ».
+  monitorBugs: MonitorBugs | null;
+  onOpenBugs: () => void;
 }
 
 // sessions-live FR-91: the list's trees — each row's depth and children —, the parents folded, and their fold.
@@ -113,6 +117,7 @@ export function SessionList({
                 {titleText(s)}
               </span>
               <span className={styles.age}>
+                <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
                 <AgeLabel session={s} now={now} />
                 <span className={styles.warningSlot}>{outdatedIds.has(s.id) && <PluginWarning session={s} />}</span>
               </span>
@@ -218,6 +223,7 @@ export function CompactSessionList({
               </span>
             </button>
             <span className={styles.cage}>
+              <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
               {s.note && (
                 <span className={styles.cnote} title={s.note}>
                   <NoteIcon />

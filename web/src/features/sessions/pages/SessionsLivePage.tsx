@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
+import { monitorCount } from "../../bugs/ui/bugView.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
@@ -188,6 +190,9 @@ export function SessionsLivePage() {
   }
   const searchRef = useRef<HTMLInputElement>(null);
   const slots = useAppHeaderSlots();
+  // sessions-live FR-100: the monitor's count of open bugs, the bugs page's query.
+  const bugs = useBugsQuery();
+  const navigate = useNavigate();
   const [toast, setToast] = useState<ToastState | null>(null);
   // sessions-live FR-22, FR-64, FR-65: the session whose archive or stop waits for the person's confirmation, with its words.
   // sessions-live FR-89: or the « Action suivante » already launched that waits for « Lancer quand même ».
@@ -582,6 +587,8 @@ export function SessionsLivePage() {
     onCopyId: (s) => void copy(s.id, t("sessions.toast.idCopied"), ""),
     flags,
     busyId,
+    monitorBugs: monitorCount(bugs.data),
+    onOpenBugs: () => void navigate("/bugs"),
   };
 
   // The checked projects; null while none is unchecked (every project, the ones to come included).

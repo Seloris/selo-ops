@@ -32,7 +32,7 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: folders.codeDir, bugsDir: folders.bugsDir } });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -42,13 +42,17 @@ describe("demo", { timeout: 30_000 }, () => {
     const app = await demoApp();
 
     // Act
-    const { bugs, isBugMonitorOn, isCliLaunchOn } = bugsResponseSchema.parse((await request(app).get("/v1/bugs").expect(200)).body);
-    const sessionIds = new Set(sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body).sessions.map((s) => s.id));
+    const { bugs, skippedFiles, isBugMonitorOn, isCliLaunchOn, seloOpsProject } = bugsResponseSchema.parse((await request(app).get("/v1/bugs").expect(200)).body);
+    const sessions = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body).sessions;
+    const sessionIds = new Set(sessions.map((s) => s.id));
 
     // Assert
-    expect(bugs.map((b) => [b.status, b.project === null])).toEqual([["open", false], ["open", true], ["launched", false], ["fixed", false]]);
+    expect(bugs.map((b) => [b.status, b.project === null])).toEqual([["open", false], ["open", true], ["launched", false], ["fixed", false], ["dismissed", false]]);
     expect(bugs.every((b) => sessionIds.has(b.sessionId))).toBe(true);
+    expect(skippedFiles).toEqual(["20261101-090000-1.json"]);
     expect([isBugMonitorOn, isCliLaunchOn]).toEqual([true, false]);
+    // `bugs` FR-05: Selo Ops' own project found in the export.
+    expect(seloOpsProject).not.toBeNull();
   });
 
   it("transcribes a dictation with its seeded program and model, through its fake", async () => {

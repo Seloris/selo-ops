@@ -3,6 +3,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
 import type { SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
+import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { SessionService } from "../sessions/sessions.service.js";
@@ -20,6 +21,7 @@ export function createLaunchService({
   parents,
   orchestrators,
   names,
+  bugs,
   apiUrl,
   clock,
 }: {
@@ -33,6 +35,7 @@ export function createLaunchService({
   parents: Pick<SessionParentRepository, "save">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   names: Pick<SessionNameRepository, "save">;
+  bugs: Pick<BugService, "assertFixable" | "fixLaunched">;
   // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
   apiUrl: string;
   clock: Clock;
@@ -43,6 +46,7 @@ export function createLaunchService({
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const target = projects.launchTarget(projectId, input.folder);
       const name = remoteControlNameOf(target.name, input.title);
+      if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
       const instructions = input.isOrchestrator === true ? orchestratorInstructionsOf({ apiUrl, projectId, folder: target.root }) : null;
       // `session` BR-43: the free session's exchange between the request and the instructions, within the first prompt's size.
       let exchange: string | null = null;
@@ -113,6 +117,14 @@ export function createLaunchService({
           await names.save({ sessionId, name: input.name, updatedAt: clock.now() });
         } catch (error) {
           console.error("session name not recorded:", error instanceof Error ? error.message : error);
+        }
+      }
+      // bugs FR-05: the bug turns « lancé » with its fix session; the session started whatever the record does.
+      if (input.bugId !== undefined) {
+        try {
+          await bugs.fixLaunched(input.bugId, { sessionId, title: input.title });
+        } catch (error) {
+          console.error("bug fix launch not recorded:", error instanceof Error ? error.message : error);
         }
       }
       return { id, sessionId, name, folder: target.root };
