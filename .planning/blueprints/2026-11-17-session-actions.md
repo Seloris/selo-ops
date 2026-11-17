@@ -42,7 +42,7 @@ Built after `2026-11-17-three-column-detail` is merged: it adds to that blueprin
 - browser (demo): rename, the name in the row and the centre, the search by name, « Revenir à la demande »; the launch button's default on an ended CLI session and on a waiting one, its menu, a launch in each place; « Plus d'actions » and its copies; plates 7 to 9 compared with the mockup.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

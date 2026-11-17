@@ -141,6 +141,8 @@ export const sessionSchema = z
     canArchive: z.boolean(),
     // `session` BR-21: the person's note on the session, null when none.
     note: z.string().nullable(),
+    // `session` BR-37: the name the person gave the session, null when none.
+    name: z.string().nullable(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.
@@ -235,6 +237,10 @@ export const sessionParamsSchema = z.object({ id: z.string().min(1) });
 export const NOTE_MAX = 200;
 // Trimmed before the length check; an empty text removes the note.
 export const noteBodySchema = z.object({ text: z.string().trim().max(NOTE_MAX) });
+
+export const NAME_MAX = 80;
+// `session` BR-37: trimmed before the length check; an empty text clears the name.
+export const nameBodySchema = z.object({ text: z.string().trim().max(NAME_MAX) });
 
 export const REPLY_MAX = 2000;
 // `session` BR-29: trimmed, never an option for Claude Code; the run id the page showed (`session` BR-28).
@@ -481,6 +487,18 @@ registry.registerPath({
   responses: {
     204: { description: "Saved, or removed" },
     400: problem("The text is missing or longer than 200 characters"),
+    404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/v1/sessions/{id}/name",
+  summary: "Save the session's name, kept across runs; an empty text clears it",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: nameBodySchema } } } },
+  responses: {
+    204: { description: "Saved, or cleared" },
+    400: problem("The text is missing or longer than 80 characters"),
     404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
   },
 });

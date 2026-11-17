@@ -41,6 +41,15 @@ export const sessionNotes = pgTable("session_notes", {
 
 export type SessionNote = typeof sessionNotes.$inferSelect;
 
+// The name the person gives a session, whatever its run (`session` BR-37); never written to Claude Code.
+export const sessionNames = pgTable("session_names", {
+  sessionId: text().primaryKey(),
+  name: text().notNull(),
+  updatedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+export type SessionName = typeof sessionNames.$inferSelect;
+
 // A session Selo Ops launched, kept until the export sees it, so that a session stuck before its first hook still shows
 // (`session` BR-35, BR-36).
 export const sessionLaunches = pgTable("session_launches", {

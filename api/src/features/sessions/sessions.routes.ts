@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { conversationQuerySchema, fileDiffQuerySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
 const note = { params: sessionParamsSchema, body: noteBodySchema };
+const name = { params: sessionParamsSchema, body: nameBodySchema };
 const reply = { params: sessionParamsSchema, body: replyBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
@@ -41,6 +42,11 @@ export function sessionsRoutes({ sessions }: { sessions: SessionService }): Rout
   router.put("/v1/sessions/:id/note", validate(note), async (_req, res) => {
     const { params, body } = inputOf<typeof note>(res);
     await sessions.saveNote(params.id, body.text);
+    res.status(204).end();
+  });
+  router.put("/v1/sessions/:id/name", validate(name), async (_req, res) => {
+    const { params, body } = inputOf<typeof name>(res);
+    await sessions.saveName(params.id, body.text);
     res.status(204).end();
   });
   router.get("/v1/sessions/:id/trails", validate(byId), async (_req, res) => {

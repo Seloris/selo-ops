@@ -8,7 +8,7 @@ import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
-import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
+import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLaunch, SessionLink, SessionStop } from "./sessions.table.js";
@@ -210,7 +210,7 @@ function toSession(
   now: number,
   // A live background process runs the session (`session` BR-34).
   isInBackground: boolean,
-): Omit<Session, "note"> {
+): Omit<Session, "note" | "name"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -322,7 +322,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note"> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name"> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -402,7 +402,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note"> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name"> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -500,6 +500,7 @@ export function createSessionService({
   outsideSessions,
   archives,
   notes,
+  names,
   stops,
   stopper,
   screenReader,
@@ -521,6 +522,7 @@ export function createSessionService({
   outsideSessions: OutsideSessionReader;
   archives: SessionArchiveRepository;
   notes: SessionNoteRepository;
+  names: SessionNameRepository;
   stops: SessionStopRepository;
   stopper: SessionStopper;
   // Reads a CLI session's screen (`session` BR-34).
@@ -629,7 +631,8 @@ export function createSessionService({
       const byId = new Map((await archives.list()).map((a) => [a.sessionId, a]));
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
-      const withNote = (session: Omit<Session, "note">): Session => ({ ...session, note: noteOf.get(session.id) ?? null });
+      const nameOf = new Map((await names.list()).map((n) => [n.sessionId, n.name]));
+      const withNote = (session: Omit<Session, "note" | "name">): Session => ({ ...session, note: noteOf.get(session.id) ?? null, name: nameOf.get(session.id) ?? null });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.
       const named = new Set([...withRun.map(({ file }) => file.sessionId), ...outside.map((o) => o.status.sessionId)]);
@@ -856,6 +859,13 @@ export function createSessionService({
       await findSession(id);
       if (text === "") await notes.remove(id);
       else await notes.save({ sessionId: id, text, updatedAt: clock.now() });
+    },
+
+    // `session` BR-37: one name per session, kept across runs, Selo Ops' alone; an empty text clears it.
+    async saveName(id: string, name: string): Promise<void> {
+      await findSession(id);
+      if (name === "") await names.remove(id);
+      else await names.save({ sessionId: id, name, updatedAt: clock.now() });
     },
   };
   return service;

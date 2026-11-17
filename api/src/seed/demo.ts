@@ -10,7 +10,7 @@ import { seedPlanning } from "./demo.planning.js";
 import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
-import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
 import { DEMO_STUCK_JOB_ID } from "./demo.launcher.js";
@@ -60,6 +60,8 @@ interface DemoSession {
   stoppedAge?: number;
   // The person's note on the session (`session` BR-21).
   note?: string;
+  // The name the person gave the session (`session` BR-37).
+  name?: string;
   // The shell command its running process waits on a permission dialog to run (`session` BR-16), since `age`.
   permission?: string;
   // Earlier free prompts, each a main run of its own before the current one (sessions-live FR-36); null when unreadable.
@@ -129,6 +131,7 @@ const SESSIONS: DemoSession[] = [
     blueprint: "2026-10-22-one-step-checkout", step: "stage:1", substep: "tests",
     model: OPUS, effort: "high", perms: "auto", blockers: ["not-done", "dirty-files", "subagents"],
     note: "Après : vérifier le récap fixe sur iPad, puis demander la relecture à Inès",
+    name: "Paiement en une étape",
     subagents: [{ type: "selo-flow:runner", task: "npx vitest run checkout", phase: "working" }],
     files: ["web/src/features/checkout/pages/CheckoutPage.tsx", "web/src/features/checkout/ui/AddressForm.tsx"] },
   { id: "c2d94f10-37a8-4e5b-a1c6-90e4b7d3f285", project: "harbor-mobile", flow: "free", skill: "review", phase: "working", age: 21, origin: "cli",
@@ -472,6 +475,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);
+  const names = createSessionNameRepository(db);
   const stops = createSessionStopRepository(db);
   await createSessionLinkRepository(db).saveMany(SESSIONS.filter((s) => s.origin !== "terminal").map(linkOf));
   // `session` BR-35: a launch stuck on a dialog of Claude Code's start, which the export never sees.
@@ -523,6 +527,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
     if (s.stoppedAge !== undefined) await stops.save({ sessionId: s.id, runId: current.id, stoppedAt: new Date(now - s.stoppedAge * 1000) });
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
+    if (s.name !== undefined) await names.save({ sessionId: s.id, name: s.name, updatedAt: new Date(now - s.age * 1000) });
   }
   for (const h of historySessions({ now, rootOf: (project) => `${ROOT}/${project}`, repoOf, writtenBy: DEMO_SELO_FEED_VERSION })) {
     writeJson(join(opsDir, "sessions"), `${h.file.sessionId}.json`, h.file);

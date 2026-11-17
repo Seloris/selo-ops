@@ -688,6 +688,12 @@
               "null"
             ]
           },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "question": {
             "type": [
               "string",
@@ -972,6 +978,7 @@
           "archivedAt",
           "canArchive",
           "note",
+          "name",
           "question",
           "permissionTool",
           "waits",
@@ -3417,6 +3424,65 @@
           },
           "400": {
             "description": "The text is missing or longer than 200 characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/name": {
+      "put": {
+        "summary": "Save the session's name, kept across runs; an empty text clears it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved, or cleared"
+          },
+          "400": {
+            "description": "The text is missing or longer than 80 characters",
             "content": {
               "application/problem+json": {
                 "schema": {
