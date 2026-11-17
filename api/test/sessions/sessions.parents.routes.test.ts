@@ -111,6 +111,25 @@ describe("sub-sessions", () => {
       expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}.`);
     });
 
+    it("tells an orchestrator how to relay the person's answers to its own children, with the fields it reads them from", async () => {
+      // Act
+      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
+
+      // Assert
+      const [started] = ctx.launches;
+      expect(started.command).toContain(`POST ${WORKER_API_URL}/v1/sessions/{child id}/reply`);
+      expect(started.command).toContain('{"prompt":"{the person\'s answer}","runId":"{its runId}"}');
+      expect(started.command).toContain("`canReply`");
+      expect(started.command).toContain(`POST ${WORKER_API_URL}/v1/sessions/{child id}/waits/{stamp}/answer`);
+      expect(started.command).toContain("`isWaiting`");
+      expect(started.command).toContain('{"answers":{"{question}":"{option label or free text}"}}');
+      expect(started.command).toContain('{"behavior":"allow"}');
+      expect(started.command).toContain("never an answer the person did not give");
+      expect(started.command).toContain("only to one of your own children");
+      expect(started.command).toContain("--data-binary @- <<'EOF'");
+      expect(started.command).toContain('JSON-escaped, \\" \\\\ and \\n');
+    });
+
     it("sends a plain launch's command unchanged", async () => {
       // Act
       await launch().expect(201);
