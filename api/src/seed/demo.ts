@@ -83,7 +83,7 @@ const ORCHESTRATOR = "4b2e8d10-7c3f-4a95-b6e1-0d9f2a7c5e38";
 const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18"];
 
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
-const WORKER_RUNS = ["5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "9e3f7b21-4a6c-4d08-b5e2-8c1a0f7d3b64", "d2a6c9e8-7b1f-4e53-9a04-6f2e8b5c1d97"];
+const PAST_WORKER_SESSIONS = ["5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "9e3f7b21-4a6c-4d08-b5e2-8c1a0f7d3b64", "d2a6c9e8-7b1f-4e53-9a04-6f2e8b5c1d97"];
 
 const SESSIONS: DemoSession[] = [
   { id: "3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13", project: "ledger-api", flow: "blueprint", skill: "build", phase: "awaiting-answer", age: 95,
@@ -223,13 +223,13 @@ const SESSIONS: DemoSession[] = [
   { id: "b4e1a8d6-9f0c-4372-a5b8-3d6e2c9f1a70", project: "harbor-mobile", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 182000, archivedAge: 180000,
     request: "Icône de l’app en mode sombre", model: SONNET, effort: "low", perms: "acceptEdits", blockers: [],
     recap: "Icône sombre ajoutée pour iOS et Android.", commits: [{ sha: "0a9f3e4", subject: "feat(app): dark app icon" }] },
-  { id: WORKER_RUNS[0]!, project: "selo-ops", flow: "free", phase: "working", age: 240, origin: "cli", name: "Worker Vérificateur",
+  { id: PAST_WORKER_SESSIONS[0]!, project: "selo-ops", flow: "free", phase: "working", age: 240, origin: "cli", name: "Worker Vérificateur",
     request: "Tu es le « Vérificateur » de Selo Ops : vérifie les sessions de ce lot.",
     model: OPUS, effort: "high", perms: "auto", blockers: ["not-done"] },
-  { id: WORKER_RUNS[1]!, project: "selo-ops", flow: "free", phase: "turn-ended", age: 7200, archivedAge: 600, origin: "cli", name: "Worker Vérificateur",
+  { id: PAST_WORKER_SESSIONS[1]!, project: "selo-ops", flow: "free", phase: "turn-ended", age: 7200, archivedAge: 600, origin: "cli", name: "Worker Vérificateur",
     request: "Tu es le « Vérificateur » de Selo Ops : vérifie les sessions de ce lot.",
     recap: "Deux sessions vérifiées, aucune correction à proposer.", model: OPUS, effort: "high", perms: "auto", blockers: [] },
-  { id: WORKER_RUNS[2]!, project: "selo-ops", flow: "free", phase: "turn-ended", age: 30000, archivedAge: 7300, origin: "cli", name: "Worker Vérificateur",
+  { id: PAST_WORKER_SESSIONS[2]!, project: "selo-ops", flow: "free", phase: "turn-ended", age: 30000, archivedAge: 7300, origin: "cli", name: "Worker Vérificateur",
     request: "Tu es le « Vérificateur » de Selo Ops : vérifie les sessions de ce lot.",
     recap: "Une correction proposée dans le journal des propositions.", model: OPUS, effort: "high", perms: "auto", blockers: [] },
 ];
