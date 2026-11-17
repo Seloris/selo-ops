@@ -38,6 +38,7 @@ const app = createApp({
   transcriber: createOpenAiTranscriber(),
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,
+  rebuildStateFile: config.rebuildStateFile,
   worker: config.worker,
 });
 app.listen(config.PORT, config.API_HOST, () => {

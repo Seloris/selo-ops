@@ -6,6 +6,49 @@
   },
   "components": {
     "schemas": {
+      "PendingBuilds": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingBuild"
+            }
+          }
+        },
+        "required": [
+          "pending"
+        ]
+      },
+      "PendingBuild": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "api",
+              "web",
+              "desktop"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "install",
+              "failed"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "target",
+          "reason",
+          "since"
+        ]
+      },
       "Transcription": {
         "type": "object",
         "properties": {
@@ -2884,6 +2927,23 @@
     "parameters": {}
   },
   "paths": {
+    "/v1/builds/pending": {
+      "get": {
+        "summary": "The rebuilds on landing skipped for an install or failed, read from the rebuild script's state file: none when it is absent or unreadable",
+        "responses": {
+          "200": {
+            "description": "The pending builds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingBuilds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/transcribe": {
       "post": {
         "summary": "Transcribe a dictation's audio through OpenAI, with the key of « Dictée »; nothing kept",

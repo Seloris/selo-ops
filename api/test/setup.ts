@@ -142,6 +142,12 @@ function createSettingsFile() {
   };
 }
 
+// `app` FR-22: the rebuild script's state file, in another temporary folder, removed by reset().
+function createBuildStateFile() {
+  const file = join(mkdtempSync(join(tmpdir(), "selo-ops-rebuild-")), "rebuild-state.json");
+  return { file, write: (content: string) => writeFileSync(file, content), clear: () => rmSync(file, { force: true }) };
+}
+
 export interface FakeRun {
   input: RunInput;
   resolve(result: RunResult): void;
@@ -316,6 +322,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
   const code = createCodeDir();
   const plugins = createPluginsFile();
   const settings = createSettingsFile();
+  const buildState = createBuildStateFile();
   const questions = createFakeRunner();
   const launcher = createFakeLauncher();
   const stopper = createFakeStopper();
@@ -342,6 +349,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(webDir === undefined ? {} : { webDir }),
     isProcessAlive: (pid) => processAlive(pid),
+    rebuildStateFile: buildState.file,
     worker: { root: join(code.dir, WORKER_ROOT), apiUrl: WORKER_API_URL, logFile: WORKER_LOG },
   });
   const seed = {
@@ -351,6 +359,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     running: statuses.running,
     transcript: transcripts.transcript,
     plugins: plugins.write,
+    buildState: buildState.write,
   };
   const reset = async () => {
     await questions.clear();
@@ -373,6 +382,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     code.clear();
     plugins.clear();
     settings.clear();
+    buildState.clear();
     clock.set(EPOCH);
   };
   return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };

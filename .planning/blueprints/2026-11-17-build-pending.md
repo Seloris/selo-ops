@@ -20,6 +20,12 @@ Pages: none · Domain: `app` · Components: `api`, `web`
 - The demo → no state file, no banner
 - A missing `web/dist` → out of scope: the desktop start already reports it (`desktop` FR-08)
 
+### Decided during build
+- How the blocked targets sit in the state file → under a `pending` key beside the built commits, `{reason, since, commit}` per target; `since` kept while the reason stays the same, reset when it changes (install → failed is a new problem); the file written to a temp file then renamed (the loop still reads the built commits as before; the API never reads it half-written)
+- A pending target whose folder no longer differs from its built commit → its entry dropped (its build matches the code again)
+- The route → `GET /v1/builds/pending`, `{ pending: [{ target, reason, since }] }` in the order api, web, desktop, an entry of another shape skipped (the commit stays in the file, nothing on the page reads it)
+- The file's path → `REBUILD_STATE_FILE`, else this checkout's `.claude/local/rebuild-state.json`; the demo reads one only when `REBUILD_STATE_FILE` is set (the browser test needs a banner without touching the real file the desktop app reads)
+
 ## Stages
 1. api — `feat(build-pending): api — rebuild-dist records skipped and failed builds, the API serves them`
 2. web — `feat(build-pending): web — the pending-build banner under the header`
@@ -30,7 +36,7 @@ Pages: none · Domain: `app` · Components: `api`, `web`
 - browser: a state file with web skipped → the banner on Live and Projets with its command, at 1280 and 375 px; the file cleared → gone within 5 s
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

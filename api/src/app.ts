@@ -1,5 +1,7 @@
 import express from "express";
 import type { Database } from "./db/client.js";
+import { buildsRoutes } from "./features/builds/builds.routes.js";
+import { createBuildService } from "./features/builds/builds.service.js";
 import { dictationRoutes } from "./features/dictation/dictation.routes.js";
 import { createDictationService } from "./features/dictation/dictation.service.js";
 import type { Transcriber } from "./features/dictation/dictation.transcriber.js";
@@ -82,10 +84,12 @@ export interface AppContext {
   worker: WorkerConfig;
   // `desktop` FR-02: the built interface, served on the API's address when the server passes its folder (« Build »).
   webDir?: string | undefined;
+  // `app` FR-22: the rebuild script's state file, read on each request; none (the demo): nothing pending.
+  rebuildStateFile?: string | undefined;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, worker }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, worker }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -144,6 +148,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   const workers = createWorkerService({ appSettings, sessions, projects, launches, names: sessionNames, runs: workerRuns, opsDir, config: worker, clock });
   app.use(pushRoutes({ push }));
+  app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the

@@ -5,7 +5,7 @@
 // `node scripts/rebuild-dist.mjs --force` rebuilds all three, whatever changed.
 // shortcut: builds the main checkout's working tree, other sessions' uncommitted edits included; a clean worktree of main once that bites.
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, closeSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, closeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -50,12 +50,26 @@ try {
 function rebuild() {
   const head = git("rev-parse", "refs/heads/main");
   const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
+  // `app` FR-22: the targets left behind, which Selo Ops shows; `since` kept while the reason stays the same.
+  state.pending ??= {};
+  const block = (name, reason) => {
+    const was = state.pending[name];
+    state.pending[name] = { reason, since: was?.reason === reason ? was.since : new Date().toISOString(), commit: head };
+    save(state);
+  };
   for (const target of targets) {
     const built = state[target.name];
     const dir = join(root, target.name);
-    if (built && !changed(built, head, target.name)) continue;
-    if (!existsSync(join(dir, "node_modules")) || (built && changed(built, head, `${target.name}/package-lock.json`))) {
+    if (built && !changed(built, head, target.name)) {
+      if (state.pending[target.name]) {
+        delete state.pending[target.name];
+        save(state);
+      }
+      continue;
+    }
+    if (!existsSync(join(dir, "node_modules")) || (built && changed(built, head, `${target.name}/package-lock.json`) && !installed(dir))) {
       log(`${target.name}: skipped, run \`npm ci\` in ${target.name}/ first`);
+      block(target.name, "install");
       continue;
     }
     log(`${target.name}: building ${head.slice(0, 7)}`);
@@ -64,13 +78,27 @@ function rebuild() {
     closeSync(fd);
     if (run.status !== 0) {
       log(`${target.name}: FAILED (exit ${run.status}), previous build kept`);
+      block(target.name, "failed");
       continue;
     }
     target.after?.();
     state[target.name] = head;
-    writeFileSync(stateFile, JSON.stringify(state, null, 2));
+    delete state.pending[target.name];
+    save(state);
     log(`${target.name}: done`);
   }
+}
+
+// The built commit never moves while a target is skipped: an install at least as recent as the lockfile counts as current.
+function installed(dir) {
+  const done = join(dir, "node_modules", ".package-lock.json");
+  return existsSync(done) && statSync(done).mtimeMs >= statSync(join(dir, "package-lock.json")).mtimeMs;
+}
+
+// Written to a temp file then renamed: the API never reads it half-written.
+function save(state) {
+  writeFileSync(`${stateFile}.tmp`, JSON.stringify(state, null, 2));
+  renameSync(`${stateFile}.tmp`, stateFile);
 }
 
 function copyMsi() {
