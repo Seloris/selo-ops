@@ -20,6 +20,8 @@ const empty: SettingValues = {
   SELO_MODEL_EXPLORER: null,
   SELO_ROUTING: null,
   SELO_COMMIT: null,
+  SELO_PILOT: null,
+  SELO_LAND: null,
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
@@ -69,6 +71,12 @@ describe("changesOf", () => {
       SELO_ROUTING: "on",
       SELO_COMMIT: null,
     });
+  });
+
+  it("writes SELO_PILOT and SELO_LAND as auto, and removes them when set back to ask", () => {
+    const initial = choicesOf({ ...empty, SELO_LAND: "auto" }, catalog, off);
+    expect(initial).toMatchObject({ isAutoPilot: false, isAutoLand: true });
+    expect(changesOf(initial, { ...initial, isAutoPilot: true, isAutoLand: false }, catalog)).toEqual({ SELO_PILOT: "auto", SELO_LAND: null });
   });
 
   it("removes the preset's key when it is set back to the default", () => {
@@ -148,12 +156,14 @@ describe("presetSummary", () => {
 describe("previewOf", () => {
   it("lists the keys env will hold, each marked new, changed or kept", () => {
     const values = { ...empty, SELO_MODELS: "lean", SELO_COMMIT: "auto", SELO_MODEL_EXPLORER: "gpt" };
-    const preview = previewOf(values, { SELO_MODELS: null, SELO_MODEL_REVIEWER: "fable", SELO_COMMIT: "auto", SELO_ROUTING: "on" });
+    const preview = previewOf(values, { SELO_MODELS: null, SELO_MODEL_REVIEWER: "fable", SELO_COMMIT: "auto", SELO_ROUTING: "on", SELO_PILOT: "auto", SELO_LAND: "auto" });
     expect(preview).toEqual([
       { key: "SELO_MODEL_REVIEWER", value: "fable", mark: "add" },
       { key: "SELO_MODEL_EXPLORER", value: "gpt", mark: "same" },
       { key: "SELO_ROUTING", value: "on", mark: "add" },
       { key: "SELO_COMMIT", value: "auto", mark: "same" },
+      { key: "SELO_PILOT", value: "auto", mark: "add" },
+      { key: "SELO_LAND", value: "auto", mark: "add" },
     ]);
   });
 

@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Added — « Réglages » now holds « Lancer pilot en autonome » (`SELO_PILOT`) and « Atterrir les worktrees sans me demander » (`SELO_LAND`) under « Pendant le travail », and the help's « Vos réglages » explains both.
 - Changed — Sessions live fits one screen: the header takes one line, and an open session shows in three columns (the compact list, the session and its actions, a panel with « Détails », « Fichiers » and « Conversation » tabs), the conversation rendered as Markdown with its tool calls condensed. ([blueprint](blueprints/2026-11-17-three-column-detail.md))
 - Fixed — The installed Windows app now shows why Selo Ops could not start, with « Réessayer », instead of a blank window.
 - Changed — « Réglages » now holds « Répondre dans Selo Ops » and the delay questions wait before showing in Claude Code (1, 3, 5 or 9 min 30, or a number of seconds), its sections saying when each setting applies; the header only shows « Réponses dans Claude Code » in amber while the answers go back to Claude Code, a click opening « Réglages ». ([blueprint](blueprints/2026-11-17-answers-settings.md))

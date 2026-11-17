@@ -219,6 +219,20 @@ export function SettingsDialog({
             </span>
             <span className={styles.desc}>{t("settings.commit.desc")}</span>
           </div>
+          <div className={styles.option}>
+            <Switch label={t("settings.pilot.label")} checked={choices.isAutoPilot} disabled={isUnreadable} onChange={(isAutoPilot) => setChoices((c) => ({ ...c, isAutoPilot }))} />
+            <span className={styles.flag}>
+              SELO_PILOT = <b>{choices.isAutoPilot ? "auto" : "ask"}</b>
+            </span>
+            <span className={styles.desc}>{t("settings.pilot.desc")}</span>
+          </div>
+          <div className={styles.option}>
+            <Switch label={t("settings.land.label")} checked={choices.isAutoLand} disabled={isUnreadable} onChange={(isAutoLand) => setChoices((c) => ({ ...c, isAutoLand }))} />
+            <span className={styles.flag}>
+              SELO_LAND = <b>{choices.isAutoLand ? "auto" : "ask"}</b>
+            </span>
+            <span className={styles.desc}>{t("settings.land.desc")}</span>
+          </div>
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.models.label")} sub={t("settings.models.sub")} when="next" />

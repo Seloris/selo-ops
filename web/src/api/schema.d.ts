@@ -1892,6 +1892,8 @@ export interface components {
             SELO_MODEL_EXPLORER: string | null;
             SELO_ROUTING: string | null;
             SELO_COMMIT: string | null;
+            SELO_PILOT: string | null;
+            SELO_LAND: string | null;
         };
         SeloOpsSettings: {
             cliLaunch: boolean;
@@ -1915,6 +1917,10 @@ export interface components {
             SELO_ROUTING?: "on" | null;
             /** @enum {string|null} */
             SELO_COMMIT?: "auto" | null;
+            /** @enum {string|null} */
+            SELO_PILOT?: "auto" | null;
+            /** @enum {string|null} */
+            SELO_LAND?: "auto" | null;
             seloOps?: {
                 cliLaunch?: boolean;
                 phone?: boolean;

@@ -323,5 +323,7 @@ export const roles: Row[] = [
 export const settings: Row[] = [
   { head: "help.settings.routing.head", text: "help.settings.routing.text" },
   { head: "help.settings.commit.head", text: "help.settings.commit.text" },
+  { head: "help.settings.pilot.head", text: "help.settings.pilot.text" },
+  { head: "help.settings.land.head", text: "help.settings.land.text" },
   { head: "help.settings.models.head", text: "help.settings.models.text" },
 ];

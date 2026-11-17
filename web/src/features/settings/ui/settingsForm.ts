@@ -9,12 +9,14 @@ export type Role = Catalog["roles"][number];
 
 export type SeloOpsSettings = SeloSettings["seloOps"];
 
-// The window's choices: the preset, each role's model ("" follows the preset), the two switches, then Selo Ops' own.
+// The window's choices: the preset, each role's model ("" follows the preset), the four switches, then Selo Ops' own.
 export interface SettingsChoices {
   preset: string;
   roles: Record<Role, string>;
   isRouting: boolean;
   isAutoCommit: boolean;
+  isAutoPilot: boolean;
+  isAutoLand: boolean;
   // app FR-13: « Lancer les sessions en CLI » (`settings` BR-05).
   isCliLaunch: boolean;
   // app FR-18: « Répondre dans Selo Ops » (`session` BR-32) and its delay: a preset's seconds, or "other" and the field's text.
@@ -53,6 +55,8 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     roles: Object.fromEntries(catalog.roles.map((role) => [role, set(values[roleKey(role)]) ?? ""])) as Record<Role, string>,
     isRouting: values.SELO_ROUTING === "on",
     isAutoCommit: values.SELO_COMMIT === "auto",
+    isAutoPilot: values.SELO_PILOT === "auto",
+    isAutoLand: values.SELO_LAND === "auto",
     isCliLaunch: seloOps.cliLaunch,
     isPhone: seloOps.phone,
     waitChoice: WAIT_PRESETS.includes(seloOps.waitSeconds) ? String(seloOps.waitSeconds) : "other",
@@ -85,6 +89,8 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   }
   if (current.isRouting !== initial.isRouting) changes.SELO_ROUTING = current.isRouting ? "on" : null;
   if (current.isAutoCommit !== initial.isAutoCommit) changes.SELO_COMMIT = current.isAutoCommit ? "auto" : null;
+  if (current.isAutoPilot !== initial.isAutoPilot) changes.SELO_PILOT = current.isAutoPilot ? "auto" : null;
+  if (current.isAutoLand !== initial.isAutoLand) changes.SELO_LAND = current.isAutoLand ? "auto" : null;
   // `settings` BR-05: kept by Selo Ops, not in `env`; a delay out of bounds is left out (« Enregistrer » is disabled meanwhile).
   const seloOps: NonNullable<SettingChanges["seloOps"]> = {};
   if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;
