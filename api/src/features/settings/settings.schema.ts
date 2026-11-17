@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { WAIT_SECONDS_MAX, WAIT_SECONDS_MIN } from "../remote/remote.schema.js";
 
 // Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
 export const PRESETS = {
@@ -42,8 +43,10 @@ export const settingValuesSchema = z
   })
   .meta({ id: "SeloSettingValues" });
 
-// `settings` BR-05: Selo Ops' own settings, in its database, readable and saved even when the file is unreadable.
-export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean() }).meta({ id: "SeloOpsSettings" });
+// `settings` BR-05: Selo Ops' own settings, readable and saved even when the file is unreadable: « Lancer les sessions en CLI »
+// in its database, the phone mode and its delay (`session` BR-32, `settings` BR-06) in the export's folder.
+const waitSecondsSchema = z.number().int().min(WAIT_SECONDS_MIN).max(WAIT_SECONDS_MAX);
+export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema }).meta({ id: "SeloOpsSettings" });
 
 export const settingsSchema = z
   .object({
@@ -76,7 +79,7 @@ export const settingChangesSchema = z
     SELO_MODEL_EXPLORER: change(modelSchema),
     SELO_ROUTING: change(z.literal("on")),
     SELO_COMMIT: change(z.literal("auto")),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 
@@ -100,11 +103,11 @@ registry.registerPath({
 registry.registerPath({
   method: "patch",
   path: "/v1/settings",
-  summary: "Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database",
+  summary: "Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database and remote.json",
   request: { body: { content: { "application/json": { schema: settingChangesSchema } } } },
   responses: {
     200: settingsResponse,
-    400: problem("An unknown key, or a value not allowed"),
+    400: problem("An unknown key, or a value not allowed (a delay outside 30 to 570 seconds)"),
     409: problem("The file is unreadable and a SELO_ key changed: nothing written"),
     500: problem("The file could not be written"),
   },

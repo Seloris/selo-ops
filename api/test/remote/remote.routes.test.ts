@@ -52,52 +52,13 @@ describe("/v1/remote", () => {
     });
   });
 
-  describe("PUT", () => {
-    it("writes the phone mode on, the folder created, and leaves no temp file", async () => {
-      // Arrange
-      ctx.clock.set("2026-11-16T10:00:00.000Z");
+  // The phone mode is saved with the settings (`PATCH /v1/settings`), no longer on its own.
+  it("has no PUT any more", async () => {
+    // Act
+    const res = await request(ctx.app).put("/v1/remote").send({ phone: true });
 
-      // Act
-      const res = await request(ctx.app).put("/v1/remote").send({ phone: true });
-
-      // Assert
-      expect(res.status).toBe(200);
-      expect(remoteSchema.parse(res.body)).toEqual({ phone: true, at: "2026-11-16T10:00:00.000Z" });
-      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: true, at: "2026-11-16T10:00:00.000Z" });
-      expect(ctx.written.names()).toEqual(["remote.json"]);
-      expect(await read()).toEqual({ phone: true, at: "2026-11-16T10:00:00.000Z" });
-    });
-
-    it("writes off as phone false, never deletes the file", async () => {
-      // Arrange
-      ctx.seed.remote(JSON.stringify({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z" }));
-      ctx.clock.set("2026-11-16T10:00:00.000Z");
-
-      // Act
-      const res = await request(ctx.app).put("/v1/remote").send({ phone: false });
-
-      // Assert
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ phone: false, at: null });
-      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: false, at: "2026-11-16T10:00:00.000Z" });
-    });
-
-    it("refuses a body without a boolean phone", async () => {
-      // Act
-      const res = await request(ctx.app).put("/v1/remote").send({ phone: "on" });
-
-      // Assert
-      expect(res.status).toBe(400);
-      expect(ctx.written.remote()).toBeNull();
-    });
-
-    it("refuses a change sent by a page of a foreign origin", async () => {
-      // Act
-      const res = await request(ctx.app).put("/v1/remote").set("Origin", "https://evil.example").send({ phone: true });
-
-      // Assert
-      expect(res.status).toBe(403);
-      expect(ctx.written.remote()).toBeNull();
-    });
+    // Assert
+    expect(res.status).toBe(404);
+    expect(ctx.written.remote()).toBeNull();
   });
 });

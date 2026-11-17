@@ -1,4 +1,5 @@
 import { AppError, ConflictError } from "../../shared/errors.js";
+import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
 import {
@@ -26,7 +27,7 @@ export interface SettingsService {
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-export function createSettingsService({ file, appSettings }: { file: SettingsFile; appSettings: AppSettingsRepository }): SettingsService {
+export function createSettingsService({ file, appSettings, remote }: { file: SettingsFile; appSettings: AppSettingsRepository; remote: RemoteService }): SettingsService {
   // A file that cannot be read at all (rights, a folder): its OS error, not a bare 500.
   const readFile = () => {
     try {
@@ -40,7 +41,8 @@ export function createSettingsService({ file, appSettings }: { file: SettingsFil
     // `settings` BR-02: as the file holds them, a value of another type shown as JSON.
     const valueOf = (v: unknown) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
     const values = Object.fromEntries(SETTING_KEYS.map((key) => [key, valueOf(env?.[key])])) as SettingValues;
-    const seloOps = { cliLaunch: await appSettings.isCliLaunch() };
+    const { phone, waitSeconds } = remote.read();
+    const seloOps = { cliLaunch: await appSettings.isCliLaunch(), phone, waitSeconds };
     return { path: file.path, state: read.state, error: read.state === "unreadable" ? read.error : null, values, catalog: CATALOG, seloOps };
   };
 
@@ -73,6 +75,7 @@ export function createSettingsService({ file, appSettings }: { file: SettingsFil
     // `settings` BR-05: Selo Ops' own settings once the file is written, so that a failed write saves nothing.
     save: async ({ seloOps, ...changes }) => {
       const read = saveFile(changes);
+      if (seloOps?.phone !== undefined || seloOps?.waitSeconds !== undefined) remote.save({ phone: seloOps.phone, waitSeconds: seloOps.waitSeconds });
       if (seloOps?.cliLaunch !== undefined) await appSettings.setCliLaunch(seloOps.cliLaunch);
       return toSettings(read);
     },

@@ -20,11 +20,20 @@ Pages: none · Domain: `app`, `settings`, `session` · Components: `api`, `web`
 - How is the window laid out? → sections by effect, each saying when it applies, one « Enregistrer » for all (the person's answer).
 - Does the phone mode still save at once? → no, with « Enregistrer », like every setting of the window (one save, no mixed behaviour).
 
+### Decided during build
+- A delay saved alone over an unreadable `remote.json` → the file is rewritten with the phone mode off, as it was read and shown, and the new delay (the window showed it off; refusing would leave the delay unsettable until the file is fixed by hand).
+
 ## Technical defaults
 - Storage → `remote.json` gains `waitSeconds`, written beside `phone`, `schemaVersion` stays 1 (additive; an old plugin ignores it).
 - Contract → the settings' `seloOps` part gains `phone` and `waitSeconds`, read and saved by `/v1/settings` through the remote service; `PUT /v1/remote` goes (the web was its only caller), `GET /v1/remote` stays for the header.
 - Validation → integer 30–570 checked by the API's schema; the web checks the same before « Enregistrer ».
 - web `CLAUDE.md` → its Design lines on the header switch rewritten for the amber indicator.
+
+### Decided during build
+- `at` in `remote.json` → moves only when the phone mode is saved; a change of the delay alone keeps it (it says when the mode was set).
+- `remote.json` written → always with `waitSeconds`, 570 when it held none or an invalid one, the turn-on at start included (one shape of file).
+- `GET /v1/remote` → still `{phone, at}`, the delay read by `/v1/settings` only (the header needs the mode alone).
+- api `CLAUDE.md` → its « Local run » line on `remote.json` rewritten: the delay, the save through `PATCH /v1/settings`, no `PUT` (it named the route gone).
 
 ## Stages
 1. api — `feat(answers-settings): api — phone mode and its delay saved with the settings`
@@ -36,7 +45,7 @@ Pages: none · Domain: `app`, `settings`, `session` · Components: `api`, `web`
 - browser: sections in order with their « when » lines; delay 3 min saved, reopened as 3 min; « Autre » 20 → error, « Enregistrer » disabled; switch off saved → amber indicator, click opens « Réglages »; on → indicator gone; 375 px full screen.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

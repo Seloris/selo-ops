@@ -25,14 +25,14 @@ describe("createRemoteService().turnOnWhenAbsent", () => {
     createRemoteService({ opsDir, clock }).turnOnWhenAbsent();
 
     // Assert
-    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z" });
+    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", waitSeconds: 570 });
     expect(readdirSync(opsDir)).toEqual(["remote.json"]);
   });
 
   it("leaves a phone mode turned off as it is", () => {
     // Arrange
     const off = JSON.stringify({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z" });
-    createRemoteService({ opsDir, clock }).save(false);
+    createRemoteService({ opsDir, clock }).save({ phone: false });
     writeFileSync(file(), off);
 
     // Act
@@ -44,7 +44,7 @@ describe("createRemoteService().turnOnWhenAbsent", () => {
 
   it("leaves an unreadable file as it is", () => {
     // Arrange
-    createRemoteService({ opsDir, clock }).save(false);
+    createRemoteService({ opsDir, clock }).save({ phone: false });
     writeFileSync(file(), "{ not json");
 
     // Act

@@ -111,7 +111,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     clock,
   });
   app.use(sessionsRoutes({ sessions }));
-  app.use(remoteRoutes({ remote: createRemoteService({ opsDir, clock }) }));
+  const remote = createRemoteService({ opsDir, clock });
+  app.use(remoteRoutes({ remote }));
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots: createSlotReader() });
   app.use(projectsRoutes({ projects }));
   app.use(
@@ -120,7 +121,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     }),
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
-  app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings }) }));
+  app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings, remote }) }));
   app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, clock }) }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), sessions, pusher });
   app.use(pushRoutes({ push }));

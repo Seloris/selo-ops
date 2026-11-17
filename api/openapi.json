@@ -2311,10 +2311,20 @@
         "properties": {
           "cliLaunch": {
             "type": "boolean"
+          },
+          "phone": {
+            "type": "boolean"
+          },
+          "waitSeconds": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 570
           }
         },
         "required": [
-          "cliLaunch"
+          "cliLaunch",
+          "phone",
+          "waitSeconds"
         ]
       },
       "SeloSettingChanges": {
@@ -2418,6 +2428,14 @@
             "properties": {
               "cliLaunch": {
                 "type": "boolean"
+              },
+              "phone": {
+                "type": "boolean"
+              },
+              "waitSeconds": {
+                "type": "integer",
+                "minimum": 30,
+                "maximum": 570
               }
             },
             "additionalProperties": false
@@ -3922,48 +3940,6 @@
             }
           }
         }
-      },
-      "put": {
-        "summary": "Turn the phone mode on or off: remote.json written atomically, off written as phone false",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "phone": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "phone"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The phone mode written",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Remote"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "phone is missing or no boolean",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/v1/settings": {
@@ -3983,7 +3959,7 @@
         }
       },
       "patch": {
-        "summary": "Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database",
+        "summary": "Save the changed settings: the file read again, only these keys of its env block written; Selo Ops' own in its database and remote.json",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4005,7 +3981,7 @@
             }
           },
           "400": {
-            "description": "An unknown key, or a value not allowed",
+            "description": "An unknown key, or a value not allowed (a delay outside 30 to 570 seconds)",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -269,7 +269,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, phone: false, waitSeconds: 570 });
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {
@@ -328,6 +328,129 @@ describe("settings routes", () => {
 
       // Assert
       expect(res.status).toBe(400);
+    });
+  });
+
+  // `session` BR-32, `settings` BR-06: the phone mode and its delay, in `remote.json` of the export's folder.
+  describe("seloOps.phone and seloOps.waitSeconds", () => {
+    it("reads the phone mode and its delay from remote.json", async () => {
+      // Arrange
+      ctx.seed.remote(JSON.stringify({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", waitSeconds: 180 }));
+
+      // Act
+      const { seloOps } = await read();
+
+      // Assert
+      expect(seloOps).toMatchObject({ phone: true, waitSeconds: 180 });
+    });
+
+    it.each([
+      ["absent", {}],
+      ["below 30", { waitSeconds: 29 }],
+      ["above 570", { waitSeconds: 571 }],
+      ["not whole", { waitSeconds: 30.5 }],
+      ["not a number", { waitSeconds: "180" }],
+    ])("reads a delay %s as 570", async (_case, delay) => {
+      // Arrange
+      ctx.seed.remote(JSON.stringify({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", ...delay }));
+
+      // Act
+      const { seloOps } = await read();
+
+      // Assert
+      expect(seloOps.waitSeconds).toBe(570);
+    });
+
+    it("writes the delay, keeping the phone mode and when it was turned on", async () => {
+      // Arrange
+      ctx.seed.remote(JSON.stringify({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z" }));
+      ctx.clock.set("2026-11-17T10:00:00.000Z");
+
+      // Act
+      const res = await save({ seloOps: { waitSeconds: 180 } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body).seloOps).toMatchObject({ phone: true, waitSeconds: 180 });
+      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", waitSeconds: 180 });
+      expect(ctx.written.names()).toEqual(["remote.json"]);
+    });
+
+    it("writes the phone mode off, keeping the delay", async () => {
+      // Arrange
+      ctx.seed.remote(JSON.stringify({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", waitSeconds: 60 }));
+      ctx.clock.set("2026-11-17T10:00:00.000Z");
+
+      // Act
+      const res = await save({ seloOps: { phone: false } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: false, at: "2026-11-17T10:00:00.000Z", waitSeconds: 60 });
+      expect((await read()).seloOps).toMatchObject({ phone: false, waitSeconds: 60 });
+    });
+
+    it("creates remote.json, the folder created, when it is absent", async () => {
+      // Arrange
+      ctx.clock.set("2026-11-17T10:00:00.000Z");
+
+      // Act
+      const res = await save({ seloOps: { phone: true, waitSeconds: 300 } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(ctx.written.remote()).toEqual({ schemaVersion: 1, phone: true, at: "2026-11-17T10:00:00.000Z", waitSeconds: 300 });
+    });
+
+    it("accepts the bounds 30 and 570", async () => {
+      // Act
+      const low = await save({ seloOps: { waitSeconds: 30 } });
+      const high = await save({ seloOps: { waitSeconds: 570 } });
+
+      // Assert
+      expect(low.status).toBe(200);
+      expect(high.status).toBe(200);
+      expect(ctx.written.remote()).toMatchObject({ waitSeconds: 570 });
+    });
+
+    it.each([29, 571, 30.5])("returns 400 for a delay of %s and writes nothing", async (waitSeconds) => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+
+      // Act
+      const res = await save({ SELO_ROUTING: "on", seloOps: { cliLaunch: true, waitSeconds } });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(ctx.written.remote()).toBeNull();
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+      expect((await read()).seloOps.cliLaunch).toBe(false);
+    });
+
+    it("saves them beside an unreadable settings file", async () => {
+      // Arrange
+      ctx.settings.write("{ broken");
+
+      // Act
+      const res = await save({ seloOps: { phone: false, waitSeconds: 60 } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body)).toMatchObject({ state: "unreadable", seloOps: { phone: false, waitSeconds: 60 } });
+      expect(ctx.written.remote()).toMatchObject({ phone: false, waitSeconds: 60 });
+      expect(ctx.settings.read()).toBe("{ broken");
+    });
+
+    it("writes nothing when the SELO_ keys saved with them are refused", async () => {
+      // Arrange
+      ctx.settings.write("{ broken");
+
+      // Act
+      const res = await save({ SELO_ROUTING: "on", seloOps: { waitSeconds: 60 } });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(ctx.written.remote()).toBeNull();
     });
   });
 });
