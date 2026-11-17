@@ -47,7 +47,8 @@ export function createWhisperTranscriber({ execFile = nodeExecFile as ExecFile }
           execFile(program, args, { timeout: TIMEOUT_MS, windowsHide: true, maxBuffer: MAX_BUFFER, encoding: "utf8" }, (error, stdout) => {
             if (error === null) return resolve(stdout.trim());
             if (error.code === "ENOENT") return reject(new WhisperMissingError());
-            if (error.killed) return reject(new AppError(504, "dictation_timeout", "whisper.cpp did not end in time"));
+            // `killed` is also set past maxBuffer: only the timeout is a 504.
+            if (error.killed && error.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return reject(new AppError(504, "dictation_timeout", "whisper.cpp did not end in time"));
             reject(new AppError(502, "dictation_failed", `whisper.cpp failed (exit ${String(error.code ?? error.signal)})`));
           });
         });

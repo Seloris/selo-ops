@@ -68,6 +68,17 @@ describe("whisper.cpp transcriber", () => {
     expect(error).toMatchObject({ status: 504, code: "dictation_timeout" });
   });
 
+  it("returns 502 dictation_failed when the output goes past its buffer", async () => {
+    // Arrange
+    const { fake } = execAnswering({ killed: true, code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" } as Partial<ExecFileException>);
+
+    // Act
+    const error = await errorOf(createWhisperTranscriber({ execFile: fake }).transcribe(input));
+
+    // Assert
+    expect(error).toMatchObject({ status: 502, code: "dictation_failed" });
+  });
+
   it("returns 409 dictation_whisper_missing when the program cannot be found", async () => {
     // Arrange
     const { fake } = execAnswering({ code: "ENOENT" });
