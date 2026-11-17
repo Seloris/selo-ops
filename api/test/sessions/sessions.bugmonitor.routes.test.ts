@@ -8,7 +8,7 @@ import { sessionsResponseSchema, type Session } from "../../src/features/session
 import { sessionArchives, sessionNames } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildSessionFile } from "../factories.js";
-import { API_URL, BUG_MONITOR_ROOT, BUGS_DIR, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `bug-monitor` BR-01 to BR-04: one « Moniteur de bugs » session started in Selo Ops' checkout while both switches are
 // on, kept for good, and sent each « Job done » of another session as one reply once it can be resumed (a fake launcher
@@ -89,7 +89,7 @@ describe("bug monitor", () => {
       expect(slash(launched!.cwd)).toBe(seloOps);
       expect(launched!.isAutoMode).toBe(true);
       expect(launched!.name).toContain(BUG_MONITOR_NAME);
-      expect(launched!.command).toContain(BUGS_DIR);
+      expect(launched!.command).toContain(ctx.bugs.dir);
       expect(launched!.command).toContain(API_URL);
       await vi.waitFor(async () => expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: MONITOR_ID, name: BUG_MONITOR_NAME, updatedAt: ctx.clock.now() }]));
       expect((await list()).find((s) => s.id === MONITOR_ID)).toMatchObject({ name: BUG_MONITOR_NAME });
@@ -242,7 +242,7 @@ describe("bug monitor", () => {
       const [sent] = ctx.resumes;
       expect(sent!.sessionId).toBe(MONITOR_ID);
       expect(sent!.prompt.startsWith(`${BUG_EVENTS_TITLE}\n`)).toBe(true);
-      expect(sent!.prompt).toContain(BUGS_DIR);
+      expect(sent!.prompt).toContain(ctx.bugs.dir);
       expect(sent!.prompt.indexOf(`1. Session ${OTHER_ID}`)).toBeLessThan(sent!.prompt.indexOf(`2. Session ${SECOND_ID}`));
       expect(sent!.prompt.length).toBeLessThanOrEqual(20_000);
     });

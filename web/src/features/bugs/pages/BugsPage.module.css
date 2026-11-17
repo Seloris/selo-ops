@@ -1,0 +1,66 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 18px 32px 10px;
+}
+
+.sub {
+  margin: 0;
+  font-size: 0.93em;
+  color: var(--text-muted);
+}
+
+.error {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 0 32px;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px 24px;
+  padding: 8px 32px 32px;
+}
+
+.stale {
+  grid-column: 1 / -1;
+}
+
+.list,
+.detail {
+  min-width: 0;
+}
+
+/* bugs FR-02: below 1100 px one column, the detail in the list's place while a bug is open. */
+@media (max-width: 1099px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page[data-selected] .list,
+  .page:not([data-selected]) .detail {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .top,
+  .error {
+    padding-inline: 16px;
+  }
+
+  .content {
+    padding-inline: 16px;
+  }
+}

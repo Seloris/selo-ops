@@ -24,7 +24,8 @@ const restatesTheRules = (prompt: string) => {
   for (const status of ['"open"', '"launched"', '"fixed"', '"dismissed"']) expect(prompt).toContain(status);
   expect(prompt).toContain("{YYYYMMDD-HHmmss}-{n}");
   expect(prompt).toContain("is not added again");
-  expect(prompt).toContain("fix nothing, start no session, commit nothing");
+  expect(prompt).toContain("fix nothing yourself, start no session but the fixes Selo Ops sends you, commit nothing");
+  expect(prompt).toContain("\"open\" or \"launched\" is not added again");
 };
 
 describe("bugMonitorInstructionsOf", () => {
@@ -63,5 +64,57 @@ describe("bugEventsPromptOf", () => {
     expect(sent).toBeLessThan(30);
     expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
     expect(bugEventsPromptOf(place, events.slice(0, sent + 1)).sent).toBe(sent);
+  });
+});
+
+describe("the fix requests (`bug-monitor` BR-07)", () => {
+  const fix = (bugId: string) => ({ kind: "fix" as const, bugId, file: `${place.bugsDir}/${bugId}.json` });
+
+  it("gives the monitor the launch call naming itself as the parent and the pilot command", () => {
+    // Act
+    const prompt = bugMonitorInstructionsOf(place);
+
+    // Assert
+    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/sessions`);
+    expect(prompt).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
+    expect(prompt).toContain("/selo-flow:pilot {fixPrompt} Reproduce the bug first, then fix it. --worktree --autonomous");
+    expect(prompt).toContain('"isAutoMode":true');
+  });
+
+  it("lists the session events, then the fix requests under their own heading, under the same title", () => {
+    // Act
+    const { prompt, sent } = bugEventsPromptOf(place, [event(), fix("20261117-101500-1"), event({ sessionId: "other" })]);
+
+    // Assert
+    expect(sent).toBe(3);
+    expect(prompt.startsWith(`${BUG_EVENTS_TITLE}\n`)).toBe(true);
+    const events = prompt.indexOf("Events, oldest first:");
+    const fixes = prompt.indexOf("Fix requests, oldest first:");
+    expect(events).toBeGreaterThan(0);
+    expect(fixes).toBeGreaterThan(events);
+    expect(prompt).toContain("2. Session other · project ledger-api");
+    expect(prompt.slice(fixes)).toContain(`1. Bug 20261117-101500-1 · file ${place.bugsDir}/20261117-101500-1.json`);
+  });
+
+  it("has no events heading when only fix requests are queued", () => {
+    // Act
+    const { prompt, sent } = bugEventsPromptOf(place, [fix("20261117-101500-1")]);
+
+    // Assert
+    expect(sent).toBe(1);
+    expect(prompt).not.toContain("Events, oldest first:");
+    expect(prompt).toContain("Fix requests, oldest first:");
+  });
+
+  it("sends only a prefix of the queue when the bound cuts it", () => {
+    // Arrange
+    const events = [...Array.from({ length: 30 }, () => event({ request: huge("r"), recap: huge("c") })), fix("20261117-101500-1")];
+
+    // Act
+    const { prompt, sent } = bugEventsPromptOf(place, events);
+
+    // Assert
+    expect(sent).toBeLessThan(30);
+    expect(prompt).not.toContain("Fix requests");
   });
 });

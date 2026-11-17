@@ -5,6 +5,7 @@ import { basename, dirname, join } from "node:path";
 import type { Database } from "../db/client.js";
 import type { ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
 import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.outside.js";
+import { seedBugs } from "./demo.bugs.js";
 import { seedConversation, seedFreeExchange } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
 import { seedQuestions } from "./demo.questions.js";
@@ -455,6 +456,8 @@ export interface DemoFolders {
   codeDir: string;
   // A folder in no repository.
   scratchDir: string;
+  // `bug-monitor` BR-06: the bug list the demo's API reads.
+  bugsDir: string;
 }
 
 export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders): Promise<void> {
@@ -513,6 +516,10 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     writeFileSync(join(whisperDir, name), "");
     await appSettings.setWhisperPath(which, join(whisperDir, name));
   }
+  // `bugs` FR-03: « Moniteur de bugs » on, « Lancer les sessions en CLI » off, so that « Envoyer au moniteur » shows why it
+  // waits until the person turns the CLI mode on; the demo runs no monitor.
+  await appSettings.setBugMonitor(true);
+  seedBugs(folders.bugsDir, ROOT, at);
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);

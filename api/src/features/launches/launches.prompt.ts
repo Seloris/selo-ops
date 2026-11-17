@@ -62,7 +62,7 @@ export function exchangeOf({ apiUrl, sessionId, messages, before, budget }: { ap
 
 // `session` BR-38: how a session starts a child through Selo Ops' launch, naming itself as the parent, as the
 // orchestrator's instructions give it (BR-39).
-function launchCallOf({ apiUrl, projectId, body }: { apiUrl: string; projectId: string; body: Record<string, unknown> }): string {
+export function launchCallOf({ apiUrl, projectId, body }: { apiUrl: string; projectId: string; body: Record<string, unknown> }): string {
   const json = JSON.stringify({ ...body, parentSessionId: "$CLAUDE_CODE_SESSION_ID" });
   return `POST ${apiUrl}/v1/projects/${projectId}/sessions, Content-Type: application/json, body ${json} (with curl in Bash, the body sent through its stdin: printf '%s' "{body}" | curl -s -X POST {url} -H 'Content-Type: application/json' --data-binary @-, the body in double quotes, its inner quotes escaped, so that the shell puts your own session id in place of $CLAUDE_CODE_SESSION_ID and Selo Ops lists the session under yours; never type that id yourself; never -d "{body}": on Windows curl's arguments arrive in the system codepage and every accented letter reaches Selo Ops as « � »)`;
 }

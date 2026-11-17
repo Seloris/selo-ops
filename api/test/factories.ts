@@ -1,3 +1,4 @@
+import type { Bug } from "../src/features/bugs/bugs.schema.js";
 import type { Question } from "../src/features/questions/questions.table.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
 import type { ExportBlueprint, ExportMockup, ExportRun, ExportRunUsage, ExportSheet, ExportUsage, PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
@@ -242,6 +243,24 @@ export function buildQuestion(overrides: Partial<Question> = {}): Question {
     runSessionId: `00000000-0000-4000-a000-${String(counter).padStart(12, "0")}`,
     askedAt: new Date(EPOCH),
     answeredAt: new Date(EPOCH),
+    ...overrides,
+  };
+}
+
+// `bug-monitor` BR-06: an entry of the bug list, as the monitor writes it.
+export function buildBug(overrides: Partial<Bug> = {}): Bug {
+  counter += 1;
+  return {
+    id: `20260101-000000-${String(counter)}`,
+    status: "open",
+    project: { name: "ledger-api", folder: "C:/code/ledger-api" },
+    sessionId: "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214",
+    title: "Le solde ignore les avoirs",
+    description: "The balance leaves out credit notes.",
+    evidence: "balance.test.ts fails on a credit note.",
+    fixPrompt: "Count credit notes in the monthly balance.",
+    createdAt: EPOCH,
+    updatedAt: EPOCH,
     ...overrides,
   };
 }

@@ -5,6 +5,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
+import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
 import { projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
 import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
@@ -25,16 +26,31 @@ async function demoApp() {
     claudeSettingsFile: join(dir, "claude", "settings.json"),
     codeDir: join(dir, "code"),
     scratchDir: join(dir, "scratch"),
+    bugsDir: join(dir, "scratch", "bugs"),
   };
   const db = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: folders.codeDir, bugsDir: join(folders.scratchDir, "bugs") } });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: folders.codeDir, bugsDir: folders.bugsDir } });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
+  it("lists a bug of each case the bugs page shows, each found in a session it lists", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { bugs, isBugMonitorOn, isCliLaunchOn } = bugsResponseSchema.parse((await request(app).get("/v1/bugs").expect(200)).body);
+    const sessionIds = new Set(sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body).sessions.map((s) => s.id));
+
+    // Assert
+    expect(bugs.map((b) => [b.status, b.project === null])).toEqual([["open", false], ["open", true], ["launched", false], ["fixed", false]]);
+    expect(bugs.every((b) => sessionIds.has(b.sessionId))).toBe(true);
+    expect([isBugMonitorOn, isCliLaunchOn]).toEqual([true, false]);
+  });
+
   it("transcribes a dictation with its seeded program and model, through its fake", async () => {
     // Arrange
     const app = await demoApp();

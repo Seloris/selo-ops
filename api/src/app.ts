@@ -1,5 +1,7 @@
 import express from "express";
 import type { Database } from "./db/client.js";
+import { bugsRoutes } from "./features/bugs/bugs.routes.js";
+import { createBugService } from "./features/bugs/bugs.service.js";
 import { buildsRoutes } from "./features/builds/builds.routes.js";
 import { createBuildService } from "./features/builds/builds.service.js";
 import { dictationRoutes } from "./features/dictation/dictation.routes.js";
@@ -154,10 +156,11 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
+  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, names: sessionNames, config: bugMonitor, apiUrl, clock });
+  app.use(bugsRoutes({ bugs: createBugService({ bugsDir: bugMonitor.bugsDir, appSettings, monitor: bugMonitors, clock }) }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, stops: sessionStops, sessions, clock });
-  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, names: sessionNames, config: bugMonitor, apiUrl, clock });
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
   // sessions per tick for the pushes, the orchestrators' events (`session` BR-42), the bug monitor (`bug-monitor` BR-02,
   // BR-03) and the children done (BR-40).

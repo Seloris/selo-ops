@@ -148,6 +148,21 @@ function createBuildStateFile() {
   return { file, write: (content: string) => writeFileSync(file, content), clear: () => rmSync(file, { force: true }) };
 }
 
+// `bug-monitor` BR-06: the bug list's folder, absent until a test writes an entry, removed by reset().
+function createBugsDir() {
+  const dir = join(mkdtempSync(join(tmpdir(), "selo-ops-bugs-")), "bugs");
+  return {
+    dir,
+    write: (name: string, content: string | object) => {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, name), typeof content === "string" ? content : JSON.stringify(content, null, 2));
+    },
+    read: (name: string): unknown => JSON.parse(readFileSync(join(dir, name), "utf8")),
+    names: () => (existsSync(dir) ? readdirSync(dir) : []),
+    clear: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
 export interface FakeRun {
   input: RunInput;
   resolve(result: RunResult): void;
@@ -192,7 +207,6 @@ function createFakeRunner() {
 export const API_URL = "http://127.0.0.1:3000";
 // `bug-monitor` BR-01: Selo Ops' own checkout is `code.repo(BUG_MONITOR_ROOT)`, seeded by the test that needs it.
 export const BUG_MONITOR_ROOT = "selo-ops";
-export const BUGS_DIR = join(tmpdir(), "selo-ops-bugs");
 
 export const LAUNCHED_SESSION_ID = "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13";
 const launchedByDefault = () => Promise.resolve<BackgroundJob>({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID });
@@ -324,6 +338,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
   const plugins = createPluginsFile();
   const settings = createSettingsFile();
   const buildState = createBuildStateFile();
+  const bugs = createBugsDir();
   const questions = createFakeRunner();
   const launcher = createFakeLauncher();
   const stopper = createFakeStopper();
@@ -352,7 +367,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     isProcessAlive: (pid) => processAlive(pid),
     rebuildStateFile: buildState.file,
     apiUrl: API_URL,
-    bugMonitor: { root: join(code.dir, BUG_MONITOR_ROOT), bugsDir: BUGS_DIR },
+    bugMonitor: { root: join(code.dir, BUG_MONITOR_ROOT), bugsDir: bugs.dir },
   });
   const seed = {
     ...ops.seed,
@@ -385,7 +400,8 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     plugins.clear();
     settings.clear();
     buildState.clear();
+    bugs.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

@@ -23,11 +23,13 @@ const folders = {
   claudeSettingsFile: join(demoDir, "claude", "settings.json"),
   codeDir: join(demoDir, "code"),
   scratchDir: join(demoDir, "scratch"),
+  // Always its own: the demo seeds its bug list, never a real one (BUGS_DIR).
+  bugsDir: join(demoDir, "scratch", "bugs"),
 };
 const db = openDatabase();
 await migrateDatabase(db);
 await seedDemo(db, systemClock, folders);
 const { opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile } = folders;
-createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: folders.codeDir, bugsDir: readConfig().BUGS_DIR ?? join(folders.scratchDir, "bugs") } }).listen(port, "127.0.0.1", () => {
+createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: folders.codeDir, bugsDir: folders.bugsDir } }).listen(port, "127.0.0.1", () => {
   console.log(`api demo listening on http://127.0.0.1:${port}, reading ${demoDir}`);
 });

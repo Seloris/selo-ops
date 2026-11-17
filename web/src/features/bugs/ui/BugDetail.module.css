@@ -1,0 +1,78 @@
+.detail {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.2em;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+}
+
+.link {
+  color: var(--accent);
+}
+
+.send {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.reason,
+.sent {
+  margin: 0;
+  font-size: 0.93em;
+  color: var(--text-muted);
+}
+
+.section {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: 0.93em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Shown only where the detail takes the list's place (the page's narrow layout). */
+.back {
+  display: none;
+}
+
+@media (max-width: 1099px) {
+  .back {
+    display: block;
+  }
+}

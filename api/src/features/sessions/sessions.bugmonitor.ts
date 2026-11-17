@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
+import { launchCallOf } from "../launches/launches.prompt.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
-import { afterSent, batchOf, cut, eventSender, field, messageOf, storeOf } from "./sessions.orchestrators.js";
+import { afterSent, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, storeOf } from "./sessions.orchestrators.js";
 import type { SessionNameRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -32,8 +33,14 @@ const eventSchema = z.object({
   recap: z.string().nullable(),
 });
 export type BugEvent = z.infer<typeof eventSchema>;
+// `bug-monitor` BR-07: a bug the person sent to the monitor, queued with its events; `kind` tells it from a session event
+// (those recorded before it have none).
+const fixSchema = z.object({ kind: z.literal("fix"), bugId: z.string(), file: z.string() });
+export type BugFixRequest = z.infer<typeof fixSchema>;
+type QueuedEvent = BugEvent | BugFixRequest;
+const isFix = (e: QueuedEvent): e is BugFixRequest => "kind" in e;
 // The monitor recorded and its events not sent yet, oldest first, kept across restarts.
-const stateSchema = z.object({ sessionId: z.string().nullable(), events: z.array(eventSchema) });
+const stateSchema = z.object({ sessionId: z.string().nullable(), events: z.array(z.union([fixSchema, eventSchema])) });
 type BugMonitorState = z.infer<typeof stateSchema>;
 
 // `session` BR-28: the recorded monitor, resumed open or closed.
@@ -54,13 +61,23 @@ interface Place {
 
 // Restated in each prompt: the monitor's context may be compacted or cleared between two of them.
 function rulesOf({ bugsDir, apiUrl }: Place): string {
+  // `bug-monitor` BR-07, `session` BR-38: the fix started as the monitor's child, in a new worktree of the bug's project.
+  const call = launchCallOf({
+    apiUrl,
+    projectId: "{project id}",
+    body: { folder: "{folder}", command: "/selo-flow:pilot {fixPrompt} Reproduce the bug first, then fix it. --worktree --autonomous", title: "{title}", isAutoMode: true },
+  });
   return `You are Selo Ops' bug monitor (« ${BUG_MONITOR_NAME} »). Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:
 
 1. Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions (its entry whose \`id\` matches; GET ${apiUrl}/v1/projects lists the projects) and GET ${apiUrl}/v1/sessions/{id}/conversation.
 2. Look for bugs: a defect the session met and left unfixed, or a failure of selo or Selo Ops while it ran (a wrong state, a hook or export failure, a broken step). A session that went well adds none.
-3. Read the bug list first: one JSON file per bug in ${bugsDir}. A bug the list already holds with \`status\` "open" is not added again.
-4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; "launched", "fixed" and "dismissed" are set later by the person), \`project\` ({ "name", "folder" } of the project its fix belongs to, as Selo Ops lists it; null when none), \`sessionId\` (the session it was found in), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it), \`createdAt\` and \`updatedAt\` (ISO 8601).
-5. Write nothing but new bug files: never rewrite nor delete one, fix nothing, start no session, commit nothing.`;
+3. Read the bug list first: one JSON file per bug in ${bugsDir}. A bug the list already holds with \`status\` "open" or "launched" is not added again.
+4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; "launched" is set by Selo Ops when the person sends you the bug, "fixed" and "dismissed" later by the person), \`project\` ({ "name", "folder" } of the project its fix belongs to, as Selo Ops lists it; null when none), \`sessionId\` (the session it was found in), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it), \`createdAt\` and \`updatedAt\` (ISO 8601).
+5. Write nothing but new bug files: never rewrite nor delete one, fix nothing yourself, start no session but the fixes Selo Ops sends you, commit nothing.
+
+Selo Ops also sends you fix requests: bugs the person sent you to fix, each already "launched". For each one, read the bug's file, then start one child session through Selo Ops' launch:
+   ${call}.
+   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is the bug's \`project.folder\`; {folder}: that \`project.folder\`; {fixPrompt} and {title}: the bug's, JSON-escaped (\\" \\\\ and \\n). One session per fix request, never one the person did not send you.`;
 }
 
 // `bug-monitor` BR-01: its first prompt.
@@ -71,8 +88,24 @@ Wait for Selo Ops' events; between them, answer the person.`;
 const eventLines = (e: BugEvent, index: number) =>
   [`${String(index + 1)}. Session ${cut(e.sessionId, ID_MAX)} · project ${cut(e.project, ID_MAX)} · folder ${cut(e.folder, ID_MAX)}`, field("Request", e.request, REQUEST_MAX), field("Recap", e.recap, TEXT_MAX)].join("\n");
 
-// `bug-monitor` BR-04: the oldest events that fit within the bound, those left over for the next prompt.
-export const bugEventsPromptOf = (place: Place, events: BugEvent[]) => batchOf(`${BUG_EVENTS_TITLE}\n\n${rulesOf(place)}\n\nEvents, oldest first:`, events, eventLines);
+const fixLines = (e: BugFixRequest, index: number) => `${String(index + 1)}. Bug ${cut(e.bugId, ID_MAX)} · file ${cut(e.file, ID_MAX)}`;
+
+// `bug-monitor` BR-04, BR-07: the oldest queued items that fit within the bound, in queue order (only a prefix is ever
+// sent, `afterSent`), the session events then the fix requests under their own heading; those left over wait.
+export function bugEventsPromptOf(place: Place, events: QueuedEvent[]): { prompt: string; sent: number } {
+  const promptOf = (batch: QueuedEvent[]) => {
+    const sessions = batch.filter((e): e is BugEvent => !isFix(e));
+    const fixes = batch.filter(isFix);
+    return [
+      `${BUG_EVENTS_TITLE}\n\n${rulesOf(place)}`,
+      ...(sessions.length > 0 ? [`Events, oldest first:\n${sessions.map(eventLines).join("\n")}`] : []),
+      ...(fixes.length > 0 ? [`Fix requests, oldest first:\n${fixes.map(fixLines).join("\n")}`] : []),
+    ].join("\n\n");
+  };
+  let sent = 0;
+  while (sent < events.length && promptOf(events.slice(0, sent + 1)).length <= EVENTS_PROMPT_MAX) sent += 1;
+  return { prompt: promptOf(events.slice(0, sent)), sent };
+}
 
 const eventOf = (s: Session, projectNames: Map<string, string>): BugEvent => ({
   sessionId: s.id,
@@ -110,6 +143,10 @@ export function createBugMonitor({
   let isStarting = false;
 
   return {
+    // `bug-monitor` BR-07: queued through the tick's own store, so that neither overwrites the other; sent with the
+    // events, to a new monitor too (BR-02).
+    queueFix: (fix: Omit<BugFixRequest, "kind">) => update((state) => ({ ...state, events: [...state.events, { kind: "fix" as const, ...fix }] })),
+
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline (BR-03).
     watch() {
       let missing = 0;
@@ -180,3 +217,5 @@ export function createBugMonitor({
     },
   };
 }
+
+export type BugMonitor = ReturnType<typeof createBugMonitor>;
