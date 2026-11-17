@@ -2109,6 +2109,7 @@ export interface components {
         };
         SeloOpsSettings: {
             cliLaunch: boolean;
+            bugMonitor: boolean;
             phone: boolean;
             waitSeconds: number;
             whisperProgram: string | null;
@@ -2137,6 +2138,7 @@ export interface components {
             SELO_LAND?: "auto" | null;
             seloOps?: {
                 cliLaunch?: boolean;
+                bugMonitor?: boolean;
                 phone?: boolean;
                 waitSeconds?: number;
                 whisperProgram?: string | null;

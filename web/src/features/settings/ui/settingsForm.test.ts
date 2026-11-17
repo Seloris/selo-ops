@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -25,7 +25,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -90,6 +90,21 @@ describe("changesOf", () => {
     expect(changesOf(initial, { ...initial, isCliLaunch: true }, catalog)).toEqual({ seloOps: { cliLaunch: true } });
     const on = choicesOf(empty, catalog, { ...off, cliLaunch: true });
     expect(changesOf(on, { ...on, isCliLaunch: false }, catalog)).toEqual({ seloOps: { cliLaunch: false } });
+  });
+
+  it("saves « Moniteur de bugs » with Selo Ops' own settings (app FR-13)", () => {
+    const initial = choicesOf(empty, catalog, { ...off, cliLaunch: true });
+    expect(initial.isBugMonitor).toBe(false);
+    expect(changesOf(initial, { ...initial, isBugMonitor: true }, catalog)).toEqual({ seloOps: { bugMonitor: true } });
+    const on = choicesOf(empty, catalog, { ...off, cliLaunch: true, bugMonitor: true });
+    expect(on.isBugMonitor).toBe(true);
+    expect(changesOf(on, { ...on, isBugMonitor: false }, catalog)).toEqual({ seloOps: { bugMonitor: false } });
+  });
+
+  it("lets « Moniteur de bugs » be chosen only while « Lancer les sessions en CLI » is on (app FR-13)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(canChooseBugMonitor(initial)).toBe(false);
+    expect(canChooseBugMonitor({ ...initial, isCliLaunch: true })).toBe(true);
   });
 
   it("saves the phone mode and its delay with Selo Ops' own settings, in one part (app FR-18)", () => {

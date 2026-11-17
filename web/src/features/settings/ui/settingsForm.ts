@@ -19,6 +19,8 @@ export interface SettingsChoices {
   isAutoLand: boolean;
   // app FR-13: « Lancer les sessions en CLI » (`settings` BR-05).
   isCliLaunch: boolean;
+  // app FR-13: « Moniteur de bugs » (`bug-monitor` BR-02).
+  isBugMonitor: boolean;
   // app FR-18: « Répondre dans Selo Ops » (`session` BR-32) and its delay: a preset's seconds, or "other" and the field's text.
   isPhone: boolean;
   waitChoice: string;
@@ -71,6 +73,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     isAutoPilot: values.SELO_PILOT === "auto",
     isAutoLand: values.SELO_LAND === "auto",
     isCliLaunch: seloOps.cliLaunch,
+    isBugMonitor: seloOps.bugMonitor,
     isPhone: seloOps.phone,
     waitChoice: WAIT_PRESETS.includes(seloOps.waitSeconds) ? String(seloOps.waitSeconds) : "other",
     // « Autre » opens on the delay saved, so that choosing it changes nothing until the field does.
@@ -79,6 +82,9 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     whisperModel: seloOps.whisperModel ?? "",
   };
 }
+
+// app FR-13: the monitor runs only beside the CLI mode (`bug-monitor` BR-02), so its switch waits for the first one.
+export const canChooseBugMonitor = (choices: SettingsChoices) => choices.isCliLaunch;
 
 // sessions-live FR-60: off until the settings are read and say it is on.
 export const isCliLaunchOn = (settings: SeloSettings | undefined) => settings?.seloOps.cliLaunch === true;
@@ -116,6 +122,7 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   // `settings` BR-05: kept by Selo Ops, not in `env`; a delay out of bounds is left out (« Enregistrer » is disabled meanwhile).
   const seloOps: NonNullable<SettingChanges["seloOps"]> = {};
   if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;
+  if (current.isBugMonitor !== initial.isBugMonitor) seloOps.bugMonitor = current.isBugMonitor;
   if (current.isPhone !== initial.isPhone) seloOps.phone = current.isPhone;
   const waitSeconds = waitSecondsOf(current);
   if (waitSeconds !== null && waitSeconds !== waitSecondsOf(initial)) seloOps.waitSeconds = waitSeconds;

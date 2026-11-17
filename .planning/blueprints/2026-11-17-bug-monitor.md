@@ -56,7 +56,7 @@ Pages: none (« Réglages » of `app`) · Domain: `bug-monitor` (new), `session`
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

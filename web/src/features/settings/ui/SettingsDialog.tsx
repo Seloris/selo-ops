@@ -13,6 +13,7 @@ import { Switch } from "../../../shared/ui/Switch.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import {
+  canChooseBugMonitor,
   changesOf,
   choicesOf,
   presetSummary,
@@ -201,6 +202,16 @@ export function SettingsDialog({
             <Switch label={t("settings.cliLaunch.label")} checked={choices.isCliLaunch} onChange={(isCliLaunch) => setChoices((c) => ({ ...c, isCliLaunch }))} />
             <span className={styles.flag}>{t("settings.cliLaunch.where")}</span>
             <span className={styles.desc}>{t("settings.cliLaunch.desc")}</span>
+          </div>
+          <div className={styles.option}>
+            <Switch
+              label={t("settings.bugMonitor.label")}
+              checked={choices.isBugMonitor}
+              disabled={!canChooseBugMonitor(choices)}
+              onChange={(isBugMonitor) => setChoices((c) => ({ ...c, isBugMonitor }))}
+            />
+            <span className={styles.flag}>{t("settings.bugMonitor.where")}</span>
+            <span className={styles.desc}>{t("settings.bugMonitor.desc")}</span>
           </div>
         </fieldset>
         <fieldset className={styles.section}>
