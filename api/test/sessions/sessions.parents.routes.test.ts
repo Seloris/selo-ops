@@ -69,6 +69,14 @@ describe("sub-sessions", () => {
       expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, parentId: PARENT_ID, how: "next", linkedAt: ctx.clock.now() }]);
     });
 
+    it("records the named parent, as named, when the launch also carries an « Action suivante » source", async () => {
+      // Act
+      await launch({ parentSessionId: PARENT_ID, source: { sessionId: "8e1d4c27-0b3a-4f65-a9d2-c7e0b5f81a46", runId: "run-1" } }).expect(201);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, parentId: PARENT_ID, how: "named", linkedAt: ctx.clock.now() }]);
+    });
+
     it("records no parent for a launch naming none, or an empty one, and lists null", async () => {
       // Act
       await launch().expect(201);
