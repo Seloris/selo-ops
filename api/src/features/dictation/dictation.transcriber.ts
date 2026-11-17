@@ -1,7 +1,7 @@
 import { execFile as nodeExecFile, type ExecFileException } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppError, ConflictError } from "../../shared/errors.js";
 
@@ -41,8 +41,9 @@ export function createWhisperTranscriber({ execFile = nodeExecFile as ExecFile }
       const wav = join(tmpdir(), `selo-dictation-${randomUUID()}.wav`);
       try {
         await writeFile(wav, audio);
-        // `-l auto`: the language heard (whisper.cpp defaults to English); `-nt -np`: the text alone on stdout.
-        const args = ["-m", model, "-f", wav, "-l", "auto", "-nt", "-np"];
+        // `-l auto`: the language heard (whisper.cpp defaults to English); `-nt -np`: the text alone on stdout;
+        // `-t`: every logical core, whisper.cpp's default of 4 threads doubles a CPU build's time.
+        const args = ["-m", model, "-f", wav, "-l", "auto", "-nt", "-np", "-t", String(availableParallelism())];
         return await new Promise<string>((resolve, reject) => {
           execFile(program, args, { timeout: TIMEOUT_MS, windowsHide: true, maxBuffer: MAX_BUFFER, encoding: "utf8" }, (error, stdout) => {
             if (error === null) return resolve(stdout.trim());
