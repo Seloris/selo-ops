@@ -22,6 +22,10 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - Confirmation → the page's single entry point for a launch (`onStartNext`) asks through the existing `asked` state and `ConfirmDialog`; no new dialog.
 - A launch that timed out (504) is not recorded: it may have started anyway (shortcut: the mark may miss it; record on timeout if it happens).
 
+### Decided during build
+- The source of a launch checked against the session list? → No: a source naming a gone session or an old run records a row never read (the page sends what it shows; a check would cost a read of the export for nothing).
+- A command launched twice on the same run? → One row, its place and time those of the latest launch (the title then says the latest).
+
 ## Stages
 1. api — `feat(next-launched): api — the « Action suivante » launched, kept per run`
 2. web — `feat(next-launched): web — « Déjà lancée » mark and « Êtes-vous sûr ? » before a second launch`
@@ -32,7 +36,7 @@ Pages: `sessions-live` · Domain: `session` · Components: `api`, `web`
 - browser (demo): launch a next action, the mark shows in the detail, card and row; a second click asks, « Annuler » launches nothing, « Lancer quand même » launches; the row's check at 375 px.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

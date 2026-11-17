@@ -1,7 +1,7 @@
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
-import type { SessionLaunchRepository, SessionLinkRepository } from "../sessions/sessions.repository.js";
+import type { SessionLaunchRepository, SessionLinkRepository, SessionNextLaunchRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
@@ -13,6 +13,7 @@ export function createLaunchService({
   launcher,
   links,
   launches,
+  nextLaunches,
   clock,
 }: {
   projects: Pick<ProjectService, "launchTarget">;
@@ -20,6 +21,7 @@ export function createLaunchService({
   launcher: SessionLauncher;
   links: Pick<SessionLinkRepository, "saveMany">;
   launches: Pick<SessionLaunchRepository, "save">;
+  nextLaunches: Pick<SessionNextLaunchRepository, "save">;
   clock: Clock;
 }) {
   return {
@@ -44,6 +46,14 @@ export function createLaunchService({
       if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
       // `session` BR-35: listed from now until the export sees it; with no job id it could be neither stopped nor read.
       if (sessionId !== null && jobId !== null) await launches.save({ sessionId, jobId, folder: target.root, request: input.title, launchedAt: clock.now() });
+      // sessions-live FR-89: the source's « Action suivante » launched; the session started whatever the record does.
+      if (input.source !== undefined) {
+        try {
+          await nextLaunches.save({ ...input.source, command: input.command, place: "new", launchedAt: clock.now() });
+        } catch (error) {
+          console.error("next action launch not recorded:", error instanceof Error ? error.message : error);
+        }
+      }
       return { id, sessionId, name, folder: target.root };
     },
   };

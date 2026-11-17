@@ -22,7 +22,7 @@ import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
-import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
@@ -90,6 +90,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const questionRepository = createQuestionRepository(db);
   const sessionLinks = createSessionLinkRepository(db);
   const sessionLaunches = createSessionLaunchRepository(db);
+  const sessionNextLaunches = createSessionNextLaunchRepository(db);
   const appSettings = createAppSettingsRepository(db);
   const sessions = createSessionService({
     opsExport,
@@ -103,6 +104,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     linkReader: createSessionLinkReader(claudeSessionsDir),
     links: sessionLinks,
     launches: sessionLaunches,
+    nextLaunches: sessionNextLaunches,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
     git: createGitDiffReader(),
     conversations: createConversationReader(),
@@ -126,7 +128,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings, remote }) }));
-  const launches = createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, clock });
+  const launches = createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, clock });
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   const workers = createWorkerService({ appSettings, sessions, projects, launches, opsDir, config: worker, clock });

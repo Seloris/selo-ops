@@ -158,6 +158,9 @@ export const sessionSchema = z
     nextAction: z.string().nullable(),
     // sessions-live FR-48: the `Next:` lines of the current run's done footer, in order; empty outside selo.
     nextSteps: z.array(z.object({ summary: z.string(), command: z.string() })),
+    // sessions-live FR-89: the commands of « Action suivante » Selo Ops launched from the current run, in this session
+    // (`here`, its reply) or a new one (`new`), with the latest launch's time; empty outside selo.
+    nextLaunches: z.array(z.object({ command: z.string(), place: z.enum(["here", "new"]), launchedAt: z.iso.datetime() })),
     // `session` BR-20: the export's, else the top model of its latest main run with usage.
     model: z.string().nullable(),
     effort: z.string().nullable(),
@@ -252,6 +255,9 @@ export const replyBodySchema = z.object({
     .max(REPLY_MAX)
     .refine((prompt) => !prompt.startsWith("-"), "A reply never starts with « - »"),
   runId: z.string().min(1).max(200),
+  // sessions-live FR-89: the prompt is the run's « Action suivante », launched « Dans cette session »; never inferred from
+  // the prompt, so a free reply is never marked.
+  isNextAction: z.boolean().optional(),
 });
 export type ReplyBody = z.infer<typeof replyBodySchema>;
 

@@ -92,6 +92,13 @@
       "when": 1794901607177,
       "tag": "0012_session_names",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794906709925,
+      "tag": "0013_session_next_launches",
+      "breakpoints": true
     }
   ]
 }

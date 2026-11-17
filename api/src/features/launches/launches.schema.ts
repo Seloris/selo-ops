@@ -18,6 +18,8 @@ export const launchSessionSchema = z
     // The request or the blueprint the Remote Control name carries.
     title: z.string().trim().min(1).max(2_000),
     isAutoMode: z.boolean(),
+    // sessions-live FR-89: the session and run whose « Action suivante » this launch starts; none from the launch recap.
+    source: z.strictObject({ sessionId: z.string().min(1).max(200), runId: z.string().min(1).max(200) }).optional(),
   })
   .meta({ id: "LaunchSession" });
 

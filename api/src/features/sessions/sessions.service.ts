@@ -8,10 +8,10 @@ import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
-import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
+import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
-import type { SessionArchive, SessionLaunch, SessionLink, SessionStop } from "./sessions.table.js";
+import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionScreen, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
@@ -210,6 +210,8 @@ function toSession(
   now: number,
   // A live background process runs the session (`session` BR-34).
   isInBackground: boolean,
+  // sessions-live FR-89: the « Action suivante » launched from the session, every run's.
+  nextLaunches: SessionNextLaunch[],
 ): Omit<Session, "note" | "name"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -283,6 +285,7 @@ function toSession(
     commits: (current.commits ?? []).map(({ sha, subject }) => ({ sha, subject })),
     nextAction: current.resumePrompt ?? current.next[0]?.prompt ?? null,
     nextSteps: current.next.map(({ text, prompt }) => ({ summary: text, command: prompt })),
+    nextLaunches: nextLaunches.filter((l) => l.runId === current.id).map(({ command, place, launchedAt }) => ({ command, place, launchedAt: launchedAt.toISOString() })),
     model: modelOf(file),
     effort: file.effort ?? null,
     permissionMode: file.permissionMode ?? null,
@@ -366,6 +369,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     commits: [],
     nextAction: null,
     nextSteps: [],
+    nextLaunches: [],
     model: transcript?.model ?? null,
     effort: null,
     permissionMode: null,
@@ -435,6 +439,7 @@ function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], n
     commits: [],
     nextAction: null,
     nextSteps: [],
+    nextLaunches: [],
     model: null,
     effort: null,
     permissionMode: null,
@@ -507,6 +512,7 @@ export function createSessionService({
   linkReader,
   links,
   launches,
+  nextLaunches,
   installedPlugins,
   git,
   conversations,
@@ -531,6 +537,8 @@ export function createSessionService({
   links: SessionLinkRepository;
   // `session` BR-35: the sessions Selo Ops launched, kept until the export sees them.
   launches: SessionLaunchRepository;
+  // sessions-live FR-89: the « Action suivante » launched, listed with their run and recorded by a marked reply.
+  nextLaunches: SessionNextLaunchRepository;
   installedPlugins: InstalledPluginReader;
   git: GitDiffReader;
   conversations: ConversationReader;
@@ -641,6 +649,7 @@ export function createSessionService({
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
       const nameOf = new Map((await names.list()).map((n) => [n.sessionId, n.name]));
+      const launchedNext = await nextLaunches.list();
       const withNote = (session: Omit<Session, "note" | "name">): Session => ({ ...session, note: noteOf.get(session.id) ?? null, name: nameOf.get(session.id) ?? null });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.
@@ -671,6 +680,7 @@ export function createSessionService({
               pendingOf.get(file.sessionId) ?? [],
               now,
               inBackground.has(file.sessionId),
+              launchedNext.filter((l) => l.sessionId === file.sessionId),
             )),
           ),
           ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
@@ -692,7 +702,7 @@ export function createSessionService({
     },
 
     // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée ».
-    async reply(id: string, { prompt, runId }: ReplyBody): Promise<void> {
+    async reply(id: string, { prompt, runId, isNextAction }: ReplyBody): Promise<void> {
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
       if (replying.has(id) || repliedRun.get(id) === runId) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
@@ -729,6 +739,14 @@ export function createSessionService({
         if (resumed.sessionId !== null && resumed.sessionId !== id) throw new AppError(502, "reply_copy", resumed.sessionId);
         if (resumed.sessionId === id) await links.saveMany([{ sessionId: id, origin: "cli", jobId: jobIdOf(resumed.id), bridgeSessionId: null, desktopSessionId: null }]);
         repliedRun.set(id, runId);
+        // sessions-live FR-89: the run's « Action suivante » launched here; the reply went whatever the record does.
+        if (isNextAction === true) {
+          try {
+            await nextLaunches.save({ sessionId: id, runId, command: prompt, place: "here", launchedAt: clock.now() });
+          } catch (error) {
+            console.error("next action reply not recorded:", error instanceof Error ? error.message : error);
+          }
+        }
       } finally {
         replying.delete(id);
       }

@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 // Selo Ops' own data: the ops export is read-only, so an archive lives here, tied to the run it was made on.
 export const sessionArchives = pgTable("session_archives", {
@@ -61,3 +61,19 @@ export const sessionLaunches = pgTable("session_launches", {
 });
 
 export type SessionLaunch = typeof sessionLaunches.$inferSelect;
+
+// An « Action suivante » Selo Ops launched from a session's run, in that session (`here`) or a new one (`new`)
+// (sessions-live FR-89); only the current run's rows are read, older ones stay.
+export const sessionNextLaunches = pgTable(
+  "session_next_launches",
+  {
+    sessionId: text().notNull(),
+    runId: text().notNull(),
+    command: text().notNull(),
+    place: text({ enum: ["here", "new"] }).notNull(),
+    launchedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.runId, t.command] })],
+);
+
+export type SessionNextLaunch = typeof sessionNextLaunches.$inferSelect;

@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNotes, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNote, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -126,6 +126,24 @@ export function createSessionLaunchRepository(db: Database): SessionLaunchReposi
     removeMany: async (sessionIds) => {
       if (sessionIds.length === 0) return;
       await db.delete(sessionLaunches).where(inArray(sessionLaunches.sessionId, sessionIds));
+    },
+  };
+}
+
+export interface SessionNextLaunchRepository {
+  list(): Promise<SessionNextLaunch[]>;
+  // A command launched again on the same run keeps one row, with its latest place and time.
+  save(launch: SessionNextLaunch): Promise<void>;
+}
+
+export function createSessionNextLaunchRepository(db: Database): SessionNextLaunchRepository {
+  return {
+    list: () => db.select().from(sessionNextLaunches),
+    save: async (launch) => {
+      await db
+        .insert(sessionNextLaunches)
+        .values(launch)
+        .onConflictDoUpdate({ target: [sessionNextLaunches.sessionId, sessionNextLaunches.runId, sessionNextLaunches.command], set: { place: launch.place, launchedAt: launch.launchedAt } });
     },
   };
 }

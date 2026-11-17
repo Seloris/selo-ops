@@ -88,6 +88,26 @@
           },
           "isAutoMode": {
             "type": "boolean"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "sessionId",
+              "runId"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -784,6 +804,33 @@
               ]
             }
           },
+          "nextLaunches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "string",
+                  "enum": [
+                    "here",
+                    "new"
+                  ]
+                },
+                "launchedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "command",
+                "place",
+                "launchedAt"
+              ]
+            }
+          },
           "model": {
             "type": [
               "string",
@@ -988,6 +1035,7 @@
           "commits",
           "nextAction",
           "nextSteps",
+          "nextLaunches",
           "model",
           "effort",
           "permissionMode",
@@ -3201,6 +3249,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "isNextAction": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
