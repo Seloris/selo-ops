@@ -12,5 +12,8 @@ export function useCliLaunchQuery() {
       if (error !== undefined) throw new Error(problemMessage(error));
       return data;
     },
+    // Read before the API is up (the desktop app's autostart), it would stay failed: the window's focus does not
+    // always reach the page, so a failed read is tried again every 5 s.
+    refetchInterval: (query) => (query.state.status === "error" ? 5000 : false),
   });
 }
