@@ -786,15 +786,22 @@ export function createSessionService({
       await archives.remove(id);
     },
 
-    // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » is archived, never stopped;
-    // once per run, so that a child the person unarchived waits for a new run.
+    // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » is archived as « Archiver »
+    // does, stopped first; once per run, so that a child the person unarchived waits for a new run. A failed stop archives
+    // nothing and is logged, the tick going on with the other children.
     async archiveDoneChildren(changed: Session[]): Promise<void> {
       const done = changed.filter((s) => s.state === "job-done" && !s.isArchived && s.parentId !== null && !autoArchived.has(`${s.id} ${s.runId}`));
       if (done.length === 0) return;
       const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
       for (const s of done.filter((d) => named.has(d.id))) {
-        await archives.save({ sessionId: s.id, runId: s.runId, archivedAt: clock.now() });
-        autoArchived.add(`${s.id} ${s.runId}`);
+        try {
+          // A reply since the list started a new run: never stopped nor archived for the run it no longer is.
+          if ((await findSession(s.id)).runId !== s.runId) continue;
+          await service.archive(s.id);
+          autoArchived.add(`${s.id} ${s.runId}`);
+        } catch (error) {
+          console.error(`child ${s.id} not archived:`, error instanceof AppError ? `${error.code} ${error.message}` : error);
+        }
       }
     },
 

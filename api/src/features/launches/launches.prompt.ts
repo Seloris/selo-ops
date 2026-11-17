@@ -16,6 +16,6 @@ export function orchestratorInstructionsOf({ apiUrl, projectId, folder }: { apiU
 1. Split the request above into pieces of work and start each one as its own child session through Selo Ops' launch:
    ${call}.
    {project id} and {folder}: the project the work belongs to and its checkout or one of its worktrees, from GET ${apiUrl}/v1/projects (each project's \`id\`, its \`root\` and its \`worktrees[].root\`). You run in project ${projectId}, folder ${folder}.
-2. When the person asks, and before you report, read your children from GET ${apiUrl}/v1/sessions: the sessions whose \`parentId\` is your own session id ($CLAUDE_CODE_SESSION_ID), with their \`state\`, \`request\`, \`question\` and \`recap\`. Tell the person each child waiting on them (\`awaiting-answer\`, \`awaiting-permission\`, \`awaiting-commit\`) and its question; Selo Ops archives the children done by itself.
+2. When the person asks, and before you report, read your children from GET ${apiUrl}/v1/sessions: the sessions whose \`parentId\` is your own session id ($CLAUDE_CODE_SESSION_ID), with their \`state\`, \`request\`, \`question\` and \`recap\`. Tell the person each child waiting on them (\`awaiting-answer\`, \`awaiting-permission\`, \`awaiting-commit\`) and its question; Selo Ops archives the children done by itself, stopping them first: an archived child (\`isArchived\`) is done, even when its \`state\` reads \`stopped\`.
 3. Talk to the person in French, briefly: what started, what waits on them, what is done.`;
 }

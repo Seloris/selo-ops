@@ -1,13 +1,14 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { sessionArchives, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { StopError } from "../../src/features/sessions/sessions.stopper.js";
+import { sessionArchives, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, WORKER_API_URL } from "../setup.js";
 
 // `session` BR-38 to BR-40: a session's parent recorded at Selo Ops' launch and listed with it, an orchestrator's
-// instructions, a child its parent named archived on « Job done » (a fake launcher and stopper here, never `claude`).
+// instructions, a child its parent named stopped and archived on « Job done » (a fake launcher and stopper here, never `claude`).
 
 const PARENT_ID = "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357";
 const slash = (path: string) => path.replace(/\\/g, "/");
@@ -129,7 +130,7 @@ describe("sub-sessions", () => {
       return { file, watch };
     };
 
-    it("archives, without stopping it, a child its parent named once it enters « Job done »", async () => {
+    it("stops, then archives, a child its parent named once it enters « Job done »", async () => {
       // Arrange
       const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
 
@@ -139,8 +140,33 @@ describe("sub-sessions", () => {
 
       // Assert
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now() }]);
-      expect(ctx.stops).toEqual([]);
+      expect(ctx.stops).toEqual(["bg-1234"]);
+      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, stoppedAt: ctx.clock.now() }]);
       expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
+    });
+
+    it("archives nothing for a child whose stop fails, and still archives the other children", async () => {
+      // Arrange
+      const other = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      ctx.answerLaunch(() => Promise.resolve({ id: "bg-9999", sessionId: other }));
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      const first = seen("working");
+      const second = buildSessionFile({ sessionId: other, root, current: buildRun({ phase: "working" }) });
+      ctx.seed.session(second);
+      const watch = ctx.watch();
+      await watch.tick();
+      ctx.answerStop(() => (ctx.stops.length === 1 ? Promise.reject(new StopError("stop-failed", "No background session")) : Promise.resolve()));
+
+      // Act
+      move(first, "job-done");
+      move(second, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect([...ctx.stops].sort()).toEqual(["bg-1234", "bg-9999"]);
+      expect(await ctx.db.select().from(sessionArchives)).toHaveLength(1);
+      expect(await ctx.db.select().from(sessionStops)).toHaveLength(1);
     });
 
     it("leaves a child of an « Action suivante » listed on « Job done »", async () => {
