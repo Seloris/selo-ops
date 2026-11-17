@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Added — « Réglages » › « Lancement » holds « Worker de vérification »: while it and « Lancer les sessions en CLI » are on, a background « Vérificateur » session reads the sessions that end in « Job done » or « Arrêtée », and asks you on your devices which Selo Ops fixes to launch, each in its own session. ([blueprint](blueprints/2026-11-17-workers.md))
 - Added — On Sessions live you can rename a session to find it in the list, launch an « Action suivante » right away in the same session or in a new one, and reach the resume command, the session id and its screen from « Plus d'actions ». ([blueprint](blueprints/2026-11-17-session-actions.md))
 - Added — « Réglages » now holds « Lancer pilot en autonome » (`SELO_PILOT`) and « Atterrir les worktrees sans me demander » (`SELO_LAND`) under « Pendant le travail », and the help's « Vos réglages » explains both.
 - Changed — Sessions live fits one screen: the header takes one line, and an open session shows in three columns (the compact list, the session and its actions, a panel with « Détails », « Fichiers » and « Conversation » tabs), the conversation rendered as Markdown with its tool calls condensed. ([blueprint](blueprints/2026-11-17-three-column-detail.md))
