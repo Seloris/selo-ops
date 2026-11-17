@@ -200,6 +200,7 @@
   "sessions.calm.none": "Rien.",
   "sessions.row.nothing": "Rien d’attendu",
   "sessions.row.pinned": "Épinglée",
+  "sessions.row.alwaysPinned": "Toujours épinglée",
   "sessions.step.stage": "Étape {number}",
   "sessions.age.closed": "Fermée · {age}",
   "sessions.age.finished": "il y a {age}",

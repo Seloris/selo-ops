@@ -3,10 +3,10 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/sessionView.ts";
-import { PinButton, NotifySwitch } from "./PinControls.tsx";
+import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
-import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AwaitedIcon, MonitorMark, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, totalTokens } from "./usage.ts";
@@ -59,7 +59,7 @@ export function SessionCards({
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
         return (
-          <li key={s.id} className={`${styles.card} ${tint} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
+          <li key={s.id} className={`${styles.card} ${tint} ${s.isBugMonitor ? styles.monitor : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
             <button
               type="button"
               className={styles.main}
@@ -78,7 +78,10 @@ export function SessionCards({
                   {outdatedIds.has(s.id) && <PluginWarning session={s} />}
                 </span>
               </span>
-              <span className={styles.request}>{titleText(s)}</span>
+              <span className={styles.request}>
+                <MonitorMark session={s} />
+                {titleText(s)}
+              </span>
               {s.name !== null && <span className={styles.calm}>{t("sessions.rename.request", { request: requestText(s) })}</span>}
               {s.note && <NoteText note={s.note} />}
               {awaited ? (
@@ -117,9 +120,9 @@ export function SessionCards({
                 <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} />
               </div>
             )}
-            {actions.flags.isFlagged(s.id) && (
+            {hasNotifySwitch(s, actions.flags) && (
               <div className={styles.command}>
-                <NotifySwitch id={s.id} flags={actions.flags} />
+                <NotifySwitch session={s} flags={actions.flags} />
               </div>
             )}
             {isNextOpen && next && (
@@ -148,7 +151,7 @@ export function SessionCards({
                     <NoteIcon />
                     {t("sessions.actions.note")}
                   </Button>
-                  <PinButton id={s.id} flags={actions.flags} />
+                  <PinButton session={s} flags={actions.flags} />
                 </>
               )}
               {s.canStop && (

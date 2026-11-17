@@ -302,6 +302,9 @@
           "isOrchestrator": {
             "type": "boolean"
           },
+          "isBugMonitor": {
+            "type": "boolean"
+          },
           "question": {
             "type": [
               "string",
@@ -617,6 +620,7 @@
           "name",
           "parentId",
           "isOrchestrator",
+          "isBugMonitor",
           "question",
           "permissionTool",
           "waits",

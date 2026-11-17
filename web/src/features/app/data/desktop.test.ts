@@ -77,6 +77,20 @@ describe("noticesOf", () => {
     expect(raised.map((s) => s.id)).toEqual(["a"]);
   });
 
+  it("never raises the bug monitor by a switch stored before, only by a state the bell checks", () => {
+    // Arrange
+    const flagged = choice({ states: ["awaiting-answer"], flagged: ["m"], notify: ["m"] });
+    const first = noticesOf(null, [session("m", "working", { isBugMonitor: true })], flagged);
+
+    // Act
+    const ended = noticesOf(first.seen, [session("m", "turn-ended", { isBugMonitor: true })], flagged);
+    const asking = noticesOf(ended.seen, [session("m", "awaiting-answer", { isBugMonitor: true })], flagged);
+
+    // Assert
+    expect(ended.raised).toEqual([]);
+    expect(asking.raised.map((s) => s.id)).toEqual(["m"]);
+  });
+
   it("ignores closed and archived sessions, and keeps the last state of a session missing from a read", () => {
     // Arrange
     const first = noticesOf(null, [session("a", "working"), session("b", "working")], checked);

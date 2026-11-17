@@ -275,9 +275,9 @@ export function stopConfirmOf(s: Session): Confirm | null {
 
 // sessions-live FR-22, FR-65: a finished session with no note nor pin archives at once (null); any other asks first, naming
 // why; a CLI session to stop (FR-64) is stopped first, so its confirmation reads « Arrêter et archiver ? ».
-export function archiveConfirmOf(s: Session, isFlagged: boolean): Confirm | null {
+export function archiveConfirmOf(s: Session, isPinned: boolean): Confirm | null {
   const reasons = [
-    isFlagged && t("sessions.archiveConfirm.pinned"),
+    isPinned && t("sessions.archiveConfirm.pinned"),
     !isFinished(s) && t("sessions.archiveConfirm.notDone", { state: stateLabel(s) }),
     s.note && t("sessions.archiveConfirm.hasNote"),
   ].filter((line): line is string => typeof line === "string");
@@ -292,12 +292,12 @@ export function archiveConfirmOf(s: Session, isFlagged: boolean): Confirm | null
 
 // sessions-live FR-79: one confirmation for a selection, summing what each session's own would say (FR-22, FR-65);
 // none when no session of it would ask; a selection of one asks that session's own.
-export function bulkArchiveConfirmOf(sessions: Session[], isFlagged: (id: string) => boolean): Confirm | null {
+export function bulkArchiveConfirmOf(sessions: Session[], isPinned: (s: Session) => boolean): Confirm | null {
   const [only] = sessions;
-  if (sessions.length === 1 && only) return archiveConfirmOf(only, isFlagged(only.id));
-  if (sessions.every((s) => archiveConfirmOf(s, isFlagged(s.id)) === null)) return null;
+  if (sessions.length === 1 && only) return archiveConfirmOf(only, isPinned(only));
+  if (sessions.every((s) => archiveConfirmOf(s, isPinned(s)) === null)) return null;
   const notDone = sessions.filter((s) => !isFinished(s));
-  const flagged = sessions.filter((s) => isFlagged(s.id)).length;
+  const flagged = sessions.filter(isPinned).length;
   const noted = sessions.filter((s) => s.note).length;
   const toStop = sessions.filter((s) => s.canStop).length;
   const states = [...new Set(notDone.map(stateLabel))].map((label) => `« ${label} »`).join(", ");

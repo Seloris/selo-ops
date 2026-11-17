@@ -557,7 +557,7 @@ export function SessionsLivePage() {
     onArchive: (s) => {
       // sessions-live FR-22, FR-65: a finished session archives at once (a CLI one stopped first), unless it holds a
       // note or is flagged.
-      const confirm = archiveConfirmOf(s, flags.isFlagged(s.id));
+      const confirm = archiveConfirmOf(s, flags.isPinned(s));
       if (confirm === null) archiveNow(s.id);
       else ask({ kind: "archive", session: s, confirm });
     },
@@ -657,7 +657,7 @@ export function SessionsLivePage() {
       },
     );
   const onArchivePicked = () => {
-    const confirm = bulkArchiveConfirmOf(pickedShown, flags.isFlagged);
+    const confirm = bulkArchiveConfirmOf(pickedShown, flags.isPinned);
     if (confirm === null) archivePicked(pickedShown);
     else setBulkAsked({ confirm, sessions: pickedShown });
   };

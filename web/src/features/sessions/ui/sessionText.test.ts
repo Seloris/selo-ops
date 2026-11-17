@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { InstalledPlugin, Session } from "../data/sessionView.ts";
+import { isPinned, type InstalledPlugin, type Session } from "../data/sessionView.ts";
 import {
   actionErrorText,
   ageDisplay,
@@ -63,6 +63,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     name: null,
     parentId: null,
     isOrchestrator: false,
+    isBugMonitor: false,
     question: null,
     permissionTool: null,
     waits: [],
@@ -454,7 +455,7 @@ describe("bulkArchiveConfirmOf (sessions-live FR-79)", () => {
     ];
 
     // Act
-    const confirm = bulkArchiveConfirmOf(sessions, (id) => id === "d");
+    const confirm = bulkArchiveConfirmOf(sessions, (s) => s.id === "d");
 
     // Assert
     expect(confirm).toEqual({
@@ -462,6 +463,21 @@ describe("bulkArchiveConfirmOf (sessions-live FR-79)", () => {
       confirmLabel: "Archiver quand même",
       message: "1 est épinglée. 3 ne sont pas terminées (« En cours », « Attend ta réponse »). 1 porte une note. Elles quitteront la liste ; tu pourras les désarchiver.",
     });
+  });
+
+  it("counts the bug monitor as pinned with no stored pin, alone or in a selection", () => {
+    // Arrange
+    const monitor = buildSession({ id: "m", state: "turn-ended", isBugMonitor: true });
+    const other = buildSession({ id: "o", state: "working" });
+    const pinned = (s: Session) => isPinned(s, new Set());
+
+    // Act
+    const alone = bulkArchiveConfirmOf([monitor], pinned);
+    const both = bulkArchiveConfirmOf([monitor, other], pinned);
+
+    // Assert
+    expect(alone?.message).toContain("Elle est épinglée.");
+    expect(both?.message).toContain("1 est épinglée.");
   });
 
   it("says « Arrêter et archiver » and counts every CLI session to stop, a finished one included", () => {

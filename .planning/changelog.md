@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Changed — On Sessions live, the bug monitor is now named « bug-monitor » and always stays pinned at the top, first in its group and its project, with a bug icon and its own coloured stripe; its pin cannot be removed and it never sends a « Me notifier » notification. ([blueprint](blueprints/2026-11-17-bug-monitor-session.md))
 - Changed — On Sessions live, an orchestrator or the « Moniteur de bugs » whose sub-sessions still work now reads « En cours » instead of « Tour terminé » or « Job done », and its « Job done » notification comes only once they stop working. ([blueprint](blueprints/2026-11-17-orchestrator-activity.md))
 - Added — The launch recap of « Nouvelle session » has a « Nom (facultatif) » field: the name you type there becomes the new session's title on Sessions live from its start, so you no longer rename it once listed; left empty, the session starts named after its request as before. ([blueprint](blueprints/2026-11-17-session-name.md))
 - Changed — A free session you start an orchestrator from now shows under that orchestrator as one of its sub-sessions, and every child's detail reads « Sous-session de {title} ». ([blueprint](blueprints/2026-11-17-free-session-embed.md))

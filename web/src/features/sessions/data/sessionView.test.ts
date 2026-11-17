@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isLaunch,
+  isPinned,
   archivedSessions,
   closedSessions,
   countsOf,
@@ -48,6 +49,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     name: null,
     parentId: null,
     isOrchestrator: false,
+    isBugMonitor: false,
     question: null,
     permissionTool: null,
     waits: [],
@@ -402,6 +404,59 @@ describe("pinned sessions (sessions-live FR-09, FR-42)", () => {
 
     // Assert
     expect(ids(closed.sessions)).toEqual(["c2", "c1"]);
+  });
+});
+
+describe("the bug monitor (sessions-live FR-09, FR-42)", () => {
+  const all = { projectIds: null, search: "" };
+  const sessions = () => [
+    buildSession({ id: "a", projectId: "p-ledger", state: "awaiting-answer" }),
+    buildSession({ id: "p", projectId: "p-ledger", state: "awaiting-commit" }),
+    buildSession({ id: "m", projectId: "p-harbor", state: "turn-ended", isBugMonitor: true, updatedAt: ago(60) }),
+    buildSession({ id: "fix", projectId: "p-ledger", parentId: "m", state: "working" }),
+  ];
+
+  it("counts as pinned with no stored pin", () => {
+    // Act / Assert
+    expect(isPinned(buildSession({ isBugMonitor: true }), new Set())).toBe(true);
+    expect(isPinned(buildSession({ id: "x" }), new Set(["x"]))).toBe(true);
+    expect(isPinned(buildSession({ id: "y" }), new Set(["x"]))).toBe(false);
+  });
+
+  it("with no grouping, puts the monitor's tree first, above another pinned one, its children under it", () => {
+    // Act
+    const blocks = groupSessions(sessions(), "none", all, byId, new Set(["p"]));
+
+    // Assert
+    expect(blocks.map((b) => ids(b.sessions))).toEqual([["m", "fix", "p", "a"]]);
+  });
+
+  it("grouped by state, puts the monitor first within its state's group, above another pinned one", () => {
+    // Arrange
+    const list = [...sessions(), buildSession({ id: "q", state: "working" })];
+
+    // Act
+    const blocks = groupSessions(list, "status", all, byId, new Set(["q"]));
+
+    // Assert
+    expect(blocks.map((b) => [b.key, ids(b.sessions)])).toEqual([
+      ["todo", ["a", "p"]],
+      ["run", ["m", "fix", "q"]],
+    ]);
+  });
+
+  it("by project, puts the monitor's project first, and the monitor first in it", () => {
+    // Arrange
+    const list = [...sessions(), buildSession({ id: "h", projectId: "p-harbor", state: "awaiting-answer" })];
+
+    // Act
+    const blocks = groupSessions(list, "project", all, byId, new Set(["p", "h"]));
+
+    // Assert
+    expect(blocks.map((b) => [b.key, ids(b.sessions)])).toEqual([
+      ["p-harbor", ["m", "fix", "h"]],
+      ["p-ledger", ["p", "a"]],
+    ]);
   });
 });
 

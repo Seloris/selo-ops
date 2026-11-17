@@ -149,6 +149,8 @@ export const sessionSchema = z
     parentId: z.string().nullable(),
     // `session` BR-41: Selo Ops launched the session as an orchestrator.
     isOrchestrator: z.boolean(),
+    // `bug-monitor` BR-01: the session is the recorded bug monitor, always pinned (sessions-live FR-42).
+    isBugMonitor: z.boolean(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.

@@ -5,7 +5,7 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isLaunch, isOpen, isTodo, worktreeOf, type Session, type TreeNode } from "../data/sessionView.ts";
-import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AwaitedIcon, FilesCount, MonitorMark, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
@@ -91,7 +91,7 @@ export function SessionList({
         // FR-91: a child's project shows when it differs from its parent's.
         const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
         return (
-          <li key={s.id} style={style} className={`${styles.row} ${tint} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
+          <li key={s.id} style={style} className={`${styles.row} ${tint} ${s.isBugMonitor ? styles.monitor : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
             <button
               type="button"
               className={styles.main}
@@ -109,6 +109,7 @@ export function SessionList({
                 <WorktreeMark session={s} isNarrowOnly />
               </span>
               <span className={styles.request} title={requestText(s)}>
+                <MonitorMark session={s} />
                 {titleText(s)}
               </span>
               <span className={styles.age}>
@@ -144,7 +145,7 @@ function RowActions({ session: s, actions, className }: { session: Session; acti
   return (
     <span className={className}>
       <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
-      <PinButton id={s.id} flags={actions.flags} />
+      <PinButton session={s} flags={actions.flags} />
       <IconButton
         label={s.note ? t("sessions.actions.editNote") : t("sessions.actions.note")}
         tone={s.note ? "mark" : "muted"}
@@ -187,7 +188,7 @@ export function CompactSessionList({
         const isPicked = isPickable && pickedIds.has(s.id);
         const { depth, childCount, style } = treeOf(s, tree);
         return (
-          <li key={s.id} style={style} className={`${styles.crow} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
+          <li key={s.id} style={style} className={`${styles.crow} ${s.isBugMonitor ? styles.monitor : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
             <button type="button" className={styles.cmain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
               {isPickable ? (
                 <span className={styles.cdot}>
@@ -205,6 +206,7 @@ export function CompactSessionList({
               )}
               <span className={styles.crequest} title={requestText(s)}>
                 {depth > 0 && <span className={styles.branchMark} aria-hidden="true">↳</span>}
+                <MonitorMark session={s} />
                 {titleText(s)}
               </span>
               <span className={styles.cmeta}>
@@ -221,8 +223,8 @@ export function CompactSessionList({
                   <NoteIcon />
                 </span>
               )}
-              {actions.flags.isFlagged(s.id) && (
-                <span className={styles.cflag} title={t("sessions.row.pinned")}>
+              {actions.flags.isPinned(s) && (
+                <span className={styles.cflag} title={t(s.isBugMonitor ? "sessions.row.alwaysPinned" : "sessions.row.pinned")}>
                   <PinIcon isFilled />
                 </span>
               )}

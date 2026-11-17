@@ -162,6 +162,13 @@
       "when": 1794929974984,
       "tag": "0022_session_orchestrator_request",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794932153273,
+      "tag": "0023_rename_bug_monitor",
+      "breakpoints": true
     }
   ]
 }

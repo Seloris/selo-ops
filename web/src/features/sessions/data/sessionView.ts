@@ -41,6 +41,8 @@ export const bucketOf = (state: SessionState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
 export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
 export const isOpen = (s: Session) => !s.isClosed && !s.isArchived;
+// sessions-live FR-42: a stored pin, or the bug monitor, always pinned (`bug-monitor` BR-01).
+export const isPinned = (s: Session, pinnedIds: ReadonlySet<string>) => s.isBugMonitor || pinnedIds.has(s.id);
 // `session` BR-35, BR-36: a session Selo Ops launched that the export has not seen yet.
 export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
 // `session` BR-04.
@@ -110,6 +112,8 @@ interface Tree {
   rank: SessionState;
   // sessions-live FR-09: the root or a child not archived is pinned (FR-42).
   isPinned: boolean;
+  // sessions-live FR-09: the bug monitor's tree comes before the other pinned ones.
+  isMonitor: boolean;
 }
 
 const byArchive = (a: Session, b: Session) => Date.parse(b.archivedAt ?? b.updatedAt) - Date.parse(a.archivedAt ?? a.updatedAt);
@@ -142,9 +146,10 @@ function treesOf(list: Session[], archived: Session[], pinnedIds: ReadonlySet<st
   for (const s of pool) if (!visited.has(s.id)) trees.push(rowsOf(s));
   const rankOf = (rows: Session[]) => rows.filter((r) => !r.isArchived).reduce((best, r) => (STATE_ORDER[r.state] < STATE_ORDER[best] ? r.state : best), rows[0]!.state);
   return trees
-    .map((rows) => ({ rows, rank: rankOf(rows), isPinned: rows.some((r) => !r.isArchived && pinnedIds.has(r.id)) }))
+    .map((rows) => ({ rows, rank: rankOf(rows), isPinned: rows.some((r) => !r.isArchived && isPinned(r, pinnedIds)), isMonitor: rows.some((r) => !r.isArchived && r.isBugMonitor) }))
     .sort(
       (a, b) =>
+        Number(b.isMonitor) - Number(a.isMonitor) ||
         Number(b.isPinned) - Number(a.isPinned) ||
         STATE_ORDER[a.rank] - STATE_ORDER[b.rank] ||
         Date.parse(b.rows[0]!.updatedAt) - Date.parse(a.rows[0]!.updatedAt),

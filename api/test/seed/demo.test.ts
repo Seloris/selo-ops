@@ -159,6 +159,19 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(children.some((c) => c.state === "awaiting-answer")).toBe(true);
   });
 
+  it("records one bug monitor, named « bug-monitor », on a session of the export", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const res = await request(app).get("/v1/sessions");
+
+    // Assert
+    const monitors = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.isBugMonitor);
+    expect(monitors).toHaveLength(1);
+    expect(monitors[0]).toMatchObject({ name: "bug-monitor", isArchived: false });
+  });
+
   it("holds the three « Worker Vérificateur » sessions as ordinary ones, two of them archived", async () => {
     // Arrange
     const app = await demoApp();

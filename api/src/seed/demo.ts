@@ -5,6 +5,7 @@ import { basename, dirname, join } from "node:path";
 import type { Database } from "../db/client.js";
 import type { ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionFile } from "../features/sessions/sessions.export.js";
 import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.outside.js";
+import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { seedBugs } from "./demo.bugs.js";
 import { seedConversation, seedFreeExchange } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
@@ -86,7 +87,13 @@ const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
 const PAST_WORKER_SESSIONS = ["5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "9e3f7b21-4a6c-4d08-b5e2-8c1a0f7d3b64", "d2a6c9e8-7b1f-4e53-9a04-6f2e8b5c1d97"];
 
+// `bug-monitor` BR-01: the recorded bug monitor, always pinned at the top of Sessions live (sessions-live FR-42, FR-98).
+const BUG_MONITOR = "f1c8a3e5-6d29-4b70-9e14-2a7b5c0d8f63";
+
 const SESSIONS: DemoSession[] = [
+  { id: BUG_MONITOR, project: "selo-ops", flow: "free", phase: "turn-ended", age: 1800, origin: "cli", name: BUG_MONITOR_NAME,
+    request: "You are Selo Ops' bug monitor (« bug-monitor »). Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:",
+    recap: "Trois sessions analysées, un bug ajouté à la liste.", model: OPUS, effort: "high", perms: "auto", blockers: [] },
   { id: "3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13", project: "ledger-api", flow: "blueprint", skill: "build", phase: "awaiting-answer", age: 95,
     request: "Solde mensuel par client : afficher le solde de chaque mois sur la fiche client, avec le détail des factures et des avoirs",
     blueprint: "2026-10-20-monthly-balance", step: "stage:1", substep: "code",
@@ -517,8 +524,9 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     await appSettings.setWhisperPath(which, join(whisperDir, name));
   }
   // `bugs` FR-03: « Moniteur de bugs » on, « Lancer les sessions en CLI » off, so that « Envoyer au moniteur » shows why it
-  // waits until the person turns the CLI mode on; the demo runs no monitor.
+  // waits until the person turns the CLI mode on; the demo never starts a monitor, it records one of its sessions.
   await appSettings.setBugMonitor(true);
+  await appSettings.write("bugMonitorState", { sessionId: BUG_MONITOR, events: [] });
   seedBugs(folders.bugsDir, ROOT, at);
 
   const archives = createSessionArchiveRepository(db);

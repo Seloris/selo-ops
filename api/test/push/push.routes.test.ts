@@ -252,6 +252,28 @@ describe("web push", () => {
       expect(ctx.pushes).toHaveLength(1);
     });
 
+    it("raises nothing for the bug monitor's switch stored before, while a checked state still notifies it", async () => {
+      // Arrange
+      await register(PHONE);
+      const file = seedSession("working");
+      await ctx.db.insert(appSettings).values({ key: "bugMonitorState", value: { sessionId: file.sessionId, events: [] } });
+      await choose({ states: [], flagged: [file.sessionId], notify: [file.sessionId] });
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(file, "turn-ended");
+      await watch.tick();
+      const bySwitch = ctx.pushes.length;
+      await choose({ states: ["working"], flagged: [file.sessionId], notify: [file.sessionId] });
+      move(file, "working");
+      await watch.tick();
+
+      // Assert
+      expect(bySwitch).toBe(0);
+      expect(ctx.pushes).toHaveLength(1);
+    });
+
     it("raises nothing for a closed or an archived session", async () => {
       // Arrange
       await register(PHONE);

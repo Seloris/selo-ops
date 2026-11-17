@@ -1,0 +1,5 @@
+/* sessions-live FR-42: the bug monitor's pin, the yellow pill of a set pin (IconButton's flag tone), not clickable. */
+.fixed {
+  composes: icon flag from "../../../shared/ui/IconButton.module.css";
+  cursor: default;
+}

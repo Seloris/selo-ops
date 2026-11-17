@@ -1,4 +1,7 @@
-import { eq } from "drizzle-orm";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
@@ -93,6 +96,23 @@ describe("bug monitor", () => {
       expect(launched!.command).toContain(API_URL);
       await vi.waitFor(async () => expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: MONITOR_ID, name: BUG_MONITOR_NAME, updatedAt: ctx.clock.now() }]));
       expect((await list()).find((s) => s.id === MONITOR_ID)).toMatchObject({ name: BUG_MONITOR_NAME });
+    });
+
+    it("names a new monitor « bug-monitor »", () => {
+      // Assert
+      expect(BUG_MONITOR_NAME).toBe("bug-monitor");
+    });
+
+    it("flags the recorded monitor's session, and no other", async () => {
+      // Arrange
+      await start();
+
+      // Act
+      const sessions = await list();
+
+      // Assert
+      expect(sessions.filter((s) => s.isBugMonitor).map((s) => s.id)).toEqual([MONITOR_ID]);
+      expect(sessions.find((s) => s.id === OTHER_ID)).toMatchObject({ isBugMonitor: false });
     });
 
     it.each([
@@ -337,6 +357,54 @@ describe("bug monitor", () => {
       // Assert
       expect(afterOneRead.sessionId).toBe(MONITOR_ID);
       expect(ctx.launches).toHaveLength(2);
+    });
+  });
+
+  describe("its rename", () => {
+    // Re-run on rows seeded after the migrations, as the API's start runs it on a database of before.
+    const migrate = async () => {
+      const dir = fileURLToPath(new URL("../../drizzle/", import.meta.url));
+      const found = readdirSync(dir).find((f) => f.endsWith("_rename_bug_monitor.sql"));
+      expect(found).toBeDefined();
+      await ctx.db.execute(sql.raw(readFileSync(join(dir, found ?? "missing.sql"), "utf8")));
+    };
+    const nameRow = (sessionId: string, name: string) => ({ sessionId, name, updatedAt: ctx.clock.now() });
+
+    it("renames the recorded monitor still named « Moniteur de bugs », and no other session of that name", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values({ key: "bugMonitorState", value: { sessionId: MONITOR_ID, events: [] } });
+      await ctx.db.insert(sessionNames).values([nameRow(MONITOR_ID, "Moniteur de bugs"), nameRow(OTHER_ID, "Moniteur de bugs")]);
+
+      // Act
+      await migrate();
+
+      // Assert
+      const names = new Map((await ctx.db.select().from(sessionNames)).map((n) => [n.sessionId, n.name]));
+      expect(names.get(MONITOR_ID)).toBe("bug-monitor");
+      expect(names.get(OTHER_ID)).toBe("Moniteur de bugs");
+    });
+
+    it("keeps a name the person gave the monitor", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values({ key: "bugMonitorState", value: { sessionId: MONITOR_ID, events: [] } });
+      await ctx.db.insert(sessionNames).values(nameRow(MONITOR_ID, "Mes bugs"));
+
+      // Act
+      await migrate();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionNames)).toEqual([nameRow(MONITOR_ID, "Mes bugs")]);
+    });
+
+    it("renames nothing while no monitor is recorded", async () => {
+      // Arrange
+      await ctx.db.insert(sessionNames).values(nameRow(MONITOR_ID, "Moniteur de bugs"));
+
+      // Act
+      await migrate();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionNames)).toEqual([nameRow(MONITOR_ID, "Moniteur de bugs")]);
     });
   });
 });

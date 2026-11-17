@@ -631,3 +631,13 @@ export function MoreIcon() {
     </svg>
   );
 }
+
+// A bug: the bug monitor's session (sessions-live FR-98).
+export function BugIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="8" y="6" width="8" height="14" rx="4" />
+      <path d="M12 10v10M9 4l1.5 2M15 4l-1.5 2M4 10h4M16 10h4M4 15h4M16 15h4M5 20l3-2M19 20l-3-2" />
+    </svg>
+  );
+}

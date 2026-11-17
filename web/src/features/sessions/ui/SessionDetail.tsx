@@ -605,7 +605,7 @@ export function SessionDetail({
             {t("sessions.actions.stop")}
           </Button>
         )}
-        {!isLaunch(s) && <PinButton id={s.id} flags={actions.flags} />}
+        {!isLaunch(s) && <PinButton session={s} flags={actions.flags} />}
         {!isLaunch(s) && (
           <Dropdown
             trigger={<MoreIcon />}
@@ -646,7 +646,7 @@ export function SessionDetail({
           </span>
         )}
       </div>
-      {!isLaunch(s) && <NotifySwitch id={s.id} flags={actions.flags} />}
+      {!isLaunch(s) && <NotifySwitch session={s} flags={actions.flags} />}
     </div>
   );
   // sessions-live FR-80: before the export sees it, only what it awaits, then its settings in « Détails » and its screen in « Écran ».

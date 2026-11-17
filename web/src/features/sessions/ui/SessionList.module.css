@@ -23,6 +23,17 @@
   background: var(--surface-2);
 }
 
+/* sessions-live FR-98: the bug monitor's row, a stripe at its left edge over a light tint; a waiting state's tint wins. */
+.monitor,
+.monitor:hover {
+  background: var(--monitor-soft);
+  box-shadow: inset 3px 0 0 var(--monitor);
+}
+
+.monitor.selected {
+  box-shadow: inset 3px 0 0 var(--monitor), inset 0 0 0 1.5px var(--text-muted);
+}
+
 .warn,
 .warn:hover {
   background: var(--warn-soft);
@@ -377,6 +388,10 @@
 
 .crow:hover {
   background: var(--surface-2);
+}
+
+.crow.monitor:hover {
+  background: var(--monitor-soft);
 }
 
 .cmain {

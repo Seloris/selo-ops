@@ -1,5 +1,5 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
-import { CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import type { Session } from "../data/sessionView.ts";
@@ -85,6 +85,16 @@ export function PickMark({ isPicked }: { isPicked: boolean }) {
   return (
     <span className={`${styles.pick} ${isPicked ? styles.picked : ""}`} aria-hidden="true">
       {isPicked && <CheckIcon />}
+    </span>
+  );
+}
+
+// sessions-live FR-98: the bug icon before the bug monitor's request, in its own colour.
+export function MonitorMark({ session }: { session: Session }) {
+  if (!session.isBugMonitor) return null;
+  return (
+    <span className={styles.monitor}>
+      <BugIcon />
     </span>
   );
 }

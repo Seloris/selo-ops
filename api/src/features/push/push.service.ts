@@ -111,7 +111,8 @@ export function createPushService({
           try {
             const choice = await readChoice();
             const raised = raisable.filter(
-              (s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state)),
+              // sessions-live FR-42: the bug monitor has no « Me notifier », a switch stored before included.
+              (s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(s.state)),
             );
             if (raised.length === 0) return changed;
             const targets = await devices.list();

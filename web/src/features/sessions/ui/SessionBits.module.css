@@ -1,3 +1,16 @@
+/* sessions-live FR-98: the bug monitor's icon, before its request. */
+.monitor {
+  display: inline-flex;
+  vertical-align: -0.15em;
+  margin-right: 6px;
+  color: var(--monitor);
+}
+
+.monitor > svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* The state's badge: a pill tinted with the state's colour (--tone). */
 .state {
   display: inline-flex;

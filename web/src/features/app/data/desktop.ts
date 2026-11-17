@@ -18,7 +18,8 @@ export const desktopInvoke = (): Invoke | null => (typeof window === "undefined"
 // `desktop` FR-05: the badge's count, the sessions « à traiter » (`session` BR-04).
 export const todoCount = (sessions: Session[]) => sessions.filter(isTodo).length;
 
-// app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job.
+// app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job; never the bug monitor,
+// which has no switch (sessions-live FR-42).
 const FLAG_STATES: ReadonlySet<SessionState> = new Set(["turn-ended", "job-done"]);
 
 export type SeenStates = Map<string, SessionState>;
@@ -31,7 +32,7 @@ export function noticesOf(previous: SeenStates | null, sessions: Session[], choi
   const seen: SeenStates = new Map([...(previous ?? []), ...open.map((s): [string, SessionState] => [s.id, s.state])]);
   if (previous === null) return { seen, raised: [] };
   const raised = open.filter(
-    (s) => previous.get(s.id) !== s.state && (choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state))),
+    (s) => previous.get(s.id) !== s.state && (choice.states.includes(s.state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(s.state))),
   );
   return { seen, raised };
 }
