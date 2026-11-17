@@ -16,7 +16,7 @@ import type { ConversationThread as Thread } from "../data/useConversationQuery.
 import { ConversationThread } from "./ConversationThread.tsx";
 import { fileTotals } from "./fileTotals.ts";
 import { FileTree, LineCounts } from "./FileTree.tsx";
-import { currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
+import { bareStep, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
@@ -250,7 +250,8 @@ export function SessionDetail({
   const trail = toned(trailLines(s.trail, s.mode), true);
   const { chapters, isRunning, durationText: runDuration, waitingText: runWaiting } = trailChapters(trail, s.subagents, now, isSessionOver);
   const earlier = earlierRuns(s, earlierTrails).map((run) => ({ run, ...trailChapters(toned(trailLines(run.trail, run.mode), false), run.subagents, now, true) }));
-  const path = trailPath(chapters);
+  const path = trailPath(chapters, s.isOrchestrator);
+  const bare = bareStep(s.isOrchestrator);
   const lastChapter = chapters[chapters.length - 1];
   const lastLine = trail[trail.length - 1];
   const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR");
@@ -278,7 +279,7 @@ export function SessionDetail({
             <>
               {when(c.at)}
               <span className={styles.what}>
-                {c.isFree ? <span className={styles.free}>{t("sessions.lane.free")}</span> : <span className={styles.skill}>{last.entry.skill}</span>}
+                {c.isFree ? <span className={styles.free}>{bare.label}</span> : <span className={styles.skill}>{last.entry.skill}</span>}
                 {last.stepText && <span className={styles.step}>{last.stepText}</span>}
                 {extras && <span className={styles.extras}>{extras}</span>}
                 {isLast && isCurrentRun && <StateLabel session={{ ...s, state: last.entry.phase }} />}
@@ -293,7 +294,7 @@ export function SessionDetail({
             </>
           );
           return (
-            <li key={c.at} className={`${styles.chapter} ${c.isLive ? styles.now : ""}`} style={{ "--lane": c.isFree ? "var(--lane-free)" : lineColor(last) } as CSSProperties}>
+            <li key={c.at} className={`${styles.chapter} ${c.isLive ? styles.now : ""}`} style={{ "--lane": c.isFree ? bare.color : lineColor(last) } as CSSProperties}>
               {canOpen ? (
                 <button type="button" className={styles.chapterRow} aria-expanded={isOpen} onClick={() => toggleChapter(c.at, isOpen)}>
                   {row}

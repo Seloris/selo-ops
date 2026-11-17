@@ -46,6 +46,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     note: null,
     name: null,
     parentId: null,
+    isOrchestrator: false,
     question: null,
     permissionTool: null,
     waits: [],

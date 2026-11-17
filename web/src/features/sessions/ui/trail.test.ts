@@ -293,8 +293,8 @@ describe("trailPath", () => {
     const free = trailLines([entry(0, "working", { skill: null }), entry(1, "awaiting-answer", { skill: null })]);
 
     // Act
-    const path = trailPath(trailChapters(lines, [], T0 + 6 * 60_000).chapters);
-    const freePath = trailPath(trailChapters(free, [], T0 + 6 * 60_000).chapters);
+    const path = trailPath(trailChapters(lines, [], T0 + 6 * 60_000).chapters, false);
+    const freePath = trailPath(trailChapters(free, [], T0 + 6 * 60_000).chapters, false);
 
     // Assert
     expect(path.map((p) => [p.label, p.color])).toEqual([
@@ -303,6 +303,17 @@ describe("trailPath", () => {
       ["review", undefined],
     ]);
     expect(freePath).toEqual([{ label: "libre", color: "var(--lane-free)" }]);
+  });
+
+  it("reads an orchestrator's chapters with no skill as « orchestrateur », in the pilot lane's colour (`session` BR-39)", () => {
+    // Arrange
+    const lines = trailLines([entry(0, "working", { skill: null }), entry(1, "turn-ended", { skill: null })]);
+
+    // Act
+    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, true);
+
+    // Assert
+    expect(path).toEqual([{ label: "orchestrateur", color: "var(--lane-pilot)" }]);
   });
 });
 

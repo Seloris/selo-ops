@@ -614,7 +614,7 @@ button.chapterRow {
 }
 
 .free {
-  color: var(--lane-free);
+  color: var(--lane);
   font-style: italic;
 }
 

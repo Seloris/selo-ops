@@ -19,8 +19,9 @@ export function createdText(iso: string, now: number): string {
 
 export const stateLabel = (s: Session) => t(`sessions.state.${s.state}` as MessageKey);
 
-// `session` BR-22: an autonomous pilot reads « pilot autonome ».
-function flowLabel(s: Pick<Session, "flow" | "mode">): string {
+// `session` BR-22: an autonomous pilot reads « pilot autonome », an orchestrator (BR-39) « orchestrateur » whatever its flow.
+function flowLabel(s: Pick<Session, "flow" | "mode" | "isOrchestrator">): string {
+  if (s.isOrchestrator) return t("sessions.lane.orchestrator");
   if (s.flow === "free") return t("sessions.lane.free");
   if (s.flow === "launch") return t("sessions.lane.launch");
   return s.flow === "pilot" && s.mode === "autonomous" ? t("sessions.lane.pilotAutonomous") : s.flow;
@@ -32,7 +33,7 @@ export const LOOP_SUBSTEPS: ReadonlySet<string | null> = new Set([null, "code"])
 export const isIterating = (s: Pick<Session, "mode" | "substep" | "trail">): boolean =>
   s.mode === "iterate" && LOOP_SUBSTEPS.has(s.substep) && s.trail.every((e) => LOOP_SUBSTEPS.has(e.substep));
 
-type WorkOf = Pick<Session, "isOutsideSelo" | "flow" | "skill" | "mode" | "substep" | "trail">;
+type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "flow" | "skill" | "mode" | "substep" | "trail">;
 
 // `session` BR-22: the run's flow, then the skill running when it is another, or « itération » in a fastlane's loop;
 // a session outside selo (`session` BR-12) reads « hors selo ».
@@ -61,10 +62,11 @@ export const originLabel = (s: Pick<Session, "origin">): string | null => (s.ori
 
 const LANES: ReadonlySet<string> = new Set(["free", "fastlane", "blueprint", "pilot"]);
 
-// sessions-live FR-29: the type of work in its lane's colour, the help's, a mockup or a fastlane's loop in its flow's;
-// neutral outside selo or for an unknown flow.
+// sessions-live FR-29: the type of work in its lane's colour, the help's, a mockup or a fastlane's loop in its flow's, an
+// orchestrator in the launch picker's; neutral outside selo or for an unknown flow.
 export function laneColor(s: WorkOf): string | undefined {
   if (s.isOutsideSelo) return undefined;
+  if (s.isOrchestrator) return "var(--lane-pilot)";
   if (isIterating(s)) return "var(--lane-iterate)";
   if (s.skill === "mockup") return "var(--lane-mockup)";
   return LANES.has(s.flow) ? `var(--lane-${s.flow})` : undefined;

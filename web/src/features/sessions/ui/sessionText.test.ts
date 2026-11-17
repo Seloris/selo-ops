@@ -61,6 +61,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     note: null,
     name: null,
     parentId: null,
+    isOrchestrator: false,
     question: null,
     permissionTool: null,
     waits: [],
@@ -623,6 +624,13 @@ describe("workLabel", () => {
   it("reads a fastlane with no mode as itself", () => {
     expect(workLabel(buildSession({ flow: "fastlane", skill: "fastlane", mode: null, substep: "code" }))).toBe("fastlane");
   });
+
+  it("reads an orchestrator as « orchestrateur » whatever its flow, « hors selo » still first (`session` BR-22, BR-39)", () => {
+    expect(workLabel(buildSession({ flow: "free", isOrchestrator: true }))).toBe("orchestrateur");
+    expect(workLabel(buildSession({ flow: "launch", isOrchestrator: true }))).toBe("orchestrateur");
+    expect(workLabel(buildSession({ flow: "free", skill: "review", isOrchestrator: true }))).toBe("orchestrateur › review");
+    expect(workLabel(buildSession({ isOutsideSelo: true, isOrchestrator: true }))).toBe("hors selo");
+  });
 });
 
 describe("laneColor", () => {
@@ -634,6 +642,11 @@ describe("laneColor", () => {
     expect(laneColor(buildSession({ flow: "autopilot" }))).toBeUndefined();
     expect(laneColor(buildSession({ flow: "other" }))).toBeUndefined();
     expect(laneColor(buildSession({ isOutsideSelo: true }))).toBeUndefined();
+  });
+
+  it("takes the pilot lane's token for an orchestrator, as the launch picker's tag (FR-29)", () => {
+    expect(laneColor(buildSession({ flow: "free", isOrchestrator: true }))).toBe("var(--lane-pilot)");
+    expect(laneColor(buildSession({ flow: "launch", isOrchestrator: true }))).toBe("var(--lane-pilot)");
   });
 
   it("takes the flow's token for a mockup and a fastlane's iterate loop", () => {
