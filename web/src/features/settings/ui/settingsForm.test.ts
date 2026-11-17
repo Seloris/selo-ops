@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, choicesOf, isCliLaunchOn, presetSummary, previewOf, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { canChooseWorkerCheck, changesOf, choicesOf, isCliLaunchOn, presetSummary, previewOf, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -25,7 +25,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, phone: true, waitSeconds: 570 };
+const off = { cliLaunch: false, workerCheck: false, phone: true, waitSeconds: 570 };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -90,6 +90,21 @@ describe("changesOf", () => {
     expect(changesOf(initial, { ...initial, isCliLaunch: true }, catalog)).toEqual({ seloOps: { cliLaunch: true } });
     const on = choicesOf(empty, catalog, { ...off, cliLaunch: true });
     expect(changesOf(on, { ...on, isCliLaunch: false }, catalog)).toEqual({ seloOps: { cliLaunch: false } });
+  });
+
+  it("saves « Worker de vérification » with Selo Ops' own settings (app FR-13)", () => {
+    const initial = choicesOf(empty, catalog, { ...off, cliLaunch: true });
+    expect(initial.isWorkerCheck).toBe(false);
+    expect(changesOf(initial, { ...initial, isWorkerCheck: true }, catalog)).toEqual({ seloOps: { workerCheck: true } });
+    const on = choicesOf(empty, catalog, { ...off, cliLaunch: true, workerCheck: true });
+    expect(on.isWorkerCheck).toBe(true);
+    expect(changesOf(on, { ...on, isWorkerCheck: false }, catalog)).toEqual({ seloOps: { workerCheck: false } });
+  });
+
+  it("lets « Worker de vérification » be chosen only while « Lancer les sessions en CLI » is on (app FR-13)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(canChooseWorkerCheck(initial)).toBe(false);
+    expect(canChooseWorkerCheck({ ...initial, isCliLaunch: true })).toBe(true);
   });
 
   it("saves the phone mode and its delay with Selo Ops' own settings, in one part (app FR-18)", () => {

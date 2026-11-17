@@ -1958,6 +1958,7 @@ export interface components {
         };
         SeloOpsSettings: {
             cliLaunch: boolean;
+            workerCheck: boolean;
             phone: boolean;
             waitSeconds: number;
         };
@@ -1984,6 +1985,7 @@ export interface components {
             SELO_LAND?: "auto" | null;
             seloOps?: {
                 cliLaunch?: boolean;
+                workerCheck?: boolean;
                 phone?: boolean;
                 waitSeconds?: number;
             };
