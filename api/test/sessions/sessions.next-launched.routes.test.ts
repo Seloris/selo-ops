@@ -123,6 +123,18 @@ describe("« Action suivante » launched", () => {
     expect((await listed(file.sessionId))?.nextLaunches).toEqual([{ command: COMMAND, place: "here", launchedAt: ctx.clock.now().toISOString() }]);
   });
 
+  it("offers no other reply on a run whose « Action suivante » was sent as its reply, even once the API forgot the reply", async () => {
+    // Arrange: a fresh API knows the reply only from its record.
+    const { file, run } = await seedSession();
+    await ctx.db.insert(sessionNextLaunches).values({ sessionId: file.sessionId, runId: run.id, command: COMMAND, place: "here", launchedAt: ctx.clock.now() });
+
+    // Act
+    const session = await listed(file.sessionId);
+
+    // Assert
+    expect(session?.canReply).toBe(false);
+  });
+
   it("records nothing for a free reply, even one typing the command", async () => {
     // Arrange
     const { file, run } = await seedSession();

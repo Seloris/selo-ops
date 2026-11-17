@@ -649,7 +649,8 @@ export function createSessionService({
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
       const nameOf = new Map((await names.list()).map((n) => [n.sessionId, n.name]));
-      const launchedNext = await nextLaunches.list();
+      const launchedNextOf = new Map<string, SessionNextLaunch[]>();
+      for (const l of await nextLaunches.list()) launchedNextOf.set(l.sessionId, [...(launchedNextOf.get(l.sessionId) ?? []), l]);
       const withNote = (session: Omit<Session, "note" | "name">): Session => ({ ...session, note: noteOf.get(session.id) ?? null, name: nameOf.get(session.id) ?? null });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.
@@ -676,11 +677,12 @@ export function createSessionService({
               answerWaits.has(file.sessionId),
               idleSince.get(file.sessionId),
               imageRequestRunIds,
-              heldElsewhere.has(file.sessionId) || repliedRun.get(file.sessionId) === current.id,
+              // A reply kept as the run's « Action suivante » outlives `repliedRun` across a restart (sessions-live FR-89).
+              heldElsewhere.has(file.sessionId) || repliedRun.get(file.sessionId) === current.id || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
               pendingOf.get(file.sessionId) ?? [],
               now,
               inBackground.has(file.sessionId),
-              launchedNext.filter((l) => l.sessionId === file.sessionId),
+              launchedNextOf.get(file.sessionId) ?? [],
             )),
           ),
           ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
