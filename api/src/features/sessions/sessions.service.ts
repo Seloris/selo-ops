@@ -690,7 +690,8 @@ export function createSessionService({
       const nameOf = new Map((await names.list()).map((n) => [n.sessionId, n.name]));
       const launchedNextOf = new Map<string, SessionNextLaunch[]>();
       for (const l of await nextLaunches.list()) launchedNextOf.set(l.sessionId, [...(launchedNextOf.get(l.sessionId) ?? []), l]);
-      const parentOf = new Map((await parents.list()).map((p) => [p.sessionId, p.parentId]));
+      const parentLinks = await parents.list();
+      const parentOf = new Map(parentLinks.map((p) => [p.sessionId, p.parentId]));
       const orchestratorRequestOf = new Map((await orchestrators.list()).map((o) => [o.sessionId, o.request]));
       const bugMonitorId = await bugMonitorIdOf(appSettings);
       // Each repository's slot files read once per list.
@@ -721,33 +722,39 @@ export function createSessionService({
       const exportIds = withRun.map(({ file }) => projectIdOf(file, projects));
       const exportProjects = new Set(exportIds);
       const outsideGit = new Map(outside.filter((o) => !exportProjects.has(projectIdOfOutside(o))).map((o) => [projectIdOfOutside(o), o.git]));
+      const listed: Session[] = [
+        ...withRun.map(({ file, current }) =>
+          withNote(toSession(
+            file,
+            current,
+            byId.get(file.sessionId),
+            stopOf.get(file.sessionId),
+            linkOfId.get(file.sessionId),
+            projects,
+            transcriptStarts.get(file.sessionId),
+            permissionWaits.get(file.sessionId),
+            answerWaits.has(file.sessionId),
+            idleSince.get(file.sessionId),
+            imageRequestRunIds,
+            // A reply kept as the run's « Action suivante » outlives `repliedRun` across a restart (sessions-live FR-89).
+            heldElsewhere.has(file.sessionId) || repliedRun.get(file.sessionId) === current.id || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
+            pendingOf.get(file.sessionId) ?? [],
+            now,
+            inBackground.has(file.sessionId),
+            launchedNextOf.get(file.sessionId) ?? [],
+            file.sessionId === bugMonitorId,
+          )),
+        ),
+        ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
+        ...launched.map(withNote),
+      ];
+      // `session` BR-44: a parent whose named child still works reads « En cours »; only its state, `canReply` keeps its
+      // own run's (BR-28) so that its children's events still reach it.
+      const namedChildren = new Set(parentLinks.filter((p) => p.how === "named").map((p) => p.sessionId));
+      const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (s.state === "working" || s.state === "starting")).map((s) => s.parentId));
+      const isCarried = (s: Session) => !s.isClosed && (s.state === "turn-ended" || s.state === "job-done") && heldBy.has(s.id);
       return {
-        sessions: [
-          ...withRun.map(({ file, current }) =>
-            withNote(toSession(
-              file,
-              current,
-              byId.get(file.sessionId),
-              stopOf.get(file.sessionId),
-              linkOfId.get(file.sessionId),
-              projects,
-              transcriptStarts.get(file.sessionId),
-              permissionWaits.get(file.sessionId),
-              answerWaits.has(file.sessionId),
-              idleSince.get(file.sessionId),
-              imageRequestRunIds,
-              // A reply kept as the run's « Action suivante » outlives `repliedRun` across a restart (sessions-live FR-89).
-              heldElsewhere.has(file.sessionId) || repliedRun.get(file.sessionId) === current.id || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
-              pendingOf.get(file.sessionId) ?? [],
-              now,
-              inBackground.has(file.sessionId),
-              launchedNextOf.get(file.sessionId) ?? [],
-              file.sessionId === bugMonitorId,
-            )),
-          ),
-          ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
-          ...launched.map(withNote),
-        ],
+        sessions: listed.map((s) => (isCarried(s) ? { ...s, state: "working" } : s)),
         projects: projectsOf([...exportIds, ...outside.map(projectIdOfOutside), ...launched.map((l) => l.projectId)], projects, outsideGit),
         plugins: installedPlugins.read(),
       };
