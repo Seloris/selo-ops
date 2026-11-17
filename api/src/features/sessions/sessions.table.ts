@@ -88,12 +88,3 @@ export const sessionParents = pgTable("session_parents", {
 });
 
 export type SessionParent = typeof sessionParents.$inferSelect;
-
-// A session Selo Ops started as a run of the « Vérificateur » worker (`worker` BR-10), recorded at its launch and kept for
-// good, whatever the session's name.
-export const workerRuns = pgTable("worker_runs", {
-  sessionId: text().primaryKey(),
-  startedAt: timestamp({ withTimezone: true }).notNull(),
-});
-
-export type WorkerRun = typeof workerRuns.$inferSelect;

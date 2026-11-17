@@ -27,7 +27,7 @@ import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
-import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionParentRepository, createSessionStopRepository, createWorkerRunRepository } from "./features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
@@ -41,7 +41,6 @@ import { settingsRoutes } from "./features/settings/settings.routes.js";
 import { createSettingsService } from "./features/settings/settings.service.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
-import { createWorkerService, type WorkerConfig } from "./features/workers/workers.service.js";
 import type { Clock } from "./shared/clock.js";
 import { errorHandler } from "./shared/errors.js";
 import { hostGuard } from "./shared/hosts.js";
@@ -80,8 +79,8 @@ export interface AppContext {
   isProcessAlive?: (pid: number) => boolean;
   // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
   allowedHosts?: string[];
-  // `worker` BR-01: Selo Ops' own checkout, the API's address and the proposal log the « Vérificateur » is given.
-  worker: WorkerConfig;
+  // `session` BR-39: the API's address an orchestrator posts its children to.
+  apiUrl: string;
   // `desktop` FR-02: the built interface, served on the API's address when the server passes its folder (« Build »).
   webDir?: string | undefined;
   // `app` FR-22: the rebuild script's state file, read on each request; none (the demo): nothing pending.
@@ -89,7 +88,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, worker }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -103,7 +102,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const appSettings = createAppSettingsRepository(db);
   const sessionNames = createSessionNameRepository(db);
   const sessionParents = createSessionParentRepository(db);
-  const workerRuns = createWorkerRunRepository(db);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
@@ -118,7 +116,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     launches: sessionLaunches,
     nextLaunches: sessionNextLaunches,
     parents: sessionParents,
-    workerRuns,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
     git: createGitDiffReader(),
     conversations: createConversationReader(),
@@ -143,25 +140,21 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings, remote }) }));
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
-  const launches = createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, apiUrl: worker.apiUrl, clock });
+  const launches = createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, apiUrl, clock });
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
-  const workers = createWorkerService({ appSettings, sessions, projects, launches, names: sessionNames, runs: workerRuns, opsDir, config: worker, clock });
   app.use(pushRoutes({ push }));
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
-  // sessions per tick for the pushes and the worker (`worker` BR-03).
+  // sessions per tick for the pushes and the children done (`session` BR-40).
   const watch = () => {
     const pushes = push.watch();
-    const checker = workers.watch();
     return {
       async tick(): Promise<void> {
         const list = await sessions.list();
-        const changed = await pushes.tick(list, checker.sessionId());
-        await checker.tick(list, changed);
-        // `session` BR-40: whatever the worker's switches.
+        const changed = await pushes.tick(list);
         await sessions.archiveDoneChildren(changed);
       },
     };

@@ -30,7 +30,7 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), worker: { root: folders.codeDir, apiUrl: "http://127.0.0.1:3101", logFile: join(folders.scratchDir, "worker-proposals.md") } });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), apiUrl: "http://127.0.0.1:3101" });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -142,7 +142,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(children.some((c) => c.state === "awaiting-answer")).toBe(true);
   });
 
-  it("holds three runs of the worker, the newest at work and the two before it archived (`worker` BR-10)", async () => {
+  it("holds the three « Worker Vérificateur » sessions as ordinary ones, two of them archived", async () => {
     // Arrange
     const app = await demoApp();
 
@@ -150,10 +150,10 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions");
 
     // Assert
-    const runs = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.isWorkerRun);
+    const runs = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.name === "Worker Vérificateur");
     expect(runs).toHaveLength(3);
     expect(runs.filter((r) => r.isArchived)).toHaveLength(2);
-    expect(runs.every((r) => r.name === "Worker Vérificateur")).toBe(true);
+    expect(JSON.stringify(res.body)).not.toContain("isWorkerRun");
   });
 
   it("shows an interactive pilot, an autonomous pilot on build and a job done with its next steps", async () => {

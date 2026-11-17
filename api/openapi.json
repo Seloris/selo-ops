@@ -791,9 +791,6 @@
               "null"
             ]
           },
-          "isWorkerRun": {
-            "type": "boolean"
-          },
           "question": {
             "type": [
               "string",
@@ -1107,7 +1104,6 @@
           "note",
           "name",
           "parentId",
-          "isWorkerRun",
           "question",
           "permissionTool",
           "waits",
@@ -2463,9 +2459,6 @@
           "cliLaunch": {
             "type": "boolean"
           },
-          "workerCheck": {
-            "type": "boolean"
-          },
           "phone": {
             "type": "boolean"
           },
@@ -2489,7 +2482,6 @@
         },
         "required": [
           "cliLaunch",
-          "workerCheck",
           "phone",
           "waitSeconds",
           "whisperProgram",
@@ -2614,9 +2606,6 @@
             "type": "object",
             "properties": {
               "cliLaunch": {
-                "type": "boolean"
-              },
-              "workerCheck": {
                 "type": "boolean"
               },
               "phone": {

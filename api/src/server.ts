@@ -39,7 +39,7 @@ const app = createApp({
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,
   rebuildStateFile: config.rebuildStateFile,
-  worker: config.worker,
+  apiUrl: config.apiUrl,
 });
 app.listen(config.PORT, config.API_HOST, () => {
   console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);

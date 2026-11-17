@@ -145,8 +145,6 @@ export const sessionSchema = z
     name: z.string().nullable(),
     // `session` BR-38: the session whose launch started this one, null when none.
     parentId: z.string().nullable(),
-    // `worker` BR-10: a run of the « Vérificateur » worker.
-    isWorkerRun: z.boolean(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.

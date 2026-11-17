@@ -3,7 +3,6 @@ import type { Database } from "../../db/client.js";
 import { appSettings } from "./settings.table.js";
 
 const CLI_LAUNCH = "cliLaunch";
-const WORKER_CHECK = "workerCheck";
 
 // The program and the model of « Dictée » (`settings` BR-07): each row named after its setting.
 export interface WhisperPaths {
@@ -16,9 +15,6 @@ export interface AppSettingsRepository {
   // Off while never set.
   isCliLaunch(): Promise<boolean>;
   setCliLaunch(isOn: boolean): Promise<void>;
-  // « Worker de vérification » (`worker` BR-02): off while never set.
-  isWorkerCheck(): Promise<boolean>;
-  setWorkerCheck(isOn: boolean): Promise<void>;
   // Null while not saved; null removes it.
   whisperPaths(): Promise<WhisperPaths>;
   setWhisperPath(which: keyof WhisperPaths, path: string | null): Promise<void>;
@@ -40,8 +36,6 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
   return {
     isCliLaunch: async () => (await read(CLI_LAUNCH)) === true,
     setCliLaunch: (isOn) => write(CLI_LAUNCH, isOn),
-    isWorkerCheck: async () => (await read(WORKER_CHECK)) === true,
-    setWorkerCheck: (isOn) => write(WORKER_CHECK, isOn),
     whisperPaths: async () => {
       const pathOf = (value: unknown) => (typeof value === "string" ? value : null);
       return { whisperProgram: pathOf(await read("whisperProgram")), whisperModel: pathOf(await read("whisperModel")) };

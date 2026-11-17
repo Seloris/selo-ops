@@ -5,7 +5,7 @@ import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext, LAUNCHED_SESSION_ID, WORKER_API_URL } from "../setup.js";
+import { createTestContext, LAUNCHED_SESSION_ID, API_URL } from "../setup.js";
 
 // `session` BR-38 to BR-40: a session's parent recorded at Selo Ops' launch and listed with it, an orchestrator's
 // instructions, a child its parent named stopped and archived on « Job done » (a fake launcher and stopper here, never `claude`).
@@ -104,10 +104,10 @@ describe("sub-sessions", () => {
       // Assert
       const [started] = ctx.launches;
       expect(started.command.startsWith("Prépare la version 2.4\n\nSelo Ops' orchestrator instructions:")).toBe(true);
-      expect(started.command).toContain(`POST ${WORKER_API_URL}/v1/projects/{project id}/sessions`);
+      expect(started.command).toContain(`POST ${API_URL}/v1/projects/{project id}/sessions`);
       expect(started.command).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
       expect(started.command).toContain('"command":"/selo-flow:pilot {work} --autonomous"');
-      expect(started.command).toContain(`GET ${WORKER_API_URL}/v1/sessions`);
+      expect(started.command).toContain(`GET ${API_URL}/v1/sessions`);
       expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}.`);
     });
 
@@ -117,10 +117,10 @@ describe("sub-sessions", () => {
 
       // Assert
       const [started] = ctx.launches;
-      expect(started.command).toContain(`POST ${WORKER_API_URL}/v1/sessions/{child id}/reply`);
+      expect(started.command).toContain(`POST ${API_URL}/v1/sessions/{child id}/reply`);
       expect(started.command).toContain('{"prompt":"{the person\'s answer}","runId":"{its runId}"}');
       expect(started.command).toContain("`canReply`");
-      expect(started.command).toContain(`POST ${WORKER_API_URL}/v1/sessions/{child id}/waits/{stamp}/answer`);
+      expect(started.command).toContain(`POST ${API_URL}/v1/sessions/{child id}/waits/{stamp}/answer`);
       expect(started.command).toContain("`isWaiting`");
       expect(started.command).toContain('{"answers":{"{question}":"{option label or free text}"}}');
       expect(started.command).toContain('{"behavior":"allow"}');

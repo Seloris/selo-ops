@@ -42,6 +42,11 @@ Pages: `sessions-live` · Domain: `worker`, `session`, `settings`, `app` · Comp
 - Web → `withoutOlderWorkerRuns`, `pastWorkerRuns` and the « Exécutions précédentes » section removed; the stored folds' version bumped so a stored set drops the section's key; the settings switch and its three strings removed.
 - Order → the web stage waits for `local-dictation`'s web stage (uncommitted edits on `SettingsDialog`, `settingsForm`, `fr.json`, `schema.d.ts`), as the shared-checkout rule says; the api stage does not.
 
+### Decided during build
+- The tests' `WORKER_API_URL` constant? → Renamed `API_URL`, `createApp`'s `apiUrl` (the orchestrator's tests read it).
+- The migrations' numbers? → `0018_drop_worker_runs` (generated) and `0019_drop_worker_settings` (custom SQL), tested by replaying 0019 over seeded rows.
+- `launchCallOf`, written for the worker and the orchestrator? → Kept, the orchestrator's alone now; its comment no longer cites the worker.
+
 ## Stages
 1. api — `feat(remove-worker): api — the Vérificateur worker, its switch and its runs gone`
 2. web — `feat(remove-worker): web — no worker switch, no « Exécutions précédentes »`
@@ -52,7 +57,7 @@ Pages: `sessions-live` · Domain: `worker`, `session`, `settings`, `app` · Comp
 - browser (demo): « Réglages › Lancement » shows « Lancer les sessions en CLI » alone; the three « Worker Vérificateur » sessions listed as ordinary ones (two in « Archivées »), no « Exécutions précédentes » in their centre; 1280 and 375 px.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

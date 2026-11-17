@@ -93,13 +93,12 @@ export function createPushService({
     },
     // app FR-15: a watch remembers the last state of every open session; its first tick is a baseline, then a session
     // notifies only when its state differs from the previous read, so it never raises twice for the same state. The tick
-    // gives the sessions whose state changed (none at the baseline), for the worker's events (`worker` BR-03).
+    // gives the sessions whose state changed (none at the baseline), for the children done (`session` BR-40).
     watch() {
       let previous: Map<string, SessionState> | null = null;
       return {
-        // `worker` BR-05: the worker's question raises whatever the bell checks.
-        async tick(list: SessionsResponse, workerSessionId: string | null = null): Promise<Session[]> {
-          // A closed session is followed too, for the worker: one that ends its job and its process within a tick is an event.
+        async tick(list: SessionsResponse): Promise<Session[]> {
+          // A closed session is followed too: a child that ends its job and its process within a tick is still done.
           const seen = list.sessions.filter((s) => !s.isArchived);
           const before = previous;
           // Merged, never replaced: a session missing from one read (a file locked for a moment) keeps its last state.
@@ -108,11 +107,11 @@ export function createPushService({
           const changed = seen.filter((s) => before.get(s.id) !== s.state);
           const raisable = changed.filter((s) => !s.isClosed);
           if (raisable.length === 0) return changed;
-          // A push that fails never costs the worker the tick's changes.
+          // A push that fails never costs the tick's changes.
           try {
             const choice = await readChoice();
             const raised = raisable.filter(
-              (s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state)) || (s.id === workerSessionId && s.state === "awaiting-answer"),
+              (s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state)),
             );
             if (raised.length === 0) return changed;
             const targets = await devices.list();

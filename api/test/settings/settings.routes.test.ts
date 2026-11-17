@@ -288,7 +288,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, workerCheck: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null });
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {
@@ -350,35 +350,32 @@ describe("settings routes", () => {
     });
   });
 
-  // `worker` BR-02, `settings` BR-05: « Worker de vérification », off by default, in Selo Ops' database.
-  describe("seloOps.workerCheck", () => {
-    it("is saved, read back and turned off again, the file left untouched", async () => {
-      // Arrange
-      ctx.settings.write('{"env":{}}');
+  // `settings` BR-05: the « Vérificateur » worker is gone, its switch and its data with it.
+  describe("the worker removed", () => {
+    const stored = async (key: string) => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, key)))[0]?.value;
 
-      // Act
-      const on = await save({ seloOps: { workerCheck: true } });
-      const readOn = await read();
-      await save({ seloOps: { workerCheck: false } });
-
-      // Assert
-      expect(on.status).toBe(200);
-      expect(settingsSchema.parse(on.body).seloOps).toMatchObject({ cliLaunch: false, workerCheck: true });
-      expect(readOn.seloOps.workerCheck).toBe(true);
-      expect((await read()).seloOps.workerCheck).toBe(false);
-      expect(ctx.settings.read()).toBe('{"env":{}}');
-    });
-
-    it("is saved beside an unreadable file", async () => {
-      // Arrange
-      ctx.settings.write("{ broken");
-
+    it("refuses the worker switch of before", async () => {
       // Act
       const res = await save({ seloOps: { workerCheck: true } });
 
       // Assert
-      expect(res.status).toBe(200);
-      expect(settingsSchema.parse(res.body)).toMatchObject({ state: "unreadable", seloOps: { workerCheck: true } });
+      expect(res.status).toBe(400);
+    });
+
+    it("leaves no worker row nor worker runs table once migrated", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values([{ key: "worker", value: { sessionId: null, events: [] } }, { key: "workerCheck", value: true }]);
+      const migrations = fileURLToPath(new URL("../../drizzle/", import.meta.url));
+      const file = readdirSync(migrations).find((f) => f.endsWith("_drop_worker_settings.sql"));
+
+      // Act
+      await ctx.db.execute(sql.raw(readFileSync(join(migrations, file ?? "missing.sql"), "utf8")));
+
+      // Assert
+      expect(await stored("worker")).toBeUndefined();
+      expect(await stored("workerCheck")).toBeUndefined();
+      const tables = await ctx.db.execute(sql`SELECT 1 FROM information_schema.tables WHERE table_name = 'worker_runs'`);
+      expect(tables.rows).toHaveLength(0);
     });
   });
 

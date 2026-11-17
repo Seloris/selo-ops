@@ -20,9 +20,9 @@ const envSchema = z.object({
   REBUILD_STATE_FILE: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; rebuildStateFile: string; worker: { root: string; apiUrl: string; logFile: string } };
+export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; rebuildStateFile: string; apiUrl: string };
 
-// `worker` BR-01: the repository the running API comes from, two folders above this file in src/ and in dist/ alike.
+// The repository the running API comes from, two folders above this file in src/ and in dist/ alike.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 // As the selo plugin's ops.mjs resolves it: SELO_OPS_DIR, else CLAUDE_CONFIG_DIR/selo, else ~/.claude/selo.
@@ -45,12 +45,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     claudeSettingsFile: join(configDir, "settings.json"),
     // `app` FR-22: where `scripts/rebuild-dist.mjs` records the targets it built and those it could not.
     rebuildStateFile: parsed.REBUILD_STATE_FILE ?? join(REPO_ROOT, ".claude", "local", "rebuild-state.json"),
-    // `worker` BR-05, BR-08: the address the worker posts its sub-sessions to, and its proposal log, beside Selo Ops'
-    // other local files that git ignores.
-    worker: {
-      root: REPO_ROOT,
-      apiUrl: `http://${parsed.API_HOST === "0.0.0.0" ? "127.0.0.1" : parsed.API_HOST}:${String(parsed.PORT)}`,
-      logFile: join(REPO_ROOT, ".claude", "local", "worker-proposals.md"),
-    },
+    // `session` BR-39: the address an orchestrator posts its children to.
+    apiUrl: `http://${parsed.API_HOST === "0.0.0.0" ? "127.0.0.1" : parsed.API_HOST}:${String(parsed.PORT)}`,
   };
 }
