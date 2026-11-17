@@ -20,7 +20,7 @@ export interface BugMonitorConfig {
 
 // `bug-monitor` BR-01, `session` BR-37: its launch's request and its name.
 export const BUG_MONITOR_NAME = "Moniteur de bugs";
-// `session` BR-37: the first line becomes the monitor's row request, as any reply's does.
+// `session` BR-10: a run whose request opens with it is never the monitor's row request.
 export const BUG_EVENTS_TITLE = "Selo Ops : de nouvelles sessions « Job done » à analyser";
 
 const STATE = "bugMonitorState";
