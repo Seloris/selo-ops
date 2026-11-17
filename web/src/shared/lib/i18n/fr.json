@@ -618,6 +618,7 @@
   "sessions.new.copyBlocked": "Copie refusée",
   "sessions.new.go": "Lancer la session",
   "sessions.new.cliOff": "Active le mode CLI dans Réglages",
+  "sessions.new.apiDown": "API injoignable : les réglages n’ont pas pu être lus",
   "sessions.recap.title": "Lancer la session ?",
   "sessions.recap.project": "Projet",
   "sessions.recap.folder": "Dossier",

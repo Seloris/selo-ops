@@ -57,7 +57,7 @@ import { BlockedCommand } from "../ui/BlockedCommand.tsx";
 import { NewSessionDialog } from "../ui/NewSessionDialog.tsx";
 import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
-import { isCliLaunchOn } from "../../settings/ui/settingsForm.ts";
+import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, launchErrorKey, nextLaunchOf, parsePrefs, type LaunchRequest } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
@@ -207,8 +207,12 @@ export function SessionsLivePage() {
   // sessions-live FR-89: the « Action suivante » launched here, marked at once, before the list carries them.
   const [localLaunches, setLocalLaunches] = useState<LocalNextLaunch[]>([]);
   const projectsQuery = useProjectsQuery({ enabled: newSession !== null });
-  // sessions-live FR-60: the « Nouvelle session » buttons wait on « Lancer les sessions en CLI ».
-  const isNewSessionOff = !isCliLaunchOn(useCliLaunchQuery().data);
+  // sessions-live FR-60: the « Nouvelle session » buttons wait on « Lancer les sessions en CLI »; a failed read counts
+  // from its first try, before the retries end.
+  const cliLaunch = useCliLaunchQuery();
+  const newSessionOff = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
+  const isNewSessionOff = newSessionOff !== null;
+  const newSessionOffText = newSessionOff && t(`sessions.new.${newSessionOff}`);
   const launch = useLaunchSessionMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
@@ -690,7 +694,7 @@ export function SessionsLivePage() {
           count={b.count}
           todoCount={b.todoCount}
           isCompact={isPanelOpen}
-          isNewSessionOff={isNewSessionOff}
+          newSessionOff={newSessionOffText}
           onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
         />
       );
@@ -763,7 +767,7 @@ export function SessionsLivePage() {
             updatedSeconds={updatedSeconds}
             isRefreshing={query.isFetching}
             plugins={pluginsText(query.data?.plugins ?? [])}
-            isNewSessionOff={isNewSessionOff}
+            newSessionOff={newSessionOffText}
             onNewSession={() => openNewSessionDialog(latestFolder)}
           />,
           slots.start,

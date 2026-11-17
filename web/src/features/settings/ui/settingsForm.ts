@@ -79,6 +79,13 @@ export const canChooseWorkerCheck = (choices: SettingsChoices) => choices.isCliL
 // sessions-live FR-60: off until the settings are read and say it is on.
 export const isCliLaunchOn = (settings: SeloSettings | undefined) => settings?.seloOps.cliLaunch === true;
 
+// sessions-live FR-60: why the « Nouvelle session » buttons are disabled, null while they are not. Settings read
+// once win over a later failed read; a read that failed with none read yet means the API cannot be reached.
+export function newSessionBlock(settings: SeloSettings | undefined, hasReadFailed: boolean): "cliOff" | "apiDown" | null {
+  if (settings === undefined && hasReadFailed) return "apiDown";
+  return isCliLaunchOn(settings) ? null : "cliOff";
+}
+
 // The model a preset gives a role.
 export function presetModel(preset: string, role: Role, catalog: Catalog): string {
   const models = catalog.presets.find((p) => p.id === preset) ?? catalog.presets.find((p) => p.id === catalog.defaultPreset);

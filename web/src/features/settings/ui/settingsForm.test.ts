@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canChooseWorkerCheck, changesOf, choicesOf, isCliLaunchOn, presetSummary, previewOf, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { canChooseWorkerCheck, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -212,5 +212,27 @@ describe("isCliLaunchOn (sessions-live FR-60)", () => {
 
   it("is off while the settings are not read", () => {
     expect(isCliLaunchOn(undefined)).toBe(false);
+  });
+});
+
+describe("newSessionBlock (sessions-live FR-60)", () => {
+  const settings = (cliLaunch: boolean) => ({ seloOps: { ...off, cliLaunch } }) as SeloSettings;
+
+  it("blocks nothing once the settings say the CLI mode is on", () => {
+    expect(newSessionBlock(settings(true), false)).toBeNull();
+  });
+
+  it("says the CLI mode is off when the settings say so, or while they are read", () => {
+    expect(newSessionBlock(settings(false), false)).toBe("cliOff");
+    expect(newSessionBlock(undefined, false)).toBe("cliOff");
+  });
+
+  it("says the API is unreachable when the settings could not be read", () => {
+    expect(newSessionBlock(undefined, true)).toBe("apiDown");
+  });
+
+  it("keeps the settings read before a later failed read", () => {
+    expect(newSessionBlock(settings(true), true)).toBeNull();
+    expect(newSessionBlock(settings(false), true)).toBe("cliOff");
   });
 });

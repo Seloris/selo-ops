@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Fixed — On Sessions live, when the settings cannot be read because the API is unreachable, the disabled « Nouvelle session » buttons now say « API injoignable » on hover instead of asking to turn the CLI mode on.
 - Fixed — On Sessions live, « Nouvelle session » no longer stays disabled when the Windows app opens before the API is up: the settings are read again every 5 seconds until they load, no reload needed.
 - Changed — A finished sub-session started in the background by an orchestrator or the « Vérificateur » is now stopped when Selo Ops archives it, as « Archiver » does, instead of staying open in Claude Code; it reads « Arrêtée » under its parent.
 - Changed — On Sessions live, the « Vérificateur » shows as one session, its newest run, instead of piling its past batches up in the list and in « Archivées »; its centre lists them under « Exécutions précédentes », each opening with a click. ([blueprint](blueprints/2026-11-17-worker-runs.md))

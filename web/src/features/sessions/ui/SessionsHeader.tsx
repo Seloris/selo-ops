@@ -11,7 +11,7 @@ export function SessionsHeader({
   updatedSeconds,
   isRefreshing,
   plugins,
-  isNewSessionOff,
+  newSessionOff,
   onNewSession,
 }: {
   counts: Counts | null;
@@ -19,8 +19,8 @@ export function SessionsHeader({
   isRefreshing: boolean;
   // The installed selo plugins' versions, already worded; null when unknown.
   plugins: string | null;
-  // FR-60: « Lancer les sessions en CLI » is off.
-  isNewSessionOff: boolean;
+  // FR-60: why « Nouvelle session » is disabled (the CLI mode off, the API unreachable), worded; null while it is not.
+  newSessionOff: string | null;
   onNewSession(): void;
 }) {
   return (
@@ -48,7 +48,7 @@ export function SessionsHeader({
         </span>
       )}
       {/* FR-43: below 640 px, its icon alone. */}
-      <Button size="sm" aria-label={t("sessions.new.open")} title={isNewSessionOff ? t("sessions.new.cliOff") : t("sessions.new.open")} disabled={isNewSessionOff} onClick={onNewSession}>
+      <Button size="sm" aria-label={t("sessions.new.open")} title={newSessionOff ?? t("sessions.new.open")} disabled={newSessionOff !== null} onClick={onNewSession}>
         <PlusIcon />
         <span className={styles.newLabel}>{t("sessions.new.open")}</span>
       </Button>
