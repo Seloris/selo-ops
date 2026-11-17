@@ -48,4 +48,4 @@ Pages: none · Domain: `session` · Components: `api`
 ## Progress
 - [x] Stage 1 — api
 - [x] Review
-- [ ] Spec merged
+- [x] Spec merged
