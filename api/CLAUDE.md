@@ -24,7 +24,7 @@ One folder per feature, the same files in every feature:
 ```
 src/
   app.ts                    createApp({ db, clock }): the Express app, no listen (tests use it)
-  server.ts                 reads the configuration, opens the database, listens on the port
+  server.ts                 reads the configuration, binds the port, then opens the database and serves the app
   config.ts                 environment variables, parsed with zod once at start-up
   db/
     schema.ts               re-exports every feature's tables (the Drizzle schema entry point)
@@ -42,6 +42,7 @@ src/
     validate.ts             the zod validation middleware
     clock.ts                the Clock interface and its system implementation
     hosts.ts                hostGuard: the Host allowlist and the Origin check of writes (`app` FR-14)
+    listen.ts               bindPort: the port bound before the database opens, so a second API on the same port stops
     openapi.ts              the OpenAPI registry and document builder
 drizzle/                    generated migrations (SQL + meta), never edited by hand
 scripts/export-openapi.ts   imports the features' schema modules and the registry, writes the OpenAPI document; no database, no listen
@@ -113,7 +114,7 @@ The `write-api-tests` skill reads this table.
 - Prerequisites: Node 22, `npm ci`. Nothing else: the database is PGlite, created in `.data/pglite` on first start.
 - First run and after every new migration: `npm run db:migrate`.
 - Run: `/selo-flow:run api` (or `npm run dev`) → http://localhost:3000 on slot 0, the port + 10 per slot; the server reads `PORT`, and listens on `API_HOST`, `127.0.0.1` by default (the demo always on `127.0.0.1`): the sessions and file diffs never reach the local network. Every request's Host must be a loopback name, the machine's name or one of `SELO_OPS_ALLOWED_HOSTS` (comma-separated), and a non-GET's `Origin`, when present, too (`src/shared/hosts.ts`, `app` FR-14; the phone through Tailscale: `docs/phone-access.md`). The `serve` command applies the pending migrations first: a run starts it only when the API is not running, so PGlite's folder is free.
-- PGlite allows one process per data folder: stop the API before `npm run db:migrate` or `drizzle-kit studio`, and say so in the report.
+- PGlite allows one process per data folder (two writing to it lose rows or break it): `server.ts` binds the port first and exits on `EADDRINUSE`, so a second API on the same port never opens it (one on another port still would); stop the API before `npm run db:migrate` or `drizzle-kit studio`, and say so in the report.
 - Reset the local database: stop the API, delete `.data/pglite`, `npm run db:migrate`.
 - Demo: `npm run demo` → http://localhost:3101 (slot 0; `/selo-flow:run api — demo` on this worktree's slot), an in-memory database migrated and seeded by `src/seed/demo.ts` at each start; it never touches `.data/pglite`. `try` starts and stops it. A feature that adds a screen adds its demo rows to `seedDemo`.
 - The ops export folder: `~/.claude/selo` (else `SELO_OPS_DIR`, else `CLAUDE_CONFIG_DIR/selo`), written by the selo plugin's hooks. Selo Ops writes two things there (`session` BR-32, BR-33, ops-export §9): `remote.json`, the phone mode and its delay `waitSeconds` (`settings` BR-06; read by `GET /v1/remote` for the header and by `/v1/settings`, saved by `PATCH /v1/settings` through `src/features/remote/`; `server.ts` also writes it on at start when it is absent, `turnOnWhenAbsent`, never `createApp`), to `remote.json.{pid}.tmp` then renamed, and `answers/{stamp}.json`, the answer to a wait of `pending/` (`POST /v1/sessions/{id}/waits/{stamp}/answer`, `sessions.waits.ts`), to `{stamp}.json.tmp` then renamed (`{stamp, release: true}` releases it: the hook then gives Claude Code's dialog) (the hook's sweep removes any `answers/*.json` without its pending file), only for a UUID stamp whose pending file its hook still holds. The demo writes the phone mode on and its waits (`src/seed/demo.waits.ts`).

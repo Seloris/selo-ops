@@ -10,8 +10,11 @@ import { createClaudeScreenReader } from "./features/sessions/sessions.screen.js
 import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
 import { systemClock } from "./shared/clock.js";
+import { bindPort } from "./shared/listen.js";
 
 const config = readConfig();
+// `session` BR-38: a second API on this port stops here, before it opens the database the first one holds.
+const { serve } = await bindPort(config.PORT, config.API_HOST);
 const db = openDatabase(config.PGLITE_DIR);
 await migrateDatabase(db);
 // `question` BR-04: a run cut by the previous stop has no process left to answer.
@@ -41,9 +44,8 @@ const app = createApp({
   rebuildStateFile: config.rebuildStateFile,
   apiUrl: config.apiUrl,
 });
-app.listen(config.PORT, config.API_HOST, () => {
-  console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);
-});
+serve(app);
+console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);
 
 // app FR-15: the sessions watched every 5 s, the app open or not; the next tick waits for this one, and a failed one
 // never stops the watch.
