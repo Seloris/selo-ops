@@ -142,6 +142,15 @@ describe("sub-sessions", () => {
       expect(started.command).toContain("never -d");
     });
 
+    it("tells an orchestrator to ask the person through the question tool, so that its wait shows", async () => {
+      // Act
+      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
+
+      // Assert
+      const [started] = ctx.launches;
+      expect(started.command).toContain("goes through the AskUserQuestion tool, never in your text alone");
+    });
+
     it("tells an orchestrator to start each subject in its own worktree, a follow-up in that subject's, elsewhere only when asked", async () => {
       // Act
       await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
