@@ -58,4 +58,4 @@ Built after `2026-11-17-three-column-detail` is merged: it adds to that blueprin
 - [x] Stage 2 — web
 - [x] Review
 - [x] Browser test
-- [ ] Spec merged
+- [x] Spec merged
