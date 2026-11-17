@@ -108,6 +108,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const sessionParents = createSessionParentRepository(db);
   const sessionOrchestrators = createSessionOrchestratorRepository(db);
   const sessionStops = createSessionStopRepository(db);
+  const slots = createSlotReader();
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
@@ -130,6 +131,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     launcher: sessionLauncher,
     appSettings,
     waitFiles: createWaitFiles(opsDir),
+    slots,
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(isProcessAlive === undefined ? {} : { isProcessAlive }),
     clock,
@@ -137,7 +139,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(sessionsRoutes({ sessions }));
   const remote = createRemoteService({ opsDir, clock });
   app.use(remoteRoutes({ remote }));
-  const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots: createSlotReader() });
+  const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots });
   app.use(projectsRoutes({ projects }));
   app.use(
     questionsRoutes({

@@ -225,6 +225,20 @@
   display: none;
 }
 
+/* sessions-live FR-97: the slot number of the worktree's live run, a small neutral pill right after the tree. */
+.slot {
+  flex: none;
+  margin-left: 2px;
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
 /* The origin tag's copy after the badge (sessions-live FR-63), shown below 900 px only, where the second line is hidden. */
 .narrowOrigin {
   display: none;

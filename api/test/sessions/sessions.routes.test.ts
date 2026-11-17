@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { uptime } from "node:os";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BUG_EVENTS_TITLE } from "../../src/features/sessions/sessions.bugmonitor.js";
@@ -664,6 +666,39 @@ Selo Ops' events`;
 
       // Assert
       expect(await ctx.db.select().from(sessionLinks)).toEqual([]);
+    });
+
+    describe("slot (sessions-live FR-97)", () => {
+      // A repository with a live run on its worktree `tags` and a stopped one on its worktree `old`, slot 0 live on the base.
+      const seedSlots = () => {
+        const root = ctx.code.repo("ledger-api").replace(/\\/g, "/");
+        const boot = Date.now() - uptime() * 1000;
+        const slot = (n: number, rec: object) => {
+          mkdirSync(`${root}/.git/selo/slots`, { recursive: true });
+          writeFileSync(`${root}/.git/selo/slots/${n}.json`, JSON.stringify({ slot: n, pid: process.pid, boot, stoppedAt: null, components: [], ...rec }));
+        };
+        slot(0, { root });
+        slot(2, { root: `${root}/.claude/worktrees/tags` });
+        slot(3, { root: `${root}/.claude/worktrees/old`, stoppedAt: "2026-01-01T11:00:00.000Z" });
+        return (folder: string) => ctx.seed.session(buildSessionFile({ root: `${root}${folder}`, repo: `${root}/.git` }));
+      };
+
+      it.each([
+        ["a session in a worktree holding a live run", "/.claude/worktrees/tags", 2],
+        ["a session in a subfolder of that worktree", "/.claude/worktrees/tags/web", 2],
+        ["a session in a worktree whose run is stopped", "/.claude/worktrees/old", null],
+        ["a session in a worktree with no run", "/.claude/worktrees/other", null],
+        ["a session of the base folder, slot 0 live", "", null],
+      ])("gives %s the slot %s", async (_, folder, expected) => {
+        // Arrange
+        seedSlots()(folder);
+
+        // Act
+        const session = await only();
+
+        // Assert
+        expect(session.slot).toBe(expected);
+      });
     });
   });
 

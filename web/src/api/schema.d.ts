@@ -1747,6 +1747,7 @@ export interface components {
             projectId: string;
             branch: string | null;
             folder: string;
+            slot: number | null;
             flow: string;
             skill: string | null;
             mode: string | null;

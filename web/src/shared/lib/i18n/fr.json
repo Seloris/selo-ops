@@ -250,6 +250,7 @@
   "sessions.worktree.name": "Worktree {name}",
   "sessions.worktree.branch": "Branche",
   "sessions.worktree.label": "Worktree {name}, branche {branch}",
+  "sessions.slot.label": "Slot {number}",
   "sessions.note.count": "{count} / {max}",
   "sessions.note.save": "Enregistrer",
   "sessions.note.clear": "Effacer",

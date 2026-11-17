@@ -11,6 +11,7 @@ import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
+import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
 import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
@@ -64,6 +65,17 @@ function projectsOf(ids: string[], projectFiles: ProjectFile[], outsideGit: Map<
     if (main === undefined && outsideGit.has(id)) return { id, name, branch: outsideGit.get(id)?.mainBranch ?? null, changedCount: null };
     return { id, name, branch: main?.branch ?? null, changedCount: main?.changedCount ?? 0 };
   });
+}
+
+// sessions-live FR-97: a worktree's root is the folder's prefix up to `.claude/worktrees/{name}`; the session may work in a subfolder.
+const WORKTREE_ROOT = /^.*?\/\.claude\/worktrees\/[^/]+/i;
+
+// The lowest slot a live run of the session's worktree holds; `runsOf` reads a repository's slots.
+function slotOf(folder: string, projectId: string, runsOf: (repo: string) => SlotRun[]): number | null {
+  const root = WORKTREE_ROOT.exec(folder.replace(/\\/g, "/"))?.[0];
+  if (root === undefined) return null;
+  const slots = runsOf(projectId).filter((r) => r.isRunning && norm(r.root) === norm(root)).map((r) => r.slot);
+  return slots.length === 0 ? null : Math.min(...slots);
 }
 
 // The export keeps a session's latest 100 runs, subagents included.
@@ -224,7 +236,7 @@ function toSession(
   nextLaunches: SessionNextLaunch[],
   // `session` BR-28, `bug-monitor` BR-04: the bug monitor is resumed open or closed.
   isClosedResumable: boolean,
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator"> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "slot"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -339,7 +351,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator"> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "slot"> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -420,7 +432,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator"> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "slot"> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -536,6 +548,7 @@ export function createSessionService({
   launcher,
   appSettings,
   waitFiles,
+  slots,
   replyStopPoll = REPLY_STOP_POLL,
   isProcessAlive = isPidAlive,
   clock,
@@ -569,6 +582,8 @@ export function createSessionService({
   appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read">;
   // `session` BR-33: the waits' pending files read at answer time, and the answers written.
   waitFiles: WaitFiles;
+  // sessions-live FR-97: the repositories' run slots, read-only (`project` BR-05).
+  slots: SlotReader;
   replyStopPoll?: { intervalMs: number; attempts: number };
   // Whether a stopped session's process still exists: the system's in the server, a fake in the tests.
   isProcessAlive?: (pid: number) => boolean;
@@ -678,8 +693,12 @@ export function createSessionService({
       const parentOf = new Map((await parents.list()).map((p) => [p.sessionId, p.parentId]));
       const orchestratorIds = new Set((await orchestrators.list()).map((o) => o.sessionId));
       const bugMonitorId = await bugMonitorIdOf(appSettings);
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator">): Session => ({
+      // Each repository's slot files read once per list.
+      const runsByRepo = new Map<string, SlotRun[]>();
+      const runsOf = (repo: string) => runsByRepo.get(repo) ?? runsByRepo.set(repo, slots.read(repo)).get(repo) ?? [];
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "slot">): Session => ({
         ...session,
+        slot: slotOf(session.folder, session.projectId, runsOf),
         note: noteOf.get(session.id) ?? null,
         name: nameOf.get(session.id) ?? null,
         parentId: parentOf.get(session.id) ?? null,

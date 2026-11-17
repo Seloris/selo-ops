@@ -42,6 +42,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     projectId: "p",
     branch: null,
     folder: "~/code/p",
+    slot: null,
     flow: "free",
     skill: null,
     trail: [],

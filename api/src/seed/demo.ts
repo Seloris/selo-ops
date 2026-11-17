@@ -487,7 +487,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   for (const p of projectFiles) writeJson(join(opsDir, "projects"), `${keyOf(p.root)}.json`, p);
 
   // `project` BR-05: atelier-web runs on slot 0, held by the demo's own process so it reads as live; its worktree's run
-  // on slot 1 is stopped.
+  // on slot 1 is stopped, its run on slot 2 live.
   const slotsDir = join(`${ROOT}/atelier-web`, ".git", "selo", "slots");
   const boot = Date.now() - uptime() * 1000;
   writeJson(slotsDir, "0.json", {
@@ -497,6 +497,11 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   writeJson(slotsDir, "1.json", {
     slot: 1, root: worktreeRootOf("atelier-web", "one-step-checkout"), pid: 1, boot, startedAt: at(7200), stoppedAt: at(5400),
     components: [{ name: "web", mode: "demo", url: "http://localhost:5191", pid: 1 }],
+  });
+  // sessions-live FR-97: the same worktree now runs its demo on slot 2, so its session shows « Slot 2 » beside its tree.
+  writeJson(slotsDir, "2.json", {
+    slot: 2, root: worktreeRootOf("atelier-web", "one-step-checkout"), pid: process.pid, boot, startedAt: at(600), stoppedAt: null,
+    components: [{ name: "api", mode: "demo", url: "http://localhost:3121", pid: process.pid }, { name: "web", mode: "demo", url: "http://localhost:5201", pid: process.pid }],
   });
 
   // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.

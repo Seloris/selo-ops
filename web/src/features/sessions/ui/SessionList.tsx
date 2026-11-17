@@ -290,28 +290,37 @@ function WorktreeMark({ session, isNarrowOnly = false }: { session: Session; isN
     e.stopPropagation();
     setShown((shown) => !shown);
   };
+  const where = isNarrowOnly ? styles.narrowTree : styles.wideTree;
   return (
-    <span
-      className={`${styles.tree} ${isNarrowOnly ? styles.narrowTree : styles.wideTree} ${isShown ? styles.treeShown : ""}`}
-      onClick={toggle}
-      onMouseLeave={() => setShown(false)}
-    >
+    <>
       <span
-        role="img"
-        aria-label={session.branch ? t("sessions.worktree.label", { name, branch: session.branch }) : t("sessions.worktree.name", { name })}
-        className={styles.treeIcon}
+        className={`${styles.tree} ${where} ${isShown ? styles.treeShown : ""}`}
+        onClick={toggle}
+        onMouseLeave={() => setShown(false)}
       >
-        <TreeIcon />
+        <span
+          role="img"
+          aria-label={session.branch ? t("sessions.worktree.label", { name, branch: session.branch }) : t("sessions.worktree.name", { name })}
+          className={styles.treeIcon}
+        >
+          <TreeIcon />
+        </span>
+        <span className={styles.treeTip} aria-hidden="true">
+          <b>{t("sessions.worktree.name", { name })}</b>
+          {session.branch && (
+            <span>
+              <span className={styles.treeKey}>{t("sessions.worktree.branch")}</span> <span className={styles.mono}>{session.branch}</span>
+            </span>
+          )}
+          <span className={`${styles.treeKey} ${styles.mono}`}>{session.folder}</span>
+        </span>
       </span>
-      <span className={styles.treeTip} aria-hidden="true">
-        <b>{t("sessions.worktree.name", { name })}</b>
-        {session.branch && (
-          <span>
-            <span className={styles.treeKey}>{t("sessions.worktree.branch")}</span> <span className={styles.mono}>{session.branch}</span>
-          </span>
-        )}
-        <span className={`${styles.treeKey} ${styles.mono}`}>{session.folder}</span>
-      </span>
-    </span>
+      {/* sessions-live FR-97: the slot of the worktree's live run. */}
+      {session.slot !== null && (
+        <span role="img" className={`${styles.slot} ${where}`} title={t("sessions.slot.label", { number: session.slot })} aria-label={t("sessions.slot.label", { number: session.slot })}>
+          {session.slot}
+        </span>
+      )}
+    </>
   );
 }
