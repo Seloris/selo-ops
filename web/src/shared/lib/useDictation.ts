@@ -19,6 +19,7 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
   const [phase, setPhase] = useState<DictationPhase>("idle");
   const [startedAt, setStartedAt] = useState(0);
   const [note, setNote] = useState<DictationNote | null>(null);
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const isStarting = useRef(false);
   const isGone = useRef(false);
@@ -68,8 +69,11 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
     } finally {
       isStarting.current = false;
     }
+    let audio: AudioContext | null = null;
     const release = () => {
       for (const track of stream.getTracks()) track.stop();
+      audio?.close().catch(() => undefined);
+      setAnalyser(null);
     };
     // The field went while the browser asked for the microphone: released at once.
     if (isGone.current) {
@@ -108,6 +112,19 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
     // Set once started: onstop, which clears it, only fires later.
     const timer = window.setTimeout(() => rec.stop(), MAX_RECORDING_MS);
     recorder.current = rec;
+    // The live level meter is extra: a browser without Web Audio records all the same.
+    try {
+      audio = new AudioContext();
+      // Created after the microphone prompt, it may start suspended: its bars would stay flat.
+      audio.resume().catch(() => undefined);
+      const node = audio.createAnalyser();
+      node.fftSize = 512;
+      audio.createMediaStreamSource(stream).connect(node);
+      setAnalyser(node);
+    } catch {
+      audio?.close().catch(() => undefined);
+      audio = null;
+    }
     setStartedAt(Date.now());
     setPhase("recording");
   };
@@ -118,5 +135,5 @@ export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
     else if (phase === "idle") start().catch(() => setNote("failed"));
   };
 
-  return { phase, startedAt, note, isBlocked: block !== null, toggle };
+  return { phase, startedAt, analyser, note, isBlocked: block !== null, toggle };
 }

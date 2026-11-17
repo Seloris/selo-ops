@@ -1,7 +1,8 @@
-import { useRef, type ComponentProps } from "react";
+import { useEffect, useRef, type ComponentProps } from "react";
 import { t } from "../lib/i18n/index.ts";
 import { useDictation } from "../lib/useDictation.ts";
 import { useNow } from "../lib/useNow.ts";
+import { micLevel } from "../lib/wav.ts";
 import { ErrorMessage } from "./ErrorMessage.tsx";
 import { MicIcon, StopIcon } from "./icons.tsx";
 import inputStyles from "./TextInput.module.css";
@@ -11,6 +12,31 @@ import styles from "./TextArea.module.css";
 function Elapsed({ since }: { since: number }) {
   const seconds = Math.max(0, Math.floor((useNow(1000) - since) / 1000));
   return <span>{`${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`}</span>;
+}
+
+// app FR-19: the microphone's live level, as bars; set on a CSS variable each frame, never through React state.
+function LevelMeter({ analyser }: { analyser: AnalyserNode }) {
+  const meter = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    const samples = new Float32Array(analyser.fftSize);
+    let frame = 0;
+    const draw = () => {
+      analyser.getFloatTimeDomainData(samples);
+      meter.current?.style.setProperty("--level", String(micLevel(samples)));
+      frame = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [analyser]);
+  return (
+    <span ref={meter} className={styles.meter} aria-hidden="true">
+      <span />
+      <span />
+      <span />
+      <span />
+      <span />
+    </span>
+  );
 }
 
 // The text field's recipe, on several lines, with its « Dicter » button inside the app shell (app FR-19, FR-20).
@@ -23,7 +49,7 @@ export function TextArea({ ref, ...props }: Omit<ComponentProps<"textarea">, "cl
     else if (ref) ref.current = element;
   };
   if (dictation === null) return <textarea ref={setRef} className={`${inputStyles.input} ${styles.area}`} {...props} />;
-  const { phase, startedAt, note, isBlocked, toggle } = dictation;
+  const { phase, startedAt, analyser, note, isBlocked, toggle } = dictation;
   const label = phase === "recording" ? t("app.dictation.stop") : phase === "transcribing" ? t("app.dictation.transcribing") : t("app.dictation.start");
   return (
     <div className={styles.dictated}>
@@ -31,7 +57,7 @@ export function TextArea({ ref, ...props }: Omit<ComponentProps<"textarea">, "cl
         <textarea ref={setRef} className={`${inputStyles.input} ${styles.area} ${styles.withMic}`} {...props} />
         <button
           type="button"
-          className={`${styles.mic} ${isBlocked ? styles.blocked : ""} ${phase === "recording" ? styles.recording : ""}`}
+          className={`${styles.mic} ${isBlocked ? styles.blocked : ""} ${phase === "recording" ? styles.recording : ""} ${phase === "transcribing" ? styles.transcribing : ""}`}
           aria-label={label}
           aria-pressed={phase === "recording"}
           title={label}
@@ -43,6 +69,7 @@ export function TextArea({ ref, ...props }: Omit<ComponentProps<"textarea">, "cl
           {phase === "recording" && (
             <>
               <span>{label}</span>
+              {analyser !== null && <LevelMeter analyser={analyser} />}
               <Elapsed since={startedAt} />
             </>
           )}

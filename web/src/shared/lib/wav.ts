@@ -22,3 +22,10 @@ export function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffe
   });
   return view.buffer;
 }
+
+// app FR-19: the microphone's live level, 0 to 1, from one frame of samples; the square root lifts speech, quiet next to a full scale.
+export function micLevel(samples: Float32Array): number {
+  if (samples.length === 0) return 0;
+  const rms = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+  return Math.min(1, Math.sqrt(rms) * 2);
+}

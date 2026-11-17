@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeWav } from "./wav.ts";
+import { encodeWav, micLevel } from "./wav.ts";
 
 describe("encodeWav", () => {
   const ascii = (view: DataView, at: number, length: number) => String.fromCharCode(...Array.from({ length }, (_, i) => view.getUint8(at + i)));
@@ -25,5 +25,24 @@ describe("encodeWav", () => {
     const view = new DataView(encodeWav(new Float32Array([0, 0.5, -1, 1, 2, -3]), 16000));
     const samples = Array.from({ length: 6 }, (_, i) => view.getInt16(44 + i * 2, true));
     expect(samples).toEqual([0, 16383, -32768, 32767, 32767, -32768]);
+  });
+});
+
+describe("micLevel", () => {
+  it("reads silence as 0", () => {
+    expect(micLevel(new Float32Array(128))).toBe(0);
+  });
+
+  it("grows with the loudness, capped at 1", () => {
+    const quiet = micLevel(new Float32Array(128).fill(0.02));
+    const loud = micLevel(new Float32Array(128).fill(0.1));
+    expect(quiet).toBeGreaterThan(0);
+    expect(loud).toBeGreaterThan(quiet);
+    expect(micLevel(new Float32Array(128).fill(1))).toBe(1);
+    expect(micLevel(new Float32Array(128).fill(-1))).toBe(1);
+  });
+
+  it("reads no samples as 0", () => {
+    expect(micLevel(new Float32Array(0))).toBe(0);
   });
 });

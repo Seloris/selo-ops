@@ -62,7 +62,81 @@
   opacity: 0.45;
 }
 
+/* app FR-19: recording reads at a glance, in rose with a pulsing ring, the live level beside the time. */
 .recording {
-  color: var(--text);
+  color: var(--danger);
   font-weight: 600;
+  background: var(--danger-soft);
+}
+
+.recording:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+/* A ring of its own, so the pulse never hides the focus ring (box-shadow). */
+.recording::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--danger);
+  pointer-events: none;
+  animation: recording-pulse 1.6s ease-out infinite;
+}
+
+@keyframes recording-pulse {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.15, 1.35);
+  }
+}
+
+.meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+
+.meter > span {
+  width: 3px;
+  height: 100%;
+  background: currentColor;
+  border-radius: 999px;
+  transform: scaleY(calc(0.15 + var(--level, 0) * var(--k)));
+  transition: transform 0.08s linear;
+}
+
+.meter > span:nth-child(1),
+.meter > span:nth-child(5) {
+  --k: 0.45;
+}
+
+.meter > span:nth-child(2),
+.meter > span:nth-child(4) {
+  --k: 0.7;
+}
+
+.meter > span:nth-child(3) {
+  --k: 0.85;
+}
+
+/* Transcribing: disabled, yet read in full, its icon breathing until the text arrives. */
+.transcribing:disabled {
+  opacity: 1;
+  color: var(--text);
+}
+
+.transcribing svg {
+  animation: transcribing-breathe 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes transcribing-breathe {
+  to {
+    opacity: 0.35;
+  }
 }

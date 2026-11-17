@@ -4,6 +4,8 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Changed — While « Dicter » records, its button now turns rose with a pulsing ring and shows your microphone's live level in moving bars beside the time elapsed; during « Transcription… » its icon breathes until the text arrives.
+- Changed — On Sessions live, an orchestrator now reads « orchestrateur » in violet as its type of work, in the list, the cards, the detail and its « Déroulé de la session », instead of « libre ».
 - Fixed — « Dicter » no longer fails without a word when the browser cannot start the recording: the field now says « Transcription impossible, réessaie. » and the microphone is released.
 - Fixed — An orchestrator you stop with « Arrêter » now stays stopped: Selo Ops keeps its sub-sessions' news and tells it only once you have resumed it yourself and it can take a message again.
 - Added — An orchestrator now hears of its sub-sessions by itself: when one finishes, ends its turn, stops, or waits on your answer, permission or commit, Selo Ops tells the orchestrator once it is free, and it sums up for you what is done and what waits on you. ([blueprint](blueprints/2026-11-17-orchestrator-events.md))
