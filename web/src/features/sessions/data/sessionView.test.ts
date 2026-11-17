@@ -305,6 +305,106 @@ describe("groupSessions", () => {
   });
 });
 
+describe("pinned sessions (sessions-live FR-09, FR-42)", () => {
+  const all = { projectIds: null, search: "" };
+
+  it("with no grouping, puts a pinned tree first, the others after in their usual order", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "a", state: "awaiting-answer" }),
+      buildSession({ id: "w", state: "working" }),
+      buildSession({ id: "d", state: "job-done" }),
+    ];
+
+    // Act
+    const blocks = groupSessions(sessions, "none", all, byId, new Set(["d"]));
+
+    // Assert
+    expect(blocks.map((b) => ids(b.sessions))).toEqual([["d", "a", "w"]]);
+  });
+
+  it("grouped by state, puts a pinned session first within its state's group", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "a", state: "awaiting-answer" }),
+      buildSession({ id: "s", state: "stopped" }),
+      buildSession({ id: "w", state: "working" }),
+    ];
+
+    // Act
+    const blocks = groupSessions(sessions, "status", all, byId, new Set(["s"]));
+
+    // Assert
+    expect(blocks.map((b) => [b.key, ids(b.sessions)])).toEqual([
+      ["todo", ["s", "a"]],
+      ["run", ["w"]],
+    ]);
+  });
+
+  it("by project, puts a pinned session first within its project, and its project first", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "l1", projectId: "p-ledger", state: "awaiting-answer" }),
+      buildSession({ id: "h1", projectId: "p-harbor", state: "awaiting-commit" }),
+      buildSession({ id: "h2", projectId: "p-harbor", state: "job-done" }),
+    ];
+
+    // Act
+    const blocks = groupSessions(sessions, "project", all, byId, new Set(["h2"]));
+
+    // Assert
+    expect(blocks.map((b) => [b.key, ids(b.sessions)])).toEqual([
+      ["p-harbor", ["h2", "h1"]],
+      ["p-ledger", ["l1"]],
+    ]);
+  });
+
+  it("orders several pinned trees as usual: state, then the most recently updated", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "a", state: "awaiting-answer" }),
+      buildSession({ id: "old", state: "job-done", updatedAt: ago(30) }),
+      buildSession({ id: "new", state: "job-done", updatedAt: ago(2) }),
+    ];
+
+    // Act
+    const blocks = groupSessions(sessions, "none", all, byId, new Set(["old", "new"]));
+
+    // Assert
+    expect(blocks.map((b) => ids(b.sessions))).toEqual([["new", "old", "a"]]);
+  });
+
+  it("pulls a tree up when a child not archived is pinned, never for an archived pinned child", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "a", state: "awaiting-answer" }),
+      buildSession({ id: "root", state: "job-done" }),
+      buildSession({ id: "kid", parentId: "root", state: "job-done" }),
+      buildSession({ id: "root2", state: "job-done", updatedAt: ago(5) }),
+      buildSession({ id: "gone", parentId: "root2", isArchived: true, archivedAt: ago(3), state: "job-done" }),
+    ];
+
+    // Act
+    const pulled = groupSessions(sessions, "none", all, byId, new Set(["kid"]));
+    const notPulled = groupSessions(sessions, "none", all, byId, new Set(["gone"]));
+
+    // Assert
+    expect(pulled.map((b) => ids(b.sessions))).toEqual([["root", "kid", "a", "root2", "gone"]]);
+    expect(notPulled.map((b) => ids(b.sessions))).toEqual([["a", "root", "kid", "root2", "gone"]]);
+  });
+
+  it("puts a pinned closed session first among the closed ones", () => {
+    // Arrange
+    const sessions = [buildSession({ id: "c1", isClosed: true, state: "stopped" }), buildSession({ id: "c2", isClosed: true, state: "job-done" })];
+
+    // Act
+    const closed = closedSessions(sessions, all, byId, new Set(["c2"]));
+
+    // Assert
+    expect(ids(closed.sessions)).toEqual(["c2", "c1"]);
+  });
+});
+
 describe("closedSessions and archivedSessions", () => {
   it("lists the closed sessions not archived, and the archived ones newest archive first", () => {
     // Arrange

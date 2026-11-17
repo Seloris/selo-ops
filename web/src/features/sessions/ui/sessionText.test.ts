@@ -406,14 +406,14 @@ describe("archiveConfirmOf (sessions-live FR-22, FR-65)", () => {
     });
   });
 
-  it("asks « Arrêter et archiver ? » on a finished CLI session that holds a note or is flagged", () => {
+  it("asks « Arrêter et archiver ? » on a finished CLI session that holds a note or is pinned", () => {
     // Act
     const noted = archiveConfirmOf(buildSession({ origin: "cli", canStop: true, state: "job-done", note: "À relire" }), false);
     const flagged = archiveConfirmOf(buildSession({ origin: "cli", canStop: true, state: "job-done" }), true);
 
     // Assert
     expect(noted).toMatchObject({ title: "Arrêter et archiver ?", message: "Elle sera d’abord arrêtée dans Claude Code. Elle porte une note. Elle quittera la liste ; tu pourras la désarchiver." });
-    expect(flagged).toMatchObject({ title: "Arrêter et archiver ?", message: "Elle sera d’abord arrêtée dans Claude Code. Elle est marquée comme importante. Elle quittera la liste ; tu pourras la désarchiver." });
+    expect(flagged).toMatchObject({ title: "Arrêter et archiver ?", message: "Elle sera d’abord arrêtée dans Claude Code. Elle est épinglée. Elle quittera la liste ; tu pourras la désarchiver." });
   });
 
   it("asks « Archiver cette session ? » on a CLI session already stopped, or whose job id is unknown: nothing to stop", () => {
@@ -460,7 +460,7 @@ describe("bulkArchiveConfirmOf (sessions-live FR-79)", () => {
     expect(confirm).toEqual({
       title: "Archiver ces 4 sessions ?",
       confirmLabel: "Archiver quand même",
-      message: "1 est marquée comme importante. 3 ne sont pas terminées (« En cours », « Attend ta réponse »). 1 porte une note. Elles quitteront la liste ; tu pourras les désarchiver.",
+      message: "1 est épinglée. 3 ne sont pas terminées (« En cours », « Attend ta réponse »). 1 porte une note. Elles quitteront la liste ; tu pourras les désarchiver.",
     });
   });
 

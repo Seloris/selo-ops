@@ -524,12 +524,12 @@ export function SlidersIcon() {
   );
 }
 
-// Filled once the session is flagged (sessions-live FR-42).
-export function FlagIcon({ isFilled = false }: { isFilled?: boolean }) {
+// A push pin, filled once the session is pinned (sessions-live FR-42).
+export function PinIcon({ isFilled = false }: { isFilled?: boolean }) {
   return (
     <svg {...iconProps}>
-      <path d="M4 22V15" />
-      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" fill={isFilled ? "currentColor" : "none"} />
+      <path d="M12 17v5" />
+      <path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z" fill={isFilled ? "currentColor" : "none"} />
     </svg>
   );
 }

@@ -591,8 +591,10 @@ export function SessionsLivePage() {
   const counts = query.data ? countsOf(sessions) : null;
   const openByProject = openCountByProject(sessions);
   const outdatedIds = outdatedIdsOf(sessions, query.data?.plugins ?? []);
-  const blocks = groupSessions(sessions, settings.grouping, filters, projectsById);
-  const closed = closedSessions(sessions, filters, projectsById);
+  // sessions-live FR-09: the pinned sessions come first.
+  const pinnedIds = new Set(sessions.filter((s) => flags.isFlagged(s.id)).map((s) => s.id));
+  const blocks = groupSessions(sessions, settings.grouping, filters, projectsById, pinnedIds);
+  const closed = closedSessions(sessions, filters, projectsById, pinnedIds);
   const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived).length;
   // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
   const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));

@@ -1,8 +1,8 @@
 import type { components } from "../../api/schema.d.ts";
 import { readStored } from "./storage.ts";
 
-// sessions-live FR-42, app FR-05, FR-07: the notify choice Selo Ops keeps: the states that notify, the sessions flagged
-// as important, and those of them whose switch is on (always a subset of `flagged`).
+// sessions-live FR-42, app FR-05, FR-07: the notify choice Selo Ops keeps: the states that notify, the sessions pinned
+// (`flagged`, sessions-live FR-42), and those of them whose switch is on (always a subset of `flagged`).
 export type NotifyChoice = components["schemas"]["NotifyChoice"];
 type State = NotifyChoice["states"][number];
 const STATES: ReadonlySet<string> = new Set<State>(["awaiting-answer", "awaiting-permission", "awaiting-commit", "stopped", "working", "turn-ended", "job-done"]);

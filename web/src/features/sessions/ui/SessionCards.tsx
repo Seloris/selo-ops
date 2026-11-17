@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/sessionView.ts";
-import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
+import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
 import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
@@ -148,7 +148,7 @@ export function SessionCards({
                     <NoteIcon />
                     {t("sessions.actions.note")}
                   </Button>
-                  <FlagButton id={s.id} flags={actions.flags} />
+                  <PinButton id={s.id} flags={actions.flags} />
                 </>
               )}
               {s.canStop && (

@@ -1,7 +1,7 @@
 import { toggleFlag, toggleNotify } from "../../../shared/lib/flags.ts";
 import { useNotifyChoice } from "../../settings/data/useNotifyChoice.ts";
 
-// sessions-live FR-42: the sessions flagged as important and their « Me notifier » switches, kept by Selo Ops.
+// sessions-live FR-42: the pinned sessions (the choice's `flagged` ids) and their « Me notifier » switches, kept by Selo Ops.
 export interface SessionFlags {
   isFlagged(id: string): boolean;
   isNotified(id: string): boolean;

@@ -2,13 +2,13 @@ import { useState, type CSSProperties, type MouseEvent } from "react";
 import type { SessionFlags } from "../data/useSessionFlags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { FlagIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
+import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isLaunch, isOpen, isTodo, worktreeOf, type Session, type TreeNode } from "../data/sessionView.ts";
 import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
-import { FlagButton } from "./FlagControls.tsx";
+import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
 import { totalTokens } from "./usage.ts";
@@ -36,7 +36,7 @@ export interface SessionActions {
   onRename: (session: Session) => void;
   onCopyResume: (session: Session) => void;
   onCopyId: (session: Session) => void;
-  // sessions-live FR-42: the flags, kept in the browser.
+  // sessions-live FR-42: the pins, kept by Selo Ops.
   flags: SessionFlags;
 }
 
@@ -144,7 +144,7 @@ function RowActions({ session: s, actions, className }: { session: Session; acti
   return (
     <span className={className}>
       <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
-      <FlagButton id={s.id} flags={actions.flags} />
+      <PinButton id={s.id} flags={actions.flags} />
       <IconButton
         label={s.note ? t("sessions.actions.editNote") : t("sessions.actions.note")}
         tone={s.note ? "mark" : "muted"}
@@ -161,7 +161,7 @@ function RowActions({ session: s, actions, className }: { session: Session; acti
 }
 
 // sessions-live FR-82: while a session is open, one compact row per session — the state's dot, the request and the age
-// with the note's and the flag's marks, then the type of work, the worktree's tree and the context; the buttons of FR-11
+// with the note's and the pin's marks, then the type of work, the worktree's tree and the context; the buttons of FR-11
 // in the age's place while the row is hovered or focused.
 export function CompactSessionList({
   sessions,
@@ -222,8 +222,8 @@ export function CompactSessionList({
                 </span>
               )}
               {actions.flags.isFlagged(s.id) && (
-                <span className={styles.cflag} title={t("sessions.row.flagged")}>
-                  <FlagIcon isFilled />
+                <span className={styles.cflag} title={t("sessions.row.pinned")}>
+                  <PinIcon isFilled />
                 </span>
               )}
               <AgeLabel session={s} now={now} />

@@ -21,7 +21,7 @@ import { runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
-import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
+import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { LaunchButton, LaunchedMark } from "./NextAction.tsx";
 import { SubSessionList } from "./SubSessions.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
@@ -605,7 +605,7 @@ export function SessionDetail({
             {t("sessions.actions.stop")}
           </Button>
         )}
-        {!isLaunch(s) && <FlagButton id={s.id} flags={actions.flags} />}
+        {!isLaunch(s) && <PinButton id={s.id} flags={actions.flags} />}
         {!isLaunch(s) && (
           <Dropdown
             trigger={<MoreIcon />}

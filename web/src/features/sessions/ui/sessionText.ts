@@ -273,11 +273,11 @@ export function stopConfirmOf(s: Session): Confirm | null {
   };
 }
 
-// sessions-live FR-22, FR-65: a finished session with no note nor flag archives at once (null); any other asks first, naming
+// sessions-live FR-22, FR-65: a finished session with no note nor pin archives at once (null); any other asks first, naming
 // why; a CLI session to stop (FR-64) is stopped first, so its confirmation reads « Arrêter et archiver ? ».
 export function archiveConfirmOf(s: Session, isFlagged: boolean): Confirm | null {
   const reasons = [
-    isFlagged && t("sessions.archiveConfirm.flagged"),
+    isFlagged && t("sessions.archiveConfirm.pinned"),
     !isFinished(s) && t("sessions.archiveConfirm.notDone", { state: stateLabel(s) }),
     s.note && t("sessions.archiveConfirm.hasNote"),
   ].filter((line): line is string => typeof line === "string");
@@ -303,7 +303,7 @@ export function bulkArchiveConfirmOf(sessions: Session[], isFlagged: (id: string
   const states = [...new Set(notDone.map(stateLabel))].map((label) => `« ${label} »`).join(", ");
   const lines = [
     toStop > 0 && tn("sessions.bulkArchive.willStop", toStop),
-    flagged > 0 && tn("sessions.bulkArchive.flagged", flagged),
+    flagged > 0 && tn("sessions.bulkArchive.pinned", flagged),
     notDone.length > 0 && tn("sessions.bulkArchive.notDone", notDone.length, { states }),
     noted > 0 && tn("sessions.bulkArchive.hasNote", noted),
     t("sessions.bulkArchive.after"),

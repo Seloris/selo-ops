@@ -452,7 +452,7 @@
   margin-left: 0;
 }
 
-/* The age, with the note's and the flag's marks, at the end of the request's line. */
+/* The age, with the note's and the pin's marks, at the end of the request's line. */
 .cage {
   grid-column: 2;
   grid-row: 1;
