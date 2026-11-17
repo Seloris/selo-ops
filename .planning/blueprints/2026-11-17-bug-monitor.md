@@ -59,4 +59,4 @@ Pages: none (« Réglages » of `app`) · Domain: `bug-monitor` (new), `session`
 - [x] Stage 2 — web
 - [x] Review
 - [x] Browser test
-- [ ] Spec merged
+- [x] Spec merged

@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Added — « Réglages › Lancement » has a « Moniteur de bugs » switch (usable once « Lancer les sessions en CLI » is on): Selo Ops then keeps one background session, always the same, that analyses every session reaching « Job done » and notes the bugs it finds in a bug list; it shows in Sessions live and you can talk to it anytime. ([blueprint](blueprints/2026-11-17-bug-monitor.md))
 - Fixed — An orchestrator's title on Sessions live now stays your request instead of turning into « Selo Ops : du nouveau dans tes sessions enfants… » each time Selo Ops tells it about its sub-sessions; its « Déroulé » still lists those messages.
 - Fixed — A session an orchestrator starts now keeps its accented letters (é, è, ê) in its request and title instead of « � » diamonds; sessions already started keep their diamonds, which came in with their request.
 - Changed — In a session's detail on Sessions live, « Écran » is now a tab after « Conversation », filling the panel, instead of a folded section at the bottom of « Détails »; « Voir l'écran » opens that tab, and « Conversation » stays the tab shown by default.
