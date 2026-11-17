@@ -1,0 +1,39 @@
+# Worker runs
+
+Pages: `sessions-live` · Domain: `worker`, `session` · Components: `api`, `web`
+
+## Spec delta
+- worker + BR-10 — Selo Ops records each worker session it starts as a run of the « Vérificateur », as soon as Claude Code gives its session id, and keeps that record for good, whatever the session's name, so that Sessions live tells the worker's runs from the other sessions (`sessions-live` FR-93).
+- session ~ BR-01 — « its own data (archives, notes, names, » → « its own data (archives, notes, names, worker runs (`worker` BR-10), »
+- sessions-live + FR-93 — The worker's runs (`worker` BR-10) show as one session, the newest run, wherever its state, the grouping and the filters put it, open, closed or archived; the older runs are left out of the list, of « Archivées », of the counts and of the search, and are reached from the newest run's centre (FR-94), so that the worker's past batches never pile up in the list.
+- sessions-live + FR-94 — The centre of a worker run shows « Exécutions précédentes » with its count, folded at first, after « Action suivante »: every other run of the worker, newest first, each with its state's badge, its title, the day and time it was created and its age, a click opening it; left out when the worker has a single run.
+- sessions-live ~ FR-17 — « opened, it lists the archived sessions in the current view » → « opened, it lists the archived sessions in the current view, the worker's older runs aside (FR-93) »
+
+## Business decisions
+- Which run is the worker's one line? → The newest run, whatever its state: « En cours » while it works (grouped by status), « Tour terminé » between batches, « Arrêtée » once a switch went off, in « Archivées » if the person archived it (the request's « dans En cours » read as an example; one rule covers every case, no special slot).
+- Where is the history of the runs? → A section « Exécutions précédentes » in the centre of any worker run, each run opening as any session (the `worker` Non-goals exclude a page of workers).
+- Runs started before this work? → Those still named « Worker Vérificateur » (`worker` BR-09), and the current worker, are recorded once at the migration, so that today's archived pile goes; unnamed (before BR-09) or renamed ones stay ordinary archived sessions (Selo Ops kept no other record of them).
+- The proposals a hidden older run launched (`session` BR-38)? → Shown on their own, as any child whose parent does not show (`sessions-live` FR-91 of the open `sub-sessions` blueprint): no new rule.
+- A worker type or a mark on the row? → No: one worker (`worker` Non-goals), its name already titles the row (`sessions-live` FR-86).
+
+## Technical defaults
+- The key → a small table of worker runs (session id, when), written by the worker's launch next to its name (`worker` BR-09), a failed save logged, never failing the launch; the migration backfills it from the session names « Worker Vérificateur » and the worker setting's current session id.
+- Contract → every session carries a boolean saying it is a worker run; handoff regenerated; the web picks the newest run and the history in the session view helpers, by creation date.
+- Demo → the seed holds three worker runs, two archived, so the history shows.
+- Order → built after `sub-sessions` (`Spec merged`): its uncommitted web stage edits the same session view, list, detail and page files and the generated web schema, and takes FR-90 to FR-92 of `sessions-live`; build waits for those files to be committed (the shared-checkout rule).
+
+## Stages
+1. api — `feat(worker-runs): api — worker runs recorded at launch and flagged on every session`
+2. web — `feat(worker-runs): web — the worker as one row, « Exécutions précédentes » in its centre`
+
+## Tests
+- api: a worker launch with a session id records the run and the sessions list flags it, others not; no session id records none; a failing save keeps the launch and the saved state; the migration's backfill flags a session named « Worker Vérificateur » and the setting's current worker; the demo seed holds three runs.
+- web: Vitest on the session view: only the newest worker run is listed, wherever its state (open, closed, archived), the older ones out of « Archivées », the counts and the search; the history lists the other runs newest first; a single run shows no history.
+- browser (demo): one worker row, « Archivées » without the past runs, « Exécutions précédentes » unfolds and opens a past run, whose centre lists the others; at 1280 and 375 px.
+
+## Progress
+- [ ] Stage 1 — api
+- [ ] Stage 2 — web
+- [ ] Review
+- [ ] Browser test
+- [ ] Spec merged
