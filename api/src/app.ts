@@ -104,13 +104,14 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const sessionNames = createSessionNameRepository(db);
   const sessionParents = createSessionParentRepository(db);
   const sessionOrchestrators = createSessionOrchestratorRepository(db);
+  const sessionStops = createSessionStopRepository(db);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
     archives: createSessionArchiveRepository(db),
     notes: createSessionNoteRepository(db),
     names: sessionNames,
-    stops: createSessionStopRepository(db),
+    stops: sessionStops,
     stopper: sessionStopper,
     screenReader: sessionScreenReader,
     linkReader: createSessionLinkReader(claudeSessionsDir),
@@ -149,7 +150,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, sessions, clock });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, stops: sessionStops, sessions, clock });
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
   // sessions per tick for the pushes, the orchestrators' events (`session` BR-42) and the children done (BR-40).
   const watch = () => {

@@ -7,7 +7,7 @@ import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionOrchestrators } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
-import { buildPendingFile, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildPendingFile, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `session` BR-41, BR-42: an orchestrator recorded at its launch, its children's states queued on the watch's tick and
@@ -23,7 +23,7 @@ describe("orchestrator events", () => {
   let root: string;
 
   beforeAll(async () => {
-    ctx = await createTestContext();
+    ctx = await createTestContext({ replyStopPoll: { intervalMs: 10, attempts: 5 } });
   });
 
   beforeEach(async () => {
@@ -290,6 +290,59 @@ describe("orchestrator events", () => {
       // Assert
       expect(afterOneRead[ORCHESTRATOR_ID]).toHaveLength(1);
       expect(await queued()).toEqual({});
+    });
+
+    it("keeps the events of an orchestrator Selo Ops stopped, and sends them once a new run of the person's ends", async () => {
+      // Arrange
+      const { orchestrator, child, watch } = await start("working");
+      await request(ctx.app).post(`/v1/sessions/${ORCHESTRATOR_ID}/stop`).expect(204);
+
+      // Act
+      move(child, "awaiting-answer");
+      await watch.tick();
+      await watch.tick();
+      const stopped = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+      const keptWhileStopped = ctx.resumes.length;
+      const queuedWhileStopped = await queued();
+      move(orchestrator, "turn-ended", { id: "run-person" });
+      await watch.tick();
+      await resumed();
+      await drained();
+
+      // Assert
+      expect(stopped).toMatchObject({ state: "stopped", isStopped: true });
+      expect(keptWhileStopped).toBe(0);
+      expect(queuedWhileStopped[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(ctx.resumes).toHaveLength(1);
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer`);
+    });
+
+    it("tries again a minute later a send whose resume failed after the reply's own stop", async () => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+      ctx.seed.running(buildRunningStatusFile({ sessionId: ORCHESTRATOR_ID, kind: "bg", jobId: "bg-1234", status: "idle" }));
+      ctx.answerStop(() => {
+        ctx.clearStatus();
+        return Promise.resolve();
+      });
+      ctx.answerResume(() => Promise.reject(new Error("claude exploded")));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      // Act
+      move(child, "awaiting-answer");
+      await watch.tick();
+      await vi.waitFor(() => expect(logged).toHaveBeenCalled());
+      const stopped = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+      ctx.clock.set("2026-01-01T00:01:00.000Z");
+      ctx.answerResume((input) => Promise.resolve<BackgroundJob>({ id: "bg-5678", sessionId: input.sessionId }));
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(2));
+      await drained();
+
+      // Assert
+      expect(ctx.stops).toEqual(["bg-1234"]);
+      expect(stopped).toMatchObject({ state: "stopped", isStopped: true });
+      logged.mockRestore();
     });
 
     it("drops the events of an orchestrator archived or closed", async () => {

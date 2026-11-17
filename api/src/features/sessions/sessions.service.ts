@@ -604,7 +604,7 @@ export function createSessionService({
   // `session` BR-26: through Claude Code's own stop; the stop is kept only once it succeeded. One stop at a time per
   // session: a second click while Claude Code works never runs `claude stop` twice.
   const stopping = new Set<string>();
-  const stopNow = async (id: string, runId: string, jobId: string) => {
+  const stopNow = async (id: string, runId: string, jobId: string, isBeforeReply = false) => {
     if (stopping.has(id)) throw new ConflictError("already_stopped", STOP_REFUSALS.already_stopped);
     stopping.add(id);
     try {
@@ -613,7 +613,7 @@ export function createSessionService({
       } catch (error) {
         throw toStopAppError(error);
       }
-      await stops.save({ sessionId: id, runId, stoppedAt: clock.now() });
+      await stops.save({ sessionId: id, runId, stoppedAt: clock.now(), isBeforeReply });
     } finally {
       stopping.delete(id);
     }
@@ -731,7 +731,7 @@ export function createSessionService({
         if (running !== undefined) {
           const jobId = jobIdOf(running.jobId) ?? (await findSession(id)).link?.jobId ?? null;
           if (jobId === null) throw new ConflictError("no_job_id", REPLY_REFUSALS.no_job_id);
-          await stopNow(id, runId, jobId);
+          await stopNow(id, runId, jobId, true);
           // Claude Code removes the status file before its process ends, and its daemon holds the session a moment after the
           // process: a resume sent meanwhile starts a copy. Both awaited, then one more interval.
           const pids = live.map((status) => status.pid);

@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Fixed — An orchestrator you stop with « Arrêter » now stays stopped: Selo Ops keeps its sub-sessions' news and tells it only once you have resumed it yourself and it can take a message again.
 - Added — An orchestrator now hears of its sub-sessions by itself: when one finishes, ends its turn, stops, or waits on your answer, permission or commit, Selo Ops tells the orchestrator once it is free, and it sums up for you what is done and what waits on you. ([blueprint](blueprints/2026-11-17-orchestrator-events.md))
 - Changed — The « Vérificateur » worker is gone: « Réglages › Lancement » no longer shows « Worker de vérification », and its past sessions now show as ordinary sessions, without « Exécutions précédentes »; archive or clear them as any other. ([blueprint](blueprints/2026-11-17-remove-worker.md))
 - Changed — Dictation now transcribes on this machine with your own Whisper model: in « Réglages › Dictée », give the full path of whisper.cpp's program and of your ggml model instead of an OpenAI key; the audio never leaves the machine, and a path to no file is refused. ([blueprint](blueprints/2026-11-17-local-dictation.md))

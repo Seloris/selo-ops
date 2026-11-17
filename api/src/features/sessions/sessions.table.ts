@@ -1,4 +1,4 @@
-import { pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 // Selo Ops' own data: the ops export is read-only, so an archive lives here, tied to the run it was made on.
 export const sessionArchives = pgTable("session_archives", {
@@ -28,6 +28,8 @@ export const sessionStops = pgTable("session_stops", {
   sessionId: text().primaryKey(),
   runId: text().notNull(),
   stoppedAt: timestamp({ withTimezone: true }).notNull(),
+  // `session` BR-42: a reply's own stop (BR-29), not one the person made; rows from before it read as the person's.
+  isBeforeReply: boolean().notNull().default(false),
 });
 
 export type SessionStop = typeof sessionStops.$inferSelect;

@@ -160,7 +160,7 @@ describe("sub-sessions", () => {
       // Assert
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now() }]);
       expect(ctx.stops).toEqual(["bg-1234"]);
-      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, stoppedAt: ctx.clock.now() }]);
+      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false }]);
       expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
     });
 

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError } from "../../shared/errors.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import type { SessionOrchestratorRepository } from "./sessions.repository.js";
+import type { SessionOrchestratorRepository, SessionStopRepository } from "./sessions.repository.js";
 import { sessionStateSchema, type Session, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
@@ -68,11 +68,13 @@ const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code
 export function createOrchestratorEvents({
   appSettings,
   orchestrators,
+  stops,
   sessions,
   clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
+  stops: Pick<SessionStopRepository, "list">;
   sessions: Pick<SessionService, "reply">;
   clock: Clock;
 }) {
@@ -147,9 +149,11 @@ export function createOrchestratorEvents({
             // The CLI mode off keeps them, quietly: a reply would refuse.
             if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
             const now = clock.now().getTime();
+            // `session` BR-42: a run the person stopped waits for their own resume; a reply's own stop (BR-29) does not.
+            const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply).map((s) => [s.sessionId, s.runId]));
             for (const [id, events] of Object.entries(queue)) {
               const orchestrator = byId.get(id);
-              if (orchestrator === undefined || !orchestrator.canReply || inFlight.has(id) || now < (retryAt.get(id) ?? 0)) continue;
+              if (orchestrator === undefined || !orchestrator.canReply || personStops.get(id) === orchestrator.runId || inFlight.has(id) || now < (retryAt.get(id) ?? 0)) continue;
               void send(orchestrator, events);
             }
           } catch (error) {

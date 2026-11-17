@@ -1,0 +1,1 @@
+ALTER TABLE "session_stops" ADD COLUMN "is_before_reply" boolean DEFAULT false NOT NULL;

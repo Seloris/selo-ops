@@ -64,7 +64,7 @@ export function createSessionStopRepository(db: Database): SessionStopRepository
       await db
         .insert(sessionStops)
         .values(stop)
-        .onConflictDoUpdate({ target: sessionStops.sessionId, set: { runId: stop.runId, stoppedAt: stop.stoppedAt } });
+        .onConflictDoUpdate({ target: sessionStops.sessionId, set: { runId: stop.runId, stoppedAt: stop.stoppedAt, isBeforeReply: stop.isBeforeReply } });
     },
   };
 }
