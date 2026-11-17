@@ -2,7 +2,8 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { launchedSessionSchema } from "../../src/features/launches/launches.schema.js";
-import { sessionLinks } from "../../src/features/sessions/sessions.table.js";
+import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { sessionLinks, sessionNames } from "../../src/features/sessions/sessions.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -245,5 +246,75 @@ describe("POST /v1/projects/:id/sessions", () => {
     expect(res.status).toBe(502);
     expect((res.body as ProblemDetails).code).toBe("launch_failed");
     expect((res.body as ProblemDetails).detail).toBe("Not logged in");
+  });
+  // sessions-live FR-61, `session` BR-37: the name the person gives in the launch recap.
+  describe("with a name", () => {
+    it("saves it, and the sessions list shows it as the launched session's name", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+
+      // Act
+      const res = await launch(id, body(root, { name: "  Tags du grand livre  " }));
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, name: "Tags du grand livre", updatedAt: ctx.clock.now() }]);
+      const list = sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body);
+      expect(list.sessions.find((s) => s.id === LAUNCHED_SESSION_ID)?.name).toBe("Tags du grand livre");
+    });
+
+    it("keeps the Remote Control name « {projet} · {demande} »", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+
+      // Act
+      const res = await launch(id, body(root, { name: "Tags" }));
+
+      // Assert
+      expect(launchedSessionSchema.parse(res.body).name).toBe("ledger-api · Ajoute un tag");
+      expect(ctx.launches).toMatchObject([{ name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag" }]);
+    });
+
+    it("saves none for an empty or blank name", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+
+      // Act
+      await launch(id, body(root, { name: "" })).expect(201);
+      await launch(id, body(root, { name: "   " })).expect(201);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionNames)).toEqual([]);
+    });
+
+    it("returns 400 and starts nothing for a name of 81 characters", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+
+      // Act
+      const res = await launch(id, body(root, { name: "a".repeat(81) }));
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("saves none when Claude Code's session id is unknown, the session still started", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+      ctx.answerLaunch(() => Promise.resolve({ id: "bg-1234", sessionId: null }));
+
+      // Act
+      const res = await launch(id, body(root, { name: "Tags" }));
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(await ctx.db.select().from(sessionNames)).toEqual([]);
+    });
   });
 });

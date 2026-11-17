@@ -1,7 +1,7 @@
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
-import type { SessionLaunchRepository, SessionLinkRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
+import type { SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
@@ -19,6 +19,7 @@ export function createLaunchService({
   nextLaunches,
   parents,
   orchestrators,
+  names,
   apiUrl,
   clock,
 }: {
@@ -31,6 +32,7 @@ export function createLaunchService({
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
   parents: Pick<SessionParentRepository, "save">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
+  names: Pick<SessionNameRepository, "save">;
   // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
   apiUrl: string;
   clock: Clock;
@@ -103,6 +105,14 @@ export function createLaunchService({
           await orchestrators.save({ sessionId, request: input.title, launchedAt: clock.now() });
         } catch (error) {
           console.error("orchestrator not recorded:", error instanceof Error ? error.message : error);
+        }
+      }
+      // `session` BR-37: written to the store directly, the session not being listed yet; a failure leaves it unnamed.
+      if (sessionId !== null && input.name) {
+        try {
+          await names.save({ sessionId, name: input.name, updatedAt: clock.now() });
+        } catch (error) {
+          console.error("session name not recorded:", error instanceof Error ? error.message : error);
         }
       }
       return { id, sessionId, name, folder: target.root };

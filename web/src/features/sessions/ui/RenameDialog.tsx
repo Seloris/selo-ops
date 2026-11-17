@@ -3,9 +3,8 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
+import { NAME_MAX } from "./newSession.ts";
 import styles from "./NoteDialog.module.css";
-
-const NAME_MAX = 80;
 
 // sessions-live FR-87: a small dialog to give, change or clear a session's name, the request under it; open while mounted.
 export function RenameDialog({

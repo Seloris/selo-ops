@@ -8,6 +8,7 @@ import {
   canOrchestrateFrom,
   commandOf,
   folderOf,
+  launchNameOf,
   launchTitleOf,
   nextLaunchOf,
   isNewWorktree,
@@ -228,6 +229,17 @@ describe("launchTitleOf (sessions-live FR-61, `session` BR-24)", () => {
 
   it("names a review with no request after its command", () => {
     expect(launchTitleOf(p, form({ skill: "review" }))).toBe("/selo-flow:review");
+  });
+});
+
+describe("launchNameOf (sessions-live FR-61, `session` BR-37)", () => {
+  it("sends the recap's name trimmed", () => {
+    expect(launchNameOf("  Tags du grand livre ")).toBe("Tags du grand livre");
+  });
+
+  it("sends none for an empty or blank name", () => {
+    expect(launchNameOf("")).toBeUndefined();
+    expect(launchNameOf("   ")).toBeUndefined();
   });
 });
 

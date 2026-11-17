@@ -3,7 +3,7 @@ import type { SessionLauncher } from "../../src/features/launches/launches.launc
 import { createLaunchService } from "../../src/features/launches/launches.service.js";
 import { createTestClock } from "../setup.js";
 
-// `session` BR-38, BR-41: the parent link and the orchestrator are recorded after the session started; a failed save never
+// `session` BR-37, BR-38, BR-41: the name, the parent link and the orchestrator are recorded after the session started; a failed save never
 // fails the launch.
 
 describe("createLaunchService", () => {
@@ -24,6 +24,7 @@ describe("createLaunchService", () => {
       nextLaunches: { save: ok },
       parents: { save: () => Promise.reject(new Error("disk full")) },
       orchestrators: { save: ok },
+      names: { save: ok },
       apiUrl: "http://127.0.0.1:3000",
       clock: createTestClock(),
     });
@@ -57,6 +58,7 @@ describe("createLaunchService", () => {
       nextLaunches: { save: ok },
       parents: { save: ok },
       orchestrators: { save: () => Promise.reject(new Error("disk full")) },
+      names: { save: ok },
       apiUrl: "http://127.0.0.1:3000",
       clock: createTestClock(),
     });
@@ -68,6 +70,33 @@ describe("createLaunchService", () => {
     // Assert
     expect(launched.sessionId).toBe("0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13");
     expect(logged).toHaveBeenCalledWith("orchestrator not recorded:", "disk full");
+    logged.mockRestore();
+  });
+  it("returns the launched session when its name cannot be saved", async () => {
+    // Arrange
+    const ok = () => Promise.resolve();
+    const service = createLaunchService({
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true },
+      sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
+      appSettings: { isCliLaunch: () => Promise.resolve(true) },
+      launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")) },
+      links: { saveMany: ok },
+      launches: { save: ok },
+      nextLaunches: { save: ok },
+      parents: { save: ok },
+      orchestrators: { save: ok },
+      names: { save: () => Promise.reject(new Error("disk full")) },
+      apiUrl: "http://127.0.0.1:3000",
+      clock: createTestClock(),
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    // Act
+    const launched = await service.launch("C--code-ledger-api", { folder: "C:/code/ledger-api", command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: false, name: "Tags" });
+
+    // Assert
+    expect(launched.sessionId).toBe("0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13");
+    expect(logged).toHaveBeenCalledWith("session name not recorded:", "disk full");
     logged.mockRestore();
   });
 });

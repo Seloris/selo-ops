@@ -29,7 +29,9 @@ import {
   isOrchestratorForm,
   isPilotCard,
   isRequestOptional,
+  launchNameOf,
   launchTitleOf,
+  NAME_MAX,
   offersNewWorktree,
   launchErrorKey,
   projectOfFolder,
@@ -104,6 +106,8 @@ export function NewSessionDialog({
   const [projectId, setProjectId] = useState<string | null>(null);
   const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, ...preset });
   const [isAutoMode, setAutoMode] = useState(prefs.isAutoMode);
+  // FR-61: the recap's name, empty at each window, kept across « Retour ».
+  const [name, setName] = useState("");
   // FR-61: the recap stands in for the form, which keeps its state behind it for « Retour ».
   const [isRecap, setRecap] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -148,8 +152,18 @@ export function NewSessionDialog({
     onPrefs({ isAutoMode: on });
   };
   const start = () => {
+    const launchName = launchNameOf(name);
     if (project && target && isReady && !launch.isPending)
-      onLaunch({ project, folder: target, command, title: launchTitleOf(project, form), isAutoMode, isOrchestrator, ...(exchange ? { freeSessionId: exchange.sessionId } : {}) });
+      onLaunch({
+        project,
+        folder: target,
+        command,
+        title: launchTitleOf(project, form),
+        isAutoMode,
+        isOrchestrator,
+        ...(exchange ? { freeSessionId: exchange.sessionId } : {}),
+        ...(launchName === undefined ? {} : { name: launchName }),
+      });
   };
 
   const requestArea = (label: string, placeholder: string, isBig = false) => (
@@ -588,7 +602,7 @@ export function NewSessionDialog({
             </>
           )}
           {isRecap ? (
-            <Recap projectName={project.name} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} launch={launch} onAutoMode={changeAutoMode} />
+            <Recap projectName={project.name} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
           ) : (
             <div className={styles.body}>{form.mode === "simple" ? simple : advanced}</div>
           )}
@@ -630,8 +644,11 @@ function Recap({
   isNewWorktree,
   command,
   isAutoMode,
+  name,
   launch,
   onAutoMode,
+  onName,
+  onStart,
 }: {
   projectName: string;
   folder: string;
@@ -639,8 +656,12 @@ function Recap({
   isNewWorktree: boolean;
   command: string;
   isAutoMode: boolean;
+  name: string;
   launch: LaunchState;
   onAutoMode(on: boolean): void;
+  onName(text: string): void;
+  // Entrée in the name does as « Lancer ».
+  onStart(): void;
 }) {
   return (
     <section className={styles.recap} aria-label={t("sessions.recap.title")}>
@@ -666,6 +687,26 @@ function Recap({
         <Switch label={t("sessions.recap.autoMode")} checked={isAutoMode} disabled={launch.isPending} onChange={onAutoMode} />
         <code className={styles.flag}>--permission-mode auto</code>
         <span className={styles.hint}>{t("sessions.recap.autoModeHint")}</span>
+      </div>
+      <div className={styles.name}>
+        <Field label={t("sessions.recap.name")} error={null}>
+          {(control) => (
+            <TextInput
+              {...control}
+              value={name}
+              maxLength={NAME_MAX}
+              disabled={launch.isPending}
+              onChange={(event) => onName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  onStart();
+                }
+              }}
+            />
+          )}
+        </Field>
+        <span className={styles.nameCount}>{t("sessions.recap.nameCount", { count: name.trim().length, max: NAME_MAX })}</span>
       </div>
     </section>
   );

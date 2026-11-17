@@ -245,7 +245,14 @@ export interface LaunchRequest {
   isOrchestrator?: boolean;
   // FR-96: the free session whose exchange the orchestrator starts from (`session` BR-43).
   freeSessionId?: string;
+  // FR-61: the session's name (`session` BR-37); none starts it unnamed.
+  name?: string;
 }
+
+// sessions-live FR-61, FR-87, `session` BR-37: the longest name, in the recap and in a rename.
+export const NAME_MAX = 80;
+// Trimmed as the API does; empty sends none.
+export const launchNameOf = (text: string): string | undefined => text.trim() || undefined;
 
 // sessions-live FR-66: an « Action suivante » starts in the checkout holding the session's folder, named after its
 // summary, else its command, in the « Mode auto » FR-61 last remembered; null for a folder in no project.

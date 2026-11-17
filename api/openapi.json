@@ -187,602 +187,6 @@
           "text"
         ]
       },
-      "LaunchedSession": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "folder": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "sessionId",
-          "name",
-          "folder"
-        ]
-      },
-      "LaunchSession": {
-        "type": "object",
-        "properties": {
-          "folder": {
-            "type": "string",
-            "minLength": 1
-          },
-          "command": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 20000
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000
-          },
-          "isAutoMode": {
-            "type": "boolean"
-          },
-          "source": {
-            "type": "object",
-            "properties": {
-              "sessionId": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              "runId": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              }
-            },
-            "required": [
-              "sessionId",
-              "runId"
-            ],
-            "additionalProperties": false
-          },
-          "parentSessionId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  ""
-                ]
-              },
-              {
-                "type": "string",
-                "format": "uuid"
-              }
-            ]
-          },
-          "isOrchestrator": {
-            "type": "boolean"
-          },
-          "freeSessionId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "folder",
-          "command",
-          "title",
-          "isAutoMode"
-        ],
-        "additionalProperties": false
-      },
-      "ProjectsResponse": {
-        "type": "object",
-        "properties": {
-          "projects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProjectOverview"
-            }
-          }
-        },
-        "required": [
-          "projects"
-        ]
-      },
-      "ProjectOverview": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "root": {
-            "type": "string"
-          },
-          "branch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "baseBranch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "seloVersion": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "changedCount": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "unpushedCount": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "worktrees": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "root": {
-                  "type": "string"
-                },
-                "branch": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "aheadCount": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
-                },
-                "changedCount": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "root",
-                "branch",
-                "aheadCount",
-                "changedCount"
-              ]
-            }
-          },
-          "sheets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SpecSheet"
-            }
-          },
-          "blueprints": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Blueprint"
-            }
-          },
-          "mockups": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Mockup"
-            }
-          },
-          "ideaCount": {
-            "type": "integer"
-          },
-          "debtCount": {
-            "type": "integer"
-          },
-          "sessionIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "slots": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProjectSlot"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "root",
-          "branch",
-          "baseBranch",
-          "seloVersion",
-          "changedCount",
-          "unpushedCount",
-          "error",
-          "worktrees",
-          "sheets",
-          "blueprints",
-          "mockups",
-          "ideaCount",
-          "debtCount",
-          "sessionIds",
-          "slots"
-        ]
-      },
-      "SpecSheet": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "page",
-              "domain",
-              "app"
-            ]
-          },
-          "slug": {
-            "type": "string"
-          },
-          "component": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "file": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "route": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "isStub": {
-            "type": "boolean"
-          },
-          "frCount": {
-            "type": "integer"
-          },
-          "brCount": {
-            "type": "integer"
-          },
-          "questionCount": {
-            "type": "integer"
-          },
-          "nextFr": {
-            "type": "string"
-          },
-          "nextBr": {
-            "type": "string"
-          },
-          "lastCommit": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "sha": {
-                "type": "string"
-              },
-              "subject": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "sha",
-              "subject",
-              "at"
-            ]
-          },
-          "openBlueprints": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "kind",
-          "slug",
-          "component",
-          "file",
-          "title",
-          "route",
-          "isStub",
-          "frCount",
-          "brCount",
-          "questionCount",
-          "nextFr",
-          "nextBr",
-          "lastCommit",
-          "openBlueprints"
-        ]
-      },
-      "Blueprint": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "file": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "sheets": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "components": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "state": {
-            "$ref": "#/components/schemas/BlueprintState"
-          },
-          "delta": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "sheet": {
-                  "type": "string"
-                },
-                "op": {
-                  "type": "string"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "sheet",
-                "op",
-                "id",
-                "text"
-              ]
-            }
-          },
-          "decisions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "stages": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "number": {
-                  "type": "integer"
-                },
-                "component": {
-                  "type": "string"
-                },
-                "commit": {
-                  "type": "string"
-                },
-                "sha": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "isDone": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "number",
-                "component",
-                "commit",
-                "sha",
-                "isDone"
-              ]
-            }
-          },
-          "isReviewDone": {
-            "type": "boolean"
-          },
-          "isSpecMerged": {
-            "type": "boolean"
-          },
-          "nextPrompt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sessionIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "worktreeBranch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "modifiedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "file",
-          "title",
-          "sheets",
-          "components",
-          "state",
-          "delta",
-          "decisions",
-          "stages",
-          "isReviewDone",
-          "isSpecMerged",
-          "nextPrompt",
-          "sessionIds",
-          "worktreeBranch",
-          "modifiedAt"
-        ]
-      },
-      "BlueprintState": {
-        "type": "string",
-        "enum": [
-          "draft",
-          "ready",
-          "building",
-          "review",
-          "merging",
-          "done",
-          "legacy"
-        ]
-      },
-      "Mockup": {
-        "type": "object",
-        "properties": {
-          "file": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "worktreeBranch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "file",
-          "title",
-          "worktreeBranch"
-        ]
-      },
-      "ProjectSlot": {
-        "type": "object",
-        "properties": {
-          "number": {
-            "type": "integer"
-          },
-          "root": {
-            "type": "string"
-          },
-          "branch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "startedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "isRunning": {
-            "type": "boolean"
-          },
-          "components": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "mode": {
-                  "type": "string"
-                },
-                "url": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name",
-                "mode",
-                "url"
-              ]
-            }
-          }
-        },
-        "required": [
-          "number",
-          "root",
-          "branch",
-          "startedAt",
-          "isRunning",
-          "components"
-        ]
-      },
-      "ProjectFile": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "path",
-          "text"
-        ]
-      },
       "Session": {
         "type": "object",
         "properties": {
@@ -2026,6 +1430,606 @@
           "text"
         ]
       },
+      "LaunchedSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "name",
+          "folder"
+        ]
+      },
+      "LaunchSession": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "minLength": 1
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "isAutoMode": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "sessionId",
+              "runId"
+            ],
+            "additionalProperties": false
+          },
+          "parentSessionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          },
+          "isOrchestrator": {
+            "type": "boolean"
+          },
+          "freeSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "folder",
+          "command",
+          "title",
+          "isAutoMode"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectsResponse": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectOverview"
+            }
+          }
+        },
+        "required": [
+          "projects"
+        ]
+      },
+      "ProjectOverview": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseBranch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seloVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "unpushedCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "worktrees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "root": {
+                  "type": "string"
+                },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "aheadCount": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "changedCount": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "root",
+                "branch",
+                "aheadCount",
+                "changedCount"
+              ]
+            }
+          },
+          "sheets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecSheet"
+            }
+          },
+          "blueprints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Blueprint"
+            }
+          },
+          "mockups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mockup"
+            }
+          },
+          "ideaCount": {
+            "type": "integer"
+          },
+          "debtCount": {
+            "type": "integer"
+          },
+          "sessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSlot"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "root",
+          "branch",
+          "baseBranch",
+          "seloVersion",
+          "changedCount",
+          "unpushedCount",
+          "error",
+          "worktrees",
+          "sheets",
+          "blueprints",
+          "mockups",
+          "ideaCount",
+          "debtCount",
+          "sessionIds",
+          "slots"
+        ]
+      },
+      "SpecSheet": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "page",
+              "domain",
+              "app"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "component": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "route": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isStub": {
+            "type": "boolean"
+          },
+          "frCount": {
+            "type": "integer"
+          },
+          "brCount": {
+            "type": "integer"
+          },
+          "questionCount": {
+            "type": "integer"
+          },
+          "nextFr": {
+            "type": "string"
+          },
+          "nextBr": {
+            "type": "string"
+          },
+          "lastCommit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sha": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sha",
+              "subject",
+              "at"
+            ]
+          },
+          "openBlueprints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "slug",
+          "component",
+          "file",
+          "title",
+          "route",
+          "isStub",
+          "frCount",
+          "brCount",
+          "questionCount",
+          "nextFr",
+          "nextBr",
+          "lastCommit",
+          "openBlueprints"
+        ]
+      },
+      "Blueprint": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sheets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/BlueprintState"
+          },
+          "delta": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sheet": {
+                  "type": "string"
+                },
+                "op": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sheet",
+                "op",
+                "id",
+                "text"
+              ]
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer"
+                },
+                "component": {
+                  "type": "string"
+                },
+                "commit": {
+                  "type": "string"
+                },
+                "sha": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "isDone": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "number",
+                "component",
+                "commit",
+                "sha",
+                "isDone"
+              ]
+            }
+          },
+          "isReviewDone": {
+            "type": "boolean"
+          },
+          "isSpecMerged": {
+            "type": "boolean"
+          },
+          "nextPrompt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "worktreeBranch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "modifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "file",
+          "title",
+          "sheets",
+          "components",
+          "state",
+          "delta",
+          "decisions",
+          "stages",
+          "isReviewDone",
+          "isSpecMerged",
+          "nextPrompt",
+          "sessionIds",
+          "worktreeBranch",
+          "modifiedAt"
+        ]
+      },
+      "BlueprintState": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "ready",
+          "building",
+          "review",
+          "merging",
+          "done",
+          "legacy"
+        ]
+      },
+      "Mockup": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "worktreeBranch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "file",
+          "title",
+          "worktreeBranch"
+        ]
+      },
+      "ProjectSlot": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "root": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isRunning": {
+            "type": "boolean"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "mode",
+                "url"
+              ]
+            }
+          }
+        },
+        "required": [
+          "number",
+          "root",
+          "branch",
+          "startedAt",
+          "isRunning",
+          "components"
+        ]
+      },
+      "ProjectFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "text"
+        ]
+      },
       "PushKey": {
         "type": "object",
         "properties": {
@@ -3262,167 +3266,6 @@
         }
       }
     },
-    "/v1/projects/{id}/sessions": {
-      "post": {
-        "summary": "Start a Claude Code session in the background, Remote Control on, the command as its first prompt",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LaunchSession"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The session started",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LaunchedSession"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, or no such free session",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "« Lancer les sessions en CLI » is off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Claude Code was not found, or failed to start the session: its own words as the detail",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "Claude Code did not return within 30 s",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/projects": {
-      "get": {
-        "summary": "Every project of the ops export, its checkouts merged per repository, with its specs and blueprints",
-        "responses": {
-          "200": {
-            "description": "The projects",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectsResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/projects/{id}/file": {
-      "get": {
-        "summary": "The raw Markdown of a planning file the export lists for the project, or its ideas or technical debt",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "path",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The file's text",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectFile"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The path is missing",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, a path the export does not list, or a file that cannot be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/sessions": {
       "get": {
         "summary": "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
@@ -4225,6 +4068,167 @@
           },
           "502": {
             "description": "Claude Code was not found, failed, exited non-zero or did not answer within 5 s (screen_failed): its own words as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/sessions": {
+      "post": {
+        "summary": "Start a Claude Code session in the background, Remote Control on, the command as its first prompt",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchSession"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The session started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchedSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no such free session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "« Lancer les sessions en CLI » is off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found, or failed to start the session: its own words as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 30 s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "summary": "Every project of the ops export, its checkouts merged per repository, with its specs and blueprints",
+        "responses": {
+          "200": {
+            "description": "The projects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/file": {
+      "get": {
+        "summary": "The raw Markdown of a planning file the export lists for the project, or its ideas or technical debt",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "path",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file's text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path is missing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, a path the export does not list, or a file that cannot be read",
             "content": {
               "application/problem+json": {
                 "schema": {

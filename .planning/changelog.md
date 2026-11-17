@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Added — The launch recap of « Nouvelle session » has a « Nom (facultatif) » field: the name you type there becomes the new session's title on Sessions live from its start, so you no longer rename it once listed; left empty, the session starts named after its request as before. ([blueprint](blueprints/2026-11-17-session-name.md))
 - Changed — A free session you start an orchestrator from now shows under that orchestrator as one of its sub-sessions, and every child's detail reads « Sous-session de {title} ». ([blueprint](blueprints/2026-11-17-free-session-embed.md))
 - Added — A « Bugs » tab lists the bugs the « Moniteur de bugs » noted, newest first, each with its status, project and age; a bug's detail shows its description, evidence and fix prompt with a link to the session it was found in, and « Envoyer au moniteur » has the monitor start a fix session for an open bug, in a new worktree of its project, shown under the monitor in Sessions live. ([blueprint](blueprints/2026-11-17-bugs-screen.md))
 - Changed — On Sessions live, « Épingler » replaces « Marquer comme importante »: a pinned session now comes first in its list, its group and its project, and keeps its « Me notifier » switch; your existing flags become pins. ([blueprint](blueprints/2026-11-17-session-pin.md))

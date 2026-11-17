@@ -663,9 +663,12 @@ export function SessionsLivePage() {
   };
 
   // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
-  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId }: LaunchRequest) =>
+  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, name }: LaunchRequest) =>
     launch.mutate(
-      { projectId: project.id, body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(freeSessionId === undefined ? {} : { freeSessionId }) } },
+      {
+        projectId: project.id,
+        body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(freeSessionId === undefined ? {} : { freeSessionId }), ...(name === undefined ? {} : { name }) },
+      },
       {
         onSuccess: () => {
           setNewSession(null);

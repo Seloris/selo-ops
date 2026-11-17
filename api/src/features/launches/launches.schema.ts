@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { NAME_MAX } from "../sessions/sessions.schema.js";
 
 export const launchParamsSchema = z.object({ id: z.string().min(1) });
 
@@ -27,6 +28,8 @@ export const launchSessionSchema = z
     isOrchestrator: z.boolean().optional(),
     // sessions-live FR-96: the free session whose exchange the orchestrator starts from (`session` BR-43).
     freeSessionId: z.string().min(1).max(200).optional(),
+    // sessions-live FR-61, `session` BR-37: the session's name, as its rename takes it; empty starts it unnamed.
+    name: z.string().trim().max(NAME_MAX).optional(),
   })
   .refine((l) => l.freeSessionId === undefined || l.isOrchestrator === true, { message: "Only an orchestrator starts from a free session's exchange", path: ["freeSessionId"] })
   .meta({ id: "LaunchSession" });
@@ -57,7 +60,7 @@ registry.registerPath({
   request: { params: launchParamsSchema, body: { content: { "application/json": { schema: launchSessionSchema } } } },
   responses: {
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
-    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange"),
+    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange"),
     404: problem("No such project, or no such free session"),
     409: problem("« Lancer les sessions en CLI » is off"),
     502: problem("Claude Code was not found, or failed to start the session: its own words as the detail"),

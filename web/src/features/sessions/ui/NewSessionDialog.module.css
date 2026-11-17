@@ -686,6 +686,19 @@
   color: var(--text-muted);
 }
 
+/* FR-61: « Nom (facultatif) » and its count under it, at the right. */
+.name {
+  display: grid;
+  gap: 4px;
+}
+
+.nameCount {
+  justify-self: end;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
 .errorDetail {
   display: block;
   margin-top: 4px;

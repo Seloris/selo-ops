@@ -634,6 +634,8 @@
   "sessions.recap.thenWorktree": "puis un nouveau worktree",
   "sessions.recap.autoMode": "Mode auto",
   "sessions.recap.autoModeHint": "Le mode auto de Claude Code au lieu de tes propres réglages de permissions.",
+  "sessions.recap.name": "Nom (facultatif)",
+  "sessions.recap.nameCount": "{count} / {max}",
   "sessions.recap.back": "Retour",
   "sessions.recap.start": "Lancer",
   "sessions.recap.starting": "Lancement…",

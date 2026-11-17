@@ -276,187 +276,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{id}/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Start a Claude Code session in the background, Remote Control on, the command as its first prompt */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["LaunchSession"];
-                };
-            };
-            responses: {
-                /** @description The session started */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["LaunchedSession"];
-                    };
-                };
-                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, or no such free session */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description « Lancer les sessions en CLI » is off */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Claude Code was not found, or failed to start the session: its own words as the detail */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Claude Code did not return within 30 s */
-                504: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Every project of the ops export, its checkouts merged per repository, with its specs and blueprints */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The projects */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ProjectsResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The raw Markdown of a planning file the export lists for the project, or its ideas or technical debt */
-        get: {
-            parameters: {
-                query: {
-                    path: string;
-                };
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The file's text */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ProjectFile"];
-                    };
-                };
-                /** @description The path is missing */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, a path the export does not list, or a file that cannot be read */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/sessions": {
         parameters: {
             query?: never;
@@ -1243,6 +1062,187 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a Claude Code session in the background, Remote Control on, the command as its first prompt */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LaunchSession"];
+                };
+            };
+            responses: {
+                /** @description The session started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
+                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no such free session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « Lancer les sessions en CLI » is off */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found, or failed to start the session: its own words as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every project of the ops export, its checkouts merged per repository, with its specs and blueprints */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The projects */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The raw Markdown of a planning file the export lists for the project, or its ideas or technical debt */
+        get: {
+            parameters: {
+                query: {
+                    path: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file's text */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectFile"];
+                    };
+                };
+                /** @description The path is missing */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, a path the export does not list, or a file that cannot be read */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/push/key": {
         parameters: {
             query?: never;
@@ -1757,124 +1757,6 @@ export interface components {
         Transcription: {
             text: string;
         };
-        LaunchedSession: {
-            id: string | null;
-            sessionId: string | null;
-            name: string;
-            folder: string;
-        };
-        LaunchSession: {
-            folder: string;
-            command: string;
-            title: string;
-            isAutoMode: boolean;
-            source?: {
-                sessionId: string;
-                runId: string;
-            };
-            parentSessionId?: "" | string;
-            isOrchestrator?: boolean;
-            freeSessionId?: string;
-        };
-        ProjectsResponse: {
-            projects: components["schemas"]["ProjectOverview"][];
-        };
-        ProjectOverview: {
-            id: string;
-            name: string;
-            root: string;
-            branch: string | null;
-            baseBranch: string | null;
-            seloVersion: string | null;
-            changedCount: number | null;
-            unpushedCount: number | null;
-            error: string | null;
-            worktrees: {
-                root: string;
-                branch: string | null;
-                aheadCount: number | null;
-                changedCount: number | null;
-            }[];
-            sheets: components["schemas"]["SpecSheet"][];
-            blueprints: components["schemas"]["Blueprint"][];
-            mockups: components["schemas"]["Mockup"][];
-            ideaCount: number;
-            debtCount: number;
-            sessionIds: string[];
-            slots: components["schemas"]["ProjectSlot"][];
-        };
-        SpecSheet: {
-            /** @enum {string} */
-            kind: "page" | "domain" | "app";
-            slug: string;
-            component: string | null;
-            file: string;
-            title: string;
-            route: string | null;
-            isStub: boolean;
-            frCount: number;
-            brCount: number;
-            questionCount: number;
-            nextFr: string;
-            nextBr: string;
-            lastCommit: {
-                sha: string;
-                subject: string;
-                at: string;
-            } | null;
-            openBlueprints: string[];
-        };
-        Blueprint: {
-            name: string;
-            file: string;
-            title: string;
-            sheets: string[];
-            components: string[];
-            state: components["schemas"]["BlueprintState"];
-            delta: {
-                sheet: string;
-                op: string;
-                id: string;
-                text: string;
-            }[];
-            decisions: string[];
-            stages: {
-                number: number;
-                component: string;
-                commit: string;
-                sha: string | null;
-                isDone: boolean;
-            }[];
-            isReviewDone: boolean;
-            isSpecMerged: boolean;
-            nextPrompt: string | null;
-            sessionIds: string[];
-            worktreeBranch: string | null;
-            modifiedAt: string | null;
-        };
-        /** @enum {string} */
-        BlueprintState: "draft" | "ready" | "building" | "review" | "merging" | "done" | "legacy";
-        Mockup: {
-            file: string;
-            title: string;
-            worktreeBranch: string | null;
-        };
-        ProjectSlot: {
-            number: number;
-            root: string;
-            branch: string | null;
-            startedAt: string | null;
-            isRunning: boolean;
-            components: {
-                name: string;
-                mode: string;
-                url: string;
-            }[];
-        };
-        ProjectFile: {
-            path: string;
-            text: string;
-        };
         Session: {
             id: string;
             projectId: string;
@@ -2134,6 +2016,125 @@ export interface components {
             target: string | null;
         };
         SessionScreen: {
+            text: string;
+        };
+        LaunchedSession: {
+            id: string | null;
+            sessionId: string | null;
+            name: string;
+            folder: string;
+        };
+        LaunchSession: {
+            folder: string;
+            command: string;
+            title: string;
+            isAutoMode: boolean;
+            source?: {
+                sessionId: string;
+                runId: string;
+            };
+            parentSessionId?: "" | string;
+            isOrchestrator?: boolean;
+            freeSessionId?: string;
+            name?: string;
+        };
+        ProjectsResponse: {
+            projects: components["schemas"]["ProjectOverview"][];
+        };
+        ProjectOverview: {
+            id: string;
+            name: string;
+            root: string;
+            branch: string | null;
+            baseBranch: string | null;
+            seloVersion: string | null;
+            changedCount: number | null;
+            unpushedCount: number | null;
+            error: string | null;
+            worktrees: {
+                root: string;
+                branch: string | null;
+                aheadCount: number | null;
+                changedCount: number | null;
+            }[];
+            sheets: components["schemas"]["SpecSheet"][];
+            blueprints: components["schemas"]["Blueprint"][];
+            mockups: components["schemas"]["Mockup"][];
+            ideaCount: number;
+            debtCount: number;
+            sessionIds: string[];
+            slots: components["schemas"]["ProjectSlot"][];
+        };
+        SpecSheet: {
+            /** @enum {string} */
+            kind: "page" | "domain" | "app";
+            slug: string;
+            component: string | null;
+            file: string;
+            title: string;
+            route: string | null;
+            isStub: boolean;
+            frCount: number;
+            brCount: number;
+            questionCount: number;
+            nextFr: string;
+            nextBr: string;
+            lastCommit: {
+                sha: string;
+                subject: string;
+                at: string;
+            } | null;
+            openBlueprints: string[];
+        };
+        Blueprint: {
+            name: string;
+            file: string;
+            title: string;
+            sheets: string[];
+            components: string[];
+            state: components["schemas"]["BlueprintState"];
+            delta: {
+                sheet: string;
+                op: string;
+                id: string;
+                text: string;
+            }[];
+            decisions: string[];
+            stages: {
+                number: number;
+                component: string;
+                commit: string;
+                sha: string | null;
+                isDone: boolean;
+            }[];
+            isReviewDone: boolean;
+            isSpecMerged: boolean;
+            nextPrompt: string | null;
+            sessionIds: string[];
+            worktreeBranch: string | null;
+            modifiedAt: string | null;
+        };
+        /** @enum {string} */
+        BlueprintState: "draft" | "ready" | "building" | "review" | "merging" | "done" | "legacy";
+        Mockup: {
+            file: string;
+            title: string;
+            worktreeBranch: string | null;
+        };
+        ProjectSlot: {
+            number: number;
+            root: string;
+            branch: string | null;
+            startedAt: string | null;
+            isRunning: boolean;
+            components: {
+                name: string;
+                mode: string;
+                url: string;
+            }[];
+        };
+        ProjectFile: {
+            path: string;
             text: string;
         };
         PushKey: {
