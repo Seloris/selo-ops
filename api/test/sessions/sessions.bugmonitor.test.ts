@@ -118,3 +118,47 @@ describe("the fix requests (`bug-monitor` BR-07)", () => {
     expect(prompt).not.toContain("Fix requests");
   });
 });
+
+describe("the analysis requests (`bug-monitor` BR-08)", () => {
+  const analysis = (overrides: Partial<BugEvent> = {}, text: string | null = "Le bouton reste gris") => ({ kind: "analysis" as const, ...event(overrides), text });
+  const fix = (bugId: string) => ({ kind: "fix" as const, bugId, file: `${place.bugsDir}/${bugId}.json` });
+
+  it("tells the monitor to analyse each one as an event, the person's note as its lead", () => {
+    // Act
+    const prompt = bugMonitorInstructionsOf(place);
+
+    // Assert
+    expect(prompt).toContain("analysis requests");
+    expect(prompt).toContain("the person's note as your lead");
+  });
+
+  it("lists them after the fix requests under their own heading, each with the person's note, never as a fix", () => {
+    // Act
+    const { prompt, sent } = bugEventsPromptOf(place, [analysis({ sessionId: "first" }), event(), fix("20261117-101500-1"), analysis({ sessionId: "second" }, null)]);
+
+    // Assert
+    expect(sent).toBe(4);
+    const events = prompt.indexOf("Events, oldest first:");
+    const fixes = prompt.indexOf("Fix requests, oldest first:");
+    const analyses = prompt.indexOf("Analysis requests, oldest first:");
+    expect(fixes).toBeGreaterThan(events);
+    expect(analyses).toBeGreaterThan(fixes);
+    expect(prompt.slice(events, analyses)).not.toContain("Session first");
+    expect(prompt.slice(fixes, analyses)).not.toContain("Bug undefined");
+    expect(prompt.slice(analyses)).toContain("1. Session first · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté\n   Person's note: Le bouton reste gris");
+    expect(prompt.slice(analyses)).toContain("2. Session second · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté\n   Person's note: (none)");
+  });
+
+  it("sends only a prefix of the queue when the bound cuts it", () => {
+    // Arrange
+    const events = [...Array.from({ length: 30 }, () => event({ request: huge("r"), recap: huge("c") })), analysis()];
+
+    // Act
+    const { prompt, sent } = bugEventsPromptOf(place, events);
+
+    // Assert
+    expect(sent).toBeLessThan(30);
+    expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
+    expect(prompt).not.toContain("Analysis requests");
+  });
+});

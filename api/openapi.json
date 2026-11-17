@@ -3562,6 +3562,72 @@
         }
       }
     },
+    "/v1/sessions/{id}/bug-analysis": {
+      "post": {
+        "summary": "Send a session to the bug monitor for analysis, with the person's optional text: queued with the monitor's events",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Queued for the monitor"
+          },
+          "400": {
+            "description": "The text is longer than 2000 characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The export lists no such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The session is the bug monitor (is_bug_monitor), « Moniteur de bugs » is off (bug_monitor_off) or « Lancer les sessions en CLI » is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sessions/{id}/waits/{stamp}/answer": {
       "post": {
         "summary": "Answer a question or a permission the session's hook waits on, or release it to Claude Code's dialog: the answer written to the export's answers folder for the hook to read",

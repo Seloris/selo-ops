@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Added — A session's detail on Sessions live has « Analyser le bug »: it sends the session to the « Moniteur de bugs » with an optional note on what goes wrong, whatever the session's state, and the bugs the monitor finds there show in « Bugs ». ([blueprint](blueprints/2026-11-17-session-bug-analysis.md))
 - Changed — When you ask an orchestrator about a subject one of its sub-sessions already carries, it now takes that sub-session back (a reply to it, or a relaunch on its worktree) instead of starting a new one.
 - Changed — On Sessions live, the bug monitor is now named « bug-monitor » and always stays pinned at the top, first in its group and its project, with a bug icon and its own coloured stripe; its pin cannot be removed and it never sends a « Me notifier » notification. ([blueprint](blueprints/2026-11-17-bug-monitor-session.md))
 - Changed — On Sessions live, an orchestrator or the « Moniteur de bugs » whose sub-sessions still work now reads « En cours » instead of « Tour terminé » or « Job done », and its « Job done » notification comes only once they stop working. ([blueprint](blueprints/2026-11-17-orchestrator-activity.md))

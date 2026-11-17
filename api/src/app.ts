@@ -138,7 +138,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     ...(isProcessAlive === undefined ? {} : { isProcessAlive }),
     clock,
   });
-  app.use(sessionsRoutes({ sessions }));
   const remote = createRemoteService({ opsDir, clock });
   app.use(remoteRoutes({ remote }));
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots });
@@ -157,6 +156,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(pushRoutes({ push }));
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, names: sessionNames, config: bugMonitor, apiUrl, clock });
+  // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
+  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors }));
   app.use(bugsRoutes({ bugs: createBugService({ bugsDir: bugMonitor.bugsDir, appSettings, monitor: bugMonitors, clock }) }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);

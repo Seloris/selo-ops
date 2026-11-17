@@ -269,6 +269,10 @@ export const replyBodySchema = z.object({
 });
 export type ReplyBody = z.infer<typeof replyBodySchema>;
 
+export const BUG_ANALYSIS_MAX = 2000;
+// `bug-monitor` BR-08: the person's text, trimmed before the length check; blank or left out, none.
+export const bugAnalysisBodySchema = z.object({ text: z.string().trim().max(BUG_ANALYSIS_MAX).optional() });
+
 // `session` BR-33: the stamp names a file, so it is a UUID, nothing else.
 export const waitParamsSchema = z.object({ id: z.string().min(1), stamp: z.uuid() });
 
@@ -467,6 +471,19 @@ registry.registerPath({
     ),
     502: problem("Claude Code was not found (claude_not_found), failed to stop (stop_failed) or to resume the session (reply_failed), its own words as the detail, or started a copy under another id, left running (reply_copy)"),
     504: problem("The session's process did not end within 20 s of its stop (stop_not_landed), or Claude Code did not stop (stop_timeout) or resume it (reply_timeout) within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/bug-analysis",
+  summary: "Send a session to the bug monitor for analysis, with the person's optional text: queued with the monitor's events",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: bugAnalysisBodySchema } } } },
+  responses: {
+    204: { description: "Queued for the monitor" },
+    400: problem("The text is longer than 2000 characters"),
+    404: problem("The export lists no such session"),
+    422: problem("The session is the bug monitor (is_bug_monitor), « Moniteur de bugs » is off (bug_monitor_off) or « Lancer les sessions en CLI » is off (cli_launch_off)"),
   },
 });
 

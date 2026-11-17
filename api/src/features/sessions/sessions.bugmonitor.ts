@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
+import { BusinessRuleError, NotFoundError } from "../../shared/errors.js";
 import { launchCallOf } from "../launches/launches.prompt.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
@@ -7,7 +8,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { afterSent, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, storeOf } from "./sessions.orchestrators.js";
 import type { SessionNameRepository, SessionStopRepository } from "./sessions.repository.js";
-import type { Session, SessionsResponse } from "./sessions.schema.js";
+import { BUG_ANALYSIS_MAX, type Session, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 // `bug-monitor` BR-01 to BR-06: one session, kept for good, sent each « Job done » as an event and writing the bug list.
@@ -37,10 +38,14 @@ export type BugEvent = z.infer<typeof eventSchema>;
 // (those recorded before it have none).
 const fixSchema = z.object({ kind: z.literal("fix"), bugId: z.string(), file: z.string() });
 export type BugFixRequest = z.infer<typeof fixSchema>;
-type QueuedEvent = BugEvent | BugFixRequest;
-const isFix = (e: QueuedEvent): e is BugFixRequest => "kind" in e;
-// The monitor recorded and its events not sent yet, oldest first, kept across restarts.
-const stateSchema = z.object({ sessionId: z.string().nullable(), events: z.array(z.union([fixSchema, eventSchema])) });
+// `bug-monitor` BR-08: a session the person sent to the monitor to analyse, with their text (null when left empty).
+const analysisSchema = eventSchema.extend({ kind: z.literal("analysis"), text: z.string().nullable() });
+export type BugAnalysisRequest = z.infer<typeof analysisSchema>;
+type QueuedEvent = BugEvent | BugFixRequest | BugAnalysisRequest;
+const kindOf = (e: QueuedEvent) => ("kind" in e ? e.kind : "event");
+// The monitor recorded and its events not sent yet, oldest first, kept across restarts; an analysis tried before a
+// session event, which would take it with its extra keys stripped.
+const stateSchema = z.object({ sessionId: z.string().nullable(), events: z.array(z.union([fixSchema, analysisSchema, eventSchema])) });
 type BugMonitorState = z.infer<typeof stateSchema>;
 
 // `session` BR-28: the recorded monitor, resumed open or closed.
@@ -77,7 +82,9 @@ function rulesOf({ bugsDir, apiUrl }: Place): string {
 
 Selo Ops also sends you fix requests: bugs the person sent you to fix, each already "launched". For each one, read the bug's file, then start one child session through Selo Ops' launch:
    ${call}.
-   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is the bug's \`project.folder\`; {folder}: that \`project.folder\`; {fixPrompt} and {title}: the bug's, JSON-escaped (\\" \\\\ and \\n). One session per fix request, never one the person did not send you.`;
+   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is the bug's \`project.folder\`; {folder}: that \`project.folder\`; {fixPrompt} and {title}: the bug's, JSON-escaped (\\" \\\\ and \\n). One session per fix request, never one the person did not send you.
+
+Selo Ops also sends you analysis requests: sessions the person asks you to analyse, whatever their state, even one analysed before. Analyse each one as an event (steps 1 to 5), the person's note as your lead when there is one: the person saw something wrong there.`;
 }
 
 // `bug-monitor` BR-01: its first prompt.
@@ -90,16 +97,21 @@ const eventLines = (e: BugEvent, index: number) =>
 
 const fixLines = (e: BugFixRequest, index: number) => `${String(index + 1)}. Bug ${cut(e.bugId, ID_MAX)} · file ${cut(e.file, ID_MAX)}`;
 
-// `bug-monitor` BR-04, BR-07: the oldest queued items that fit within the bound, in queue order (only a prefix is ever
-// sent, `afterSent`), the session events then the fix requests under their own heading; those left over wait.
+const analysisLines = (e: BugAnalysisRequest, index: number) => `${eventLines(e, index)}\n${field("Person's note", e.text, BUG_ANALYSIS_MAX)}`;
+
+// `bug-monitor` BR-04, BR-07, BR-08: the oldest queued items that fit within the bound, in queue order (only a prefix is
+// ever sent, `afterSent`), the session events, then the fix requests and the analysis requests under their own headings;
+// those left over wait.
 export function bugEventsPromptOf(place: Place, events: QueuedEvent[]): { prompt: string; sent: number } {
   const promptOf = (batch: QueuedEvent[]) => {
-    const sessions = batch.filter((e): e is BugEvent => !isFix(e));
-    const fixes = batch.filter(isFix);
+    const sessions = batch.filter((e): e is BugEvent => kindOf(e) === "event");
+    const fixes = batch.filter((e): e is BugFixRequest => kindOf(e) === "fix");
+    const analyses = batch.filter((e): e is BugAnalysisRequest => kindOf(e) === "analysis");
     return [
       `${BUG_EVENTS_TITLE}\n\n${rulesOf(place)}`,
       ...(sessions.length > 0 ? [`Events, oldest first:\n${sessions.map(eventLines).join("\n")}`] : []),
       ...(fixes.length > 0 ? [`Fix requests, oldest first:\n${fixes.map(fixLines).join("\n")}`] : []),
+      ...(analyses.length > 0 ? [`Analysis requests, oldest first:\n${analyses.map(analysisLines).join("\n")}`] : []),
     ].join("\n\n");
   };
   let sent = 0;
@@ -128,7 +140,7 @@ export function createBugMonitor({
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch" | "isBugMonitor">;
   stops: Pick<SessionStopRepository, "list">;
-  sessions: Pick<SessionService, "reply">;
+  sessions: Pick<SessionService, "reply" | "list">;
   projects: Pick<ProjectService, "projectIdOf">;
   launches: Pick<LaunchService, "launch">;
   names: Pick<SessionNameRepository, "save">;
@@ -146,6 +158,19 @@ export function createBugMonitor({
     // `bug-monitor` BR-07: queued through the tick's own store, so that neither overwrites the other; sent with the
     // events, to a new monitor too (BR-02).
     queueFix: (fix: Omit<BugFixRequest, "kind">) => update((state) => ({ ...state, events: [...state.events, { kind: "fix" as const, ...fix }] })),
+
+    // `bug-monitor` BR-08: a session of the export but the monitor, as read now, queued as a fix is, whatever its state
+    // and however often.
+    async analyse(id: string, text: string | undefined): Promise<void> {
+      const list = await sessions.list();
+      const session = list.sessions.find((s) => s.id === id && !s.isOutsideSelo && s.flow !== "launch");
+      if (session === undefined) throw new NotFoundError("Session", id);
+      if (session.isBugMonitor) throw new BusinessRuleError("is_bug_monitor", "The bug monitor does not analyse itself");
+      if (!(await appSettings.isBugMonitor())) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
+      if (!(await appSettings.isCliLaunch())) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+      const event = eventOf(session, new Map(list.projects.map((p) => [p.id, p.name])));
+      await update((state) => ({ ...state, events: [...state.events, { kind: "analysis" as const, ...event, text: text || null }] }));
+    },
 
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline (BR-03).
     watch() {

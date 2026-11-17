@@ -4,7 +4,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, isLaunch, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
@@ -28,6 +28,7 @@ import { launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
+import { hasBugAnalysis } from "./bugAnalysis.ts";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
@@ -67,6 +68,8 @@ export function SessionDetail({
   parent,
   newSessionOff,
   onOrchestrateFrom,
+  bugAnalysisOff,
+  onAnalyseBug,
 }: {
   layout: "columns" | "tabs";
   // FR-83: the tab chosen, remembered by the page; shown only when the session has it.
@@ -111,6 +114,9 @@ export function SessionDetail({
   newSessionOff: string | null;
   // sessions-live FR-96: « Orchestrer la suite », only for a free session of a project the export holds.
   onOrchestrateFrom: ((session: Session) => void) | undefined;
+  // sessions-live FR-99: why « Analyser le bug » is disabled, null when it is not, and its dialog.
+  bugAnalysisOff: string | null;
+  onAnalyseBug: (session: Session) => void;
 }) {
   // sessions-live FR-88: « Plus d'actions » open.
   const [isMoreOpen, setMoreOpen] = useState(false);
@@ -592,6 +598,12 @@ export function SessionDetail({
               {t("sessions.actions.note")}
             </Button>
           </>
+        )}
+        {hasBugAnalysis(s) && (
+          <Button size="sm" disabled={bugAnalysisOff !== null} title={bugAnalysisOff ?? undefined} onClick={() => onAnalyseBug(s)}>
+            <BugIcon />
+            {t("sessions.actions.analyseBug")}
+          </Button>
         )}
         {onOrchestrateFrom && (
           <Button size="sm" disabled={newSessionOff !== null} title={newSessionOff ?? undefined} onClick={() => onOrchestrateFrom(s)}>

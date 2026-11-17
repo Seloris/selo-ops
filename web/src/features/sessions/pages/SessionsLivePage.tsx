@@ -43,6 +43,9 @@ import { useScreenQuery } from "../data/useScreenQuery.ts";
 import { useSessionTrailsQuery } from "../data/useSessionTrailsQuery.ts";
 import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
+import { useBugAnalysisMutation } from "../data/useBugAnalysisMutation.ts";
+import { BugAnalysisDialog } from "../ui/BugAnalysisDialog.tsx";
+import { bugAnalysisBlock, bugAnalysisBlockText, bugAnalysisErrorText } from "../ui/bugAnalysis.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
@@ -157,6 +160,7 @@ export function SessionsLivePage() {
   const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, WaitOutcome>>(new Map());
   const unarchive = useUnarchiveSessionMutation();
   const saveNote = useSaveNoteMutation();
+  const bugAnalysis = useBugAnalysisMutation();
   const saveName = useSaveNameMutation();
   // sessions-live FR-66: an « Action suivante » launched, apart from « Répondre » and the « Nouvelle session » window.
   const nextReply = useReplySessionMutation();
@@ -196,6 +200,8 @@ export function SessionsLivePage() {
   const [bulkAsked, setBulkAsked] = useState<{ confirm: Confirm; sessions: Session[] } | null>(null);
   // sessions-live FR-40: the session whose note is being written.
   const [noteFor, setNoteFor] = useState<Session | null>(null);
+  // sessions-live FR-99: the session being sent to the bug monitor.
+  const [analysisFor, setAnalysisFor] = useState<Session | null>(null);
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
   // FR-96: with the form « Orchestrer la suite » opens it on.
   const [newSession, setNewSession] = useState<{ folder: string | null; preset?: Partial<NewSessionForm> } | null>(null);
@@ -211,10 +217,11 @@ export function SessionsLivePage() {
   const newSessionOff = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
   const isNewSessionOff = newSessionOff !== null;
   const newSessionOffText = newSessionOff && t(`sessions.new.${newSessionOff}`);
+  const bugAnalysisOff = bugAnalysisBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
   const launch = useLaunchSessionMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
-  const isDialogOpen = noteFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = noteFor !== null || analysisFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
   // screen when it allows it; not remembered.
@@ -882,6 +889,11 @@ export function SessionsLivePage() {
             onShowScreen={showScreen}
             newSessionOff={newSessionOffText}
             onOrchestrateFrom={canOrchestrateSelected ? (s) => openNewSessionDialog(s.folder, orchestratePresetOf(s)) : undefined}
+            bugAnalysisOff={bugAnalysisOff && bugAnalysisBlockText(bugAnalysisOff)}
+            onAnalyseBug={(s) => {
+              bugAnalysis.reset();
+              setAnalysisFor(s);
+            }}
             subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
             onClose={closeDetail}
@@ -958,6 +970,25 @@ export function SessionsLivePage() {
           error={saveNote.isError ? saveNote.error.message || t("sessions.toast.failedUnknown") : null}
           onSave={(text) => saveNote.mutate({ id: noteFor.id, text }, { onSuccess: () => setNoteFor(null) })}
           onClose={() => setNoteFor(null)}
+        />
+      )}
+      {analysisFor && (
+        <BugAnalysisDialog
+          key={analysisFor.id}
+          isPending={bugAnalysis.isPending}
+          error={bugAnalysis.isError ? (bugAnalysis.error instanceof ActionFailure ? bugAnalysisErrorText(bugAnalysis.error.code, bugAnalysis.error.message) : errorText(bugAnalysis.error)) : null}
+          onSend={(text) =>
+            bugAnalysis.mutate(
+              { id: analysisFor.id, text },
+              {
+                onSuccess: () => {
+                  setAnalysisFor(null);
+                  showToast({ title: t("sessions.bugAnalysis.sent") });
+                },
+              },
+            )
+          }
+          onClose={() => setAnalysisFor(null)}
         />
       )}
       {renameFor && (

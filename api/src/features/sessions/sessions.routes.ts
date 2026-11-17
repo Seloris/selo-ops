@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import type { BugMonitor } from "./sessions.bugmonitor.js";
+import { bugAnalysisBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
+const bugAnalysis = { params: sessionParamsSchema, body: bugAnalysisBodySchema };
 const note = { params: sessionParamsSchema, body: noteBodySchema };
 const name = { params: sessionParamsSchema, body: nameBodySchema };
 const reply = { params: sessionParamsSchema, body: replyBodySchema };
@@ -12,8 +14,13 @@ const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 
 // Public, like the whole application (see app.ts).
-export function sessionsRoutes({ sessions }: { sessions: SessionService }): Router {
+export function sessionsRoutes({ sessions, bugMonitor }: { sessions: SessionService; bugMonitor: Pick<BugMonitor, "analyse"> }): Router {
   const router = Router();
+  router.post("/v1/sessions/:id/bug-analysis", validate(bugAnalysis), async (_req, res) => {
+    const { params, body } = inputOf<typeof bugAnalysis>(res);
+    await bugMonitor.analyse(params.id, body.text);
+    res.status(204).end();
+  });
   router.get("/v1/sessions", async (_req, res) => {
     res.json(await sessions.list());
   });
