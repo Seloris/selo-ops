@@ -65,6 +65,8 @@ export function SessionDetail({
   onShowScreen,
   subSessions,
   parent,
+  newSessionOff,
+  onOrchestrateFrom,
 }: {
   layout: "columns" | "tabs";
   // FR-83: the tab chosen, remembered by the page; shown only when the session has it.
@@ -105,6 +107,10 @@ export function SessionDetail({
   // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
   subSessions: Session[];
   parent: Session | null;
+  // sessions-live FR-60: why a new session cannot start, null when it can.
+  newSessionOff: string | null;
+  // sessions-live FR-96: « Orchestrer la suite », only for a free session of a project the export holds.
+  onOrchestrateFrom: ((session: Session) => void) | undefined;
 }) {
   // sessions-live FR-88: « Plus d'actions » open.
   const [isMoreOpen, setMoreOpen] = useState(false);
@@ -586,6 +592,12 @@ export function SessionDetail({
               {t("sessions.actions.note")}
             </Button>
           </>
+        )}
+        {onOrchestrateFrom && (
+          <Button size="sm" disabled={newSessionOff !== null} title={newSessionOff ?? undefined} onClick={() => onOrchestrateFrom(s)}>
+            <TreeIcon />
+            {t("sessions.actions.orchestrateNext")}
+          </Button>
         )}
         {s.canStop && (
           <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>

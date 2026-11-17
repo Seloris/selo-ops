@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
+import type { Session } from "../data/sessionView.ts";
 import {
   EMPTY_FORM,
+  attachedExchange,
   buildableBlueprints,
   canOpen,
+  canOrchestrateFrom,
   commandOf,
   folderOf,
   launchTitleOf,
   nextLaunchOf,
   isNewWorktree,
+  orchestratePresetOf,
   parsePrefs,
   projectOfFolder,
+  shownCommandOf,
   type Blueprint,
   type Mockup,
   type NewSessionForm,
@@ -334,5 +339,52 @@ describe("parsePrefs (sessions-live FR-49, FR-61, FR-95)", () => {
   it("falls back on each value it does not know", () => {
     expect(parsePrefs({ mode: "expert", card: "leave", newWorktree: "no", isAutoMode: "yes" })).toEqual(defaults);
     expect(parsePrefs("advanced")).toEqual(defaults);
+  });
+});
+
+describe("« Libre » (sessions-live FR-45, FR-47)", () => {
+  it("gives the request alone, with no worktree nor autonomous flag", () => {
+    const f = simple({ card: "free", request: "Pourquoi le build casse ?", newWorktree: true });
+    expect(commandOf(f)).toBe("Pourquoi le build casse ?");
+    expect(isNewWorktree(f)).toBe(false);
+    expect(canOpen(f)).toBe(true);
+    expect(canOpen(simple({ card: "free" }))).toBe(false);
+  });
+
+  it("is kept as the card chosen last", () => {
+    expect(parsePrefs({ card: "free" }).card).toBe("free");
+  });
+});
+
+describe("« Orchestrer la suite » (sessions-live FR-90, FR-96)", () => {
+  const session = (overrides: Partial<Session> = {}) =>
+    ({ id: "free-1", flow: "free", skill: null, isOrchestrator: false, isOutsideSelo: false, name: null, request: "Pourquoi le build casse ?", isRequestCut: false, isRequestImage: false, folder: "C:/code/ledger-api", ...overrides }) as Session;
+  const projects = [project("ledger-api", "C:/code/ledger-api")];
+
+  it("opens « Simple » on « Orchestrer » with the exchange attached and the request filled", () => {
+    const f = { ...EMPTY_FORM, ...orchestratePresetOf(session()) };
+    expect(f.card).toBe("orchestrate");
+    expect(f.request).toBe("Mets en œuvre ce que l’échange a conclu");
+    expect(attachedExchange(f)).toEqual({ sessionId: "free-1", label: "Pourquoi le build casse ?" });
+    expect(shownCommandOf(f)).toBe("Mets en œuvre ce que l’échange a conclu + échange de la session libre + consignes d’orchestrateur de Selo Ops");
+  });
+
+  it("drops the exchange once « Retirer » clears it, or with a card that is no orchestrator", () => {
+    const f = { ...EMPTY_FORM, ...orchestratePresetOf(session()) };
+    expect(shownCommandOf({ ...f, exchange: null })).toBe("Mets en œuvre ce que l’échange a conclu + consignes d’orchestrateur de Selo Ops");
+    expect(attachedExchange({ ...f, card: "free" })).toBeNull();
+    expect(shownCommandOf({ ...f, card: "free" })).toBe("Mets en œuvre ce que l’échange a conclu");
+  });
+
+  it("is offered only on a session whose type of work reads « libre »", () => {
+    expect(canOrchestrateFrom(session(), projects)).toBe(true);
+    expect(canOrchestrateFrom(session({ skill: "review" }), projects)).toBe(false);
+    expect(canOrchestrateFrom(session({ flow: "pilot" }), projects)).toBe(false);
+    expect(canOrchestrateFrom(session({ isOrchestrator: true }), projects)).toBe(false);
+    expect(canOrchestrateFrom(session({ isOutsideSelo: true }), projects)).toBe(false);
+  });
+
+  it("is offered only in a project the export holds", () => {
+    expect(canOrchestrateFrom(session({ folder: "C:/code/elsewhere" }), projects)).toBe(false);
   });
 });

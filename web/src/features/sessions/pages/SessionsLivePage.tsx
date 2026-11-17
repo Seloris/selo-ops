@@ -56,7 +56,7 @@ import { NewSessionDialog } from "../ui/NewSessionDialog.tsx";
 import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
-import { PREFS_KEY, launchErrorKey, nextLaunchOf, parsePrefs, type LaunchRequest } from "../ui/newSession.ts";
+import { PREFS_KEY, canOrchestrateFrom, isFreeSession, launchErrorKey, nextLaunchOf, orchestratePresetOf, parsePrefs, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
@@ -197,14 +197,14 @@ export function SessionsLivePage() {
   // sessions-live FR-40: the session whose note is being written.
   const [noteFor, setNoteFor] = useState<Session | null>(null);
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
-  const [newSession, setNewSession] = useState<{ folder: string | null } | null>(null);
+  // FR-96: with the form « Orchestrer la suite » opens it on.
+  const [newSession, setNewSession] = useState<{ folder: string | null; preset?: Partial<NewSessionForm> } | null>(null);
   // sessions-live FR-87: the session being renamed.
   const [renameFor, setRenameFor] = useState<Session | null>(null);
   // sessions-live FR-66: the « Action suivante » launched, while it runs or once it failed (its error under its command).
   const [nextRun, setNextRun] = useState<{ sessionId: string; runId: string; command: string; isPending: boolean; error: string | null } | null>(null);
   // sessions-live FR-89: the « Action suivante » launched here, marked at once, before the list carries them.
   const [localLaunches, setLocalLaunches] = useState<LocalNextLaunch[]>([]);
-  const projectsQuery = useProjectsQuery({ enabled: newSession !== null });
   // sessions-live FR-60: the « Nouvelle session » buttons wait on « Lancer les sessions en CLI »; a failed read counts
   // from its first try, before the retries end.
   const cliLaunch = useCliLaunchQuery();
@@ -254,6 +254,9 @@ export function SessionsLivePage() {
   const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
+  // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
+  const projectsQuery = useProjectsQuery({ enabled: newSession !== null || (selected !== null && isFreeSession(selected)) });
+  const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
   const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected), hasScreen: selected.hasScreen }) : [];
@@ -658,9 +661,9 @@ export function SessionsLivePage() {
   };
 
   // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
-  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator }: LaunchRequest) =>
+  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId }: LaunchRequest) =>
     launch.mutate(
-      { projectId: project.id, body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true } },
+      { projectId: project.id, body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(freeSessionId === undefined ? {} : { freeSessionId }) } },
       {
         onSuccess: () => {
           setNewSession(null);
@@ -670,9 +673,9 @@ export function SessionsLivePage() {
     );
   // Why the last start failed, for the « Nouvelle session » recap.
   const launchError = launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message };
-  const openNewSessionDialog = (folder: string | null) => {
+  const openNewSessionDialog = (folder: string | null, preset?: Partial<NewSessionForm>) => {
     launch.reset();
-    setNewSession({ folder });
+    setNewSession({ folder, ...(preset === undefined ? {} : { preset }) });
   };
 
   // sessions-live FR-43: the header's button opens on the project of the most recently updated open session; one
@@ -872,6 +875,8 @@ export function SessionsLivePage() {
             // A failure stays until a new run shows.
             nextRun={nextRun?.sessionId === selected.id && (nextRun.isPending || nextRun.runId === selected.runId) ? nextRun : null}
             onShowScreen={showScreen}
+            newSessionOff={newSessionOffText}
+            onOrchestrateFrom={canOrchestrateSelected ? (s) => openNewSessionDialog(s.folder, orchestratePresetOf(s)) : undefined}
             subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
             onClose={closeDetail}
@@ -966,8 +971,9 @@ export function SessionsLivePage() {
           projects={projectsQuery.data?.projects ?? null}
           error={projectsQuery.isError ? projectsQuery.error.message || t("sessions.toast.failedUnknown") : null}
           folder={newSession.folder}
+          preset={newSession.preset}
           prefs={parsePrefs(readStored(PREFS_KEY))}
-          onPrefs={(prefs) => writeStored(PREFS_KEY, prefs)}
+          onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
           onCopy={copyText}
           launch={{
             isPending: launch.isPending,

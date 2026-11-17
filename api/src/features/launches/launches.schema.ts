@@ -25,7 +25,10 @@ export const launchSessionSchema = z
     parentSessionId: z.union([z.literal(""), z.uuid()]).optional(),
     // sessions-live FR-90: an orchestrator, its instructions added after the command (`session` BR-39).
     isOrchestrator: z.boolean().optional(),
+    // sessions-live FR-96: the free session whose exchange the orchestrator starts from (`session` BR-43).
+    freeSessionId: z.string().min(1).max(200).optional(),
   })
+  .refine((l) => l.freeSessionId === undefined || l.isOrchestrator === true, { message: "Only an orchestrator starts from a free session's exchange", path: ["freeSessionId"] })
   .meta({ id: "LaunchSession" });
 
 export const launchedSessionSchema = z
@@ -54,8 +57,8 @@ registry.registerPath({
   request: { params: launchParamsSchema, body: { content: { "application/json": { schema: launchSessionSchema } } } },
   responses: {
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
-    400: problem("A folder that is no checkout nor worktree of the project, or an empty or invalid command"),
-    404: problem("No such project"),
+    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange"),
+    404: problem("No such project, or no such free session"),
     409: problem("« Lancer les sessions en CLI » is off"),
     502: problem("Claude Code was not found, or failed to start the session: its own words as the detail"),
     504: problem("Claude Code did not return within 30 s"),

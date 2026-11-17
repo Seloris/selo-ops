@@ -1,4 +1,64 @@
+import type { ConversationMessage } from "../sessions/sessions.schema.js";
 import { EVENTS_TITLE } from "../sessions/sessions.orchestrators.js";
+
+// `session` BR-43: the first prompt is an argument of `claude`, under Windows' 32 767 characters of command line.
+export const EXCHANGE_MAX = 10_000;
+export const FIRST_PROMPT_MAX = 28_000;
+// The header, its cut mark and a few lines of the exchange.
+export const EXCHANGE_MIN = 1_000;
+
+// What a text costs on Windows' command line: Node escapes each quote and backslash with one more backslash.
+export const argLengthOf = (text: string) => text.length + (text.match(/["\\]/g)?.length ?? 0);
+
+// The end of a text costing `budget` at most, never starting inside a surrogate pair.
+function tailOf(text: string, budget: number): string {
+  let start = text.length;
+  let cost = 0;
+  while (start > 0) {
+    const weight = argLengthOf(text[start - 1] ?? "");
+    if (cost + weight > budget) break;
+    cost += weight;
+    start -= 1;
+  }
+  const code = text.charCodeAt(start);
+  return text.slice(code >= 0xdc00 && code <= 0xdfff ? start + 1 : start);
+}
+
+// `session` BR-43: the person's and Claude's texts in order, the newest kept within `budget`; a cut names the session and
+// the offset to read the older part from through Selo Ops.
+export function exchangeOf({ apiUrl, sessionId, messages, before, budget }: { apiUrl: string; sessionId: string; messages: ConversationMessage[]; before: number | null; budget: number }): string {
+  const turns = messages.flatMap((m) => {
+    const text = m.parts.flatMap((p) => (p.kind === "text" ? [p.text] : [])).join("\n\n");
+    return text === "" ? [] : [{ offset: m.offset, text: `${m.role === "person" ? "Person" : "Claude"}: ${text}` }];
+  });
+  // `before`: the messages older than the oldest kept; `from`: the newest message, whose start is cut, and on.
+  const header = (offset: number | null, query: "before" | "from" = "before") =>
+    offset === null
+      ? `The exchange of the free session ${sessionId}, the person's and Claude's texts, oldest first:`
+      : `The exchange of the free session ${sessionId}, the person's and Claude's texts, oldest first; it is cut: read the rest through GET ${apiUrl}/v1/sessions/${sessionId}/conversation?${query}=${String(offset)} (and its \`before\` to page back) if you need it:`;
+  // The newest turns that fit whole, with the header naming the oldest kept.
+  let kept = 0;
+  let cost = 0;
+  for (let i = turns.length - 1; i >= 0; i -= 1) {
+    const turn = turns[i];
+    if (turn === undefined) break;
+    const isCut = i > 0 || before !== null;
+    if (argLengthOf(header(isCut ? turn.offset : null)) + 2 + cost + argLengthOf(turn.text) + 2 > budget) break;
+    cost += argLengthOf(turn.text) + 2;
+    kept += 1;
+  }
+  const shown = turns.slice(turns.length - kept);
+  const oldest = shown[0];
+  if (oldest !== undefined) {
+    const isCut = kept < turns.length || before !== null;
+    return [header(isCut ? oldest.offset : null), ...shown.map((t) => t.text)].join("\n\n");
+  }
+  // Not even the newest turn fits whole: its end, marked « … ».
+  const newest = turns.at(-1);
+  if (newest === undefined) return header(before);
+  const head = header(newest.offset, "from");
+  return `${head}\n\n…${tailOf(newest.text, Math.max(0, budget - argLengthOf(head) - 3))}`;
+}
 
 // `session` BR-38: how a session starts a child through Selo Ops' launch, naming itself as the parent, as the
 // orchestrator's instructions give it (BR-39).

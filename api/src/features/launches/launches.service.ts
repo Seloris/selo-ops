@@ -5,11 +5,13 @@ import type { SessionLaunchRepository, SessionLinkRepository, SessionNextLaunchR
 import type { Clock } from "../../shared/clock.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
-import { orchestratorInstructionsOf } from "./launches.prompt.js";
+import type { SessionService } from "../sessions/sessions.service.js";
+import { argLengthOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 
 export function createLaunchService({
   projects,
+  sessions,
   appSettings,
   launcher,
   links,
@@ -20,7 +22,8 @@ export function createLaunchService({
   apiUrl,
   clock,
 }: {
-  projects: Pick<ProjectService, "launchTarget">;
+  projects: Pick<ProjectService, "launchTarget" | "holdsCheckout">;
+  sessions: Pick<SessionService, "lastExchange">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch">;
   launcher: SessionLauncher;
   links: Pick<SessionLinkRepository, "saveMany">;
@@ -38,12 +41,22 @@ export function createLaunchService({
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const target = projects.launchTarget(projectId, input.folder);
       const name = remoteControlNameOf(target.name, input.title);
+      const instructions = input.isOrchestrator === true ? orchestratorInstructionsOf({ apiUrl, projectId, folder: target.root }) : null;
+      // `session` BR-43: the free session's exchange between the request and the instructions, within the first prompt's size.
+      let exchange: string | null = null;
+      if (input.freeSessionId !== undefined && instructions !== null) {
+        const { folder, page } = await sessions.lastExchange(input.freeSessionId);
+        if (!projects.holdsCheckout(projectId, folder)) throw new AppError(400, "exchange_other_project", "The free session belongs to another project");
+        if (page === null) throw new AppError(400, "exchange_unreadable", "The free session's exchange cannot be read");
+        const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(input.command) - argLengthOf(instructions) - 4);
+        // Below this, no text of the exchange would fit beside its header.
+        if (budget < EXCHANGE_MIN) throw new AppError(400, "exchange_no_room", "The request leaves no room for the free session's exchange");
+        exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget });
+      }
       let id: string | null;
       let sessionId: string | null;
       try {
-        const command = input.isOrchestrator === true ? `${input.command}
-
-${orchestratorInstructionsOf({ apiUrl, projectId, folder: target.root })}` : input.command;
+        const command = [input.command, exchange, instructions].filter((part) => part !== null).join("\n\n");
         ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode }));
       } catch (error) {
         // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).

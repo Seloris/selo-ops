@@ -200,7 +200,7 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
-                /** @description A folder that is no checkout nor worktree of the project, or an empty or invalid command */
+                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -209,7 +209,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description No such project */
+                /** @description No such project, or no such free session */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1641,6 +1641,7 @@ export interface components {
             };
             parentSessionId?: "" | string;
             isOrchestrator?: boolean;
+            freeSessionId?: string;
         };
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];

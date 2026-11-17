@@ -15,7 +15,8 @@ describe("createLaunchService", () => {
     };
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }) },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true },
+      sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true) },
       launcher,
       links: { saveMany: ok },
@@ -47,7 +48,8 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }) },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true },
+      sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true) },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")) },
       links: { saveMany: ok },

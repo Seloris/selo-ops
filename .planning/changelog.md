@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Added — The « Nouvelle session » window has a « Libre » card for a plain question or exchange, with no selo skill nor orchestration; and a free session's detail has « Orchestrer la suite », which starts an orchestrator that receives what the exchange said, so that what you settled there becomes work without restating it. ([blueprint](blueprints/2026-11-17-free-session.md))
 - Fixed — The « Moniteur de bugs » title on Sessions live now stays your last message to it instead of turning into « Selo Ops : de nouvelles sessions « Job done » à analyser » each time Selo Ops sends it finished sessions.
 - Added — « Réglages › Lancement » has a « Moniteur de bugs » switch (usable once « Lancer les sessions en CLI » is on): Selo Ops then keeps one background session, always the same, that analyses every session reaching « Job done » and notes the bugs it finds in a bug list; it shows in Sessions live and you can talk to it anytime. ([blueprint](blueprints/2026-11-17-bug-monitor.md))
 - Fixed — An orchestrator's title on Sessions live now stays your request instead of turning into « Selo Ops : du nouveau dans tes sessions enfants… » each time Selo Ops tells it about its sub-sessions; its « Déroulé » still lists those messages.

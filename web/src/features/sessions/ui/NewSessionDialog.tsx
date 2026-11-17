@@ -5,7 +5,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { DropdownCheck, DropdownNote } from "../../../shared/ui/Dropdown.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
-import { BackIcon, BlueprintIcon, CloseIcon, DomainIcon, ImageIcon, PageIcon, PlusIcon, PromptIcon, RobotIcon, TerminalIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
+import { BackIcon, BlueprintIcon, ChatIcon, CloseIcon, DomainIcon, ImageIcon, PageIcon, PlusIcon, PromptIcon, RobotIcon, TerminalIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
@@ -18,6 +18,7 @@ import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import {
   EMPTY_FORM,
   SKILL_GROUPS,
+  attachedExchange,
   buildableBlueprints,
   canOpen,
   commandOf,
@@ -25,11 +26,14 @@ import {
   hasMockupOption,
   hasNoBrowser,
   isNewWorktree,
+  isOrchestratorForm,
+  isPilotCard,
   isRequestOptional,
   launchTitleOf,
   offersNewWorktree,
   launchErrorKey,
   projectOfFolder,
+  shownCommandOf,
   type LaunchRequest,
   usesBlueprint,
   type NewSessionForm,
@@ -47,11 +51,12 @@ const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill
 const skillName = (skill: SkillId) =>
   skill === "free" ? t("sessions.lane.free") : skill === "autonomous" ? t("sessions.lane.pilotAutonomous") : skill === "orchestrate" ? t("sessions.lane.orchestrator") : skill;
 const LANES: PilotLane[] = ["agent", "fastlane", "blueprint"];
-// sessions-live FR-45: the two main cases first, « Je reste là » smaller and last.
+// sessions-live FR-45: the two main cases first, then « Je reste là » and « Libre », smaller, on a row of their own.
 const CARDS: { value: SimpleCard; name: MessageKey; hint: MessageKey; skill: string; icon: ReactNode }[] = [
   { value: "agent", name: "sessions.new.skill.autonomous.label", hint: "sessions.new.skill.autonomous.when", skill: t("sessions.lane.pilotAutonomous"), icon: <RobotIcon /> },
   { value: "orchestrate", name: "sessions.new.skill.orchestrate.label", hint: "sessions.new.skill.orchestrate.when", skill: t("sessions.lane.orchestrator"), icon: <TreeIcon /> },
   { value: "stay", name: "sessions.new.card.stay", hint: "sessions.new.card.stayHint", skill: "pilot", icon: <PromptIcon /> },
+  { value: "free", name: "sessions.new.card.free", hint: "sessions.new.card.freeHint", skill: t("sessions.lane.free"), icon: <ChatIcon /> },
 ];
 // `app` FR-04: a page spec indigo with a window, a domain sheet (the `app` sheet with them) pink with a book.
 const isPage = (s: SpecSheet) => s.kind === "page";
@@ -70,6 +75,7 @@ export function NewSessionDialog({
   projects,
   error,
   folder,
+  preset,
   prefs,
   onPrefs,
   onCopy,
@@ -82,9 +88,12 @@ export function NewSessionDialog({
   projects: ProjectOverview[] | null;
   error: string | null;
   folder: string | null;
+  // FR-96: the form « Orchestrer la suite » opens on, over the choices remembered, which it leaves as they are.
+  preset?: Partial<NewSessionForm> | undefined;
   // FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last.
   prefs: NewSessionPrefs;
-  onPrefs(prefs: NewSessionPrefs): void;
+  // Only the choices changed: the page merges them into what the browser keeps.
+  onPrefs(changed: Partial<NewSessionPrefs>): void;
   onCopy(command: string): Promise<boolean>;
   launch: LaunchState;
   // The recap opens: the last start's error no longer holds.
@@ -93,7 +102,7 @@ export function NewSessionDialog({
   onClose(): void;
 }) {
   const [projectId, setProjectId] = useState<string | null>(null);
-  const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree });
+  const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, ...preset });
   const [isAutoMode, setAutoMode] = useState(prefs.isAutoMode);
   // FR-61: the recap stands in for the form, which keeps its state behind it for « Retour ».
   const [isRecap, setRecap] = useState(false);
@@ -109,9 +118,11 @@ export function NewSessionDialog({
   const blueprints = project ? buildableBlueprints(project) : [];
   const mockups = project?.mockups ?? [];
   const command = commandOf(form);
-  // FR-90: an orchestrator gets Selo Ops' instructions after its request (`session` BR-39), said in the foot and the recap.
-  const isOrchestrator = form.mode === "advanced" ? form.skill === "orchestrate" : form.card === "orchestrate";
-  const shownCommand = isOrchestrator ? `${command} ${t("sessions.new.orchestratorSuffix")}` : command;
+  // FR-90, FR-96: an orchestrator gets the free session's exchange and Selo Ops' instructions after its request
+  // (`session` BR-39), said in the foot and the recap.
+  const isOrchestrator = isOrchestratorForm(form);
+  const exchange = attachedExchange(form);
+  const shownCommand = shownCommandOf(form);
   const target = project ? folderOf(project, form) : null;
   const isReady = project !== null && canOpen(form);
 
@@ -119,8 +130,13 @@ export function NewSessionDialog({
     const next = { ...form, ...patch };
     setForm(next);
     setCopied(null);
+    // FR-49: only the choice the person changed is remembered, so that a preset's (FR-96) never is.
     if (next.mode !== form.mode || next.card !== form.card || next.newWorktree !== form.newWorktree)
-      onPrefs({ mode: next.mode, card: next.card, newWorktree: next.newWorktree, isAutoMode });
+      onPrefs({
+        ...(next.mode !== form.mode ? { mode: next.mode } : {}),
+        ...(next.card !== form.card ? { card: next.card } : {}),
+        ...(next.newWorktree !== form.newWorktree ? { newWorktree: next.newWorktree } : {}),
+      });
   };
   const openRecap = () => {
     if (!isReady) return;
@@ -129,10 +145,11 @@ export function NewSessionDialog({
   };
   const changeAutoMode = (on: boolean) => {
     setAutoMode(on);
-    onPrefs({ mode: form.mode, card: form.card, newWorktree: form.newWorktree, isAutoMode: on });
+    onPrefs({ isAutoMode: on });
   };
   const start = () => {
-    if (project && target && isReady && !launch.isPending) onLaunch({ project, folder: target, command, title: launchTitleOf(project, form), isAutoMode, isOrchestrator });
+    if (project && target && isReady && !launch.isPending)
+      onLaunch({ project, folder: target, command, title: launchTitleOf(project, form), isAutoMode, isOrchestrator, ...(exchange ? { freeSessionId: exchange.sessionId } : {}) });
   };
 
   const requestArea = (label: string, placeholder: string, isBig = false) => (
@@ -175,11 +192,26 @@ export function NewSessionDialog({
     );
   };
 
+  // FR-96: the free session's exchange the orchestrator starts from, above the request field.
+  const exchangeCard = () =>
+    exchange && (
+      <div className={styles.chosen} data-kind="exchange">
+        <span className={styles.chosenIcon}>
+          <ChatIcon />
+        </span>
+        <span className={styles.chosenTitle}>{t("sessions.new.exchange", { label: exchange.label })}</span>
+        <Button size="sm" onClick={() => update({ exchange: null })}>
+          <CloseIcon />
+          {t("sessions.new.exchangeRemove")}
+        </Button>
+      </div>
+    );
+
   const resumables = [
     ...blueprints.map((b) => ({ kind: "blueprint" as const, file: b.file, title: b.title, state: b.state, isWorktreeOnly: b.worktreeBranch !== null })),
     ...mockups.map((m) => ({ kind: "mockup" as const, file: m.file, title: m.title, state: null, isWorktreeOnly: m.worktreeBranch !== null })),
   ];
-  const isPilotCard = form.card !== "orchestrate";
+  const isPilot = isPilotCard(form.card);
 
   const simple = (
     <>
@@ -192,7 +224,8 @@ export function NewSessionDialog({
               type="button"
               aria-pressed={form.card === c.value}
               className={styles.presenceCard}
-              data-small={c.value === "stay" || undefined}
+              data-small={!(c.value === "agent" || c.value === "orchestrate") || undefined}
+              data-card={c.value}
               onClick={() => update({ card: c.value })}
             >
               <span className={styles.presenceIcon}>{c.icon}</span>
@@ -203,19 +236,20 @@ export function NewSessionDialog({
           ))}
         </div>
       </div>
-      {isPilotCard && form.resume?.kind === "blueprint" ? (
+      {isPilot && form.resume?.kind === "blueprint" ? (
         <div className={styles.field}>
           <span className={styles.label}>{t("sessions.new.what")}</span>
           {resumeCard()}
         </div>
       ) : (
         <>
-          {isPilotCard && form.resume?.kind === "mockup" && resumeCard()}
+          {isPilot && form.resume?.kind === "mockup" && resumeCard()}
+          {exchangeCard()}
           {requestArea(t("sessions.new.what"), t("sessions.new.whatPlaceholder"), true)}
         </>
       )}
       {worktreeOption()}
-      {isPilotCard && form.resume === null && resumables.length > 0 && (
+      {isPilot && form.resume === null && resumables.length > 0 && (
         <>
           <div className={styles.divider}>{t("sessions.new.or")}</div>
           <div className={styles.field}>
@@ -448,6 +482,7 @@ export function NewSessionDialog({
         </div>
       ) : (
         <>
+          {exchangeCard()}
           {requestArea(
             t(isRequestOptional(form.skill) ? "sessions.new.scope" : "sessions.new.request"),
             t(form.skill === "review" ? "sessions.new.reviewPlaceholder" : form.skill === "try" ? "sessions.new.tryPlaceholder" : "sessions.new.requestPlaceholder"),
@@ -522,7 +557,7 @@ export function NewSessionDialog({
                     onChange={(event) => {
                       setProjectId(event.target.value);
                       // Files of the other project are picked again.
-                      update({ resume: null, blueprintFile: null, mockupFile: null, touches: [] });
+                      update({ resume: null, blueprintFile: null, mockupFile: null, touches: [], exchange: null });
                     }}
                   >
                     {list.map((p) => (

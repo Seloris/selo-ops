@@ -645,13 +645,14 @@ export function createSessionService({
   // harmless since only a state change seen by the watch archives.
   const autoArchived = new Set<string>();
 
-  // A session's transcript: undefined when the session is neither the export's nor running outside selo.
-  const transcriptPathOf = async (id: string): Promise<string | null | undefined> => {
+  // A session's transcript and folder: undefined when the session is neither the export's nor running outside selo.
+  const transcriptOf = async (id: string): Promise<{ path: string | null; folder: string } | undefined> => {
     const { sessions: files, deletedSessionIds } = opsExport.read();
     const file = files.find((s) => s.sessionId === id);
-    if (file) return file.transcriptPath ?? outsideSessions.exportTranscript(file);
+    if (file) return { path: file.transcriptPath ?? outsideSessions.exportTranscript(file), folder: file.root };
     const { outside } = outsideSessions.read({ exported: await exportedIds(files, deletedSessionIds), now: clock.now().getTime() });
-    return outside.find((o) => o.status.sessionId === id)?.transcriptPath;
+    const running = outside.find((o) => o.status.sessionId === id);
+    return running && { path: running.transcriptPath, folder: running.folder };
   };
 
   const service = {
@@ -921,10 +922,17 @@ export function createSessionService({
     // `session` BR-27: the transcript of a session the server knows (the export's, else Claude Code's for its id under its
     // folder; outside selo, the one its process writes), never a path the caller names.
     async conversation(id: string, query: ConversationQuery): Promise<Conversation> {
-      const path = await transcriptPathOf(id);
-      if (path === undefined) throw new NotFoundError("Session", id);
-      const page = path === null ? null : conversations.read(path, query);
+      const transcript = await transcriptOf(id);
+      if (transcript === undefined) throw new NotFoundError("Session", id);
+      const page = transcript.path === null ? null : conversations.read(transcript.path, query);
       return page ? { isAvailable: true, ...page } : { isAvailable: false, messages: [], before: null };
+    },
+
+    // `session` BR-43: a session's folder and the newest page of its conversation, null when its transcript is unreadable.
+    async lastExchange(id: string): Promise<{ folder: string; page: Omit<Conversation, "isAvailable"> | null }> {
+      const transcript = await transcriptOf(id);
+      if (transcript === undefined) throw new NotFoundError("Session", id);
+      return { folder: transcript.folder, page: transcript.path === null ? null : conversations.read(transcript.path, {}) };
     },
 
     // `session` BR-21: one note per session, kept across runs; an empty text removes it.

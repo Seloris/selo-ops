@@ -216,6 +216,19 @@ export function createProjectService({ opsExport, planning, slots }: { opsExport
       if (checkout === undefined) throw new ValidationError({ "body.folder": ["Not a checkout nor a worktree of the project"] });
       return { name: group.base.manifest?.name ?? lastSegment(group.base.root), root: checkout.root };
     },
+    // `session` BR-43: whether a session's folder lies in the project: the deepest checkout holding it is the project's
+    // base checkout or one of its worktrees (a project nested in another's folder is its own).
+    holdsCheckout: (id: string, folder: string): boolean => {
+      const f = norm(folder);
+      let best: { id: string; length: number } | null = null;
+      for (const g of checkoutsOf().groups) {
+        for (const c of [g.base, ...g.worktrees]) {
+          const r = norm(c.root);
+          if ((f === r || f.startsWith(`${r}/`)) && (best === null || r.length > best.length)) best = { id: keyOf(g.base.root), length: r.length };
+        }
+      }
+      return best?.id === id;
+    },
     // `bug-monitor` BR-01: the project one of whose checkouts is this folder, null when the export lists none.
     projectIdOf: (folder: string): string | null => {
       const group = checkoutsOf().groups.find((g) => [g.base, ...g.worktrees].some((c) => norm(c.root) === norm(folder)));

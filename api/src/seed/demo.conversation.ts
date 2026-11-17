@@ -65,3 +65,25 @@ export function seedConversation(projectsDir: string, file: SessionFile, now: nu
   const modifiedAt = new Date(now - newestAge * 1000);
   utimesSync(path, modifiedAt, modifiedAt);
 }
+
+// sessions-live FR-96: a free session's short exchange, so that « Orchestrer la suite » launches from it.
+export function seedFreeExchange(projectsDir: string, file: SessionFile, now: number, newestAge: number): void {
+  const at = (i: number) => new Date(now - (newestAge + (5 - i) * 60) * 1000).toISOString();
+  const message = (i: number, content: unknown, extra: Record<string, unknown> = {}) => ({ timestamp: at(i), sessionId: file.sessionId, message: { content, ...extra } });
+  const person = (i: number, content: unknown) => ({ type: "user", ...message(i, content, { role: "user" }) });
+  const claude = (i: number, block: unknown, stop: string) => ({ type: "assistant", ...message(i, [block], { id: `msg_free_${String(i)}`, model: file.model, role: "assistant", stop_reason: stop }) });
+  const lines = [
+    person(0, "Pourquoi le build du front casse depuis ce matin ?"),
+    claude(1, { type: "tool_use", id: "t1", name: "Bash", input: { command: "npm run build" } }, "tool_use"),
+    person(2, [{ type: "tool_result", tool_use_id: "t1", content: "TS2322" }]),
+    claude(3, { type: "text", text: "`SessionRow.tsx:42` passe `session.branch`, qui peut manquer, à un champ qui attend une chaîne. Deux voies : afficher « — » quand la branche manque, ou rendre le champ facultatif." }, "end_turn"),
+    person(4, "Affiche « — » quand la branche manque, et ajoute un test."),
+    claude(5, { type: "text", text: "Entendu : « — » pour une branche absente, avec un test du formatage. Je n’ai rien modifié." }, "end_turn"),
+  ];
+  const dir = join(projectsDir, file.rootKey);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${file.sessionId}.jsonl`);
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const modifiedAt = new Date(now - newestAge * 1000);
+  utimesSync(path, modifiedAt, modifiedAt);
+}

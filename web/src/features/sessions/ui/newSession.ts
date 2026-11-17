@@ -1,5 +1,7 @@
 import type { components } from "../../../api/schema.d.ts";
-import type { MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import type { Session } from "../data/sessionView.ts";
+import { titleText } from "./sessionText.ts";
 
 export type ProjectOverview = components["schemas"]["ProjectOverview"];
 export type Blueprint = components["schemas"]["Blueprint"];
@@ -9,8 +11,10 @@ export type SpecSheet = components["schemas"]["SpecSheet"];
 // sessions-live FR-44: « Simple » asks how and what to do; « Avancé » offers every skill and flag.
 export type Mode = "simple" | "advanced";
 // sessions-live FR-45: « Confier à l'agent » runs the autonomous pilot, « Orchestrer » an orchestrator (FR-90),
-// « Je reste là » the pilot with its questions.
-export type SimpleCard = "agent" | "orchestrate" | "stay";
+// « Je reste là » the pilot with its questions, « Libre » the request alone.
+export type SimpleCard = "agent" | "orchestrate" | "stay" | "free";
+// Both pilot cards: they offer « Nouveau worktree » and « Reprendre ».
+export const isPilotCard = (card: SimpleCard) => card === "agent" || card === "stay";
 
 // sessions-live FR-46: what the « Avancé » mode offers, in its groups and order.
 // `autonomous`: « Confier à l'agent », the pilot with `— autonomous`; `pilot`: « Laisser selo choisir la voie ».
@@ -31,6 +35,13 @@ export interface Resume {
   file: string;
   // Only a worktree holds the file (`project` BR-01): a new worktree from the base branch would miss it (FR-95).
   isWorktreeOnly: boolean;
+}
+
+// sessions-live FR-96: the free session whose exchange an orchestrator starts from.
+export interface Exchange {
+  sessionId: string;
+  // Its name, else its request.
+  label: string;
 }
 
 export interface NewSessionForm {
@@ -54,6 +65,8 @@ export interface NewSessionForm {
   mockupFile: string | null;
   // FR-95: « Nouveau worktree », for the pilot choices from a request.
   newWorktree: boolean;
+  // FR-96: the free session's exchange attached, sent only with « Orchestrer ».
+  exchange: Exchange | null;
 }
 
 export const EMPTY_FORM: NewSessionForm = {
@@ -72,6 +85,7 @@ export const EMPTY_FORM: NewSessionForm = {
   touches: [],
   mockupFile: null,
   newWorktree: true,
+  exchange: null,
 };
 
 // sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last, as
@@ -86,7 +100,7 @@ export interface NewSessionPrefs {
 export const PREFS_KEY = "selo-ops/new-session-v2";
 export function parsePrefs(raw: unknown): NewSessionPrefs {
   const r = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
-  const card = r.card === "orchestrate" || r.card === "stay" ? r.card : "agent";
+  const card = r.card === "orchestrate" || r.card === "stay" || r.card === "free" ? r.card : "agent";
   return { mode: r.mode === "advanced" ? "advanced" : "simple", card, newWorktree: r.newWorktree !== false, isAutoMode: r.isAutoMode !== false };
 }
 
@@ -99,7 +113,7 @@ export const hasMockupOption = (skill: SkillId) => skill === "fastlane" || skill
 // or a mockup only a worktree holds is chosen.
 export function offersNewWorktree(f: NewSessionForm): boolean {
   if (f.mode === "advanced") return (f.skill === "autonomous" && !f.fromBlueprint) || f.skill === "pilot";
-  return f.card !== "orchestrate" && f.resume?.kind !== "blueprint" && f.resume?.isWorktreeOnly !== true;
+  return isPilotCard(f.card) && f.resume?.kind !== "blueprint" && f.resume?.isWorktreeOnly !== true;
 }
 export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWorktree(f);
 
@@ -125,15 +139,41 @@ function flagsOf(f: NewSessionForm): string[] {
 const joined = (parts: string[]) => parts.filter((part) => part !== "").join(" ");
 
 // sessions-live FR-47: « Simple » runs the pilot, or builds a chosen blueprint while the person stays; « Orchestrer »
-// gives the request alone (FR-90).
+// (FR-90) and « Libre » give the request alone.
 function simpleCommand(f: NewSessionForm): string {
-  if (f.card === "orchestrate") return f.request.trim();
+  if (!isPilotCard(f.card)) return f.request.trim();
   const autonomous = f.card === "agent" ? ["— autonomous"] : [];
   if (f.resume?.kind === "blueprint") return f.card === "agent" ? joined(["/selo-flow:pilot", f.resume.file, ...autonomous]) : `/selo-flow:build ${f.resume.file}`;
   const mockup = f.resume?.kind === "mockup" ? [`— mockup ${f.resume.file}`] : [];
   const worktree = isNewWorktree(f) ? ["— worktree"] : [];
   return joined(["/selo-flow:pilot", f.request.trim(), ...mockup, ...worktree, ...autonomous]);
 }
+
+// FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).
+export const isOrchestratorForm = (f: NewSessionForm) => (f.mode === "advanced" ? f.skill === "orchestrate" : f.card === "orchestrate");
+// FR-96: the exchange goes with an orchestrator only.
+export const attachedExchange = (f: NewSessionForm): Exchange | null => (isOrchestratorForm(f) ? f.exchange : null);
+
+// FR-47, FR-90: the foot's command, then what Selo Ops adds after it: the free session's exchange, then the
+// orchestrator's instructions.
+export function shownCommandOf(f: NewSessionForm): string {
+  const added = isOrchestratorForm(f) ? [...(attachedExchange(f) ? [t("sessions.new.exchangeSuffix")] : []), t("sessions.new.orchestratorSuffix")] : [];
+  return joined([commandOf(f), ...added]);
+}
+
+// FR-96: « Orchestrer la suite » on a session whose type of work reads « libre » (`session` BR-22): no selo skill running
+// in it (« libre › review » is a review), no orchestrator, none outside selo; and whose project the export holds.
+export const isFreeSession = (s: Session) => s.flow === "free" && s.skill === null && !s.isOrchestrator && !s.isOutsideSelo;
+export const canOrchestrateFrom = (s: Session, projects: ProjectOverview[]) => isFreeSession(s) && projectOfFolder(s.folder, projects) !== null;
+
+// FR-96: the window « Orchestrer la suite » opens: « Simple » on « Orchestrer », the exchange attached, the request filled;
+// nothing of it is remembered (FR-49).
+export const orchestratePresetOf = (s: Session): Partial<NewSessionForm> => ({
+  mode: "simple",
+  card: "orchestrate",
+  request: t("sessions.new.exchangeRequest"),
+  exchange: { sessionId: s.id, label: titleText(s) },
+});
 
 export function commandOf(f: NewSessionForm): string {
   if (f.mode === "simple") return simpleCommand(f);
@@ -143,7 +183,7 @@ export function commandOf(f: NewSessionForm): string {
 }
 
 export function canOpen(f: NewSessionForm): boolean {
-  if (f.mode === "simple") return (f.card !== "orchestrate" && f.resume?.kind === "blueprint") || f.request.trim() !== "";
+  if (f.mode === "simple") return (isPilotCard(f.card) && f.resume?.kind === "blueprint") || f.request.trim() !== "";
   if (usesBlueprint(f)) return f.blueprintFile !== null;
   return isRequestOptional(f.skill) || f.request.trim() !== "";
 }
@@ -153,7 +193,7 @@ export const buildableBlueprints = (p: ProjectOverview) => p.blueprints.filter((
 
 // The blueprint or mockup file the command names, whose checkout the session must open in.
 function chosenFile(f: NewSessionForm): string | null {
-  if (f.mode === "simple") return f.card === "orchestrate" ? null : (f.resume?.file ?? null);
+  if (f.mode === "simple") return isPilotCard(f.card) ? (f.resume?.file ?? null) : null;
   if (usesBlueprint(f)) return f.blueprintFile;
   return hasMockupOption(f.skill) ? f.mockupFile : null;
 }
@@ -203,6 +243,8 @@ export interface LaunchRequest {
   isAutoMode: boolean;
   // FR-90: an orchestrator, its instructions added by Selo Ops after the command (`session` BR-39).
   isOrchestrator?: boolean;
+  // FR-96: the free session whose exchange the orchestrator starts from (`session` BR-43).
+  freeSessionId?: string;
 }
 
 // sessions-live FR-66: an « Action suivante » starts in the checkout holding the session's folder, named after its
@@ -217,5 +259,8 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
   cli_launch_off: "sessions.recap.error.off",
   claude_not_found: "sessions.recap.error.notFound",
   launch_timeout: "sessions.recap.error.timeout",
+  exchange_other_project: "sessions.recap.error.exchangeOtherProject",
+  exchange_unreadable: "sessions.recap.error.exchangeUnreadable",
+  exchange_no_room: "sessions.recap.error.exchangeNoRoom",
 };
 export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";
