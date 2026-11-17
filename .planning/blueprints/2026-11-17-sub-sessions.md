@@ -30,6 +30,15 @@ Pages: `sessions-live` · Domain: `session`, `worker` · Components: `api`, `web
 - Auto-archive → on the watch's tick, from the sessions whose state changed (as the worker's events), an archive on the child's current run; no stop (Claude Code ends the idle process itself).
 - Tree → any depth, indentation capped at three steps; the fold kept in the page until reload.
 
+### Decided during build
+- Is `$CLAUDE_CODE_SESSION_ID` usable for a child to name its parent? → Yes: Claude Code sets it on every tool subprocess from the session's own id, whatever the session's kind (read in the CLI's subprocess environment, seen live in a desktop session); not run live in a `--bg` session, which would start a real one; empty → launched without a parent (the open point verified).
+- How is an unexpanded variable caught? → `parentSessionId` is a session id (UUID) or empty: `$CLAUDE_CODE_SESSION_ID` sent literally is a `400`, the launching session sees it and retries; empty is no parent (the shell's empty variable must not fail the child's launch).
+- A launch naming a parent and carrying an « Action suivante » source? → The named parent wins, recorded as named (the explicit link is the one asked).
+- Where does the shared launch fragment live? → In the launches feature (`launches.prompt.ts`), used by the worker's prompt and the orchestrator's instructions; it asks for curl with a double-quoted body so the shell expands the variable (a single-quoted body would send its name).
+- Which address does an orchestrator get? → The worker's API address (`config.worker.apiUrl`), the one the server already computes for its sub-sessions.
+- Where does the auto-archive run? → On the watch's tick after the worker, whatever the worker's switches; a run archived once is kept in memory so a child unarchived and flickering back to « Job done » on the same run stays listed (shortcut: forgotten on restart, harmless since only a state change seen by the watch archives).
+- Which demo rows? → An orchestrator session in harbor-mobile, parent of the autonomous pilot waiting on the person and of the fastlane at work.
+
 ## Stages
 1. api — `feat(sub-sessions): api — parent links at launch, orchestrator instructions, finished children archived`
 2. web — `feat(sub-sessions): web — sub-sessions tree and « Orchestrer » in « Nouvelle session »`
@@ -40,7 +49,7 @@ Pages: `sessions-live` · Domain: `session`, `worker` · Components: `api`, `web
 - browser (demo): the tree folds and unfolds, the parent ranked « à traiter » by its child, « Sous-sessions » and « Lancée par » open each other, the card's lines; indentation at 375 px.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

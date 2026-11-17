@@ -20,6 +20,11 @@ export const launchSessionSchema = z
     isAutoMode: z.boolean(),
     // sessions-live FR-89: the session and run whose « Action suivante » this launch starts; none from the launch recap.
     source: z.strictObject({ sessionId: z.string().min(1).max(200), runId: z.string().min(1).max(200) }).optional(),
+    // `session` BR-38: the session naming itself as the parent, from its own `$CLAUDE_CODE_SESSION_ID`; empty when that
+    // variable was, launched without a parent. A Claude Code session id, so that an unexpanded `$…` is refused.
+    parentSessionId: z.union([z.literal(""), z.uuid()]).optional(),
+    // sessions-live FR-90: an orchestrator, its instructions added after the command (`session` BR-39).
+    isOrchestrator: z.boolean().optional(),
   })
   .meta({ id: "LaunchSession" });
 

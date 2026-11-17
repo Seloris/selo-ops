@@ -30,7 +30,7 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber() });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), worker: { root: folders.codeDir, apiUrl: "http://127.0.0.1:3101", logFile: join(folders.scratchDir, "worker-proposals.md") } });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -123,6 +123,22 @@ describe("demo", { timeout: 30_000 }, () => {
       { name: "selo-flow", versions: ["2.6.0", "2.5.0"] },
       { name: "selo-feed", versions: ["2.8.0"] },
     ]);
+  });
+
+  it("holds an orchestrator with two children waiting on the person or at work (`session` BR-38)", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const res = await request(app).get("/v1/sessions");
+
+    // Assert
+    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const children = sessions.filter((s) => s.parentId !== null);
+    expect(children).toHaveLength(2);
+    expect(new Set(children.map((c) => c.parentId)).size).toBe(1);
+    expect(sessions.some((s) => s.id === children[0]?.parentId)).toBe(true);
+    expect(children.some((c) => c.state === "awaiting-answer")).toBe(true);
   });
 
   it("shows an interactive pilot, an autonomous pilot on build and a job done with its next steps", async () => {

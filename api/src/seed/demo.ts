@@ -11,7 +11,7 @@ import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
-import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
 import { DEMO_STUCK_JOB_ID } from "./demo.launcher.js";
@@ -79,6 +79,9 @@ const PROJECTS: Record<string, { branch: string; changed: number }> = {
 const OPUS = "claude-opus-5-5";
 const SONNET = "claude-sonnet-5-5";
 
+const ORCHESTRATOR = "4b2e8d10-7c3f-4a95-b6e1-0d9f2a7c5e38";
+const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18"];
+
 const SESSIONS: DemoSession[] = [
   { id: "3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13", project: "ledger-api", flow: "blueprint", skill: "build", phase: "awaiting-answer", age: 95,
     request: "Solde mensuel par client : afficher le solde de chaque mois sur la fiche client, avec le détail des factures et des avoirs",
@@ -109,6 +112,11 @@ const SESSIONS: DemoSession[] = [
     next: "/selo-flow:review blueprint .planning/blueprints/2026-10-22-offline-rounds.md",
     question: "Aucune réponse recommandée : cache local en lecture seule, ou file d’attente des modifications rejouée au retour du réseau ?",
     model: OPUS, effort: "xhigh", perms: "auto", blockers: ["not-done", "question"] },
+  // `session` BR-39: an orchestrator whose two children (BR-38, `ORCHESTRATOR_CHILDREN`) rank it « à traiter ».
+  { id: ORCHESTRATOR, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 3000, origin: "cli",
+    request: "Préparer la version 2.4 : le mode hors-ligne des tournées, puis la purge du cache des photos",
+    recap: "Deux sous-sessions lancées : le mode hors-ligne attend ta réponse, la purge du cache tourne.",
+    model: OPUS, effort: "high", perms: "auto", blockers: [] },
   { id: "2b8f6c15-4e7d-4a91-b3c0-8d2e5f6a1b97", project: "ledger-api", flow: "fastlane", skill: "fastlane", phase: "awaiting-commit", age: 4800,
     request: "Arrondi de la TVA : arrondir ligne par ligne, pas sur le total",
     commit: { subject: "fix(invoices): round VAT per line, not per total", body: "Spec: invoice ~BR-04" },
@@ -538,6 +546,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
     if (s.name !== undefined) await names.save({ sessionId: s.id, name: s.name, updatedAt: new Date(now - s.age * 1000) });
   }
+  const parents = createSessionParentRepository(db);
+  for (const id of ORCHESTRATOR_CHILDREN) await parents.save({ sessionId: id, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 900 * 1000) });
   for (const h of historySessions({ now, rootOf: (project) => `${ROOT}/${project}`, repoOf, writtenBy: DEMO_SELO_FEED_VERSION })) {
     writeJson(join(opsDir, "sessions"), `${h.file.sessionId}.json`, h.file);
     await archives.save({ sessionId: h.file.sessionId, runId: h.runId, archivedAt: h.archivedAt });

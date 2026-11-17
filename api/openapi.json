@@ -119,6 +119,23 @@
               "runId"
             ],
             "additionalProperties": false
+          },
+          "parentSessionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  ""
+                ]
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          },
+          "isOrchestrator": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -725,6 +742,12 @@
               "null"
             ]
           },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "question": {
             "type": [
               "string",
@@ -1037,6 +1060,7 @@
           "canArchive",
           "note",
           "name",
+          "parentId",
           "question",
           "permissionTool",
           "waits",

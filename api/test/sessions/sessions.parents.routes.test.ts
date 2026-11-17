@@ -1,0 +1,180 @@
+import request from "supertest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
+import { sessionArchives, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { createTestContext, LAUNCHED_SESSION_ID, WORKER_API_URL } from "../setup.js";
+
+// `session` BR-38 to BR-40: a session's parent recorded at Selo Ops' launch and listed with it, an orchestrator's
+// instructions, a child its parent named archived on « Job done » (a fake launcher and stopper here, never `claude`).
+
+const PARENT_ID = "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357";
+const slash = (path: string) => path.replace(/\\/g, "/");
+
+describe("sub-sessions", () => {
+  let ctx: Awaited<ReturnType<typeof createTestContext>>;
+  let root: string;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  beforeEach(async () => {
+    await ctx.reset();
+    root = slash(ctx.code.repo("ledger-api"));
+    ctx.seed.project(buildProjectFile({ root }));
+    await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+  });
+
+  const launch = (extra: object = {}) =>
+    request(ctx.app)
+      .post(`/v1/projects/${rootKeyOf(root)}/sessions`)
+      .send({ folder: root, command: "/selo-flow:pilot Ajoute un tag --autonomous", title: "Ajoute un tag", isAutoMode: true, ...extra });
+  const list = async (): Promise<Session[]> => {
+    const res = await request(ctx.app).get("/v1/sessions");
+    expect(res.status).toBe(200);
+    return sessionsResponseSchema.parse(res.body).sessions;
+  };
+  const listed = async (id: string) => (await list()).find((s) => s.id === id);
+  // The launched session as the export then sees it.
+  const seen = (phase: ExportRun["phase"]) => {
+    const file = buildSessionFile({ sessionId: LAUNCHED_SESSION_ID, root, current: buildRun({ phase }) });
+    ctx.seed.session(file);
+    return file;
+  };
+  const move = (file: SessionFile, phase: ExportRun["phase"]) => {
+    const current = { ...file.current!, phase };
+    ctx.seed.session({ ...file, current, runs: [current] });
+  };
+
+  describe("POST /v1/projects/:id/sessions", () => {
+    it("records the parent the launch names, and lists it on the launched session not seen yet, then once seen", async () => {
+      // Act
+      const res = await launch({ parentSessionId: PARENT_ID });
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, parentId: PARENT_ID, how: "named", linkedAt: ctx.clock.now() }]);
+      expect((await listed(LAUNCHED_SESSION_ID))?.parentId).toBe(PARENT_ID);
+      seen("working");
+      expect((await listed(LAUNCHED_SESSION_ID))?.parentId).toBe(PARENT_ID);
+    });
+
+    it("records an « Action suivante »'s session as the parent", async () => {
+      // Act
+      await launch({ source: { sessionId: PARENT_ID, runId: "run-1" } }).expect(201);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, parentId: PARENT_ID, how: "next", linkedAt: ctx.clock.now() }]);
+    });
+
+    it("records no parent for a launch naming none, or an empty one, and lists null", async () => {
+      // Act
+      await launch().expect(201);
+      await launch({ parentSessionId: "" }).expect(201);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionParents)).toEqual([]);
+      expect((await listed(LAUNCHED_SESSION_ID))?.parentId).toBeNull();
+    });
+
+    it("returns 400 and starts nothing for a parent that is no session id, such as an unexpanded variable", async () => {
+      // Act
+      const res = await launch({ parentSessionId: "$CLAUDE_CODE_SESSION_ID" });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("starts an orchestrator with the request first, then its instructions naming the API and its own project", async () => {
+      // Act
+      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
+
+      // Assert
+      const [started] = ctx.launches;
+      expect(started.command.startsWith("Prépare la version 2.4\n\nSelo Ops' orchestrator instructions:")).toBe(true);
+      expect(started.command).toContain(`POST ${WORKER_API_URL}/v1/projects/{project id}/sessions`);
+      expect(started.command).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
+      expect(started.command).toContain('"command":"/selo-flow:pilot {work} --autonomous"');
+      expect(started.command).toContain(`GET ${WORKER_API_URL}/v1/sessions`);
+      expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}.`);
+    });
+
+    it("sends a plain launch's command unchanged", async () => {
+      // Act
+      await launch().expect(201);
+
+      // Assert
+      expect(ctx.launches[0]?.command).toBe("/selo-flow:pilot Ajoute un tag --autonomous");
+    });
+  });
+
+  describe("the watch", () => {
+    // A child launched with `extra`, seen working, the watch past its baseline.
+    const startChild = async (extra: object) => {
+      await launch(extra).expect(201);
+      const file = seen("working");
+      const watch = ctx.watch();
+      await watch.tick();
+      return { file, watch };
+    };
+
+    it("archives, without stopping it, a child its parent named once it enters « Job done »", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+
+      // Act
+      move(file, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now() }]);
+      expect(ctx.stops).toEqual([]);
+      expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
+    });
+
+    it("leaves a child of an « Action suivante » listed on « Job done »", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ source: { sessionId: PARENT_ID, runId: "run-1" } });
+
+      // Act
+      move(file, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    it("leaves a named child entering « Attend ta réponse » listed", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+
+      // Act
+      move(file, "awaiting-answer");
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    it("never archives again on the same run a child the person unarchived", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      move(file, "job-done");
+      await watch.tick();
+      await request(ctx.app).delete(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
+
+      // Act
+      await watch.tick();
+      move(file, "working");
+      await watch.tick();
+      move(file, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+  });
+});

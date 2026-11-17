@@ -143,6 +143,8 @@ export const sessionSchema = z
     note: z.string().nullable(),
     // `session` BR-37: the name the person gave the session, null when none.
     name: z.string().nullable(),
+    // `session` BR-38: the session whose launch started this one, null when none.
+    parentId: z.string().nullable(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.

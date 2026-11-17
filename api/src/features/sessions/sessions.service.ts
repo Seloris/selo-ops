@@ -8,7 +8,7 @@ import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
-import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionStopRepository } from "./sessions.repository.js";
+import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
@@ -212,7 +212,7 @@ function toSession(
   isInBackground: boolean,
   // sessions-live FR-89: the « Action suivante » launched from the session, every run's.
   nextLaunches: SessionNextLaunch[],
-): Omit<Session, "note" | "name"> {
+): Omit<Session, "note" | "name" | "parentId"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -325,7 +325,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name"> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId"> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -406,7 +406,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name"> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId"> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -513,6 +513,7 @@ export function createSessionService({
   links,
   launches,
   nextLaunches,
+  parents,
   installedPlugins,
   git,
   conversations,
@@ -539,6 +540,8 @@ export function createSessionService({
   launches: SessionLaunchRepository;
   // sessions-live FR-89: the « Action suivante » launched, listed with their run and recorded by a marked reply.
   nextLaunches: SessionNextLaunchRepository;
+  // `session` BR-38, BR-40: the parent links, listed with each session and read by the archive of a child done.
+  parents: SessionParentRepository;
   installedPlugins: InstalledPluginReader;
   git: GitDiffReader;
   conversations: ConversationReader;
@@ -621,6 +624,9 @@ export function createSessionService({
   const replying = new Set<string>();
   // shortcut: in memory, lost when the API restarts; a reply then goes through while the new run has not shown yet.
   const repliedRun = new Map<string, string>();
+  // `session` BR-40: the runs of children archived on their « Job done »; shortcut: in memory, a restart forgets them,
+  // harmless since only a state change seen by the watch archives.
+  const autoArchived = new Set<string>();
 
   // A session's transcript: undefined when the session is neither the export's nor running outside selo.
   const transcriptPathOf = async (id: string): Promise<string | null | undefined> => {
@@ -651,7 +657,13 @@ export function createSessionService({
       const nameOf = new Map((await names.list()).map((n) => [n.sessionId, n.name]));
       const launchedNextOf = new Map<string, SessionNextLaunch[]>();
       for (const l of await nextLaunches.list()) launchedNextOf.set(l.sessionId, [...(launchedNextOf.get(l.sessionId) ?? []), l]);
-      const withNote = (session: Omit<Session, "note" | "name">): Session => ({ ...session, note: noteOf.get(session.id) ?? null, name: nameOf.get(session.id) ?? null });
+      const parentOf = new Map((await parents.list()).map((p) => [p.sessionId, p.parentId]));
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId">): Session => ({
+        ...session,
+        note: noteOf.get(session.id) ?? null,
+        name: nameOf.get(session.id) ?? null,
+        parentId: parentOf.get(session.id) ?? null,
+      });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.
       const named = new Set([...withRun.map(({ file }) => file.sessionId), ...outside.map((o) => o.status.sessionId)]);
@@ -767,6 +779,18 @@ export function createSessionService({
     async unarchive(id: string): Promise<void> {
       await findSession(id);
       await archives.remove(id);
+    },
+
+    // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » is archived, never stopped;
+    // once per run, so that a child the person unarchived waits for a new run.
+    async archiveDoneChildren(changed: Session[]): Promise<void> {
+      const done = changed.filter((s) => s.state === "job-done" && !s.isArchived && s.parentId !== null && !autoArchived.has(`${s.id} ${s.runId}`));
+      if (done.length === 0) return;
+      const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
+      for (const s of done.filter((d) => named.has(d.id))) {
+        await archives.save({ sessionId: s.id, runId: s.runId, archivedAt: clock.now() });
+        autoArchived.add(`${s.id} ${s.runId}`);
+      }
     },
 
     // sessions-live FR-64, `session` BR-26: a CLI session, open, not stopped yet, whose job id is known.

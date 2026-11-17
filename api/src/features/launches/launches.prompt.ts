@@ -1,0 +1,21 @@
+// `session` BR-38: how a session starts a child through Selo Ops' launch, naming itself as the parent; shared by the
+// worker's prompt (`worker` BR-05) and the orchestrator's instructions (BR-39).
+export function launchCallOf({ apiUrl, projectId, body }: { apiUrl: string; projectId: string; body: Record<string, unknown> }): string {
+  const json = JSON.stringify({ ...body, parentSessionId: "$CLAUDE_CODE_SESSION_ID" });
+  return `POST ${apiUrl}/v1/projects/${projectId}/sessions, Content-Type: application/json, body ${json} (with curl in Bash, the body in double quotes, its inner quotes escaped, so that the shell puts your own session id in place of $CLAUDE_CODE_SESSION_ID and Selo Ops lists the session under yours; never type that id yourself)`;
+}
+
+// `session` BR-39: added after the person's request, so that the session's title still reads the request.
+export function orchestratorInstructionsOf({ apiUrl, projectId, folder }: { apiUrl: string; projectId: string; folder: string }): string {
+  const call = launchCallOf({
+    apiUrl,
+    projectId: "{project id}",
+    body: { folder: "{folder}", command: "/selo-flow:pilot {work} --autonomous", title: "{work}", isAutoMode: true },
+  });
+  return `Selo Ops' orchestrator instructions: you are an orchestrator session. The person talks to you alone; you do no project work yourself: no file edited, no command run on the code, no commit.
+1. Split the request above into pieces of work and start each one as its own child session through Selo Ops' launch:
+   ${call}.
+   {project id} and {folder}: the project the work belongs to and its checkout or one of its worktrees, from GET ${apiUrl}/v1/projects (each project's \`id\`, its \`root\` and its \`worktrees[].root\`). You run in project ${projectId}, folder ${folder}.
+2. When the person asks, and before you report, read your children from GET ${apiUrl}/v1/sessions: the sessions whose \`parentId\` is your own session id ($CLAUDE_CODE_SESSION_ID), with their \`state\`, \`request\`, \`question\` and \`recap\`. Tell the person each child waiting on them (\`awaiting-answer\`, \`awaiting-permission\`, \`awaiting-commit\`) and its question; Selo Ops archives the children done by itself.
+3. Talk to the person in French, briefly: what started, what waits on them, what is done.`;
+}

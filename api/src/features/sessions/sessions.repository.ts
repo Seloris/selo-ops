@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionParents, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionParent, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -144,6 +144,21 @@ export function createSessionNextLaunchRepository(db: Database): SessionNextLaun
         .insert(sessionNextLaunches)
         .values(launch)
         .onConflictDoUpdate({ target: [sessionNextLaunches.sessionId, sessionNextLaunches.runId, sessionNextLaunches.command], set: { place: launch.place, launchedAt: launch.launchedAt } });
+    },
+  };
+}
+
+export interface SessionParentRepository {
+  list(): Promise<SessionParent[]>;
+  // `session` BR-38: kept for good, the first link of a session stays.
+  save(parent: SessionParent): Promise<void>;
+}
+
+export function createSessionParentRepository(db: Database): SessionParentRepository {
+  return {
+    list: () => db.select().from(sessionParents),
+    save: async (parent) => {
+      await db.insert(sessionParents).values(parent).onConflictDoNothing();
     },
   };
 }

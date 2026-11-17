@@ -28,6 +28,8 @@ describe("workerPromptOf", () => {
     expect(prompt).toContain("« Lesquelles lancer ? »");
     expect(prompt).toContain("POST http://127.0.0.1:3000/v1/projects/C--WS-selo-ops/sessions");
     expect(prompt).toContain('"command":"/selo-flow:pilot {proposal} --autonomous"');
+    // `session` BR-38: the worker names itself as each sub-session's parent.
+    expect(prompt).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
     expect(prompt).toContain("1. Session 00000000-0000-4000-8000-000000000001 · project ledger-api · folder C:/code/ledger-api · state « Job done »");
     expect(prompt).toContain("Transcript: C:/claude/projects/x/1.jsonl · Export file: C:/claude/selo/sessions/1.json");
     expect(prompt).toContain("2. Session s-2 · project ledger-api · folder C:/code/ledger-api · state « Arrêtée »");

@@ -1,10 +1,11 @@
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
-import type { SessionLaunchRepository, SessionLinkRepository, SessionNextLaunchRepository } from "../sessions/sessions.repository.js";
+import type { SessionLaunchRepository, SessionLinkRepository, SessionNextLaunchRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
+import { orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 
 export function createLaunchService({
@@ -14,6 +15,8 @@ export function createLaunchService({
   links,
   launches,
   nextLaunches,
+  parents,
+  apiUrl,
   clock,
 }: {
   projects: Pick<ProjectService, "launchTarget">;
@@ -22,6 +25,9 @@ export function createLaunchService({
   links: Pick<SessionLinkRepository, "saveMany">;
   launches: Pick<SessionLaunchRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
+  parents: Pick<SessionParentRepository, "save">;
+  // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
+  apiUrl: string;
   clock: Clock;
 }) {
   return {
@@ -33,7 +39,10 @@ export function createLaunchService({
       let id: string | null;
       let sessionId: string | null;
       try {
-        ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command: input.command, isAutoMode: input.isAutoMode }));
+        const command = input.isOrchestrator === true ? `${input.command}
+
+${orchestratorInstructionsOf({ apiUrl, projectId, folder: target.root })}` : input.command;
+        ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode }));
       } catch (error) {
         // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
         if (error instanceof LaunchError && error.code === "missing-binary") throw new AppError(502, "claude_not_found", error.detail ?? "");
@@ -52,6 +61,16 @@ export function createLaunchService({
           await nextLaunches.save({ ...input.source, command: input.command, place: "new", launchedAt: clock.now() });
         } catch (error) {
           console.error("next action launch not recorded:", error instanceof Error ? error.message : error);
+        }
+      }
+      // `session` BR-38: the parent the launch named, else the « Action suivante »'s session; the session started whatever
+      // the record does.
+      const parentId = input.parentSessionId || input.source?.sessionId;
+      if (sessionId !== null && parentId !== undefined) {
+        try {
+          await parents.save({ sessionId, parentId, how: input.parentSessionId ? "named" : "next", linkedAt: clock.now() });
+        } catch (error) {
+          console.error("parent link not recorded:", error instanceof Error ? error.message : error);
         }
       }
       return { id, sessionId, name, folder: target.root };

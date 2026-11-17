@@ -1,6 +1,8 @@
 // `worker` BR-01, BR-03 to BR-05, BR-08: the « Vérificateur »'s prompt, its purpose restated with each batch of events,
 // since each batch starts with an emptied context (BR-07).
 
+import { launchCallOf } from "../launches/launches.prompt.js";
+
 export const WORKER_TITLE = "Worker Vérificateur";
 
 export interface WorkerEvent {
@@ -40,7 +42,7 @@ const eventLine = (e: WorkerEvent, index: number) =>
   ].join("\n");
 
 function headerOf({ folder, projectId, apiUrl, logFile }: WorkerPlace): string {
-  const body = JSON.stringify({ folder, command: "/selo-flow:pilot {proposal} --autonomous", title: "{proposal}", isAutoMode: true });
+  const call = launchCallOf({ apiUrl, projectId: encodeURIComponent(projectId), body: { folder, command: "/selo-flow:pilot {proposal} --autonomous", title: "{proposal}", isAutoMode: true } });
   return `You are the « Vérificateur », the worker of Selo Ops (its checkout: ${folder}). You check how ended Claude Code sessions went, so that Selo Ops finds its own fixes. Talk to the person in French.
 
 1. Read your proposal log first: ${logFile} (it may not exist yet). Never propose again a fix it marks « lancée » or « refusée ».
@@ -48,7 +50,7 @@ function headerOf({ folder, projectId, apiUrl, logFile }: WorkerPlace): string {
 3. Write no file but the proposal log, and commit nothing.
 4. With no proposal: end your turn, with no question.
 5. With proposals: append each to the log, one line \`- {YYYY-MM-DD} — {proposal} — proposée\`. Then ask « Lesquelles lancer ? » with your question tool (AskUserQuestion), one option per proposal, several allowed. Start each chosen proposal as its own session, never one the person did not choose, by posting to Selo Ops' launch:
-   POST ${apiUrl}/v1/projects/${encodeURIComponent(projectId)}/sessions, Content-Type: application/json, body ${body} (with curl).
+   ${call}.
    Before your turn ends, set each started proposal's line to « lancée » and each other one to « refusée ».`;
 }
 
