@@ -158,8 +158,21 @@ describe("sub-sessions", () => {
       // Assert
       const [started] = ctx.launches;
       expect(started.command).toContain("{folder}: the project's checkout, its `root`");
-      expect(started.command).toContain("A follow-up on a subject already started names that subject's worktree: --worktree {name} in place of --worktree");
+      expect(started.command).toContain("a follow-up launched on that subject's worktree: --worktree {name} in place of --worktree, {name} the last segment of the child's `folder`");
       expect(started.command).toContain("A piece the person asks to run elsewhere drops --worktree and starts in the checkout or worktree they name");
+    });
+
+    it("tells an orchestrator to take a request about an existing child back to that child first, before starting a new one", async () => {
+      // Act
+      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
+
+      // Assert
+      const [started] = ctx.launches;
+      expect(started.command).toContain("A request about a subject one of your own children already carries goes back to that child first, before any new child");
+      expect(started.command).toContain("its `canReply` true: a reply to it (step 3)");
+      expect(started.command).toContain("still at work (`working` or `starting`): tell the person and wait for its event (step 5), never a second session on its worktree");
+      expect(started.command).toContain("gone, its work landed: a new child, plain --worktree");
+      expect(started.command).toContain("A new child only for a new subject");
     });
 
     it("tells an orchestrator how to relay the person's answers to its own children, with the fields it reads them from", async () => {
