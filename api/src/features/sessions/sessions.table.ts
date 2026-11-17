@@ -92,9 +92,11 @@ export const sessionParents = pgTable("session_parents", {
 export type SessionParent = typeof sessionParents.$inferSelect;
 
 // A session Selo Ops launched as an orchestrator (`session` BR-41), recorded at the launch once Claude Code names its id
-// and kept for good: its children's states are sent to it (BR-42).
+// and kept for good: its children's states are sent to it (BR-42). `request`: the request its launch gave, its row's request
+// (BR-10); null when recorded before Selo Ops kept it.
 export const sessionOrchestrators = pgTable("session_orchestrators", {
   sessionId: text().primaryKey(),
+  request: text(),
   launchedAt: timestamp({ withTimezone: true }).notNull(),
 });
 

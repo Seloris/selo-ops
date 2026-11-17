@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Changed — An orchestrator's title on Sessions live now stays the request you launched it with, an orchestrator started from a free session's exchange included, instead of becoming your latest short reply (« oui », « go »); orchestrators launched before this change keep their former title.
 - Fixed — An orchestrator that needs your answer before going on now asks it as a question, so Sessions live shows it « Attend ta réponse » instead of « Tour terminé » with « Rien d’attendu ».
 - Added — On Sessions live, a session working in a worktree whose app is running (a test or a run of the app) shows the slot number beside its fir tree, « Slot {n} » on hover, so you know on which ports that worktree's app answers. ([blueprint](blueprints/2026-11-17-try-slot-badge.md))
 - Added — The « Nouvelle session » window has a « Libre » card for a plain question or exchange, with no selo skill nor orchestration; and a free session's detail has « Orchestrer la suite », which starts an orchestrator that receives what the exchange said, so that what you settled there becomes work without restating it. ([blueprint](blueprints/2026-11-17-free-session.md))

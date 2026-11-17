@@ -116,8 +116,9 @@ const SESSIONS: DemoSession[] = [
     question: "Aucune réponse recommandée : cache local en lecture seule, ou file d’attente des modifications rejouée au retour du réseau ?",
     model: OPUS, effort: "xhigh", perms: "auto", blockers: ["not-done", "question"] },
   // `session` BR-39: an orchestrator whose two children (BR-38, `ORCHESTRATOR_CHILDREN`) rank it « à traiter ».
+  // `session` BR-10: its latest prompt a short reply, its row keeping its launch's request (seeded below).
   { id: ORCHESTRATOR, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 3000, origin: "cli",
-    request: "Préparer la version 2.4 : le mode hors-ligne des tournées, puis la purge du cache des photos",
+    request: "oui, go",
     recap: "Deux sous-sessions lancées : le mode hors-ligne attend ta réponse, la purge du cache tourne.",
     model: OPUS, effort: "high", perms: "auto", blockers: [] },
   { id: "2b8f6c15-4e7d-4a91-b3c0-8d2e5f6a1b97", project: "ledger-api", flow: "fastlane", skill: "fastlane", phase: "awaiting-commit", age: 4800,
@@ -572,7 +573,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   }
   const parents = createSessionParentRepository(db);
   for (const id of ORCHESTRATOR_CHILDREN) await parents.save({ sessionId: id, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 900 * 1000) });
-  await createSessionOrchestratorRepository(db).save({ sessionId: ORCHESTRATOR, launchedAt: new Date(now - 3000 * 1000) });
+  await createSessionOrchestratorRepository(db).save({ sessionId: ORCHESTRATOR, request: "Préparer la version 2.4 : le mode hors-ligne des tournées, puis la purge du cache des photos", launchedAt: new Date(now - 3000 * 1000) });
   for (const h of historySessions({ now, rootOf: (project) => `${ROOT}/${project}`, repoOf, writtenBy: DEMO_SELO_FEED_VERSION })) {
     writeJson(join(opsDir, "sessions"), `${h.file.sessionId}.json`, h.file);
     await archives.save({ sessionId: h.file.sessionId, runId: h.runId, archivedAt: h.archivedAt });

@@ -1,0 +1,1 @@
+ALTER TABLE "session_orchestrators" ADD COLUMN "request" text;

@@ -691,18 +691,25 @@ export function createSessionService({
       const launchedNextOf = new Map<string, SessionNextLaunch[]>();
       for (const l of await nextLaunches.list()) launchedNextOf.set(l.sessionId, [...(launchedNextOf.get(l.sessionId) ?? []), l]);
       const parentOf = new Map((await parents.list()).map((p) => [p.sessionId, p.parentId]));
-      const orchestratorIds = new Set((await orchestrators.list()).map((o) => o.sessionId));
+      const orchestratorRequestOf = new Map((await orchestrators.list()).map((o) => [o.sessionId, o.request]));
       const bugMonitorId = await bugMonitorIdOf(appSettings);
       // Each repository's slot files read once per list.
       const runsByRepo = new Map<string, SlotRun[]>();
       const runsOf = (repo: string) => runsByRepo.get(repo) ?? runsByRepo.set(repo, slots.read(repo)).get(repo) ?? [];
+      // `session` BR-10: an orchestrator's request is its launch's, so that a short reply never renames it; one recorded
+      // before Selo Ops kept it (null) keeps its runs'.
+      const launchRequestOf = (id: string) => {
+        const request = orchestratorRequestOf.get(id);
+        return request == null ? {} : { request, isRequestCut: false, isRequestImage: false };
+      };
       const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "slot">): Session => ({
         ...session,
+        ...launchRequestOf(session.id),
         slot: slotOf(session.folder, session.projectId, runsOf),
         note: noteOf.get(session.id) ?? null,
         name: nameOf.get(session.id) ?? null,
         parentId: parentOf.get(session.id) ?? null,
-        isOrchestrator: orchestratorIds.has(session.id),
+        isOrchestrator: orchestratorRequestOf.has(session.id),
       });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.

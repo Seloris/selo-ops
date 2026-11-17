@@ -77,7 +77,31 @@ describe("orchestrator events", () => {
       await launchOrchestrator().expect(201);
 
       // Assert
-      expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: ORCHESTRATOR_ID, launchedAt: ctx.clock.now() }]);
+      expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: ORCHESTRATOR_ID, request: "Prépare la version 2.4", launchedAt: ctx.clock.now() }]);
+    });
+
+    it("keeps an orchestrator's launch request as its request whatever its latest run's prompt", async () => {
+      // Arrange
+      await launchOrchestrator().expect(201);
+      file(ORCHESTRATOR_ID, "turn-ended", { request: "oui" });
+
+      // Act
+      const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(orchestrator).toMatchObject({ request: "Prépare la version 2.4", isRequestCut: false, isRequestImage: false });
+    });
+
+    it("gives an orchestrator recorded with no launch request its latest main run's prompt", async () => {
+      // Arrange
+      await ctx.db.insert(sessionOrchestrators).values({ sessionId: ORCHESTRATOR_ID, request: null, launchedAt: ctx.clock.now() });
+      file(ORCHESTRATOR_ID, "turn-ended", { request: "oui" });
+
+      // Act
+      const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(orchestrator).toMatchObject({ request: "oui", isOrchestrator: true });
     });
 
     it("records neither a plain launch nor an orchestrator whose session id the launch did not return", async () => {

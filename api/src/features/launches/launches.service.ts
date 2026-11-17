@@ -91,7 +91,7 @@ export function createLaunchService({
       // `session` BR-41: an orchestrator is sent its children's states (BR-42); the session started whatever the record does.
       if (sessionId !== null && input.isOrchestrator === true) {
         try {
-          await orchestrators.save({ sessionId, launchedAt: clock.now() });
+          await orchestrators.save({ sessionId, request: input.title, launchedAt: clock.now() });
         } catch (error) {
           console.error("orchestrator not recorded:", error instanceof Error ? error.message : error);
         }
