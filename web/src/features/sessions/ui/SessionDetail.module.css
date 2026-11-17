@@ -162,11 +162,46 @@
   display: none;
 }
 
+/* FR-83: a narrow panel keeps its four tabs in sight, « Fil » for « Conversation », then without their icons. */
+.tabs {
+  container-type: inline-size;
+}
+
+@container (max-width: 430px) {
+  .wide {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
+@container (max-width: 360px) {
+  .tab {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .tab svg {
+    display: none;
+  }
+}
+
 .tabBody {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* FR-76: the « Écran » tab, its screen filling it. */
+.screenTab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 20px 16px;
 }
 
 /* FR-84: below 1024 px, the session covers the screen: the back button and the request, then the tabs. */
@@ -215,6 +250,7 @@
   }
 
   .sections,
+  .screenTab,
   .head {
     padding-left: 14px;
     padding-right: 14px;
@@ -384,9 +420,10 @@
   background: var(--surface-2);
 }
 
-/* sessions-live FR-76: the terminal's lines as they are, scrolling sideways rather than wrapping. */
+/* sessions-live FR-76: the terminal's lines as they are, filling the « Écran » tab, scrolling sideways rather than wrapping. */
 .screen {
-  max-height: 60vh;
+  flex: 1;
+  min-height: 0;
   margin: 0;
   padding: 8px 12px;
   overflow: auto;

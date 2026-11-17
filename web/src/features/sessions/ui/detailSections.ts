@@ -1,7 +1,7 @@
 // sessions-live FR-31: the sections of the centre and of « Détails » the person folded, remembered in the browser for
 // every session, one set for the usual view and one for the full screen.
 
-export const DETAIL_SECTIONS = ["awaited", "next", "children", "close", "recap", "screen", "trail", "agents", "usage", "settings"] as const;
+export const DETAIL_SECTIONS = ["awaited", "next", "children", "close", "recap", "trail", "agents", "usage", "settings"] as const;
 export type DetailSection = (typeof DETAIL_SECTIONS)[number];
 
 export type DetailLayout = "panel" | "fullscreen";
@@ -11,9 +11,9 @@ export type DetailLayout = "panel" | "fullscreen";
 const VERSION = 5;
 export type FoldedSections = Record<DetailLayout, DetailSection[]> & { version: typeof VERSION };
 
-// The usual view folds how the session ran and its screen, which runs Claude Code every 5 s.
+// The usual view folds how the session ran. « Écran » is a tab now (FR-76): a stored "screen" fold is dropped as unknown.
 export const DEFAULT_FOLDED: Readonly<Record<DetailLayout, readonly DetailSection[]>> = {
-  panel: ["trail", "screen"],
+  panel: ["trail"],
   fullscreen: [],
 };
 
@@ -36,15 +36,16 @@ export function toggleSection(folded: FoldedSections, layout: DetailLayout, sect
 }
 
 // sessions-live FR-83, FR-84: the panel's tabs, and below 1024 px « Session » before them.
-export type PanelTab = "details" | "files" | "conversation";
+export type PanelTab = "details" | "files" | "conversation" | "screen";
 export type NarrowTab = "session" | PanelTab;
 
-export const parsePanelTab = (raw: unknown): PanelTab => (raw === "details" || raw === "files" ? raw : "conversation");
+export const parsePanelTab = (raw: unknown): PanelTab => (raw === "details" || raw === "files" || raw === "screen" ? raw : "conversation");
 
-// « Fichiers » is left out outside selo (FR-30); a launch the export has not seen yet has « Détails » alone (FR-80).
-export function panelTabsOf(session: { isOutsideSelo: boolean; isLaunch: boolean }): PanelTab[] {
-  if (session.isLaunch) return ["details"];
-  return session.isOutsideSelo ? ["details", "conversation"] : ["details", "files", "conversation"];
+// « Fichiers » is left out outside selo (FR-30); a launch the export has not seen yet has no « Fichiers » nor
+// « Conversation » (FR-80); « Écran » comes last, only for a session that has a screen (FR-76).
+export function panelTabsOf(session: { isOutsideSelo: boolean; isLaunch: boolean; hasScreen: boolean }): PanelTab[] {
+  const tabs: PanelTab[] = session.isLaunch ? ["details"] : session.isOutsideSelo ? ["details", "conversation"] : ["details", "files", "conversation"];
+  return session.hasScreen ? [...tabs, "screen"] : tabs;
 }
 
 // The tab that shows: the one chosen when the session has it, else « Conversation », else « Détails ».

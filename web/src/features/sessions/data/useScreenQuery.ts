@@ -3,7 +3,7 @@ import { api, problemMessage } from "../../../api/client.ts";
 import { sessionsKeys } from "./sessionsKeys.ts";
 import { REFRESH_MS } from "./useSessionsQuery.ts";
 
-// sessions-live FR-76, `session` BR-34: read while « Écran » is unfolded on a session that has one, then every 5 s; never
+// sessions-live FR-76, `session` BR-34: read while the « Écran » tab of a session that has one shows, then every 5 s; never
 // retried, since a retried timeout would hold `claude` processes 20 s per tick: a failed read waits for the next one.
 export function useScreenQuery(id: string, isEnabled: boolean) {
   return useQuery({

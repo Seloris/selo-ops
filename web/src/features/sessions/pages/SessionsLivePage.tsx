@@ -256,7 +256,7 @@ export function SessionsLivePage() {
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
-  const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected) }) : [];
+  const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected), hasScreen: selected.hasScreen }) : [];
   const shownTab: PanelTab | null = !selected ? null : isNarrow ? (narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : null) : shownPanelTab(tabs, settings.panelTab);
   const folded = settings.foldedSections[isFullscreen ? "fullscreen" : "panel"];
   // sessions-live FR-54, FR-55: git is read for the files once their tab shows or their window opens (`session` BR-01);
@@ -275,8 +275,8 @@ export function SessionsLivePage() {
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
   // sessions-live FR-68: the transcript is read while its tab shows (a launch not yet seen by the export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", shownTab === "conversation");
-  // sessions-live FR-76: the screen is read while « Détails » shows it unfolded (`session` BR-34).
-  const screen = useScreenQuery(selected?.id ?? "", selected !== null && selected.hasScreen && shownTab === "details" && !folded.includes("screen"));
+  // sessions-live FR-76: the screen is read while its tab shows (`session` BR-34); the tab exists only with a screen.
+  const screen = useScreenQuery(selected?.id ?? "", shownTab === "screen");
   const openFiles = (file: string | null) => {
     if (!selected) return;
     setFilesOpen({ sessionId: selected.id, file: file ?? orderedFiles(buildFileTree(selected.touchedFiles))[0] ?? null, isFromExplorer: file === null });
@@ -494,11 +494,10 @@ export function SessionsLivePage() {
     );
   };
 
-  // sessions-live FR-88: « Voir l'écran » shows « Détails » with « Écran » unfolded.
+  // sessions-live FR-88: « Voir l'écran » shows the « Écran » tab.
   const showScreen = () => {
-    const layout = isFullscreen ? "fullscreen" : "panel";
-    updateSettings({ panelTab: "details", ...(folded.includes("screen") ? { foldedSections: toggleSection(settings.foldedSections, layout, "screen") } : {}) });
-    setNarrowTab("details");
+    updateSettings({ panelTab: "screen" });
+    setNarrowTab("screen");
   };
 
   const actions: SessionActions = {

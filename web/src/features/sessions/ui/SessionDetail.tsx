@@ -87,7 +87,7 @@ export function SessionDetail({
   earlierTrails: readonly TrailRun[] | undefined;
   // The session's transcript as messages, read while its tab shows (sessions-live FR-67, FR-68).
   conversation: Thread;
-  // sessions-live FR-76: the session's screen, undefined until its first read while « Écran » shows unfolded.
+  // sessions-live FR-76: the session's screen, undefined until its first read while its « Écran » tab shows.
   screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   reply: ComponentProps<typeof ReplyForm> | null;
@@ -100,7 +100,7 @@ export function SessionDetail({
   onOpenFiles: (file: string | null) => void;
   // sessions-live FR-66: the « Action suivante » launched from this session, while it runs or once it failed.
   nextRun: { command: string; isPending: boolean; error: string | null } | null;
-  // sessions-live FR-88: « Voir l'écran », « Détails » shown with « Écran » unfolded.
+  // sessions-live FR-88: « Voir l'écran », the « Écran » tab shown.
   onShowScreen: () => void;
   // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
   subSessions: Session[];
@@ -222,11 +222,10 @@ export function SessionDetail({
       )}
     </Section>
   );
-  // sessions-live FR-76: only for a session that has a screen; its text as on the terminal, scrolling sideways.
-  const screenFold = fold("screen");
-  const screenSection = s.hasScreen && (
-    <Section icon={<TerminalIcon />} hue="muted" title={t("sessions.detail.screen")} {...screenFold}>
-      {screenFold.isFolded ? null : screen.isFailed ? (
+  // sessions-live FR-76: the « Écran » tab, only for a session that has a screen; its text as on the terminal, scrolling sideways.
+  const screenTab = (
+    <div className={styles.screenTab}>
+      {screen.isFailed ? (
         <p className={styles.muted}>{t("sessions.screen.failed")}</p>
       ) : screen.text === undefined ? (
         <p className={styles.muted}>{t("sessions.screen.loading")}</p>
@@ -235,7 +234,7 @@ export function SessionDetail({
       ) : (
         <pre className={styles.screen}>{screen.text}</pre>
       )}
-    </Section>
+    </div>
   );
   // sessions-live FR-41: absent outside selo and when the current run has no history. A past wait reads as open; past work is
   // muted; the last line keeps the session's closed or archived state, so it never pulses then.
@@ -638,7 +637,7 @@ export function SessionDetail({
       {!isLaunch(s) && <NotifySwitch id={s.id} flags={actions.flags} />}
     </div>
   );
-  // sessions-live FR-80: before the export sees it, only what it awaits, then its screen and settings in « Détails ».
+  // sessions-live FR-80: before the export sees it, only what it awaits, then its settings in « Détails » and its screen in « Écran ».
   const centre = (
     <>
       {head}
@@ -656,13 +655,15 @@ export function SessionDetail({
       </div>
     </>
   );
-  const tabs = panelTabsOf({ isOutsideSelo: s.isOutsideSelo, isLaunch: isLaunch(s) });
+  const tabs = panelTabsOf({ isOutsideSelo: s.isOutsideSelo, isLaunch: isLaunch(s), hasScreen: s.hasScreen });
   const tab = shownPanelTab(tabs, panelTab);
   // Below 1024 px, a panel tab the session lacks shows « Session ».
   const narrowShown: NarrowTab = narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : "session";
   const panelOf = (shown: PanelTab) =>
     shown === "conversation" ? (
       <ConversationThread thread={conversation} now={now} />
+    ) : shown === "screen" ? (
+      screenTab
     ) : (
       <div className={styles.scroll}>
         <div className={styles.sections}>
@@ -673,7 +674,6 @@ export function SessionDetail({
               {!isLaunch(s) && usageSection}
               {agentsSection}
               {settingsSection}
-              {screenSection}
             </>
           )}
         </div>
@@ -712,7 +712,7 @@ export function SessionDetail({
   );
 }
 
-const TAB_ICONS: Record<NarrowTab, ReactNode> = { session: null, details: <SlidersIcon />, files: <FolderIcon />, conversation: <ChatIcon /> };
+const TAB_ICONS: Record<NarrowTab, ReactNode> = { session: null, details: <SlidersIcon />, files: <FolderIcon />, conversation: <ChatIcon />, screen: <TerminalIcon /> };
 
 // sessions-live FR-83, FR-84: the tabs, each with its count; ← and → move between them once one is focused.
 function PanelTabs({

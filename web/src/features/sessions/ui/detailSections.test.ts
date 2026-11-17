@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { parseFoldedSections, toggleSection, type FoldedSections, panelTabsOf, parsePanelTab, shownPanelTab } from "./detailSections.ts";
 
-const DEFAULTS = { panel: ["trail", "screen"], fullscreen: [], version: 5 };
+const DEFAULTS = { panel: ["trail"], fullscreen: [], version: 5 };
 
 describe("parseFoldedSections", () => {
   it("keeps the known sections of each layout, once each", () => {
     expect(parseFoldedSections({ panel: ["usage", "agents", "usage"], fullscreen: ["usage"], version: 5 })).toEqual({ panel: ["usage", "agents"], fullscreen: ["usage"], version: 5 });
   });
 
-  it("drops what is not a known section, the former « Conversation » and « Fichiers » among them", () => {
-    expect(parseFoldedSections({ panel: ["usage", "files", "conversation", 3, null], fullscreen: [], version: 5 }).panel).toEqual(["usage"]);
+  it("drops what is not a known section, the former « Conversation », « Fichiers » and « Écran » among them", () => {
+    expect(parseFoldedSections({ panel: ["usage", "files", "conversation", "screen", 3, null], fullscreen: ["screen"], version: 5 })).toEqual({ panel: ["usage"], fullscreen: [], version: 5 });
   });
 
-  it("folds the run's history and « Écran » in the usual view, nothing in full screen, by default", () => {
+  it("folds the run's history in the usual view, nothing in full screen, by default", () => {
     expect(parseFoldedSections(undefined)).toEqual(DEFAULTS);
     expect(parseFoldedSections("files")).toEqual(DEFAULTS);
     expect(parseFoldedSections(["recap", "close"])).toEqual(DEFAULTS);
@@ -50,19 +50,28 @@ describe("panel tabs", () => {
   it("reads a stored tab, « Conversation » the first time", () => {
     expect(parsePanelTab("files")).toBe("files");
     expect(parsePanelTab("details")).toBe("details");
+    expect(parsePanelTab("screen")).toBe("screen");
     expect(parsePanelTab(undefined)).toBe("conversation");
-    expect(parsePanelTab("screen")).toBe("conversation");
+    expect(parsePanelTab("trail")).toBe("conversation");
   });
 
   it("leaves « Fichiers » out outside selo, and keeps « Détails » alone for a launch", () => {
-    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false })).toEqual(["details", "files", "conversation"]);
-    expect(panelTabsOf({ isOutsideSelo: true, isLaunch: false })).toEqual(["details", "conversation"]);
-    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: true })).toEqual(["details"]);
+    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false, hasScreen: false })).toEqual(["details", "files", "conversation"]);
+    expect(panelTabsOf({ isOutsideSelo: true, isLaunch: false, hasScreen: false })).toEqual(["details", "conversation"]);
+    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: true, hasScreen: false })).toEqual(["details"]);
+  });
+
+  it("adds « Écran » after « Conversation » for a session that has a screen, a launch too", () => {
+    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false, hasScreen: true })).toEqual(["details", "files", "conversation", "screen"]);
+    expect(panelTabsOf({ isOutsideSelo: true, isLaunch: false, hasScreen: true })).toEqual(["details", "conversation", "screen"]);
+    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: true, hasScreen: true })).toEqual(["details", "screen"]);
   });
 
   it("shows the chosen tab when the session has it, else « Conversation », else « Détails »", () => {
     expect(shownPanelTab(["details", "files", "conversation"], "files")).toBe("files");
     expect(shownPanelTab(["details", "conversation"], "files")).toBe("conversation");
     expect(shownPanelTab(["details"], "conversation")).toBe("details");
+    expect(shownPanelTab(["details", "files", "conversation", "screen"], "screen")).toBe("screen");
+    expect(shownPanelTab(["details", "files", "conversation"], "screen")).toBe("conversation");
   });
 });
