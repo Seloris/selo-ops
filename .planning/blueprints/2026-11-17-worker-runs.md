@@ -50,4 +50,4 @@ Pages: `sessions-live` · Domain: `worker`, `session` · Components: `api`, `web
 - [x] Stage 2 — web
 - [x] Review
 - [x] Browser test (demo, 1280 px; 375 px not seen: the browser window would not resize)
-- [ ] Spec merged
+- [x] Spec merged

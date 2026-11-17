@@ -22,6 +22,7 @@ What holds for Selo Ops' workers, whatever the page: background sessions Selo Op
 - **BR-07** — Once a batch is handled (its turn ended with no question, or the person's answer taken and the chosen sub-sessions started), Selo Ops empties the worker's context before the next batch: it archives that worker session (stopped first, `session` BR-26) and starts a fresh one, so that each batch costs the same and no past worker stays listed; a batch never waits on a context to shrink, and the worker keeps nothing of a past batch but its proposal log (BR-08).
 - **BR-08** — The worker keeps a proposal log in Selo Ops' own data, one line per proposal with its date and its outcome (« proposée », « lancée », « refusée »), written before its turn ends; it reads the log at the start of each batch and never proposes again a fix that is « lancée » or « refusée », so that an emptied worker does not ask the same question twice.
 - **BR-09** — Selo Ops names each worker session it starts « Worker Vérificateur » (`session` BR-37) as soon as Claude Code gives its session id, so that Sessions live shows that name as its title in place of its long first prompt (`sessions-live` FR-86), archived past workers included; the person renames it or clears it as any other name.
+- **BR-10** — Selo Ops records each worker session it starts as a run of the « Vérificateur », as soon as Claude Code gives its session id, and keeps that record for good, whatever the session's name, so that Sessions live tells the worker's runs from the other sessions (`sessions-live` FR-93).
 
 ## Non-goals
 
