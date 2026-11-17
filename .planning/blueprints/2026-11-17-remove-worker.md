@@ -62,4 +62,4 @@ Pages: `sessions-live` · Domain: `worker`, `session`, `settings`, `app` · Comp
 - [x] Stage 2 — web
 - [x] Review
 - [x] Browser test (scenarios at desktop width; the browser window would not shrink to 375 px)
-- [ ] Spec merged
+- [x] Spec merged
