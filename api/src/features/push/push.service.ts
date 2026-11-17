@@ -99,23 +99,30 @@ export function createPushService({
       return {
         // `worker` BR-05: the worker's question raises whatever the bell checks.
         async tick(list: SessionsResponse, workerSessionId: string | null = null): Promise<Session[]> {
-          const open = list.sessions.filter((s) => !s.isClosed && !s.isArchived);
+          // A closed session is followed too, for the worker: one that ends its job and its process within a tick is an event.
+          const seen = list.sessions.filter((s) => !s.isArchived);
           const before = previous;
           // Merged, never replaced: a session missing from one read (a file locked for a moment) keeps its last state.
-          previous = new Map([...(before ?? []), ...open.map((s): [string, SessionState] => [s.id, s.state])]);
+          previous = new Map([...(before ?? []), ...seen.map((s): [string, SessionState] => [s.id, s.state])]);
           if (before === null) return [];
-          const changed = open.filter((s) => before.get(s.id) !== s.state);
-          if (changed.length === 0) return changed;
-          const choice = await readChoice();
-          const raised = changed.filter(
-            (s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state)) || (s.id === workerSessionId && s.state === "awaiting-answer"),
-          );
-          if (raised.length === 0) return changed;
-          const targets = await devices.list();
-          if (targets.length === 0) return changed;
-          const vapid = await keys();
-          const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
-          await Promise.allSettled(raised.flatMap((s) => targets.map((device) => send(device, payloadOf(s, projectNames), vapid))));
+          const changed = seen.filter((s) => before.get(s.id) !== s.state);
+          const raisable = changed.filter((s) => !s.isClosed);
+          if (raisable.length === 0) return changed;
+          // A push that fails never costs the worker the tick's changes.
+          try {
+            const choice = await readChoice();
+            const raised = raisable.filter(
+              (s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state)) || (s.id === workerSessionId && s.state === "awaiting-answer"),
+            );
+            if (raised.length === 0) return changed;
+            const targets = await devices.list();
+            if (targets.length === 0) return changed;
+            const vapid = await keys();
+            const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
+            await Promise.allSettled(raised.flatMap((s) => targets.map((device) => send(device, payloadOf(s, projectNames), vapid))));
+          } catch (error) {
+            console.error("push failed:", error instanceof Error ? error.message : error);
+          }
           return changed;
         },
       };

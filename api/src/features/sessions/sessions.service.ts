@@ -614,6 +614,15 @@ export function createSessionService({
   // shortcut: in memory, lost when the API restarts; a reply then goes through while the new run has not shown yet.
   const repliedRun = new Map<string, string>();
 
+  // A session's transcript: undefined when the session is neither the export's nor running outside selo.
+  const transcriptPathOf = async (id: string): Promise<string | null | undefined> => {
+    const { sessions: files, deletedSessionIds } = opsExport.read();
+    const file = files.find((s) => s.sessionId === id);
+    if (file) return file.transcriptPath ?? outsideSessions.exportTranscript(file);
+    const { outside } = outsideSessions.read({ exported: await exportedIds(files, deletedSessionIds), now: clock.now().getTime() });
+    return outside.find((o) => o.status.sessionId === id)?.transcriptPath;
+  };
+
   const service = {
     async list(): Promise<SessionsResponse> {
       const { sessions, projects, deletedSessionIds, transcriptStarts, imageRequestRunIds, pending } = opsExport.read();
@@ -837,25 +846,14 @@ export function createSessionService({
       return { file, isAvailable: true, commits: parts, uncommitted: await git.uncommittedDiff(session.root, file) };
     },
 
+    // `worker` BR-03: the transcript of an event's session, as its conversation reads it; null when unknown.
+    transcriptOf: async (id: string): Promise<string | null> => (await transcriptPathOf(id)) ?? null,
+
     // `session` BR-27: the transcript of a session the server knows (the export's, else Claude Code's for its id under its
     // folder; outside selo, the one its process writes), never a path the caller names.
-    // `worker` BR-03: an export session's transcript, null for a session the export does not hold.
-    transcriptOf(id: string): string | null {
-      const file = opsExport.read().sessions.find((s) => s.sessionId === id);
-      return file ? (file.transcriptPath ?? outsideSessions.exportTranscript(file)) : null;
-    },
-
     async conversation(id: string, query: ConversationQuery): Promise<Conversation> {
-      const { sessions: files, deletedSessionIds } = opsExport.read();
-      const file = files.find((s) => s.sessionId === id);
-      let path: string | null;
-      if (file) path = file.transcriptPath ?? outsideSessions.exportTranscript(file);
-      else {
-        const { outside } = outsideSessions.read({ exported: await exportedIds(files, deletedSessionIds), now: clock.now().getTime() });
-        const running = outside.find((o) => o.status.sessionId === id);
-        if (!running) throw new NotFoundError("Session", id);
-        path = running.transcriptPath;
-      }
+      const path = await transcriptPathOf(id);
+      if (path === undefined) throw new NotFoundError("Session", id);
       const page = path === null ? null : conversations.read(path, query);
       return page ? { isAvailable: true, ...page } : { isAvailable: false, messages: [], before: null };
     },

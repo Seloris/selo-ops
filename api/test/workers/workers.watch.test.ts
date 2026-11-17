@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
+import { sessionArchives } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildSessionFile, buildStatusFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, WORKER_API_URL, WORKER_LOG, WORKER_ROOT } from "../setup.js";
@@ -160,12 +161,97 @@ describe("the « Vérificateur » worker", () => {
     // Assert
     expect(queued).toEqual([a.sessionId, b.sessionId]);
     expect(ctx.stops).toEqual(["bg-1234"]);
+    expect((await ctx.db.select().from(sessionArchives)).map((r) => r.sessionId)).toEqual([LAUNCHED_SESSION_ID]);
     expect(ctx.launches).toHaveLength(2);
     const prompt = ctx.launches[1].command;
     expect(prompt.indexOf(a.sessionId)).toBeLessThan(prompt.indexOf(b.sessionId));
     expect(prompt).toContain("You are the « Vérificateur »");
     expect(prompt).toContain(WORKER_LOG);
     expect(await storedEvents()).toEqual([]);
+  });
+
+  it("takes a session that ends its job and its process within one tick as an event", async () => {
+    // Arrange
+    await turnOn();
+    const file = seedSession("working");
+    const watch = ctx.watch();
+    await watch.tick();
+
+    // Act
+    move(file, "job-done", { status: "ended" });
+    await watch.tick();
+
+    // Assert
+    expect(ctx.launches).toHaveLength(1);
+    expect(ctx.launches[0].command).toContain(file.sessionId);
+  });
+
+  it("tries a failed start again a minute later, never before, the events kept", async () => {
+    // Arrange
+    await turnOn();
+    const file = seedSession("working");
+    const watch = ctx.watch();
+    await watch.tick();
+    ctx.answerLaunch(() => Promise.reject(new Error("no claude")));
+
+    // Act
+    move(file, "job-done");
+    await watch.tick();
+    const kept = await storedEvents();
+    ctx.answerLaunch(() => Promise.resolve({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID }));
+    ctx.clock.set("2026-01-01T00:00:30.000Z");
+    await watch.tick();
+    const before = ctx.launches.length;
+    ctx.clock.set("2026-01-01T00:01:01.000Z");
+    await watch.tick();
+
+    // Assert
+    expect(kept).toEqual([file.sessionId]);
+    expect(before).toBe(1);
+    expect(ctx.launches).toHaveLength(2);
+    expect(await storedEvents()).toEqual([]);
+  });
+
+  it("starts no second worker while the first one is missing from a single read", async () => {
+    // Arrange
+    await turnOn();
+    const first = seedSession("working");
+    const second = seedSession("working");
+    const watch = ctx.watch();
+    await watch.tick();
+    // No job id: no launch row, so the worker is in no list until the export sees it.
+    ctx.answerLaunch(() => Promise.resolve({ id: null, sessionId: LAUNCHED_SESSION_ID }));
+    move(first, "job-done");
+    await watch.tick();
+
+    // Act
+    move(second, "job-done");
+    await watch.tick();
+    const afterOneMiss = ctx.launches.length;
+    await watch.tick();
+
+    // Assert
+    expect(afterOneMiss).toBe(1);
+    expect(ctx.launches).toHaveLength(2);
+  });
+
+  it("leaves the events that do not fit in one prompt for the next batch", async () => {
+    // Arrange
+    await turnOn();
+    const files = Array.from({ length: 60 }, () => seedSession("working", "z".repeat(400)));
+    const watch = ctx.watch();
+    await watch.tick();
+
+    // Act
+    for (const file of files) move(file, "job-done");
+    await watch.tick();
+
+    // Assert
+    expect(ctx.launches).toHaveLength(1);
+    const left = await storedEvents();
+    expect(left.length).toBeGreaterThan(0);
+    expect(left).toEqual(files.slice(60 - left.length).map((f) => f.sessionId));
+    expect(ctx.launches[0].command).not.toContain(left[0]);
   });
 
   it("neither stops nor sends a batch while the worker's question waits", async () => {

@@ -51,7 +51,7 @@ export function createWorkerService({
   clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch" | "isWorkerCheck">;
-  sessions: Pick<SessionService, "stop" | "transcriptOf">;
+  sessions: Pick<SessionService, "stop" | "archive" | "transcriptOf">;
   projects: Pick<ProjectService, "projectIdOf">;
   launches: Pick<LaunchService, "launch">;
   opsDir: string;
@@ -60,22 +60,24 @@ export function createWorkerService({
 }) {
   const readState = async (): Promise<WorkerState> => stateSchema.safeParse(await appSettings.read(WORKER)).data ?? { sessionId: null, events: [] };
 
-  const eventOf = (s: Session & { state: WorkerEvent["state"] }, projectNames: Map<string, string>): WorkerEvent => ({
+  const eventOf = async (s: Session & { state: WorkerEvent["state"] }, projectNames: Map<string, string>): Promise<WorkerEvent> => ({
     sessionId: s.id,
     project: projectNames.get(s.projectId) ?? s.projectId,
     folder: s.folder,
     state: s.state,
     request: s.request,
-    transcript: sessions.transcriptOf(s.id),
+    transcript: await sessions.transcriptOf(s.id),
     exportFile: s.isOutsideSelo ? null : join(opsDir, "sessions", `${s.id}.json`),
   });
 
-  const stop = async (id: string) => {
+  // `worker` BR-02: stopped once a switch goes off; BR-07: archived (stopped first) once its batch is handled, so that no
+  // past worker stays listed « Arrêtée ».
+  const end = async (id: string, how: "stop" | "archive") => {
     try {
-      await sessions.stop(id);
+      await sessions[how](id);
       return true;
     } catch (error) {
-      console.error("worker not stopped:", messageOf(error));
+      console.error(`worker not ${how === "stop" ? "stopped" : "archived"}:`, messageOf(error));
       return false;
     }
   };
@@ -97,26 +99,27 @@ export function createWorkerService({
           missing = state.sessionId !== null && worker === undefined ? missing + 1 : 0;
           const isOpen = worker !== undefined && !worker.isClosed && !worker.isArchived && worker.state !== "stopped";
           const isOn = (await appSettings.isWorkerCheck()) && (await appSettings.isCliLaunch());
+          const now = clock.now().getTime();
           if (!isOn) {
-            if (isOpen && worker.canStop) await stop(worker.id);
+            if (isOpen && worker.canStop && now >= retryAt && !(await end(worker.id, "stop"))) retryAt = now + RETRY_MS;
             // Nothing is kept for a worker that does not run: switched on again, it starts from new events only.
             if (state.events.length > 0) await appSettings.write(WORKER, { ...state, events: [] });
             return;
           }
           const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
-          const added = changed.flatMap((s) => (s.id !== state.sessionId && isEvent(s) ? [eventOf(s, projectNames)] : []));
+          const added = await Promise.all(changed.flatMap((s) => (s.id !== state.sessionId && isEvent(s) ? [eventOf(s, projectNames)] : [])));
           const events = [...state.events, ...added];
           const save = (next: WorkerState) => appSettings.write(WORKER, next);
           if (events.length === 0) return;
           // `worker` BR-06: a worker at work or waiting on its question is not sent a batch; one missing from a single read neither.
           const isBusy = (isOpen && !HANDLED_STATES.has(worker.state)) || (state.sessionId !== null && worker === undefined && missing < MISSING_TICKS);
-          if (isBusy || clock.now().getTime() < retryAt) {
+          if (isBusy || now < retryAt) {
             if (added.length > 0) await save({ ...state, events });
             return;
           }
-          // `worker` BR-07: its context emptied before the next batch, by a fresh session; a worker that cannot be stopped is left as is.
-          if (isOpen && worker.canStop && !(await stop(worker.id))) {
-            retryAt = clock.now().getTime() + RETRY_MS;
+          // `worker` BR-07: its context emptied before the next batch, by a fresh session.
+          if (isOpen && !(await end(worker.id, "archive"))) {
+            retryAt = now + RETRY_MS;
             await save({ ...state, events });
             return;
           }
@@ -127,10 +130,12 @@ export function createWorkerService({
             const launched = await launches.launch(projectId, { folder: config.root, command: prompt, title: WORKER_TITLE, isAutoMode: true });
             currentId = launched.sessionId;
             missing = 0;
+            // A worker Claude Code did not name cannot be followed: the events left wait a minute, never a worker per tick.
+            if (launched.sessionId === null) retryAt = now + RETRY_MS;
             await save({ sessionId: launched.sessionId, events: events.slice(sent) });
           } catch (error) {
             console.error("worker not started:", messageOf(error));
-            retryAt = clock.now().getTime() + RETRY_MS;
+            retryAt = now + RETRY_MS;
             await save({ ...state, events });
           }
         },
@@ -138,5 +143,3 @@ export function createWorkerService({
     },
   };
 }
-
-export type WorkerService = ReturnType<typeof createWorkerService>;
