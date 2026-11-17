@@ -1,5 +1,6 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { BUG_EVENTS_TITLE } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
@@ -418,6 +419,22 @@ Selo Ops' events: the states your child sessions entered`;
       // Assert
       expect(session.request).toBe("Ajoute aussi le footer");
       expect(session.runs.map((r) => r.request)).toEqual(["Orchestre la refonte du header", events, "Ajoute aussi le footer", events]);
+    });
+
+    it("keeps the person's request as the bug monitor's request while Selo Ops' bug events prompts follow it", async () => {
+      // Arrange
+      const events = `${BUG_EVENTS_TITLE}
+
+Events, oldest first:`;
+      const first = buildRun({ request: "Quels bugs as-tu trouvés ?", since: "2026-01-01T08:00:00.000Z" });
+      const current = buildRun({ request: events, since: "2026-01-01T09:00:00.000Z" });
+      ctx.seed.session(buildSessionFile({ current, runs: [first, current] }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.request).toBe("Quels bugs as-tu trouvés ?");
     });
 
     it("takes the cut mark and the image-only mark of the run whose request the session shows", async () => {

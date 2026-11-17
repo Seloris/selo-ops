@@ -5,6 +5,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
 import { bugMonitorIdOf } from "./sessions.bugmonitor.js";
+import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
 import { EVENTS_TITLE } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
@@ -118,9 +119,12 @@ export function modelOf(file: SessionFile): string | null {
 const mainRunsOf = (file: SessionFile, current: ExportRun) =>
   [...file.runs.filter((r) => !r.agentId && r.id !== current.id), ...(current.agentId ? [] : [current])].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 
-// `session` BR-10: Selo Ops' prompt of an orchestrator's events (BR-42) is never the session's request: the latest main run
-// whose request is not one gives it, the current run when every run the export keeps is one.
-const isEventsRun = (r: ExportRun) => cleanRequest(r.request ?? "").text.startsWith(EVENTS_TITLE);
+// `session` BR-10: Selo Ops' events prompt, an orchestrator's (BR-42) or the bug monitor's (`bug-monitor` BR-04), is never the
+// session's request: the latest main run whose request is not one gives it, the current run when every run the export keeps is one.
+const isEventsRun = (r: ExportRun) => {
+  const text = cleanRequest(r.request ?? "").text;
+  return text.startsWith(EVENTS_TITLE) || text.startsWith(BUG_EVENTS_TITLE);
+};
 
 const toSubagent = (r: ExportRun) => ({
   type: r.request ?? "",
