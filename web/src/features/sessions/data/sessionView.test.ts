@@ -10,6 +10,8 @@ import {
   worktreeOf,
   openCountByProject,
   sortSessions,
+  nestSessions,
+  unfoldedSessions,
   type Project,
   type Session,
 } from "./sessionView.ts";
@@ -43,6 +45,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     canArchive: false,
     note: null,
     name: null,
+    parentId: null,
     question: null,
     permissionTool: null,
     waits: [],
@@ -316,7 +319,7 @@ describe("closedSessions and archivedSessions", () => {
     const archived = archivedSessions(sessions, filters, byId);
 
     // Assert
-    expect(ids(closed)).toEqual(["closed"]);
+    expect(ids(closed.sessions)).toEqual(["closed"]);
     expect(ids(archived)).toEqual(["archived", "closed-archived"]);
   });
 });
@@ -381,5 +384,120 @@ describe("isFinished", () => {
 
     // Assert
     expect(finished).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+describe("sub-sessions (sessions-live FR-91)", () => {
+  const all = { projectIds: null, search: "" };
+  const depths = (nested: { sessions: Session[]; nodes: Map<string, { depth: number }> }) => nested.sessions.map((s) => [s.id, nested.nodes.get(s.id)?.depth]);
+
+  it("puts each child right under its parent, deeper by one per level, its archived children last", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "parent", state: "turn-ended" }),
+      buildSession({ id: "done", parentId: "parent", isArchived: true, archivedAt: ago(1), state: "job-done" }),
+      buildSession({ id: "child", parentId: "parent", state: "working" }),
+      buildSession({ id: "grandchild", parentId: "child", state: "working" }),
+      buildSession({ id: "other", state: "working", updatedAt: ago(90) }),
+    ];
+
+    // Act
+    const [block] = groupSessions(sessions, "none", all, byId);
+
+    // Assert
+    expect(depths(block!)).toEqual([["parent", 0], ["child", 1], ["grandchild", 2], ["done", 1], ["other", 0]]);
+    expect(block!.nodes.get("parent")?.childCount).toBe(2);
+    expect(block!.count).toBe(4);
+  });
+
+  it("ranks and groups a parent by the most urgent state of itself and its children not archived", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "busy", state: "working" }),
+      buildSession({ id: "parent", state: "turn-ended" }),
+      buildSession({ id: "asking", parentId: "parent", state: "awaiting-answer" }),
+      buildSession({ id: "stopped", parentId: "parent", isArchived: true, archivedAt: ago(1), state: "stopped" }),
+    ];
+
+    // Act
+    const none = groupSessions(sessions, "none", all, byId);
+    const byStatus = groupSessions(sessions, "status", all, byId);
+
+    // Assert
+    expect(ids(none[0]!.sessions)).toEqual(["parent", "asking", "stopped", "busy"]);
+    expect(byStatus.map((b) => [b.key, ids(b.sessions), b.todoCount])).toEqual([
+      ["todo", ["parent", "asking", "stopped"], 1],
+      ["run", ["busy"], 0],
+    ]);
+  });
+
+  it("shows a child on its own when its parent does not show: closed, gone or filtered out", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "closed-parent", isClosed: true }),
+      buildSession({ id: "child", parentId: "closed-parent", state: "awaiting-answer" }),
+      buildSession({ id: "orphan", parentId: "gone", state: "working" }),
+    ];
+    const searchable = [buildSession({ id: "p", request: "Orchestrer" }), buildSession({ id: "c", parentId: "p", request: "Fix the build" })];
+
+    // Act
+    const [block] = groupSessions(sessions, "none", all, byId);
+    const [searched] = groupSessions(searchable, "none", { projectIds: null, search: "build" }, byId);
+
+    // Assert
+    expect(depths(block!)).toEqual([["child", 0], ["orphan", 0]]);
+    expect(depths(searched!)).toEqual([["c", 0]]);
+  });
+
+  it("keeps a child in its parent's project block when its own project differs", () => {
+    // Arrange
+    const sessions = [buildSession({ id: "parent", projectId: "p-ledger" }), buildSession({ id: "child", projectId: "p-harbor", parentId: "parent" })];
+
+    // Act
+    const blocks = groupSessions(sessions, "project", all, byId);
+
+    // Assert
+    expect(blocks.map((b) => [b.key, ids(b.sessions)])).toEqual([["p-ledger", ["parent", "child"]]]);
+  });
+
+  it("leaves out of « Archivées » the archived children shown under their parent", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "parent" }),
+      buildSession({ id: "done", parentId: "parent", isArchived: true, archivedAt: ago(1), state: "job-done" }),
+      buildSession({ id: "archived", isArchived: true, archivedAt: ago(2), state: "job-done" }),
+    ];
+    const shownIds = new Set(groupSessions(sessions, "none", all, byId).flatMap((b) => ids(b.sessions)));
+
+    // Act
+    const archived = archivedSessions(sessions, all, byId, shownIds);
+
+    // Assert
+    expect(ids(archived)).toEqual(["archived"]);
+  });
+
+  it("survives a loop of parents, its first session made a root", () => {
+    // Act
+    const nested = nestSessions([buildSession({ id: "a", parentId: "b" }), buildSession({ id: "b", parentId: "a" })]);
+
+    // Assert
+    expect(depths(nested)).toEqual([["a", 0], ["b", 1]]);
+  });
+
+  it("hides the children of a folded parent, the next parent and its children staying", () => {
+    // Arrange
+    const nested = nestSessions([
+      buildSession({ id: "p1", updatedAt: ago(1) }),
+      buildSession({ id: "c1", parentId: "p1" }),
+      buildSession({ id: "g1", parentId: "c1" }),
+      buildSession({ id: "p2", updatedAt: ago(2) }),
+      buildSession({ id: "c2", parentId: "p2" }),
+    ]);
+
+    // Act
+    const shown = unfoldedSessions(nested, new Set(["p1"]));
+
+    // Assert
+    expect(ids(shown)).toEqual(["p1", "p2", "c2"]);
   });
 });

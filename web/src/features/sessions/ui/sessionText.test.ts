@@ -60,6 +60,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     canArchive: false,
     note: null,
     name: null,
+    parentId: null,
     question: null,
     permissionTool: null,
     waits: [],

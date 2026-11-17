@@ -5,7 +5,7 @@ Pages: `sessions-live` · Domain: `session`, `worker` · Components: `api`, `web
 ## Spec delta
 - session + BR-38 — A session has a parent when Selo Ops' launch started it for another session: from « Dans une nouvelle session » of that session's « Action suivante » (`sessions-live` FR-66), or because that session, an orchestrator (BR-39) or the worker (`worker` BR-05), named itself in the launch as the parent; Selo Ops records the link at the launch, once Claude Code names the new session's id (BR-24), and keeps it for good; a session started any other way (a terminal, the desktop app, a session's own `claude`) has no parent; a subagent is no session: it stays in its session's « Sous-agents » and « Déroulé de la session » (`sessions-live` FR-19, FR-41).
 - session + BR-39 — An orchestrator is a session Selo Ops launches with the person's request first, then its orchestrator instructions (`sessions-live` FR-90): the person talks to it alone; it does no project work itself and starts each piece of work as a child session through Selo Ops' launch, itself named as the parent, `/selo-flow:pilot {demande} --autonomous` in auto mode, in the project checkout or worktree the work belongs to; it reads its children's states from Selo Ops when the person asks or before it reports; Selo Ops never resumes it on a child's end.
-- session + BR-40 — A child session whose launch named its parent (an orchestrator's or the worker's, BR-38) is archived by Selo Ops, without being stopped, when its state enters « Job done » as Selo Ops' watch reads it (`app` FR-15), so that finished children leave the list; a child in any other state, a child started from an « Action suivante » (its own « Action suivante » carries the chain's next step), and a state entered while Selo Ops is not running are left as they are; a child the person unarchives is archived again only when a new run of it enters « Job done ».
+- session + BR-40 — A child session whose launch named its parent (an orchestrator's or the worker's, BR-38) is archived by Selo Ops, without being stopped, when its state enters « Job done » as Selo Ops' watch reads it (`app` FR-15), so that finished children leave the list's own rows, an open parent keeping them greyed and last under it (`sessions-live` FR-91); a child in any other state, a child started from an « Action suivante » (its own « Action suivante » carries the chain's next step), and a state entered while Selo Ops is not running are left as they are; a child the person unarchives is archived again only when a new run of it enters « Job done ».
 - session ~ BR-08 — « nothing is archived on its own. » → « nothing is archived on its own but the worker's handled session (`worker` BR-07) and a child session done (BR-40). »
 - session ~ BR-01 — « its own data (archives, notes, names, » → « its own data (archives, notes, names, parent links, »
 - session ~ BR-24 — « the sub-sessions the person chose (`worker` BR-02, BR-05), while » → « the sub-sessions the person chose (`worker` BR-02, BR-05), or for an orchestrator, the child sessions it asks for (BR-39), while »
@@ -23,6 +23,11 @@ Pages: `sessions-live` · Domain: `session`, `worker` · Components: `api`, `web
 - Which children archive themselves? → Those launched by an orchestrator or the worker, on « Job done » only, without a stop; a child from an « Action suivante » never (its own « Action suivante » is the chain's next step); any other state stays listed, it waits on someone.
 - How does the tree show? → In the list, children nested under their parent and unfolded, the parent ranked by its most urgent child; lines in the parent's card; « Sous-sessions » and « Lancée par » in the detail.
 
+### Decided during build
+- BR-40 said finished children « leave the list » while FR-91 shows an open parent's archived children greyed and last → FR-91 kept: they leave the list's own rows, counts and ranking, and stay greyed under an open parent; BR-40's line reworded so (the more specific line wins; folding the parent hides them).
+- A child of another project, grouped by project? → It shows in its parent's project block, its project shown on its row, and counts in that block's « à traiter » (FR-91 puts it under its parent).
+- What does a parent's card list? → Every sub-session under it, grandchildren indented, each a line (the cards view has no row to indent).
+
 ## Technical defaults
 - Storage → its own table, one row per child (child id, parent id, how: from an « Action suivante » or named by its parent, when), written by the launch in the same request once a session id is returned; a failed save logged, never fails the launch; the parent id is not checked against the list.
 - Contract → the launch body gains an optional parent session id (an « Action suivante »'s `source` gives its session as the parent) and an optional orchestrator flag; every session, launched-not-seen ones included, carries its parent id; the web builds the tree; handoff regenerated.
@@ -37,6 +42,13 @@ Pages: `sessions-live` · Domain: `session`, `worker` · Components: `api`, `web
 - Where does the shared launch fragment live? → In the launches feature (`launches.prompt.ts`), used by the worker's prompt and the orchestrator's instructions; it asks for curl with a double-quoted body so the shell expands the variable (a single-quoted body would send its name).
 - Which address does an orchestrator get? → The worker's API address (`config.worker.apiUrl`), the one the server already computes for its sub-sessions.
 - Where does the auto-archive run? → On the watch's tick after the worker, whatever the worker's switches; a run archived once is kept in memory so a child unarchived and flickering back to « Job done » on the same run stays listed (shortcut: forgotten on restart, harmless since only a state change seen by the watch archives).
+- Where is a parent's fold? → A small « ▾ {N} sous-sessions » line under its row (a button cannot sit inside the row's own button); the archived children counted in it.
+- Order of the children in the list? → By urgency then the newest, archived ones last by their archive; a tree ties on its root's last update; a child shows only when it passes the filters itself.
+- Block and « Fermées » counts? → The sessions not archived: an archived child under its parent is not counted.
+- Selection mode? → Only what shows: the rows a fold leaves, in Cards the cards alone (a sub-session is a line of its parent's card).
+- « Sous-sessions » in the detail? → A section folding as the others (`children` in the remembered folds), neutral hue with the robot icon, after « Action suivante ».
+- « Orchestrer »'s colour and copy? → The pilot lane's violet (it starts autonomous pilots); « Copier » copies the request alone, what is sent, the instructions being Selo Ops' own.
+- Indentation below 900 px? → 6 px a step instead of 18, so that a child's badge keeps its room at 375 px (seen in the browser test).
 - Which demo rows? → An orchestrator session in harbor-mobile, parent of the autonomous pilot waiting on the person and of the fastlane at work.
 
 ## Stages
@@ -50,7 +62,7 @@ Pages: `sessions-live` · Domain: `session`, `worker` · Components: `api`, `web
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

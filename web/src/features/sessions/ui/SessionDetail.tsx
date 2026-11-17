@@ -23,6 +23,7 @@ import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./S
 import type { SessionActions } from "./SessionList.tsx";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
 import { LaunchButton, LaunchedMark } from "./NextAction.tsx";
+import { SubSessionList } from "./SubSessions.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
@@ -62,6 +63,8 @@ export function SessionDetail({
   onOpenFiles,
   nextRun,
   onShowScreen,
+  subSessions,
+  parent,
 }: {
   layout: "columns" | "tabs";
   // FR-83: the tab chosen, remembered by the page; shown only when the session has it.
@@ -99,6 +102,9 @@ export function SessionDetail({
   nextRun: { command: string; isPending: boolean; error: string | null } | null;
   // sessions-live FR-88: « Voir l'écran », « Détails » shown with « Écran » unfolded.
   onShowScreen: () => void;
+  // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
+  subSessions: Session[];
+  parent: Session | null;
 }) {
   // sessions-live FR-88: « Plus d'actions » open.
   const [isMoreOpen, setMoreOpen] = useState(false);
@@ -169,6 +175,12 @@ export function SessionDetail({
           );
         })}
       </ul>
+    </Section>
+  );
+  // sessions-live FR-92: « Sous-sessions », each child's badge, title and age, a click opening it.
+  const childrenSection = subSessions.length > 0 && (
+    <Section icon={<RobotIcon />} hue="muted" count={subSessions.length} title={t("sessions.detail.subSessions")} {...fold("children")}>
+      <SubSessionList sessions={subSessions} now={now} isBadge onOpen={actions.onOpen} />
     </Section>
   );
   const closeSection = (
@@ -552,6 +564,11 @@ export function SessionDetail({
           {createdText(s.createdAt, now)} · {t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}
         </span>
       </div>
+      {parent && (
+        <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(parent.id)}>
+          {t("sessions.detail.launchedBy", { title: titleText(parent) })}
+        </button>
+      )}
       <div className={styles.actions}>
         {/* sessions-live FR-80: a launch the export has not seen yet offers only « Arrêter » and « Écran ». */}
         {!isLaunch(s) && (
@@ -629,6 +646,7 @@ export function SessionDetail({
         {!isLaunch(s) && (
           <>
             {nextSection}
+            {childrenSection}
             {closeSection}
             {recapSection}
             {trailSection}

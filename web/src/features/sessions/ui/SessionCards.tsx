@@ -2,7 +2,7 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
-import { isLaunch, isOpen, isTodo, type Session } from "../data/sessionView.ts";
+import { isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/sessionView.ts";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
@@ -10,6 +10,7 @@ import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PickMark, PluginWarning, St
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, totalTokens } from "./usage.ts";
+import { SubSessionList } from "./SubSessions.tsx";
 import { WaitView } from "./WaitView.tsx";
 import styles from "./SessionCards.module.css";
 
@@ -24,6 +25,7 @@ export function SessionCards({
   outdatedIds,
   actions,
   pickedIds,
+  nodes,
 }: {
   sessions: Session[];
   showProject: boolean;
@@ -35,10 +37,19 @@ export function SessionCards({
   actions: SessionActions;
   // sessions-live FR-78: in selection mode, the picked sessions; a card that can be archived then toggles on a click.
   pickedIds: ReadonlySet<string> | null;
+  // sessions-live FR-91: each session's depth in its tree; a parent's card lists its sub-sessions instead of their cards.
+  nodes?: ReadonlyMap<string, TreeNode>;
 }) {
+  const depthOf = (s: Session) => nodes?.get(s.id)?.depth ?? 0;
+  // A root and the rows after it down to the next root: its sub-sessions, depth-first.
+  const cards = sessions.flatMap((s, i) => {
+    if (depthOf(s) > 0) return [];
+    const next = sessions.findIndex((o, j) => j > i && depthOf(o) === 0);
+    return [{ s, subSessions: sessions.slice(i + 1, next === -1 ? undefined : next) }];
+  });
   return (
     <ul className={styles.grid}>
-      {sessions.map((s) => {
+      {cards.map(({ s, subSessions }) => {
         const awaited = awaitedOf(s);
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
         const next = nextCommand(s);
@@ -101,6 +112,11 @@ export function SessionCards({
                 <span className={styles.value}>{closeText(s)}</span>
               </span>
             </button>
+            {subSessions.length > 0 && (
+              <div className={styles.command}>
+                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} />
+              </div>
+            )}
             {actions.flags.isFlagged(s.id) && (
               <div className={styles.command}>
                 <NotifySwitch id={s.id} flags={actions.flags} />

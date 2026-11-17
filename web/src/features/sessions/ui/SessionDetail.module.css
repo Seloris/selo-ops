@@ -833,3 +833,27 @@ button.promptRow:hover .foldc {
 .key {
   color: var(--text-muted);
 }
+
+/* sessions-live FR-92: « Lancée par {titre du parent} », under the project, opening the parent. */
+.launchedBy {
+  justify-self: start;
+  padding: 0;
+  font: inherit;
+  font-size: 0.85em;
+  text-align: left;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.launchedBy:hover {
+  color: var(--text);
+}
+
+.launchedBy:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}

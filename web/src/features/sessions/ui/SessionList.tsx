@@ -4,11 +4,12 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { FlagIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { isLaunch, isOpen, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
+import { isLaunch, isOpen, isTodo, worktreeOf, type Session, type TreeNode } from "../data/sessionView.ts";
 import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { FlagButton } from "./FlagControls.tsx";
+import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
 import { totalTokens } from "./usage.ts";
 import { TokenCount } from "./UsageParts.tsx";
@@ -39,6 +40,20 @@ export interface SessionActions {
   flags: SessionFlags;
 }
 
+// sessions-live FR-91: the list's trees — each row's depth and children —, the parents folded, and their fold.
+export interface TreeView {
+  nodes: ReadonlyMap<string, TreeNode>;
+  foldedIds: ReadonlySet<string>;
+  onFold: (id: string) => void;
+}
+
+// sessions-live FR-91: a child's row indented one step per level after a « ↳ » (three at most), and the parent's fold.
+function treeOf(s: Session, tree: TreeView | undefined) {
+  const node = tree?.nodes.get(s.id);
+  const depth = node?.depth ?? 0;
+  return { depth, childCount: node?.childCount ?? 0, style: { "--depth": Math.min(depth, 3) } as CSSProperties };
+}
+
 // sessions-live FR-11: two lines per session — state, request and age, then type and project, the context and the counts.
 export function SessionList({
   sessions,
@@ -50,6 +65,7 @@ export function SessionList({
   showProject,
   metaChars,
   pickedIds,
+  tree,
 }: {
   sessions: Session[];
   projectName: (projectId: string) => string;
@@ -62,15 +78,20 @@ export function SessionList({
   metaChars: number;
   // sessions-live FR-78: in selection mode, the picked sessions; a row that can be archived then toggles on a click.
   pickedIds: ReadonlySet<string> | null;
+  tree?: TreeView;
 }) {
+  const projectOf = new Map(sessions.map((p) => [p.id, p.projectId]));
   return (
     <ul className={styles.rows} style={{ "--meta-ch": metaChars } as CSSProperties}>
       {sessions.map((s) => {
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
+        const { depth, childCount, style } = treeOf(s, tree);
+        // FR-91: a child's project shows when it differs from its parent's.
+        const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
         return (
-          <li key={s.id} className={`${styles.row} ${tint} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
+          <li key={s.id} style={style} className={`${styles.row} ${tint} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
             <button
               type="button"
               className={styles.main}
@@ -79,6 +100,7 @@ export function SessionList({
               aria-pressed={isPickable ? isPicked : undefined}
             >
               <span className={styles.badge}>
+                {depth > 0 && <span className={styles.branchMark} aria-hidden="true">↳</span>}
                 {isPickable && <PickMark isPicked={isPicked} />}
                 <StateLabel session={s} />
                 <span className={styles.narrowOrigin}>
@@ -97,7 +119,7 @@ export function SessionList({
                 <span className={styles.metaText}>
                   <span style={{ color: laneColor(s) }}>{workLabel(s)}</span>
                   <OriginTag session={s} />
-                  {showProject && ` · ${projectName(s.projectId)}`}
+                  {isProjectShown && ` · ${projectName(s.projectId)}`}
                 </span>
                 <WorktreeMark session={s} />
               </span>
@@ -109,6 +131,7 @@ export function SessionList({
             </button>
             {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
             {!isLaunch(s) && <RowActions session={s} actions={actions} className={styles.actions} />}
+            {tree && childCount > 0 && <FoldButton count={childCount} depth={depth} isFolded={tree.foldedIds.has(s.id)} onToggle={() => tree.onFold(s.id)} />}
           </li>
         );
       })}
@@ -147,6 +170,7 @@ export function CompactSessionList({
   outdatedIds,
   actions,
   pickedIds,
+  tree,
 }: {
   sessions: Session[];
   now: number;
@@ -154,14 +178,16 @@ export function CompactSessionList({
   outdatedIds: ReadonlySet<string>;
   actions: SessionActions;
   pickedIds: ReadonlySet<string> | null;
+  tree?: TreeView;
 }) {
   return (
     <ul className={styles.compact}>
       {sessions.map((s) => {
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
+        const { depth, childCount, style } = treeOf(s, tree);
         return (
-          <li key={s.id} className={`${styles.crow} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
+          <li key={s.id} style={style} className={`${styles.crow} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
             <button type="button" className={styles.cmain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
               {isPickable ? (
                 <span className={styles.cdot}>
@@ -178,6 +204,7 @@ export function CompactSessionList({
                 </span>
               )}
               <span className={styles.crequest} title={requestText(s)}>
+                {depth > 0 && <span className={styles.branchMark} aria-hidden="true">↳</span>}
                 {titleText(s)}
               </span>
               <span className={styles.cmeta}>
@@ -202,6 +229,7 @@ export function CompactSessionList({
               <AgeLabel session={s} now={now} />
             </span>
             {!isLaunch(s) && <RowActions session={s} actions={actions} className={styles.cactions} />}
+            {tree && childCount > 0 && <FoldButton count={childCount} depth={depth} isFolded={tree.foldedIds.has(s.id)} onToggle={() => tree.onFold(s.id)} />}
           </li>
         );
       })}

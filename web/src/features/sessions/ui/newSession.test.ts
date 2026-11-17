@@ -126,6 +126,11 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
     expect(commandOf(form({ skill: "review" }))).toBe("/selo-flow:review");
   });
 
+  it("gives an orchestrator the request and its files alone, Selo Ops adding its instructions (FR-90)", () => {
+    expect(commandOf(form({ skill: "orchestrate", request: "Prépare la 2.4", touches: [".planning/pages/projects.md"] }))).toBe("Prépare la 2.4 @.planning/pages/projects.md");
+    expect(canOpen(form({ skill: "orchestrate", request: " " }))).toBe(false);
+  });
+
   it("gives a free session the request alone", () => {
     expect(commandOf(form({ skill: "free", request: "Pourquoi le hook échoue ?" }))).toBe("Pourquoi le hook échoue ?");
   });

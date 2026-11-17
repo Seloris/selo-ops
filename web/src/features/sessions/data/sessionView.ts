@@ -91,34 +91,126 @@ export function openCountByProject(sessions: Session[]): Map<string, number> {
   return counts;
 }
 
-export interface Block {
+// sessions-live FR-91: a session's place in its list: its depth under the root, and how many children it has there.
+export interface TreeNode {
+  depth: number;
+  childCount: number;
+}
+
+// A list as trees, depth-first: each session followed by its children (`nodes` gives the depths).
+export interface Nested {
+  sessions: Session[];
+  nodes: Map<string, TreeNode>;
+}
+
+interface Tree {
+  // The root first, then its children, depth-first.
+  rows: Session[];
+  // The most urgent state of the root and its children not archived.
+  rank: SessionState;
+}
+
+const byArchive = (a: Session, b: Session) => Date.parse(b.archivedAt ?? b.updatedAt) - Date.parse(a.archivedAt ?? a.updatedAt);
+
+// sessions-live FR-91: `list` as trees, a child right under its parent when its parent is in `list`, else a root of its
+// own; the archived children of `archived` whose parent shows join it, greyed and last; trees ranked as their most
+// urgent state, so that no child waiting on the person is buried.
+function treesOf(list: Session[], archived: Session[]): Tree[] {
+  const ids = new Set(list.map((s) => s.id));
+  const pool = [...list];
+  for (let isAdded = true; isAdded; ) {
+    isAdded = false;
+    for (const a of archived) {
+      if (ids.has(a.id) || a.parentId === null || !ids.has(a.parentId)) continue;
+      ids.add(a.id);
+      pool.push(a);
+      isAdded = true;
+    }
+  }
+  const childrenOf = new Map<string, Session[]>();
+  for (const s of pool) if (s.parentId !== null && ids.has(s.parentId)) childrenOf.set(s.parentId, [...(childrenOf.get(s.parentId) ?? []), s]);
+  for (const [id, kids] of childrenOf) childrenOf.set(id, [...sortSessions(kids.filter((k) => !k.isArchived)), ...kids.filter((k) => k.isArchived).sort(byArchive)]);
+  const visited = new Set<string>();
+  const rowsOf = (s: Session): Session[] => {
+    visited.add(s.id);
+    return [s, ...(childrenOf.get(s.id) ?? []).filter((c) => !visited.has(c.id)).flatMap(rowsOf)];
+  };
+  const trees = pool.filter((s) => s.parentId === null || !ids.has(s.parentId)).map(rowsOf);
+  // A loop of parents (never written by Selo Ops) has no root: its first session becomes one.
+  for (const s of pool) if (!visited.has(s.id)) trees.push(rowsOf(s));
+  const rankOf = (rows: Session[]) => rows.filter((r) => !r.isArchived).reduce((best, r) => (STATE_ORDER[r.state] < STATE_ORDER[best] ? r.state : best), rows[0]!.state);
+  return trees
+    .map((rows) => ({ rows, rank: rankOf(rows) }))
+    .sort((a, b) => STATE_ORDER[a.rank] - STATE_ORDER[b.rank] || Date.parse(b.rows[0]!.updatedAt) - Date.parse(a.rows[0]!.updatedAt));
+}
+
+function nestedOf(trees: Tree[]): Nested {
+  const nodes = new Map<string, TreeNode>();
+  for (const { rows } of trees) {
+    for (const [i, s] of rows.entries()) {
+      // A tree's rows after its root have their parent earlier in it.
+      const parent = i === 0 || s.parentId === null ? undefined : nodes.get(s.parentId);
+      nodes.set(s.id, { depth: parent === undefined ? 0 : parent.depth + 1, childCount: 0 });
+      if (parent !== undefined) parent.childCount += 1;
+    }
+  }
+  return { sessions: trees.flatMap((t) => t.rows), nodes };
+}
+
+export const nestSessions = (list: Session[], archived: Session[] = []): Nested => nestedOf(treesOf(list, archived));
+
+// sessions-live FR-91: the rows left once the folded parents hide their children.
+export function unfoldedSessions({ sessions, nodes }: Nested, foldedIds: ReadonlySet<string>): Session[] {
+  const shown: Session[] = [];
+  let hideBelow = Infinity;
+  for (const s of sessions) {
+    const depth = nodes.get(s.id)?.depth ?? 0;
+    if (depth > hideBelow) continue;
+    hideBelow = foldedIds.has(s.id) ? depth : Infinity;
+    shown.push(s);
+  }
+  return shown;
+}
+
+export interface Block extends Nested {
   key: string;
   kind: "project" | "status" | "all";
-  sessions: Session[];
+  // Its sessions not archived: the archived children shown under their parent are not counted (FR-12).
+  count: number;
   todoCount: number;
 }
 
-const block = (key: string, kind: Block["kind"], sessions: Session[]): Block => ({ key, kind, sessions, todoCount: sessions.filter(isTodo).length });
+const block = (key: string, kind: Block["kind"], trees: Tree[]): Block => {
+  const nested = nestedOf(trees);
+  return { key, kind, ...nested, count: nested.sessions.filter((s) => !s.isArchived).length, todoCount: nested.sessions.filter(isTodo).length };
+};
 
-// The open sessions, filtered, sorted and grouped.
+// The open sessions, filtered, sorted and grouped, each child under its parent with its archived ones (sessions-live
+// FR-91): a tree groups by its root's project and by its rank.
 export function groupSessions(sessions: Session[], grouping: Grouping, filters: Filters, projects: Map<string, Project>): Block[] {
-  const shown = sortSessions(sessions.filter((s) => isOpen(s) && matches(s, filters, projects)));
+  const trees = treesOf(
+    sessions.filter((s) => isOpen(s) && matches(s, filters, projects)),
+    sessions.filter((s) => s.isArchived && matches(s, filters, projects)),
+  );
   if (grouping === "status") {
-    return BUCKETS.map((b) => block(b, "status", shown.filter((s) => bucketOf(s.state) === b))).filter((b) => b.sessions.length > 0);
+    return BUCKETS.map((b) => block(b, "status", trees.filter((t) => bucketOf(t.rank) === b))).filter((b) => b.sessions.length > 0);
   }
   if (grouping === "project") {
-    // `shown` is sorted: a project's first session is its most urgent, and Map keeps that order.
-    const byProject = new Map<string, Session[]>();
-    for (const s of shown) byProject.set(s.projectId, [...(byProject.get(s.projectId) ?? []), s]);
+    // `trees` is sorted: a project's first tree is its most urgent, and Map keeps that order.
+    const byProject = new Map<string, Tree[]>();
+    for (const t of trees) byProject.set(t.rows[0]!.projectId, [...(byProject.get(t.rows[0]!.projectId) ?? []), t]);
     return [...byProject].map(([id, list]) => block(id, "project", list));
   }
-  return shown.length ? [block("all", "all", shown)] : [];
+  return trees.length ? [block("all", "all", trees)] : [];
 }
 
-export const closedSessions = (sessions: Session[], filters: Filters, projects: Map<string, Project>) =>
-  sortSessions(sessions.filter((s) => s.isClosed && !s.isArchived && matches(s, filters, projects)));
+// sessions-live FR-06, FR-91: the closed sessions not archived, each child under its closed parent.
+export const closedSessions = (sessions: Session[], filters: Filters, projects: Map<string, Project>): Nested =>
+  nestSessions(
+    sessions.filter((s) => s.isClosed && !s.isArchived && matches(s, filters, projects)),
+    sessions.filter((s) => s.isArchived && matches(s, filters, projects)),
+  );
 
-export const archivedSessions = (sessions: Session[], filters: Filters, projects: Map<string, Project>) =>
-  sessions
-    .filter((s) => s.isArchived && matches(s, filters, projects))
-    .sort((a, b) => Date.parse(b.archivedAt ?? b.updatedAt) - Date.parse(a.archivedAt ?? a.updatedAt));
+// sessions-live FR-17: those `shownIds` holds under their parent aside.
+export const archivedSessions = (sessions: Session[], filters: Filters, projects: Map<string, Project>, shownIds: Set<string> = new Set()) =>
+  sessions.filter((s) => s.isArchived && !shownIds.has(s.id) && matches(s, filters, projects)).sort(byArchive);

@@ -24,10 +24,12 @@ import {
   isLaunch,
   isOpen,
   openCountByProject,
+  unfoldedSessions,
   type Block,
   type Bucket,
   type Filters,
   type Grouping,
+  type Nested,
   type Project,
   type Session,
 } from "../data/sessionView.ts";
@@ -169,6 +171,8 @@ export function SessionsLivePage() {
   const [showClosed, setShowClosed] = useState(false);
   const [search, setSearch] = useState("");
   const [isArchivedOpen, setArchivedOpen] = useState(false);
+  // sessions-live FR-91: the parents whose sub-sessions the person folded, kept until the page reloads.
+  const [foldedIds, setFoldedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [nextShown, setNextShown] = useState<Set<string>>(() => new Set());
   const isNarrow = useSyncExternalStore(subscribeNarrow, isNarrowNow);
   // sessions-live FR-84: « Session » at each opening of a session.
@@ -584,24 +588,41 @@ export function SessionsLivePage() {
   const blocks = groupSessions(sessions, settings.grouping, filters, projectsById);
   const closed = closedSessions(sessions, filters, projectsById);
   const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived).length;
-  const archived = archivedSessions(sessions, filters, projectsById);
+  // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
+  const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));
+  const archived = archivedSessions(sessions, filters, projectsById, shownIds);
   const hasArchives = sessions.some((s) => s.isArchived);
   const isList = settings.view === "list";
   const isPanelOpen = selected !== null;
-  const shownLists = [...blocks.map((b) => ({ list: b.sessions, showProject: b.kind !== "project" })), { list: closed, showProject: true }, { list: archived, showProject: true }];
-  // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight.
-  const pickable = [...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed : [])].filter((s) => s.canArchive);
+  const shownLists = [...blocks.map((b) => ({ list: b.sessions, showProject: b.kind !== "project" })), { list: closed.sessions, showProject: true }, { list: archived, showProject: true }];
+  // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight;
+  // FR-91: the rows a fold leaves, and in Cards the cards alone, a sub-session being a line of its parent's card.
+  const isCards = !isList && !isPanelOpen;
+  const shownOf = (nested: Nested) => (isCards ? nested.sessions.filter((s) => (nested.nodes.get(s.id)?.depth ?? 0) === 0) : unfoldedSessions(nested, foldedIds));
+  const pickable = [...blocks.flatMap(shownOf), ...(showClosed ? shownOf(closed) : [])].filter((s) => s.canArchive);
   const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
   const metaChars = Math.max(0, ...shownLists.flatMap(({ list, showProject }) => list.map((s) => metaWidth(s, showProject ? projectName(s.projectId) : null))));
 
-  // sessions-live FR-82: compact while a session is open, in either view.
-  const renderSessions = (list: Session[], showProject: boolean) =>
+  // sessions-live FR-91: a parent's fold, its sub-sessions hidden or shown again.
+  const tree = (nested: Nested) => ({
+    nodes: nested.nodes,
+    foldedIds,
+    onFold: (id: string) =>
+      setFoldedIds((ids) => {
+        const next = new Set(ids);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+  });
+  // sessions-live FR-82: compact while a session is open, in either view; FR-91: the cards list the sub-sessions in their
+  // parent's card.
+  const renderSessions = (nested: Nested, showProject: boolean) =>
     isPanelOpen ? (
-      <CompactSessionList sessions={list} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+      <CompactSessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     ) : isList ? (
-      <SessionList sessions={list} showProject={showProject} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+      <SessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} showProject={showProject} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     ) : (
-      <SessionCards sessions={list} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+      <SessionCards sessions={nested.sessions} nodes={nested.nodes} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     );
 
   // sessions-live FR-79: all at once (the mutation never rejects: each failure comes back in `failed`); the failed ones
@@ -634,9 +655,9 @@ export function SessionsLivePage() {
   };
 
   // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
-  const startSession = ({ project, folder, command, title, isAutoMode }: LaunchRequest) =>
+  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator }: LaunchRequest) =>
     launch.mutate(
-      { projectId: project.id, body: { folder, command, title, isAutoMode } },
+      { projectId: project.id, body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true } },
       {
         onSuccess: () => {
           setNewSession(null);
@@ -662,7 +683,7 @@ export function SessionsLivePage() {
       return (
         <ProjectHeader
           project={project}
-          count={b.sessions.length}
+          count={b.count}
           todoCount={b.todoCount}
           isCompact={isPanelOpen}
           isNewSessionOff={isNewSessionOff}
@@ -670,7 +691,7 @@ export function SessionsLivePage() {
         />
       );
     }
-    if (b.kind === "status") return <StatusHeader bucket={b.key as Bucket} count={b.sessions.length} />;
+    if (b.kind === "status") return <StatusHeader bucket={b.key as Bucket} count={b.count} />;
     return null;
   };
 
@@ -805,16 +826,16 @@ export function SessionsLivePage() {
                 {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
                 {blocks.map((b) => (
                   <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))}>
-                    {renderSessions(b.sessions, b.kind !== "project")}
+                    {renderSessions(b, b.kind !== "project")}
                   </SessionGroup>
                 ))}
-                {showClosed && closed.length > 0 && <SessionGroup header={<ClosedHeader count={closed.length} />}>{renderSessions(closed, true)}</SessionGroup>}
+                {showClosed && closed.sessions.length > 0 && <SessionGroup header={<ClosedHeader count={closed.sessions.filter((s) => !s.isArchived).length} />}>{renderSessions(closed, true)}</SessionGroup>}
                 {hasArchives && (
                   <SessionGroup
                     isFlat={!isArchivedOpen || archived.length === 0}
                     header={<ArchivedToggle count={archived.length} isOpen={isArchivedOpen} onToggle={() => setArchivedOpen((o) => !o)} />}
                   >
-                    {isArchivedOpen && archived.length > 0 && renderSessions(archived, true)}
+                    {isArchivedOpen && archived.length > 0 && renderSessions({ sessions: archived, nodes: new Map() }, true)}
                   </SessionGroup>
                 )}
               </>
@@ -848,6 +869,8 @@ export function SessionsLivePage() {
             // A failure stays until a new run shows.
             nextRun={nextRun?.sessionId === selected.id && (nextRun.isPending || nextRun.runId === selected.runId) ? nextRun : null}
             onShowScreen={showScreen}
+            subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
+            parent={sessions.find((c) => c.id === selected.parentId) ?? null}
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}

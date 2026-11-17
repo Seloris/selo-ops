@@ -13,10 +13,11 @@ export type Presence = "stay" | "leave";
 
 // sessions-live FR-46: what the « Avancé » mode offers, in its groups and order.
 // `autonomous`: « Confier à l'agent », the pilot with `— autonomous`; `pilot`: « Laisser selo choisir la voie ».
-export type SkillId = "autonomous" | "pilot" | "fastlane" | "mockup" | "blueprint" | "build" | "grill" | "review" | "try" | "free";
+// `orchestrate`: « Orchestrer », the request alone, Selo Ops adding its orchestrator instructions (FR-90).
+export type SkillId = "autonomous" | "orchestrate" | "pilot" | "fastlane" | "mockup" | "blueprint" | "build" | "grill" | "review" | "try" | "free";
 export type SkillGroup = "do" | "check" | "free";
 export const SKILL_GROUPS: { group: SkillGroup; skills: SkillId[] }[] = [
-  { group: "do", skills: ["autonomous", "pilot", "fastlane", "mockup", "blueprint", "build"] },
+  { group: "do", skills: ["autonomous", "orchestrate", "pilot", "fastlane", "mockup", "blueprint", "build"] },
   { group: "check", skills: ["grill", "review", "try"] },
   { group: "free", skills: ["free"] },
 ];
@@ -115,7 +116,7 @@ function simpleCommand(f: NewSessionForm): string {
 export function commandOf(f: NewSessionForm): string {
   if (f.mode === "simple") return simpleCommand(f);
   const subject = usesBlueprint(f) ? (f.blueprintFile ?? "") : joined([f.request.trim(), ...f.touches.map((file) => `@${file}`)]);
-  if (f.skill === "free") return subject;
+  if (f.skill === "free" || f.skill === "orchestrate") return subject;
   return joined([`/selo-flow:${seloSkillOf(f.skill)}`, subject, ...flagsOf(f).map((flag) => `— ${flag}`)]);
 }
 
@@ -178,6 +179,8 @@ export interface LaunchRequest {
   command: string;
   title: string;
   isAutoMode: boolean;
+  // FR-90: an orchestrator, its instructions added by Selo Ops after the command (`session` BR-39).
+  isOrchestrator?: boolean;
 }
 
 // sessions-live FR-66: an « Action suivante » starts in the checkout holding the session's folder, named after its

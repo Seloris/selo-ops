@@ -1594,6 +1594,8 @@ export interface components {
                 sessionId: string;
                 runId: string;
             };
+            parentSessionId?: "" | string;
+            isOrchestrator?: boolean;
         };
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
@@ -1718,6 +1720,7 @@ export interface components {
             canArchive: boolean;
             note: string | null;
             name: string | null;
+            parentId: string | null;
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];

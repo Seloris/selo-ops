@@ -43,7 +43,7 @@ import styles from "./NewSessionDialog.module.css";
 const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill.${skill}.${part}` as MessageKey;
 // sessions-live FR-46: the selo skill beside each choice, as a session's type of work reads it (FR-29).
 const skillName = (skill: SkillId) =>
-  skill === "free" ? t("sessions.lane.free") : skill === "autonomous" ? t("sessions.lane.pilotAutonomous") : skill;
+  skill === "free" ? t("sessions.lane.free") : skill === "autonomous" ? t("sessions.lane.pilotAutonomous") : skill === "orchestrate" ? t("sessions.lane.orchestrator") : skill;
 const LANES: PilotLane[] = ["agent", "fastlane", "blueprint"];
 const PRESENCES: { value: Presence; skill: string; icon: ReactNode }[] = [
   { value: "stay", skill: "pilot", icon: <PromptIcon /> },
@@ -105,6 +105,9 @@ export function NewSessionDialog({
   const blueprints = project ? buildableBlueprints(project) : [];
   const mockups = project?.mockups ?? [];
   const command = commandOf(form);
+  // FR-90: an orchestrator gets Selo Ops' instructions after its request (`session` BR-39), said in the foot and the recap.
+  const isOrchestrator = form.mode === "advanced" && form.skill === "orchestrate";
+  const shownCommand = isOrchestrator ? `${command} ${t("sessions.new.orchestratorSuffix")}` : command;
   const target = project ? folderOf(project, form) : null;
   const isReady = project !== null && canOpen(form);
 
@@ -124,7 +127,7 @@ export function NewSessionDialog({
     onPrefs({ mode: form.mode, presence: form.presence, isAutoMode: on });
   };
   const start = () => {
-    if (project && target && isReady && !launch.isPending) onLaunch({ project, folder: target, command, title: launchTitleOf(project, form), isAutoMode });
+    if (project && target && isReady && !launch.isPending) onLaunch({ project, folder: target, command, title: launchTitleOf(project, form), isAutoMode, isOrchestrator });
   };
 
   const requestArea = (label: string, placeholder: string, isBig = false) => (
@@ -458,7 +461,7 @@ export function NewSessionDialog({
   ) : (
     <div className={styles.foot} onKeyDown={onShortcut}>
       <CommandBox
-        command={command || " "}
+        command={shownCommand || " "}
         copyLabel={t(copied === null ? "sessions.new.copy" : copied ? "sessions.new.copied" : "sessions.new.copyBlocked")}
         onCopy={() => void onCopy(command).then(setCopied)}
       />
@@ -531,7 +534,7 @@ export function NewSessionDialog({
             </>
           )}
           {isRecap ? (
-            <Recap projectName={project.name} folder={target ?? project.root} command={command} isAutoMode={isAutoMode} launch={launch} onAutoMode={changeAutoMode} />
+            <Recap projectName={project.name} folder={target ?? project.root} command={shownCommand} isAutoMode={isAutoMode} launch={launch} onAutoMode={changeAutoMode} />
           ) : (
             <div className={styles.body}>{form.mode === "simple" ? simple : advanced}</div>
           )}

@@ -488,3 +488,29 @@
 .crow:focus-within .cactions {
   display: flex;
 }
+
+/* sessions-live FR-91: a sub-session's row indented one step per level (three at most) after its « ↳ ». */
+.child .main {
+  padding-left: calc(12px + var(--depth) * 18px);
+}
+
+.child .cmain {
+  padding-left: calc(10px + var(--depth) * 14px);
+}
+
+.branchMark {
+  flex: none;
+  margin-right: 6px;
+  color: var(--text-muted);
+}
+
+/* Narrow screens: a smaller step, so that the badge keeps its room. */
+@media (max-width: 900px) {
+  .child .main {
+    padding-left: calc(10px + var(--depth) * 6px);
+  }
+
+  .branchMark {
+    margin-right: 3px;
+  }
+}
