@@ -4,7 +4,11 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+<<<<<<< HEAD
 - Changed — In a session's detail on Sessions live, « Écran » is now a tab after « Conversation », filling the panel, instead of a folded section at the bottom of « Détails »; « Voir l'écran » opens that tab, and « Conversation » stays the tab shown by default.
+=======
+- Fixed — A session an orchestrator starts now keeps its accented letters (é, è, ê) in its request and title instead of « � » diamonds; sessions already started keep their diamonds, which came in with their request.
+>>>>>>> refs/heads/worktree-session-window-mojibake
 - Fixed — Sub-sessions an orchestrator starts stay nested under it on Sessions live again: a second Selo Ops API started on the same checkout now stops at once instead of silently losing the links it recorded.
 - Changed — The « Nouvelle session » window now opens on « Confier à l’agent », with « Orchestrer » beside it and « Je reste là » smaller below; a request runs in a new worktree of its own by default, so several subjects move in parallel, « Mode auto » is on the first time, and an orchestrator starts each subject in its own worktree. ([blueprint](blueprints/2026-11-17-new-session-window.md))
 - Changed — « Dicter » now transcribes about twice as fast with a CPU build of whisper.cpp, Whisper using every processor thread; pointing « Programme whisper.cpp » at a CUDA or Vulkan build makes it near instant.

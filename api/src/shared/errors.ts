@@ -75,9 +75,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       ? err.toProblemDetails()
       : isMalformedJson(err)
         ? new ValidationError({ body: ["The body is not valid JSON"] }).toProblemDetails()
-        : isTooLarge(err)
-          ? new AppError(413, "payload_too_large", "The body is too large").toProblemDetails()
-          : { type: "about:blank", title: "Internal Server Error", status: 500 };
+        : isNotUtf8(err)
+          ? new ValidationError({ body: ["The body is not valid UTF-8"] }).toProblemDetails()
+          : isTooLarge(err)
+            ? new AppError(413, "payload_too_large", "The body is too large").toProblemDetails()
+            : { type: "about:blank", title: "Internal Server Error", status: 500 };
   if (problem.status === 500) console.error(err);
   res.status(problem.status).type("application/problem+json").json(problem);
 };
@@ -85,6 +87,19 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 // express.json() rejects a body that does not parse with this type: the client's fault, not a 500.
 function isMalformedJson(err: unknown): boolean {
   return typeof err === "object" && err !== null && "type" in err && err.type === "entity.parse.failed";
+}
+
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+// express.json()'s `verify`: a body in another encoding (curl's arguments arrive in Windows' codepage) would decode
+// each accented byte to U+FFFD and reach a session's prompt as « � »; refused instead, never guessed.
+export function rejectInvalidUtf8(_req: unknown, _res: unknown, body: Buffer, encoding: string): void {
+  if (encoding === "utf-8") utf8.decode(body);
+}
+
+// body-parser tags whatever `verify` throws with this type, and a 403: here, only the UTF-8 check throws.
+function isNotUtf8(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "type" in err && err.type === "entity.verify.failed";
 }
 
 // A body parser's limit (a dictation's 25 MB): the client's fault, not a 500.

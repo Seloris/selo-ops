@@ -88,6 +88,27 @@ describe("sub-sessions", () => {
       expect((await listed(LAUNCHED_SESSION_ID))?.parentId).toBeNull();
     });
 
+    it("returns 400 and starts nothing for a body that is not UTF-8, as curl's arguments arrive from Windows' codepage", async () => {
+      // Arrange: « complètement » in windows-1252, its « è » a lone 0xE8 byte, sent as raw bytes.
+      const body = Buffer.from(JSON.stringify({ folder: root, command: "Revoir complètement", title: "Revoir complètement", isAutoMode: true }), "latin1");
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/projects/${rootKeyOf(root)}/sessions`).type("json").serialize(() => body as unknown as string).send({});
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(res.body.errors).toEqual({ body: ["The body is not valid UTF-8"] });
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("starts a session whose UTF-8 body carries accents, with its accents", async () => {
+      // Act
+      await launch({ command: "Revoir complètement la fenêtre", title: "Revoir complètement la fenêtre" }).expect(201);
+
+      // Assert
+      expect(ctx.launches[0]?.command).toBe("Revoir complètement la fenêtre");
+    });
+
     it("returns 400 and starts nothing for a parent that is no session id, such as an unexpanded variable", async () => {
       // Act
       const res = await launch({ parentSessionId: "$CLAUDE_CODE_SESSION_ID" });
@@ -109,6 +130,16 @@ describe("sub-sessions", () => {
       expect(started.command).toContain('"command":"/selo-flow:pilot {work} --worktree --autonomous"');
       expect(started.command).toContain(`GET ${API_URL}/v1/sessions`);
       expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}.`);
+    });
+
+    it("tells an orchestrator to send a launch's body through curl's stdin, never as an argument Windows re-encodes", async () => {
+      // Act
+      await launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true }).expect(201);
+
+      // Assert
+      const [started] = ctx.launches;
+      expect(started.command).toContain("printf '%s' \"{body}\" | curl -s -X POST {url} -H 'Content-Type: application/json' --data-binary @-");
+      expect(started.command).toContain("never -d");
     });
 
     it("tells an orchestrator to start each subject in its own worktree, a follow-up in that subject's, elsewhere only when asked", async () => {

@@ -43,7 +43,7 @@ import { createSettingsService } from "./features/settings/settings.service.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
 import type { Clock } from "./shared/clock.js";
-import { errorHandler } from "./shared/errors.js";
+import { errorHandler, rejectInvalidUtf8 } from "./shared/errors.js";
 import { hostGuard } from "./shared/hosts.js";
 import { stripApiPrefix, webRoutes } from "./shared/web.js";
 
@@ -93,7 +93,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
-  app.use(express.json());
+  app.use(express.json({ verify: rejectInvalidUtf8 }));
   app.use(healthRoutes({ clock }));
   const opsExport = createOpsExportReader(opsDir);
   const questionRepository = createQuestionRepository(db);
