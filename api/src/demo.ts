@@ -5,7 +5,7 @@ import { createApp } from "./app.js";
 import { readConfig } from "./config.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
 import { seedDemo } from "./seed/demo.js";
-import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper } from "./seed/demo.launcher.js";
+import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber } from "./seed/demo.launcher.js";
 import { createDemoQuestionRunner } from "./seed/demo.questions.js";
 import { systemClock } from "./shared/clock.js";
 
@@ -28,6 +28,6 @@ const db = openDatabase();
 await migrateDatabase(db);
 await seedDemo(db, systemClock, folders);
 const { opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile } = folders;
-createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), allowedHosts: readConfig().allowedHosts, worker: { root: folders.codeDir, apiUrl: `http://127.0.0.1:${String(port)}`, logFile: join(folders.scratchDir, "worker-proposals.md") } }).listen(port, "127.0.0.1", () => {
+createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), allowedHosts: readConfig().allowedHosts, worker: { root: folders.codeDir, apiUrl: `http://127.0.0.1:${String(port)}`, logFile: join(folders.scratchDir, "worker-proposals.md") } }).listen(port, "127.0.0.1", () => {
   console.log(`api demo listening on http://127.0.0.1:${port}, reading ${demoDir}`);
 });

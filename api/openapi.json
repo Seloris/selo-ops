@@ -6,33 +6,15 @@
   },
   "components": {
     "schemas": {
-      "LaunchedSession": {
+      "Transcription": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "folder": {
+          "text": {
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "sessionId",
-          "name",
-          "folder"
+          "text"
         ]
       },
       "ProblemDetails": {
@@ -67,6 +49,35 @@
           "type",
           "title",
           "status"
+        ]
+      },
+      "LaunchedSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "name",
+          "folder"
         ]
       },
       "LaunchSession": {
@@ -2391,13 +2402,17 @@
             "type": "integer",
             "minimum": 30,
             "maximum": 570
+          },
+          "hasOpenaiKey": {
+            "type": "boolean"
           }
         },
         "required": [
           "cliLaunch",
           "workerCheck",
           "phone",
-          "waitSeconds"
+          "waitSeconds",
+          "hasOpenaiKey"
         ]
       },
       "SeloSettingChanges": {
@@ -2530,6 +2545,14 @@
                 "type": "integer",
                 "minimum": 30,
                 "maximum": 570
+              },
+              "openaiKey": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 200
               }
             },
             "additionalProperties": false
@@ -2833,6 +2856,95 @@
     "parameters": {}
   },
   "paths": {
+    "/v1/transcribe": {
+      "post": {
+        "summary": "Transcribe a dictation's audio through OpenAI, with the key of « Dictée »; nothing kept",
+        "requestBody": {
+          "content": {
+            "audio/webm": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/mp4": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The text heard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcription"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty body, or a type other than webm, mp4 or ogg audio",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No OpenAI key saved (dictation_not_configured)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Audio over 25 MB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "OpenAI refused the key (dictation_key_rejected) or failed (dictation_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "OpenAI did not answer within 60 s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Liveness of the API",

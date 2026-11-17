@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SessionLauncher } from "../features/launches/launches.launcher.js";
+import type { Transcriber } from "../features/dictation/dictation.transcriber.js";
 import type { Pusher } from "../features/push/push.pusher.js";
 import type { SessionScreenReader } from "../features/sessions/sessions.screen.js";
 import type { SessionStopper } from "../features/sessions/sessions.stopper.js";
@@ -24,6 +25,13 @@ export function createDemoLauncher(delayMs = DEMO_LAUNCH_DELAY_MS): SessionLaunc
 // The demo never sends a push: its watch is not started, and a push would succeed without leaving the machine.
 export function createDemoPusher(): Pusher {
   return { send: () => Promise.resolve() };
+}
+
+// app FR-19: the demo never calls OpenAI: a dictation answers a fixed French sentence after a short delay.
+const DEMO_TRANSCRIBE_DELAY_MS = 800;
+export const DEMO_TRANSCRIPTION = "Ajoute un test pour le cas où la liste est vide.";
+export function createDemoTranscriber(): Transcriber {
+  return { transcribe: () => new Promise((resolve) => setTimeout(() => resolve(DEMO_TRANSCRIPTION), DEMO_TRANSCRIBE_DELAY_MS)) };
 }
 
 export function createDemoStopper(delayMs = DEMO_STOP_DELAY_MS): SessionStopper {

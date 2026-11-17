@@ -4,6 +4,7 @@ import { appSettings } from "./settings.table.js";
 
 const CLI_LAUNCH = "cliLaunch";
 const WORKER_CHECK = "workerCheck";
+const OPENAI_KEY = "openaiKey";
 
 // `settings` BR-05: Selo Ops' own settings, in its database.
 export interface AppSettingsRepository {
@@ -13,6 +14,9 @@ export interface AppSettingsRepository {
   // « Worker de vérification » (`worker` BR-02): off while never set.
   isWorkerCheck(): Promise<boolean>;
   setWorkerCheck(isOn: boolean): Promise<void>;
+  // The OpenAI key of « Dictée » (`settings` BR-07): null while none is saved; null removes it.
+  openaiKey(): Promise<string | null>;
+  setOpenaiKey(key: string | null): Promise<void>;
   // Another value of Selo Ops' own (web push's keys and notify choice), undefined while never set.
   read(key: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
@@ -33,6 +37,14 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
     setCliLaunch: (isOn) => write(CLI_LAUNCH, isOn),
     isWorkerCheck: async () => (await read(WORKER_CHECK)) === true,
     setWorkerCheck: (isOn) => write(WORKER_CHECK, isOn),
+    openaiKey: async () => {
+      const value = await read(OPENAI_KEY);
+      return typeof value === "string" ? value : null;
+    },
+    setOpenaiKey: async (key) => {
+      if (key !== null) return write(OPENAI_KEY, key);
+      await db.delete(appSettings).where(eq(appSettings.key, OPENAI_KEY));
+    },
     read,
     write,
     writeOnce: async (key, value) => {

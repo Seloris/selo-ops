@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { createApp } from "../src/app.js";
 import { migrateDatabase, openDatabase, type Database } from "../src/db/client.js";
+import type { Transcriber } from "../src/features/dictation/dictation.transcriber.js";
 import type { BackgroundJob, LaunchInput, ResumeInput, SessionLauncher } from "../src/features/launches/launches.launcher.js";
 import type { Pusher } from "../src/features/push/push.pusher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
@@ -288,6 +289,23 @@ function createFakePusher() {
   return { pusher, pushes, answer, clear };
 }
 
+export const FAKE_TRANSCRIPTION = "Texte dicté par le faux transcripteur.";
+
+// Never OpenAI: each transcription is recorded (the file's extension, the key, the audio's size) and answers a fixed text.
+function createFakeTranscriber() {
+  const transcriptions: { extension: string; key: string; size: number }[] = [];
+  const transcriber: Transcriber = {
+    transcribe: ({ audio, extension, key }) => {
+      transcriptions.push({ extension, key, size: audio.length });
+      return Promise.resolve(FAKE_TRANSCRIPTION);
+    },
+  };
+  const clear = () => {
+    transcriptions.length = 0;
+  };
+  return { transcriber, transcriptions, clear };
+}
+
 export async function createTestContext({ questionTimeoutMs, replyStopPoll, webDir }: { questionTimeoutMs?: number; replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
@@ -303,6 +321,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
   const stopper = createFakeStopper();
   const screen = createFakeScreenReader();
   const pusher = createFakePusher();
+  const transcriber = createFakeTranscriber();
   // A stopped process ends with its status file unless a test says otherwise: the test runner's own pid never ends.
   let processAlive: (pid: number) => boolean = () => false;
   const app = createApp({
@@ -318,6 +337,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     sessionStopper: stopper.stopper,
     sessionScreenReader: screen.reader,
     pusher: pusher.pusher,
+    transcriber: transcriber.transcriber,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(webDir === undefined ? {} : { webDir }),
@@ -338,6 +358,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     stopper.clear();
     screen.clear();
     pusher.clear();
+    transcriber.clear();
     processAlive = () => false;
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
@@ -354,5 +375,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     settings.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

@@ -12,7 +12,7 @@ import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoQuestionRunner } from "../../src/seed/demo.questions.js";
-import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper } from "../../src/seed/demo.launcher.js";
+import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber, DEMO_TRANSCRIPTION } from "../../src/seed/demo.launcher.js";
 import { createTestClock } from "../setup.js";
 
 async function demoApp() {
@@ -30,11 +30,25 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher() });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber() });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
+  it("transcribes a dictation with its seeded key, through its fake", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const settings = settingsSchema.parse((await request(app).get("/v1/settings")).body);
+    const res = await request(app).post("/v1/transcribe").set("Content-Type", "audio/webm").send(Buffer.from("audio"));
+
+    // Assert
+    expect(settings.seloOps.hasOpenaiKey).toBe(true);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ text: DEMO_TRANSCRIPTION });
+  });
+
   it("lists a session waiting on a permission, with the command to allow", async () => {
     // Arrange
     const app = await demoApp();

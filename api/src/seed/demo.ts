@@ -10,6 +10,7 @@ import { seedPlanning } from "./demo.planning.js";
 import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
+import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
 import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
@@ -477,6 +478,9 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     slot: 1, root: worktreeRootOf("atelier-web", "one-step-checkout"), pid: 1, boot, startedAt: at(7200), stoppedAt: at(5400),
     components: [{ name: "web", mode: "demo", url: "http://localhost:5191", pid: 1 }],
   });
+
+  // app FR-21: a key saved, so that « Dicter » runs at once (the demo's transcriber is a fake: the key never leaves).
+  await createAppSettingsRepository(db).setOpenaiKey("sk-demo-not-a-real-key");
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);

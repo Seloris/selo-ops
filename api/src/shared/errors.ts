@@ -75,7 +75,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       ? err.toProblemDetails()
       : isMalformedJson(err)
         ? new ValidationError({ body: ["The body is not valid JSON"] }).toProblemDetails()
-        : { type: "about:blank", title: "Internal Server Error", status: 500 };
+        : isTooLarge(err)
+          ? new AppError(413, "payload_too_large", "The body is too large").toProblemDetails()
+          : { type: "about:blank", title: "Internal Server Error", status: 500 };
   if (problem.status === 500) console.error(err);
   res.status(problem.status).type("application/problem+json").json(problem);
 };
@@ -83,4 +85,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 // express.json() rejects a body that does not parse with this type: the client's fault, not a 500.
 function isMalformedJson(err: unknown): boolean {
   return typeof err === "object" && err !== null && "type" in err && err.type === "entity.parse.failed";
+}
+
+// A body parser's limit (a dictation's 25 MB): the client's fault, not a 500.
+function isTooLarge(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "type" in err && err.type === "entity.too.large";
 }

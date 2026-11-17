@@ -28,6 +28,13 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 - Recorder → `MediaRecorder` with the browser's default type (webm/opus on Chrome, mp4 on Safari), its tracks stopped at the end.
 - Desktop → no stage: wry adds no permission handler unless asked, so WebView2 shows its own microphone prompt on `localhost`; checked by hand; a stage under « Decided during build » only if the microphone is denied.
 
+### Decided during build
+- The model id → `gpt-4o-mini-transcribe` kept, with a multipart body of `model` and `file` and a JSON answer `{ text }` (seen in OpenAI's own OpenAPI document, in its request examples; the docs page refused the fetch and the model enum was not read: unverified against a real call).
+- The upstream tests' fake fetch → `vi.stubGlobal("fetch")`, no fetch parameter on the transcriber (an option the server never sets).
+- The recorder's type → its parameters (`;codecs=opus`) dropped before the check (MediaRecorder sends them); webm, mp4 and ogg only.
+- A body over 25 MB → the shared error handler maps the body parser's limit to `413 payload_too_large` (it was a 500, logged).
+- OpenAI unreachable, or an answer with no text → `502 dictation_failed`; no answer in 60 s → `504 dictation_timeout`; never OpenAI's own message (it echoes the key).
+
 ## Stages
 1. api — `feat(dictation): api — POST /v1/transcribe through OpenAI, the key in « Réglages »`
 2. web — `feat(dictation): web — « Dicter » in every text field, « Dictée » in « Réglages »`
@@ -38,7 +45,7 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 - browser (demo): « Dictée » in « Réglages », a key saved → « Clé enregistrée », « Supprimer » removes it; the button in the four fields at 1280 and 375 px; with no key, a press says to add one; recording and insertion by hand (the pane has no microphone), and once in the desktop window.
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

@@ -1,5 +1,8 @@
 import express from "express";
 import type { Database } from "./db/client.js";
+import { dictationRoutes } from "./features/dictation/dictation.routes.js";
+import { createDictationService } from "./features/dictation/dictation.service.js";
+import type { Transcriber } from "./features/dictation/dictation.transcriber.js";
 import { healthRoutes } from "./features/health/health.routes.js";
 import type { SessionLauncher } from "./features/launches/launches.launcher.js";
 import { launchesRoutes } from "./features/launches/launches.routes.js";
@@ -65,6 +68,8 @@ export interface AppContext {
   sessionScreenReader: SessionScreenReader;
   // Sends the web pushes (app FR-15): web-push in the server, a fake in the tests and the demo.
   pusher: Pusher;
+  // Transcribes a dictation (app FR-19): OpenAI in the server, a fake in the tests and the demo.
+  transcriber: Transcriber;
   // `question` BR-04: 5 minutes unless a test says otherwise.
   questionTimeoutMs?: number;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
@@ -80,7 +85,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, worker }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, worker }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -129,6 +134,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings, remote }) }));
+  app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
   const launches = createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, clock });
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });

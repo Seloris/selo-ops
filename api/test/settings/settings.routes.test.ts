@@ -1,7 +1,9 @@
 import { mkdirSync, rmSync } from "node:fs";
+import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
+import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { createTestContext } from "../setup.js";
 
@@ -283,7 +285,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, workerCheck: false, phone: false, waitSeconds: 570 });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, workerCheck: false, phone: false, waitSeconds: 570, hasOpenaiKey: false });
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {
@@ -374,6 +376,66 @@ describe("settings routes", () => {
       // Assert
       expect(res.status).toBe(200);
       expect(settingsSchema.parse(res.body)).toMatchObject({ state: "unreadable", seloOps: { workerCheck: true } });
+    });
+  });
+
+  // `settings` BR-07: the OpenAI key of « Dictée », in Selo Ops' database, never read back.
+  describe("seloOps.openaiKey", () => {
+    it("is saved trimmed, served only as hasOpenaiKey, the file left untouched", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+
+      // Act
+      const res = await save({ seloOps: { openaiKey: "  sk-test-key  " } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body).seloOps.hasOpenaiKey).toBe(true);
+      const get = await request(ctx.app).get("/v1/settings");
+      expect(JSON.stringify(get.body)).not.toContain("sk-test-key");
+      expect(JSON.stringify(res.body)).not.toContain("sk-test-key");
+      const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "openaiKey"));
+      expect(row?.value).toBe("sk-test-key");
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    it("is removed by null", async () => {
+      // Arrange
+      await save({ seloOps: { openaiKey: "sk-test-key" } });
+
+      // Act
+      const res = await save({ seloOps: { openaiKey: null } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect((await read()).seloOps.hasOpenaiKey).toBe(false);
+      expect(await ctx.db.select().from(appSettings).where(eq(appSettings.key, "openaiKey"))).toEqual([]);
+    });
+
+    it("is saved beside an unreadable file", async () => {
+      // Arrange
+      ctx.settings.write("{ broken");
+
+      // Act
+      const res = await save({ seloOps: { openaiKey: "sk-test-key" } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body)).toMatchObject({ state: "unreadable", seloOps: { hasOpenaiKey: true } });
+      expect(ctx.settings.read()).toBe("{ broken");
+    });
+
+    it.each([
+      ["blank", "   "],
+      ["over 200 characters", "k".repeat(201)],
+      ["not a string", 42],
+    ])("returns 400 for a key %s", async (_case, openaiKey) => {
+      // Act
+      const res = await save({ seloOps: { openaiKey } });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect((await read()).seloOps.hasOpenaiKey).toBe(false);
     });
   });
 
