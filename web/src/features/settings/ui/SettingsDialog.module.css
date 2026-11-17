@@ -199,6 +199,33 @@
   color: var(--text-muted);
 }
 
+/* « Dictée » (FR-21): the key's field, or that one is saved, then where the audio goes. */
+.dictation {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--item-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.keySaved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.keySaved > button {
+  margin-left: auto;
+}
+
+.dictationDesc {
+  font-size: 0.8em;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
 /* ---- The footer (FR-10, FR-11) ---- */
 
 .foot {

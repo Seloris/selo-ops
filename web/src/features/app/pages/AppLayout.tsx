@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router";
 import { AppHeaderContext } from "../../../shared/lib/appHeader.ts";
+import { DictationContext } from "../../../shared/lib/dictation.ts";
 import { toggleState } from "../../../shared/lib/flags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { useTheme } from "../../../shared/lib/theme.ts";
@@ -12,6 +13,7 @@ import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
+import { useTranscribe } from "../data/useTranscribe.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
 import { AppHeader } from "../ui/AppHeader.tsx";
 
@@ -25,6 +27,8 @@ export function AppLayout() {
   const notify = { states: choice.states, onToggle: (state: (typeof choice.states)[number]) => update((c) => toggleState(c, state)), device };
   // app FR-17: the phone mode as read, on until read otherwise (its default), so that the indicator never flashes.
   const remote = useRemoteQuery();
+  // app FR-19: every text field on several lines dictates through it.
+  const dictation = useTranscribe();
   const { pathname } = useLocation();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
   useDesktopBridge(choice);
@@ -83,7 +87,9 @@ export function AppLayout() {
         </div>
       )}
       <AppHeaderContext value={headerContext}>
-        <Outlet />
+        <DictationContext value={dictation}>
+          <Outlet />
+        </DictationContext>
       </AppHeaderContext>
       {isHelpOpen && <HelpDialog onClose={() => setHelpOpenOn(null)} />}
       {settingsOpening !== null && (

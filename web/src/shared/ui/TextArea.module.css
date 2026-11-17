@@ -5,3 +5,64 @@
   line-height: 1.45;
   resize: vertical;
 }
+
+.dictated {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wrap {
+  position: relative;
+}
+
+/* A strip at the bottom for the « Dicter » button, which widens while it records: the text never runs under it. */
+.withMic {
+  display: block;
+  padding-bottom: calc(var(--control-h) - 2px);
+}
+
+.mic {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: calc(var(--control-h) - 8px);
+  height: calc(var(--control-h) - 8px);
+  padding: 0 7px;
+  font: inherit;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: var(--control-bg);
+  border: 0;
+  border-radius: calc(var(--radius-control) - 3px);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.mic:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.mic:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.mic:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* app FR-20: dimmed where dictation cannot run, still pressable to say why. */
+.blocked {
+  opacity: 0.45;
+}
+
+.recording {
+  color: var(--text);
+  font-weight: 600;
+}

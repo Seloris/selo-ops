@@ -209,6 +209,36 @@ export function SettingsDialog({
             <span className={styles.desc}>{t("settings.workerCheck.desc")}</span>
           </div>
         </fieldset>
+        <fieldset className={styles.section}>
+          <SectionHead label={t("settings.dictation.label")} when="now" />
+          {/* app FR-21, `settings` BR-07: a saved key is never shown, only that there is one. */}
+          <div className={styles.dictation}>
+            {choices.hasOpenaiKey ? (
+              <div className={styles.keySaved}>
+                <span className={styles.name}>{t("settings.openaiKey.label")}</span>
+                <span className={styles.flag}>{t("settings.openaiKey.saved")}</span>
+                <Button variant="quiet" size="sm" onClick={() => setChoices((c) => ({ ...c, hasOpenaiKey: false }))}>
+                  {t("settings.openaiKey.remove")}
+                </Button>
+              </div>
+            ) : (
+              <Field label={t("settings.openaiKey.label")} error={null}>
+                {(control) => (
+                  <TextInput
+                    {...control}
+                    type="password"
+                    autoComplete="new-password"
+                    spellCheck={false}
+                    maxLength={200}
+                    value={choices.openaiKey}
+                    onChange={(event) => setChoices((c) => ({ ...c, openaiKey: event.target.value }))}
+                  />
+                )}
+              </Field>
+            )}
+            <span className={styles.dictationDesc}>{t("settings.openaiKey.desc")}</span>
+          </div>
+        </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.work.label")} when="next" />
           <div className={styles.option}>

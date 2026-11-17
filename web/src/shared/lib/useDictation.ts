@@ -1,0 +1,113 @@
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { DictationContext, dictationBlock, insertDictation, type DictationBlock } from "./dictation.ts";
+
+// app FR-19: a recording stops on its own after 10 minutes.
+const MAX_RECORDING_MS = 10 * 60 * 1000;
+
+export type DictationNote = DictationBlock | "micDenied" | "keyRejected" | "failed";
+export type DictationPhase = "idle" | "recording" | "transcribing";
+
+const noteOf = (error: unknown): DictationNote => {
+  const code = error instanceof Error ? error.message : "";
+  return code === "dictation_key_rejected" ? "keyRejected" : code === "dictation_not_configured" ? "noKey" : "failed";
+};
+
+// app FR-19, FR-20: records from the microphone, then puts the text heard into the field as if typed, so that the
+// caller's onChange runs (setting `.value` alone does not). null outside the app shell.
+export function useDictation(field: RefObject<HTMLTextAreaElement | null>) {
+  const dictation = useContext(DictationContext);
+  const [phase, setPhase] = useState<DictationPhase>("idle");
+  const [startedAt, setStartedAt] = useState(0);
+  const [note, setNote] = useState<DictationNote | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const isStarting = useRef(false);
+  const isGone = useRef(false);
+
+  // A field gone while it records releases the microphone, and nothing is sent.
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+      if (recorder.current?.state === "recording") recorder.current.stop();
+    };
+  }, []);
+
+  if (dictation === null) return null;
+  const block = dictationBlock({
+    isSecure: window.isSecureContext,
+    canRecord: typeof MediaRecorder !== "undefined" && navigator.mediaDevices !== undefined,
+    hasKey: dictation.hasKey,
+  });
+
+  const insert = (text: string) => {
+    const el = field.current;
+    if (el === null) return;
+    const next = insertDictation(el.value, el.selectionStart, el.selectionEnd, text, el.maxLength >= 0 ? el.maxLength : null);
+    if (next.value !== el.value) {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(el, next.value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    el.focus();
+    el.setSelectionRange(next.cursor, next.cursor);
+  };
+
+  const start = async () => {
+    setNote(null);
+    if (block !== null) {
+      setNote(block);
+      return;
+    }
+    if (isStarting.current) return;
+    isStarting.current = true;
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setNote("micDenied");
+      return;
+    } finally {
+      isStarting.current = false;
+    }
+    const release = () => {
+      for (const track of stream.getTracks()) track.stop();
+    };
+    // The field went while the browser asked for the microphone: released at once.
+    if (isGone.current) {
+      release();
+      return;
+    }
+    let rec: MediaRecorder;
+    try {
+      rec = new MediaRecorder(stream);
+    } catch {
+      release();
+      setNote("failed");
+      return;
+    }
+    const chunks: Blob[] = [];
+    const timer = window.setTimeout(() => rec.stop(), MAX_RECORDING_MS);
+    rec.ondataavailable = (event) => chunks.push(event.data);
+    rec.onstop = () => {
+      window.clearTimeout(timer);
+      release();
+      recorder.current = null;
+      if (isGone.current) return;
+      setPhase("transcribing");
+      dictation
+        .transcribe(new Blob(chunks, { type: rec.mimeType }))
+        .then(insert, (error: unknown) => setNote(noteOf(error)))
+        .finally(() => setPhase("idle"));
+    };
+    recorder.current = rec;
+    rec.start();
+    setStartedAt(Date.now());
+    setPhase("recording");
+  };
+
+  const toggle = () => {
+    if (phase === "recording") recorder.current?.stop();
+    else if (phase === "idle") void start();
+  };
+
+  return { phase, startedAt, note, isBlocked: block !== null, toggle };
+}

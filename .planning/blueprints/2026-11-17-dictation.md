@@ -34,6 +34,14 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 - The recorder's type → its parameters (`;codecs=opus`) dropped before the check (MediaRecorder sends them); webm, mp4 and ogg only.
 - A body over 25 MB → the shared error handler maps the body parser's limit to `413 payload_too_large` (it was a 500, logged).
 - OpenAI unreachable, or an answer with no text → `502 dictation_failed`; no answer in 60 s → `504 dictation_timeout`; never OpenAI's own message (it echoes the key).
+- The button while it records → neutral text with the stop icon and « 0:12 », no rose (`web` CLAUDE.md keeps amber and rose for what waits on the person); a note under the field stays until the next press.
+- Nothing heard → the field left as it is; the space only before the text, as FR-19 says, none after.
+- A key removed elsewhere (the API's `409 dictation_not_configured`) → « Ajoute ta clé OpenAI dans Réglages pour dicter. »
+- « Supprimer » → the masked field shows again, a key typed there replaces the saved one on « Enregistrer »; no undo but « Annuler ».
+- The app shell reads whether a key is saved through `useCliLaunchQuery` (`web` CLAUDE.md "Across features" updated); outside the shell `TextArea` has no button.
+- Any microphone failure (refused, none, busy) → « Micro refusé par le navigateur. » (FR-20 names no other; « Transcription impossible » would mislead); a recorder the browser refuses to build → « Transcription impossible, réessaie. ».
+- A key's failed write → a plain `500 settings_write_failed` (the query's error holds its parameters, the key with them, and a 500 is logged).
+- Stage 2 committed before the browser test, its fixes after (another session's sub-sessions work was about to need `fr.json` and `schema.d.ts`, shared with this stage).
 
 ## Stages
 1. api — `feat(dictation): api — POST /v1/transcribe through OpenAI, the key in « Réglages »`
@@ -46,7 +54,7 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
+- [x] Stage 2 — web
+- [x] Review
 - [ ] Browser test
 - [ ] Spec merged

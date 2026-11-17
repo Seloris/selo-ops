@@ -25,6 +25,9 @@ export interface SettingsChoices {
   isPhone: boolean;
   waitChoice: string;
   waitOther: string;
+  // app FR-21: whether a key is saved (« Supprimer » turns it off), and the key typed, "" while none (`settings` BR-07: never read back).
+  hasOpenaiKey: boolean;
+  openaiKey: string;
 }
 
 // app FR-18: 1 min, 3 min, 5 min, 9 min 30; `settings` BR-06: whole seconds from 30 to 570.
@@ -65,6 +68,8 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     waitChoice: WAIT_PRESETS.includes(seloOps.waitSeconds) ? String(seloOps.waitSeconds) : "other",
     // « Autre » opens on the delay saved, so that choosing it changes nothing until the field does.
     waitOther: String(seloOps.waitSeconds),
+    hasOpenaiKey: seloOps.hasOpenaiKey,
+    openaiKey: "",
   };
 }
 
@@ -104,6 +109,10 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (current.isPhone !== initial.isPhone) seloOps.phone = current.isPhone;
   const waitSeconds = waitSecondsOf(current);
   if (waitSeconds !== null && waitSeconds !== waitSecondsOf(initial)) seloOps.waitSeconds = waitSeconds;
+  // app FR-21: a key typed replaces the saved one; « Supprimer » with none typed removes it.
+  const openaiKey = current.openaiKey.trim();
+  if (openaiKey !== "") seloOps.openaiKey = openaiKey;
+  else if (initial.hasOpenaiKey && !current.hasOpenaiKey) seloOps.openaiKey = null;
   if (Object.keys(seloOps).length > 0) changes.seloOps = seloOps;
   return changes as SettingChanges;
 }

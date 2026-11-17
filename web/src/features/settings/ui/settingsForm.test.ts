@@ -25,7 +25,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, workerCheck: false, phone: true, waitSeconds: 570 };
+const off = { cliLaunch: false, workerCheck: false, phone: true, waitSeconds: 570, hasOpenaiKey: false };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -114,6 +114,21 @@ describe("changesOf", () => {
     expect(changesOf(initial, { ...initial, isCliLaunch: true, isPhone: false, waitChoice: "other", waitOther: "45" }, catalog)).toEqual({
       seloOps: { cliLaunch: true, phone: false, waitSeconds: 45 },
     });
+  });
+
+  it("saves a typed OpenAI key, trimmed, and counts a blank one as no change (app FR-21)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial.openaiKey).toBe("");
+    expect(changesOf(initial, { ...initial, openaiKey: "  sk-abc  " }, catalog)).toEqual({ seloOps: { openaiKey: "sk-abc" } });
+    expect(changesOf(initial, { ...initial, openaiKey: "   " }, catalog)).toEqual({});
+  });
+
+  it("removes a saved key on « Supprimer », and saves the new one typed after it (app FR-21)", () => {
+    const initial = choicesOf(empty, catalog, { ...off, hasOpenaiKey: true });
+    expect(initial.hasOpenaiKey).toBe(true);
+    expect(changesOf(initial, { ...initial }, catalog)).toEqual({});
+    expect(changesOf(initial, { ...initial, hasOpenaiKey: false }, catalog)).toEqual({ seloOps: { openaiKey: null } });
+    expect(changesOf(initial, { ...initial, hasOpenaiKey: false, openaiKey: "sk-new" }, catalog)).toEqual({ seloOps: { openaiKey: "sk-new" } });
   });
 
   it("counts « Autre » holding the same delay as no change", () => {

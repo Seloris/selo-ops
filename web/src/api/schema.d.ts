@@ -4,6 +4,93 @@
  */
 
 export interface paths {
+    "/v1/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe a dictation's audio through OpenAI, with the key of « Dictée »; nothing kept */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "audio/webm": string;
+                    "audio/mp4": string;
+                    "audio/ogg": string;
+                };
+            };
+            responses: {
+                /** @description The text heard */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Transcription"];
+                    };
+                };
+                /** @description An empty body, or a type other than webm, mp4 or ogg audio */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No OpenAI key saved (dictation_not_configured) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Audio over 25 MB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description OpenAI refused the key (dictation_key_rejected) or failed (dictation_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description OpenAI did not answer within 60 s */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1479,11 +1566,8 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        LaunchedSession: {
-            id: string | null;
-            sessionId: string | null;
-            name: string;
-            folder: string;
+        Transcription: {
+            text: string;
         };
         ProblemDetails: {
             type: string;
@@ -1494,6 +1578,12 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+        };
+        LaunchedSession: {
+            id: string | null;
+            sessionId: string | null;
+            name: string;
+            folder: string;
         };
         LaunchSession: {
             folder: string;
@@ -1973,6 +2063,7 @@ export interface components {
             workerCheck: boolean;
             phone: boolean;
             waitSeconds: number;
+            hasOpenaiKey: boolean;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -2000,6 +2091,7 @@ export interface components {
                 workerCheck?: boolean;
                 phone?: boolean;
                 waitSeconds?: number;
+                openaiKey?: string | null;
             };
         };
         StatsResponse: {
