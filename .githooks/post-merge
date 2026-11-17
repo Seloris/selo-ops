@@ -1,0 +1,5 @@
+#!/bin/sh
+# Rebuilds api/dist, web/dist and, when desktop/ changed, the MSI, after a merge or a pull on main (scripts/rebuild-dist.mjs).
+[ "$(git symbolic-ref -q HEAD)" = "refs/heads/main" ] || exit 0
+node scripts/rebuild-dist.mjs >/dev/null 2>&1 </dev/null
+exit 0

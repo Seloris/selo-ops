@@ -60,3 +60,5 @@ Prerequisites: Node 22 or later, `npm ci` in `api/` and in `web/`. No database s
 3. **desktop** (`desktop/`, optional, the host machine only): Windows tray app, needs Rust and the MSVC Build Tools; `npm run tauri dev`, or the installed `.msi`. It starts the API itself (`desktop/CLAUDE.md`); `/selo-flow:run` never starts it.
 
 `/selo-flow:run` (or `npm run app` at the root, outside a session) starts both on this worktree's slot (ports + 10 per slot). Demo (seeded data): `/selo-flow:run — demo` or `npm run app:demo` → API on 3101, web on 5181.
+
+**Rebuild on landing.** Git hooks in `.githooks/` (enabled once per clone: `git config core.hooksPath .githooks`) run `scripts/rebuild-dist.mjs` after each commit, merge or pull on `main`, detached: it rebuilds `api/dist` and `web/dist` when their folder changed (what the desktop app's « Build » mode runs: « Redémarrer l'API » picks them up), and the MSI into `dist/` when `desktop/` changed. One build at a time, a failed one keeps the previous output, a changed lockfile waits for `npm ci`; log in `.claude/local/rebuild.log`; `node scripts/rebuild-dist.mjs --force` rebuilds all three.
