@@ -3,7 +3,8 @@ import type { SessionLauncher } from "../../src/features/launches/launches.launc
 import { createLaunchService } from "../../src/features/launches/launches.service.js";
 import { createTestClock } from "../setup.js";
 
-// `session` BR-38: the parent link is recorded after the session started; a failed save never fails the launch.
+// `session` BR-38, BR-41: the parent link and the orchestrator are recorded after the session started; a failed save never
+// fails the launch.
 
 describe("createLaunchService", () => {
   it("returns the launched session when its parent link cannot be saved", async () => {
@@ -21,6 +22,7 @@ describe("createLaunchService", () => {
       launches: { save: ok },
       nextLaunches: { save: ok },
       parents: { save: () => Promise.reject(new Error("disk full")) },
+      orchestrators: { save: ok },
       apiUrl: "http://127.0.0.1:3000",
       clock: createTestClock(),
     });
@@ -38,6 +40,32 @@ describe("createLaunchService", () => {
     // Assert
     expect(launched).toEqual({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13", name: "ledger-api · Ajoute un tag", folder: "C:/code/ledger-api" });
     expect(logged).toHaveBeenCalledWith("parent link not recorded:", "disk full");
+    logged.mockRestore();
+  });
+
+  it("returns the launched orchestrator when it cannot be recorded as one", async () => {
+    // Arrange
+    const ok = () => Promise.resolve();
+    const service = createLaunchService({
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }) },
+      appSettings: { isCliLaunch: () => Promise.resolve(true) },
+      launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")) },
+      links: { saveMany: ok },
+      launches: { save: ok },
+      nextLaunches: { save: ok },
+      parents: { save: ok },
+      orchestrators: { save: () => Promise.reject(new Error("disk full")) },
+      apiUrl: "http://127.0.0.1:3000",
+      clock: createTestClock(),
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    // Act
+    const launched = await service.launch("C--code-ledger-api", { folder: "C:/code/ledger-api", command: "Prépare la version 2.4", title: "Prépare la version 2.4", isAutoMode: true, isOrchestrator: true });
+
+    // Assert
+    expect(launched.sessionId).toBe("0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13");
+    expect(logged).toHaveBeenCalledWith("orchestrator not recorded:", "disk full");
     logged.mockRestore();
   });
 });

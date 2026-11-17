@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { EVENTS_PROMPT_MAX, EVENTS_TITLE, eventsPromptOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
+
+// `session` BR-42: the prompt of an orchestrator's events, its texts cut and its whole within the launch command's bound.
+
+const CHILD_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
+const event = (overrides: Partial<OrchestratorEvent> = {}): OrchestratorEvent => ({
+  sessionId: CHILD_ID,
+  state: "awaiting-answer",
+  request: "Ajoute un tag",
+  question: "Quel nom pour le tag ?",
+  recap: null,
+  ...overrides,
+});
+const huge = (char: string) => char.repeat(50_000);
+
+describe("eventsPromptOf", () => {
+  it("opens with its French title, then each event with its child, state, request, question and recap, oldest first", () => {
+    // Act
+    const { prompt, sent } = eventsPromptOf([event(), event({ state: "job-done", question: null, recap: "Tag ajouté" })]);
+
+    // Assert
+    expect(sent).toBe(2);
+    expect(prompt.startsWith(`${EVENTS_TITLE}\n`)).toBe(true);
+    expect(prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer\n   Request: Ajoute un tag\n   Question: Quel nom pour le tag ?\n   Recap: (none)`);
+    expect(prompt).toContain(`2. Child ${CHILD_ID} · state job-done\n   Request: Ajoute un tag\n   Question: (none)\n   Recap: Tag ajouté`);
+  });
+
+  it("cuts each text, so that the worst event still fits alone", () => {
+    // Act
+    const { prompt, sent } = eventsPromptOf([event({ request: huge("r"), question: huge("q"), recap: huge("c") })]);
+
+    // Assert
+    expect(sent).toBe(1);
+    expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
+    expect(prompt).toMatch(/Request: r+…\n/);
+    expect(prompt).toMatch(/Question: q+…\n/);
+    expect(prompt).toMatch(/Recap: c+…$/);
+  });
+
+  it("sends the oldest events that fit within 20 000 characters, the rest left for the next prompt", () => {
+    // Arrange
+    const events = Array.from({ length: 30 }, () => event({ request: huge("r"), question: huge("q"), recap: huge("c") }));
+
+    // Act
+    const { prompt, sent } = eventsPromptOf(events);
+
+    // Assert
+    expect(sent).toBeGreaterThan(0);
+    expect(sent).toBeLessThan(30);
+    expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
+    expect(eventsPromptOf(events.slice(0, sent + 1)).sent).toBe(sent);
+  });
+});

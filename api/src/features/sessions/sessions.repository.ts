@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionParents, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionParent, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -159,6 +159,21 @@ export function createSessionParentRepository(db: Database): SessionParentReposi
     list: () => db.select().from(sessionParents),
     save: async (parent) => {
       await db.insert(sessionParents).values(parent).onConflictDoNothing();
+    },
+  };
+}
+
+export interface SessionOrchestratorRepository {
+  list(): Promise<SessionOrchestrator[]>;
+  // `session` BR-41: kept for good.
+  save(orchestrator: SessionOrchestrator): Promise<void>;
+}
+
+export function createSessionOrchestratorRepository(db: Database): SessionOrchestratorRepository {
+  return {
+    list: () => db.select().from(sessionOrchestrators),
+    save: async (orchestrator) => {
+      await db.insert(sessionOrchestrators).values(orchestrator).onConflictDoNothing();
     },
   };
 }

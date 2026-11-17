@@ -1,3 +1,5 @@
+import { EVENTS_TITLE } from "../sessions/sessions.orchestrators.js";
+
 // `session` BR-38: how a session starts a child through Selo Ops' launch, naming itself as the parent, as the
 // orchestrator's instructions give it (BR-39).
 function launchCallOf({ apiUrl, projectId, body }: { apiUrl: string; projectId: string; body: Record<string, unknown> }): string {
@@ -21,5 +23,6 @@ export function orchestratorInstructionsOf({ apiUrl, projectId, folder }: { apiU
    - a question or a permission it waits on, an entry of its \`waits\` whose \`isWaiting\` is true: POST ${apiUrl}/v1/sessions/{child id}/waits/{stamp}/answer, once, with that entry's \`stamp\`; for a \`question\` wait, body {"answers":{"{question}":"{option label or free text}"}}, every one of its \`questions\` answered under its \`question\` text exactly, by one of its \`options\`' \`label\` or a free text, a list of labels for a \`multiSelect\` one; for a \`permission\` wait (\`toolName\`, \`summary\`), body {"behavior":"allow"}, or {"behavior":"deny","message":"{why}"};
    - a child whose turn ended, its \`canReply\` true: POST ${apiUrl}/v1/sessions/{child id}/reply, body {"prompt":"{the person's answer}","runId":"{its runId}"}, the child's \`runId\` as you just read it, the prompt never starting with "-"; one reply per run: read the child again before another one;
    - a child waiting on the person with neither, no wait \`isWaiting\` and \`canReply\` false: tell the person to answer it in Selo Ops or in Claude Code.
-4. Talk to the person in French, briefly: what started, what waits on them, what is done.`;
+4. Talk to the person in French, briefly: what started, what waits on them, what is done.
+5. A prompt that opens with « ${EVENTS_TITLE} » is Selo Ops telling you the states your children entered (BR-42), not the person: it answers no child. Tell the person briefly what is done and what waits on them (each child waiting, and its question), and relay nothing the person did not say.`;
 }

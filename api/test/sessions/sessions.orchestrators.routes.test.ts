@@ -1,0 +1,315 @@
+import { eq } from "drizzle-orm";
+import request from "supertest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
+import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
+import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionArchives, sessionOrchestrators } from "../../src/features/sessions/sessions.table.js";
+import { appSettings } from "../../src/features/settings/settings.table.js";
+import { buildPendingFile, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+
+// `session` BR-41, BR-42: an orchestrator recorded at its launch, its children's states queued on the watch's tick and
+// sent to it as one reply once it can be resumed (a fake launcher here, never `claude`).
+
+const ORCHESTRATOR_ID = LAUNCHED_SESSION_ID;
+const CHILD_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
+const OTHER_ID = "8e1d4c27-0b3a-4f65-a9d2-c7e0b5f81a46";
+const slash = (path: string) => path.replace(/\\/g, "/");
+
+describe("orchestrator events", () => {
+  let ctx: Awaited<ReturnType<typeof createTestContext>>;
+  let root: string;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  beforeEach(async () => {
+    await ctx.reset();
+    root = slash(ctx.code.repo("ledger-api"));
+    ctx.seed.project(buildProjectFile({ root }));
+    await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+  });
+
+  const launch = (extra: object = {}) =>
+    request(ctx.app)
+      .post(`/v1/projects/${rootKeyOf(root)}/sessions`)
+      .send({ folder: root, command: "/selo-flow:pilot Ajoute un tag --autonomous", title: "Ajoute un tag", isAutoMode: true, ...extra });
+  const launchOrchestrator = () => launch({ command: "Prépare la version 2.4", title: "Prépare la version 2.4", isOrchestrator: true });
+  const launchAs = async (sessionId: string, extra: object) => {
+    ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: `bg-${sessionId.slice(0, 4)}`, sessionId }));
+    await launch(extra).expect(201);
+  };
+  const file = (sessionId: string, phase: ExportRun["phase"], run: Partial<ExportRun> = {}, extra: Partial<SessionFile> = {}) => {
+    const seeded = buildSessionFile({ sessionId, root, current: buildRun({ phase, request: "Ajoute un tag", ...run }), ...extra });
+    ctx.seed.session(seeded);
+    return seeded;
+  };
+  const move = (seeded: SessionFile, phase: ExportRun["phase"], run: Partial<ExportRun> = {}) => {
+    const current = { ...seeded.current!, phase, ...run };
+    const next = { ...seeded, current, runs: [current] };
+    ctx.seed.session(next);
+    return next;
+  };
+  const list = async (): Promise<Session[]> => sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
+  const queued = async () => {
+    const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
+    return (row?.value ?? {}) as Record<string, { sessionId: string; state: string }[]>;
+  };
+  // An orchestrator in `phase` with one child working, both launched by Selo Ops, the watch past its baseline.
+  const start = async (phase: ExportRun["phase"] = "working") => {
+    await launchOrchestrator().expect(201);
+    await launchAs(CHILD_ID, { parentSessionId: ORCHESTRATOR_ID });
+    const orchestrator = file(ORCHESTRATOR_ID, phase);
+    const child = file(CHILD_ID, "working");
+    const watch = ctx.watch();
+    await watch.tick();
+    return { orchestrator, child, watch };
+  };
+  const resumed = () => vi.waitFor(() => expect(ctx.resumes.length).toBeGreaterThan(0));
+  const drained = () => vi.waitFor(async () => expect(await queued()).toEqual({}));
+
+  describe("POST /v1/projects/:id/sessions", () => {
+    it("records an orchestrator launched with a session id", async () => {
+      // Act
+      await launchOrchestrator().expect(201);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: ORCHESTRATOR_ID, launchedAt: ctx.clock.now() }]);
+    });
+
+    it("records neither a plain launch nor an orchestrator whose session id the launch did not return", async () => {
+      // Act
+      await launch().expect(201);
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-1234", sessionId: null }));
+      await launchOrchestrator().expect(201);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([]);
+    });
+
+    it("tells an orchestrator what Selo Ops' prompt of its events is and what to do with it", async () => {
+      // Act
+      await launchOrchestrator().expect(201);
+
+      // Assert
+      const command = ctx.launches[0]!.command;
+      expect(command).toContain(`« ${EVENTS_TITLE} »`);
+      expect(command).toContain("answers no child");
+      expect(command).toContain("relay nothing the person did not say");
+    });
+  });
+
+  describe("the watch", () => {
+    it.each<[string, ExportRun["phase"]]>([
+      ["« Job done »", "job-done"],
+      ["« Attend ta réponse »", "awaiting-answer"],
+      ["« Commit à valider »", "awaiting-commit"],
+      ["« Arrêtée » not by Selo Ops", "stopped"],
+      ["« Tour terminé »", "turn-ended"],
+    ])("sends a child entering %s to its orchestrator once, as one reply on the run it read", async (_, phase) => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+
+      // Act
+      move(child, phase, { question: "Quel nom ?", recap: { text: "Où j'en suis" } });
+      await watch.tick();
+      await resumed();
+      await drained();
+      await watch.tick();
+
+      // Assert
+      expect(ctx.resumes).toHaveLength(1);
+      const [sent] = ctx.resumes;
+      expect(sent!.sessionId).toBe(ORCHESTRATOR_ID);
+      expect(sent!.prompt.startsWith(`${EVENTS_TITLE}\n`)).toBe(true);
+      expect(sent!.prompt).toContain(`1. Child ${CHILD_ID} · state ${phase}\n   Request: Ajoute un tag\n   Question: Quel nom ?\n   Recap: Où j'en suis`);
+    });
+
+    it("sends a child entering « Attend ta permission »", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+
+      // Act
+      ctx.seed.pending(buildPendingFile({ kind: "permission", sessionId: CHILD_ID, questions: undefined, toolName: "Bash", summary: "npm test", description: "Run the tests" }));
+      await watch.tick();
+      await resumed();
+
+      // Assert
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-permission`);
+    });
+
+    it("keeps the events of an orchestrator at work, then sends them all at once, oldest first, once it can be resumed", async () => {
+      // Arrange
+      const { orchestrator, child, watch } = await start("working");
+
+      // Act
+      const asked = move(child, "awaiting-answer", { question: "Quel nom ?" });
+      await watch.tick();
+      move(asked, "turn-ended", { question: null, recap: { text: "Tag ajouté" } });
+      await watch.tick();
+      const keptWhileWorking = ctx.resumes.length;
+      move(orchestrator, "turn-ended");
+      await watch.tick();
+      await resumed();
+      await drained();
+
+      // Assert
+      expect(keptWhileWorking).toBe(0);
+      expect(ctx.resumes).toHaveLength(1);
+      const prompt = ctx.resumes[0]!.prompt;
+      expect(prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer`);
+      expect(prompt).toContain(`2. Child ${CHILD_ID} · state turn-ended`);
+    });
+
+    it("queues nothing for the baseline, a child back at work, a child Selo Ops stopped, or another session's child", async () => {
+      // Arrange
+      await launchOrchestrator().expect(201);
+      await launchAs(CHILD_ID, { parentSessionId: ORCHESTRATOR_ID });
+      await launchAs(OTHER_ID, { parentSessionId: "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357" });
+      file(ORCHESTRATOR_ID, "working");
+      const child = file(CHILD_ID, "awaiting-answer", { question: "Quel nom ?" });
+      const other = file(OTHER_ID, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(child, "working", { id: "run-again", question: null });
+      await watch.tick();
+      const afterWorking = await queued();
+      await request(ctx.app).post(`/v1/sessions/${CHILD_ID}/stop`).expect(204);
+      await watch.tick();
+      move(other, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect(afterWorking).toEqual({});
+      expect((await list()).find((s) => s.id === CHILD_ID)).toMatchObject({ state: "stopped", isStopped: true });
+      expect(await queued()).toEqual({});
+    });
+
+    it("still archives a child done, after queuing its « Job done »", async () => {
+      // Arrange
+      const { child, watch } = await start("working");
+
+      // Act
+      move(child, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect(await queued()).toEqual({ [ORCHESTRATOR_ID]: [expect.objectContaining({ sessionId: CHILD_ID, state: "job-done" })] });
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: CHILD_ID, runId: child.current!.id, archivedAt: ctx.clock.now() }]);
+    });
+
+    it("sends the events kept across a restart, from the new watch's first tick", async () => {
+      // Arrange
+      const { orchestrator, child, watch } = await start("working");
+      move(child, "awaiting-answer");
+      await watch.tick();
+
+      // Act
+      move(orchestrator, "turn-ended");
+      await ctx.watch().tick();
+      await resumed();
+
+      // Assert
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer`);
+    });
+
+    it("keeps the events of a failed resume and tries again a minute later, never on every tick", async () => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+      ctx.answerResume(() => Promise.reject(new Error("claude exploded")));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      // Act
+      move(child, "awaiting-answer");
+      await watch.tick();
+      await resumed();
+      await vi.waitFor(() => expect(logged).toHaveBeenCalled());
+      await watch.tick();
+      const beforeTheMinute = ctx.resumes.length;
+      ctx.clock.set("2026-01-01T00:01:00.000Z");
+      ctx.answerResume((input) => Promise.resolve<BackgroundJob>({ id: "bg-5678", sessionId: input.sessionId }));
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(2));
+      await drained();
+
+      // Assert
+      expect(beforeTheMinute).toBe(1);
+      logged.mockRestore();
+    });
+
+    it("keeps an event queued while a resume is under way once that resume returns", async () => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+      let land: (job: BackgroundJob) => void = () => undefined;
+      ctx.answerResume(() => new Promise<BackgroundJob>((resolve) => (land = resolve)));
+
+      // Act
+      const asked = move(child, "awaiting-answer");
+      await watch.tick();
+      await resumed();
+      move(asked, "turn-ended");
+      await watch.tick();
+      land({ id: "bg-5678", sessionId: ORCHESTRATOR_ID });
+
+      // Assert
+      await vi.waitFor(async () => expect(await queued()).toEqual({ [ORCHESTRATOR_ID]: [expect.objectContaining({ state: "turn-ended" })] }));
+      expect(ctx.resumes).toHaveLength(1);
+    });
+
+    it("keeps the events while « Lancer les sessions en CLI » is off", async () => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
+
+      // Act
+      move(child, "awaiting-answer");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.resumes).toEqual([]);
+      expect((await queued())[ORCHESTRATOR_ID]).toHaveLength(1);
+    });
+
+    it("keeps the events of an orchestrator missing from one read, and drops them once it is missing from two in a row", async () => {
+      // Arrange
+      const { child, watch } = await start("working");
+      move(child, "awaiting-answer");
+      await watch.tick();
+
+      // Act
+      ctx.seed.raw("sessions", `${ORCHESTRATOR_ID}.json`, "{ not json");
+      await watch.tick();
+      const afterOneRead = await queued();
+      await watch.tick();
+
+      // Assert
+      expect(afterOneRead[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(await queued()).toEqual({});
+    });
+
+    it("drops the events of an orchestrator archived or closed", async () => {
+      // Arrange
+      const { orchestrator, child, watch } = await start("working");
+      move(child, "awaiting-answer");
+      await watch.tick();
+
+      // Act
+      await request(ctx.app).put(`/v1/sessions/${ORCHESTRATOR_ID}/archive`).expect(204);
+      await watch.tick();
+      const afterArchive = await queued();
+      await request(ctx.app).delete(`/v1/sessions/${ORCHESTRATOR_ID}/archive`).expect(204);
+      ctx.seed.session({ ...orchestrator, status: "ended" });
+      move(child, "turn-ended");
+      await watch.tick();
+
+      // Assert
+      expect(afterArchive).toEqual({});
+      expect(await queued()).toEqual({});
+    });
+  });
+});

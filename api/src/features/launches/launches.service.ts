@@ -1,7 +1,7 @@
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
-import type { SessionLaunchRepository, SessionLinkRepository, SessionNextLaunchRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
+import type { SessionLaunchRepository, SessionLinkRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
@@ -16,6 +16,7 @@ export function createLaunchService({
   launches,
   nextLaunches,
   parents,
+  orchestrators,
   apiUrl,
   clock,
 }: {
@@ -26,6 +27,7 @@ export function createLaunchService({
   launches: Pick<SessionLaunchRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
   parents: Pick<SessionParentRepository, "save">;
+  orchestrators: Pick<SessionOrchestratorRepository, "save">;
   // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
   apiUrl: string;
   clock: Clock;
@@ -71,6 +73,14 @@ ${orchestratorInstructionsOf({ apiUrl, projectId, folder: target.root })}` : inp
           await parents.save({ sessionId, parentId, how: input.parentSessionId ? "named" : "next", linkedAt: clock.now() });
         } catch (error) {
           console.error("parent link not recorded:", error instanceof Error ? error.message : error);
+        }
+      }
+      // `session` BR-41: an orchestrator is sent its children's states (BR-42); the session started whatever the record does.
+      if (sessionId !== null && input.isOrchestrator === true) {
+        try {
+          await orchestrators.save({ sessionId, launchedAt: clock.now() });
+        } catch (error) {
+          console.error("orchestrator not recorded:", error instanceof Error ? error.message : error);
         }
       }
       return { id, sessionId, name, folder: target.root };
