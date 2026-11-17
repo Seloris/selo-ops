@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Changed — Dictation now transcribes on this machine with your own Whisper model: in « Réglages › Dictée », give the full path of whisper.cpp's program and of your ggml model instead of an OpenAI key; the audio never leaves the machine, and a path to no file is refused. ([blueprint](blueprints/2026-11-17-local-dictation.md))
 - Changed — An orchestrator now passes your answers on to its sub-sessions: tell it your answer to a sub-session's question or permission, or your reply to one whose turn ended, and it sends it there, only to its own sub-sessions and only what you said.
 - Added — Every page shows an amber banner under the header while the latest rebuild of the API, the interface or the desktop app was skipped for an install or failed, with since when and the command to copy that unblocks it; it goes once that part builds. A skipped interface now rebuilds once `npm ci` has run, instead of waiting forever. ([blueprint](blueprints/2026-11-17-build-pending.md))
 - Fixed — On Sessions live, when the settings cannot be read because the API is unreachable, the disabled « Nouvelle session » buttons now say « API injoignable » on hover instead of asking to turn the CLI mode on.

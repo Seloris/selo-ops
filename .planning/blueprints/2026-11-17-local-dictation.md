@@ -52,4 +52,4 @@ Pages: none (every text field, through `app`) · Domain: `app`, `settings` · Co
 - [x] Stage 2 — web
 - [x] Review
 - [-] Browser test: demo at 1280 px passed (both fields shown, a missing and a relative path refused with « Fichier introuvable : {chemin} », emptied paths removed, « Dicter » then says to set the model); 375 px not reached (the browser window kept its minimum width); a real dictation not run (no whisper.cpp nor model on this machine, no microphone in the test browser)
-- [ ] Spec merged
+- [x] Spec merged
