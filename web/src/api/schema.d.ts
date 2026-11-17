@@ -746,6 +746,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/dev-agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The project's dev agent: the recorded one, else one started in the project's checkout, an orchestrator named « dev » in auto mode */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The recorded or new dev agent's session id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DevAgent"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « Lancer les sessions en CLI » is off (cli_launch_off) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), failed to start the session (launch_failed), its own words as the detail, or started it without naming its session (dev_agent_unnamed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not start the session within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/waits/{stamp}/answer": {
         parameters: {
             query?: never;
@@ -1531,7 +1605,7 @@ export interface paths {
                 };
             };
         };
-        /** Replace the notify choice; a switch of a session not flagged is dropped */
+        /** Replace the notify choice; a switch of a session neither flagged nor a dev agent is dropped */
         put: {
             parameters: {
                 query?: never;
@@ -1991,6 +2065,7 @@ export interface components {
             parentId: string | null;
             isOrchestrator: boolean;
             isBugMonitor: boolean;
+            isDevAgent: boolean;
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];
@@ -2144,6 +2219,9 @@ export interface components {
             /** @enum {string} */
             name: "selo-flow" | "selo-feed";
             versions: string[];
+        };
+        DevAgent: {
+            sessionId: string;
         };
         FileSummary: {
             isAvailable: boolean;

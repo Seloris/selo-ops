@@ -24,7 +24,7 @@ export const notifyChoiceSchema = z
   .object({
     states: z.array(sessionStateSchema).max(20),
     flagged: sessionIds,
-    // Kept only for a flagged session.
+    // Kept only for a flagged session or a dev agent (`dev-agent` BR-01).
     notify: sessionIds,
   })
   .meta({ id: "NotifyChoice" });
@@ -63,7 +63,7 @@ registry.registerPath({
 registry.registerPath({
   method: "put",
   path: "/v1/notify",
-  summary: "Replace the notify choice; a switch of a session not flagged is dropped",
+  summary: "Replace the notify choice; a switch of a session neither flagged nor a dev agent is dropped",
   request: { body: { content: { "application/json": { schema: notifyChoiceSchema } } } },
   responses: { 200: choiceResponse, 400: problem("An unknown state, or a malformed list") },
 });

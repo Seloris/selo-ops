@@ -1,0 +1,132 @@
+import { z } from "zod";
+import type { Clock } from "../../shared/clock.js";
+import { AppError } from "../../shared/errors.js";
+import { DEV_AGENT_NAME, DEV_AGENT_REQUEST } from "../launches/launches.prompt.js";
+import type { SessionLauncher } from "../launches/launches.launcher.js";
+import type { LaunchService } from "../launches/launches.service.js";
+import type { ProjectService } from "../projects/projects.service.js";
+import type { PushService } from "../push/push.service.js";
+import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { keptSessionIdOf, presenceOf, successorMover } from "./sessions.bugmonitor.js";
+import { messageOf, storeOf, type OrchestratorEvents } from "./sessions.orchestrators.js";
+import type { SessionLinkRepository, SessionNameRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
+import type { SessionsResponse } from "./sessions.schema.js";
+import type { SessionService } from "./sessions.service.js";
+
+// `dev-agent` BR-01 to BR-05: one « dev » orchestrator per project, started on the person's « Agent dev », kept for good.
+
+const STATE = "devAgents";
+// Each project's dev agent, by project id; `predecessors`: the sessions it went on from after a `/clear` (BR-05).
+const stateSchema = z.record(z.string(), z.object({ sessionId: z.string(), predecessors: z.array(z.string()).default([]) }));
+type DevAgentsState = z.infer<typeof stateSchema>;
+
+// `session` BR-28, BR-41: the recorded dev agents, resumed open or closed, their events kept while closed.
+export const devAgentIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> =>
+  new Set(Object.values(stateSchema.safeParse(await appSettings.read(STATE)).data ?? {}).map((a) => a.sessionId));
+
+export function createDevAgents({
+  appSettings,
+  projects,
+  launches,
+  launcher,
+  links,
+  names,
+  parents,
+  orchestrators,
+  orchestratorEvents,
+  notify,
+  sessions,
+  clock,
+}: {
+  appSettings: Pick<AppSettingsRepository, "read" | "write">;
+  projects: Pick<ProjectService, "rootOf">;
+  launches: Pick<LaunchService, "launch">;
+  launcher: Pick<SessionLauncher, "currentSessionOf">;
+  links: Pick<SessionLinkRepository, "list" | "saveMany">;
+  names: Pick<SessionNameRepository, "list" | "save" | "remove">;
+  parents: Pick<SessionParentRepository, "moveChildren">;
+  orchestrators: Pick<SessionOrchestratorRepository, "save">;
+  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents">;
+  // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
+  notify: Pick<PushService, "moveNotify">;
+  sessions: Pick<SessionService, "runlessRootOf">;
+  clock: Clock;
+}) {
+  const update = storeOf<DevAgentsState>(appSettings, STATE, stateSchema, {});
+  const toSuccessor = successorMover({ links, launcher, names, parents });
+  // One start at a time per project, whatever the watch: a second « Agent dev » meanwhile gets the same session.
+  const starting = new Map<string, Promise<string>>();
+
+  const start = async (projectId: string): Promise<string> => {
+    const root = projects.rootOf(projectId);
+    const launched = await launches.launch(projectId, { folder: root, command: DEV_AGENT_REQUEST, title: DEV_AGENT_REQUEST, isAutoMode: true, isOrchestrator: true, name: DEV_AGENT_NAME }, { isDevAgent: true });
+    // shortcut: a dev agent that cannot be kept (`keptSessionIdOf`, as the bug monitor) is not recorded; it runs unrecorded
+    // and the next « Agent dev » starts another; upgrade if seen.
+    const sessionId = keptSessionIdOf(launched);
+    if (sessionId === null) throw new AppError(502, "dev_agent_unnamed", "Claude Code started the dev agent without naming its session or its job");
+    await update((state) => ({ ...state, [projectId]: { sessionId, predecessors: [] } }));
+    return sessionId;
+  };
+
+  return {
+    // `dev-agent` BR-02: the recorded one, else a new one; the launch refuses while the CLI mode is off.
+    async open(projectId: string): Promise<{ sessionId: string }> {
+      const recorded = (await update((state) => state))[projectId];
+      if (recorded !== undefined) return { sessionId: recorded.sessionId };
+      let pending = starting.get(projectId);
+      if (pending === undefined) {
+        pending = start(projectId).finally(() => starting.delete(projectId));
+        starting.set(projectId, pending);
+      }
+      return { sessionId: await pending };
+    },
+
+    // On the watch's tick, before the orchestrators' events, so that these go to a successor and stay while it is closed.
+    watch() {
+      const presences = new Map<string, ReturnType<typeof presenceOf>>();
+      const presenceFor = (projectId: string) => presences.get(projectId) ?? presences.set(projectId, presenceOf(clock)).get(projectId)!;
+
+      // `dev-agent` BR-05: the successor becomes the project's dev agent, an orchestrator with the predecessor's events;
+      // the state written last, so that a failure is tried again on the next tick.
+      const follow = async (projectId: string, current: string, predecessors: string[]) => {
+        const next = await toSuccessor(current, predecessors);
+        if (next === null) return;
+        await orchestrators.save({ sessionId: next, request: DEV_AGENT_REQUEST, launchedAt: clock.now() });
+        await orchestratorEvents.moveEvents(current, next);
+        await notify.moveNotify(current, next);
+        await update((state) => {
+          const agent = state[projectId];
+          return agent?.sessionId === current ? { ...state, [projectId]: { sessionId: next, predecessors: [...agent.predecessors, current] } } : state;
+        });
+        presenceFor(projectId).reset(true);
+      };
+
+      return {
+        async tick(list: SessionsResponse): Promise<void> {
+          // A failure never costs the tick its other work.
+          try {
+            for (const [projectId, agent] of Object.entries(await update((state) => state))) {
+              await follow(projectId, agent.sessionId, agent.predecessors).catch((error: unknown) => console.error("dev agent successor not recorded:", messageOf(error)));
+            }
+            // `dev-agent` BR-02: forgotten once the person archived it or once missing two reads in a row with no successor.
+            await update((state) =>
+              Object.fromEntries(
+                Object.entries(state).filter(([projectId, { sessionId }]) => {
+                  const found = list.sessions.find((s) => s.id === sessionId);
+                  const isForgotten = presenceFor(projectId).isForgotten(found, found === undefined && sessions.runlessRootOf(sessionId) !== null);
+                  // The next dev agent of that project counts its own missing reads.
+                  if (isForgotten) presences.delete(projectId);
+                  return !isForgotten;
+                }),
+              ),
+            );
+          } catch (error) {
+            console.error("dev agents failed:", messageOf(error));
+          }
+        },
+      };
+    },
+  };
+}
+
+export type DevAgents = ReturnType<typeof createDevAgents>;

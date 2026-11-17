@@ -90,3 +90,25 @@ export function orchestratorInstructionsOf({ apiUrl, projectId, folder }: { apiU
 4. Talk to the person in French, briefly: what started, what waits on them, what is done. A question you must ask the person before going on goes through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer.
 5. A prompt that opens with « ${EVENTS_TITLE} » is Selo Ops telling you the states your children entered (BR-42), not the person: it answers no child. Tell the person briefly what is done and what waits on them (each child waiting, and its question), and relay nothing the person did not say.`;
 }
+
+// `dev-agent` BR-01: its launch's request and its name (`session` BR-37).
+export const DEV_AGENT_REQUEST = "Agent dev";
+export const DEV_AGENT_NAME = "dev";
+
+// `dev-agent` BR-03: the rules that make an orchestrator the project's dev agent, restated at the end of each events
+// prompt (BR-04), so that a dev agent whose context was compacted still follows them.
+const DEV_AGENT_RULES = `- Each new subject starts as /selo-flow:pilot {work} [--fastlane|--blueprint] [--no-browser] --worktree --autonomous, the options in that order, in place of step 1's command (a follow-up: --worktree {name} in place of --worktree, as step 1 says): --fastlane for a fix or a change on one page that adds no page, entity nor business rule; --blueprint for a new page, a new entity or a change across several pages; neither otherwise (pilot picks); --no-browser when the work touches no front component. {work} states the work with its decisions, so that the child's grill has nothing left open.
+- A child that ends with its work committed on its worktree's branch and not merged (its JOB DONE footer says « not merged », or it stops on its landing question): never answer its landing question, a session in a worktree cannot run git on the checkout; start one landing child through Selo Ops' launch as step 1 does, {folder} the project's checkout (its \`root\`), without --worktree, in auto mode, its title Land {branch}, its command: Land the branch {branch} on the base branch as one squashed commit, following selo's rules « Where commits go », this request being the landing's yes: land without asking, as with land auto; first check that the files the branch changed are clean in this checkout, take the squash message from the branch's commits and its blueprint, use refs/heads/{base branch} when the base branch name is ambiguous; stop and report on a conflict or a dirty file, never forcing. ({branch}: the \`branch\` of the child's worktree in step 1's GET /v1/projects, its \`root\` the child's \`folder\`; {base branch}: left as written, the landing child reads it.) Then tell the person; a landing child that reports a conflict or a dirty file: tell the person, never force it nor resolve it yourself. Unless the person asked to see that work before it lands: then ask them first.
+- You never do project work yourself: no file edited, no command run on the code, no commit; every piece of work goes to a child.`;
+
+// `dev-agent` BR-03: the orchestrator instructions (`session` BR-39), then the dev agent's rules, which come first.
+export const devAgentInstructionsOf = (place: { apiUrl: string; projectId: string; folder: string }): string =>
+  `${orchestratorInstructionsOf(place)}
+6. You are this project's dev agent (« ${DEV_AGENT_NAME} »): the person's one interlocutor for all its developments, kept for good. These rules come before steps 1 and 3:
+${DEV_AGENT_RULES}`;
+
+// `dev-agent` BR-04: the end of each events prompt sent to a dev agent.
+export const DEV_AGENT_REMINDER = `
+
+Reminder: you are this project's dev agent (« ${DEV_AGENT_NAME} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, and:
+${DEV_AGENT_RULES}`;

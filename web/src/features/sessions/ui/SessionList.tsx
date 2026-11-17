@@ -4,7 +4,7 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { isLaunch, isOpen, isTodo, worktreeOf, type Session, type TreeNode } from "../data/sessionView.ts";
+import { isAlwaysPinned, isLaunch, isOpen, isTodo, worktreeOf, type Session, type TreeNode } from "../data/sessionView.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { AgeLabel, AwaitedIcon, BugCountChip, FilesCount, MonitorMark, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
@@ -230,7 +230,7 @@ export function CompactSessionList({
                 </span>
               )}
               {actions.flags.isPinned(s) && (
-                <span className={styles.cflag} title={t(s.isBugMonitor ? "sessions.row.alwaysPinned" : "sessions.row.pinned")}>
+                <span className={styles.cflag} title={t(isAlwaysPinned(s) ? "sessions.row.alwaysPinned" : "sessions.row.pinned")}>
                   <PinIcon isFilled />
                 </span>
               )}

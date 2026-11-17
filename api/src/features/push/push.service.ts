@@ -1,4 +1,5 @@
 import { generateVAPIDKeys } from "web-push";
+import { devAgentIdsOf } from "../sessions/sessions.devagents.js";
 import type { Session, SessionState, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { statusCodeOf, type Pusher, type VapidKeys } from "./push.pusher.js";
@@ -30,9 +31,10 @@ const GONE = new Set([404, 410]);
 const EMPTY: NotifyChoice = { states: [], flagged: [], notify: [] };
 const unique = <T>(values: T[]) => [...new Set(values)];
 
-function normalize({ states, flagged, notify }: NotifyChoice): NotifyChoice {
+// A switch holds only for a flagged session or a dev agent (`alwaysPinned`).
+function normalize({ states, flagged, notify }: NotifyChoice, alwaysPinned: ReadonlySet<string>): NotifyChoice {
   const flaggedIds = unique(flagged);
-  return { states: unique(states), flagged: flaggedIds, notify: unique(notify).filter((id) => flaggedIds.includes(id)) };
+  return { states: unique(states), flagged: flaggedIds, notify: unique(notify).filter((id) => flaggedIds.includes(id) || alwaysPinned.has(id)) };
 }
 
 const isVapidKeys = (value: unknown): value is VapidKeys =>
@@ -86,10 +88,16 @@ export function createPushService({
     publicKey: async () => ({ publicKey: (await keys()).publicKey }),
     register: (device: PushDevice) => devices.save(device),
     readChoice,
+    // sessions-live FR-42: a dev agent, always pinned, keeps its switch with no stored pin (`dev-agent` BR-01).
     saveChoice: async (choice: NotifyChoice) => {
-      const next = normalize(choice);
+      const next = normalize(choice, await devAgentIdsOf(appSettings));
       await appSettings.write(NOTIFY_CHOICE, next);
       return next;
+    },
+    // `dev-agent` BR-05: a dev agent's successor keeps its switch.
+    moveNotify: async (from: string, to: string) => {
+      const choice = await readChoice();
+      if (choice.notify.includes(from)) await appSettings.write(NOTIFY_CHOICE, { ...choice, notify: unique(choice.notify.map((id) => (id === from ? to : id))) });
     },
     // app FR-15: a watch remembers the last state of every open session; its first tick is a baseline, then a session
     // notifies only when its state differs from the previous read, so it never raises twice for the same state. The tick

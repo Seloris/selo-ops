@@ -229,6 +229,12 @@ export function createProjectService({ opsExport, planning, slots }: { opsExport
       }
       return best?.id === id;
     },
+    // `dev-agent` BR-01: the project's own checkout.
+    rootOf: (id: string): string => {
+      const group = checkoutsOf().groups.find((g) => keyOf(g.base.root) === id);
+      if (group === undefined) throw new NotFoundError("Project", id);
+      return group.base.root;
+    },
     // `bug-monitor` BR-01: the project one of whose checkouts is this folder, null when the export lists none.
     projectIdOf: (folder: string): string | null => {
       const group = checkoutsOf().groups.find((g) => [g.base, ...g.worktrees].some((c) => norm(c.root) === norm(folder)));

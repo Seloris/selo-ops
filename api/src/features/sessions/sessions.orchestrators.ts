@@ -50,20 +50,26 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
   [`${String(index + 1)}. Child ${cut(e.sessionId, ID_MAX)} · state ${e.state}`, field("Request", e.request, REQUEST_MAX), field("Question", e.question, TEXT_MAX), field("Recap", e.recap, TEXT_MAX)].join("\n");
 
 // The header, then the oldest events that fit within the bound; those left over wait for the next prompt. Shared with
-// the bug monitor's events (`bug-monitor` BR-04).
-export function batchOf<E>(header: string, events: E[], linesOf: (event: E, index: number) => string): { prompt: string; sent: number } {
+// the bug monitor's events (`bug-monitor` BR-04). `footer` (`dev-agent` BR-04) ends the prompt, counted in the bound.
+export function batchOf<E>(header: string, events: E[], linesOf: (event: E, index: number) => string, footer = ""): { prompt: string; sent: number } {
   let prompt = header;
   let sent = 0;
   for (const [index, event] of events.entries()) {
     const next = `${prompt}\n${linesOf(event, index)}`;
-    if (next.length > EVENTS_PROMPT_MAX) break;
+    if (next.length + footer.length > EVENTS_PROMPT_MAX) break;
     prompt = next;
     sent += 1;
   }
-  return { prompt, sent };
+  return { prompt: `${prompt}${footer}`, sent };
 }
 
-export const eventsPromptOf = (events: OrchestratorEvent[]) => batchOf(HEADER, events, eventLines);
+export const eventsPromptOf = (events: OrchestratorEvent[], footer = "") => batchOf(HEADER, events, eventLines, footer);
+
+// `dev-agent` BR-04: the dev agents, kept and sent their events while closed, and the restatement ending their prompt.
+export interface DevAgentEvents {
+  ids: () => Promise<Set<string>>;
+  footer: string;
+}
 
 const eventOf = (s: Session): OrchestratorEvent => ({ sessionId: s.id, state: s.state, request: s.request || null, question: s.question, recap: s.recap });
 export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));
@@ -87,7 +93,10 @@ export function storeOf<T>(appSettings: Pick<AppSettingsRepository, "read" | "wr
 // Only the events sent, still first in the queue: those queued meanwhile stay.
 export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.slice(0, sent.length)) === JSON.stringify(sent) ? kept.slice(sent.length) : kept);
 
-// A listed session, or the bug monitor with no run yet (`bug-monitor` BR-11).
+// `bug-monitor` BR-11, `dev-agent` BR-05: the run id a reply to a kept session's successor names before its first run shows.
+export const NO_RUN_YET = "no-run-yet";
+
+// A listed session, or a kept session's successor with no run yet (`bug-monitor` BR-11, `dev-agent` BR-05).
 export type Recipient = Pick<Session, "id" | "runId" | "canReply">;
 
 // `session` BR-28, BR-42: a recipient's events sent as one reply, its refusals included; shared with the bug monitor
@@ -144,13 +153,15 @@ export function createOrchestratorEvents({
   parents,
   stops,
   sessions,
+  devAgents,
   clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
   parents: Pick<SessionParentRepository, "list">;
   stops: Pick<SessionStopRepository, "list">;
-  sessions: Pick<SessionService, "reply">;
+  sessions: Pick<SessionService, "reply" | "runlessRootOf">;
+  devAgents: DevAgentEvents;
   clock: Clock;
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
@@ -159,6 +170,13 @@ export function createOrchestratorEvents({
   const inFlight = new Set<string>();
 
   return {
+    // `dev-agent` BR-05: a dev agent's successor takes its events not sent yet, through the tick's own store.
+    moveEvents: (from: string, to: string) =>
+      update((queue) => {
+        const { [from]: moved = [], ...rest } = queue;
+        return { ...rest, [to]: [...moved, ...(rest[to] ?? [])] };
+      }),
+
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline, so that a
     // state entered while Selo Ops was not running is no event; the queue is sent from the first tick on.
     watch() {
@@ -170,14 +188,24 @@ export function createOrchestratorEvents({
           // A failure never costs the tick its children done (BR-40), archived right after.
           try {
             const ids = new Set((await orchestrators.list()).map((o) => o.sessionId));
+            const devAgentIds = await devAgents.ids();
             const byId = new Map(list.sessions.map((s) => [s.id, s]));
             // `session` BR-41: the free session embedded in an orchestrator (BR-43) is the person's conversation, no event.
-            const embedded = new Set((await parents.list()).filter((p) => p.how === "embedded").map((p) => p.sessionId));
-            const added = changed.filter((s) => s.parentId !== null && ids.has(s.parentId) && !embedded.has(s.id) && isEvent(s));
+            const links = await parents.list();
+            const embedded = new Set(links.filter((p) => p.how === "embedded").map((p) => p.sessionId));
+            // `dev-agent` BR-05: the parent as recorded now, so that a child of a dev agent followed on this tick, after the
+            // list was read, queues under its successor.
+            const parentNow = new Map(links.map((p) => [p.sessionId, p.parentId]));
+            const added = changed.flatMap((s) => {
+              const parentId = parentNow.get(s.id) ?? s.parentId;
+              return parentId !== null && ids.has(parentId) && !embedded.has(s.id) && isEvent(s) ? [{ parentId, event: eventOf(s) }] : [];
+            });
             const queue = await update((before) => {
               const next: Queue = { ...before };
-              for (const s of added) next[s.parentId!] = [...(next[s.parentId!] ?? []), eventOf(s)];
+              for (const { parentId, event } of added) next[parentId] = [...(next[parentId] ?? []), event];
               for (const id of Object.keys(next)) {
+                // `dev-agent` BR-04: kept while closed, or unlisted between two reads, until Selo Ops forgets it (BR-02).
+                if (devAgentIds.has(id)) continue;
                 const orchestrator = byId.get(id);
                 missing.set(id, orchestrator === undefined ? (missing.get(id) ?? 0) + 1 : 0);
                 // `session` BR-42: an orchestrator archived, closed or gone loses its events.
@@ -189,9 +217,11 @@ export function createOrchestratorEvents({
             if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
             const isReady = await sender.readiness();
             for (const [id, events] of Object.entries(queue)) {
-              const orchestrator = byId.get(id);
+              const isDevAgent = devAgentIds.has(id);
+              // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
+              const orchestrator: Recipient | undefined = byId.get(id) ?? (isDevAgent && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
               if (orchestrator === undefined || !isReady(orchestrator)) continue;
-              const { prompt, sent } = eventsPromptOf(events);
+              const { prompt, sent } = eventsPromptOf(events, isDevAgent ? devAgents.footer : "");
               const sentEvents = events.slice(0, sent);
               void sender.send(orchestrator, prompt, () => update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })));
             }

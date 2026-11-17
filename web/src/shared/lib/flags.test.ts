@@ -16,6 +16,11 @@ describe("notify choice", () => {
     expect(toggleNotify(choice(["a"], ["a"]), "a")).toEqual(choice(["a"], []));
   });
 
+  it("notifies a dev agent, always pinned, with no stored pin (sessions-live FR-42)", () => {
+    expect(toggleNotify(choice([], []), "d", true)).toEqual(choice([], ["d"]));
+    expect(toggleNotify(choice([], ["d"]), "d", true)).toEqual(choice([], []));
+  });
+
   it("stops the notifications when unflagged", () => {
     expect(toggleFlag(choice(["a", "b"], ["a", "b"]), "a")).toEqual(choice(["b"], ["b"]));
   });

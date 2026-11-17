@@ -5,6 +5,7 @@ import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
 import { bugMonitorIdOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
+import { devAgentIdsOf } from "./sessions.devagents.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
 import { EVENTS_TITLE } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
@@ -234,9 +235,9 @@ function toSession(
   isInBackground: boolean,
   // sessions-live FR-89: the « Action suivante » launched from the session, every run's.
   nextLaunches: SessionNextLaunch[],
-  // `session` BR-28, `bug-monitor` BR-04: the bug monitor is resumed open or closed.
+  // `session` BR-28, `bug-monitor` BR-04, `dev-agent` BR-04: the bug monitor and the dev agents are resumed open or closed.
   isClosedResumable: boolean,
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "slot"> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot"> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -351,7 +352,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "slot"> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot"> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -432,7 +433,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "slot"> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot"> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -694,6 +695,7 @@ export function createSessionService({
       const parentOf = new Map(parentLinks.map((p) => [p.sessionId, p.parentId]));
       const orchestratorRequestOf = new Map((await orchestrators.list()).map((o) => [o.sessionId, o.request]));
       const bugMonitorId = await bugMonitorIdOf(appSettings);
+      const devAgentIds = await devAgentIdsOf(appSettings);
       // Each repository's slot files read once per list.
       const runsByRepo = new Map<string, SlotRun[]>();
       const runsOf = (repo: string) => runsByRepo.get(repo) ?? runsByRepo.set(repo, slots.read(repo)).get(repo) ?? [];
@@ -703,7 +705,7 @@ export function createSessionService({
         const request = orchestratorRequestOf.get(id);
         return request == null ? {} : { request, isRequestCut: false, isRequestImage: false };
       };
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "slot">): Session => ({
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot">): Session => ({
         ...session,
         ...launchRequestOf(session.id),
         slot: slotOf(session.folder, session.projectId, runsOf),
@@ -712,6 +714,7 @@ export function createSessionService({
         parentId: parentOf.get(session.id) ?? null,
         isOrchestrator: orchestratorRequestOf.has(session.id),
         isBugMonitor: session.id === bugMonitorId,
+        isDevAgent: devAgentIds.has(session.id),
       });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.
@@ -743,7 +746,7 @@ export function createSessionService({
             now,
             inBackground.has(file.sessionId),
             launchedNextOf.get(file.sessionId) ?? [],
-            file.sessionId === bugMonitorId,
+            file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
           )),
         ),
         ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
@@ -778,8 +781,10 @@ export function createSessionService({
       replying.add(id);
       try {
         const listed = (await service.list()).sessions.find((s) => s.id === id);
-        // `bug-monitor` BR-11: the monitor Claude Code went on in after a `/clear` gets its events before its first run.
-        const runlessRoot = listed === undefined && id === (await bugMonitorIdOf(appSettings)) ? service.runlessRootOf(id) : null;
+        // `bug-monitor` BR-11, `dev-agent` BR-05: the monitor or a dev agent Claude Code went on in after a `/clear` gets its
+        // events before its first run.
+        const isKept = listed === undefined && (id === (await bugMonitorIdOf(appSettings)) || (await devAgentIdsOf(appSettings)).has(id));
+        const runlessRoot = isKept ? service.runlessRootOf(id) : null;
         const session = listed ?? (runlessRoot === null ? undefined : { runId: NO_RUN_YET, canReply: true, folder: runlessRoot });
         if (session === undefined) throw new NotFoundError("Session", id);
         if (session.runId !== runId) throw new ConflictError("run_changed", REPLY_REFUSALS.run_changed);

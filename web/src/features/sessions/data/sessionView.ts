@@ -41,8 +41,10 @@ export const bucketOf = (state: SessionState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
 export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
 export const isOpen = (s: Session) => !s.isClosed && !s.isArchived;
-// sessions-live FR-42: a stored pin, or the bug monitor, always pinned (`bug-monitor` BR-01).
-export const isPinned = (s: Session, pinnedIds: ReadonlySet<string>) => s.isBugMonitor || pinnedIds.has(s.id);
+// sessions-live FR-42: the bug monitor and the dev agents are always pinned (`bug-monitor` BR-01, `dev-agent` BR-01).
+export const isAlwaysPinned = (s: Pick<Session, "isBugMonitor" | "isDevAgent">) => s.isBugMonitor || s.isDevAgent;
+// sessions-live FR-42: a stored pin, or a session always pinned.
+export const isPinned = (s: Session, pinnedIds: ReadonlySet<string>) => isAlwaysPinned(s) || pinnedIds.has(s.id);
 // `session` BR-35, BR-36: a session Selo Ops launched that the export has not seen yet.
 export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
 // `session` BR-04.
@@ -120,7 +122,8 @@ const byArchive = (a: Session, b: Session) => Date.parse(b.archivedAt ?? b.updat
 
 // sessions-live FR-91: `list` as trees, a child right under its parent when its parent is in `list`, else a root of its
 // own; the archived children of `archived` whose parent shows join it, greyed and last; trees ranked as their most
-// urgent state, so that no child waiting on the person is buried; the pinned trees first (FR-09).
+// urgent state, so that no child waiting on the person is buried; the pinned trees first, the monitor's then the dev
+// agents' before the others (FR-09).
 function treesOf(list: Session[], archived: Session[], pinnedIds: ReadonlySet<string>): Tree[] {
   const ids = new Set(list.map((s) => s.id));
   const pool = [...list];
@@ -146,10 +149,17 @@ function treesOf(list: Session[], archived: Session[], pinnedIds: ReadonlySet<st
   for (const s of pool) if (!visited.has(s.id)) trees.push(rowsOf(s));
   const rankOf = (rows: Session[]) => rows.filter((r) => !r.isArchived).reduce((best, r) => (STATE_ORDER[r.state] < STATE_ORDER[best] ? r.state : best), rows[0]!.state);
   return trees
-    .map((rows) => ({ rows, rank: rankOf(rows), isPinned: rows.some((r) => !r.isArchived && isPinned(r, pinnedIds)), isMonitor: rows.some((r) => !r.isArchived && r.isBugMonitor) }))
+    .map((rows) => ({
+      rows,
+      rank: rankOf(rows),
+      isPinned: rows.some((r) => !r.isArchived && isPinned(r, pinnedIds)),
+      isMonitor: rows.some((r) => !r.isArchived && r.isBugMonitor),
+      isDevAgent: rows.some((r) => !r.isArchived && r.isDevAgent),
+    }))
     .sort(
       (a, b) =>
         Number(b.isMonitor) - Number(a.isMonitor) ||
+        Number(b.isDevAgent) - Number(a.isDevAgent) ||
         Number(b.isPinned) - Number(a.isPinned) ||
         STATE_ORDER[a.rank] - STATE_ORDER[b.rank] ||
         Date.parse(b.rows[0]!.updatedAt) - Date.parse(a.rows[0]!.updatedAt),

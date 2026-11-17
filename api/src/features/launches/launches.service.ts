@@ -7,7 +7,7 @@ import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { SessionService } from "../sessions/sessions.service.js";
-import { argLengthOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, orchestratorInstructionsOf } from "./launches.prompt.js";
+import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 
 export function createLaunchService({
@@ -42,12 +42,14 @@ export function createLaunchService({
 }) {
   return {
     // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
-    async launch(projectId: string, input: LaunchSession): Promise<LaunchedSession> {
+    // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), never a route's.
+    async launch(projectId: string, input: LaunchSession, { isDevAgent = false }: { isDevAgent?: boolean } = {}): Promise<LaunchedSession> {
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const target = projects.launchTarget(projectId, input.folder);
       const name = remoteControlNameOf(target.name, input.title);
       if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
-      const instructions = input.isOrchestrator === true ? orchestratorInstructionsOf({ apiUrl, projectId, folder: target.root }) : null;
+      const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
+      const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
       // `session` BR-43: the free session's exchange between the request and the instructions, within the first prompt's size.
       let exchange: string | null = null;
       if (input.freeSessionId !== undefined && instructions !== null) {

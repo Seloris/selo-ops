@@ -2,7 +2,7 @@ import type { components } from "../../api/schema.d.ts";
 import { readStored } from "./storage.ts";
 
 // sessions-live FR-42, app FR-05, FR-07: the notify choice Selo Ops keeps: the states that notify, the sessions pinned
-// (`flagged`, sessions-live FR-42), and those of them whose switch is on (always a subset of `flagged`).
+// (`flagged`, sessions-live FR-42), and those whose switch is on (a flagged session or a dev agent).
 export type NotifyChoice = components["schemas"]["NotifyChoice"];
 type State = NotifyChoice["states"][number];
 const STATES: ReadonlySet<string> = new Set<State>(["awaiting-answer", "awaiting-permission", "awaiting-commit", "stopped", "working", "turn-ended", "job-done"]);
@@ -47,8 +47,8 @@ export function toggleFlag(choice: NotifyChoice, id: string): NotifyChoice {
   return { ...choice, flagged: choice.flagged.filter((f) => f !== id), notify: choice.notify.filter((n) => n !== id) };
 }
 
-// Only a flagged session notifies.
-export function toggleNotify(choice: NotifyChoice, id: string): NotifyChoice {
+// Only a flagged session notifies, or a dev agent, always pinned (sessions-live FR-42).
+export function toggleNotify(choice: NotifyChoice, id: string, isAlwaysPinned = false): NotifyChoice {
   if (choice.notify.includes(id)) return { ...choice, notify: choice.notify.filter((n) => n !== id) };
-  return choice.flagged.includes(id) ? { ...choice, notify: [...choice.notify, id] } : choice;
+  return isAlwaysPinned || choice.flagged.includes(id) ? { ...choice, notify: [...choice.notify, id] } : choice;
 }

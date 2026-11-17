@@ -426,6 +426,9 @@
           "isBugMonitor": {
             "type": "boolean"
           },
+          "isDevAgent": {
+            "type": "boolean"
+          },
           "question": {
             "type": [
               "string",
@@ -742,6 +745,7 @@
           "parentId",
           "isOrchestrator",
           "isBugMonitor",
+          "isDevAgent",
           "question",
           "permissionTool",
           "waits",
@@ -1184,6 +1188,17 @@
         "required": [
           "name",
           "versions"
+        ]
+      },
+      "DevAgent": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
         ]
       },
       "FileSummary": {
@@ -3865,6 +3880,74 @@
         }
       }
     },
+    "/v1/projects/{id}/dev-agent": {
+      "post": {
+        "summary": "The project's dev agent: the recorded one, else one started in the project's checkout, an orchestrator named « dev » in auto mode",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recorded or new dev agent's session id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevAgent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "« Lancer les sessions en CLI » is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), failed to start the session (launch_failed), its own words as the detail, or started it without naming its session (dev_agent_unnamed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not start the session within 30 s (launch_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sessions/{id}/waits/{stamp}/answer": {
       "post": {
         "summary": "Answer a question or a permission the session's hook waits on, or release it to Claude Code's dialog: the answer written to the export's answers folder for the hook to read",
@@ -4620,7 +4703,7 @@
         }
       },
       "put": {
-        "summary": "Replace the notify choice; a switch of a session not flagged is dropped",
+        "summary": "Replace the notify choice; a switch of a session neither flagged nor a dev agent is dropped",
         "requestBody": {
           "content": {
             "application/json": {

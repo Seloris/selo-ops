@@ -31,7 +31,9 @@ import { createInstalledPluginReader } from "./features/sessions/sessions.plugin
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
 import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
+import { createDevAgents, devAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents } from "./features/sessions/sessions.orchestrators.js";
+import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
@@ -159,12 +161,13 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(pushRoutes({ push }));
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, clock });
+  const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, notify: push, sessions, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
-  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors }));
+  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents }));
   app.use(bugsRoutes({ bugs }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, clock });
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
   // sessions per tick for the pushes, the orchestrators' events (`session` BR-42), the bug monitor (`bug-monitor` BR-02,
   // BR-03) and the children done (BR-40).
@@ -172,10 +175,13 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     const pushes = push.watch();
     const events = orchestratorEvents.watch();
     const monitor = bugMonitors.watch();
+    const agents = devAgents.watch();
     return {
       async tick(): Promise<void> {
         const list = await sessions.list();
         const changed = await pushes.tick(list);
+        // `dev-agent` BR-02, BR-05: its successor and its forgetting first, so that its events go to the right session.
+        await agents.tick(list);
         await events.tick(list, changed);
         await monitor.tick(list, changed);
         await sessions.archiveDoneChildren(changed);

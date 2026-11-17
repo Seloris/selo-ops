@@ -7,7 +7,7 @@ import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
-import { afterSent, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, storeOf, type Recipient } from "./sessions.orchestrators.js";
+import { afterSent, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type Recipient } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -57,8 +57,7 @@ type BugMonitorState = z.infer<typeof stateSchema>;
 // `session` BR-28: the recorded monitor, resumed open or closed.
 export const bugMonitorIdOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<string | null> => stateSchema.safeParse(await appSettings.read(STATE)).data?.sessionId ?? null;
 
-// `bug-monitor` BR-11: the run id a reply to the monitor names before its first run shows.
-export const NO_RUN_YET = "no-run-yet";
+export { NO_RUN_YET };
 
 // A monitor missing from one read (a file locked for a moment) is still there: gone after two reads in a row.
 const MISSING_TICKS = 2;
@@ -155,6 +154,59 @@ const eventOf = (s: Session, projectNames: Map<string, string>): BugEvent => ({
   recap: s.recap,
 });
 
+// `bug-monitor` BR-10, BR-11, `dev-agent` BR-05: the session a kept session's job goes on in after a `/clear`, null when
+// none, the predecessor's name, children and job moved to it. Every write is safe to run again; a chain of clears is
+// followed in one step.
+export function successorMover({
+  links,
+  launcher,
+  names,
+  parents,
+}: {
+  links: Pick<SessionLinkRepository, "list" | "saveMany">;
+  launcher: Pick<SessionLauncher, "currentSessionOf">;
+  names: Pick<SessionNameRepository, "list" | "save" | "remove">;
+  parents: Pick<SessionParentRepository, "moveChildren">;
+}) {
+  return async (current: string, predecessors: string[]): Promise<string | null> => {
+    const jobId = jobIdOf((await links.list()).find((l) => l.sessionId === current)?.jobId);
+    if (jobId === null) return null;
+    const next = await launcher.currentSessionOf(jobId);
+    if (next === null || next === current || predecessors.includes(next)) return null;
+    const name = (await names.list()).find((n) => n.sessionId === current);
+    if (name !== undefined) {
+      await names.save({ ...name, sessionId: next });
+      await names.remove(current);
+    }
+    await parents.moveChildren(current, next);
+    await links.saveMany([{ sessionId: next, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
+    return next;
+  };
+}
+
+// `bug-monitor` BR-02, `dev-agent` BR-02: the id of a launched kept session, null when Claude Code did not name it or
+// gave no job id (never listed before the export sees it, so it could be forgotten as missing): it is then not recorded.
+export const keptSessionIdOf = (launched: { id: string | null; sessionId: string | null }): string | null =>
+  launched.sessionId !== null && jobIdOf(launched.id) !== null ? launched.sessionId : null;
+
+// `bug-monitor` BR-02, `dev-agent` BR-02: whether a kept session is forgotten on this read: archived, or missing two reads
+// in a row, a successor with no run yet (BR-11) or just followed (BR-10, its export file still to come) never missing.
+export function presenceOf(clock: Clock) {
+  let missing = 0;
+  let followedAt = -Infinity;
+  return {
+    reset(isFollowed = false) {
+      missing = 0;
+      if (isFollowed) followedAt = clock.now().getTime();
+    },
+    isForgotten(found: Pick<Session, "isArchived"> | undefined, isRunless: boolean): boolean {
+      const isFollowing = clock.now().getTime() < followedAt + FOLLOW_GRACE_MS;
+      missing = found === undefined && !isRunless && !isFollowing ? missing + 1 : 0;
+      return found?.isArchived === true || missing >= MISSING_TICKS;
+    },
+  };
+}
+
 export function createBugMonitor({
   appSettings,
   stops,
@@ -184,23 +236,14 @@ export function createBugMonitor({
 }) {
   const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], analyses: [] });
 
+  const toSuccessor = successorMover({ links, launcher, names, parents });
   // `bug-monitor` BR-10, BR-11: the recorded monitor's job goes on in another session after a `/clear`: that successor
-  // becomes the monitor, with the predecessor's name, children and job. Every write is safe to run again, the state
-  // written last, so that a failure is tried again on the next tick; a chain of clears is followed in one step.
+  // becomes the monitor, the state written last, so that a failure is tried again on the next tick.
   const follow = async (): Promise<boolean> => {
     const { sessionId: current, predecessors } = await update((state) => state);
     if (current === null) return false;
-    const jobId = jobIdOf((await links.list()).find((l) => l.sessionId === current)?.jobId);
-    if (jobId === null) return false;
-    const next = await launcher.currentSessionOf(jobId);
-    if (next === null || next === current || predecessors.includes(next)) return false;
-    const name = (await names.list()).find((n) => n.sessionId === current);
-    if (name !== undefined) {
-      await names.save({ ...name, sessionId: next });
-      await names.remove(current);
-    }
-    await parents.moveChildren(current, next);
-    await links.saveMany([{ sessionId: next, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
+    const next = await toSuccessor(current, predecessors);
+    if (next === null) return false;
     const after = await update((state) => (state.sessionId === current ? { ...state, sessionId: next, predecessors: [...state.predecessors, current] } : state));
     return after.sessionId === next;
   };
@@ -243,9 +286,8 @@ export function createBugMonitor({
 
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline (BR-03).
     watch() {
-      let missing = 0;
+      const presence = presenceOf(clock);
       let startAt = 0;
-      let followedAt = -Infinity;
       const sender = eventSender({ sessions, stops, clock, inFlight, label: "bug monitor" });
 
       // `bug-monitor` BR-01: through the launch, as any CLI session; not awaited by the tick.
@@ -256,15 +298,15 @@ export function createBugMonitor({
           const projectId = projects.projectIdOf(config.root);
           if (projectId === null) throw new Error(`the export lists no project for ${config.root}`);
           const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_NAME, isAutoMode: true });
-          // shortcut: a monitor Claude Code did not name, or with no job id (never listed before the export sees it, so it
-          // could be forgotten as missing), cannot be followed, and another starts a minute later; upgrade if seen.
-          if (launched.sessionId === null || jobIdOf(launched.id) === null) {
+          // shortcut: a monitor that cannot be kept (`keptSessionIdOf`) is not followed, and another starts a minute later;
+          // upgrade if seen.
+          const sessionId = keptSessionIdOf(launched);
+          if (sessionId === null) {
             startAt = clock.now().getTime() + RETRY_MS;
             return;
           }
-          const sessionId = launched.sessionId;
           await update((state) => ({ ...state, sessionId }));
-          missing = 0;
+          presence.reset();
           // `session` BR-37: written to the store directly, the monitor not being listed yet; a failure leaves it unnamed.
           await names.save({ sessionId, name: BUG_MONITOR_NAME, updatedAt: clock.now() }).catch((error: unknown) => console.error("bug monitor not named:", messageOf(error)));
         } catch (error) {
@@ -281,12 +323,7 @@ export function createBugMonitor({
           try {
             // `bug-monitor` BR-10: before the missing reads are counted, so that a predecessor gone never starts another;
             // whatever the switches, so that a monitor cleared while off is still the one once on (BR-02).
-            if (await follow().catch((error: unknown) => console.error("bug monitor successor not recorded:", messageOf(error)))) {
-              missing = 0;
-              followedAt = clock.now().getTime();
-            }
-            // Its export file may come after the job names it: never missing until then.
-            const isFollowing = clock.now().getTime() < followedAt + FOLLOW_GRACE_MS;
+            if (await follow().catch((error: unknown) => console.error("bug monitor successor not recorded:", messageOf(error)))) presence.reset(true);
             const isMonitorOn = await appSettings.isBugMonitor();
             const isOn = isMonitorOn && (await appSettings.isCliLaunch());
             const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
@@ -295,10 +332,9 @@ export function createBugMonitor({
               const found = list.sessions.find((s) => s.id === before.sessionId);
               // `bug-monitor` BR-11: a successor with no run yet is not listed, yet is there.
               const runlessRoot = found === undefined && before.sessionId !== null ? sessions.runlessRootOf(before.sessionId) : null;
-              missing = before.sessionId !== null && found === undefined && runlessRoot === null && !isFollowing ? missing + 1 : 0;
               // `bug-monitor` BR-02: forgotten once the person archived it or once missing two reads in a row; its events
               // go to the next one.
-              const sessionId = found?.isArchived === true || missing >= MISSING_TICKS ? null : before.sessionId;
+              const sessionId = before.sessionId !== null && presence.isForgotten(found, runlessRoot !== null) ? null : before.sessionId;
               monitor = sessionId === null ? undefined : (found ?? (runlessRoot === null ? undefined : { id: sessionId, runId: NO_RUN_YET, canReply: true }));
               // `bug-monitor` BR-03: switched off, no event; the CLI mode off still queues them, sent once it is on (BR-04);
               // the sessions it went on from and the analysis sessions started for it (BR-08) are no events either.

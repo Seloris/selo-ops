@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isLaunch,
+  isAlwaysPinned,
   isPinned,
   archivedSessions,
   closedSessions,
@@ -50,6 +51,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     parentId: null,
     isOrchestrator: false,
     isBugMonitor: false,
+    isDevAgent: false,
     question: null,
     permissionTool: null,
     waits: [],
@@ -456,6 +458,44 @@ describe("the bug monitor (sessions-live FR-09, FR-42)", () => {
     expect(blocks.map((b) => [b.key, ids(b.sessions)])).toEqual([
       ["p-harbor", ["m", "fix", "h"]],
       ["p-ledger", ["p", "a"]],
+    ]);
+  });
+});
+
+describe("the dev agents (sessions-live FR-09, FR-42)", () => {
+  const all = { projectIds: null, search: "" };
+  const sessions = () => [
+    buildSession({ id: "a", projectId: "p-ledger", state: "awaiting-answer" }),
+    buildSession({ id: "p", projectId: "p-ledger", state: "awaiting-commit" }),
+    buildSession({ id: "d", projectId: "p-ledger", state: "turn-ended", isDevAgent: true, isOrchestrator: true, updatedAt: ago(90) }),
+    buildSession({ id: "child", projectId: "p-ledger", parentId: "d", state: "working" }),
+    buildSession({ id: "m", projectId: "p-harbor", state: "turn-ended", isBugMonitor: true, updatedAt: ago(60) }),
+  ];
+
+  it("count as pinned with no stored pin, as the monitor", () => {
+    // Act / Assert
+    expect(isAlwaysPinned(buildSession({ isDevAgent: true }))).toBe(true);
+    expect(isAlwaysPinned(buildSession({ isBugMonitor: true }))).toBe(true);
+    expect(isAlwaysPinned(buildSession())).toBe(false);
+    expect(isPinned(buildSession({ isDevAgent: true }), new Set())).toBe(true);
+  });
+
+  it("with no grouping, come right after the monitor's tree, before another pinned one, their children under them", () => {
+    // Act
+    const blocks = groupSessions(sessions(), "none", all, byId, new Set(["p"]));
+
+    // Assert
+    expect(blocks.map((b) => ids(b.sessions))).toEqual([["m", "d", "child", "p", "a"]]);
+  });
+
+  it("by project, come first in their project, before another pinned one", () => {
+    // Act
+    const blocks = groupSessions(sessions(), "project", all, byId, new Set(["p"]));
+
+    // Assert
+    expect(blocks.map((b) => [b.key, ids(b.sessions)])).toEqual([
+      ["p-harbor", ["m"]],
+      ["p-ledger", ["d", "child", "p", "a"]],
     ]);
   });
 });

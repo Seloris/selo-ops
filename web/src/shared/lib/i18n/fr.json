@@ -587,6 +587,7 @@
   "sessions.toast.failedUnknown": "L’API ne répond pas.",
   "sessions.new.open": "Nouvelle session",
   "sessions.new.openIn": "Nouvelle session dans {project}",
+  "sessions.devAgent.open": "Agent dev de {project}",
   "sessions.new.title": "Nouvelle session",
   "sessions.new.close": "Fermer",
   "sessions.new.project": "Projet",

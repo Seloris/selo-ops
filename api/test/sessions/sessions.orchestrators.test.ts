@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEV_AGENT_REMINDER } from "../../src/features/launches/launches.prompt.js";
 import { EVENTS_PROMPT_MAX, EVENTS_TITLE, eventsPromptOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 
 // `session` BR-42: the prompt of an orchestrator's events, its texts cut and its whole within the launch command's bound.
@@ -50,5 +51,20 @@ describe("eventsPromptOf", () => {
     expect(sent).toBeLessThan(30);
     expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
     expect(eventsPromptOf(events.slice(0, sent + 1)).sent).toBe(sent);
+  });
+
+  it("ends a dev agent's prompt with its restatement, counted within 20 000 characters", () => {
+    // Arrange (`dev-agent` BR-04)
+    const events = Array.from({ length: 30 }, () => event({ request: huge("r"), question: huge("q"), recap: huge("c") }));
+
+    // Act
+    const { prompt, sent } = eventsPromptOf(events, DEV_AGENT_REMINDER);
+
+    // Assert
+    expect(prompt.endsWith(DEV_AGENT_REMINDER)).toBe(true);
+    expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
+    expect(sent).toBeGreaterThan(0);
+    expect(sent).toBeLessThanOrEqual(eventsPromptOf(events).sent);
+    expect(eventsPromptOf(events.slice(0, sent + 1), DEV_AGENT_REMINDER).sent).toBe(sent);
   });
 });

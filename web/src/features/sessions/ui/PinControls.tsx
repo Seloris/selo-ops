@@ -2,14 +2,14 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon } from "../../../shared/ui/icons.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
-import type { Session } from "../data/sessionView.ts";
+import { isAlwaysPinned, type Session } from "../data/sessionView.ts";
 import type { SessionFlags } from "../data/useSessionFlags.ts";
 import styles from "./PinControls.module.css";
 
-// sessions-live FR-42: the pin, yellow on a yellow pill once set, so that it shows without hovering; the bug monitor's is
-// fixed, not a button.
+// sessions-live FR-42: the pin, yellow on a yellow pill once set, so that it shows without hovering; the bug monitor's
+// and a dev agent's are fixed, not a button.
 export function PinButton({ session: s, flags }: { session: Session; flags: SessionFlags }) {
-  if (s.isBugMonitor) {
+  if (isAlwaysPinned(s)) {
     return (
       <span className={styles.fixed} role="img" aria-label={t("sessions.row.alwaysPinned")} title={t("sessions.row.alwaysPinned")}>
         <PinIcon isFilled />
@@ -29,10 +29,10 @@ export function PinButton({ session: s, flags }: { session: Session; flags: Sess
   );
 }
 
-// sessions-live FR-42: on a pinned session only, never the bug monitor.
+// sessions-live FR-42: on a pinned session only, a dev agent included, never the bug monitor.
 export function NotifySwitch({ session: s, flags }: { session: Session; flags: SessionFlags }) {
   if (!hasNotifySwitch(s, flags)) return null;
-  return <Switch label={t("sessions.flag.notify")} checked={flags.isNotified(s.id)} onChange={() => flags.toggleNotify(s.id)} />;
+  return <Switch label={t("sessions.flag.notify")} checked={flags.isNotified(s.id)} onChange={() => flags.toggleNotify(s.id, s.isDevAgent)} />;
 }
 
-export const hasNotifySwitch = (s: Session, flags: SessionFlags) => !s.isBugMonitor && flags.isFlagged(s.id);
+export const hasNotifySwitch = (s: Session, flags: SessionFlags) => !s.isBugMonitor && (s.isDevAgent || flags.isFlagged(s.id));

@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Added — Each project block in Sessions live has an « Agent dev » button: it opens that project's dev agent, a « dev » orchestrator kept for good and always pinned first, or starts it; it starts each subject in its own worktree with the right lane, lands the finished work itself unless you asked to see it first, and keeps reporting to you even after Claude Code closed it. ([blueprint](blueprints/2026-11-17-dev-agent.md))
 - Changed — « Faire un retour » « Bug » now starts its own analysis session right away, shown as a sub-session under the bug monitor in Sessions live, so you can follow each feedback you send; while the monitor has not started yet, the send is refused with its reason. ([blueprint](blueprints/2026-11-17-bug-feedback-monitor.md))
 - Fixed — A session you answered from Selo Ops no longer stays « Arrêtée » once the reply resumed it: it shows its real state again, « Job done » included, even when Claude Code carries on in the same run.
 - Changed — On Sessions live, the session rows, their sub-sessions and the project blocks are tighter: less padding, smaller gaps and a shorter indent, so more sessions fit on the screen with the same content.

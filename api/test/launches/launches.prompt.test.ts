@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, exchangeOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, orchestratorInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
 
 // `session` BR-43: the exchange handed to an orchestrator, its newest part within its budget.
@@ -43,5 +43,66 @@ describe("exchangeOf", () => {
 
     // Assert
     expect(argLengthOf(text)).toBeLessThanOrEqual(2_000);
+  });
+});
+
+// `dev-agent` BR-03, BR-04: the orchestrator instructions, then the dev agent's rules, restated in its events prompts.
+describe("devAgentInstructionsOf", () => {
+  const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
+
+  it("starts with the orchestrator instructions, its rules after them", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text.startsWith(orchestratorInstructionsOf(place))).toBe(true);
+    expect(text).toContain("« dev »");
+  });
+
+  it("gives the child command with its lane options in selo's order, and when each applies", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("/selo-flow:pilot {work} [--fastlane|--blueprint] [--no-browser] --worktree --autonomous");
+    expect(text).toMatch(/--fastlane for a fix or a change on one page that adds no page, entity nor business rule/);
+    expect(text).toMatch(/--blueprint for a new page, a new entity or a change across several pages/);
+    expect(text).toMatch(/--no-browser when the work touches no front component/);
+    expect(text).toMatch(/with its decisions/);
+  });
+
+  it("lands a child's unmerged branch through a landing child in the checkout, never answering its landing question, unless the person asked to see the work", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("committed on its worktree's branch and not merged (its JOB DONE footer says « not merged », or it stops on its landing question)");
+    expect(text).toContain("never answer its landing question");
+    expect(text).toContain("start one landing child through Selo Ops' launch as step 1 does, {folder} the project's checkout (its `root`), without --worktree, in auto mode");
+    expect(text).toContain("one squashed commit");
+    expect(text).toContain("this request being the landing's yes: land without asking");
+    expect(text).toContain("refs/heads/{base branch}");
+    expect(text).toContain("stop and report on a conflict or a dirty file, never forcing");
+    expect(text).toContain("Then tell the person");
+    expect(text).toContain("Unless the person asked to see that work before it lands: then ask them first");
+    expect(text).not.toContain("answer yes yourself");
+    expect(text).toMatch(/never do project work yourself/);
+  });
+
+  it("keeps quotes, backslashes, backticks and dollars out of the landing child's command, sent as JSON in a shell's double quotes", () => {
+    // Act
+    const command = /Land the branch[^\n]*?never forcing\./.exec(devAgentInstructionsOf(place))?.[0] ?? "";
+
+    // Assert
+    expect(command).not.toBe("");
+    expect(command).not.toMatch(/["\\`$]/);
+  });
+
+  it("restates the same rules in the reminder ending its events prompts", () => {
+    // Assert
+    expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
+    expect(DEV_AGENT_REMINDER).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --autonomous");
+    expect(DEV_AGENT_REMINDER).toContain("start one landing child");
+    expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
   });
 });

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { BugMonitor } from "./sessions.bugmonitor.js";
+import type { DevAgents } from "./sessions.devagents.js";
 import { bugAnalysisBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
@@ -14,8 +15,11 @@ const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 
 // Public, like the whole application (see app.ts).
-export function sessionsRoutes({ sessions, bugMonitor }: { sessions: SessionService; bugMonitor: Pick<BugMonitor, "analyse"> }): Router {
+export function sessionsRoutes({ sessions, bugMonitor, devAgents }: { sessions: SessionService; bugMonitor: Pick<BugMonitor, "analyse">; devAgents: Pick<DevAgents, "open"> }): Router {
   const router = Router();
+  router.post("/v1/projects/:id/dev-agent", validate(byId), async (_req, res) => {
+    res.json(await devAgents.open(inputOf<typeof byId>(res).params.id));
+  });
   router.post("/v1/sessions/:id/bug-analysis", validate(bugAnalysis), async (_req, res) => {
     const { params, body } = inputOf<typeof bugAnalysis>(res);
     await bugMonitor.analyse(params.id, body.text);

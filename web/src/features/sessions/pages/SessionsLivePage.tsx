@@ -59,9 +59,10 @@ import { useFetchProjects, useProjectsQuery } from "../../projects/data/useProje
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
 import { NewSessionDialog } from "../ui/NewSessionDialog.tsx";
 import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
+import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
-import { PREFS_KEY, canOrchestrateFrom, isFreeSession, launchErrorKey, nextLaunchOf, orchestratePresetOf, parsePrefs, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
+import { PREFS_KEY, canOrchestrateFrom, isFreeSession, launchErrorKey, nextLaunchOf, orchestratePresetOf, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
@@ -226,6 +227,7 @@ export function SessionsLivePage() {
   const isNewSessionOff = newSessionOff !== null;
   const newSessionOffText = newSessionOff && t(`sessions.new.${newSessionOff}`);
   const launch = useLaunchSessionMutation();
+  const devAgent = useDevAgentMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
   const isDialogOpen = noteFor !== null || analysisFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
@@ -741,6 +743,29 @@ export function SessionsLivePage() {
   // outside selo has no project the export holds.
   const latestFolder = sessions.filter((s) => isOpen(s) && !s.isOutsideSelo).reduce<Session | null>((latest, s) => (latest === null || s.updatedAt > latest.updatedAt ? s : latest), null)?.folder ?? null;
 
+  // sessions-live FR-101: the project's dev agent opened in the detail, started first when none is recorded; a refused
+  // start worded as a launch's (FR-62). The project as the projects list names it, from a session's folder (the list's
+  // project key is not the projects' id).
+  const openDevAgent = (folder: string) => {
+    const failed = (hint: string) => showToast({ title: t("sessions.toast.failed"), hint, tone: "danger" });
+    fetchProjects().then(
+      (data) => {
+        const project = projectOfFolder(folder, data.projects);
+        if (project === null) return failed(t("sessions.launch.noProject"));
+        devAgent.mutate(project.id, {
+          onSuccess: ({ sessionId }) =>
+            setParams((p) => {
+              const next = new URLSearchParams(p);
+              next.set("session", sessionId);
+              return next;
+            }),
+          onError: (error) => failed([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
+        });
+      },
+      (error: Error) => failed(error.message || t("sessions.toast.failedUnknown")),
+    );
+  };
+
   const blockHeader = (b: Block, project: Project | undefined) => {
     if (b.kind === "project" && project) {
       // sessions-live FR-12: a block only sessions outside selo show has no project the export holds, so no « + ».
@@ -753,6 +778,7 @@ export function SessionsLivePage() {
           isCompact={isPanelOpen}
           newSessionOff={newSessionOffText}
           onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
+          onDevAgent={selo ? () => openDevAgent(selo.folder) : undefined}
         />
       );
     }

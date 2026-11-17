@@ -151,6 +151,8 @@ export const sessionSchema = z
     isOrchestrator: z.boolean(),
     // `bug-monitor` BR-01: the session is the recorded bug monitor, always pinned (sessions-live FR-42).
     isBugMonitor: z.boolean(),
+    // `dev-agent` BR-01: the session is a project's recorded dev agent, always pinned (sessions-live FR-42).
+    isDevAgent: z.boolean(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.
@@ -486,6 +488,24 @@ registry.registerPath({
     409: problem("No bug monitor is recorded yet (bug_monitor_not_started)"),
     422: problem("The session is the bug monitor (is_bug_monitor), « Moniteur de bugs » is off (bug_monitor_off) or « Lancer les sessions en CLI » is off (cli_launch_off)"),
     502: problem("Claude Code was not found (claude_not_found) or failed to start the session (launch_failed), its own words as the detail"),
+    504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
+  },
+});
+
+// `dev-agent` BR-02: the project's dev agent, the recorded one or the one just started.
+export const devAgentSchema = z.object({ sessionId: z.string() }).meta({ id: "DevAgent" });
+export type DevAgent = z.infer<typeof devAgentSchema>;
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/dev-agent",
+  summary: "The project's dev agent: the recorded one, else one started in the project's checkout, an orchestrator named « dev » in auto mode",
+  request: { params: sessionParamsSchema },
+  responses: {
+    200: { description: "The recorded or new dev agent's session id", content: { "application/json": { schema: devAgentSchema } } },
+    404: problem("No such project"),
+    409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
+    502: problem("Claude Code was not found (claude_not_found), failed to start the session (launch_failed), its own words as the detail, or started it without naming its session (dev_agent_unnamed)"),
     504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
   },
 });
