@@ -283,7 +283,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, phone: false, waitSeconds: 570 });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, workerCheck: false, phone: false, waitSeconds: 570 });
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {
@@ -342,6 +342,38 @@ describe("settings routes", () => {
 
       // Assert
       expect(res.status).toBe(400);
+    });
+  });
+
+  // `worker` BR-02, `settings` BR-05: « Worker de vérification », off by default, in Selo Ops' database.
+  describe("seloOps.workerCheck", () => {
+    it("is saved, read back and turned off again, the file left untouched", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+
+      // Act
+      const on = await save({ seloOps: { workerCheck: true } });
+      const readOn = await read();
+      await save({ seloOps: { workerCheck: false } });
+
+      // Assert
+      expect(on.status).toBe(200);
+      expect(settingsSchema.parse(on.body).seloOps).toMatchObject({ cliLaunch: false, workerCheck: true });
+      expect(readOn.seloOps.workerCheck).toBe(true);
+      expect((await read()).seloOps.workerCheck).toBe(false);
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    it("is saved beside an unreadable file", async () => {
+      // Arrange
+      ctx.settings.write("{ broken");
+
+      // Act
+      const res = await save({ seloOps: { workerCheck: true } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body)).toMatchObject({ state: "unreadable", seloOps: { workerCheck: true } });
     });
   });
 

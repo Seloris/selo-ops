@@ -48,9 +48,9 @@ export const settingValuesSchema = z
   .meta({ id: "SeloSettingValues" });
 
 // `settings` BR-05: Selo Ops' own settings, readable and saved even when the file is unreadable: « Lancer les sessions en CLI »
-// in its database, the phone mode and its delay (`session` BR-32, `settings` BR-06) in the export's folder.
+// and « Worker de vérification » in its database, the phone mode and its delay (`session` BR-32, `settings` BR-06) in the export's folder.
 const waitSecondsSchema = z.number().int().min(WAIT_SECONDS_MIN).max(WAIT_SECONDS_MAX);
-export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema }).meta({ id: "SeloOpsSettings" });
+export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean(), workerCheck: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema }).meta({ id: "SeloOpsSettings" });
 
 export const settingsSchema = z
   .object({
@@ -85,7 +85,7 @@ export const settingChangesSchema = z
     SELO_COMMIT: change(z.literal("auto")),
     SELO_PILOT: change(z.literal("auto")),
     SELO_LAND: change(z.literal("auto")),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), workerCheck: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

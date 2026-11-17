@@ -56,12 +56,10 @@ const payloadOf = (s: Session, projectNames: Map<string, string>) =>
 export function createPushService({
   appSettings,
   devices,
-  sessions,
   pusher,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "writeOnce">;
   devices: PushDeviceRepository;
-  sessions: { list(): Promise<SessionsResponse> };
   pusher: Pusher;
 }) {
   // Generated on first need, then kept: every registration was made with this public key.
@@ -94,27 +92,31 @@ export function createPushService({
       return next;
     },
     // app FR-15: a watch remembers the last state of every open session; its first tick is a baseline, then a session
-    // notifies only when its state differs from the previous read, so it never raises twice for the same state.
+    // notifies only when its state differs from the previous read, so it never raises twice for the same state. The tick
+    // gives the sessions whose state changed (none at the baseline), for the worker's events (`worker` BR-03).
     watch() {
       let previous: Map<string, SessionState> | null = null;
       return {
-        async tick(): Promise<void> {
-          const list = await sessions.list();
+        // `worker` BR-05: the worker's question raises whatever the bell checks.
+        async tick(list: SessionsResponse, workerSessionId: string | null = null): Promise<Session[]> {
           const open = list.sessions.filter((s) => !s.isClosed && !s.isArchived);
           const before = previous;
           // Merged, never replaced: a session missing from one read (a file locked for a moment) keeps its last state.
           previous = new Map([...(before ?? []), ...open.map((s): [string, SessionState] => [s.id, s.state])]);
-          if (before === null) return;
+          if (before === null) return [];
           const changed = open.filter((s) => before.get(s.id) !== s.state);
-          if (changed.length === 0) return;
+          if (changed.length === 0) return changed;
           const choice = await readChoice();
-          const raised = changed.filter((s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state)));
-          if (raised.length === 0) return;
+          const raised = changed.filter(
+            (s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && FLAG_STATES.has(s.state)) || (s.id === workerSessionId && s.state === "awaiting-answer"),
+          );
+          if (raised.length === 0) return changed;
           const targets = await devices.list();
-          if (targets.length === 0) return;
+          if (targets.length === 0) return changed;
           const vapid = await keys();
           const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
           await Promise.allSettled(raised.flatMap((s) => targets.map((device) => send(device, payloadOf(s, projectNames), vapid))));
+          return changed;
         },
       };
     },

@@ -36,6 +36,7 @@ const app = createApp({
   pusher: createWebPusher(),
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,
+  worker: config.worker,
 });
 app.listen(config.PORT, config.API_HOST, () => {
   console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);
@@ -49,7 +50,7 @@ const watchLoop = async () => {
   try {
     await watch.tick();
   } catch (error) {
-    console.error("push watch failed:", error instanceof Error ? error.message : error);
+    console.error("watch failed:", error instanceof Error ? error.message : error);
   }
   setTimeout(() => void watchLoop(), WATCH_MS);
 };

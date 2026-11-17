@@ -2333,6 +2333,9 @@
           "cliLaunch": {
             "type": "boolean"
           },
+          "workerCheck": {
+            "type": "boolean"
+          },
           "phone": {
             "type": "boolean"
           },
@@ -2344,6 +2347,7 @@
         },
         "required": [
           "cliLaunch",
+          "workerCheck",
           "phone",
           "waitSeconds"
         ]
@@ -2466,6 +2470,9 @@
             "type": "object",
             "properties": {
               "cliLaunch": {
+                "type": "boolean"
+              },
+              "workerCheck": {
                 "type": "boolean"
               },
               "phone": {

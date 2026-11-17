@@ -3,12 +3,16 @@ import type { Database } from "../../db/client.js";
 import { appSettings } from "./settings.table.js";
 
 const CLI_LAUNCH = "cliLaunch";
+const WORKER_CHECK = "workerCheck";
 
 // `settings` BR-05: Selo Ops' own settings, in its database.
 export interface AppSettingsRepository {
   // Off while never set.
   isCliLaunch(): Promise<boolean>;
   setCliLaunch(isOn: boolean): Promise<void>;
+  // « Worker de vérification » (`worker` BR-02): off while never set.
+  isWorkerCheck(): Promise<boolean>;
+  setWorkerCheck(isOn: boolean): Promise<void>;
   // Another value of Selo Ops' own (web push's keys and notify choice), undefined while never set.
   read(key: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
@@ -27,6 +31,8 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
   return {
     isCliLaunch: async () => (await read(CLI_LAUNCH)) === true,
     setCliLaunch: (isOn) => write(CLI_LAUNCH, isOn),
+    isWorkerCheck: async () => (await read(WORKER_CHECK)) === true,
+    setWorkerCheck: (isOn) => write(WORKER_CHECK, isOn),
     read,
     write,
     writeOnce: async (key, value) => {

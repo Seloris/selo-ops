@@ -36,6 +36,7 @@ import { settingsRoutes } from "./features/settings/settings.routes.js";
 import { createSettingsService } from "./features/settings/settings.service.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
+import { createWorkerService, type WorkerConfig } from "./features/workers/workers.service.js";
 import type { Clock } from "./shared/clock.js";
 import { errorHandler } from "./shared/errors.js";
 import { hostGuard } from "./shared/hosts.js";
@@ -72,12 +73,14 @@ export interface AppContext {
   isProcessAlive?: (pid: number) => boolean;
   // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
   allowedHosts?: string[];
+  // `worker` BR-01: Selo Ops' own checkout, the API's address and the proposal log the « Vérificateur » is given.
+  worker: WorkerConfig;
   // `desktop` FR-02: the built interface, served on the API's address when the server passes its folder (« Build »).
   webDir?: string | undefined;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, worker }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -123,11 +126,25 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings, remote }) }));
-  app.use(launchesRoutes({ launches: createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, clock }) }));
-  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), sessions, pusher });
+  const launches = createLaunchService({ projects, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, clock });
+  app.use(launchesRoutes({ launches }));
+  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
+  const workers = createWorkerService({ appSettings, sessions, projects, launches, opsDir, config: worker, clock });
   app.use(pushRoutes({ push }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
-  // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand.
-  return Object.assign(app, { pushWatch: () => push.watch() });
+  // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
+  // sessions per tick for the pushes and the worker (`worker` BR-03).
+  const watch = () => {
+    const pushes = push.watch();
+    const checker = workers.watch();
+    return {
+      async tick(): Promise<void> {
+        const list = await sessions.list();
+        const changed = await pushes.tick(list, checker.sessionId());
+        await checker.tick(list, changed);
+      },
+    };
+  };
+  return Object.assign(app, { pushWatch: watch });
 }

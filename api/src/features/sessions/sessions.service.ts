@@ -839,6 +839,12 @@ export function createSessionService({
 
     // `session` BR-27: the transcript of a session the server knows (the export's, else Claude Code's for its id under its
     // folder; outside selo, the one its process writes), never a path the caller names.
+    // `worker` BR-03: an export session's transcript, null for a session the export does not hold.
+    transcriptOf(id: string): string | null {
+      const file = opsExport.read().sessions.find((s) => s.sessionId === id);
+      return file ? (file.transcriptPath ?? outsideSessions.exportTranscript(file)) : null;
+    },
+
     async conversation(id: string, query: ConversationQuery): Promise<Conversation> {
       const { sessions: files, deletedSessionIds } = opsExport.read();
       const file = files.find((s) => s.sessionId === id);

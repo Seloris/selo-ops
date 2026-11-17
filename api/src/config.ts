@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 const envSchema = z.object({
@@ -17,7 +18,10 @@ const envSchema = z.object({
   WEB_DIST_DIR: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string };
+export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; worker: { root: string; apiUrl: string; logFile: string } };
+
+// `worker` BR-01: the repository the running API comes from, two folders above this file in src/ and in dist/ alike.
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 // As the selo plugin's ops.mjs resolves it: SELO_OPS_DIR, else CLAUDE_CONFIG_DIR/selo, else ~/.claude/selo.
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -37,5 +41,12 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     claudePluginsFile: join(configDir, "plugins", "installed_plugins.json"),
     // Claude Code's user settings file, whose `env` block holds the person's selo settings (`settings` BR-01).
     claudeSettingsFile: join(configDir, "settings.json"),
+    // `worker` BR-05, BR-08: the address the worker posts its sub-sessions to, and its proposal log, beside Selo Ops'
+    // other local files that git ignores.
+    worker: {
+      root: REPO_ROOT,
+      apiUrl: `http://${parsed.API_HOST === "0.0.0.0" ? "127.0.0.1" : parsed.API_HOST}:${String(parsed.PORT)}`,
+      logFile: join(REPO_ROOT, ".claude", "local", "worker-proposals.md"),
+    },
   };
 }

@@ -181,6 +181,11 @@ function createFakeRunner() {
 
 // Never the real `claude`: each launch and each resume is recorded and answers what the test set, a success by default
 // (a resume continuing the session under its own id).
+// `worker` BR-01: Selo Ops' own checkout is `code.repo(WORKER_ROOT)`, seeded by the test that needs it.
+export const WORKER_ROOT = "selo-ops";
+export const WORKER_API_URL = "http://127.0.0.1:3000";
+export const WORKER_LOG = join(tmpdir(), "selo-ops-worker-proposals.md");
+
 export const LAUNCHED_SESSION_ID = "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13";
 const launchedByDefault = () => Promise.resolve<BackgroundJob>({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID });
 const resumedByDefault = (input: ResumeInput) => Promise.resolve<BackgroundJob>({ id: "bg-5678", sessionId: input.sessionId });
@@ -317,6 +322,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(webDir === undefined ? {} : { webDir }),
     isProcessAlive: (pid) => processAlive(pid),
+    worker: { root: join(code.dir, WORKER_ROOT), apiUrl: WORKER_API_URL, logFile: WORKER_LOG },
   });
   const seed = {
     ...ops.seed,
