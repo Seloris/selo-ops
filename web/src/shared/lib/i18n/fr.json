@@ -161,6 +161,7 @@
   "sessions.bucket.rest": "Au repos",
   "sessions.bucket.done": "Job done",
   "sessions.lane.free": "libre",
+  "sessions.lane.agent": "agent",
   "sessions.lane.outside": "hors selo",
   "sessions.lane.launch": "lancement",
   "sessions.lane.iterate": "itération",

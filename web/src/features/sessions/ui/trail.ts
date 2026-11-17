@@ -195,17 +195,21 @@ export interface PathStep {
   color: string | undefined;
 }
 
-// sessions-live FR-53: a chapter with no skill reads « libre » in the free lane's colour, an orchestrator's (`session`
-// BR-39) « orchestrateur » in the pilot lane's, as its type of work (FR-29).
-export const bareStep = (isOrchestrator: boolean): PathStep =>
-  isOrchestrator ? { label: t("sessions.lane.orchestrator"), color: "var(--lane-pilot)" } : { label: t("sessions.lane.free"), color: "var(--lane-free)" };
+type BareOf = Pick<Session, "isOrchestrator" | "isBugMonitor">;
+
+// sessions-live FR-53: a chapter with no skill reads « libre » (the bug monitor's « agent ») in the free lane's colour, an
+// orchestrator's (`session` BR-39) « orchestrateur » in the pilot lane's, as its type of work (FR-29).
+export const bareStep = (s: BareOf): PathStep =>
+  s.isOrchestrator
+    ? { label: t("sessions.lane.orchestrator"), color: "var(--lane-pilot)" }
+    : { label: t(s.isBugMonitor ? "sessions.lane.agent" : "sessions.lane.free"), color: "var(--lane-free)" };
 
 // Folded, the chapters' skills in their lane's colour, consecutive chapters of the same skill once.
-export function trailPath<L extends TrailLine>(chapters: Chapter<L>[], isOrchestrator: boolean): PathStep[] {
+export function trailPath<L extends TrailLine>(chapters: Chapter<L>[], s: BareOf): PathStep[] {
   const steps: PathStep[] = [];
   for (const c of chapters) {
     const last = c.lines[c.lines.length - 1] as L;
-    const step: PathStep = c.isFree ? bareStep(isOrchestrator) : { label: last.entry.skill ?? last.stepText ?? "", color: lineColor(last) };
+    const step: PathStep = c.isFree ? bareStep(s) : { label: last.entry.skill ?? last.stepText ?? "", color: lineColor(last) };
     const prev = steps[steps.length - 1];
     if (!prev || prev.label !== step.label || prev.color !== step.color) steps.push(step);
   }

@@ -648,6 +648,11 @@ describe("workLabel", () => {
     expect(workLabel(buildSession({ flow: "free", skill: "review", isOrchestrator: true }))).toBe("orchestrateur › review");
     expect(workLabel(buildSession({ isOutsideSelo: true, isOrchestrator: true }))).toBe("hors selo");
   });
+
+  it("reads the bug monitor's free run as « agent » (`session` BR-22, `bug-monitor` BR-01)", () => {
+    expect(workLabel(buildSession({ flow: "free", isBugMonitor: true }))).toBe("agent");
+    expect(workLabel(buildSession({ flow: "free", skill: "review", isBugMonitor: true }))).toBe("agent › review");
+  });
 });
 
 describe("laneColor", () => {

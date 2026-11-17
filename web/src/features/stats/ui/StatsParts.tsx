@@ -172,7 +172,7 @@ export function TopSessions({ sessions, ageOf, onOpen }: { sessions: Stats["topS
   return (
     <ol className={styles.top}>
       {sessions.map((s) => {
-        const work = { isOutsideSelo: false, isOrchestrator: false, flow: s.flow, skill: s.skill, mode: s.mode, substep: null, trail: [] };
+        const work = { isOutsideSelo: false, isOrchestrator: false, isBugMonitor: false, flow: s.flow, skill: s.skill, mode: s.mode, substep: null, trail: [] };
         const request = runRequestText(s);
         return (
           <li key={s.id}>

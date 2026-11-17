@@ -261,8 +261,8 @@ export function SessionDetail({
   const trail = toned(trailLines(s.trail, s.mode), true);
   const { chapters, isRunning, durationText: runDuration, waitingText: runWaiting } = trailChapters(trail, s.subagents, now, isSessionOver);
   const earlier = earlierRuns(s, earlierTrails).map((run) => ({ run, ...trailChapters(toned(trailLines(run.trail, run.mode), false), run.subagents, now, true) }));
-  const path = trailPath(chapters, s.isOrchestrator);
-  const bare = bareStep(s.isOrchestrator);
+  const path = trailPath(chapters, s);
+  const bare = bareStep(s);
   const lastChapter = chapters[chapters.length - 1];
   const lastLine = trail[trail.length - 1];
   const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR");
