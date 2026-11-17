@@ -5,7 +5,7 @@
   --badge-col: 150px;
   display: grid;
   grid-template-columns: minmax(var(--badge-col), max-content) minmax(0, 1fr) auto auto;
-  row-gap: 2px;
+  row-gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -58,10 +58,10 @@
   display: grid;
   grid-template-columns: subgrid;
   grid-template-areas: "badge request age" "meta context counts";
-  column-gap: 14px;
-  row-gap: 4px;
+  column-gap: 12px;
+  row-gap: 1px;
   align-items: center;
-  padding: 7px 10px 7px 12px;
+  padding: 4px 8px 4px 10px;
   font: inherit;
   font-size: 0.9em;
   text-align: left;
@@ -146,8 +146,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 22px;
-  padding: 0 9px 0 7px;
+  height: 20px;
+  padding: 0 8px 0 6px;
   font-family: var(--font-mono);
   font-size: 0.92em;
   color: var(--hue-next);
@@ -372,7 +372,7 @@
    type of work, the tree and the context; the buttons take the age's place on hover or focus. */
 .compact {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -401,9 +401,9 @@
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr);
   grid-template-areas: "dot request" "warn meta";
-  gap: 3px 9px;
+  gap: 1px 8px;
   align-items: center;
-  padding: 7px 10px;
+  padding: 4px 8px;
   font: inherit;
   font-size: 0.88em;
   text-align: left;
@@ -474,7 +474,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 10px 0 0;
+  padding: 4px 8px 0 0;
   font-size: 0.8em;
   white-space: nowrap;
   color: var(--text-muted);
@@ -505,7 +505,7 @@
   grid-row: 1;
   display: none;
   align-items: center;
-  padding: 2px 4px 0 0;
+  padding: 0 4px 0 0;
 }
 
 .crow:hover .cage,
@@ -520,11 +520,11 @@
 
 /* sessions-live FR-91: a sub-session's row indented one step per level (three at most) after its « ↳ ». */
 .child .main {
-  padding-left: calc(12px + var(--depth) * 18px);
+  padding-left: calc(10px + var(--depth) * 12px);
 }
 
 .child .cmain {
-  padding-left: calc(10px + var(--depth) * 14px);
+  padding-left: calc(8px + var(--depth) * 10px);
 }
 
 .branchMark {
@@ -536,7 +536,7 @@
 /* Narrow screens: a smaller step, so that the badge keeps its room. */
 @media (max-width: 900px) {
   .child .main {
-    padding-left: calc(10px + var(--depth) * 6px);
+    padding-left: calc(8px + var(--depth) * 6px);
   }
 
   .branchMark {

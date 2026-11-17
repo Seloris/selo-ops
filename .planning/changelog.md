@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Changed — On Sessions live, the session rows, their sub-sessions and the project blocks are tighter: less padding, smaller gaps and a shorter indent, so more sessions fit on the screen with the same content.
 - Changed — On Sessions live, the bug monitor's type of work now reads « agent » instead of « libre », in its row, its card and its detail.
 - Fixed — After a `/clear` in the bug monitor, the session that goes on stays the bug monitor: same name, still pinned at the top with its bug count, its sub-sessions under it, and it keeps getting the sessions to analyse; no second monitor starts. ([blueprint](blueprints/2026-11-17-bug-monitor-clear.md))
 - Changed — In a session's detail on Sessions live, « Analyser le bug » becomes « Faire un retour »: you choose « Bug » to send the session to the bug monitor as before, or « Autre » to start a new session on the same project with your feedback and a reference to the original session.

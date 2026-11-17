@@ -1,5 +1,5 @@
 .group {
-  padding: 4px 6px 6px;
+  padding: 2px 4px 4px;
   background: var(--surface);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-control);
@@ -32,8 +32,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  min-height: 40px;
-  padding: 4px 10px;
+  min-height: 32px;
+  padding: 2px 8px;
 }
 
 .name {
@@ -77,8 +77,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 40px;
-  padding: 4px 10px;
+  min-height: calc(var(--control-h) - 8px);
+  padding: 2px 8px;
   font: inherit;
   text-align: left;
   color: var(--text);
@@ -105,7 +105,7 @@
 /* sessions-live FR-82: beside an open session, one line, nothing wraps. */
 .compactHead {
   flex-wrap: nowrap;
-  min-height: 32px;
+  min-height: 28px;
   font-size: 0.88em;
   white-space: nowrap;
 }
