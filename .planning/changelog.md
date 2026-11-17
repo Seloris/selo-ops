@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-17
 
+- Changed — On Sessions live, the « Vérificateur » now shows under the title « Worker Vérificateur », its request under it, instead of its long first prompt, archived past workers included; you can rename or clear it like any other name. ([blueprint](blueprints/2026-11-17-worker-name.md))
 - Added — On Sessions live, an « Action suivante » already launched shows a grey « Déjà lancée » mark saying where and how long ago, and launching it again first asks « Êtes-vous sûr ? », so one click too many never starts the same work twice. ([blueprint](blueprints/2026-11-17-next-launched.md))
 - Added — « Réglages » › « Lancement » holds « Worker de vérification »: while it and « Lancer les sessions en CLI » are on, a background « Vérificateur » session reads the sessions that end in « Job done » or « Arrêtée », and asks you on your devices which Selo Ops fixes to launch, each in its own session. ([blueprint](blueprints/2026-11-17-workers.md))
 - Added — On Sessions live you can rename a session to find it in the list, launch an « Action suivante » right away in the same session or in a new one, and reach the resume command, the session id and its screen from « Plus d'actions ». ([blueprint](blueprints/2026-11-17-session-actions.md))
