@@ -89,6 +89,9 @@ const SESSIONS: DemoSession[] = [
   // A CLI session whose turn ended on a commit to validate, its process gone: « Répondre » resumes it (sessions-live FR-71).
   { id: "91d0b7e3-2c4a-4f68-b5e9-7a13c8f20d54", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "awaiting-commit", age: 360, origin: "cli",
     request: "Garder le code promo quand on revient au panier",
+    // sessions-live FR-66: « Lancer dans cette session » by default, the session taking a reply.
+    next: "/selo-flow:review",
+    nextSteps: [["Relire le travail avant de valider le commit", "/selo-flow:review"]],
     commit: { subject: "feat(cart): keep promo code across sessions", body: "Spec: cart ~FR-07" },
     model: SONNET, effort: "medium", perms: "acceptEdits", blockers: ["not-done", "pending-commit", "dirty-files"],
     files: ["web/src/features/cart/data/useCartQuery.ts", "web/src/features/cart/ui/PromoField.tsx", ".planning/pages/cart.md"] },
@@ -101,6 +104,8 @@ const SESSIONS: DemoSession[] = [
   { id: "e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", project: "harbor-mobile", flow: "pilot", skill: "blueprint", mode: "autonomous", phase: "awaiting-answer", age: 2880, origin: "cli",
     request: "Mode hors-ligne pour la liste des tournées : consulter et cocher les arrêts sans réseau, puis synchroniser au retour du réseau",
     blueprint: "2026-10-22-offline-rounds", step: "blueprint",
+    // sessions-live FR-66: waiting on the person, « Dans cette session » unavailable, a new session by default.
+    next: "/selo-flow:review blueprint .planning/blueprints/2026-10-22-offline-rounds.md",
     question: "Aucune réponse recommandée : cache local en lecture seule, ou file d’attente des modifications rejouée au retour du réseau ?",
     model: OPUS, effort: "xhigh", perms: "auto", blockers: ["not-done", "question"] },
   { id: "2b8f6c15-4e7d-4a91-b3c0-8d2e5f6a1b97", project: "ledger-api", flow: "fastlane", skill: "fastlane", phase: "awaiting-commit", age: 4800,
