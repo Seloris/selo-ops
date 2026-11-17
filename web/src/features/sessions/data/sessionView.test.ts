@@ -42,6 +42,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     archivedAt: null,
     canArchive: false,
     note: null,
+    name: null,
     question: null,
     permissionTool: null,
     waits: [],
@@ -184,6 +185,15 @@ describe("matches", () => {
 
     // Assert
     expect(found).toBe(true);
+  });
+
+  it("finds a named session by its name and by its request (sessions-live FR-86)", () => {
+    // Arrange
+    const session = buildSession({ request: "Keep the promo code", name: "Checkout fix" });
+
+    // Act, Assert
+    expect(matches(session, { projectIds: null, search: "checkout" }, byId)).toBe(true);
+    expect(matches(session, { projectIds: null, search: "promo" }, byId)).toBe(true);
   });
 
   it("leaves out a session whose project is not checked", () => {

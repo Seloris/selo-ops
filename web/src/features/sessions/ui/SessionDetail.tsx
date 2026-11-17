@@ -4,7 +4,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, isLaunch, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
@@ -22,10 +22,12 @@ import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { AwaitedIcon, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
-import { StartNextButton } from "./NextAction.tsx";
+import { LaunchButton } from "./NextAction.tsx";
+import { launchChoiceOf } from "./launchChoice.ts";
+import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
-import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, stageText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
+import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
 import extras from "./NextAction.module.css";
 
@@ -57,6 +59,8 @@ export function SessionDetail({
   onToggleFullscreen,
   onToggleSection,
   onOpenFiles,
+  nextRun,
+  onShowScreen,
 }: {
   layout: "columns" | "tabs";
   // FR-83: the tab chosen, remembered by the page; shown only when the session has it.
@@ -90,7 +94,13 @@ export function SessionDetail({
   onToggleSection: (section: DetailSection) => void;
   // Opens the « Fichiers modifiés » window on this file, or on the first one (sessions-live FR-55).
   onOpenFiles: (file: string | null) => void;
+  // sessions-live FR-66: the « Action suivante » launched from this session, while it runs or once it failed.
+  nextRun: { command: string; isPending: boolean; error: string | null } | null;
+  // sessions-live FR-88: « Voir l'écran », « Détails » shown with « Écran » unfolded.
+  onShowScreen: () => void;
 }) {
+  // sessions-live FR-88: « Plus d'actions » open.
+  const [isMoreOpen, setMoreOpen] = useState(false);
   // sessions-live FR-41: the chapters the person folded or unfolded, by their start; a chapter not chosen is open
   // while it is the last one of its prompt, so a new chapter folds the one before it.
   const [chapterChoices, setChapterChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -101,6 +111,10 @@ export function SessionDetail({
   // sessions-live FR-54: the text the files are filtered on.
   const [fileFilter, setFileFilter] = useState("");
   const panelId = useId();
+  const more = (action: () => void) => () => {
+    setMoreOpen(false);
+    action();
+  };
   const awaited = awaitedOf(s);
   const blockers = shownBlockers(s);
   const tag = ageDisplay(s, now);
@@ -121,8 +135,12 @@ export function SessionDetail({
       {reply && <ReplyForm {...reply} />}
     </Section>
   );
-  // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer.
+  // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer; FR-66: each with its launch
+  // button while the CLI mode is on, else « Copier » alone and why.
   const next = nextCommands(s);
+  const choice = launchChoiceOf(s, actions.onStartNext !== undefined);
+  const worktree = worktreeOf(s.folder);
+  const newFolder = worktree !== null ? t("sessions.launch.newHintWorktree", { name: worktree }) : t("sessions.launch.newHint", { folder: projectName });
   const firstNext = next[0];
   const nextSection = firstNext && (
     <Section icon={<PromptIcon />} hue="next" title={t("sessions.actions.next")} summary={firstNext.command} {...fold("next")}>
@@ -131,8 +149,18 @@ export function SessionDetail({
           <li key={command}>
             {summary && <p className={styles.muted}>{summary}</p>}
             <CommandBox command={command} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s, command)}>
-              {actions.onStartNext && <StartNextButton onClick={() => actions.onStartNext?.(s, command)} />}
+              {choice && (
+                <LaunchButton
+                  choice={choice}
+                  folder={newFolder}
+                  isPending={nextRun?.isPending === true}
+                  onLaunch={(place) => actions.onStartNext?.(s, command, place)}
+                  onCopy={() => actions.onCopyNext(s, command)}
+                />
+              )}
             </CommandBox>
+            {!choice && <p className={extras.under}>{t("sessions.launch.off")}</p>}
+            {nextRun?.command === command && nextRun.error && <p className={`${extras.under} ${extras.failed}`}>{nextRun.error}</p>}
           </li>
         ))}
       </ul>
@@ -475,7 +503,6 @@ export function SessionDetail({
     </Section>
   );
   const isColumns = layout === "columns";
-  const worktree = worktreeOf(s.folder);
   const head = (
     <div className={styles.head}>
       <div className={styles.row}>
@@ -498,7 +525,8 @@ export function SessionDetail({
           </span>
         )}
       </div>
-      <h2 className={styles.title}>{requestText(s)}</h2>
+      <h2 className={styles.title}>{titleText(s)}</h2>
+      {s.name !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestText(s) })}</p>}
       {s.note && <NoteText note={s.note} />}
       <div className={styles.meta}>
         <span>{projectName}</span>
@@ -527,6 +555,10 @@ export function SessionDetail({
               <OpenIcon />
               {t("sessions.actions.open")}
             </Button>
+            <Button size="sm" onClick={() => actions.onRename(s)}>
+              <RenameIcon />
+              {t("sessions.actions.rename")}
+            </Button>
             <Button size="sm" onClick={() => actions.onEditNote(s)}>
               <NoteIcon />
               {t("sessions.actions.note")}
@@ -540,6 +572,29 @@ export function SessionDetail({
           </Button>
         )}
         {!isLaunch(s) && <FlagButton id={s.id} flags={actions.flags} />}
+        {!isLaunch(s) && (
+          <Dropdown
+            trigger={<MoreIcon />}
+            triggerLabel={t("sessions.actions.more")}
+            size="sm"
+            hasChevron={false}
+            isOpen={isMoreOpen}
+            onToggle={() => setMoreOpen((open) => !open)}
+            onClose={() => setMoreOpen(false)}
+            closeLabel={t("sessions.more.close")}
+            panelLabel={t("sessions.actions.more")}
+          >
+            <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />
+            <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyId")} onSelect={more(() => actions.onCopyId(s))} />
+            {s.hasScreen && <DropdownItem icon={<TerminalIcon />} label={t("sessions.more.showScreen")} onSelect={more(onShowScreen)} />}
+            {s.origin === "cli" && !s.isClosed && !s.isStopped && s.canArchive && (
+              <>
+                <DropdownSeparator />
+                <DropdownItem icon={<ArchiveIcon />} label={t("sessions.more.stopArchive")} tone="danger" onSelect={more(() => actions.onArchive(s))} />
+              </>
+            )}
+          </Dropdown>
+        )}
         {(s.canArchive || s.isArchived) && (
           <span className={extras.archive}>
             {s.canArchive && (
@@ -623,7 +678,7 @@ export function SessionDetail({
         <IconButton label={t("sessions.detail.back")} onClick={onClose}>
           <BackIcon />
         </IconButton>
-        <span className={styles.topTitle}>{requestText(s)}</span>
+        <span className={styles.topTitle}>{titleText(s)}</span>
       </div>
       <PanelTabs tabs={["session", ...tabs]} shown={narrowShown} counts={counts} onShow={onNarrowTab} panelId={panelId} />
       <div id={panelId} role="tabpanel" className={styles.tabBody}>

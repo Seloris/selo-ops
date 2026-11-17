@@ -6,7 +6,8 @@ import { FlagIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../sha
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isLaunch, isOpen, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
 import { AgeLabel, AwaitedIcon, FilesCount, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
-import { laneColor, requestText, rowContext, stateLabel, toneOf, workLabel } from "./sessionText.ts";
+import type { LaunchPlace } from "./launchChoice.ts";
+import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { FlagButton } from "./FlagControls.tsx";
 import { NextButton } from "./NextAction.tsx";
 import { totalTokens } from "./usage.ts";
@@ -20,8 +21,9 @@ export interface SessionActions {
   onToggleNext: (id: string) => void;
   // `command`: one of the detail's next steps (sessions-live FR-48), else the next action.
   onCopyNext: (session: Session, command?: string) => void;
-  // sessions-live FR-66: « Lancer » on an « Action suivante », the same `command`; absent while the CLI mode is off.
-  onStartNext?: (session: Session, command?: string) => void;
+  // sessions-live FR-66: launches an « Action suivante », the same `command`, in `place` (else the default choice);
+  // absent while the CLI mode is off.
+  onStartNext?: (session: Session, command?: string, place?: LaunchPlace) => void;
   // sessions-live FR-64: « Arrêter », on a CLI session.
   onStop: (session: Session) => void;
   onArchive: (session: Session) => void;
@@ -29,6 +31,10 @@ export interface SessionActions {
   // The session whose stop or archive runs: its « Arrêter » and « Archiver » wait for it (a stop takes up to 30 s).
   busyId: string | null;
   onEditNote: (session: Session) => void;
+  // sessions-live FR-87, FR-88: « Renommer », and the copies of « Plus d'actions ».
+  onRename: (session: Session) => void;
+  onCopyResume: (session: Session) => void;
+  onCopyId: (session: Session) => void;
   // sessions-live FR-42: the flags, kept in the browser.
   flags: SessionFlags;
 }
@@ -81,7 +87,7 @@ export function SessionList({
                 <WorktreeMark session={s} isNarrowOnly />
               </span>
               <span className={styles.request} title={requestText(s)}>
-                {requestText(s)}
+                {titleText(s)}
               </span>
               <span className={styles.age}>
                 <AgeLabel session={s} now={now} />
@@ -172,7 +178,7 @@ export function CompactSessionList({
                 </span>
               )}
               <span className={styles.crequest} title={requestText(s)}>
-                {requestText(s)}
+                {titleText(s)}
               </span>
               <span className={styles.cmeta}>
                 <span className={styles.clane} style={{ color: laneColor(s) }}>

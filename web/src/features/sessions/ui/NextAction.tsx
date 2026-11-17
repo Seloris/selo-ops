@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { Dropdown, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { CheckIcon, PromptIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
+import { ChatIcon, CheckIcon, CopyIcon, PlusIcon, PromptIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
 import type { Session } from "../data/sessionView.ts";
+import type { LaunchPlace } from "./launchChoice.ts";
 import { nextCommand } from "./sessionText.ts";
 import styles from "./NextAction.module.css";
 
 // sessions-live FR-21: the row's « Action suivante » button copies the command as soon as the pointer rests on it;
-// its card shows the command and whether it is copied; a click copies it, or opens the start's confirmation (FR-66)
-// when `onStart` is given. A row without one keeps the slot, so the columns stay aligned.
+// its card shows the command and whether it is copied; a click copies it, or launches it where FR-66 launches by
+// default when `onStart` is given. A row without one keeps the slot, so the columns stay aligned.
 export function NextButton({ session, onCopy, onStart }: { session: Session; onCopy: (session: Session) => void; onStart?: (session: Session) => void }) {
   const [isCopied, setIsCopied] = useState(false);
   const timer = useRef<number>(undefined);
@@ -50,7 +52,7 @@ export function NextButton({ session, onCopy, onStart }: { session: Session; onC
   );
 }
 
-// sessions-live FR-66: « Lancer » beside « Copier » on an « Action suivante », in the card and the detail.
+// sessions-live FR-21, FR-66: « Lancer » beside « Copier » on a card's « Action suivante »: the default choice.
 export function StartNextButton({ onClick }: { onClick: () => void }) {
   return (
     <Button size="sm" onClick={onClick}>
@@ -60,16 +62,58 @@ export function StartNextButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-// sessions-live FR-66: what the confirmation starts, where and in which permission mode.
-export function NextStartFacts({ folder, command, isAutoMode }: { folder: string; command: string; isAutoMode: boolean }) {
+// sessions-live FR-66: the two-part launch button of a command in the detail: its main part launches the default choice
+// at once, its chevron opens « Où lancer ? ». `folder`: where a new session starts, as the menu says it.
+export function LaunchButton({
+  choice,
+  folder,
+  isPending,
+  onLaunch,
+  onCopy,
+}: {
+  choice: { place: LaunchPlace; hereReason: string | null };
+  folder: string;
+  isPending: boolean;
+  onLaunch: (place: LaunchPlace) => void;
+  onCopy: () => void;
+}) {
+  const [isOpen, setOpen] = useState(false);
+  const pick = (action: () => void) => () => {
+    setOpen(false);
+    action();
+  };
+  const defaultTag = (place: LaunchPlace) => (choice.place === place ? t("sessions.launch.default") : undefined);
+  const mark = (place: LaunchPlace, icon: ReactNode) => (choice.place === place ? <CheckIcon /> : icon);
   return (
-    <dl className={styles.facts}>
-      <dt>{t("sessions.recap.command")}</dt>
-      <dd className={styles.mono}>{command}</dd>
-      <dt>{t("sessions.recap.folder")}</dt>
-      <dd className={styles.mono}>{folder}</dd>
-      <dt>{t("sessions.nextStart.mode")}</dt>
-      <dd>{t(isAutoMode ? "sessions.recap.autoMode" : "sessions.nextStart.usualMode")}</dd>
-    </dl>
+    <span className={styles.split}>
+      <Button size="sm" disabled={isPending} onClick={() => onLaunch(choice.place)}>
+        {choice.place === "here" ? <ChatIcon /> : <PlusIcon />}
+        {t(choice.place === "here" ? "sessions.launch.here" : "sessions.launch.new")}
+      </Button>
+      <Dropdown
+        trigger={null}
+        triggerLabel={t("sessions.launch.choose")}
+        size="sm"
+        align="end"
+        isOpen={isOpen && !isPending}
+        onToggle={() => setOpen((open) => !open)}
+        onClose={() => setOpen(false)}
+        closeLabel={t("sessions.launch.close")}
+        panelLabel={t("sessions.launch.menu")}
+      >
+        <DropdownNote>{t("sessions.launch.menu")}</DropdownNote>
+        <DropdownItem
+          icon={mark("here", <ChatIcon />)}
+          label={t("sessions.launch.hereItem")}
+          tag={defaultTag("here")}
+          hint={choice.hereReason ?? t("sessions.launch.hereHint")}
+          disabled={choice.hereReason !== null}
+          onSelect={pick(() => onLaunch("here"))}
+        />
+        <DropdownItem icon={mark("new", <PlusIcon />)} label={t("sessions.launch.newItem")} tag={defaultTag("new")} hint={folder} onSelect={pick(() => onLaunch("new"))} />
+        <DropdownSeparator />
+        <DropdownItem icon={<CopyIcon />} label={t("sessions.launch.copy")} onSelect={pick(onCopy)} />
+      </Dropdown>
+    </span>
   );
 }

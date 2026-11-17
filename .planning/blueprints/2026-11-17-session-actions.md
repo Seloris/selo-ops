@@ -27,10 +27,22 @@ Built after `2026-11-17-three-column-detail` is merged: it adds to that blueprin
 - The list's « Action suivante » icon? → A click launches the default choice while the CLI mode is on (was: the confirmation).
 - « Plus d'actions »? → « Copier la commande de reprise », « Copier l'identifiant », « Voir l'écran », « Arrêter et archiver »; « Reprendre la session » left out: on an « Arrêtée » session, FR-71's « Continue » already resumes it.
 
+### Decided during build
+- Why « Dans cette session » is unavailable when the session neither waits nor works (a desktop-app or terminal session, a closed one, a reply already in flight, an archived one)? → The grey line « Ouverte dans l'app Claude ou un terminal : continue-la là-bas » (FR-66 names three reasons only; an archived session lists no « Action suivante », FR-21, so it never shows there).
+- What does a card's « Lancer » do? → It launches the default choice at once, like the list's icon (FR-21).
+- Where does a failed launch show? → Under its command in the detail until a new run shows, and in a failure toast too (a row, a card or another tab shows no command).
+
 ## Technical defaults
 - Name storage → its own table beside the notes', set and cleared by a route shaped like the note's, the name carried by the session list; handoff regenerated.
 - « Dans cette session » → the existing reply route with the run id shown; no new route.
 - Default choice and its unavailable reasons → a pure web module with tests, from the reply rules already there (`reply.ts`) and the CLI mode.
+
+### Decided during build
+- The reason when `canReply` is false → read from the session: not a CLI one, else waiting (`awaiting-answer`, `awaiting-permission`), else working (`working`, `starting`, `start-blocked`), else the fallback; `canReply` stays the API's only word on availability.
+- The projects a new-session launch needs → read once at the click (`useFetchProjects`, a `fetchQuery` from the cache when fresh), not polled while the detail is open.
+- Menus → the shared `Dropdown` gains `DropdownItem`, `size="sm"`, `hasChevron` and Échap (captured, so the page's own Échap does not close the detail); the split button is a `Button` plus a chevron-only `Dropdown`.
+- The rename dialog → `NoteDialog`'s styles reused, no new CSS.
+- Demo → next steps added on the CLI « Commit à valider » session and on the waiting CLI one, for the browser test.
 
 ## Stages
 1. api — `feat(session-actions): api — a session's name`
@@ -43,7 +55,7 @@ Built after `2026-11-17-three-column-detail` is merged: it adds to that blueprin
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

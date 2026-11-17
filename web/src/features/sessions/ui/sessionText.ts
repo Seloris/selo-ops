@@ -235,6 +235,9 @@ export function requestText(s: Session): string {
   return s.isRequestCut ? `${s.request}…` : s.request;
 }
 
+// sessions-live FR-86: the name the person gave the session, else its request; on Sessions live only.
+export const titleText = (s: Session): string => s.name ?? requestText(s);
+
 export const resumeCommand = (s: Session) => `claude --resume ${s.id}`;
 
 // The page navigates to no other address from the api than this exact shape, the desktop app's link of a session

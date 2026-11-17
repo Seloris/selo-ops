@@ -19,6 +19,11 @@
   cursor: pointer;
 }
 
+.sm {
+  height: calc(var(--control-h) - 10px);
+  padding: 0 8px;
+}
+
 .trigger:hover {
   background: var(--surface-2);
 }
@@ -114,4 +119,56 @@
   height: 1px;
   margin: 4px 6px;
   background: var(--border);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.9em;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 4px);
+  cursor: pointer;
+}
+
+.item .label {
+  white-space: normal;
+}
+
+.item:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.item:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+}
+
+.tag {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.hint {
+  grid-column: 2 / -1;
+  font-size: 0.88em;
+  color: var(--text-muted);
+}
+
+.danger,
+.danger svg {
+  color: var(--danger);
 }

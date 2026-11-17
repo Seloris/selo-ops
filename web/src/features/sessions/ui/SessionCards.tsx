@@ -7,7 +7,7 @@ import { FlagButton, NotifySwitch } from "./FlagControls.tsx";
 import { StartNextButton } from "./NextAction.tsx";
 import { AgeLabel, AwaitedIcon, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
-import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, workLabel } from "./sessionText.ts";
+import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, totalTokens } from "./usage.ts";
 import { WaitView } from "./WaitView.tsx";
 import styles from "./SessionCards.module.css";
@@ -65,7 +65,8 @@ export function SessionCards({
                   {outdatedIds.has(s.id) && <PluginWarning session={s} />}
                 </span>
               </span>
-              <span className={styles.request}>{requestText(s)}</span>
+              <span className={styles.request}>{titleText(s)}</span>
+              {s.name !== null && <span className={styles.calm}>{t("sessions.rename.request", { request: requestText(s) })}</span>}
               {s.note && <NoteText note={s.note} />}
               {awaited ? (
                 <span className={styles.awaited}>

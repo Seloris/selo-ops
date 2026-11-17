@@ -48,18 +48,20 @@ import { isResolvedCode, sentOutcomeOf, type WaitOutcome } from "../ui/waits.ts"
 import type { WaitAnswers } from "../ui/WaitList.tsx";
 import { replyErrorText, replyOptions } from "../ui/reply.ts";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
-import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
+import { useFetchProjects, useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
 import { NewSessionDialog } from "../ui/NewSessionDialog.tsx";
 import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { isCliLaunchOn } from "../../settings/ui/settingsForm.ts";
-import { PREFS_KEY, launchErrorKey, nextLaunchOf, parsePrefs, type LaunchRequest, type NewSessionPrefs } from "../ui/newSession.ts";
-import { NextStartFacts } from "../ui/NextAction.tsx";
+import { PREFS_KEY, launchErrorKey, nextLaunchOf, parsePrefs, type LaunchRequest } from "../ui/newSession.ts";
+import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
 import { SessionDetail } from "../ui/SessionDetail.tsx";
 import { NoteDialog } from "../ui/NoteDialog.tsx";
+import { RenameDialog } from "../ui/RenameDialog.tsx";
+import { useSaveNameMutation } from "../data/useSaveNameMutation.ts";
 import { NoteText } from "../ui/SessionBits.tsx";
 import { ArchivedToggle, ClosedHeader, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
 import { CompactSessionList, SessionList, type SessionActions } from "../ui/SessionList.tsx";
@@ -152,6 +154,11 @@ export function SessionsLivePage() {
   const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, WaitOutcome>>(new Map());
   const unarchive = useUnarchiveSessionMutation();
   const saveNote = useSaveNoteMutation();
+  const saveName = useSaveNameMutation();
+  // sessions-live FR-66: an « Action suivante » launched, apart from « Répondre » and the « Nouvelle session » window.
+  const nextReply = useReplySessionMutation();
+  const nextLaunch = useLaunchSessionMutation();
+  const fetchProjects = useFetchProjects();
   const now = useNow(1000);
   const [params, setParams] = useSearchParams();
   const selectedId = params.get("session");
@@ -183,15 +190,17 @@ export function SessionsLivePage() {
   const [noteFor, setNoteFor] = useState<Session | null>(null);
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
   const [newSession, setNewSession] = useState<{ folder: string | null } | null>(null);
-  // sessions-live FR-66: the « Action suivante » whose start waits for its confirmation, as it was when it opened.
-  const [nextStart, setNextStart] = useState<{ folder: string; step: NextCommand; prefs: NewSessionPrefs } | null>(null);
-  const projectsQuery = useProjectsQuery({ enabled: newSession !== null || nextStart !== null });
+  // sessions-live FR-87: the session being renamed.
+  const [renameFor, setRenameFor] = useState<Session | null>(null);
+  // sessions-live FR-66: the « Action suivante » launched, while it runs or once it failed (its error under its command).
+  const [nextRun, setNextRun] = useState<{ sessionId: string; runId: string; command: string; isPending: boolean; error: string | null } | null>(null);
+  const projectsQuery = useProjectsQuery({ enabled: newSession !== null });
   // sessions-live FR-60: the « Nouvelle session » buttons wait on « Lancer les sessions en CLI ».
   const isNewSessionOff = !isCliLaunchOn(useCliLaunchQuery().data);
   const launch = useLaunchSessionMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
-  const isDialogOpen = noteFor !== null || asked !== null || bulkAsked !== null || newSession !== null || nextStart !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = noteFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
   // screen when it allows it; not remembered.
@@ -430,6 +439,53 @@ export function SessionsLivePage() {
       return next;
     });
 
+  // sessions-live FR-66: « Dans cette session » sends the command as the session's reply (`session` BR-28), « Dans une
+  // nouvelle session » starts one in the checkout holding its folder, in the « Mode auto » FR-61 last remembered.
+  const launchNext = (s: Session, step: NextCommand, place: LaunchPlace) => {
+    setNextRun({ sessionId: s.id, runId: s.runId, command: step.command, isPending: true, error: null });
+    const done = (title: string, hint: string) => {
+      setNextRun(null);
+      showToast({ title, hint });
+    };
+    // Under its command in the detail, and in a toast: a row, a card or another tab shows no command.
+    const fail = (error: string) => {
+      setNextRun({ sessionId: s.id, runId: s.runId, command: step.command, isPending: false, error });
+      showToast({ title: t("sessions.toast.failed"), hint: error, tone: "danger" });
+    };
+    if (place === "here") {
+      nextReply.mutate(
+        { id: s.id, prompt: step.command, runId: s.runId },
+        {
+          onSuccess: () => done(t("sessions.toast.replied"), t("sessions.toast.repliedHint")),
+          onError: (error) => fail(error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error)),
+        },
+      );
+      return;
+    }
+    fetchProjects().then(
+      (data) => {
+        const request = nextLaunchOf(s.folder, step, data.projects, parsePrefs(readStored(PREFS_KEY)));
+        if (!request) return fail(t("sessions.launch.noProject"));
+        const { project, folder, command, title, isAutoMode } = request;
+        nextLaunch.mutate(
+          { projectId: project.id, body: { folder, command, title, isAutoMode } },
+          {
+            onSuccess: () => done(t("sessions.toast.launched", { project: project.name }), t("sessions.toast.launchedHint")),
+            onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
+          },
+        );
+      },
+      (error: Error) => fail(error.message || t("sessions.toast.failedUnknown")),
+    );
+  };
+
+  // sessions-live FR-88: « Voir l'écran » shows « Détails » with « Écran » unfolded.
+  const showScreen = () => {
+    const layout = isFullscreen ? "fullscreen" : "panel";
+    updateSettings({ panelTab: "details", ...(folded.includes("screen") ? { foldedSections: toggleSection(settings.foldedSections, layout, "screen") } : {}) });
+    setNarrowTab("details");
+  };
+
   const actions: SessionActions = {
     onOpen: (id) => {
       // sessions-live FR-78: in selection mode, a session that can be archived is picked, not opened.
@@ -460,15 +516,15 @@ export function SessionsLivePage() {
       }),
     onCopyNext: (s, command) =>
       void copy(command ?? nextCommand(s) ?? "", t("sessions.toast.nextCopied"), t("sessions.toast.nextHint", { project: projectName(s.projectId), lane: workLabel(s) })),
-    // sessions-live FR-66: only while « Lancer les sessions en CLI » is on; the list's click copies otherwise (FR-21).
+    // sessions-live FR-66: only while « Lancer les sessions en CLI » is on, the default choice unless one is picked;
+    // the list's click copies otherwise (FR-21). One launch at a time on the page.
     onStartNext: isNewSessionOff
       ? undefined
-      : (s, command) => {
+      : (s, command, place) => {
+          if (nextRun?.isPending) return;
           const steps = nextCommands(s);
           const step = steps.find((n) => n.command === command) ?? steps[0];
-          if (!step) return;
-          launch.reset();
-          setNextStart({ folder: s.folder, step, prefs: parsePrefs(readStored(PREFS_KEY)) });
+          if (step) launchNext(s, step, place ?? launchChoiceOf(s, true)?.place ?? "new");
         },
     onStop: (s) => {
       // sessions-live FR-64: a session that works or waits on the person asks first.
@@ -489,6 +545,12 @@ export function SessionsLivePage() {
       saveNote.reset();
       setNoteFor(s);
     },
+    onRename: (s) => {
+      saveName.reset();
+      setRenameFor(s);
+    },
+    onCopyResume: (s) => void copy(resumeCommand(s), t("sessions.toast.resumeCopied"), t("sessions.toast.resumeHint", { folder: s.folder })),
+    onCopyId: (s) => void copy(s.id, t("sessions.toast.idCopied"), ""),
     flags,
     busyId,
   };
@@ -559,33 +621,19 @@ export function SessionsLivePage() {
     else setBulkAsked({ confirm, sessions: pickedShown });
   };
 
-  // sessions-live FR-62, FR-66: a session started closes the window or the confirmation; a failed start keeps it open
-  // with its error.
+  // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
   const startSession = ({ project, folder, command, title, isAutoMode }: LaunchRequest) =>
     launch.mutate(
       { projectId: project.id, body: { folder, command, title, isAutoMode } },
       {
         onSuccess: () => {
           setNewSession(null);
-          setNextStart(null);
           showToast({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") });
         },
       },
     );
-  // sessions-live FR-66: the checkout the « Action suivante » starts in, once the projects are read; null in no project.
-  const nextLaunch = nextStart && projectsQuery.data ? nextLaunchOf(nextStart.folder, nextStart.step, projectsQuery.data.projects, nextStart.prefs) : null;
-  // Why the last start failed, for the « Nouvelle session » recap and the confirmation alike.
+  // Why the last start failed, for the « Nouvelle session » recap.
   const launchError = launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message };
-  // Data first: a failed refetch keeps the projects read before, which still name the checkout.
-  const nextStartError = !projectsQuery.data
-    ? projectsQuery.isError
-      ? projectsQuery.error.message || t("sessions.toast.failedUnknown")
-      : null
-    : !nextLaunch
-      ? t("sessions.nextStart.noProject")
-      : launchError
-        ? [t(launchErrorKey(launchError.code)), launchError.message].filter(Boolean).join(" ")
-        : null;
   const openNewSessionDialog = (folder: string | null) => {
     launch.reset();
     setNewSession({ folder });
@@ -785,6 +833,9 @@ export function SessionsLivePage() {
             reply={replyOf(selected)}
             waitAnswers={waitAnswersOf(selected)}
             onOpenFiles={openFiles}
+            // A failure stays until a new run shows.
+            nextRun={nextRun?.sessionId === selected.id && (nextRun.isPending || nextRun.runId === selected.runId) ? nextRun : null}
+            onShowScreen={showScreen}
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
@@ -822,29 +873,6 @@ export function SessionsLivePage() {
       >
         {bulkAsked?.sessions.map((s) => s.note && <NoteText key={s.id} note={s.note} />)}
       </ConfirmDialog>
-      <ConfirmDialog
-        isOpen={nextStart !== null}
-        title={t("sessions.nextStart.title")}
-        message={t("sessions.nextStart.message")}
-        confirmLabel={t(launch.isPending ? "sessions.recap.starting" : "sessions.recap.start")}
-        confirmVariant="primary"
-        cancelLabel={t("sessions.archiveConfirm.cancel")}
-        isPending={launch.isPending}
-        error={nextStart ? nextStartError : null}
-        // While the projects load, or for a folder in no project, « Lancer » starts nothing.
-        onConfirm={() => nextLaunch && startSession(nextLaunch)}
-        onCancel={() => {
-          if (!launch.isPending) setNextStart(null);
-        }}
-      >
-        {nextStart && (
-          <NextStartFacts
-            command={nextStart.step.command}
-            folder={nextLaunch?.folder ?? (projectsQuery.isPending ? t("sessions.nextStart.loading") : "—")}
-            isAutoMode={nextStart.prefs.isAutoMode}
-          />
-        )}
-      </ConfirmDialog>
       {selected && filesWindow && (
         <FilesWindow
           key={selected.id}
@@ -873,6 +901,17 @@ export function SessionsLivePage() {
           error={saveNote.isError ? saveNote.error.message || t("sessions.toast.failedUnknown") : null}
           onSave={(text) => saveNote.mutate({ id: noteFor.id, text }, { onSuccess: () => setNoteFor(null) })}
           onClose={() => setNoteFor(null)}
+        />
+      )}
+      {renameFor && (
+        <RenameDialog
+          key={renameFor.id}
+          name={renameFor.name}
+          request={requestText(renameFor)}
+          isPending={saveName.isPending}
+          error={saveName.isError ? saveName.error.message || t("sessions.toast.failedUnknown") : null}
+          onSave={(text) => saveName.mutate({ id: renameFor.id, text }, { onSuccess: () => setRenameFor(null) })}
+          onClose={() => setRenameFor(null)}
         />
       )}
       {newSession && (

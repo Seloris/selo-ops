@@ -597,3 +597,27 @@ export function HistoryIcon() {
     </svg>
   );
 }
+
+// A text field's caret between two lines: renaming.
+export function RenameIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M4 7V5h10v2" />
+      <path d="M9 5v14" />
+      <path d="M7 19h4" />
+      <path d="M17 9v10" />
+      <path d="M15 9h4M15 19h4" />
+    </svg>
+  );
+}
+
+// Three dots: more actions.
+export function MoreIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </svg>
+  );
+}

@@ -18,6 +18,7 @@ import {
   modelText,
   pluginsText,
   requestText,
+  titleText,
   rowContext,
   laneColor,
   metaText,
@@ -58,6 +59,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     archivedAt: null,
     canArchive: false,
     note: null,
+    name: null,
     question: null,
     permissionTool: null,
     waits: [],
@@ -275,6 +277,14 @@ describe("requestText", () => {
     expect(requestText(buildSession({ request: "Refais le header", isRequestCut: true }))).toBe("Refais le header…");
     expect(requestText(buildSession({ request: "" }))).toBe("Demande non lisible dans l’export");
     expect(requestText(buildSession({ request: "", isRequestImage: true }))).toBe("Image seule, sans texte");
+  });
+});
+
+describe("titleText", () => {
+  it("gives a named session's name, else its request (sessions-live FR-86)", () => {
+    // Act, Assert
+    expect(titleText(buildSession({ request: "Refais le header", name: "Header" }))).toBe("Header");
+    expect(titleText(buildSession({ request: "Refais le header", isRequestCut: true, name: null }))).toBe("Refais le header…");
   });
 });
 
