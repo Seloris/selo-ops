@@ -6,7 +6,8 @@
       "Bash(node *scripts/spec-check.mjs*)",
       "Bash(node *scripts/run.mjs*)",
       "Bash(node *scripts/settings.mjs)",
-      "Bash(node *scripts/ops.mjs* mark*)"
+      "Bash(node *scripts/ops.mjs* mark*)",
+      "Bash(node *scripts/landing.mjs*)"
     ],
     "deny": [
       "Bash(git push:*)",

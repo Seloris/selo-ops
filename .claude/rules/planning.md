@@ -49,7 +49,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 - {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}. ([blueprint](blueprints/{file}))
 ```
 
-The blueprint link only for a blueprint's work. Never an endpoint, a table or a component. An entry is never rewritten: a later fix is a new entry. A conflict on this file alone at a landing keeps both entries, this work's first.
+The blueprint link only for a blueprint's work. Never an endpoint, a table or a component. An entry is never rewritten: a later fix is a new entry. A conflict on this file at a landing keeps both entries, this work's first.
 
 ## Images
 

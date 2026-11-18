@@ -1,4 +1,4 @@
-selo: 3.0.0
+selo: 3.10.0
 name: selo-ops
 base_branch: main
 language:
