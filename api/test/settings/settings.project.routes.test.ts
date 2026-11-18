@@ -222,7 +222,7 @@ describe("project settings routes", () => {
       expect(projectSettingsSchema.parse(res.body).warning).toBeNull();
     });
 
-    it("does not warn when the file already existed", async () => {
+    it("warns on saving a file that already existed when git does not ignore it", async () => {
       // Arrange
       gitInit();
       writeLocal("{}");
@@ -231,7 +231,43 @@ describe("project settings routes", () => {
       const res = await save({ SELO_MODE: "auto", SELO_QUESTIONS: null });
 
       // Assert
-      expect(projectSettingsSchema.parse(res.body).warning).toBeNull();
+      expect(projectSettingsSchema.parse(res.body).warning).toBe("not_ignored");
+    });
+
+    it("warns on reading an existing file git does not ignore", async () => {
+      // Arrange
+      gitInit();
+      writeLocal("{}");
+
+      // Act
+      const settings = await read();
+
+      // Assert
+      expect(settings.warning).toBe("not_ignored");
+    });
+
+    it("does not warn on reading a file git ignores", async () => {
+      // Arrange
+      gitInit();
+      writeFileSync(join(root, ".gitignore"), ".claude/settings.local.json");
+      writeLocal("{}");
+
+      // Act
+      const settings = await read();
+
+      // Assert
+      expect(settings.warning).toBeNull();
+    });
+
+    it("does not warn on reading a missing file", async () => {
+      // Arrange
+      gitInit();
+
+      // Act
+      const settings = await read();
+
+      // Assert
+      expect(settings.warning).toBeNull();
     });
   });
 

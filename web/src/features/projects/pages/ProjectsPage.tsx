@@ -199,7 +199,6 @@ export function ProjectsPage() {
   const saveProjectSettings = useSaveProjectSettingsMutation();
   const isSavingHere = saveProjectSettings.isPending && saveProjectSettings.variables.projectId === project?.id;
   const isFailedHere = saveProjectSettings.isError && saveProjectSettings.variables.projectId === project?.id;
-  const isNotIgnoredHere = saveProjectSettings.isSuccess && saveProjectSettings.variables.projectId === project?.id && saveProjectSettings.data.warning === "not_ignored";
   const saveSettings = (projectId: string, changes: Parameters<typeof saveProjectSettings.mutate>[0]["changes"]) =>
     saveProjectSettings.mutate(
       { projectId, changes },
@@ -289,7 +288,6 @@ export function ProjectsPage() {
                         error={projectSettings.isError ? projectSettings.error.message : null}
                         saving={isSavingHere ? saveProjectSettings.variables.changes : undefined}
                         saveError={isFailedHere ? saveProjectSettings.error.message : null}
-                        isNotIgnored={isNotIgnoredHere}
                         onSave={(changes) => saveSettings(project.id, changes)}
                       />
                     }

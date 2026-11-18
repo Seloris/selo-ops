@@ -17,8 +17,8 @@ export function settingsRoutes({ settings }: { settings: SettingsService }): Rou
   router.patch("/v1/settings", validate(save), async (_req, res) => {
     res.json(await settings.save(inputOf<typeof save>(res).body));
   });
-  router.get("/v1/projects/:id/settings", validate(project), (_req, res) => {
-    res.json(settings.readProject(inputOf<typeof project>(res).params.id));
+  router.get("/v1/projects/:id/settings", validate(project), async (_req, res) => {
+    res.json(await settings.showProject(inputOf<typeof project>(res).params.id));
   });
   router.put("/v1/projects/:id/settings", validate(saveProject), async (_req, res) => {
     const { params, body } = inputOf<typeof saveProject>(res);

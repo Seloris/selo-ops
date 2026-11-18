@@ -30,7 +30,9 @@ const CATALOG: SeloSettings["catalog"] = {
 export interface SettingsService {
   read(): Promise<SeloSettings>;
   save(changes: SettingChanges): Promise<SeloSettings>;
+  // Without the git check (`settings` BR-10): the effective values only.
   readProject(projectId: string): ProjectSettings;
+  showProject(projectId: string): Promise<ProjectSettings>;
   saveProject(projectId: string, changes: ProjectSettingChanges): Promise<ProjectSettings>;
 }
 
@@ -125,19 +127,21 @@ export function createSettingsService({
     };
   };
 
+  // `settings` BR-10: a project file that exists and that git does not ignore is said, as long as it lasts.
+  const withWarning = async (projectId: string, project: ProjectSettings): Promise<ProjectSettings> =>
+    project.state !== "missing" && (await isProjectFileIgnored(projectId)) === false ? { ...project, warning: "not_ignored" } : project;
+  const readProject = (projectId: string) => {
+    const target = projectFile(projectId);
+    return toProject(target, readOf(target));
+  };
+
   return {
     read: () => toSettings(readFile()),
-    readProject: (projectId) => {
+    readProject,
+    showProject: (projectId) => withWarning(projectId, readProject(projectId)),
+    saveProject: (projectId, changes) => {
       const target = projectFile(projectId);
-      return toProject(target, readOf(target));
-    },
-    saveProject: async (projectId, changes) => {
-      const target = projectFile(projectId);
-      const isNew = readOf(target).state === "missing";
-      const project = toProject(target, writeEnv(target, changes));
-      // `settings` BR-10: a file Selo Ops created that git does not ignore is written all the same, and said.
-      if (isNew && project.state === "ok" && (await isProjectFileIgnored(projectId)) === false) return { ...project, warning: "not_ignored" };
-      return project;
+      return withWarning(projectId, toProject(target, writeEnv(target, changes)));
     },
     // `settings` BR-05: Selo Ops' own settings once the file is written, so that a failed write saves nothing.
     save: async ({ seloOps, ...changes }) => {

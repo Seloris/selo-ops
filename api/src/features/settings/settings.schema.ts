@@ -111,7 +111,7 @@ export const projectSettingsSchema = z
     inherited: levelsSchema,
     // The project's value when known, else the inherited one.
     effective: levelsSchema,
-    // `settings` BR-10: on the save that created the file, `not_ignored` when git does not ignore it; null otherwise.
+    // `settings` BR-10: `not_ignored` while the file exists and git does not ignore it; null otherwise.
     warning: z.enum(["not_ignored"]).nullable(),
   })
   .meta({ id: "ProjectSeloSettings" });
