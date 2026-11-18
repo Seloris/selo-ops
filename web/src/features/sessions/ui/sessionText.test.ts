@@ -654,6 +654,12 @@ describe("workLabel", () => {
     expect(workLabel(buildSession({ flow: "free", isBugMonitor: true }))).toBe("agent");
     expect(workLabel(buildSession({ flow: "free", skill: "review", isBugMonitor: true }))).toBe("agent › review");
   });
+
+  it("reads a project's dev agent as « agent » whatever its flow (`session` BR-22, `dev-agent` BR-01)", () => {
+    expect(workLabel(buildSession({ flow: "free", isOrchestrator: true, isDevAgent: true }))).toBe("agent");
+    expect(workLabel(buildSession({ flow: "launch", isOrchestrator: true, isDevAgent: true }))).toBe("agent");
+    expect(workLabel(buildSession({ flow: "free", skill: "review", isOrchestrator: true, isDevAgent: true }))).toBe("agent › review");
+  });
 });
 
 describe("laneColor", () => {
@@ -670,6 +676,10 @@ describe("laneColor", () => {
   it("takes the pilot lane's token for an orchestrator, as the launch picker's tag (FR-29)", () => {
     expect(laneColor(buildSession({ flow: "free", isOrchestrator: true }))).toBe("var(--lane-pilot)");
     expect(laneColor(buildSession({ flow: "launch", isOrchestrator: true }))).toBe("var(--lane-pilot)");
+  });
+
+  it("takes the free lane's token for a project's dev agent, as the bug monitor's « agent » (FR-29)", () => {
+    expect(laneColor(buildSession({ flow: "free", isOrchestrator: true, isDevAgent: true }))).toBe("var(--lane-free)");
   });
 
   it("takes the flow's token for a mockup and a fastlane's iterate loop", () => {

@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. Newest day first, newest entry first under its day. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 2026-11-18
+
+- Changed — On Sessions live, a project's « Agent dev » now reads « agent » as its type of work, like the bug monitor, instead of « orchestrateur », in its row, its card and its detail; the other orchestrators keep « orchestrateur ».
+
 ## 2026-11-17
 
 - Added — Each project block in Sessions live has an « Agent dev » button: it opens that project's dev agent, a « dev » orchestrator kept for good and always pinned first, or starts it; it starts each subject in its own worktree with the right lane, lands the finished work itself unless you asked to see it first, and keeps reporting to you even after Claude Code closed it. ([blueprint](blueprints/2026-11-17-dev-agent.md))

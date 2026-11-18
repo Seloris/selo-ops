@@ -195,14 +195,14 @@ export interface PathStep {
   color: string | undefined;
 }
 
-type BareOf = Pick<Session, "isOrchestrator" | "isBugMonitor">;
+type BareOf = Pick<Session, "isOrchestrator" | "isBugMonitor" | "isDevAgent">;
 
-// sessions-live FR-53: a chapter with no skill reads « libre » (the bug monitor's « agent ») in the free lane's colour, an
-// orchestrator's (`session` BR-39) « orchestrateur » in the pilot lane's, as its type of work (FR-29).
+// sessions-live FR-53: a chapter with no skill reads « libre » (the bug monitor's and a dev agent's « agent ») in the free
+// lane's colour, an orchestrator's (`session` BR-39) « orchestrateur » in the pilot lane's, as its type of work (FR-29).
 export const bareStep = (s: BareOf): PathStep =>
-  s.isOrchestrator
+  s.isOrchestrator && !s.isDevAgent
     ? { label: t("sessions.lane.orchestrator"), color: "var(--lane-pilot)" }
-    : { label: t(s.isBugMonitor ? "sessions.lane.agent" : "sessions.lane.free"), color: "var(--lane-free)" };
+    : { label: t(s.isBugMonitor || s.isDevAgent ? "sessions.lane.agent" : "sessions.lane.free"), color: "var(--lane-free)" };
 
 // Folded, the chapters' skills in their lane's colour, consecutive chapters of the same skill once.
 export function trailPath<L extends TrailLine>(chapters: Chapter<L>[], s: BareOf): PathStep[] {

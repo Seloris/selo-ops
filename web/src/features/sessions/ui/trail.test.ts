@@ -293,8 +293,8 @@ describe("trailPath", () => {
     const free = trailLines([entry(0, "working", { skill: null }), entry(1, "awaiting-answer", { skill: null })]);
 
     // Act
-    const path = trailPath(trailChapters(lines, [], T0 + 6 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: false });
-    const freePath = trailPath(trailChapters(free, [], T0 + 6 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: false });
+    const path = trailPath(trailChapters(lines, [], T0 + 6 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: false, isDevAgent: false });
+    const freePath = trailPath(trailChapters(free, [], T0 + 6 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: false, isDevAgent: false });
 
     // Assert
     expect(path.map((p) => [p.label, p.color])).toEqual([
@@ -310,7 +310,7 @@ describe("trailPath", () => {
     const lines = trailLines([entry(0, "working", { skill: null }), entry(1, "turn-ended", { skill: null })]);
 
     // Act
-    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: true, isBugMonitor: false });
+    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: true, isBugMonitor: false, isDevAgent: false });
 
     // Assert
     expect(path).toEqual([{ label: "orchestrateur", color: "var(--lane-pilot)" }]);
@@ -321,7 +321,18 @@ describe("trailPath", () => {
     const lines = trailLines([entry(0, "working", { skill: null }), entry(1, "turn-ended", { skill: null })]);
 
     // Act
-    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: true });
+    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: true, isDevAgent: false });
+
+    // Assert
+    expect(path).toEqual([{ label: "agent", color: "var(--lane-free)" }]);
+  });
+
+  it("reads a project's dev agent's chapters with no skill as « agent », in the free lane's colour (`session` BR-22)", () => {
+    // Arrange
+    const lines = trailLines([entry(0, "working", { skill: null }), entry(1, "turn-ended", { skill: null })]);
+
+    // Act
+    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: true, isBugMonitor: false, isDevAgent: true });
 
     // Assert
     expect(path).toEqual([{ label: "agent", color: "var(--lane-free)" }]);
