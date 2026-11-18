@@ -19,6 +19,7 @@ import {
   EMPTY_FORM,
   SKILL_GROUPS,
   attachedExchange,
+  withoutExchange,
   buildableBlueprints,
   canOpen,
   commandOf,
@@ -233,7 +234,7 @@ export function NewSessionDialog({
           <ChatIcon />
         </span>
         <span className={styles.chosenTitle}>{t("sessions.new.exchange", { label: exchange.label })}</span>
-        <Button size="sm" onClick={() => update({ exchange: null })}>
+        <Button size="sm" onClick={() => update(withoutExchange(form))}>
           <CloseIcon />
           {t("sessions.new.exchangeRemove")}
         </Button>
@@ -604,7 +605,7 @@ export function NewSessionDialog({
                     onChange={(event) => {
                       setProjectId(event.target.value);
                       // Files of the other project are picked again.
-                      update({ resume: null, blueprintFile: null, mockupFile: null, touches: [], exchange: null, parent: null });
+                      update({ resume: null, blueprintFile: null, mockupFile: null, touches: [], ...withoutExchange(form), parent: null });
                     }}
                   >
                     {list.map((p) => (

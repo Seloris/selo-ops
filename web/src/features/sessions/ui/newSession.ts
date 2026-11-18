@@ -171,6 +171,13 @@ export const isOrchestratorForm = (f: NewSessionForm) => (f.mode === "advanced" 
 export const attachedExchange = (f: NewSessionForm): Exchange | null =>
   (f.mode === "simple" ? isPilotCard(f.card) && f.resume?.kind === "blueprint" : usesBlueprint(f)) ? null : f.exchange;
 
+// FR-96: « Retirer », or another project, drops the exchange, and the request it filled while it still reads so, so that
+// no request points to an exchange the session lacks.
+export const withoutExchange = (f: NewSessionForm): Partial<NewSessionForm> => ({
+  exchange: null,
+  ...(f.exchange !== null && f.request === t("sessions.new.exchangeRequest") ? { request: "" } : {}),
+});
+
 // FR-47, FR-90, FR-96: the foot's command, then what Selo Ops adds after it: the free session's exchange, then an
 // orchestrator's instructions.
 export function shownCommandOf(f: NewSessionForm): string {

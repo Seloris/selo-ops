@@ -18,6 +18,7 @@ import {
   parsePrefs,
   projectOfFolder,
   shownCommandOf,
+  withoutExchange,
   type Blueprint,
   type Mockup,
   type NewSessionForm,
@@ -412,9 +413,18 @@ describe("« Orchestrer la suite » (sessions-live FR-90, FR-96)", () => {
     expect(shownCommandOf(f)).toBe("Mets en œuvre ce que l’échange a conclu + échange de la session libre + consignes d’orchestrateur de Selo Ops");
   });
 
-  it("drops the exchange once « Retirer » clears it", () => {
+  it("drops the exchange once « Retirer » clears it, and the request it filled with it", () => {
     const f = { ...EMPTY_FORM, ...orchestratePresetOf(session()) };
-    expect(shownCommandOf({ ...f, exchange: null })).toBe("Mets en œuvre ce que l’échange a conclu + consignes d’orchestrateur de Selo Ops");
+    const dropped = { ...f, ...withoutExchange(f) };
+    expect(attachedExchange(dropped)).toBeNull();
+    expect(dropped.request).toBe("");
+    expect(shownCommandOf(dropped)).toBe("+ consignes d’orchestrateur de Selo Ops");
+    expect(canOpen(dropped)).toBe(false);
+  });
+
+  it("keeps a request the person rewrote when the exchange is dropped", () => {
+    const f = { ...EMPTY_FORM, ...orchestratePresetOf(session()), request: "Corrige le build" };
+    expect({ ...f, ...withoutExchange(f) }.request).toBe("Corrige le build");
   });
 
   it("keeps the exchange with a card that is no orchestrator, without the orchestrator's instructions", () => {

@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Fixed — In « Nouvelle session », removing the free session's exchange (« Retirer », or picking another project) now also empties the prefilled « Mets en œuvre ce que l’échange a conclu », so a session never starts on a request that points to an exchange it did not get; a request you rewrote stays.
 - Added — When a session of a project finishes its work committed on a worktree's branch not yet merged, whoever started it (you, the bug monitor, an orchestrator, the « Agent dev »), the project's « Agent dev » is now told to land it on the base branch on its own: you no longer have to ask, and a conflict or a dirty file still comes back to you.
 - Fixed — The bug monitor no longer gets a session's « Job done » a second time when that session gets a message without a new turn finished: each « Job done » reaches it once.
 - Added — On « Bugs », « Ouvrir le dossier » opens the folder holding the bug files in the file explorer, and « Supprimer », after a confirmation, deletes a bug for good, its file included.
