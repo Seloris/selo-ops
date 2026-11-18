@@ -40,6 +40,7 @@ import {
   type Session,
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
+import { useConsultOnLeave } from "../data/useConsultOnLeave.ts";
 import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
 import { useArchiveSessionsMutation } from "../data/useArchiveSessionsMutation.ts";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
@@ -293,6 +294,7 @@ export function SessionsLivePage() {
   const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
+  useConsultOnLeave(selectedId, selected);
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(newSession !== null);
