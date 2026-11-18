@@ -181,6 +181,8 @@ export const sessionSchema = z
     // its first stop.
     usage: usageSchema.nullable(),
     runUsage: runUsageSchema.nullable(),
+    // `session` BR-45: the tokens the session's context holds, from its transcript's last main call; null when unknown.
+    contextTokens: z.number().int().nonnegative().nullable(),
     // Every main run the export keeps, oldest first: its request, cleaned (`session` BR-10), "" when unreadable, and its
     // usage with what it did (tools, skills, prompts), null before its first stop.
     // Empty for a session outside selo.

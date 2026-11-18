@@ -10,7 +10,7 @@ import { launchedNextOf } from "./nextLaunched.ts";
 import { AgeLabel, AwaitedIcon, BugCountChip, MonitorMark, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
-import { exactTokens, totalTokens } from "./usage.ts";
+import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
 import { SubSessionList } from "./SubSessions.tsx";
 import { WaitView } from "./WaitView.tsx";
 import styles from "./SessionCards.module.css";
@@ -112,6 +112,14 @@ export function SessionCards({
                 <span className={styles.value} title={s.usage ? t("sessions.usage.exact", { count: exactTokens(totalTokens(s.usage.tokens)) }) : undefined}>
                   {modelText(s)}
                 </span>
+                {s.contextTokens !== null && (
+                  <>
+                    <span>{t("sessions.facts.context")}</span>
+                    <span className={styles.value} title={t("sessions.context.title", { count: exactTokens(s.contextTokens) })}>
+                      {formatTokens(s.contextTokens)}
+                    </span>
+                  </>
+                )}
                 <span>{t("sessions.facts.permissions")}</span>
                 <span className={styles.value}>{s.permissionMode ?? t("sessions.facts.unknown")}</span>
                 <span>{t("sessions.facts.close")}</span>

@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Added — Each session's row and card on « Sessions live » now show its current context size (« ctx 142 k »), the exact count on hover.
 - Changed — On « Bugs », a bug has a single « Lancer la correction » button (« Envoyer au moniteur » is gone): its window opens pre-filled, selo choosing the lane in a new worktree, every choice still yours to change, and the fix then shows under the bug monitor in Sessions live.
 - Fixed — On Sessions live, an agent whose session is still open but hidden by a filter or a search no longer shows up as an « Agent dev · Fermé » row: it is hidden like any other session.
 - Changed — On Sessions live, a parent session such as an « Agent dev » no longer lists its archived sub-sessions under it: its row shows « {N} archivées », a click shows them again (« Masquer les {N} archivées » hides them), and until then they sit in « Archivées » at the bottom.

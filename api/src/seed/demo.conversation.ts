@@ -56,6 +56,9 @@ export function seedConversation(projectsDir: string, file: SessionFile, now: nu
   user("<system-reminder>The task tools haven't been used recently.</system-reminder>", { isMeta: true });
   user("Parfait. Quelle question te reste-t-il ?");
   reply("msg_last", thinking(""), { type: "text", text: "Une seule : un avoir émis le mois suivant doit-il corriger le solde du mois de la facture, ou celui de son émission ?" });
+  // `session` BR-45: the last call's usage, the context size the list shows.
+  const last = lines[lines.length - 1];
+  if (last) last.message = { ...(last.message as object), usage: { input_tokens: 3, cache_read_input_tokens: 142_000, cache_creation_input_tokens: 2_400, output_tokens: 600 } };
 
   for (const line of lines) if (typeof line.timestamp === "number") line.timestamp = new Date(now - newestAge * 1000 - (tick - 1 - line.timestamp) * 180_000).toISOString();
   const dir = join(projectsDir, file.rootKey);

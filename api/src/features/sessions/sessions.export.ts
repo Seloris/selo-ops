@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { createImagePromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
+import { createContextReader, createImagePromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
 
 // The files the selo plugin's hooks write (its scripts/ops.mjs, schema version 1). Only the fields this
 // application reads are declared; a file that does not match is skipped, never fatal.
@@ -208,6 +208,8 @@ export interface OpsExport {
   deletedSessionIds: Set<string>;
   // When each session's transcript starts, by session id: only the sessions whose transcript gives a date.
   transcriptStarts: Map<string, number>;
+  // `session` BR-45: the tokens each session's context holds, by session id: only the sessions whose transcript gives it.
+  contextTokens: Map<string, number>;
   // The main runs whose request is empty because their prompt is an image with no text, by run id (`session` BR-10).
   imageRequestRunIds: Set<string>;
   // `session` BR-30: every wait the hook wrote, whatever its session.
@@ -245,6 +247,7 @@ const isTranscriptGone = (file: SessionFile) => file.transcriptPath != null && !
 export function createOpsExportReader(opsDir: string): OpsExportReader {
   const transcriptStartOf = createTranscriptStartReader();
   const isImagePrompt = createImagePromptReader();
+  const contextOf = createContextReader();
   return {
     read: () => {
       const files = readFolder(join(opsDir, "sessions"), sessionFileSchema);
@@ -254,6 +257,11 @@ export function createOpsExportReader(opsDir: string): OpsExportReader {
       for (const file of sessions) {
         const start = file.transcriptPath == null ? null : transcriptStartOf(file.transcriptPath);
         if (start !== null) transcriptStarts.set(file.sessionId, start);
+      }
+      const contextTokens = new Map<string, number>();
+      for (const file of sessions) {
+        const tokens = file.transcriptPath == null ? null : contextOf(file.transcriptPath);
+        if (tokens !== null) contextTokens.set(file.sessionId, tokens);
       }
       const imageRequestRunIds = new Set<string>();
       for (const file of sessions) {
@@ -268,6 +276,7 @@ export function createOpsExportReader(opsDir: string): OpsExportReader {
         projects: readFolder(join(opsDir, "projects"), projectFileSchema),
         deletedSessionIds: new Set(deleted.map((file) => file.sessionId)),
         transcriptStarts,
+        contextTokens,
         imageRequestRunIds,
         pending: readFolder(join(opsDir, "pending"), pendingFileSchema),
       };

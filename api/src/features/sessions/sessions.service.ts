@@ -222,6 +222,7 @@ function toSession(
   link: SeenLink | undefined,
   projectFiles: ProjectFile[],
   transcriptStart: number | undefined,
+  contextTokens: number | undefined,
   permissionWait: PermissionWait | undefined,
   isAnswerWait: boolean,
   idleSince: number | undefined,
@@ -320,6 +321,7 @@ function toSession(
     subagents: subagents.map(toSubagent),
     usage: usageOf(file.usage),
     runUsage: current.usage ?? null,
+    contextTokens: contextTokens ?? null,
     runs: mainRuns.map((r) => {
       const request = cleanRequest(r.request ?? "");
       return {
@@ -405,6 +407,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     // `session` BR-18: only the export gives usage.
     usage: null,
     runUsage: null,
+    contextTokens: transcript?.contextTokens ?? null,
     runs: [],
     isRunListCut: false,
     touchedFiles: [],
@@ -474,6 +477,7 @@ function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], n
     subagents: [],
     usage: null,
     runUsage: null,
+    contextTokens: null,
     runs: [],
     isRunListCut: false,
     touchedFiles: [],
@@ -673,7 +677,7 @@ export function createSessionService({
 
   const service = {
     async list(): Promise<SessionsResponse> {
-      const { sessions, projects, deletedSessionIds, transcriptStarts, imageRequestRunIds, pending } = opsExport.read();
+      const { sessions, projects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
       const now = clock.now().getTime();
       const pendingOf = new Map<string, PendingFile[]>();
       for (const wait of [...pending].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) pendingOf.set(wait.sessionId, [...(pendingOf.get(wait.sessionId) ?? []), wait]);
@@ -736,6 +740,7 @@ export function createSessionService({
             linkOfId.get(file.sessionId),
             projects,
             transcriptStarts.get(file.sessionId),
+            contextTokens.get(file.sessionId),
             permissionWaits.get(file.sessionId),
             answerWaits.has(file.sessionId),
             idleSince.get(file.sessionId),

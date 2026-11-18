@@ -1,10 +1,10 @@
-import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import type { ExportRun } from "./sessions.export.js";
 import { BACKGROUND_KIND } from "./sessions.links.js";
 import { cleanRequest } from "./sessions.service.js";
-import { createTranscriptStartReader, type TranscriptStartReader } from "./sessions.transcript.js";
+import { contextOf, createTranscriptStartReader, readTail, type TranscriptStartReader } from "./sessions.transcript.js";
 
 // The sessions outside selo (`session` BR-12): a running Claude Code process whose session has no file in the ops export.
 // Only what Claude Code itself writes is read: its status file of the process (`{config dir}/sessions/*.json`) and the
@@ -45,6 +45,8 @@ export interface Transcript {
   request: string | null;
   isRequestCut: boolean;
   model: string | null;
+  // `session` BR-45: the tokens its context holds at its last main call in the tail.
+  contextTokens: number | null;
   // The last person prompt, by its uuid, else by its text when it left the tail: a new prompt is a new run (`session` BR-09).
   runKey: string | null;
   modifiedAt: number;
@@ -105,8 +107,6 @@ export interface OutsideSessionReader {
 export const normRoot = (path: string) => resolve(path).replace(/\\/g, "/").replace(/^[a-z]:/, (d) => d.toUpperCase());
 // As Claude Code names a transcript's folder after the session's folder.
 const rootKey = (path: string) => normRoot(path).replace(/[^A-Za-z0-9]/g, "-");
-
-const TAIL_BYTES = 256 * 1024;
 
 // What Claude Code files as a wait on a dialog cannot be told from a tool that runs; a wait that declares no reason is one
 // too. Any other wait is a question to the person.
@@ -210,20 +210,6 @@ function findTranscript(projectsDir: string, folder: string, sessionId: string):
   return null;
 }
 
-// The last bytes only: a transcript grows to megabytes; the first line of the tail may be cut, it then fails to parse.
-function readTail(path: string): { lines: string[]; modifiedAt: number } {
-  const fd = openSync(path, "r");
-  try {
-    const { size, mtimeMs } = fstatSync(fd);
-    const length = Math.min(size, TAIL_BYTES);
-    const buffer = Buffer.alloc(length);
-    readSync(fd, buffer, 0, length, size - length);
-    return { lines: buffer.toString("utf8").split("\n"), modifiedAt: mtimeMs };
-  } finally {
-    closeSync(fd);
-  }
-}
-
 const lastPromptSchema = z.looseObject({ type: z.literal("last-prompt"), lastPrompt: z.string() });
 const assistantSchema = z.looseObject({ type: z.literal("assistant"), message: z.looseObject({ model: z.string() }) });
 const userSchema = z.looseObject({
@@ -258,6 +244,7 @@ function promptOf(value: unknown): { text: string; uuid: string | null } | null 
 export function readTranscript(path: string, transcriptStartOf: TranscriptStartReader): Transcript {
   const { lines, modifiedAt } = readTail(path);
   const startedAt = transcriptStartOf(path);
+  const contextTokens = contextOf(lines);
   let lastPrompt: string | null = null;
   let prompt: { text: string; uuid: string | null } | null = null;
   let model: string | null = null;
@@ -283,15 +270,15 @@ export function readTranscript(path: string, transcriptStartOf: TranscriptStartR
   }
   // The prompt in the tail is whole; Claude Code cuts `lastPrompt` at 200 characters and an ellipsis.
   if (prompt !== null) {
-    return { request: prompt.text, isRequestCut: false, model, runKey: prompt.uuid ?? `prompt:${prompt.text}`, modifiedAt, startedAt };
+    return { request: prompt.text, isRequestCut: false, model, contextTokens, runKey: prompt.uuid ?? `prompt:${prompt.text}`, modifiedAt, startedAt };
   }
   if (lastPrompt !== null) {
     const isCut = lastPrompt.endsWith("…");
     // A turn longer than the tail pushed its prompt out: its text still tells this run from the next one.
     const request = isCut ? lastPrompt.slice(0, -1) : lastPrompt;
-    return { request, isRequestCut: isCut, model, runKey: `prompt:${lastPrompt}`, modifiedAt, startedAt };
+    return { request, isRequestCut: isCut, model, contextTokens, runKey: `prompt:${lastPrompt}`, modifiedAt, startedAt };
   }
-  return { request: null, isRequestCut: false, model, runKey: null, modifiedAt, startedAt };
+  return { request: null, isRequestCut: false, model, contextTokens, runKey: null, modifiedAt, startedAt };
 }
 
 const updatedAtOf = (status: RunningStatusFile) => status.updatedAt ?? status.statusUpdatedAt ?? status.startedAt;

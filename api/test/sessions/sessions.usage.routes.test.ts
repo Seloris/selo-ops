@@ -233,4 +233,77 @@ describe("sessions usage", () => {
       expect(session.isRunListCut).toBe(false);
     });
   });
+
+  // `session` BR-45: the context is the transcript's, its last main call's input, never the export's.
+  describe("context size", () => {
+    const call = (usage: Record<string, number>, extra: Record<string, unknown> = {}) => ({
+      type: "assistant",
+      message: { model: SONNET, role: "assistant", content: [], usage: { output_tokens: 900, ...usage } },
+      ...extra,
+    });
+
+    it("gives the input, cache read and cache written of the last main call, output left out", async () => {
+      // Arrange
+      const transcriptPath = ctx.seed.transcript("C--code-ledger-api", "s-context", [
+        '{"type":"assistant","cut line',
+        call({ input_tokens: 1, cache_read_input_tokens: 10, cache_creation_input_tokens: 5 }),
+        call({ input_tokens: 2, cache_read_input_tokens: 120_000, cache_creation_input_tokens: 3_000 }),
+        call({ input_tokens: 9, cache_read_input_tokens: 9_000, cache_creation_input_tokens: 0 }, { isSidechain: true }),
+        { type: "assistant", message: { model: "<synthetic>", role: "assistant", content: [], usage: { input_tokens: 0, output_tokens: 0 } } },
+        { type: "user", message: { role: "user", content: "Go on" } },
+      ]);
+      ctx.seed.session(buildSessionFile({ transcriptPath }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.contextTokens).toBe(123_002);
+    });
+
+    it("gives what a compaction kept when it follows the last main call", async () => {
+      // Arrange
+      const transcriptPath = ctx.seed.transcript("C--code-ledger-api", "s-compacted", [
+        call({ input_tokens: 2, cache_read_input_tokens: 230_000, cache_creation_input_tokens: 1_000 }),
+        { type: "system", subtype: "compact_boundary", compactMetadata: { trigger: "manual", preTokens: 231_002, postTokens: 24_771 } },
+        { type: "user", message: { role: "user", content: "Summary of the conversation" } },
+      ]);
+      ctx.seed.session(buildSessionFile({ transcriptPath }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.contextTokens).toBe(24_771);
+    });
+
+    it("gives no context when the transcript holds no main call yet", async () => {
+      // Arrange
+      const transcriptPath = ctx.seed.transcript("C--code-ledger-api", "s-no-call", [{ type: "user", message: { role: "user", content: "Go" } }]);
+      ctx.seed.session(buildSessionFile({ transcriptPath }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.contextTokens).toBeNull();
+    });
+
+    it("gives the context of a session outside selo from its transcript", async () => {
+      // Arrange
+      const cwd = ctx.code.folder("scratch");
+      const status = buildRunningStatusFile({ cwd });
+      ctx.seed.running(status);
+      ctx.seed.transcript(transcriptFolderOf(cwd), status.sessionId, [
+        { type: "user", uuid: "u1", message: { role: "user", content: "Fix the build" } },
+        call({ input_tokens: 4, cache_read_input_tokens: 50_000, cache_creation_input_tokens: 1_000 }),
+      ]);
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.contextTokens).toBe(51_004);
+    });
+  });
 });

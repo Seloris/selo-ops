@@ -622,6 +622,13 @@
           "runUsage": {
             "$ref": "#/components/schemas/RunUsage"
           },
+          "contextTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
           "runs": {
             "type": "array",
             "items": {
@@ -763,6 +770,7 @@
           "subagents",
           "usage",
           "runUsage",
+          "contextTokens",
           "runs",
           "isRunListCut",
           "touchedFiles",

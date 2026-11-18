@@ -576,6 +576,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       runs: [...subagents, current, ...[...earlier].reverse()], current,
     };
     file.writtenBy = DEMO_SELO_FEED_VERSION;
+    // `session` BR-45: the context size reads the transcript the export names.
+    if (s.id === CONVERSATION_SESSION) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
     if (usage) file.usage = sumUsage([current, ...subagents, ...earlier].flatMap((r) => (r.usage ? [r.usage] : [])));
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
@@ -680,7 +682,7 @@ function seedOutside(folders: DemoFolders, root: string, now: number) {
     writeJson(folders.claudeSessionsDir, `${o.id}.json`, status);
     const lines = [
       { type: "user", uuid: `${o.id}:prompt`, timestamp: new Date(updatedAt - 60_000).toISOString(), sessionId: o.id, message: { role: "user", content: o.prompt } },
-      { type: "assistant", timestamp: new Date(updatedAt).toISOString(), sessionId: o.id, message: { id: `${o.id}:reply`, model: o.model, role: "assistant", content: [{ type: "text", text: "…" }] } },
+      { type: "assistant", timestamp: new Date(updatedAt).toISOString(), sessionId: o.id, message: { id: `${o.id}:reply`, model: o.model, role: "assistant", content: [{ type: "text", text: "…" }], usage: { input_tokens: 4, cache_read_input_tokens: 61_000, cache_creation_input_tokens: 1_200, output_tokens: 300 } } },
       { type: "last-prompt", lastPrompt: o.prompt, sessionId: o.id },
     ];
     const transcriptDir = join(folders.claudeProjectsDir, keyOf(cwd));

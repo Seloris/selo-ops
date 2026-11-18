@@ -72,6 +72,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     subagents: [],
     usage: null,
     runUsage: null,
+    contextTokens: null,
     runs: [],
     isRunListCut: false,
     touchedFiles: [],

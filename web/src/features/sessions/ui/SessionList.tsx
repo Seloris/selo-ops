@@ -13,7 +13,7 @@ import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, work
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
-import { totalTokens } from "./usage.ts";
+import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
 import { TokenCount } from "./UsageParts.tsx";
 import { countdownText, timeLeft } from "./waits.ts";
 import styles from "./SessionList.module.css";
@@ -169,6 +169,11 @@ export function SessionList({
               <span className={styles.counts}>
                 <FilesCount session={s} />
                 {s.usage && <span className={styles.tokens}><TokenCount count={totalTokens(s.usage.tokens)} /></span>}
+                {s.contextTokens !== null && (
+                  <span className={styles.tokens} title={t("sessions.context.title", { count: exactTokens(s.contextTokens) })}>
+                    {t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })}
+                  </span>
+                )}
               </span>
             </button>
             {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}

@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
 
 // The first dated line sits in the transcript's first lines; its head only is read, never the megabytes after it.
 const HEAD_BYTES = 16 * 1024;
@@ -81,5 +81,68 @@ export function createImagePromptReader(): ImagePromptReader {
       known.set(key, isImage);
     }
     return isImage;
+  };
+}
+
+// shortcut: the last 256 KB only; a last call followed by a bigger tool result reads as no context (BR-45) until the
+// next call; widen it if that shows.
+const TAIL_BYTES = 256 * 1024;
+
+// The last bytes only: a transcript grows to megabytes; the first line of the tail may be cut, it then fails to parse.
+export function readTail(path: string): { lines: string[]; modifiedAt: number } {
+  const fd = openSync(path, "r");
+  try {
+    const { size, mtimeMs } = fstatSync(fd);
+    const length = Math.min(size, TAIL_BYTES);
+    const buffer = Buffer.alloc(length);
+    readSync(fd, buffer, 0, length, size - length);
+    return { lines: buffer.toString("utf8").split("\n"), modifiedAt: mtimeMs };
+  } finally {
+    closeSync(fd);
+  }
+}
+
+const usageNumber = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+
+// `session` BR-45: what the model read at the transcript's last main call (input, cache read, cache written), the tokens
+// its context holds; null when the lines hold no such call. The first line may be cut: it then fails to parse.
+export function contextOf(lines: string[]): number | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let value: unknown;
+    try {
+      value = JSON.parse(lines[i] ?? "");
+    } catch {
+      continue;
+    }
+    if (typeof value !== "object" || value === null) continue;
+    const line = value as { type?: unknown; subtype?: unknown; compactMetadata?: { postTokens?: unknown }; isSidechain?: unknown; message?: { model?: unknown; usage?: Record<string, unknown> } };
+    // A compaction after the last call: the context holds what it kept, not what that call read.
+    if (line.type === "system" && line.subtype === "compact_boundary") return usageNumber(line.compactMetadata?.postTokens) || null;
+    if (line.type !== "assistant" || line.isSidechain === true || line.message?.model === "<synthetic>") continue;
+    const usage = line.message?.usage;
+    if (typeof usage !== "object" || usage === null) continue;
+    const tokens = usageNumber(usage.input_tokens) + usageNumber(usage.cache_read_input_tokens) + usageNumber(usage.cache_creation_input_tokens);
+    if (tokens > 0) return tokens;
+  }
+  return null;
+}
+
+export type ContextReader = (path: string) => number | null;
+
+// Read again only when the transcript changed (size or time): the 5 s poll leaves an idle session's file alone.
+export function createContextReader(): ContextReader {
+  const known = new Map<string, { stamp: string; tokens: number | null }>();
+  return (path) => {
+    try {
+      const { size, mtimeMs } = statSync(path);
+      const stamp = `${size}:${mtimeMs}`;
+      const cached = known.get(path);
+      if (cached?.stamp === stamp) return cached.tokens;
+      const tokens = contextOf(readTail(path).lines);
+      known.set(path, { stamp, tokens });
+      return tokens;
+    } catch {
+      return null;
+    }
   };
 }
