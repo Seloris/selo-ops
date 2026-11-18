@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SessionLauncher } from "../features/launches/launches.launcher.js";
+import type { FolderOpener } from "../features/bugs/bugs.opener.js";
 import type { Transcriber } from "../features/dictation/dictation.transcriber.js";
 import type { Pusher } from "../features/push/push.pusher.js";
 import type { SessionScreenReader } from "../features/sessions/sessions.screen.js";
@@ -49,6 +50,9 @@ export const DEMO_TRANSCRIPTION = "Ajoute un test pour le cas où la liste est v
 export function createDemoTranscriber(): Transcriber {
   return { transcribe: () => new Promise((resolve) => setTimeout(() => resolve(DEMO_TRANSCRIPTION), DEMO_TRANSCRIBE_DELAY_MS)) };
 }
+
+// `bugs` FR-08: the demo never opens a window on the machine.
+export const demoFolderOpener: FolderOpener = () => Promise.resolve();
 
 export function createDemoStopper(delayMs = DEMO_STOP_DELAY_MS): SessionStopper {
   return {

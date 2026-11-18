@@ -1399,5 +1399,16 @@
   "bugs.detail.openSession": "Ouvrir la session dans Sessions live",
   "bugs.detail.description": "Description",
   "bugs.detail.evidence": "Preuves",
-  "bugs.detail.fixPrompt": "Prompt de correction"
+  "bugs.detail.fixPrompt": "Prompt de correction",
+  "bugs.folder.button": "Ouvrir le dossier",
+  "bugs.folder.title": "Ouvrir le dossier des bugs dans l'explorateur de fichiers de la machine",
+  "bugs.folder.failed": "Dossier non ouvert : {message}",
+  "bugs.folder.missing": "le dossier des bugs n'existe pas encore",
+  "bugs.folder.openFailed": "l'explorateur de fichiers n'a pas pu démarrer",
+  "bugs.delete.button": "Supprimer",
+  "bugs.delete.title": "Supprimer ce bug ?",
+  "bugs.delete.message": "« {title} » et son fichier sont supprimés définitivement. Le moniteur pourra le noter à nouveau s'il le retrouve.",
+  "bugs.delete.cancel": "Annuler",
+  "bugs.delete.failed": "Bug non supprimé : {message}",
+  "bugs.delete.toast": "Bug supprimé"
 }

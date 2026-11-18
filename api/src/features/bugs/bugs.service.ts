@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
@@ -7,6 +7,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import { bugMonitorIdOf, type BugMonitor } from "../sessions/sessions.bugmonitor.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { isBugMonitorOn } from "../sessions/sessions.agents.js";
+import type { FolderOpener } from "./bugs.opener.js";
 import { BUG_ID_PATTERN, bugFixSessionSchema, bugSchema, type Bug, type BugsResponse, type BugStatus } from "./bugs.schema.js";
 
 interface Entry {
@@ -28,6 +29,7 @@ export function createBugService({
   appSettings,
   projects,
   monitor,
+  folderOpener,
   clock,
 }: {
   bugsDir: string;
@@ -36,6 +38,7 @@ export function createBugService({
   appSettings: Pick<AppSettingsRepository, "isBugMonitor" | "isCliLaunch" | "read" | "write">;
   projects: Pick<ProjectService, "projectIdOf">;
   monitor: Pick<BugMonitor, "queueFix">;
+  folderOpener: FolderOpener;
   clock: Clock;
 }) {
   // A bad file is logged once, not on every 5 s refresh.
@@ -103,7 +106,7 @@ export function createBugService({
   };
 
   const fixSessions = async () => fixSessionsSchema.safeParse(await appSettings.read(FIX_SESSIONS)).data ?? {};
-  // A status set by hand or a send ends the fix session's tie: the detail never names an older session.
+  // A status set by hand, a send or a deletion ends the fix session's tie: the detail never names an older session.
   const dropFixSession = async (id: string) => {
     const { [id]: dropped, ...rest } = await fixSessions();
     if (dropped !== undefined) await appSettings.write(FIX_SESSIONS, rest);
@@ -134,6 +137,23 @@ export function createBugService({
       const bug = setStatusOf(entryById(id), status);
       await dropFixSession(id);
       return bug;
+    },
+
+    // `bugs` FR-09, `bug-monitor` BR-09: the entry's file and the fix session kept for it, whatever its status.
+    async remove(id: string): Promise<void> {
+      rmSync(entryById(id).file);
+      await dropFixSession(id);
+    },
+
+    // `bugs` FR-08: a missing folder is said, never opened (the explorer would show another one).
+    async openFolder(): Promise<void> {
+      if (!existsSync(bugsDir)) throw new ConflictError("bugs_folder_missing", `${bugsDir} does not exist yet`);
+      try {
+        // Resolved: a BUGS_DIR written with forward slashes would make Explorer open its default folder instead.
+        await folderOpener(resolve(bugsDir));
+      } catch (error) {
+        throw new AppError(502, "bugs_folder_open_failed", error instanceof Error ? error.message : String(error));
+      }
     },
 
     // `bugs` FR-05: checked before the launch, so that a bug gone or no longer open never starts a session, nor one

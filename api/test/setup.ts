@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../src/app.js";
 import { migrateDatabase, openDatabase, type Database } from "../src/db/client.js";
 import type { Transcriber } from "../src/features/dictation/dictation.transcriber.js";
+import type { FolderOpener } from "../src/features/bugs/bugs.opener.js";
 import type { BackgroundJob, LaunchInput, ResumeInput, SessionLauncher } from "../src/features/launches/launches.launcher.js";
 import type { Pusher } from "../src/features/push/push.pusher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
@@ -151,17 +152,34 @@ function createBuildStateFile() {
 }
 
 // `bug-monitor` BR-06: the bug list's folder, absent until a test writes an entry, removed by reset().
+// Never the real file explorer: each folder opened is recorded, and fails with what the test set.
 function createBugsDir() {
   const dir = join(mkdtempSync(join(tmpdir(), "selo-ops-bugs-")), "bugs");
+  const opened: string[] = [];
+  let openError: Error | null = null;
+  const folderOpener: FolderOpener = (folder) => {
+    if (openError !== null) return Promise.reject(openError);
+    opened.push(folder);
+    return Promise.resolve();
+  };
   return {
     dir,
+    folderOpener,
+    opened,
+    answerOpen: (error: Error | null) => {
+      openError = error;
+    },
     write: (name: string, content: string | object) => {
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, name), typeof content === "string" ? content : JSON.stringify(content, null, 2));
     },
     read: (name: string): unknown => JSON.parse(readFileSync(join(dir, name), "utf8")),
     names: () => (existsSync(dir) ? readdirSync(dir) : []),
-    clear: () => rmSync(dir, { recursive: true, force: true }),
+    clear: () => {
+      rmSync(dir, { recursive: true, force: true });
+      opened.length = 0;
+      openError = null;
+    },
   };
 }
 
@@ -393,6 +411,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     pusher: pusher.pusher,
     transcriber: transcriber.transcriber,
     usageReader: usage.reader,
+    folderOpener: bugs.folderOpener,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(webDir === undefined ? {} : { webDir }),

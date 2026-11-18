@@ -12,6 +12,14 @@ export function bugsRoutes({ bugs }: { bugs: BugService }): Router {
   router.get("/v1/bugs", async (_req, res) => {
     res.json(await bugs.list());
   });
+  router.post("/v1/bugs/open-folder", async (_req, res) => {
+    await bugs.openFolder();
+    res.status(204).end();
+  });
+  router.delete("/v1/bugs/:id", validate(byId), async (_req, res) => {
+    await bugs.remove(inputOf<typeof byId>(res).params.id);
+    res.status(204).end();
+  });
   router.patch("/v1/bugs/:id", validate(statusInput), async (_req, res) => {
     const { params, body } = inputOf<typeof statusInput>(res);
     res.json(await bugs.setStatus(params.id, body.status));

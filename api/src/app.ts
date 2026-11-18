@@ -2,6 +2,7 @@ import express from "express";
 import type { Database } from "./db/client.js";
 import { bugsRoutes } from "./features/bugs/bugs.routes.js";
 import { createBugService } from "./features/bugs/bugs.service.js";
+import type { FolderOpener } from "./features/bugs/bugs.opener.js";
 import { buildsRoutes } from "./features/builds/builds.routes.js";
 import { createBuildService } from "./features/builds/builds.service.js";
 import { dictationRoutes } from "./features/dictation/dictation.routes.js";
@@ -83,6 +84,8 @@ export interface AppContext {
   transcriber: Transcriber;
   // Reads the account's usage quotas (sessions-live FR-104): Claude's usage endpoint in the server, a fake in the tests and the demo.
   usageReader: UsageReader;
+  // Opens the bug list's folder (`bugs` FR-08): the system's file explorer in the server, a fake in the tests and the demo.
+  folderOpener: FolderOpener;
   // `question` BR-04: 5 minutes unless a test says otherwise.
   questionTimeoutMs?: number;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
@@ -102,7 +105,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -160,7 +163,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
   // The bug service queues fixes to the monitor, which launches through the launch service, which marks a bug's fix
   // launched: the monitor is reached at call time, once built.
-  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, clock });
+  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, folderOpener, clock });
   const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, orchestrators: sessionOrchestrators, names: sessionNames, bugs, apiUrl, clock });
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });

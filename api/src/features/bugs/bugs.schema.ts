@@ -71,6 +71,29 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "delete",
+  path: "/v1/bugs/{id}",
+  summary: "Deletes a bug for good: its entry's file and the fix session Selo Ops kept for it",
+  request: { params: bugParamsSchema },
+  responses: {
+    204: { description: "The bug deleted" },
+    400: problem("The id is not a bug id"),
+    404: problem("No such bug in the list"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/bugs/open-folder",
+  summary: "Opens the bug list's folder in the file explorer of the machine the API runs on",
+  responses: {
+    204: { description: "The explorer started on the folder" },
+    409: problem("The bug list's folder does not exist yet (bugs_folder_missing)"),
+    502: problem("The file explorer could not be started (bugs_folder_open_failed)"),
+  },
+});
+
+registry.registerPath({
   method: "post",
   path: "/v1/bugs/{id}/send",
   summary: "Sends an open bug to the bug monitor: the bug turns launched and a fix request is queued with its events",

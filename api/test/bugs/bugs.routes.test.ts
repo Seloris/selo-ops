@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -135,6 +135,78 @@ describe("bugs", () => {
       expect((await setStatus("abc", { status: "fixed" }).expect(400)).body.code).toBe("validation_failed");
       expect((await setStatus("20261117-090000-9", { status: "fixed" }).expect(404)).body.code).toBe("not_found");
       expect(ctx.bugs.read(`${bug.id}.json`)).toEqual(bug);
+    });
+  });
+
+  // `bugs` FR-08: the bug list's folder opened on this machine, never a path from the request.
+  describe("POST /v1/bugs/open-folder", () => {
+    it("opens the bug list's folder", async () => {
+      // Arrange
+      seed(buildBug());
+
+      // Act
+      await request(ctx.app).post("/v1/bugs/open-folder").expect(204);
+
+      // Assert
+      expect(ctx.bugs.opened).toEqual([resolve(ctx.bugs.dir)]);
+    });
+
+    it("answers 409 while the folder does not exist, and opens nothing", async () => {
+      // Act
+      const res = await request(ctx.app).post("/v1/bugs/open-folder").expect(409);
+
+      // Assert
+      expect(res.body.code).toBe("bugs_folder_missing");
+      expect(ctx.bugs.opened).toEqual([]);
+    });
+
+    it("answers 502 when the file explorer cannot be started", async () => {
+      // Arrange
+      seed(buildBug());
+      ctx.bugs.answerOpen(new Error("spawn explorer.exe ENOENT"));
+
+      // Act
+      const res = await request(ctx.app).post("/v1/bugs/open-folder").expect(502);
+
+      // Assert
+      expect(res.body.code).toBe("bugs_folder_open_failed");
+    });
+  });
+
+  // `bugs` FR-09, `bug-monitor` BR-09: a bug deleted for good, its file and its fix session alike.
+  describe("DELETE /v1/bugs/{id}", () => {
+    it("removes the bug's file and the fix session kept for it, whatever its status", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug();
+      const other = buildBug({ id: "20261117-090000-2", status: "fixed" });
+      seed(bug);
+      seed(other);
+      const root = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root, manifest: { name: "selo-ops" } }));
+      await request(ctx.app).post(`/v1/projects/${rootKeyOf(root)}/sessions`).send({ folder: root, command: "/selo-flow:pilot Corrige le bug", title: "Corrige le bug", isAutoMode: true, bugId: bug.id }).expect(201);
+      const [kept] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "bugFixSessions"));
+      expect(kept?.value).toHaveProperty(bug.id);
+
+      // Act
+      await request(ctx.app).delete(`/v1/bugs/${bug.id}`).expect(204);
+      await request(ctx.app).delete(`/v1/bugs/${other.id}`).expect(204);
+
+      // Assert
+      expect(ctx.bugs.names()).toEqual([]);
+      const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "bugFixSessions"));
+      expect(row?.value ?? {}).toEqual({});
+    });
+
+    it("refuses an id that is not a bug id, and answers 404 for a bug not in the list", async () => {
+      // Arrange
+      const bug = buildBug();
+      seed(bug);
+
+      // Act, Assert
+      expect((await request(ctx.app).delete("/v1/bugs/abc").expect(400)).body.code).toBe("validation_failed");
+      expect((await request(ctx.app).delete("/v1/bugs/20261117-090000-9").expect(404)).body.code).toBe("not_found");
+      expect(ctx.bugs.names()).toEqual([`${bug.id}.json`]);
     });
   });
 

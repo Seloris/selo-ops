@@ -3378,6 +3378,75 @@
             }
           }
         }
+      },
+      "delete": {
+        "summary": "Deletes a bug for good: its entry's file and the fix session Selo Ops kept for it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{8}-\\d{6}-\\d+$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The bug deleted"
+          },
+          "400": {
+            "description": "The id is not a bug id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such bug in the list",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bugs/open-folder": {
+      "post": {
+        "summary": "Opens the bug list's folder in the file explorer of the machine the API runs on",
+        "responses": {
+          "204": {
+            "description": "The explorer started on the folder"
+          },
+          "409": {
+            "description": "The bug list's folder does not exist yet (bugs_folder_missing)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The file explorer could not be started (bugs_folder_open_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/bugs/{id}/send": {

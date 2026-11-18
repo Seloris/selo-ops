@@ -1,7 +1,7 @@
 import type { components } from "../../../api/schema.d.ts";
 import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
-import { t } from "../../../shared/lib/i18n/index.ts";
+import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { NewSessionForm } from "../../sessions/ui/newSession.ts";
 
 export type Bug = components["schemas"]["BugEntry"];
@@ -86,10 +86,20 @@ const STATUS_REFUSALS: Record<string, "bugs.status.notFound" | "bugs.status.inva
   bugs_unreadable: "bugs.page.folderUnreadable",
 };
 
-export function statusErrorText(code: string | null): string {
-  const reason = code !== null && Object.hasOwn(STATUS_REFUSALS, code) ? STATUS_REFUSALS[code] : undefined;
-  return t("bugs.status.failed", { message: t(reason ?? "bugs.status.unknown") });
-}
+const FOLDER_REFUSALS: Record<string, "bugs.folder.missing" | "bugs.folder.openFailed"> = {
+  bugs_folder_missing: "bugs.folder.missing",
+  bugs_folder_open_failed: "bugs.folder.openFailed",
+};
+
+const reasonOf = (refusals: Record<string, MessageKey>, code: string | null) => t(code !== null && Object.hasOwn(refusals, code) ? refusals[code]! : "bugs.status.unknown");
+
+export const statusErrorText = (code: string | null) => t("bugs.status.failed", { message: reasonOf(STATUS_REFUSALS, code) });
+
+// bugs FR-09: a deletion refused, in the status' words for the same codes.
+export const deleteErrorText = (code: string | null) => t("bugs.delete.failed", { message: reasonOf(STATUS_REFUSALS, code) });
+
+// bugs FR-08: the folder missing or the explorer not started.
+export const folderErrorText = (code: string | null) => t("bugs.folder.failed", { message: reasonOf(FOLDER_REFUSALS, code) });
 
 // bugs FR-01: the first read's failure, the folder named when it cannot be read.
 export const readErrorText = (code: string | null, detail: string | null) =>

@@ -18,6 +18,11 @@
   color: var(--text-muted);
 }
 
+.folder {
+  margin-left: auto;
+  align-self: center;
+}
+
 .error {
   display: grid;
   justify-items: start;

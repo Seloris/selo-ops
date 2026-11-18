@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commandOf, EMPTY_FORM } from "../../sessions/ui/newSession.ts";
-import { filterBugs, filterCounts, fixAvailability, fixPresetOf, fixRequestOf, monitorCount, openCount, readErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
+import { deleteErrorText, folderErrorText, filterBugs, filterCounts, fixAvailability, fixPresetOf, fixRequestOf, monitorCount, openCount, readErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
 
 const bug = (overrides: Partial<Bug> = {}): Bug => ({
   id: "20261117-101500-1",
@@ -103,6 +103,19 @@ describe("statusErrorText", () => {
     expect(statusErrorText("bugs_unreadable")).toBe("Statut non modifié : dossier inaccessible");
     expect(statusErrorText("internal")).toBe("Statut non modifié : erreur inconnue");
     expect(statusErrorText(null)).toBe("Statut non modifié : erreur inconnue");
+  });
+});
+
+describe("deleteErrorText and folderErrorText", () => {
+  it("words a refused deletion by its code, any other failure as unknown (FR-07, FR-09)", () => {
+    expect(deleteErrorText("not_found")).toBe("Bug non supprimé : ce bug n’est plus dans la liste");
+    expect(deleteErrorText("internal")).toBe("Bug non supprimé : erreur inconnue");
+  });
+
+  it("words a folder that cannot be opened by its code, any other failure as unknown (FR-07, FR-08)", () => {
+    expect(folderErrorText("bugs_folder_missing")).toBe("Dossier non ouvert : le dossier des bugs n'existe pas encore");
+    expect(folderErrorText("bugs_folder_open_failed")).toBe("Dossier non ouvert : l'explorateur de fichiers n'a pas pu démarrer");
+    expect(folderErrorText(null)).toBe("Dossier non ouvert : erreur inconnue");
   });
 });
 

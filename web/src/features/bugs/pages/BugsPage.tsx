@@ -5,6 +5,7 @@ import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { useNow } from "../../../shared/lib/useNow.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
@@ -19,10 +20,12 @@ import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/new
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { BugsFailure, useBugsQuery } from "../data/useBugsQuery.ts";
+import { useDeleteBugMutation } from "../data/useDeleteBugMutation.ts";
+import { useOpenBugsFolderMutation } from "../data/useOpenBugsFolderMutation.ts";
 import { useSetBugStatusMutation } from "../data/useSetBugStatusMutation.ts";
 import { BugDetail, BugGone } from "../ui/BugDetail.tsx";
 import { BugList } from "../ui/BugList.tsx";
-import { FILTERS, filterBugs, filterCounts, fixAvailability, fixPresetOf, readErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
+import { deleteErrorText, FILTERS, filterBugs, folderErrorText, filterCounts, fixAvailability, fixPresetOf, readErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
 import styles from "./BugsPage.module.css";
 
 interface ToastState {
@@ -32,7 +35,7 @@ interface ToastState {
   tone: ToastTone;
 }
 
-// bugs FR-01 to FR-06: the monitor's bugs, searched and filtered, beside the one picked, kept in the address (`?bug=`).
+// bugs FR-01 to FR-09: the monitor's bugs, searched and filtered, beside the one picked, kept in the address (`?bug=`).
 export function BugsPage() {
   const query = useBugsQuery();
   const setStatus = useSetBugStatusMutation();
@@ -45,6 +48,10 @@ export function BugsPage() {
   // bugs FR-05: the bug whose fix the « Nouvelle session » window launches.
   const [fixing, setFixing] = useState<Bug | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const openFolder = useOpenBugsFolderMutation();
+  const remove = useDeleteBugMutation();
+  // bugs FR-09: the bug whose deletion the confirmation asks.
+  const [deleting, setDeleting] = useState<Bug | null>(null);
   const projects = useProjectsQuery({ enabled: fixing !== null });
   const selectedId = params.get("bug");
   const select = (id: string | null) =>
@@ -86,6 +93,17 @@ export function BugsPage() {
         },
       },
     );
+  // bugs FR-08: a folder that cannot be opened says why in a toast.
+  const openBugsFolder = () => openFolder.mutate(undefined, { onError: (error) => showToast({ title: folderErrorText(failureCode(error)), tone: "danger" }) });
+  // bugs FR-09: the bug deleted closes the window and its detail; a failed deletion keeps both, its error in the window.
+  const deleteBug = (bug: Bug) =>
+    remove.mutate(bug.id, {
+      onSuccess: () => {
+        setDeleting(null);
+        select(null);
+        showToast({ title: t("bugs.delete.toast"), tone: "done" });
+      },
+    });
   const showAll = () => {
     setFilter("all");
     setSearch("");
@@ -96,6 +114,11 @@ export function BugsPage() {
       <div className={styles.top}>
         <PageTitle>{t("bugs.page.title")}</PageTitle>
         <p className={styles.sub}>{t("bugs.page.sub")}</p>
+        <span className={styles.folder}>
+          <Button size="sm" variant="quiet" title={t("bugs.folder.title")} disabled={openFolder.isPending} onClick={openBugsFolder}>
+            {t("bugs.folder.button")}
+          </Button>
+        </span>
       </div>
       {query.isPending ? (
         <LoadingState>{t("bugs.page.loading")}</LoadingState>
@@ -156,6 +179,10 @@ export function BugsPage() {
                 statusErrorText={isStatusForSelected && setStatus.isError ? statusErrorText(failureCode(setStatus.error)) : null}
                 onStatus={(status) => setStatus.mutate({ id: selected.id, status })}
                 onCopyId={() => void copyId(selected.sessionId)}
+                onDelete={() => {
+                  remove.reset();
+                  setDeleting(selected);
+                }}
                 onBack={() => select(null)}
               />
             ) : selectedId !== null ? (
@@ -184,6 +211,19 @@ export function BugsPage() {
           }}
         />
       )}
+      <ConfirmDialog
+        isOpen={deleting !== null}
+        title={t("bugs.delete.title")}
+        message={t("bugs.delete.message", { title: deleting?.title ?? "" })}
+        confirmLabel={t("bugs.delete.button")}
+        cancelLabel={t("bugs.delete.cancel")}
+        isPending={remove.isPending}
+        error={remove.isError ? deleteErrorText(failureCode(remove.error)) : null}
+        onConfirm={() => {
+          if (deleting) deleteBug(deleting);
+        }}
+        onCancel={() => setDeleting(null)}
+      />
       {toast && (
         <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.hint ? 6_000 : 3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)}>
           {toast.hint && <span className={styles.hint}>{toast.hint}</span>}

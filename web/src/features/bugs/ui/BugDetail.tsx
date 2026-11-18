@@ -15,8 +15,8 @@ import styles from "./BugDetail.module.css";
 
 const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
 
-// bugs FR-02, FR-05, FR-06: one bug's facts, its texts as Claude's Markdown, « Lancer la correction » on an open one,
-// and « Statut ».
+// bugs FR-02, FR-05, FR-06, FR-09: one bug's facts, its texts as Claude's Markdown, « Lancer la correction » on an open
+// one, « Statut » and « Supprimer ».
 export function BugDetail({
   bug,
   now,
@@ -26,6 +26,7 @@ export function BugDetail({
   statusErrorText,
   onStatus,
   onCopyId,
+  onDelete,
   onBack,
 }: {
   bug: Bug;
@@ -36,6 +37,7 @@ export function BugDetail({
   statusErrorText: string | null;
   onStatus(status: Bug["status"]): void;
   onCopyId(): void;
+  onDelete(): void;
   onBack(): void;
 }) {
   const fixReasonId = useId();
@@ -119,6 +121,9 @@ export function BugDetail({
             />
           ))}
         </Dropdown>
+        <Button variant="danger" size="sm" onClick={onDelete}>
+          {t("bugs.delete.button")}
+        </Button>
       </div>
       {fixAvailability !== "hidden" && fixAvailability !== "ready" && (
         <p id={fixReasonId} className={styles.reason}>

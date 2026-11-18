@@ -4,6 +4,7 @@ import { readConfig } from "./config.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { createClaudeLauncher } from "./features/launches/launches.launcher.js";
+import { createSystemFolderOpener } from "./features/bugs/bugs.opener.js";
 import { createWhisperTranscriber } from "./features/dictation/dictation.transcriber.js";
 import { createWebPusher } from "./features/push/push.pusher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
@@ -41,6 +42,7 @@ const app = createApp({
   sessionScreenReader: createClaudeScreenReader({ bin: config.CLAUDE_BIN }),
   pusher: createWebPusher(),
   transcriber: createWhisperTranscriber(),
+  folderOpener: createSystemFolderOpener(),
   usageReader: createClaudeUsageReader({ readCredentials: () => readFileSync(config.claudeCredentialsFile, "utf8"), fetch: globalThis.fetch, clock: systemClock }),
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,
