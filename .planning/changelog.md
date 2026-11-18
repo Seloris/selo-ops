@@ -6,7 +6,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 - Fixed — A turn started by another session’s message no longer shows an empty request: the session reads « Message de la session « nom » : … », in its list and its conversation.
 
-## Unreleased
+## 0.4 — 2026-11-18
 
 - Fixed — A piece of work launched into a project that has a dev agent (from an orchestration of a suite, for example) now shows under that dev agent, not as a free session in the project's folder.
 
