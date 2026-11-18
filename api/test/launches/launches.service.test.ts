@@ -17,7 +17,7 @@ describe("createLaunchService", () => {
     const service = createLaunchService({
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
-      appSettings: { isCliLaunch: () => Promise.resolve(true) },
+      appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined) },
       launcher,
       links: { saveMany: ok },
       launches: { save: ok },
@@ -53,7 +53,7 @@ describe("createLaunchService", () => {
     const service = createLaunchService({
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
-      appSettings: { isCliLaunch: () => Promise.resolve(true) },
+      appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined) },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
       links: { saveMany: ok },
       launches: { save: ok },
@@ -82,7 +82,7 @@ describe("createLaunchService", () => {
     const service = createLaunchService({
       projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
-      appSettings: { isCliLaunch: () => Promise.resolve(true) },
+      appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined) },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
       links: { saveMany: ok },
       launches: { save: ok },
@@ -103,5 +103,51 @@ describe("createLaunchService", () => {
     expect(launched.sessionId).toBe("0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13");
     expect(logged).toHaveBeenCalledWith("session name not recorded:", "disk full");
     logged.mockRestore();
+  });
+
+  // `dev-agent` BR-08: selo work for a project that has a dev agent goes under it, never a free session in its checkout.
+  describe("a selo work launched with no parent", () => {
+    const DEV = "77372ba5-031a-4491-ae76-b1a889c722a1";
+    const recorded = { "C--WS-webapp-factory": { sessionId: DEV, predecessors: [] } };
+    const work = "Background (from the session that started this one): ...\n\nTask:\n/selo-flow:pilot Remplace les réglages --blueprint --autonomous";
+
+    const launchIn = async ({ state, command, extra = {}, flags = {} }: { state: unknown; command: string; extra?: object; flags?: { isDevAgent?: boolean } }) => {
+      const ok = () => Promise.resolve();
+      const parents = { save: vi.fn(ok) };
+      const service = createLaunchService({
+        projects: { launchTarget: () => ({ name: "webapp-factory", root: "C:/WS/webapp-factory" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
+        sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
+        appSettings: { isCliLaunch: () => Promise.resolve(true), read: (key: string) => Promise.resolve(key === "devAgents" ? state : undefined) },
+        launcher: { launch: () => Promise.resolve({ id: "bg-1", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
+        links: { saveMany: ok },
+        launches: { save: ok },
+        nextLaunches: { save: ok },
+        parents,
+        landings: { save: ok },
+        orchestrators: { save: ok },
+        bugs: { assertFixable: () => undefined, fixLaunched: ok, fixParent: () => Promise.resolve(null) },
+        names: { save: ok },
+        apiUrl: "http://127.0.0.1:3000",
+        clock: createTestClock(),
+      });
+      await service.launch("C--WS-webapp-factory", { folder: "C:/WS/webapp-factory", command, title: "Travail", isAutoMode: true, ...extra }, flags);
+      return parents.save;
+    };
+
+    it("is listed under the project's recorded dev agent", async () => {
+      const save = await launchIn({ state: recorded, command: work });
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13", parentId: DEV }));
+    });
+
+    it("stays free with no dev agent recorded or no selo work, and keeps a named parent", async () => {
+      expect(await launchIn({ state: undefined, command: work })).not.toHaveBeenCalled();
+      expect(await launchIn({ state: recorded, command: "Explique ce module" })).not.toHaveBeenCalled();
+      const named = await launchIn({ state: recorded, command: work, extra: { parentSessionId: "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357" } });
+      expect(named).toHaveBeenCalledWith(expect.objectContaining({ parentId: "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357" }));
+    });
+
+    it("never puts the dev agent's own launch under itself", async () => {
+      expect(await launchIn({ state: recorded, command: "/selo-flow:pilot x", flags: { isDevAgent: true } })).not.toHaveBeenCalled();
+    });
   });
 });

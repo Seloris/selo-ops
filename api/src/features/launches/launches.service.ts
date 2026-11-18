@@ -7,8 +7,13 @@ import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { SessionService } from "../sessions/sessions.service.js";
+import { isAgentDisabled } from "../sessions/sessions.agents.js";
+import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
+
+// `dev-agent` BR-08: a selo skill that does project work.
+const WORK_COMMAND = /\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
 
 export function createLaunchService({
   projects,
@@ -28,7 +33,7 @@ export function createLaunchService({
 }: {
   projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry">;
   sessions: Pick<SessionService, "lastExchange">;
-  appSettings: Pick<AppSettingsRepository, "isCliLaunch">;
+  appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read">;
   launcher: SessionLauncher;
   links: Pick<SessionLinkRepository, "saveMany">;
   launches: Pick<SessionLaunchRepository, "save">;
@@ -42,6 +47,10 @@ export function createLaunchService({
   apiUrl: string;
   clock: Clock;
 }) {
+  // The project's recorded dev agent, none when its row's switch is off (`dev-agent` BR-06).
+  const devAgentOf = async (projectId: string): Promise<string | null> =>
+    (await isAgentDisabled(appSettings, projectId, "devAgent")) ? null : ((await devAgentsByProjectOf(appSettings))[projectId] ?? null);
+
   return {
     // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
     // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), never a route's.
@@ -95,10 +104,14 @@ export function createLaunchService({
       // `session` BR-38: the parent the launch named, else the « Action suivante »'s session, else for a bug's fix the
       // recorded monitor (`bug-monitor` BR-07); the session started whatever the record does.
       const bugParent = !input.parentSessionId && input.source === undefined && input.bugId !== undefined ? await bugs.fixParent() : null;
-      const parentId = input.parentSessionId || input.source?.sessionId || bugParent || undefined;
+      // `dev-agent` BR-08: selo work of a project with a dev agent, started with no parent, goes under it, not free in its checkout.
+      // shortcut: any command naming a work skill counts, the person's own « Nouvelle session » included; upgrade if seen.
+      const isFreeWork = !isDevAgent && !input.parentSessionId && input.source === undefined && !bugParent && input.landing === undefined && WORK_COMMAND.test(input.command);
+      const devAgentParent = isFreeWork ? await devAgentOf(projectId) : null;
+      const parentId = input.parentSessionId || input.source?.sessionId || bugParent || devAgentParent || undefined;
       if (sessionId !== null && parentId !== undefined) {
         try {
-          await parents.save({ sessionId, parentId, how: input.parentSessionId || bugParent ? "named" : "next", linkedAt: clock.now() });
+          await parents.save({ sessionId, parentId, how: input.parentSessionId || bugParent || devAgentParent ? "named" : "next", linkedAt: clock.now() });
         } catch (error) {
           console.error("parent link not recorded:", error instanceof Error ? error.message : error);
         }
