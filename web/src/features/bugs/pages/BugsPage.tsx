@@ -21,6 +21,7 @@ import { isBugMonitorOff } from "../../sessions/ui/bugAnalysis.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { launchModelsOf } from "../../settings/ui/launchModels.ts";
 import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { BugsFailure, useBugsQuery } from "../data/useBugsQuery.ts";
@@ -91,9 +92,9 @@ export function BugsPage() {
     setFixing(bug);
   };
   // bugs FR-05: the session started closes the window, the bug then reads « lancé »; a failed start keeps it open.
-  const startFix = (bug: Bug, { project, folder, command, isAutoMode, parentSessionId }: LaunchRequest) =>
+  const startFix = (bug: Bug, { project, folder, command, isAutoMode, parentSessionId, model }: LaunchRequest) =>
     launch.mutate(
-      { projectId: project.id, body: { folder, command, title: bug.title, isAutoMode, bugId: bug.id, ...(parentSessionId === undefined ? {} : { parentSessionId }) } },
+      { projectId: project.id, body: { folder, command, title: bug.title, isAutoMode, bugId: bug.id, ...(parentSessionId === undefined ? {} : { parentSessionId }), ...(model === undefined ? {} : { model }) } },
       {
         onSuccess: () => {
           setFixing(null);
@@ -208,6 +209,7 @@ export function BugsPage() {
           error={projects.isError ? projects.error.message || t("bugs.page.errorUnknown") : null}
           folder={data?.seloOpsProject?.folder ?? null}
           preset={fixPresetOf(fixing)}
+          models={launchModelsOf(cliLaunch.data)}
           prefs={parsePrefs(readStored(PREFS_KEY))}
           onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
           onCopy={copyText}

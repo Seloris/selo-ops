@@ -5,6 +5,7 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { landedVersionOf, type Session } from "../data/sessionView.ts";
 import { ageDisplay, originLabel, stateLabel, toneOf, type AwaitedKind } from "./sessionText.ts";
+import { modelFamilyOf } from "../../settings/ui/launchModels.ts";
 import styles from "./SessionBits.module.css";
 
 // The pieces a row, a card and the detail share.
@@ -27,6 +28,18 @@ export function OriginTag({ session }: { session: Session }) {
   return (
     <span className={styles.origin}>
       <Tag size="sm">{label}</Tag>
+    </span>
+  );
+}
+
+// sessions-live FR-11, FR-13: the session's model by its family (`session` BR-20), the full model on hover; none when
+// unknown or of another family (a launch the export has not seen yet has none).
+export function ModelTag({ session }: { session: Session }) {
+  const family = modelFamilyOf(session.model);
+  if (family === null || session.model === null) return null;
+  return (
+    <span className={styles.origin} title={session.model}>
+      <Tag size="sm">{family}</Tag>
     </span>
   );
 }

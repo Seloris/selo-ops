@@ -703,6 +703,14 @@
   gap: 4px;
 }
 
+/* FR-61: « Modèle », its menu then the flag it adds. */
+.model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 4px 12px;
+}
+
 .nameCount {
   justify-self: end;
   font-size: 0.8em;

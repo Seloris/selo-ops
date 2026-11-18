@@ -21,7 +21,9 @@ import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/useLaunchSessionMutation.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
+import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
+import { launchModelsOf } from "../../settings/ui/launchModels.ts";
 import { useIdeasQuery, useLandingsQuery, useLandMutation, useLaunchLandingMutation, useOpenWorktreeMutation, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
 import { errorText, ideaKey, ideaRequest, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
@@ -58,6 +60,8 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
   const remove = useRemoveLandingMutation(projectId);
   const openFolder = useOpenWorktreeMutation(projectId);
   const launch = useLaunchSessionMutation();
+  // sessions-live FR-61: the recap's « Modèle » preset (`settings` BR-11, BR-12).
+  const cliLaunch = useCliLaunchQuery();
   const now = useNow(30_000);
   const [removing, setRemoving] = useState<LandingEntry | null>(null);
   const [launching, setLaunching] = useState<Idea | null>(null);
@@ -115,9 +119,9 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
       },
     });
   // `workbench` FR-09: the session started closes the window; a failed start keeps it open.
-  const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, name }: LaunchRequest) =>
+  const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, name, model }: LaunchRequest) =>
     launch.mutate(
-      { projectId: target.id, body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(name === undefined ? {} : { name }) } },
+      { projectId: target.id, body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(name === undefined ? {} : { name }), ...(model === undefined ? {} : { model }) } },
       {
         onSuccess: () => {
           setLaunching(null);
@@ -236,6 +240,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
           error={projects.isError ? t("workbench.error.unknown") : null}
           folder={project?.root ?? null}
           preset={{ request: ideaRequest(launching) }}
+          models={launchModelsOf(cliLaunch.data)}
           prefs={parsePrefs(readStored(PREFS_KEY))}
           onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
           onCopy={copyText}

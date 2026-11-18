@@ -1,4 +1,5 @@
 import type { components } from "../../../api/schema.d.ts";
+import type { AgentModel, LaunchModel } from "./launchModels.ts";
 
 export type SeloSettings = components["schemas"]["SeloSettings"];
 export type SettingValues = SeloSettings["values"];
@@ -27,6 +28,9 @@ export interface SettingsChoices {
   isCliLaunch: boolean;
   // app FR-13: « Moniteur de bugs » (`bug-monitor` BR-02).
   isBugMonitor: boolean;
+  // app FR-13: « Modèle des sessions » and « Modèle des orchestrateurs » (`settings` BR-11, BR-12).
+  sessionModel: LaunchModel;
+  orchestratorModel: AgentModel;
   // app FR-18: « Répondre dans Selo Ops » (`session` BR-32) and its delay: a preset's seconds, or "other" and the field's text.
   isPhone: boolean;
   waitChoice: string;
@@ -83,6 +87,8 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     questions: questionsOf(values.SELO_QUESTIONS),
     isCliLaunch: seloOps.cliLaunch,
     isBugMonitor: seloOps.bugMonitor,
+    sessionModel: seloOps.sessionModel,
+    orchestratorModel: seloOps.orchestratorModel,
     isPhone: seloOps.phone,
     waitChoice: WAIT_PRESETS.includes(seloOps.waitSeconds) ? String(seloOps.waitSeconds) : "other",
     // « Autre » opens on the delay saved, so that choosing it changes nothing until the field does.
@@ -132,6 +138,8 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   const seloOps: NonNullable<SettingChanges["seloOps"]> = {};
   if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;
   if (current.isBugMonitor !== initial.isBugMonitor) seloOps.bugMonitor = current.isBugMonitor;
+  if (current.sessionModel !== initial.sessionModel) seloOps.sessionModel = current.sessionModel;
+  if (current.orchestratorModel !== initial.orchestratorModel) seloOps.orchestratorModel = current.orchestratorModel;
   if (current.isPhone !== initial.isPhone) seloOps.phone = current.isPhone;
   const waitSeconds = waitSecondsOf(current);
   if (waitSeconds !== null && waitSeconds !== waitSecondsOf(initial)) seloOps.waitSeconds = waitSeconds;

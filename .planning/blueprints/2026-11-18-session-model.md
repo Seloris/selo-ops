@@ -32,6 +32,8 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - Settings values → `seloOps.sessionModel` an alias or `null` (« Selon Claude Code »), `seloOps.orchestratorModel` and each agent's `model` an alias, `"default"` or `null`; Claude Code's `model` served as `claudeCodeModel` beside them (the launch contract's `null`, one encoding everywhere)
 - Storage of « Selon Claude Code » → the string `claude-code` in `app_settings` (a row's value is never JSON null); the agents' models in `agentModels`, project id → kind → model, « Par défaut » removing the entry (as `disabledAgents`)
 - Agent model route → `PUT /v1/projects/{id}/agents/{kind}` takes `{isEnabled?, model?}`, at least one; a model alone saves without stopping, resuming nor starting the agent (BR-50: applied at its next start)
+- Web model helpers → one pure module, `settings/ui/launchModels.ts` (choices, labels, « par défaut » mark, family of a model id), shared by the recap, « Faire un retour », the agent rows, « Réglages » and the model tag; the sessions, bugs and Atelier pages read the launch models from the settings query they already hold (`useCliLaunchQuery`), the Atelier newly
+- Agent row « Modèle » → a small dropdown of checks beside the switch, the current model checked, its label in the trigger's tooltip; no model sent by a launch while the settings are unread (the API then takes « Modèle des sessions »)
 - Model resolution → in the launch service alone: the launch's `model`, else the dev agent's or the bug monitor's own (flagged by their launch option, never `isOrchestrator`), else « Modèle des sessions »; the model schemas in a leaf `settings.models.ts` (the launch and sessions contracts would otherwise import settings.schema.ts in a cycle)
 
 ## Stages
@@ -45,7 +47,7 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
+- [x] Stage 2 — web
 - [ ] Review
 - [ ] Browser test
 - [ ] Spec merged

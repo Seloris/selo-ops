@@ -7,7 +7,7 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, type AgentActions } from "./AgentControls.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, FilesCount, LandedVersion, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
@@ -182,6 +182,7 @@ export function SessionList({
                 <span className={styles.metaText}>
                   <span style={{ color: laneColor(s) }}>{workLabel(s)}</span>
                   <LandedVersion session={s} />
+                  <ModelTag session={s} />
                   <OriginTag session={s} />
                   {isProjectShown && ` · ${projectName(s.projectId)}`}
                 </span>
@@ -316,6 +317,7 @@ export function CompactSessionList({
                 <span className={styles.clane} style={{ color: laneColor(s) }}>
                   {workLabel(s)}
                   <LandedVersion session={s} />
+                  <ModelTag session={s} />
                 </span>
                 <WorktreeMark session={s} />
                 <RowContext session={s} now={now} />

@@ -7,7 +7,7 @@ import { AgentButtons } from "./AgentControls.tsx";
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, LandedVersion, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
@@ -73,7 +73,7 @@ export function SessionCards({
                 {isPickable && <PickMark isPicked={isPicked} />}
                 <StateLabel session={s} />
                 {showProject && <span className={styles.meta}>· {projectName(s.projectId)}</span>}
-                <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span><LandedVersion session={s} /></span>
+                <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span><LandedVersion session={s} /><ModelTag session={s} /></span>
                 <OriginTag session={s} />
                 <span className={styles.end}>
                   <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />

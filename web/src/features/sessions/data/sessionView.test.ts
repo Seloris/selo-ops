@@ -756,7 +756,7 @@ describe("sub-sessions (sessions-live FR-91)", () => {
 });
 
 describe("agents (sessions-live FR-103)", () => {
-  const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "p-ledger", targetId: "t-ledger", kind: "devAgent", sessionId: null, isEnabled: true, ...overrides });
+  const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "p-ledger", targetId: "t-ledger", kind: "devAgent", sessionId: null, isEnabled: true, model: "default", ...overrides });
 
   it("finds the agent a session is, none for another session", () => {
     // Arrange

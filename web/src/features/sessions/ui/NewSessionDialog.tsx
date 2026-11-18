@@ -57,6 +57,7 @@ import { QUESTIONS, type Questions } from "../../settings/ui/settingsForm.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { Agent } from "../data/sessionView.ts";
 import { actionErrorText } from "./sessionText.ts";
+import { effectiveModel, launchModelOf, optionOf, presetModelOptions, type LaunchModels } from "../../settings/ui/launchModels.ts";
 import styles from "./NewSessionDialog.module.css";
 
 const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill.${skill}.${part}` as MessageKey;
@@ -127,6 +128,7 @@ export function NewSessionDialog({
   projectQuestions,
   onProjectShown,
   agents,
+  models,
 }: {
   // null while the projects are read.
   projects: ProjectOverview[] | null;
@@ -149,12 +151,16 @@ export function NewSessionDialog({
   // FR-45: the project « Dans » shows, so that the page reads its settings.
   onProjectShown(projectId: string | null): void;
   agents?: AgentPicker | undefined;
+  // FR-61: the models the recap's « Modèle » presets and offers (`settings` BR-11, BR-12); undefined while unread: none sent.
+  models?: LaunchModels | undefined;
 }) {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, ...preset });
   const [isAutoMode, setAutoMode] = useState(prefs.isAutoMode);
   // FR-61: the recap's name, empty at each window, kept across « Retour ».
   const [name, setName] = useState("");
+  // FR-61: the recap's « Modèle », preset at each window until the person picks one; kept across « Retour ».
+  const [pickedModel, setPickedModel] = useState<string | null>(null);
   // FR-61: the recap stands in for the form, which keeps its state behind it for « Retour ».
   const [isRecap, setRecap] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -180,6 +186,9 @@ export function NewSessionDialog({
   const isOrchestrator = isOrchestratorForm(form);
   const exchange = attachedExchange(form);
   const shownCommand = shownCommandOf(form);
+  // FR-61: « Modèle des orchestrateurs » for an orchestrator, « Modèle des sessions » otherwise.
+  const presetModel = models && (isOrchestrator ? effectiveModel(models.orchestratorModel, models.sessionModel) : models.sessionModel);
+  const model = presetModel === undefined ? undefined : pickedModel === null ? presetModel : launchModelOf(pickedModel);
   const target = project ? folderOf(project, form) : null;
   // FR-108: the project's agents, the session started under the one chosen.
   const agentChoices = project && agents ? agentChoicesOf(project, agents.list, form.isAgentLocked) : [];
@@ -240,6 +249,7 @@ export function NewSessionDialog({
         ...(exchange ? { freeSessionId: exchange.sessionId } : {}),
         ...(parent ? { parentSessionId: parent.sessionId } : {}),
         ...(launchName === undefined ? {} : { name: launchName }),
+        ...(model === undefined ? {} : { model }),
       });
     }
   };
@@ -774,7 +784,10 @@ export function NewSessionDialog({
               </>
             )}
             {isRecap ? (
-              <Recap projectName={project.name} parentLabel={parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
+              <Recap
+                models={models && presetModel !== undefined && model !== undefined ? { options: presetModelOptions(models.claudeCodeModel, presetModel), value: optionOf(model) } : null}
+                onModel={setPickedModel}
+                projectName={project.name} parentLabel={parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
             ) : (
               <div className={styles.body}>
                 {agentField}
@@ -829,6 +842,8 @@ function RecapFoot({ launch, onBack, onStart }: { launch: LaunchState; onBack():
 
 // sessions-live FR-61: what will start, where and how, before it starts; its actions are in RecapFoot.
 function Recap({
+  models,
+  onModel,
   projectName,
   parentLabel,
   folder,
@@ -841,6 +856,9 @@ function Recap({
   onName,
   onStart,
 }: {
+  // FR-61: « Modèle », none while the settings are unread.
+  models: { options: { value: string; label: string }[]; value: string } | null;
+  onModel(value: string): void;
   projectName: string;
   // FR-102: the orchestrator the session starts under.
   parentLabel: string | null;
@@ -887,6 +905,22 @@ function Recap({
         <code className={styles.flag}>--permission-mode auto</code>
         <span className={styles.hint}>{t("sessions.recap.autoModeHint")}</span>
       </div>
+      {models !== null && (
+        <div className={styles.model}>
+          <Field label={t("sessions.recap.model")} error={null}>
+            {(control) => (
+              <Select {...control} value={models.value} disabled={launch.isPending} onChange={(event) => onModel(event.target.value)}>
+                {models.options.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          {models.value !== optionOf(null) && <code className={styles.flag}>--model {models.value}</code>}
+        </div>
+      )}
       <div className={styles.name}>
         <Field label={t("sessions.recap.name")} error={null}>
           {(control) => (

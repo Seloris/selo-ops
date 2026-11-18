@@ -413,7 +413,7 @@ describe("« Ajouter une sous-session » (sessions-live FR-102, `session` BR-38)
 
 describe("« Agent » (sessions-live FR-108)", () => {
   const p = project("C--code-selo-ops", "C:/code/selo-ops");
-  const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "selo-ops", targetId: "C--code-selo-ops", kind: "devAgent", sessionId: "dev-1", isEnabled: true, ...overrides });
+  const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "selo-ops", targetId: "C--code-selo-ops", kind: "devAgent", sessionId: "dev-1", isEnabled: true, model: "default", ...overrides });
 
   it("offers the project's dev agent, then its bug monitor when it has one, named after the project", () => {
     const choices = agentChoicesOf(p, [agent({ kind: "bugMonitor", sessionId: "mon-1" }), agent(), agent({ targetId: "other", sessionId: "x" })], false);

@@ -920,7 +920,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started) */
+        /** Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started), and/or save its model for its next start */
         put: {
             parameters: {
                 query?: never;
@@ -934,7 +934,8 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        isEnabled: boolean;
+                        isEnabled?: boolean;
+                        model?: components["schemas"]["AgentModel"];
                     };
                 };
             };
@@ -946,7 +947,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description The kind is neither bugMonitor nor devAgent, or isEnabled is missing */
+                /** @description The kind is neither bugMonitor nor devAgent, or neither isEnabled nor model is given */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2723,7 +2724,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once a minute: both null when unavailable */
+        /** The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once every 5 minutes; while unavailable, the last quotas read, a window past its reset time null; both null when none has been read */
         get: {
             parameters: {
                 query?: never;
@@ -3035,9 +3036,12 @@ export interface components {
             kind: components["schemas"]["AgentKind"];
             sessionId: string | null;
             isEnabled: boolean;
+            model: components["schemas"]["AgentModel"];
         };
         /** @enum {string} */
         AgentKind: "bugMonitor" | "devAgent";
+        /** @enum {string|null} */
+        AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
         DevAgent: {
             sessionId: string;
         };
@@ -3142,7 +3146,10 @@ export interface components {
             name?: string;
             bugId?: string;
             landing?: string;
+            model?: components["schemas"]["LaunchModel"];
         };
+        /** @enum {string|null} */
+        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
         };
@@ -3372,6 +3379,7 @@ export interface components {
                 models: ("opus" | "sonnet" | "haiku" | "fable")[];
             };
             seloOps: components["schemas"]["SeloOpsSettings"];
+            claudeCodeModel: string | null;
         };
         SeloSettingValues: {
             SELO_MODELS: string | null;
@@ -3391,6 +3399,8 @@ export interface components {
             waitSeconds: number;
             whisperProgram: string | null;
             whisperModel: string | null;
+            sessionModel: components["schemas"]["LaunchModel"];
+            orchestratorModel: components["schemas"]["AgentModel"];
         };
         ProjectSeloSettings: {
             path: string;
@@ -3453,6 +3463,8 @@ export interface components {
                 waitSeconds?: number;
                 whisperProgram?: string | null;
                 whisperModel?: string | null;
+                sessionModel?: components["schemas"]["LaunchModel"];
+                orchestratorModel?: components["schemas"]["AgentModel"];
             };
         };
         StatsResponse: {

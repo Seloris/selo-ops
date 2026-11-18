@@ -31,6 +31,7 @@ import {
   WHISPER_PATHS,
   type WhisperPath,
 } from "./settingsForm.ts";
+import { agentModelOf, launchModelOf, modelOptions, optionOf } from "./launchModels.ts";
 import styles from "./SettingsDialog.module.css";
 
 // The agent each role runs, as selo names it.
@@ -214,6 +215,29 @@ export function SettingsDialog({
             />
             <span className={styles.flag}>{t("settings.bugMonitor.where")}</span>
             <span className={styles.desc}>{t("settings.bugMonitor.desc")}</span>
+          </div>
+          {/* app FR-13, `settings` BR-11, BR-12: Selo Ops' own, the same for every browser. */}
+          <div className={styles.model}>
+            <span className={styles.name}>{t("settings.sessionModel.label")}</span>
+            <Select aria-label={t("settings.sessionModel.label")} value={optionOf(choices.sessionModel)} onChange={(event) => setChoices((c) => ({ ...c, sessionModel: launchModelOf(event.target.value) }))}>
+              {modelOptions(settings.claudeCodeModel).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+            <span className={styles.desc}>{t("settings.sessionModel.desc")}</span>
+          </div>
+          <div className={styles.model}>
+            <span className={styles.name}>{t("settings.orchestratorModel.label")}</span>
+            <Select aria-label={t("settings.orchestratorModel.label")} value={optionOf(choices.orchestratorModel)} onChange={(event) => setChoices((c) => ({ ...c, orchestratorModel: agentModelOf(event.target.value) }))}>
+              {modelOptions(settings.claudeCodeModel, choices.sessionModel).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+            <span className={styles.desc}>{t("settings.orchestratorModel.desc")}</span>
           </div>
         </fieldset>
         <fieldset className={styles.section}>

@@ -68,6 +68,7 @@ import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useAgentMutation } from "../data/useAgentMutation.ts";
 import type { AgentActions } from "../ui/AgentControls.tsx";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { launchModelsOf, modelLabel, type LaunchModel } from "../../settings/ui/launchModels.ts";
 import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, launchErrorKey, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
@@ -238,6 +239,9 @@ export function SessionsLivePage() {
   // from its first try, before the retries end.
   const cliLaunch = useCliLaunchQuery();
   const newSessionOff = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
+  // `settings` BR-11, BR-12: the launch models, for the recap, « Faire un retour », the agent rows and « Action suivante ».
+  const launchModels = launchModelsOf(cliLaunch.data);
+  const newSessionModel = launchModels ? modelLabel(launchModels.sessionModel, launchModels.claudeCodeModel) : t("sessions.facts.unknown");
   const isNewSessionOff = newSessionOff !== null;
   const newSessionOffText = newSessionOff && t(`sessions.new.${newSessionOff}`);
   const launch = useLaunchSessionMutation();
@@ -539,7 +543,7 @@ export function SessionsLivePage() {
   // sessions-live FR-99: « Bug » sends the session to the bug monitor (`bug-monitor` BR-08); « Autre » starts a new
   // session in the checkout holding its folder, the person's text after the session's reference, in the « Mode auto »
   // FR-61 last remembered (`session` BR-24). A refused or failed send keeps the dialog, its reason under the button.
-  const sendFeedback = (s: Session, kind: FeedbackKind, text: string) => {
+  const sendFeedback = (s: Session, kind: FeedbackKind, text: string, model?: LaunchModel) => {
     setFeedbackSend({ sessionId: s.id, isPending: true, error: null });
     const fail = (error: string) => setFeedbackSend((cur) => (cur?.sessionId === s.id ? { sessionId: s.id, isPending: false, error } : cur));
     const sent = (toast: Omit<ToastState, "id">) => {
@@ -563,7 +567,7 @@ export function SessionsLivePage() {
         if (!request) return fail(t("sessions.bugAnalysis.noProject"));
         const { project, folder, command, title, isAutoMode } = request;
         feedbackLaunch.mutate(
-          { projectId: project.id, body: { folder, command, title, isAutoMode } },
+          { projectId: project.id, body: { folder, command, title, isAutoMode, ...(model === undefined ? {} : { model }) } },
           {
             onSuccess: () => sent({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
             onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
@@ -639,6 +643,8 @@ export function SessionsLivePage() {
     },
     busy: agentMutation.isPending ? agentMutation.variables.agent : null,
     off: newSessionOffText,
+    onModel: (agent, model) => agentMutation.mutate({ agent, model }, { onSuccess: () => showToast({ title: t("sessions.agent.modelSaved") }), onError: agentFailed }),
+    models: launchModels && { general: launchModels.sessionModel, claudeCode: launchModels.claudeCodeModel },
   };
 
   // sessions-live FR-108: « Agent » of the « Nouvelle session » window, a greyed agent activated as its row does (FR-103).
@@ -827,7 +833,7 @@ export function SessionsLivePage() {
 
   // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
   // FR-107: a bug's fix named after the bug, the bug then reading « lancé ».
-  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, parentSessionId, name }: LaunchRequest) => {
+  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, parentSessionId, name, model }: LaunchRequest) => {
     const bug = newSession?.bug;
     launch.mutate(
       {
@@ -841,6 +847,7 @@ export function SessionsLivePage() {
           ...(freeSessionId === undefined ? {} : { freeSessionId }),
           ...(parentSessionId === undefined ? {} : { parentSessionId }),
           ...(name === undefined ? {} : { name }),
+          ...(model === undefined ? {} : { model }),
           ...(bug === undefined ? {} : { bugId: bug.id }),
         },
       },
@@ -1076,6 +1083,7 @@ export function SessionsLivePage() {
             between={sideGrip}
             session={selected}
             projectName={projectName(selected.projectId)}
+            newSessionModel={newSessionModel}
             now={now}
             isPluginOutdated={outdatedIds.has(selected.id)}
             foldedSections={folded}
@@ -1191,7 +1199,8 @@ export function SessionsLivePage() {
                 ? t("sessions.bugAnalysis.monitorDisabled")
                 : null
           }
-          onSend={(kind, text) => sendFeedback(analysisFor, kind, text)}
+          models={launchModels}
+          onSend={(kind, text, model) => sendFeedback(analysisFor, kind, text, model)}
           onClose={() => setAnalysisFor(null)}
         />
       )}
@@ -1224,6 +1233,7 @@ export function SessionsLivePage() {
           onRecapOpen={() => launch.reset()}
           onLaunch={startSession}
           agents={agentPicker}
+          models={launchModels}
           // A start under way finishes in the window: its toast or its error stays seen.
           onClose={() => {
             if (!launch.isPending) setNewSession(null);

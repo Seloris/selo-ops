@@ -87,6 +87,7 @@
 
 .preset,
 .wait,
+.model,
 .role,
 .option {
   display: grid;
@@ -101,6 +102,17 @@
   grid-template-columns: auto 1fr;
   gap: 6px 14px;
   padding: 10px 12px;
+}
+
+/* app FR-13: a launch model, its name, its menu at the end, its line under them. */
+.model {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  padding: 10px 12px;
+}
+
+.model > .desc {
+  padding-left: 0;
 }
 
 .preset > [role="group"],

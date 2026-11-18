@@ -4,6 +4,8 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
+import { Select } from "../../../shared/ui/Select.tsx";
+import { launchModelOf, optionOf, presetModelOptions, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { BUG_ANALYSIS_MAX } from "./bugAnalysis.ts";
 // The « Note » dialog's recipe (FR-40).
@@ -18,22 +20,27 @@ export function BugAnalysisDialog({
   isPending,
   error,
   bugOff,
+  models,
   onSend,
   onClose,
 }: {
   isPending: boolean;
   error: string | null;
   bugOff: string | null;
-  onSend(kind: FeedbackKind, text: string): void;
+  // « Autre »'s « Modèle », preset with « Modèle des sessions » (`settings` BR-11); undefined while unread: none sent.
+  models: LaunchModels | undefined;
+  onSend(kind: FeedbackKind, text: string, model?: LaunchModel): void;
   onClose(): void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState<FeedbackKind>("bug");
   const [text, setText] = useState("");
+  const [model, setModel] = useState<LaunchModel | undefined>(models?.sessionModel);
+  const shownModel = model ?? models?.sessionModel;
   const isOther = kind === "other";
   const blocked = isOther ? (text.trim() === "" ? t("sessions.bugAnalysis.emptyOther") : null) : bugOff;
   const send = () => {
-    if (!isPending && blocked === null) onSend(kind, text.trim());
+    if (!isPending && blocked === null) onSend(kind, text.trim(), ...(isOther && shownModel !== undefined ? [shownModel] : []));
   };
 
   useEffect(() => {
@@ -91,6 +98,19 @@ export function BugAnalysisDialog({
           )}
         </Field>
         <span className={styles.count}>{t("sessions.bugAnalysis.count", { count: text.length, max: BUG_ANALYSIS_MAX })}</span>
+        {isOther && models !== undefined && shownModel !== undefined && (
+          <Field label={t("sessions.bugAnalysis.model")} error={null}>
+            {(control) => (
+              <Select {...control} value={optionOf(shownModel)} disabled={isPending} onChange={(event) => setModel(launchModelOf(event.target.value))}>
+                {presetModelOptions(models.claudeCodeModel, models.sessionModel).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
         <div className={styles.actions}>
           <Button variant="quiet" disabled={isPending} onClick={onClose}>
             {t("sessions.bugAnalysis.cancel")}

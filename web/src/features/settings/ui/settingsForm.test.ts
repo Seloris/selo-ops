@@ -24,7 +24,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -112,6 +112,13 @@ describe("changesOf", () => {
     const on = choicesOf(empty, catalog, { ...off, cliLaunch: true, bugMonitor: true });
     expect(on.isBugMonitor).toBe(true);
     expect(changesOf(on, { ...on, isBugMonitor: false }, catalog)).toEqual({ seloOps: { bugMonitor: false } });
+  });
+
+  it("saves « Modèle des sessions » and « Modèle des orchestrateurs », « Selon Claude Code » as null (app FR-13)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial).toMatchObject({ sessionModel: "opus", orchestratorModel: "default" });
+    expect(changesOf(initial, { ...initial, sessionModel: null, orchestratorModel: "haiku" }, catalog)).toEqual({ seloOps: { sessionModel: null, orchestratorModel: "haiku" } });
+    expect(changesOf(initial, { ...initial }, catalog)).toEqual({});
   });
 
   it("lets « Moniteur de bugs » be chosen only while « Lancer les sessions en CLI » is on (app FR-13)", () => {

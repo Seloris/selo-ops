@@ -47,6 +47,7 @@ export function SessionDetail({
   between,
   session: s,
   projectName,
+  newSessionModel,
   now,
   isPluginOutdated,
   foldedSections,
@@ -84,6 +85,8 @@ export function SessionDetail({
   between: ReactNode;
   session: Session;
   projectName: string;
+  // FR-66: the model a new session takes, « Modèle des sessions » (`settings` BR-11), worded.
+  newSessionModel: string;
   now: number;
   isPluginOutdated: boolean;
   foldedSections: readonly DetailSection[];
@@ -170,7 +173,7 @@ export function SessionDetail({
   const choice = launchChoiceOf(s, actions.onStartNext !== undefined);
   const worktree = worktreeOf(s.folder);
   const landingSession = landing.line !== null && landing.line.kind !== "entry" ? landing.line.session : null;
-  const newFolder = worktree !== null ? t("sessions.launch.newHintWorktree", { name: worktree }) : t("sessions.launch.newHint", { folder: projectName });
+  const newFolder = worktree !== null ? t("sessions.launch.newHintWorktree", { name: worktree, model: newSessionModel }) : t("sessions.launch.newHint", { folder: projectName, model: newSessionModel });
   const firstNext = next[0];
   const nextSection = firstNext && (
     <Section icon={<PromptIcon />} hue="next" title={t("sessions.actions.next")} summary={firstNext.command} {...fold("next")}>
