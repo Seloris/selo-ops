@@ -83,14 +83,16 @@ export function Modal({
       ref={ref}
       className={styles.modal}
       aria-labelledby={titleId}
-      onClose={() => {
+      onClose={(event) => {
+        // A dialog nested in this one (a confirmation, a form) closes alone: its event bubbles here in React.
+        if (event.target !== event.currentTarget) return;
         // The dialog unmounts on close: leave its full screen now, not in an effect that will never run.
         if (document.fullscreenElement === ref.current) void document.exitFullscreen().catch(() => undefined);
         onClose();
       }}
       onCancel={(event) => {
         // Échap in the full screen only leaves it.
-        if (!isFull) return;
+        if (event.target !== event.currentTarget || !isFull) return;
         event.preventDefault();
         setFull(false);
       }}

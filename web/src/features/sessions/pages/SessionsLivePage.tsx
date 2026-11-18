@@ -249,7 +249,8 @@ export function SessionsLivePage() {
   const agentMutation = useAgentMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
-  const isDialogOpen = noteFor !== null || analysisFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  // The Atelier's window (`workbench` FR-01) holds the keys while it is open.
+  const isDialogOpen = params.has("atelier") || noteFor !== null || analysisFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
   // screen when it allows it; not remembered.

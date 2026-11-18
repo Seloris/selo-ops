@@ -16,19 +16,19 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 - **FR-11** — « Lancer le landing », shown for a « Prêt » entry that is not orphan whatever the mode and the dev agent, starts at once through Selo Ops' launch (`session` BR-24) the landing session of its worktree (`session` BR-47), in the project's checkout, in auto mode, its request the landing a dev agent's landing child gets (`dev-agent` BR-03), with the toast « Landing lancé »; disabled with « Landing déjà lancé pour ce commit » on hover once a landing session was launched for the entry's commit (`session` BR-49), and while it starts; a refused or failed start says why in the toast « Landing non lancé : {raison} », so that a project with no dev agent lands from its Atelier too.
 - **FR-05** — « Voir la session » opens in Sessions live the session that produced the entry's commit (`session` BR-47's rule), disabled with « Session introuvable dans l'export » on hover while none is found.
 - **FR-06** — « Ouvrir le worktree » opens the entry's worktree folder in the file explorer of the machine Selo Ops runs on, as `bugs` FR-08 does, only a folder git records as a worktree of the project (`project` BR-07), never a file; a path git does not record, a folder gone or an explorer that cannot start said in the toast « Dossier non ouvert : {raison} ».
-- **FR-07** — « Retirer de la liste » asks in the page « Retirer cette entrée ? », saying that only the entry goes, the worktree and its branch staying; confirmed, the entry's file is deleted, the detail closes and « Entrée retirée » shows; a failed removal keeps the entry and the question with its error.
+- **FR-07** — « Retirer de la liste » asks in the Atelier « Retirer cette entrée ? », saying that only the entry goes, the worktree and its branch staying; confirmed, the entry's file is deleted, the detail closes and « Entrée retirée » shows; a failed removal keeps the entry and the question with its error.
 
 ## Idées
 
 - **FR-08** — « Idées » lists the project's ideas (`project` BR-08) in the file's order, each with its title (its text cut when it has none), scope and date; none says « Aucune idée notée ».
 - **FR-09** — A click on an idea opens its detail (title, scope, date, text) with « Lancer », which opens the « Nouvelle session » window (`sessions-live` FR-44) on this project with the idea's title and text as its request, not sent, every choice open to change.
 
-## Whole page
+## Whole Atelier
 
-- **FR-10** — Every text the page shows is in French: a refused or failed read, land or removal is worded by the page from the problem's code, any other failure reading « erreur inconnue ».
+- **FR-10** — Every text the Atelier shows is in French: a refused or failed read, land or removal is worded by the Atelier from the problem's code, any other failure reading « erreur inconnue ».
 
 ## Non-goals
 
-- Writing a landing entry or an idea: selo writes the entries and the person the ideas; the page removes an entry only (`project` BR-07, BR-08).
+- Writing a landing entry or an idea: selo writes the entries and the person the ideas; the Atelier removes an entry only (`project` BR-07, BR-08).
 
 Retired:

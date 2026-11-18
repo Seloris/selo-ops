@@ -163,13 +163,14 @@ export function ProjectsPage() {
   // projects FR-10: Échap leaves the full screen first, then closes the panel.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // The Atelier's window (`workbench` FR-01) holds Échap while it is open.
+      if (e.key !== "Escape" || params.has("atelier")) return;
       if (isFullscreen) setFullscreen(false);
       else if (path !== null || isAsking) closePanel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isFullscreen, path, isAsking, closePanel]);
+  }, [isFullscreen, path, isAsking, closePanel, params]);
 
   // sessions-live FR-27, for this page's panel: its own remembered width.
   const updateWidth = (width: number | null) => {
