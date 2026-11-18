@@ -7,7 +7,7 @@ import type { LandingsResponse } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 // `dev-agent` BR-07: what the dev agent is told to do with a worktree to land: land it now (`auto`), ask the person first
-// (`manual`, `supervised`), or the person's yes from the Atelier's « Lander » (`workbench` FR-04).
+// (`manual`, `supervised`), or the person's yes from the Atelier's « Merger » (`workbench` FR-04).
 export type LandHow = "now" | "ask" | "yes";
 
 export interface Land {
@@ -20,7 +20,7 @@ export interface Land {
 
 export type SeloMode = "manual" | "supervised" | "auto";
 
-// `workbench` FR-04: the entries whose « Lander » was sent, `{project}:{worktree}@{sha}`.
+// `workbench` FR-04: the entries whose « Merger » was sent, `{project}:{worktree}@{sha}`.
 const LANDS_REQUESTED = "devAgentLandsRequested";
 const keyOf = (projectId: string, e: { worktree: string; sha: string }) => `${projectId}:${e.worktree}@${e.sha}`;
 const lastSentOf = (sent: Set<string>, key: string) => (sent.has(`${key}:now`) ? "now" : sent.has(`${key}:ask`) ? "ask" : null);
@@ -51,7 +51,7 @@ export function createLandService({
   const sentKeys = async () => sentKeysOf(sentSchema.safeParse(await appSettings.read(LANDS_SENT)).data ?? []);
 
   return {
-    // `workbench` FR-02, FR-04: the entries, each with its « Lander » sent and the last event sent for its commit.
+    // `workbench` FR-02, FR-04: the entries, each with its « Merger » sent and the last event sent for its commit.
     async landings(projectId: string): Promise<LandingsResponse> {
       const { entries, skippedFiles } = projects.landings(projectId);
       const sent = await sentKeys();
@@ -65,13 +65,13 @@ export function createLandService({
       };
     },
 
-    // `workbench` FR-04: the person's yes, an event of its own, once per commit; refused where « Lander » does not show.
+    // `workbench` FR-04: the person's yes, an event of its own, once per commit; refused where « Merger » does not show.
     async land(projectId: string, worktree: string): Promise<void> {
       const entry = projects.landingEntry(projectId, worktree);
       if (entry.isOrphan) throw new ConflictError("landing_orphan", "git records no worktree at the entry's folder");
       if (entry.status !== "ready") throw new ConflictError("landing_not_ready", `The entry is ${entry.status}`);
       const key = keyOf(projectId, entry);
-      // `dev-agent` BR-07: an entry sent `ask` before a switch to `auto` keeps its « Lander » until its `now` goes.
+      // `dev-agent` BR-07: an entry sent `ask` before a switch to `auto` keeps its « Merger » until its `now` goes.
       if (modeOf(projectId) === "auto" && lastSentOf(await sentKeys(), key) !== "ask") throw new ConflictError("landing_mode_auto", "In mode auto the dev agent lands on its own");
       const devAgentId = (await devAgentsByProject())[projectId];
       if (devAgentId === undefined) throw new ConflictError("no_dev_agent", "No dev agent is recorded for this project");

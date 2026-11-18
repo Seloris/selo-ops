@@ -135,7 +135,7 @@ export const landingEntrySchema = z
     reason: z.string().nullable(),
     // git records no worktree at its folder.
     isOrphan: z.boolean(),
-    // `workbench` FR-04: the person's « Lander » already sent for this commit.
+    // `workbench` FR-04: the person's « Merger » already sent for this commit.
     isRequested: z.boolean(),
     // `dev-agent` BR-07: the last event sent to the dev agent for this commit, `now` or `ask`; null before any.
     lastSent: z.enum(["now", "ask"]).nullable(),

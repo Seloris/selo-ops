@@ -10,7 +10,7 @@
    --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
    --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
    --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
-   --lane-landing        a landing session's « landing » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
    --mark                a control that holds something of the person's (the session's note button): blue
    --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
    --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
@@ -339,7 +339,7 @@
 }
 
 /* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
-   « Prêt » emerald, « Landing… » sky, « Échec » coral, « Orphelin » slate; no state colour. */
+   « Prêt » emerald, « Merging… » sky, « Échec » coral, « Orphelin » slate; no state colour. */
 :root {
   --land-ready: var(--bug-fixed);
   --land-landing: var(--bug-launched);

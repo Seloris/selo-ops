@@ -227,7 +227,7 @@ export function LiveDots({ items }: { items: LiveItem[] }) {
   );
 }
 
-// projects FR-06: each count large, its label below; a tile with `onOpen` is a button (the ideas and « à lander » open the
+// projects FR-06: each count large, its label below; a tile with `onOpen` is a button (the ideas and « PR » open the
 // project's Atelier).
 export function Tiles({ tiles }: { tiles: { label: string; value: ReactNode; kind?: SpecKind; onOpen?: () => void }[] }) {
   return (

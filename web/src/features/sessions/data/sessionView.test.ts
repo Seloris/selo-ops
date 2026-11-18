@@ -810,7 +810,7 @@ describe("landingLineOf (sessions-live FR-105)", () => {
     expect(landingLineOf({ ...landing, landingOf: "gone" }, [landing])).toBeNull();
   });
 
-  it("reads « en cours » until the landing session is done, then « landé », an « Échec » left winning", () => {
+  it("reads « en cours » until the landing session is done, then « mergé », an « Échec » left winning", () => {
     const landing = buildSession({ isLanding: true, state: "working" });
     const landed = buildSession({ landedBy: landing.id, landingEntry: { worktree: "w", status: "ready" } });
     expect(landingLineOf(landed, [landed, landing])?.kind).toBe("landing");

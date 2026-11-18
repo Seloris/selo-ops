@@ -7,7 +7,7 @@ export type Tab = "landings" | "ideas";
 export type EntryStatus = "ready" | "landing" | "failed" | "orphan";
 export type SeloMode = "manual" | "supervised" | "auto";
 
-// `workbench` FR-01: « À lander » on opening, and for an address naming no known segment (a former `?tab=changelog` too).
+// `workbench` FR-01: « PR » on opening, and for an address naming no known segment (a former `?tab=changelog` too).
 export const tabOf = (value: string | null): Tab => (value === "ideas" ? value : "landings");
 
 // `workbench` FR-01, FR-03: the address parameters that open a project's Atelier, on a segment or on an entry.
@@ -21,7 +21,7 @@ export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status
 // Each status in its own token (web CLAUDE.md, Design), in its tag and its dot.
 export const statusColor = (status: EntryStatus) => `var(--land-${status})`;
 
-// `workbench` FR-04: « Lander » for a « Prêt » entry not orphan while the mode is not « Auto », or whose last event was
+// `workbench` FR-04: « Merger » for a « Prêt » entry not orphan while the mode is not « Auto », or whose last event was
 // `ask` (`dev-agent` BR-07), and not launched from the page (FR-11); disabled while no dev agent is recorded, and once asked; switched off, its yes kept; hidden
 // while the mode is not known yet.
 export type LandAvailability = "hidden" | "noAgent" | "agentOff" | "requested" | "ready";
@@ -38,14 +38,14 @@ export function landAvailability(
   return e.isRequested ? "requested" : "ready";
 }
 
-// `workbench` FR-11: « Lancer le landing » for a « Prêt » entry not orphan, whatever the mode and the dev agent; disabled
+// `workbench` FR-11: « Lancer le merge » for a « Prêt » entry not orphan, whatever the mode and the dev agent; disabled
 // once a landing session was launched for its commit (`session` BR-49).
 export type LaunchAvailability = "hidden" | "launched" | "ready";
 
 export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "isLaunched">): LaunchAvailability =>
   statusOf(e) !== "ready" ? "hidden" : e.isLaunched ? "launched" : "ready";
 
-// `workbench` FR-04: « Demandé à l'agent dev » on a « Prêt » entry whose « Lander » was sent.
+// `workbench` FR-04: « Demandé à l'agent dev » on a « Prêt » entry whose « Merger » was sent.
 export const isAsked = (e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested">) => e.isRequested && statusOf(e) === "ready";
 
 const TITLE_MAX = 80;

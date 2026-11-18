@@ -423,7 +423,7 @@ describe("earlierRuns", () => {
 });
 
 describe("bareStep of a landing session", () => {
-  it("reads « landing » in cyan", () => {
-    expect(bareStep({ isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isLanding: true })).toEqual({ label: "landing", color: "var(--lane-landing)" });
+  it("reads « merge » in cyan", () => {
+    expect(bareStep({ isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isLanding: true })).toEqual({ label: "merge", color: "var(--lane-landing)" });
   });
 });

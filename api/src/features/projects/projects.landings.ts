@@ -128,7 +128,7 @@ export function landedSessionOf(files: SessionFile[], path: string, sha: string)
 // sessions-live FR-105: the version a landing gives, from the base checkout: the heading of the changelog that holds the
 // entry once the landing wrote it, else, planned, the next minor of VERSION (a major is the landing's choice, known once its
 // heading is written). Null without an entry's changelog line or a readable version.
-// The planned version is only for a landing still live (an entry « Prêt » or « landing »): a failed or dropped one whose line
+// The planned version is only for a landing still live (an entry « Prêt » (`ready`) or `landing`): a failed or dropped one whose line
 // never reached the base shows none.
 export interface LandingBase {
   lines: string[];

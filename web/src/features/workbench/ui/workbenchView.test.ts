@@ -9,7 +9,7 @@ describe("workbenchParams (workbench FR-01, FR-03)", () => {
 });
 
 describe("workbenchView", () => {
-  it("opens on « À lander » unless the address names the ideas, the journal being no segment", () => {
+  it("opens on « PR » unless the address names the ideas, the journal being no segment", () => {
     expect(tabOf(null)).toBe("landings");
     expect(tabOf("nope")).toBe("landings");
     expect(tabOf("ideas")).toBe("ideas");
@@ -21,7 +21,7 @@ describe("workbenchView", () => {
     expect(statusOf({ status: "failed", isOrphan: false })).toBe("failed");
   });
 
-  it("shows « Lander » for a « Prêt » entry not orphan outside mode auto, disabled with no dev agent, its yes kept while it is off", () => {
+  it("shows « Merger » for a « Prêt » entry not orphan outside mode auto, disabled with no dev agent, its yes kept while it is off", () => {
     const ready = { status: "ready" as const, isOrphan: false, isRequested: false, lastSent: null, isLaunched: false };
     const agent = { sessionId: "s1", isEnabled: true };
     expect(landAvailability(ready, "manual", agent)).toBe("ready");
@@ -34,7 +34,7 @@ describe("workbenchView", () => {
     expect(landAvailability({ ...ready, isOrphan: true }, "manual", agent)).toBe("hidden");
   });
 
-  it("disables « Lander » once asked, the entry reading « Demandé à l'agent dev » while « Prêt »", () => {
+  it("disables « Merger » once asked, the entry reading « Demandé à l'agent dev » while « Prêt »", () => {
     const asked = { status: "ready" as const, isOrphan: false, isRequested: true, lastSent: "ask" as const, isLaunched: false };
     expect(landAvailability(asked, "manual", { sessionId: "s1", isEnabled: true })).toBe("requested");
     expect(landAvailability(asked, "manual", { sessionId: "s1", isEnabled: false })).toBe("agentOff");
@@ -43,14 +43,14 @@ describe("workbenchView", () => {
     expect(isAsked({ ...asked, isRequested: false })).toBe(false);
   });
 
-  it("keeps « Lander » in mode auto for an entry whose last event was `ask`, until its `now` goes", () => {
+  it("keeps « Merger » in mode auto for an entry whose last event was `ask`, until its `now` goes", () => {
     const ready = { status: "ready" as const, isOrphan: false, isRequested: false, isLaunched: false };
     const agent = { sessionId: "s1", isEnabled: true };
     expect(landAvailability({ ...ready, lastSent: "ask" }, "auto", agent)).toBe("ready");
     expect(landAvailability({ ...ready, lastSent: "now" }, "auto", agent)).toBe("hidden");
   });
 
-  it("shows « Lancer le landing » for a « Prêt » entry not orphan, disabled once launched for its commit", () => {
+  it("shows « Lancer le merge » for a « Prêt » entry not orphan, disabled once launched for its commit", () => {
     const ready = { status: "ready" as const, isOrphan: false, isLaunched: false };
     expect(launchAvailability(ready)).toBe("ready");
     expect(launchAvailability({ ...ready, isLaunched: true })).toBe("launched");

@@ -94,7 +94,7 @@ export function worktreeOf(folder: string): string | null {
 }
 
 // sessions-live FR-105: the detail's landing line: the session a landing session lands, the landing session of a landed
-// one (« en cours » until it is done), else the landing entry of its worktree, an « Échec » winning over « landé »; null
+// one (« en cours » until it is done), else the landing entry of its worktree, an « Échec » winning over « mergé »; null
 // when none is known.
 export type LandingLine =
   | { kind: "lands" | "landing" | "landed"; session: Session }
