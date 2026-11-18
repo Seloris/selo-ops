@@ -5,6 +5,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bugSchema, bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
 import { BUG_EVENTS_TITLE } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { LaunchError } from "../../src/features/launches/launches.launcher.js";
@@ -162,6 +163,27 @@ describe("bugs", () => {
       expect(ctx.bugs.read(`${bug.id}.json`)).toEqual({ ...bug, status: "launched", updatedAt: "2026-11-17T12:00:00.000Z" });
       const [listed] = bugsResponseSchema.parse((await request(ctx.app).get("/v1/bugs").expect(200)).body).bugs;
       expect(listed!.fixSession).toEqual({ sessionId: LAUNCHED_SESSION_ID, title: "Corrige le bug", launchedAt: "2026-11-17T12:00:00.000Z" });
+    });
+
+    it("sets the bug « lancé » and links the fix to the parent it names, as an analysis session's « Oui » does (`bug-monitor` BR-08)", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug();
+      seed(bug);
+      const { root, id } = seedSeloOps();
+      const monitorId = "0b6c2f1e-7d4a-4c39-9a5e-3f8d1c2b4e70";
+
+      // Act
+      await request(ctx.app)
+        .post(`/v1/projects/${id}/sessions`)
+        .send({ folder: root, command: "/selo-flow:pilot Corrige le bug --fastlane --worktree --autonomous", title: "Corrige le bug", isAutoMode: true, bugId: bug.id, parentSessionId: monitorId })
+        .expect(201);
+
+      // Assert
+      expect(ctx.bugs.read(`${bug.id}.json`)).toMatchObject({ status: "launched" });
+      expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId, p.how])).toEqual([[LAUNCHED_SESSION_ID, monitorId, "named"]]);
+      const [listed] = bugsResponseSchema.parse((await request(ctx.app).get("/v1/bugs").expect(200)).body).bugs;
+      expect(listed!.fixSession?.sessionId).toBe(LAUNCHED_SESSION_ID);
     });
 
     it("leaves the bug as it was when the launch fails", async () => {

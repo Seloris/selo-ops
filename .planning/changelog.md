@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Added — When a « Bug » feedback's analysis finds a simple bug (a fix on one page or one component), it asks you « Corriger … directement en fastlane ? »; on « Oui » the fix starts in its own worktree, under the bug monitor in Sessions live, and the bug turns « lancé ».
 - Changed — On Sessions live, a project's « Agent dev » now reads « agent » as its type of work, like the bug monitor, instead of « orchestrateur », in its row, its card and its detail; the other orchestrators keep « orchestrateur ».
 
 ## 2026-11-17

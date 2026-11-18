@@ -150,10 +150,30 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
     expect(prompt.startsWith(`${request}\nLe bouton reste gris\n\n`)).toBe(true);
     expect(prompt).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
     expect(prompt).toContain("their text above, when there is one, is your lead");
-    expect(prompt).toContain("fix nothing yourself, start no session, commit nothing");
+    expect(prompt).toContain("fix nothing yourself, start no session but the fixes the person accepts (step 6), commit nothing");
     expect(prompt).not.toContain("fix requests");
     expect(prompt).toContain("Look for bugs of Selo Ops or selo only");
     expect(prompt).toContain(`${place.bugsDir}/{id}.json`);
+  });
+
+  it("proposes a fastlane fix of each simple bug through the question tool, started on yes under the monitor", () => {
+    // Act
+    const prompt = bugAnalysisPromptOf(place, request, "", event());
+
+    // Assert
+    expect(prompt).toContain("judged simple: its fix on one page or one component, adding no page, entity nor business rule");
+    expect(prompt).toContain("through the AskUserQuestion tool, never in your text alone");
+    expect(prompt).toContain("A bug not simple gets no question");
+    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/sessions`);
+    expect(prompt).toContain('"folder":"C:/code/selo-ops"');
+    expect(prompt).toContain("--fastlane --worktree --autonomous");
+    expect(prompt).toContain('"isAutoMode":true,"bugId":"{bug id}","parentSessionId":"{monitor id}"');
+    expect(prompt).toContain("{monitor id}: the `parentId` of your own session's entry");
+    expect(prompt).toContain("when it is null or your entry is missing, start nothing");
+    // A fix prompt keeps code as it is: its backticks never reach a shell's double quotes.
+    expect(prompt).toContain("--data-binary @- <<'EOF', the body as plain JSON");
+    expect(prompt).toContain("so that the shell expands nothing of it and Selo Ops lists the session under {monitor id}");
+    expect(prompt).not.toContain("never type that id yourself");
   });
 
   it("stays within the first prompt's size whatever the session's fields", () => {
