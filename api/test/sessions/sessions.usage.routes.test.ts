@@ -277,6 +277,45 @@ describe("sessions usage", () => {
       expect(session.contextTokens).toBe(24_771);
     });
 
+    // Claude Code writes request snapshots of hundreds of KB between two calls: the last call sits far from the end.
+    const bulk = (kb: number) => [
+      { type: "api-request-shape", shape: { system: "é".repeat((kb * 1024) / 4) } },
+      { type: "attachment", attachment: { type: "prompt_snapshot", text: "x".repeat((kb * 1024) / 2) } },
+    ];
+
+    it("gives the last main call's context when megabytes of request lines follow it", async () => {
+      // Arrange
+      const transcriptPath = ctx.seed.transcript("C--code-ledger-api", "s-far-call", [
+        call({ input_tokens: 1, cache_read_input_tokens: 10, cache_creation_input_tokens: 5 }),
+        call({ input_tokens: 2, cache_read_input_tokens: 120_000, cache_creation_input_tokens: 3_000 }),
+        ...bulk(400),
+        ...bulk(400),
+        { type: "user", message: { role: "user", content: "Go on" } },
+      ]);
+      ctx.seed.session(buildSessionFile({ transcriptPath }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.contextTokens).toBe(123_002);
+    });
+
+    it("gives the last main call's context behind one line longer than a read", async () => {
+      // Arrange
+      const transcriptPath = ctx.seed.transcript("C--code-ledger-api", "s-long-line", [
+        call({ input_tokens: 3, cache_read_input_tokens: 60_000, cache_creation_input_tokens: 0 }),
+        { type: "attachment", attachment: { type: "prompt_snapshot", text: "x".repeat(600 * 1024) } },
+      ]);
+      ctx.seed.session(buildSessionFile({ transcriptPath }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.contextTokens).toBe(60_003);
+    });
+
     it("gives no context when the transcript holds no main call yet", async () => {
       // Arrange
       const transcriptPath = ctx.seed.transcript("C--code-ledger-api", "s-no-call", [{ type: "user", message: { role: "user", content: "Go" } }]);
@@ -297,6 +336,7 @@ describe("sessions usage", () => {
       ctx.seed.transcript(transcriptFolderOf(cwd), status.sessionId, [
         { type: "user", uuid: "u1", message: { role: "user", content: "Fix the build" } },
         call({ input_tokens: 4, cache_read_input_tokens: 50_000, cache_creation_input_tokens: 1_000 }),
+        ...bulk(400),
       ]);
 
       // Act

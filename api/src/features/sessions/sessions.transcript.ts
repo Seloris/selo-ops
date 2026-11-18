@@ -84,8 +84,6 @@ export function createImagePromptReader(): ImagePromptReader {
   };
 }
 
-// shortcut: the last 256 KB only; a last call followed by a bigger tool result reads as no context (BR-45) until the
-// next call; widen it if that shows.
 const TAIL_BYTES = 256 * 1024;
 
 // The last bytes only: a transcript grows to megabytes; the first line of the tail may be cut, it then fails to parse.
@@ -105,12 +103,15 @@ export function readTail(path: string): { lines: string[]; modifiedAt: number } 
 const usageNumber = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 
 // `session` BR-45: what the model read at the transcript's last main call (input, cache read, cache written), the tokens
-// its context holds; null when the lines hold no such call. The first line may be cut: it then fails to parse.
-export function contextOf(lines: string[]): number | null {
+// its context holds; undefined when the lines hold no such call nor compaction, older lines may. A cut line fails to parse.
+function scanContext(lines: string[]): number | null | undefined {
   for (let i = lines.length - 1; i >= 0; i--) {
+    const text = lines[i] ?? "";
+    // The request snapshots between two calls weigh hundreds of KB: never parsed.
+    if (!text.includes('"assistant"') && !text.includes('"compact_boundary"')) continue;
     let value: unknown;
     try {
-      value = JSON.parse(lines[i] ?? "");
+      value = JSON.parse(text);
     } catch {
       continue;
     }
@@ -124,7 +125,42 @@ export function contextOf(lines: string[]): number | null {
     const tokens = usageNumber(usage.input_tokens) + usageNumber(usage.cache_read_input_tokens) + usageNumber(usage.cache_creation_input_tokens);
     if (tokens > 0) return tokens;
   }
-  return null;
+  return undefined;
+}
+
+// Claude Code writes request snapshots of hundreds of KB between two calls, so the last call can sit megabytes from the
+// end: read backwards a tail at a time until one holds it.
+// shortcut: the last 4 MB only, a last call further back reads as none; widen it if that shows.
+const CONTEXT_MAX_BYTES = 4 * 1024 * 1024;
+
+// `session` BR-45 from the transcript's file; null when it is gone or its last 4 MB hold no main call.
+export function readContext(path: string): number | null {
+  const fd = openSync(path, "r");
+  try {
+    const { size } = fstatSync(fd);
+    let end = size;
+    // The bytes before the first line break of the chunk read last: a line cut by the chunk's start, joined to the next.
+    let carry = Buffer.alloc(0);
+    while (end > 0 && size - end < CONTEXT_MAX_BYTES) {
+      const start = Math.max(0, end - TAIL_BYTES);
+      const chunk = Buffer.alloc(end - start);
+      readSync(fd, chunk, 0, chunk.length, start);
+      const bytes = Buffer.concat([chunk, carry]);
+      end = start;
+      // A chunk inside one long line holds no whole line yet: all of it waits for the next.
+      const cut = start > 0 ? bytes.indexOf(10) + 1 : 0;
+      if (start > 0 && cut === 0) {
+        carry = bytes;
+        continue;
+      }
+      carry = bytes.subarray(0, cut);
+      const tokens = scanContext(bytes.subarray(cut).toString("utf8").split("\n"));
+      if (tokens !== undefined) return tokens;
+    }
+    return null;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 export type ContextReader = (path: string) => number | null;
@@ -138,7 +174,7 @@ export function createContextReader(): ContextReader {
       const stamp = `${size}:${mtimeMs}`;
       const cached = known.get(path);
       if (cached?.stamp === stamp) return cached.tokens;
-      const tokens = contextOf(readTail(path).lines);
+      const tokens = readContext(path);
       known.set(path, { stamp, tokens });
       return tokens;
     } catch {

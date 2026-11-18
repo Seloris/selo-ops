@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Fixed — In Sessions live, a session's context size (« ctx 142 k » on its row, « Contexte » on its card) no longer disappears while Claude works after a skill or a long prompt: it stays shown until the next call updates it.
 - Fixed — When a session rebases its worktree's branch, « Sessions live » now lists the commits as they are after the rebase, not their old hashes.
 - Fixed — In « Nouvelle session », removing the free session's exchange (« Retirer », or picking another project) now also empties the prefilled « Mets en œuvre ce que l’échange a conclu », so a session never starts on a request that points to an exchange it did not get; a request you rewrote stays.
 - Added — When a session of a project finishes its work committed on a worktree's branch not yet merged, whoever started it (you, the bug monitor, an orchestrator, the « Agent dev »), the project's « Agent dev » is now told to land it on the base branch on its own: you no longer have to ask, and a conflict or a dirty file still comes back to you.

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { ExportRun } from "./sessions.export.js";
 import { BACKGROUND_KIND } from "./sessions.links.js";
 import { cleanRequest } from "./sessions.service.js";
-import { contextOf, createTranscriptStartReader, readTail, type TranscriptStartReader } from "./sessions.transcript.js";
+import { createContextReader, createTranscriptStartReader, readTail, type ContextReader, type TranscriptStartReader } from "./sessions.transcript.js";
 
 // The sessions outside selo (`session` BR-12): a running Claude Code process whose session has no file in the ops export.
 // Only what Claude Code itself writes is read: its status file of the process (`{config dir}/sessions/*.json`) and the
@@ -241,10 +241,10 @@ function promptOf(value: unknown): { text: string; uuid: string | null } | null 
   return cleanRequest(text).text === "" ? null : { text, uuid: user.data.uuid ?? null };
 }
 
-export function readTranscript(path: string, transcriptStartOf: TranscriptStartReader): Transcript {
+export function readTranscript(path: string, transcriptStartOf: TranscriptStartReader, contextOf: ContextReader): Transcript {
   const { lines, modifiedAt } = readTail(path);
   const startedAt = transcriptStartOf(path);
-  const contextTokens = contextOf(lines);
+  const contextTokens = contextOf(path);
   let lastPrompt: string | null = null;
   let prompt: { text: string; uuid: string | null } | null = null;
   let model: string | null = null;
@@ -348,6 +348,7 @@ function exportTranscriptOf(projectsDir: string, session: OpenExportSession): st
 
 export function createOutsideSessionReader(statusDir: string, projectsDir: string): OutsideSessionReader {
   const transcriptStartOf = createTranscriptStartReader();
+  const contextOf = createContextReader();
   return {
     read: ({ exported, open = [], now }) => {
       // A crash leaves its file behind: only a live process counts. Two live files of one session (a resumed process):
@@ -369,7 +370,7 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
           const path = findTranscript(projectsDir, status.cwd, status.sessionId);
           let transcript: Transcript | null = null;
           try {
-            transcript = path === null ? null : readTranscript(path, transcriptStartOf);
+            transcript = path === null ? null : readTranscript(path, transcriptStartOf, contextOf);
           } catch {
             // gone or locked between the lookup and the read: the session shows without it until the next read
           }
