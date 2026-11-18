@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Fixed — In « Nouvelle session », a double click on « Lancer » (or Entrée in the name field plus a click) now starts one session, not two identical ones; the same holds when a bug's fix is launched from « Bugs ».
 - Changed — The Claude usage quota rings beside the search of « Sessions live » now take a colour by how full they are: green under 70 %, amber from 70 %, rose from 90 %.
 - Fixed — In Sessions live, a session's context size (« ctx 142 k » on its row, « Contexte » on its card) no longer disappears while Claude works after a skill or a long prompt: it stays shown until the next call updates it.
 - Fixed — When a session rebases its worktree's branch, « Sessions live » now lists the commits as they are after the rebase, not their old hashes.

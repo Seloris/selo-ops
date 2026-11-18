@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
@@ -131,6 +131,12 @@ export function NewSessionDialog({
   const [copied, setCopied] = useState<boolean | null>(null);
   const [isPickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // FR-62: one start launches one session. `launch.isPending` turns true only after a render, so a double click on
+  // « Lancer » (or Enter plus a click) would start twice: this flag is set at once, cleared when the start settles.
+  const isStarting = useRef(false);
+  useEffect(() => {
+    if (!launch.isPending) isStarting.current = false;
+  }, [launch.isPending, launch.error]);
 
   const list = projects ?? [];
   const project = list.find((p) => p.id === projectId) ?? (folder !== null ? projectOfFolder(folder, list) : null) ?? list[0] ?? null;
@@ -172,7 +178,8 @@ export function NewSessionDialog({
   };
   const start = () => {
     const launchName = launchNameOf(name);
-    if (project && target && isReady && !launch.isPending)
+    if (project && target && isReady && !launch.isPending && !isStarting.current) {
+      isStarting.current = true;
       onLaunch({
         project,
         folder: target,
@@ -184,6 +191,7 @@ export function NewSessionDialog({
         ...(form.parent ? { parentSessionId: form.parent.sessionId } : {}),
         ...(launchName === undefined ? {} : { name: launchName }),
       });
+    }
   };
 
   const requestArea = (label: string, placeholder: string, isBig = false) => (
