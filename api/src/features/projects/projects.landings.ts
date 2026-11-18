@@ -128,22 +128,35 @@ export function landedSessionOf(files: SessionFile[], path: string, sha: string)
 // sessions-live FR-105: the version a landing gives, from the base checkout: the heading of the changelog that holds the
 // entry once the landing wrote it, else, planned, the next minor of VERSION (a major is the landing's choice, known once its
 // heading is written). Null without an entry's changelog line or a readable version.
-export function landingVersionOf(mainRoot: string, changelog: string | null): { version: string; isPlanned: boolean } | null {
-  if (changelog === null || changelog === "") return null;
-  try {
-    const lines = readFileSync(join(mainRoot, ".planning", "changelog.md"), "utf8").split(/\r?\n/);
-    const at = lines.findIndex((l) => l.includes(changelog));
-    const heading = at < 0 ? undefined : /^## (\d+\.\d+) — /.exec(lines.slice(0, at).reverse().find((l) => l.startsWith("## ")) ?? "");
-    if (heading?.[1] !== undefined) return { version: heading[1], isPlanned: false };
-  } catch {
-    // No changelog to read: planned below.
-  }
-  try {
-    const current = /^(\d+)\.(\d+)$/.exec(readFileSync(join(mainRoot, "VERSION"), "utf8").trim());
-    return current ? { version: `${current[1]}.${Number(current[2]) + 1}`, isPlanned: true } : null;
-  } catch {
-    return null;
-  }
+// The planned version is only for a landing still live (an entry « Prêt » or « landing »): a failed or dropped one whose line
+// never reached the base shows none.
+export interface LandingBase {
+  lines: string[];
+  version: string | null;
+}
+
+// The base checkout's changelog and VERSION, read once per list by the caller.
+export function readLandingBase(mainRoot: string): LandingBase {
+  const read = (file: string) => {
+    try {
+      return readFileSync(join(mainRoot, file), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const current = /^(\d+)\.(\d+)$/.exec(read("VERSION").trim());
+  return { lines: read(join(".planning", "changelog.md")).split(/\r?\n/), version: current ? `${current[1]}.${Number(current[2]) + 1}` : null };
+}
+
+export function landingVersionOf(base: LandingBase, changelog: string | null, isLive: boolean): { version: string; isPlanned: boolean } | null {
+  const wanted = changelog?.trim().replace(/^- /, "");
+  if (wanted === undefined || wanted === "") return null;
+  // The whole line, with or without its « - »; a line above the first heading is the intro's.
+  const first = base.lines.findIndex((l) => l.startsWith("## "));
+  const at = first < 0 ? -1 : base.lines.findIndex((l, n) => n > first && l.trim().replace(/^- /, "") === wanted);
+  const heading = at < 0 ? null : /^## (\d+\.\d+) — /.exec(base.lines.slice(0, at).reverse().find((l) => l.startsWith("## ")) ?? "");
+  if (heading?.[1] !== undefined) return { version: heading[1], isPlanned: false };
+  return isLive && base.version !== null ? { version: base.version, isPlanned: true } : null;
 }
 
 export interface Idea {

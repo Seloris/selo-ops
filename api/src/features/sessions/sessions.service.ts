@@ -13,7 +13,7 @@ import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
-import { landedSessionOf, landingVersionOf, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
+import { landedSessionOf, landingVersionOf, readLandingBase, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import type { SessionArchiveRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
@@ -768,10 +768,15 @@ export function createSessionService({
         const entry = entriesOf(projectId).find((e) => e.worktree === lastSegment(root));
         return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status };
       };
+      const baseByRoot = new Map<string, LandingBase>();
       const linkOfLanding = new Map(landingLinksNow.map((l) => [l.sessionId, l]));
       const landingVersionOfSession = (session: { id: string; projectId: string }): Session["landingVersion"] => {
         const link = linkOfLanding.get(landingOfId.has(session.id) ? session.id : (landedById.get(session.id) ?? ""));
-        return link === undefined ? null : landingVersionOf(mainRootOf(session.projectId), link.changelog);
+        if (link === undefined) return null;
+        const root = mainRootOf(session.projectId);
+        const base = baseByRoot.get(root) ?? baseByRoot.set(root, readLandingBase(root)).get(root);
+        const isLive = entriesOf(session.projectId).some((e) => e.worktree === link.worktree && e.status !== "failed");
+        return base === undefined ? null : landingVersionOf(base, link.changelog, isLive);
       };
       const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | LandingFields>): Session => ({
         ...session,
