@@ -38,6 +38,7 @@ import {
   type Session,
 } from "../data/sessionView.ts";
 import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts";
+import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
 import { useArchiveSessionsMutation } from "../data/useArchiveSessionsMutation.ts";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
@@ -174,6 +175,7 @@ export function SessionsLivePage() {
   const nextLaunch = useLaunchSessionMutation();
   const fetchProjects = useFetchProjects();
   const now = useNow(1000);
+  const usageQuotas = useUsageQuotasQuery();
   const [params, setParams] = useSearchParams();
   const selectedId = params.get("session");
 
@@ -933,6 +935,8 @@ export function SessionsLivePage() {
               onSelect={() => !archiveMany.isPending && setPicked((current) => (current === null ? new Set() : null))}
               isZen={settings.isZen}
               onLeaveZen={toggleZen}
+              quotas={usageQuotas.isError ? undefined : usageQuotas.data}
+              now={now}
             />
           </div>
           <div className={styles.content}>

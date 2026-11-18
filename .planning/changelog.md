@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Added — Beside the search of « Sessions live », now narrower, your Claude usage quotas: the share of the 5-hour limit and of the weekly limit already used, each with when it resets; they stay hidden whenever Claude cannot be read.
 - Added — Each session's row and card on « Sessions live » now show its current context size (« ctx 142 k »), the exact count on hover.
 - Changed — On « Bugs », a bug has a single « Lancer la correction » button (« Envoyer au moniteur » is gone): its window opens pre-filled, selo choosing the lane in a new worktree, every choice still yours to change, and the fix then shows under the bug monitor in Sessions live.
 - Fixed — On Sessions live, an agent whose session is still open but hidden by a filter or a search no longer shows up as an « Agent dev · Fermé » row: it is hidden like any other session.

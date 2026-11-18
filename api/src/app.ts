@@ -48,6 +48,9 @@ import { settingsRoutes } from "./features/settings/settings.routes.js";
 import { createSettingsService } from "./features/settings/settings.service.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
+import type { UsageReader } from "./features/usage/usage.reader.js";
+import { usageRoutes } from "./features/usage/usage.routes.js";
+import { createUsageService } from "./features/usage/usage.service.js";
 import type { Clock } from "./shared/clock.js";
 import { errorHandler, rejectInvalidUtf8 } from "./shared/errors.js";
 import { hostGuard } from "./shared/hosts.js";
@@ -78,6 +81,8 @@ export interface AppContext {
   pusher: Pusher;
   // Transcribes a dictation (app FR-19): whisper.cpp in the server, a fake in the tests and the demo.
   transcriber: Transcriber;
+  // Reads the account's usage quotas (sessions-live FR-104): Claude's usage endpoint in the server, a fake in the tests and the demo.
+  usageReader: UsageReader;
   // `question` BR-04: 5 minutes unless a test says otherwise.
   questionTimeoutMs?: number;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
@@ -97,7 +102,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -160,6 +165,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
+  app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock });
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, clock });

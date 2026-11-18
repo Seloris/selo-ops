@@ -4,6 +4,20 @@ import type { Transcriber } from "../features/dictation/dictation.transcriber.js
 import type { Pusher } from "../features/push/push.pusher.js";
 import type { SessionScreenReader } from "../features/sessions/sessions.screen.js";
 import type { SessionStopper } from "../features/sessions/sessions.stopper.js";
+import type { UsageReader } from "../features/usage/usage.reader.js";
+import type { Clock } from "../shared/clock.js";
+
+// sessions-live FR-104: the demo never calls Claude: its quotas are fixed shares, the 5-hour window resetting in 2 h 15,
+// the weekly one in 3 days, from the moment of the read.
+export function createDemoUsageReader(clock: Clock): UsageReader {
+  return {
+    read: () => {
+      const now = clock.now().getTime();
+      const at = (ms: number) => new Date(now + ms).toISOString();
+      return Promise.resolve({ fiveHour: { utilization: 42, resetsAt: at(135 * 60_000) }, sevenDay: { utilization: 60, resetsAt: at(3 * 24 * 3_600_000) } });
+    },
+  };
+}
 
 // The demo never starts nor stops Claude Code: its launcher and its stopper answer a success after a short delay; a
 // launch answers a new session id the export never sees, so it shows « Démarrage… » then « Bloquée au démarrage »

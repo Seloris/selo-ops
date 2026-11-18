@@ -11,9 +11,10 @@ import { questionsResponseSchema } from "../../src/features/questions/questions.
 import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
+import { usageQuotasSchema } from "../../src/features/usage/usage.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoQuestionRunner } from "../../src/seed/demo.questions.js";
-import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber, DEMO_TRANSCRIPTION } from "../../src/seed/demo.launcher.js";
+import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber, createDemoUsageReader, DEMO_TRANSCRIPTION } from "../../src/seed/demo.launcher.js";
 import { createTestClock } from "../setup.js";
 
 async function demoApp() {
@@ -32,7 +33,7 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -53,6 +54,18 @@ describe("demo", { timeout: 30_000 }, () => {
     expect([isBugMonitorOn, isCliLaunchOn]).toEqual([true, false]);
     // `bugs` FR-05: Selo Ops' own project found in the export.
     expect(seloOpsProject).not.toBeNull();
+  });
+
+  it("gives both usage quotas through its fake, never Claude (sessions-live FR-104)", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const quotas = usageQuotasSchema.parse((await request(app).get("/v1/usage")).body);
+
+    // Assert
+    expect(quotas.fiveHour?.utilization).toBe(42);
+    expect(quotas.sevenDay?.utilization).toBe(60);
   });
 
   it("transcribes a dictation with its seeded program and model, through its fake", async () => {

@@ -13,6 +13,8 @@ import type { SessionScreenReader } from "../src/features/sessions/sessions.scre
 import type { SessionStopper } from "../src/features/sessions/sessions.stopper.js";
 import type { PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
 import type { RunningStatusFile } from "../src/features/sessions/sessions.outside.js";
+import type { UsageReader } from "../src/features/usage/usage.reader.js";
+import type { UsageQuotas } from "../src/features/usage/usage.schema.js";
 import type { Clock } from "../src/shared/clock.js";
 import { rootKeyOf } from "./factories.js";
 
@@ -334,6 +336,27 @@ function createFakeTranscriber() {
   return { transcriber, transcriptions, clear };
 }
 
+// Never Claude's usage endpoint: each read is counted and answers what the test set, unavailable by default.
+function createFakeUsageReader() {
+  const unavailable = (): Promise<UsageQuotas> => Promise.resolve({ fiveHour: null, sevenDay: null });
+  let outcome = unavailable;
+  let reads = 0;
+  const reader: UsageReader = {
+    read: () => {
+      reads += 1;
+      return outcome();
+    },
+  };
+  const answer = (next: () => Promise<UsageQuotas>) => {
+    outcome = next;
+  };
+  const clear = () => {
+    reads = 0;
+    outcome = unavailable;
+  };
+  return { reader, reads: () => reads, answer, clear };
+}
+
 export async function createTestContext({ questionTimeoutMs, replyStopPoll, webDir }: { questionTimeoutMs?: number; replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
@@ -352,6 +375,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
   const screen = createFakeScreenReader();
   const pusher = createFakePusher();
   const transcriber = createFakeTranscriber();
+  const usage = createFakeUsageReader();
   // A stopped process ends with its status file unless a test says otherwise: the test runner's own pid never ends.
   let processAlive: (pid: number) => boolean = () => false;
   const app = createApp({
@@ -368,6 +392,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     sessionScreenReader: screen.reader,
     pusher: pusher.pusher,
     transcriber: transcriber.transcriber,
+    usageReader: usage.reader,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(webDir === undefined ? {} : { webDir }),
@@ -392,6 +417,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     screen.clear();
     pusher.clear();
     transcriber.clear();
+    usage.clear();
     processAlive = () => false;
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
@@ -410,5 +436,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     bugs.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createApp } from "./app.js";
 import { readConfig } from "./config.js";
 import { migrateDatabase, openDatabase } from "./db/client.js";
@@ -9,6 +10,7 @@ import { createClaudeRunner } from "./features/questions/questions.runner.js";
 import { createClaudeScreenReader } from "./features/sessions/sessions.screen.js";
 import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
+import { createClaudeUsageReader } from "./features/usage/usage.reader.js";
 import { systemClock } from "./shared/clock.js";
 import { bindPort } from "./shared/listen.js";
 
@@ -39,6 +41,7 @@ const app = createApp({
   sessionScreenReader: createClaudeScreenReader({ bin: config.CLAUDE_BIN }),
   pusher: createWebPusher(),
   transcriber: createWhisperTranscriber(),
+  usageReader: createClaudeUsageReader({ readCredentials: () => readFileSync(config.claudeCredentialsFile, "utf8"), fetch: globalThis.fetch, clock: systemClock }),
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,
   rebuildStateFile: config.rebuildStateFile,

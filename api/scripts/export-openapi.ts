@@ -11,6 +11,7 @@ import "../src/features/remote/remote.schema.js";
 import "../src/features/sessions/sessions.schema.js";
 import "../src/features/settings/settings.schema.js";
 import "../src/features/stats/stats.schema.js";
+import "../src/features/usage/usage.schema.js";
 import { buildOpenApiDocument } from "../src/shared/openapi.js";
 
 const target = process.argv[2];

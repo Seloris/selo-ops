@@ -9,6 +9,8 @@ import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import type { Grouping, Project } from "../data/sessionView.ts";
 import styles from "./SettingsBar.module.css";
+import { UsageQuotas } from "./UsageQuotas.tsx";
+import { hasQuotas, type UsageQuotas as Quotas } from "./usageQuotas.ts";
 
 export type View = "list" | "cards";
 
@@ -43,6 +45,8 @@ export function SettingsBar({
   onSelect,
   isZen,
   onLeaveZen,
+  quotas,
+  now,
 }: {
   view: View;
   onView: (view: View) => void;
@@ -69,6 +73,9 @@ export function SettingsBar({
   onSelect(): void;
   isZen: boolean;
   onLeaveZen(): void;
+  // FR-104: undefined until read; hidden while neither window is known.
+  quotas: Quotas | undefined;
+  now: number;
 }) {
   const allOpen = projects.reduce((n, p) => n + p.openCount, 0);
   return (
@@ -87,6 +94,11 @@ export function SettingsBar({
           </kbd>
         )}
       </div>
+      {hasQuotas(quotas) && (
+        <div className={styles.quotas}>
+          <UsageQuotas quotas={quotas} now={now} />
+        </div>
+      )}
       <Dropdown
         trigger={
           <>

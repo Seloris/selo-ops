@@ -3238,6 +3238,44 @@
           "calls",
           "tokens"
         ]
+      },
+      "UsageQuotas": {
+        "type": "object",
+        "properties": {
+          "fiveHour": {
+            "$ref": "#/components/schemas/UsageQuota"
+          },
+          "sevenDay": {
+            "$ref": "#/components/schemas/UsageQuota"
+          }
+        },
+        "required": [
+          "fiveHour",
+          "sevenDay"
+        ]
+      },
+      "UsageQuota": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "utilization": {
+            "type": "number",
+            "minimum": 0
+          },
+          "resetsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "utilization",
+          "resetsAt"
+        ]
       }
     },
     "parameters": {}
@@ -5245,6 +5283,23 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/usage": {
+      "get": {
+        "summary": "The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once a minute: both null when unavailable",
+        "responses": {
+          "200": {
+            "description": "The usage quotas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageQuotas"
                 }
               }
             }
