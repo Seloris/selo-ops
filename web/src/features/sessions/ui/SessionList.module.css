@@ -3,6 +3,10 @@
    The rows share the list's columns (subgrid), so the first column fits every row of the list. */
 .rows {
   --badge-col: 150px;
+  /* sessions-live FR-91: the indent's step, where its guide lines start, and the elbow's height (the first line's middle). */
+  --guide-step: 16px;
+  --guide-x: 16px;
+  --elbow-y: 13px;
   display: grid;
   grid-template-columns: minmax(var(--badge-col), max-content) minmax(0, 1fr) auto auto;
   row-gap: 1px;
@@ -12,11 +16,17 @@
 }
 
 .row {
+  position: relative;
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
   align-items: center;
   border-radius: calc(var(--radius-control) - 2px);
+}
+
+/* sessions-live FR-91: a sub-session's row on a lighter tint than a top-level row; any other tint wins over it. */
+.child {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
 }
 
 .row:hover {
@@ -32,6 +42,17 @@
 
 .monitor.selected {
   box-shadow: inset 3px 0 0 var(--monitor), inset 0 0 0 1.5px var(--text-muted);
+}
+
+/* sessions-live FR-109: a dev agent's row, the same stripe and tint in the dev agents' blue; a waiting state's tint wins. */
+.devAgent,
+.devAgent:hover {
+  background: var(--dev-agent-soft);
+  box-shadow: inset 3px 0 0 var(--dev-agent);
+}
+
+.devAgent.selected {
+  box-shadow: inset 3px 0 0 var(--dev-agent), inset 0 0 0 1.5px var(--text-muted);
 }
 
 .warn,
@@ -61,7 +82,7 @@
   column-gap: 12px;
   row-gap: 1px;
   align-items: center;
-  padding: 4px 8px 4px 10px;
+  padding: 3px 8px 3px 10px;
   font: inherit;
   font-size: 0.9em;
   text-align: left;
@@ -150,6 +171,10 @@
 
 .monitor .agentIcon {
   color: var(--monitor);
+}
+
+.devAgent .agentIcon {
+  color: var(--dev-agent);
 }
 
 .agentIcon > svg {
@@ -388,6 +413,9 @@
 /* sessions-live FR-82: the compact list while a session is open — the state's dot, the request and the age, then the
    type of work, the tree and the context; the buttons take the age's place on hover or focus. */
 .compact {
+  --guide-step: 14px;
+  --guide-x: 12px;
+  --elbow-y: 12px;
   display: grid;
   gap: 1px;
   margin: 0;
@@ -411,6 +439,10 @@
   background: var(--monitor-soft);
 }
 
+.crow.devAgent:hover {
+  background: var(--dev-agent-soft);
+}
+
 .cmain {
   grid-column: 1 / -1;
   grid-row: 1;
@@ -420,7 +452,7 @@
   grid-template-areas: "dot request" "warn meta";
   gap: 1px 8px;
   align-items: center;
-  padding: 4px 8px;
+  padding: 3px 8px;
   font: inherit;
   font-size: 0.88em;
   text-align: left;
@@ -491,7 +523,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px 0 0;
+  padding: 3px 8px 0 0;
   font-size: 0.8em;
   white-space: nowrap;
   color: var(--text-muted);
@@ -535,28 +567,65 @@
   display: flex;
 }
 
-/* sessions-live FR-91: a sub-session's row indented one step per level (three at most) after its « ↳ ». */
+/* sessions-live FR-91: a sub-session's row indented one step per level (three at most). */
 .child .main {
-  padding-left: calc(10px + var(--depth) * 12px);
+  padding-left: calc(10px + var(--depth) * var(--guide-step));
 }
 
 .child .cmain {
-  padding-left: calc(8px + var(--depth) * 10px);
+  padding-left: calc(8px + var(--depth) * var(--guide-step));
 }
 
-.branchMark {
-  flex: none;
-  margin-right: 6px;
-  color: var(--text-muted);
+/* The guide lines in the indent: a vertical line per level, the elbow to the row, drawn over the row gap. */
+.guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.guide,
+.elbow {
+  position: absolute;
+  left: calc(var(--guide-x) + var(--level) * var(--guide-step));
+  border-left: 1px solid color-mix(in srgb, var(--text-muted) 50%, transparent);
+}
+
+.guide {
+  top: -1px;
+  bottom: -1px;
+}
+
+.elbow {
+  top: -1px;
+  height: var(--elbow-y);
+  width: var(--elbow-w, calc(var(--guide-step) - 6px));
+  border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 50%, transparent);
+  border-bottom-left-radius: calc(var(--radius-control) - 3px);
+}
+
+/* A parent's request in bold while its children show. */
+.parentOpen .request,
+.parentOpen .crequest {
+  font-weight: 650;
+}
+
+/* A thin separator between top-level trees, none inside a tree. */
+.row + .row:not(.child)::before,
+.crow + .crow:not(.child)::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 8px;
+  right: 8px;
+  border-top: var(--border-width) solid var(--border);
+  pointer-events: none;
 }
 
 /* Narrow screens: a smaller step, so that the badge keeps its room. */
 @media (max-width: 900px) {
-  .child .main {
-    padding-left: calc(8px + var(--depth) * 6px);
-  }
-
-  .branchMark {
-    margin-right: 3px;
+  .rows {
+    --guide-step: 8px;
+    --guide-x: 12px;
+    --elbow-w: 5px;
   }
 }

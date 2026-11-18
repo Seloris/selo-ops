@@ -1,9 +1,9 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
-import { BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, RobotIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import type { Session } from "../data/sessionView.ts";
+import { landedVersionOf, type Session } from "../data/sessionView.ts";
 import { ageDisplay, originLabel, stateLabel, toneOf, type AwaitedKind } from "./sessionText.ts";
 import styles from "./SessionBits.module.css";
 
@@ -112,12 +112,25 @@ export function PickMark({ isPicked }: { isPicked: boolean }) {
   );
 }
 
-// sessions-live FR-98: the bug icon before the bug monitor's request, in its own colour.
-export function MonitorMark({ session }: { session: Session }) {
-  if (!session.isBugMonitor) return null;
+// sessions-live FR-98: the bug icon before the bug monitor's request, in its own colour; FR-109: a dev agent's icon.
+export function AgentMark({ session }: { session: Session }) {
+  if (session.isBugMonitor)
+    return (
+      <span className={styles.monitor}>
+        <BugIcon />
+      </span>
+    );
+  if (!session.isDevAgent) return null;
   return (
-    <span className={styles.monitor}>
-      <BugIcon />
+    <span className={`${styles.monitor} ${styles.devAgent}`}>
+      <RobotIcon />
     </span>
   );
+}
+
+// sessions-live FR-110: « v{version} » after a landing session's type of work, once its landing gave it.
+export function LandedVersion({ session }: { session: Session }) {
+  const version = landedVersionOf(session);
+  if (version === null) return null;
+  return <span className={styles.version}>{` ${t("sessions.row.version", { version })}`}</span>;
 }

@@ -14,7 +14,7 @@ const projectsQuery = {
   },
 };
 
-// `enabled`: sessions-live reads it only while it needs it (FR-44, FR-96, FR-105, FR-106).
+// `enabled`: a page that reads it only while it needs it (bugs FR-05).
 export function useProjectsQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({ ...projectsQuery, enabled, refetchInterval: REFRESH_MS });
 }

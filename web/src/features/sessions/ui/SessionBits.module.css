@@ -11,6 +11,18 @@
   height: 14px;
 }
 
+/* sessions-live FR-109: a dev agent's icon, before its request, in the dev agents' blue. */
+.devAgent {
+  color: var(--dev-agent);
+}
+
+/* sessions-live FR-110: a landing's version, after its type of work, in monospace. */
+.version {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
 /* The state's badge: a pill tinted with the state's colour (--tone). */
 .state {
   display: inline-flex;

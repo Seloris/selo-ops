@@ -20,8 +20,8 @@ export function SessionGroup({ header, isFlat = false, children }: { header: Rea
 // sessions-live FR-12, FR-101.
 // FR-60: `newSessionOff`, worded, while « Lancer les sessions en CLI » is off or the API cannot be reached; it disables
 // « Agent dev » too.
-// FR-106: `workbench` while the project has a landing entry or an idea, its « Prêt » entries counted.
-// FR-82: `isCompact` beside an open session, its name, branch and counts on one line.
+// FR-106: `workbench` for a project Selo Ops lists, its « Prêt » entries counted.
+// FR-82: `isCompact` beside an open session, its name, branch and counts on one line, then its buttons.
 export function ProjectHeader({
   project,
   count,
@@ -54,7 +54,7 @@ export function ProjectHeader({
       <span className={styles.count}>
         {todoCount > 0 && <b>{t("sessions.group.todo", { count: todoCount })}</b>}
         <span>{tn("sessions.group.sessions", count)}</span>
-        {onNewSession && !isCompact && (
+        {onNewSession && (
           <IconButton
             label={t("sessions.new.openIn", { project: project.name })}
             tooltip={newSessionOff ?? undefined}
@@ -64,7 +64,7 @@ export function ProjectHeader({
             <PlusIcon />
           </IconButton>
         )}
-        {onDevAgent && !isCompact && (
+        {onDevAgent && (
           <IconButton label={t("sessions.devAgent.open", { project: project.name })} tooltip={newSessionOff ?? undefined} disabled={newSessionOff !== null} onClick={onDevAgent}>
             <RobotIcon />
           </IconButton>

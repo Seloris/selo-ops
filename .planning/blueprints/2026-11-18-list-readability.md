@@ -26,6 +26,14 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - Compaction is a look: rows' vertical padding and gaps tightened, a thin separator between top-level trees and none inside a tree, the two lines of FR-11 kept.
 - The guide lines' last-child knowledge and the row's shown version are pure helpers of `sessionView.ts`, tested.
 
+### Decided during build
+- Guide lines past depth 3 → drawn at depth 3, as the indent is capped there; a parent's bold reads the real depth (shortcut: a fourth level reads as a sibling of the third; upgrade when trees that deep appear).
+- `workbenchBadgeOf` → removed: « Atelier » now shows for every listed project, its badge read inline from the project's « Prêt » count.
+- Dev agent tokens → `--dev-agent` #0047ab light, #4d82ff dark (soft tints at 9 % and 15 %), apart from `--mark` and `--working`.
+- Compact block header → its counts and buttons wrap under the name and branch when the narrow list lacks room, the name cut with « … ».
+- Indent step below 900 px → 8 px (6 px before), so that the guide lines and their elbow stay readable.
+- Journal's « Blueprint » → opens `/projects?project=…&file=…`, the Projects page's other address parameters (search, filters) not kept.
+
 ## Stages
 1. web — `feat(list-readability): web — dev agent stripe, sub-session tree, landed version, Atelier journal`
 
@@ -35,7 +43,7 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - browser: demo at 1440, 1100 and 390 px: dev agent rows striped blue, distinct from a running dot and the monitor; a parent with children and grandchildren shows its guide lines in list and compact rows; a session opened, each block header keeps « + », « Agent dev », « Atelier »; Atelier « Journal » shows the timeline and its « Blueprint » opens Projects; a landed landing row shows « v{version} » (the demo may seed none: then checked against the helper's test only, said in the report).
 
 ## Progress
-- [ ] Stage 1 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 1 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

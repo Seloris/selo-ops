@@ -5,7 +5,8 @@ import {
   type Agent,
   isLaunch,
   landingLineOf,
-  workbenchBadgeOf,
+  landedVersionOf,
+  treeGuides,
   isAlwaysPinned,
   isPinned,
   archivedSessions,
@@ -824,14 +825,40 @@ describe("landingLineOf (sessions-live FR-105)", () => {
   });
 });
 
-describe("the Atelier from Sessions live (sessions-live FR-105, FR-106)", () => {
-  it("shows « Atelier » while the project has an entry or an idea, counting its « Prêt » entries", () => {
-    expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 0 }, false)).toBeNull();
-    expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 2 }, false)).toEqual({ readyCount: 0 });
-    expect(workbenchBadgeOf({ landingCount: 3, landingReadyCount: 1, ideaCount: 0 }, false)).toEqual({ readyCount: 1 });
+describe("landedVersionOf (sessions-live FR-110)", () => {
+  it("gives a landing session's landed version, none while planned, none for another session", () => {
+    expect(landedVersionOf(buildSession({ isLanding: true, landingVersion: { version: "0.3", isPlanned: false } }))).toBe("0.3");
+    expect(landedVersionOf(buildSession({ isLanding: true, landingVersion: { version: "0.3", isPlanned: true } }))).toBeNull();
+    expect(landedVersionOf(buildSession({ isLanding: true, landingVersion: null }))).toBeNull();
+    expect(landedVersionOf(buildSession({ isLanding: false, landingVersion: { version: "0.3", isPlanned: false } }))).toBeNull();
+  });
+});
+
+describe("treeGuides (sessions-live FR-91)", () => {
+  // root, a (child), a1 (grandchild), a1x (depth 3), a1y (depth 3), a2, b (last child), b1, other root.
+  const rows = ["root", "a", "a1", "a1x", "a1y", "a2", "b", "b1", "other"].map((id) => ({ id }));
+  const depth: Record<string, number> = { root: 0, a: 1, a1: 2, a1x: 3, a1y: 3, a2: 2, b: 1, b1: 2, other: 0 };
+  const guides = treeGuides(rows, (id) => depth[id] ?? 0);
+
+  it("marks each child's last sibling", () => {
+    expect(["a", "a1", "a1x", "a1y", "a2", "b", "b1"].map((id) => guides.get(id)?.isLast)).toEqual([false, false, false, true, true, true, true]);
   });
 
-  it("hides « Atelier » while the list is compact, beside an open session", () => {
-    expect(workbenchBadgeOf({ landingCount: 3, landingReadyCount: 2, ideaCount: 1 }, true)).toBeNull();
+  it("keeps an ancestor's line open while it has a sibling below, at depths 1 to 3", () => {
+    expect(guides.get("a")?.openLevels).toEqual([]);
+    expect(guides.get("a1")?.openLevels).toEqual([true]);
+    expect(guides.get("a1x")?.openLevels).toEqual([true, true]);
+    expect(guides.get("a2")?.openLevels).toEqual([true]);
+    expect(guides.get("b1")?.openLevels).toEqual([false]);
+  });
+
+  it("tells a row whose child shows right under it", () => {
+    expect(["root", "a", "a1", "a1x", "a2", "b", "other"].map((id) => guides.get(id)?.hasChildShown)).toEqual([true, true, true, false, false, true, false]);
+  });
+
+  it("caps the depth at 3, as the indent", () => {
+    const deep = treeGuides([{ id: "r" }, { id: "c" }, { id: "g" }, { id: "gg" }, { id: "ggg" }], (id) => ({ r: 0, c: 1, g: 2, gg: 3, ggg: 4 })[id] ?? 0);
+    expect(deep.get("ggg")).toEqual({ isLast: true, openLevels: [false, false], hasChildShown: false });
+    expect(deep.get("gg")?.hasChildShown).toBe(true);
   });
 });

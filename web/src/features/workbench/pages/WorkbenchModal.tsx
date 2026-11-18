@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
@@ -11,7 +11,10 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Toast, type ToastTone } from "../../../shared/ui/Toast.tsx";
+import { useProjectChangelogQuery } from "../../projects/data/useProjectChangelogQuery.ts";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
+import { ChangelogTimeline } from "../../projects/ui/ChangelogTimeline.tsx";
+import { localDay } from "../../projects/ui/changelog.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/useLaunchSessionMutation.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
@@ -30,14 +33,17 @@ interface ToastState {
 
 const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? error.code : null);
 
-// `workbench` FR-01 to FR-10: a project's Atelier, in a window over the page it was opened from; its landing entries and
-// its ideas, the segment and the item picked kept in the address (`?tab=`, `?entry=`, `?idea=`, beside `?atelier=`).
+// `workbench` FR-01 to FR-12: a project's Atelier, in a window over the page it was opened from; its landing entries,
+// its ideas and its journal, the segment and the item picked kept in the address (`?tab=`, `?entry=`, `?idea=`, beside `?atelier=`).
 export function WorkbenchModal({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get("tab"));
   const landings = useLandingsQuery(projectId);
   const ideas = useIdeasQuery(projectId);
   const projects = useProjectsQuery();
+  // `workbench` FR-12: the changelog, read while « Journal » shows.
+  const changelog = useProjectChangelogQuery(tab === "changelog" ? projectId : null);
+  const navigate = useNavigate();
   const sessions = useSessionsQuery();
   const settings = useProjectSettingsQuery(projectId);
   const land = useLandMutation(projectId);
@@ -61,7 +67,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
   const ideaParam = params.get("idea");
   const selectedEntry = entries.find((e) => e.worktree === entryParam) ?? null;
   const selectedIdea = ideaList.find((idea) => ideaKey(idea) === ideaParam) ?? null;
-  const isSelected = tab === "landings" ? entryParam !== null : ideaParam !== null;
+  const isSelected = tab === "landings" ? entryParam !== null : tab === "ideas" && ideaParam !== null;
 
   const setParam = (changes: Record<string, string | null>) =>
     setParams((p) => {
@@ -171,15 +177,29 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
           options={[
             { value: "landings" as const, label: t("workbench.tab.landings", { count: entries.length }) },
             { value: "ideas" as const, label: t("workbench.tab.ideas", { count: ideaList.length }) },
+            { value: "changelog" as const, label: t("workbench.tab.changelog") },
           ]}
           value={tab}
           onChange={(next) => setParam({ tab: next, entry: null, idea: null })}
         />
       </div>
-      <main className={styles.content}>
-        <div className={styles.list}>{listOf(tab)}</div>
-        <div className={styles.detail}>{detailOf(tab)}</div>
-      </main>
+      {tab === "changelog" ? (
+        // `workbench` FR-12: as the Projects page's journal; « Blueprint » opens it there, the Atelier closed.
+        <main className={styles.journal}>
+          <ChangelogTimeline
+            changelog={{ isPending: changelog.isPending, error: changelog.isError ? changelog.error.message : null, text: changelog.data ?? null }}
+            today={localDay(now)}
+            blueprintFiles={new Set(project?.blueprints.map((b) => b.file))}
+            openPath={null}
+            onOpenFile={(file) => void navigate(`/projects?${new URLSearchParams({ project: projectId, file }).toString()}`)}
+          />
+        </main>
+      ) : (
+        <main className={styles.content}>
+          <div className={styles.list}>{listOf(tab)}</div>
+          <div className={styles.detail}>{detailOf(tab)}</div>
+        </main>
+      )}
       </div>
       {launching && (
         <NewSessionDialog

@@ -7,7 +7,7 @@ import { AgentButtons, AgentStateLabel } from "./AgentControls.tsx";
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
-import { AgeLabel, AwaitedIcon, BugCountChip, MonitorMark, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, LandedVersion, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
@@ -61,7 +61,7 @@ export function SessionCards({
         const isPicked = isPickable && pickedIds.has(s.id);
         const agent = agentOf(s, actions.agents.agents);
         return (
-          <li key={s.id} className={`${styles.card} ${tint} ${s.isBugMonitor ? styles.monitor : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
+          <li key={s.id} className={`${styles.card} ${tint} ${s.isBugMonitor ? styles.monitor : s.isDevAgent ? styles.devAgent : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
             <button
               type="button"
               className={styles.main}
@@ -73,7 +73,7 @@ export function SessionCards({
                 {isPickable && <PickMark isPicked={isPicked} />}
                 {agent?.isEnabled === false ? <AgentStateLabel /> : <StateLabel session={s} />}
                 {showProject && <span className={styles.meta}>· {projectName(s.projectId)}</span>}
-                <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span></span>
+                <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span><LandedVersion session={s} /></span>
                 <OriginTag session={s} />
                 <span className={styles.end}>
                   <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
@@ -82,7 +82,7 @@ export function SessionCards({
                 </span>
               </span>
               <span className={styles.request}>
-                <MonitorMark session={s} />
+                <AgentMark session={s} />
                 {titleText(s)}
               </span>
               {s.name !== null && <span className={styles.calm}>{t("sessions.rename.request", { request: requestText(s) })}</span>}

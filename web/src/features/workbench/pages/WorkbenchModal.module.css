@@ -21,6 +21,12 @@
   padding: 8px 24px 24px;
 }
 
+/* workbench FR-12: the journal on the whole width. */
+.journal {
+  min-width: 0;
+  padding: 8px 24px 24px;
+}
+
 .list,
 .detail {
   min-width: 0;
@@ -52,7 +58,8 @@
 
 @media (max-width: 640px) {
   .tabs,
-  .content {
+  .content,
+  .journal {
     padding-inline: 16px;
   }
 }

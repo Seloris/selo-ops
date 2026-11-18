@@ -2,7 +2,7 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
-import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isTodo, worktreeOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isTodo, landedVersionOf, worktreeOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 
 // The words and tones a session shows, shared by its row, its card and its detail.
@@ -55,10 +55,16 @@ export const metaText = (s: WorkOf, project: string | null): string =>
 const TREE_CH = 4;
 const ORIGIN_CH = 5;
 
-// sessions-live FR-11: the second line's width in ch, the fir tree of a worktree's session (FR-52) and its origin tag
-// (FR-63) included.
-export const metaWidth = (s: WorkOf & Pick<Session, "folder" | "origin">, project: string | null): number =>
-  metaText(s, project).length + (worktreeOf(s.folder) === null ? 0 : TREE_CH) + (s.origin === null ? 0 : ORIGIN_CH);
+// sessions-live FR-11: the second line's width in ch, the fir tree of a worktree's session (FR-52), its origin tag
+// (FR-63) and a landing's version (FR-110) included.
+export const metaWidth = (s: WorkOf & Pick<Session, "folder" | "origin" | "landingVersion">, project: string | null): number =>
+  metaText(s, project).length + (worktreeOf(s.folder) === null ? 0 : TREE_CH) + (s.origin === null ? 0 : ORIGIN_CH) + versionWidth(s);
+
+// sessions-live FR-110: « v{version} » after the type of work, a space before it.
+const versionWidth = (s: Pick<Session, "isLanding" | "landingVersion">) => {
+  const version = landedVersionOf(s);
+  return version === null ? 0 : version.length + 2;
+};
 
 // sessions-live FR-63, `session` BR-25: « CLI » for a background session, « App » for the desktop app's; nothing when unknown.
 export const originLabel = (s: Pick<Session, "origin">): string | null => (s.origin === null ? null : t(`sessions.origin.${s.origin}` as MessageKey));

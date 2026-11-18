@@ -4,10 +4,10 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, worktreeOf, type Agent, type Session, type TreeNode } from "../data/sessionView.ts";
+import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, type AgentActions } from "./AgentControls.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AwaitedIcon, BugCountChip, FilesCount, MonitorMark, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, FilesCount, LandedVersion, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
@@ -57,11 +57,32 @@ export interface TreeView {
   onShowArchived: (id: string) => void;
 }
 
-// sessions-live FR-91: a child's row indented one step per level after a « ↳ » (three at most), and the parent's fold.
+// sessions-live FR-91: a child's row indented one step per level (three at most), and the parent's fold.
 function treeOf(s: Session, tree: TreeView | undefined) {
   const node = tree?.nodes.get(s.id);
   const depth = node?.depth ?? 0;
   return { depth, childCount: node?.childCount ?? 0, archivedCount: node?.archivedCount ?? 0, style: { "--depth": Math.min(depth, 3) } as CSSProperties };
+}
+
+// sessions-live FR-91: the rows' guide lines, over the rows shown.
+const guidesOf = (sessions: Session[], tree: TreeView | undefined) => treeGuides(sessions, (id) => tree?.nodes.get(id)?.depth ?? 0);
+
+// sessions-live FR-98: the bug monitor's stripe and tint; FR-109: a dev agent's.
+const agentClass = (s: Pick<Session, "isBugMonitor" | "isDevAgent">) => (s.isBugMonitor ? styles.monitor : s.isDevAgent ? styles.devAgent : "");
+const agentRowClass = (a: Agent) => (a.kind === "bugMonitor" ? styles.monitor : styles.devAgent);
+
+// sessions-live FR-91: in a child's indent, a line per ancestor level that goes on below, and the elbow to it, its line
+// going on while a sibling follows.
+function TreeLines({ depth, guide }: { depth: number; guide: TreeGuide | undefined }) {
+  if (depth === 0 || guide === undefined) return null;
+  const level = Math.min(depth, 3) - 1;
+  return (
+    <span className={styles.guides} aria-hidden="true">
+      {guide.openLevels.map((isOpenLevel, k) => isOpenLevel && <span key={k} className={styles.guide} style={{ "--level": k } as CSSProperties} />)}
+      {!guide.isLast && <span className={styles.guide} style={{ "--level": level } as CSSProperties} />}
+      <span className={styles.elbow} style={{ "--level": level } as CSSProperties} />
+    </span>
+  );
 }
 
 // sessions-live FR-11: two lines per session — state, request and age, then type and project, the context and the counts.
@@ -94,10 +115,11 @@ export function SessionList({
   agentRows?: Agent[];
 }) {
   const projectOf = new Map(sessions.map((p) => [p.id, p.projectId]));
+  const guides = guidesOf(sessions, tree);
   return (
     <ul className={styles.rows} style={{ "--meta-ch": metaChars } as CSSProperties}>
       {agentRows.map((a) => (
-        <li key={`${a.targetId} ${a.kind}`} className={`${styles.row} ${a.kind === "bugMonitor" ? styles.monitor : ""} ${styles.dim}`}>
+        <li key={`${a.targetId} ${a.kind}`} className={`${styles.row} ${agentRowClass(a)} ${styles.dim}`}>
           <button type="button" className={styles.main} disabled={!canOpen(a)} onClick={() => actions.agents.onOpen(a)}>
             <span className={styles.badge}>
               <AgentStateLabel label={agentStateText(a)} />
@@ -131,7 +153,8 @@ export function SessionList({
         // FR-91: a child's project shows when it differs from its parent's.
         const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
         return (
-          <li key={s.id} style={style} className={`${styles.row} ${tint} ${s.isBugMonitor ? styles.monitor : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
+          <li key={s.id} style={style} className={`${styles.row} ${tint} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
+            <TreeLines depth={depth} guide={guides.get(s.id)} />
             <button
               type="button"
               className={styles.main}
@@ -140,7 +163,6 @@ export function SessionList({
               aria-pressed={isPickable ? isPicked : undefined}
             >
               <span className={styles.badge}>
-                {depth > 0 && <span className={styles.branchMark} aria-hidden="true">↳</span>}
                 {isPickable && <PickMark isPicked={isPicked} />}
                 {agentOf(s, actions.agents.agents)?.isEnabled === false ? <AgentStateLabel /> : <StateLabel session={s} />}
                 <span className={styles.narrowOrigin}>
@@ -149,7 +171,7 @@ export function SessionList({
                 <WorktreeMark session={s} isNarrowOnly />
               </span>
               <span className={styles.request} title={requestText(s)}>
-                <MonitorMark session={s} />
+                <AgentMark session={s} />
                 {titleText(s)}
               </span>
               <span className={styles.age}>
@@ -160,6 +182,7 @@ export function SessionList({
               <span className={styles.meta}>
                 <span className={styles.metaText}>
                   <span style={{ color: laneColor(s) }}>{workLabel(s)}</span>
+                  <LandedVersion session={s} />
                   <OriginTag session={s} />
                   {isProjectShown && ` · ${projectName(s.projectId)}`}
                 </span>
@@ -241,10 +264,11 @@ export function CompactSessionList({
   tree?: TreeView;
   agentRows?: Agent[];
 }) {
+  const guides = guidesOf(sessions, tree);
   return (
     <ul className={styles.compact}>
       {agentRows.map((a) => (
-        <li key={`${a.targetId} ${a.kind}`} className={`${styles.crow} ${a.kind === "bugMonitor" ? styles.monitor : ""} ${styles.dim}`}>
+        <li key={`${a.targetId} ${a.kind}`} className={`${styles.crow} ${agentRowClass(a)} ${styles.dim}`}>
           <button type="button" className={styles.cmain} disabled={!canOpen(a)} onClick={() => actions.agents.onOpen(a)}>
             <span className={styles.cdot} role="img" aria-label={agentStateText(a)} title={agentStateText(a)}>
               <StatusDot tone="off" />
@@ -270,7 +294,8 @@ export function CompactSessionList({
         const isPicked = isPickable && pickedIds.has(s.id);
         const { depth, childCount, archivedCount, style } = treeOf(s, tree);
         return (
-          <li key={s.id} style={style} className={`${styles.crow} ${s.isBugMonitor ? styles.monitor : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
+          <li key={s.id} style={style} className={`${styles.crow} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
+            <TreeLines depth={depth} guide={guides.get(s.id)} />
             <button type="button" className={styles.cmain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
               {isPickable ? (
                 <span className={styles.cdot}>
@@ -285,13 +310,13 @@ export function CompactSessionList({
                 </span>
               )}
               <span className={styles.crequest} title={requestText(s)}>
-                {depth > 0 && <span className={styles.branchMark} aria-hidden="true">↳</span>}
-                <MonitorMark session={s} />
+                <AgentMark session={s} />
                 {titleText(s)}
               </span>
               <span className={styles.cmeta}>
                 <span className={styles.clane} style={{ color: laneColor(s) }}>
                   {workLabel(s)}
+                  <LandedVersion session={s} />
                 </span>
                 <WorktreeMark session={s} />
                 <RowContext session={s} now={now} />

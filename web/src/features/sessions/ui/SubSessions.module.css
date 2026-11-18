@@ -64,7 +64,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  margin: -1px 0 1px calc(8px + var(--depth, 0) * 12px);
+  margin: -1px 0 1px calc(8px + var(--depth, 0) * var(--guide-step, 12px));
 }
 
 .fold {

@@ -314,7 +314,38 @@ export const agentsMissingFrom = (block: Pick<Block, "key" | "kind">, agents: Ag
         .filter((a) => a.projectId === block.key && !sessions.some((s) => s.id === a.sessionId && isOpen(s)))
         .sort((a, b) => Number(b.kind === "bugMonitor") - Number(a.kind === "bugMonitor"));
 
-// sessions-live FR-106: « Atelier » while the project has a landing entry or an idea and the list is not compact, its
-// « Prêt » entries counted.
-export const workbenchBadgeOf = (p: { landingCount: number; landingReadyCount: number; ideaCount: number }, isCompact: boolean) =>
-  !isCompact && (p.landingCount > 0 || p.ideaCount > 0) ? { readyCount: p.landingReadyCount } : null;
+// sessions-live FR-110: the version a landing session's landing gave, shown on its row; none while it is planned, and
+// none for the session it lands, which reads it in the detail only (FR-105).
+export const landedVersionOf = (s: Pick<Session, "isLanding" | "landingVersion">): string | null =>
+  s.isLanding && s.landingVersion !== null && !s.landingVersion.isPlanned ? s.landingVersion.version : null;
+
+// sessions-live FR-91: a row's guide lines — whether it is its parent's last child shown, which of its ancestors' lines
+// go on past it (`openLevels[k - 1]` for the level k line, k from 1 to its depth less one), and whether a child of it
+// shows right under it (its request then in bold).
+export interface TreeGuide {
+  isLast: boolean;
+  openLevels: boolean[];
+  hasChildShown: boolean;
+}
+
+// The rows as shown, depth-first, folds applied; the lines' depths capped at 3, as the indent is.
+export function treeGuides(rows: readonly Pick<Session, "id">[], depthOf: (id: string) => number): Map<string, TreeGuide> {
+  const depths = rows.map((r) => Math.min(depthOf(r.id), 3));
+  const isLastAt = (i: number) => {
+    for (let j = i + 1; j < rows.length; j += 1) {
+      if (depths[j]! < depths[i]!) return true;
+      if (depths[j] === depths[i]) return false;
+    }
+    return true;
+  };
+  // The last row seen at each depth: whether it was its parent's last child.
+  const lastAt: boolean[] = [];
+  const guides = new Map<string, TreeGuide>();
+  rows.forEach((r, i) => {
+    const depth = depths[i]!;
+    const isLast = isLastAt(i);
+    guides.set(r.id, { isLast, openLevels: Array.from({ length: Math.max(depth - 1, 0) }, (_, k) => lastAt[k + 1] === false), hasChildShown: i + 1 < rows.length && depthOf(rows[i + 1]!.id) > depthOf(r.id) });
+    lastAt[depth] = isLast;
+  });
+  return guides;
+}

@@ -29,7 +29,6 @@ import {
   isLaunch,
   isOpen,
   landingLineOf,
-  workbenchBadgeOf,
   openCountByProject,
   unfoldedSessions,
   type Block,
@@ -71,7 +70,7 @@ import type { AgentActions } from "../ui/AgentControls.tsx";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
-import { PREFS_KEY, canOrchestrateFrom, isFreeSession, launchErrorKey, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
+import { PREFS_KEY, canOrchestrateFrom, launchErrorKey, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
@@ -293,9 +292,9 @@ export function SessionsLivePage() {
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(newSession !== null);
-  // sessions-live FR-106: and while the list is not compact, for each project block's « Atelier »; FR-105: and for a
+  // sessions-live FR-106: and for each project block's « Atelier », the list compact or not; FR-105: and for a
   // session's landing entry, opened in its project's Atelier.
-  const projectsQuery = useProjectsQuery({ enabled: newSession !== null || selected === null || isFreeSession(selected) || selected.landingEntry !== null });
+  const projectsQuery = useProjectsQuery();
   const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
@@ -898,8 +897,7 @@ export function SessionsLivePage() {
       const selo = b.sessions.find((s) => !s.isOutsideSelo);
       // sessions-live FR-106: the project as the projects list names it, from a session's folder.
       const listed = selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
-      const badge = listed ? workbenchBadgeOf(listed, isPanelOpen) : null;
-      const workbench = listed && badge ? { ...badge, onOpen: () => openWorkbench(listed.id, "landings") } : undefined;
+      const workbench = listed ? { readyCount: listed.landingReadyCount, onOpen: () => openWorkbench(listed.id, "landings") } : undefined;
       return (
         <ProjectHeader
           project={project}

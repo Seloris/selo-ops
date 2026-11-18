@@ -784,6 +784,11 @@ describe("metaWidth", () => {
   it("makes room for the fir tree of a worktree's session (sessions-live FR-52)", () => {
     expect(metaWidth(buildSession({ flow: "fastlane", folder: "C:/WS/ops/.claude/worktrees/x" }), null)).toBe("fastlane".length + 4);
   });
+
+  it("makes room for a landing's landed version (sessions-live FR-110)", () => {
+    const landing = buildSession({ isLanding: true, folder: "C:/WS/ops", landingVersion: { version: "0.12", isPlanned: false } });
+    expect(metaWidth(landing, null)).toBe(`${workLabel(landing)} v0.12`.length);
+  });
 });
 
 describe("launched sessions not yet seen by the export (sessions-live FR-77)", () => {

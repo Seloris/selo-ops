@@ -27,6 +27,16 @@
   box-shadow: inset 3px 0 0 var(--monitor), 0 0 0 1.5px var(--text-muted);
 }
 
+/* sessions-live FR-109: a dev agent's card, the same stripe and tint in the dev agents' blue. */
+.devAgent {
+  background: var(--dev-agent-soft);
+  box-shadow: inset 3px 0 0 var(--dev-agent);
+}
+
+.devAgent.selected {
+  box-shadow: inset 3px 0 0 var(--dev-agent), 0 0 0 1.5px var(--text-muted);
+}
+
 .warn {
   background: var(--warn-soft);
   border-color: color-mix(in srgb, var(--warn) 32%, transparent);
