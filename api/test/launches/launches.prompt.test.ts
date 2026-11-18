@@ -64,7 +64,7 @@ describe("devAgentInstructionsOf", () => {
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    expect(text).toContain("/selo-flow:pilot {work} [--fastlane|--blueprint] [--no-browser] --worktree --autonomous");
+    expect(text).toContain("/selo-flow:pilot {work} [--fastlane|--blueprint] [--no-browser] --worktree --questions none");
     expect(text).toMatch(/--fastlane for a fix or a change on one page that adds no page, entity nor business rule/);
     expect(text).toMatch(/--blueprint for a new page, a new entity or a change across several pages/);
     expect(text).toMatch(/--no-browser when the work touches no front component/);
@@ -125,7 +125,7 @@ describe("devAgentInstructionsOf", () => {
   it("restates the same rules in the reminder ending its events prompts", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
-    expect(DEV_AGENT_REMINDER).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --autonomous");
+    expect(DEV_AGENT_REMINDER).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
     expect(DEV_AGENT_REMINDER).toContain("start one landing child");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
   });
@@ -138,6 +138,9 @@ describe("optionsApart", () => {
     ["/selo-flow:build .planning/blueprints/b.md — stage 2", "/selo-flow:build .planning/blueprints/b.md", "— stage 2"],
     ["/selo-flow:pilot A — B — blueprint — until blueprint — autonomous", "/selo-flow:pilot A — B", "— blueprint — until blueprint — autonomous"],
     ["/selo-flow:pilot Fix it --fastlane --worktree --autonomous", "/selo-flow:pilot Fix it", "--fastlane --worktree --autonomous"],
+    ["/selo-flow:pilot Fix it --worktree --questions none", "/selo-flow:pilot Fix it", "--worktree --questions none"],
+    ["/selo-flow:pilot Fix it — worktree — questions business", "/selo-flow:pilot Fix it", "— worktree — questions business"],
+    ["/selo-flow:pilot Ask some questions", "/selo-flow:pilot Ask some questions", null],
     ["/selo-flow:grill Should we?", "/selo-flow:grill Should we?", null],
     ["Why — in short — autonomous", "Why — in short — autonomous", null],
   ])("splits %s", (command, request, options) => {

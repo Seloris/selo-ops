@@ -5,8 +5,14 @@ import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
 import {
   DEFAULT_PRESET,
+  LEGACY_KEYS,
+  type Levels,
   MODELS,
+  MODES,
   PRESETS,
+  type ProjectSettingChanges,
+  type ProjectSettings,
+  QUESTIONS,
   ROLES,
   SETTING_KEYS,
   type SeloSettings,
@@ -24,38 +30,56 @@ const CATALOG: SeloSettings["catalog"] = {
 export interface SettingsService {
   read(): Promise<SeloSettings>;
   save(changes: SettingChanges): Promise<SeloSettings>;
+  readProject(projectId: string): ProjectSettings;
+  saveProject(projectId: string, changes: ProjectSettingChanges): ProjectSettings;
 }
 
+type Env = Record<string, unknown>;
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const envOf = (read: SettingsRead) => (read.state === "ok" ? (read.root.env as Env | undefined) : undefined);
+// `settings` BR-02: as the file holds them, a value of another type shown as JSON.
+const valueOf = (v: unknown) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
+const levelOf = <T extends string>(known: readonly T[], v: unknown): T | null => (known.find((k) => k === v) ?? null);
 
-export function createSettingsService({ file, appSettings, remote }: { file: SettingsFile; appSettings: AppSettingsRepository; remote: RemoteService }): SettingsService {
+// `settings` BR-09: while the user file holds no SELO_MODE (SELO_QUESTIONS), the old keys stand for it; the old keys dropped.
+function withDerived(env: Env = {}): Env {
+  const rest = Object.fromEntries(Object.entries(env).filter(([key]) => !(LEGACY_KEYS as readonly string[]).includes(key)));
+  const mode = env.SELO_MODE ?? (env.SELO_LAND === "auto" ? "auto" : env.SELO_COMMIT === "auto" ? "supervised" : undefined);
+  const questions = env.SELO_QUESTIONS ?? (env.SELO_PILOT === "auto" ? "none" : undefined);
+  return { ...rest, ...(mode === undefined ? {} : { SELO_MODE: mode }), ...(questions === undefined ? {} : { SELO_QUESTIONS: questions }) };
+}
+
+// `settings` BR-02: an unknown value reads as the default.
+const levelsOf = (env: Env | undefined): Levels => ({ mode: levelOf(MODES, env?.SELO_MODE) ?? "manual", questions: levelOf(QUESTIONS, env?.SELO_QUESTIONS) ?? "all" });
+
+export function createSettingsService({ file, projectFile, appSettings, remote }: { file: SettingsFile; projectFile: (projectId: string) => SettingsFile; appSettings: AppSettingsRepository; remote: RemoteService }): SettingsService {
   // A file that cannot be read at all (rights, a folder): its OS error, not a bare 500.
-  const readFile = () => {
+  const readOf = (target: SettingsFile) => {
     try {
-      return file.read();
+      return target.read();
     } catch (err) {
       throw new AppError(500, "settings_read_failed", `The settings file could not be read: ${messageOf(err)}`);
     }
   };
+  const readFile = () => readOf(file);
   const toSettings = async (read: SettingsRead): Promise<SeloSettings> => {
-    const env = read.state === "ok" ? (read.root.env as Record<string, unknown> | undefined) : undefined;
-    // `settings` BR-02: as the file holds them, a value of another type shown as JSON.
-    const valueOf = (v: unknown) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
-    const values = Object.fromEntries(SETTING_KEYS.map((key) => [key, valueOf(env?.[key])])) as SettingValues;
+    const env = withDerived(envOf(read));
+    const values = Object.fromEntries(SETTING_KEYS.map((key) => [key, valueOf(env[key])])) as SettingValues;
     const { phone, waitSeconds } = remote.read();
     const seloOps = { cliLaunch: await appSettings.isCliLaunch(), bugMonitor: await appSettings.isBugMonitor(), phone, waitSeconds, ...(await appSettings.whisperPaths()) };
     return { path: file.path, state: read.state, error: read.state === "unreadable" ? read.error : null, values, catalog: CATALOG, seloOps };
   };
 
-  // `settings` BR-03 and BR-04: the file read again, only the changed keys of `env` touched, the rest left as it is.
-  const saveFile = (changes: Omit<SettingChanges, "seloOps">): SettingsRead => {
-    const current = readFile();
+  // `settings` BR-03 and BR-04: the file read again, only the changed keys of `env` touched, the rest left as it is;
+  // `prepare` gives the `env` the changes apply to.
+  const writeEnv = (target: SettingsFile, changes: Record<string, string | null | undefined>, prepare: (env: Env) => Env = (env) => env): SettingsRead => {
+    const current = readOf(target);
     // No SELO_ key changed: the file is not even checked, so that Selo Ops' own settings save beside an unreadable one.
     if (Object.values(changes).every((v) => v === undefined)) return current;
     if (current.state === "unreadable") throw new ConflictError("settings_unreadable", "The settings file is unreadable: fix it, then read it again");
     const root = current.state === "ok" ? current.root : {};
     // Spread keeps each key's place: a changed key stays where it was, a new one goes last.
-    const env: Record<string, unknown> = { ...(root.env as Record<string, unknown> | undefined) };
+    const env = prepare({ ...(root.env as Env | undefined) });
     // What the file already holds is no change: nothing to write, not even a re-indented file.
     const changed = Object.entries(changes).filter(([key, v]) => v !== undefined && v !== (env[key] ?? null));
     if (changed.length === 0) return current;
@@ -64,15 +88,37 @@ export function createSettingsService({ file, appSettings, remote }: { file: Set
       else env[key] = value;
     }
     try {
-      file.write({ ...root, env });
+      target.write({ ...root, env });
     } catch (err) {
       throw new AppError(500, "settings_write_failed", `The settings file could not be written: ${messageOf(err)}`);
     }
-    return readFile();
+    return readOf(target);
+  };
+
+  // `settings` BR-08: the project's known value, else the user file's, else the default; an unknown one reads as « Hérité ».
+  const toProject = (target: SettingsFile, read: SettingsRead): ProjectSettings => {
+    const env = envOf(read);
+    const inherited = levelsOf(withDerived(envOf(readFile())));
+    return {
+      path: target.path,
+      state: read.state,
+      error: read.state === "unreadable" ? read.error : null,
+      values: { SELO_MODE: valueOf(env?.SELO_MODE), SELO_QUESTIONS: valueOf(env?.SELO_QUESTIONS) },
+      inherited,
+      effective: { mode: levelOf(MODES, env?.SELO_MODE) ?? inherited.mode, questions: levelOf(QUESTIONS, env?.SELO_QUESTIONS) ?? inherited.questions },
+    };
   };
 
   return {
     read: () => toSettings(readFile()),
+    readProject: (projectId) => {
+      const target = projectFile(projectId);
+      return toProject(target, readOf(target));
+    },
+    saveProject: (projectId, changes) => {
+      const target = projectFile(projectId);
+      return toProject(target, writeEnv(target, changes));
+    },
     // `settings` BR-05: Selo Ops' own settings once the file is written, so that a failed write saves nothing.
     save: async ({ seloOps, ...changes }) => {
       // `settings` BR-07: a path to no file refuses the whole save, before the file is written.
@@ -82,7 +128,7 @@ export function createSettingsService({ file, appSettings, remote }: { file: Set
       });
       const missing = paths.filter(({ path }) => path !== null && !isFile(path));
       if (missing.length > 0) throw new ValidationError(Object.fromEntries(missing.map(({ which, path }) => [`body.seloOps.${which}`, [`File not found: ${String(path)}`]])));
-      const read = saveFile(changes);
+      const read = writeEnv(file, changes, withDerived);
       if (seloOps?.phone !== undefined || seloOps?.waitSeconds !== undefined) remote.save({ phone: seloOps.phone, waitSeconds: seloOps.waitSeconds });
       if (seloOps?.cliLaunch !== undefined) await appSettings.setCliLaunch(seloOps.cliLaunch);
       if (seloOps?.bugMonitor !== undefined) await appSettings.setBugMonitor(seloOps.bugMonitor);

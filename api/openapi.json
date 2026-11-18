@@ -2723,19 +2723,13 @@
               "null"
             ]
           },
-          "SELO_COMMIT": {
+          "SELO_MODE": {
             "type": [
               "string",
               "null"
             ]
           },
-          "SELO_PILOT": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "SELO_LAND": {
+          "SELO_QUESTIONS": {
             "type": [
               "string",
               "null"
@@ -2750,9 +2744,8 @@
           "SELO_MODEL_RUNNER",
           "SELO_MODEL_EXPLORER",
           "SELO_ROUTING",
-          "SELO_COMMIT",
-          "SELO_PILOT",
-          "SELO_LAND"
+          "SELO_MODE",
+          "SELO_QUESTIONS"
         ]
       },
       "SeloOpsSettings": {
@@ -2793,6 +2786,168 @@
           "whisperProgram",
           "whisperModel"
         ]
+      },
+      "ProjectSeloSettings": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "missing",
+              "unreadable"
+            ]
+          },
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "json",
+                  "root",
+                  "env"
+                ]
+              },
+              "line": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "column": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "reason",
+              "line",
+              "column"
+            ]
+          },
+          "values": {
+            "type": "object",
+            "properties": {
+              "SELO_MODE": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "SELO_QUESTIONS": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "SELO_MODE",
+              "SELO_QUESTIONS"
+            ]
+          },
+          "inherited": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "supervised",
+                  "auto"
+                ]
+              },
+              "questions": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "business",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "mode",
+              "questions"
+            ]
+          },
+          "effective": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "supervised",
+                  "auto"
+                ]
+              },
+              "questions": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "business",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "mode",
+              "questions"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "state",
+          "error",
+          "values",
+          "inherited",
+          "effective"
+        ]
+      },
+      "ProjectSeloSettingChanges": {
+        "type": "object",
+        "properties": {
+          "SELO_MODE": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "manual",
+              "supervised",
+              "auto",
+              null
+            ]
+          },
+          "SELO_QUESTIONS": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "all",
+              "business",
+              "none",
+              null
+            ]
+          }
+        },
+        "required": [
+          "SELO_MODE",
+          "SELO_QUESTIONS"
+        ],
+        "additionalProperties": false
       },
       "SeloSettingChanges": {
         "type": "object",
@@ -2881,31 +3036,26 @@
               "on"
             ]
           },
-          "SELO_COMMIT": {
+          "SELO_MODE": {
             "type": [
               "string",
               "null"
             ],
             "enum": [
-              "auto"
+              "supervised",
+              "auto",
+              null
             ]
           },
-          "SELO_PILOT": {
+          "SELO_QUESTIONS": {
             "type": [
               "string",
               "null"
             ],
             "enum": [
-              "auto"
-            ]
-          },
-          "SELO_LAND": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "auto"
+              "business",
+              "none",
+              null
             ]
           },
           "seloOps": {
@@ -5282,6 +5432,119 @@
           },
           "409": {
             "description": "The file is unreadable and a SELO_ key changed: nothing written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The file could not be written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/settings": {
+      "get": {
+        "summary": "A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project's own selo settings, the inherited and the effective ones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSeloSettings"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The export lists no such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectSeloSettingChanges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The project's own selo settings, the inherited and the effective ones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSeloSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An unknown key, or a value not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The export lists no such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The file is unreadable: nothing written",
             "content": {
               "application/problem+json": {
                 "schema": {

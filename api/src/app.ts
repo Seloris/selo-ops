@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import express from "express";
 import type { Database } from "./db/client.js";
 import { bugsRoutes } from "./features/bugs/bugs.routes.js";
@@ -159,7 +160,13 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     }),
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
-  app.use(settingsRoutes({ settings: createSettingsService({ file: createSettingsFile(claudeSettingsFile), appSettings, remote }) }));
+  app.use(settingsRoutes({ settings: createSettingsService({
+    file: createSettingsFile(claudeSettingsFile),
+    // `settings` BR-08: the project's own file, personal and never versioned, in its base checkout.
+    projectFile: (id) => createSettingsFile(join(projects.rootOf(id), ".claude", "settings.local.json")),
+    appSettings,
+    remote,
+  }) }));
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
   // The bug service queues fixes to the monitor, which launches through the launch service, which marks a bug's fix
   // launched: the monitor is reached at call time, once built.

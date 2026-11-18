@@ -88,7 +88,7 @@ describe("the fix requests of a sent bug", () => {
     // Assert
     expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/sessions`);
     expect(prompt).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
-    expect(prompt).toContain("/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --worktree --autonomous");
+    expect(prompt).toContain("/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --worktree --questions none");
     expect(prompt).toContain('"isAutoMode":true');
     expect(prompt).toContain('"folder":"C:/code/selo-ops"');
     expect(prompt).toContain("whose `root` is C:/code/selo-ops");
@@ -166,7 +166,7 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
     expect(prompt).toContain("A bug not simple gets no question");
     expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/sessions`);
     expect(prompt).toContain('"folder":"C:/code/selo-ops"');
-    expect(prompt).toContain("--fastlane --worktree --autonomous");
+    expect(prompt).toContain("--fastlane --worktree --questions none");
     expect(prompt).toContain('"isAutoMode":true,"bugId":"{bug id}","parentSessionId":"{monitor id}"');
     expect(prompt).toContain("{monitor id}: the `parentId` of your own session's entry");
     expect(prompt).toContain("when it is null or your entry is missing, start nothing");

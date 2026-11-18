@@ -103,7 +103,7 @@ function rulesOf({ bugsDir, apiUrl, root }: Place): string {
     projectId: "{project id}",
     body: {
       folder,
-      command: "/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --worktree --autonomous",
+      command: "/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --worktree --questions none",
       title: "{title}",
       isAutoMode: true,
     },
@@ -139,7 +139,7 @@ function fixProposalOf({ apiUrl, root }: Place): string {
     projectId: "{project id}",
     body: {
       folder,
-      command: "/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --fastlane --worktree --autonomous",
+      command: "/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --fastlane --worktree --questions none",
       title: "{title}",
       isAutoMode: true,
       bugId: "{bug id}",

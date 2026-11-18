@@ -2,6 +2,7 @@ import { isAbsolute } from "node:path";
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { projectParamsSchema } from "../projects/projects.schema.js";
 import { WAIT_SECONDS_MAX, WAIT_SECONDS_MIN } from "../remote/remote.schema.js";
 
 // Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
@@ -22,12 +23,16 @@ export const SETTING_KEYS = [
   "SELO_MODEL_RUNNER",
   "SELO_MODEL_EXPLORER",
   "SELO_ROUTING",
-  "SELO_COMMIT",
-  "SELO_PILOT",
-  "SELO_LAND",
+  "SELO_MODE",
+  "SELO_QUESTIONS",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
+// `settings` BR-02: the approvals and the questions during the work, their default first.
+export const MODES = ["manual", "supervised", "auto"] as const;
+export const QUESTIONS = ["all", "business", "none"] as const;
+// `settings` BR-09: the switches of before, read as the mode and questions they stood for while the new keys are absent.
+export const LEGACY_KEYS = ["SELO_COMMIT", "SELO_PILOT", "SELO_LAND"] as const;
 const roleSchema = z.enum(ROLES);
 const modelSchema = z.enum(MODELS);
 
@@ -42,9 +47,9 @@ export const settingValuesSchema = z
     SELO_MODEL_RUNNER: valueSchema,
     SELO_MODEL_EXPLORER: valueSchema,
     SELO_ROUTING: valueSchema,
-    SELO_COMMIT: valueSchema,
-    SELO_PILOT: valueSchema,
-    SELO_LAND: valueSchema,
+    // `settings` BR-09: derived from the old keys while the file holds none.
+    SELO_MODE: valueSchema,
+    SELO_QUESTIONS: valueSchema,
   })
   .meta({ id: "SeloSettingValues" });
 
@@ -73,7 +78,7 @@ export const settingsSchema = z
   .meta({ id: "SeloSettings" });
 
 // `settings` BR-03: only the changed keys; null removes a key, which a setting brought back to its default does.
-// A default value itself (`standard`, off, ask) is never written, so it is not accepted.
+// A default value itself (`standard`, off, « Manuel », « Toutes ») is never written, so it is not accepted.
 const change = <T extends z.ZodType>(schema: T) => schema.nullable().optional();
 // `settings` BR-07: the full path of a file on this machine; that it exists is checked when saved.
 const NOT_FOUND = "File not found";
@@ -87,14 +92,36 @@ export const settingChangesSchema = z
     SELO_MODEL_RUNNER: change(modelSchema),
     SELO_MODEL_EXPLORER: change(modelSchema),
     SELO_ROUTING: change(z.literal("on")),
-    SELO_COMMIT: change(z.literal("auto")),
-    SELO_PILOT: change(z.literal("auto")),
-    SELO_LAND: change(z.literal("auto")),
+    SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
+    SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
     seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 
+// `settings` BR-08: a project's own SELO_MODE and SELO_QUESTIONS, in its `.claude/settings.local.json`.
+const levelsSchema = z.object({ mode: z.enum(MODES), questions: z.enum(QUESTIONS) });
+export const projectSettingsSchema = z
+  .object({
+    path: z.string(),
+    state: z.enum(["ok", "missing", "unreadable"]),
+    error: settingsSchema.shape.error,
+    // As the project's file holds them: null when absent (« Hérité »), a value Selo Ops does not know kept as is.
+    values: z.object({ SELO_MODE: valueSchema, SELO_QUESTIONS: valueSchema }),
+    // The user file's values (BR-09 included), else the defaults: what « Hérité » stands for.
+    inherited: levelsSchema,
+    // The project's value when known, else the inherited one.
+    effective: levelsSchema,
+  })
+  .meta({ id: "ProjectSeloSettings" });
+// Both keys, each a value or null (« Hérité »: the key removed); « Manuel » and « Toutes » are written, overriding the user file.
+export const projectSettingChangesSchema = z
+  .strictObject({ SELO_MODE: z.enum(MODES).nullable(), SELO_QUESTIONS: z.enum(QUESTIONS).nullable() })
+  .meta({ id: "ProjectSeloSettingChanges" });
+
 export type SeloSettings = z.infer<typeof settingsSchema>;
+export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
+export type ProjectSettingChanges = z.infer<typeof projectSettingChangesSchema>;
+export type Levels = z.infer<typeof levelsSchema>;
 export type SettingValues = z.infer<typeof settingValuesSchema>;
 export type SettingChanges = z.infer<typeof settingChangesSchema>;
 
@@ -109,6 +136,30 @@ registry.registerPath({
   path: "/v1/settings",
   summary: "The person's selo settings (the SELO_ keys of the env block of Claude Code's user settings file) and Selo Ops' own",
   responses: { 200: settingsResponse },
+});
+
+const projectSettingsResponse = { description: "The project's own selo settings, the inherited and the effective ones", content: { "application/json": { schema: projectSettingsSchema } } };
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/settings",
+  summary: "A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values",
+  request: { params: projectParamsSchema },
+  responses: { 200: projectSettingsResponse, 404: problem("The export lists no such project") },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/v1/projects/{id}/settings",
+  summary: "Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one",
+  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: projectSettingChangesSchema } } } },
+  responses: {
+    200: projectSettingsResponse,
+    400: problem("An unknown key, or a value not allowed"),
+    404: problem("The export lists no such project"),
+    409: problem("The file is unreadable: nothing written"),
+    500: problem("The file could not be written"),
+  },
 });
 
 registry.registerPath({

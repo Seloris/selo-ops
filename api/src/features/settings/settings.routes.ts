@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { settingChangesSchema } from "./settings.schema.js";
+import { projectParamsSchema } from "../projects/projects.schema.js";
+import { projectSettingChangesSchema, settingChangesSchema } from "./settings.schema.js";
 import type { SettingsService } from "./settings.service.js";
 
 const save = { body: settingChangesSchema };
+const project = { params: projectParamsSchema };
+const saveProject = { params: projectParamsSchema, body: projectSettingChangesSchema };
 
 // Public, like the whole application (see app.ts).
 export function settingsRoutes({ settings }: { settings: SettingsService }): Router {
@@ -13,6 +16,13 @@ export function settingsRoutes({ settings }: { settings: SettingsService }): Rou
   });
   router.patch("/v1/settings", validate(save), async (_req, res) => {
     res.json(await settings.save(inputOf<typeof save>(res).body));
+  });
+  router.get("/v1/projects/:id/settings", validate(project), (_req, res) => {
+    res.json(settings.readProject(inputOf<typeof project>(res).params.id));
+  });
+  router.put("/v1/projects/:id/settings", validate(saveProject), (_req, res) => {
+    const { params, body } = inputOf<typeof saveProject>(res);
+    res.json(settings.saveProject(params.id, body));
   });
   return router;
 }

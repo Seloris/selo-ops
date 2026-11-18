@@ -92,7 +92,7 @@ describe("dev agent", () => {
       expect(slash(launched!.cwd)).toBe(root);
       expect(launched!.isAutoMode).toBe(true);
       expect(launched!.command.startsWith(`${DEV_AGENT_REQUEST}\n\n`)).toBe(true);
-      expect(launched!.command).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --autonomous");
+      expect(launched!.command).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
       expect(launched!.command).toContain("landing question");
       expect(await recorded()).toEqual({ [projectId]: { sessionId: DEV_ID, predecessors: [] } });
       expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: DEV_ID, request: DEV_AGENT_REQUEST, launchedAt: ctx.clock.now() }]);

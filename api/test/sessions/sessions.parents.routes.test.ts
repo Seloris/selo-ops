@@ -127,7 +127,7 @@ describe("sub-sessions", () => {
       expect(started.command.startsWith("Prépare la version 2.4\n\nSelo Ops' orchestrator instructions:")).toBe(true);
       expect(started.command).toContain(`POST ${API_URL}/v1/projects/{project id}/sessions`);
       expect(started.command).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
-      expect(started.command).toContain('"command":"/selo-flow:pilot {work} --worktree --autonomous"');
+      expect(started.command).toContain('"command":"/selo-flow:pilot {work} --worktree --questions none"');
       expect(started.command).toContain(`GET ${API_URL}/v1/sessions`);
       expect(started.command).toContain(`You run in project ${rootKeyOf(root)}, folder ${root}.`);
     });
