@@ -35,6 +35,8 @@ const eventSchema = z.object({
   folder: z.string(),
   request: z.string().nullable(),
   recap: z.string().nullable(),
+  // `bug-monitor` BR-03: the run whose « Job done » it is; absent from an event queued before it.
+  runId: z.string().optional(),
 });
 export type BugEvent = z.infer<typeof eventSchema>;
 // A bug sent to the monitor (`POST /v1/bugs/{id}/send`, no caller left: technical-debt.md), queued with its events; `kind`
@@ -53,8 +55,14 @@ const stateSchema = z.object({
   predecessors: z.array(z.string()).default([]),
   // shortcut: the list only grows; trim it if it ever matters.
   analyses: z.array(z.string()).default([]),
+  // BR-03: the runs whose « Job done » the monitor was sent (`runKeyOf`), the latest `DELIVERED_MAX`.
+  delivered: z.array(z.string()).default([]),
 });
 type BugMonitorState = z.infer<typeof stateSchema>;
+// shortcut: only the latest 500 runs remembered (a re-entry comes right after a reply); raise if a late one is ever seen.
+const DELIVERED_MAX = 500;
+// `bug-monitor` BR-03: a session's run, the key an event is sent once by; none for a fix request or an event queued before.
+const runKeyOf = (e: QueuedEvent) => ("runId" in e && e.runId !== undefined ? `${e.sessionId} ${e.runId}` : null);
 
 // `session` BR-28: the recorded monitor, resumed open or closed.
 export const bugMonitorIdOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<string | null> => stateSchema.safeParse(await appSettings.read(STATE)).data?.sessionId ?? null;
@@ -175,6 +183,7 @@ const eventOf = (s: Session, projectNames: Map<string, string>): BugEvent => ({
   folder: s.folder,
   request: s.request || null,
   recap: s.recap,
+  runId: s.runId,
 });
 
 // `bug-monitor` BR-10, BR-11, `dev-agent` BR-05: the session a kept session's job goes on in after a `/clear`, null when
@@ -270,7 +279,7 @@ export function createBugMonitor({
   apiUrl: string;
   clock: Clock;
 }) {
-  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], analyses: [] });
+  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], analyses: [], delivered: [] });
 
   const toSuccessor = successorMover({ links, launcher, names, parents });
   // `bug-monitor` BR-10, BR-11: the recorded monitor's job goes on in another session after a `/clear`: that successor
@@ -384,7 +393,9 @@ export function createBugMonitor({
               // `bug-monitor` BR-03: switched off, no event; the CLI mode off still queues them, sent once it is on (BR-04);
               // the sessions it went on from and the analysis sessions started for it (BR-08) are no events either.
               const isMonitor = (id: string) => id === before.sessionId || before.predecessors.includes(id) || before.analyses.includes(id);
-              const added = isMonitorOn ? changed.filter((s) => s.state === "job-done" && !isMonitor(s.id)).map((s) => eventOf(s, projectNames)) : [];
+              // BR-03: a run sent or queued already is no event, its state entering « Job done » again (a reply's stop lifted).
+              const known = new Set([...before.delivered, ...before.events.flatMap((e) => runKeyOf(e) ?? [])]);
+              const added = isMonitorOn ? changed.filter((s) => s.state === "job-done" && !isMonitor(s.id)).map((s) => eventOf(s, projectNames)).filter((e) => !known.has(runKeyOf(e) ?? "")) : [];
               return { ...before, sessionId, events: [...before.events, ...added] };
             });
             if (state.sessionId !== null) await fixLegacyName(state.sessionId, BUG_MONITOR_ROLE, () => BUG_MONITOR_NAME).catch((error: unknown) => console.error("bug monitor not renamed:", messageOf(error)));
@@ -397,7 +408,9 @@ export function createBugMonitor({
             if (monitor === undefined || state.events.length === 0 || !(await sender.readiness())(monitor)) return;
             const { prompt, sent } = bugEventsPromptOf(place, state.events);
             const sentEvents = state.events.slice(0, sent);
-            void sender.send(monitor, prompt, () => update((s) => ({ ...s, events: afterSent(s.events, sentEvents) })));
+            // BR-03: each event sent marked delivered by its run, in the write that takes it out of the queue.
+            const sentKeys = sentEvents.flatMap((e) => runKeyOf(e) ?? []);
+            void sender.send(monitor, prompt, () => update((s) => ({ ...s, events: afterSent(s.events, sentEvents), delivered: [...s.delivered, ...sentKeys].slice(-DELIVERED_MAX) })));
           } catch (error) {
             console.error("bug monitor failed:", messageOf(error));
           }

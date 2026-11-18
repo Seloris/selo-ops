@@ -211,7 +211,7 @@ describe("bug monitor", () => {
       await watch.tick();
 
       // Assert
-      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], analyses: [] });
+      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], analyses: [], delivered: [] });
       expect(ctx.stops).toEqual([]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
       expect(ctx.launches).toHaveLength(1);
@@ -253,12 +253,12 @@ describe("bug monitor", () => {
       // Act
       const asked = move(other, "awaiting-answer");
       await watch.tick();
-      move(asked, "job-done", { recap: { text: "Tag ajouté" } });
+      const done = move(asked, "job-done", { recap: { text: "Tag ajouté" } });
       move(monitor, "job-done");
       await watch.tick();
 
       // Assert
-      expect((await state()).events).toEqual([{ sessionId: OTHER_ID, project: "ledger-api", folder: ledger, request: "Ajoute un tag", recap: "Tag ajouté" }]);
+      expect((await state()).events).toEqual([{ sessionId: OTHER_ID, project: "ledger-api", folder: ledger, request: "Ajoute un tag", recap: "Tag ajouté", runId: done.current!.id }]);
     });
 
     it("sends the events kept across a restart as one prompt, oldest first, once the monitor can be resumed, closed included", async () => {
@@ -340,6 +340,78 @@ describe("bug monitor", () => {
       expect(beforeTheMinute).toBe(1);
       expect(kept).toBe(1);
       logged.mockRestore();
+    });
+
+    it("never sends again a « Job done » already sent, its run entering it again after the person's turn, a new run's sent", async () => {
+      // Arrange: a batch sent.
+      const { monitor, other, watch } = await start("turn-ended");
+      const done = move(other, "job-done");
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      await vi.waitFor(async () => expect((await state()).events).toEqual([]));
+
+      // Act: the person's turn on the monitor, the same run of the other session entering « Job done » again (a stop
+      // before a reply lifted), then a new event.
+      const personTurn = move(monitor, "working", { id: "run-person" });
+      await watch.tick();
+      move(personTurn, "turn-ended");
+      await watch.tick();
+      move(done, "awaiting-answer");
+      await watch.tick();
+      move(done, "job-done");
+      await watch.tick();
+      const second = file(SECOND_ID, ledger, "working");
+      await watch.tick();
+      move(second, "job-done");
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(2));
+      await vi.waitFor(async () => expect((await state()).events).toEqual([]));
+      move(personTurn, "turn-ended", { id: "run-events" });
+      const next = move(done, "working", { id: "run-next" });
+      await watch.tick();
+      move(next, "job-done");
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(3));
+
+      // Assert
+      expect(ctx.resumes[1]!.prompt).toContain(`1. Session ${SECOND_ID}`);
+      expect(ctx.resumes[1]!.prompt).not.toContain(OTHER_ID);
+      expect(ctx.resumes[2]!.prompt).toContain(`1. Session ${OTHER_ID}`);
+    });
+
+    it("queues a run's « Job done » once while it waits, its state entering it again", async () => {
+      // Arrange
+      const { other, watch } = await start("turn-ended");
+      await switches(true, false);
+
+      // Act
+      const done = move(other, "job-done");
+      await watch.tick();
+      move(done, "awaiting-answer");
+      await watch.tick();
+      move(done, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect((await state()).events).toHaveLength(1);
+    });
+
+    it("sends an event queued before events named their run", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      const queued = { sessionId: OTHER_ID, project: "ledger-api", folder: ledger, request: "Ajoute un tag", recap: null };
+      await ctx.db
+        .update(appSettings)
+        .set({ value: { sessionId: MONITOR_ID, events: [queued] } })
+        .where(eq(appSettings.key, "bugMonitorState"));
+
+      // Act
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+
+      // Assert
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Session ${OTHER_ID}`);
+      expect((await state()).sessionId).toBe(MONITOR_ID);
     });
   });
 

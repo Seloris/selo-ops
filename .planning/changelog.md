@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Fixed — The bug monitor no longer gets a session's « Job done » a second time when that session gets a message without a new turn finished: each « Job done » reaches it once.
 - Added — On « Bugs », « Ouvrir le dossier » opens the folder holding the bug files in the file explorer, and « Supprimer », after a confirmation, deletes a bug for good, its file included.
 - Fixed — « Orchestrer la suite » now hands the free session's exchange to the new session whatever card you pick (« Rapide », « Prendre le temps », « Question / recherche »…), not only « Plusieurs sujets »: the foot shows « + échange de la session libre », and the free session shows under the new one.
 - Changed — The Claude usage quotas beside the search of « Sessions live » are now two small ring gauges with their share, more compact; their reset time shows on hover.
