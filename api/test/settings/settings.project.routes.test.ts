@@ -297,6 +297,16 @@ describe("project settings routes", () => {
       expect(localJson()).toEqual({ permissions: { allow: ["Bash(npm test)"] }, env: { A: "1", SELO_QUESTIONS: "business" } });
     });
 
+    it("writes the questions level unforeseen, read back as the effective value", async () => {
+      // Act
+      const res = await save({ SELO_MODE: null, SELO_QUESTIONS: "unforeseen" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(localJson()).toEqual({ env: { SELO_QUESTIONS: "unforeseen" } });
+      expect(projectSettingsSchema.parse(res.body).effective.questions).toBe("unforeseen");
+    });
+
     it("writes nothing when the file already holds the values", async () => {
       // Arrange
       const content = '{"env":{"SELO_MODE":"auto"},  "x":1}';

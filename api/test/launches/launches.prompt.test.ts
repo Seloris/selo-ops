@@ -137,6 +137,7 @@ describe("optionsApart", () => {
     ["/selo-flow:pilot Fix it --fastlane --worktree --autonomous", "/selo-flow:pilot Fix it", "--fastlane --worktree --autonomous"],
     ["/selo-flow:pilot Fix it --worktree --questions none", "/selo-flow:pilot Fix it", "--worktree --questions none"],
     ["/selo-flow:pilot Fix it — worktree — questions business", "/selo-flow:pilot Fix it", "— worktree — questions business"],
+    ["/selo-flow:pilot Fix it --worktree --questions unforeseen", "/selo-flow:pilot Fix it", "--worktree --questions unforeseen"],
     ["/selo-flow:pilot Ask some questions", "/selo-flow:pilot Ask some questions", null],
     ["/selo-flow:grill Should we?", "/selo-flow:grill Should we?", null],
     ["Why — in short — autonomous", "Why — in short — autonomous", null],

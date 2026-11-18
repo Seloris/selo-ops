@@ -181,6 +181,15 @@ describe("settings routes", () => {
       expect(fileJson()).toEqual({ env: { SELO_MODE: "auto", SELO_QUESTIONS: "business" } });
     });
 
+    it("writes the questions level unforeseen", async () => {
+      // Act
+      const res = await save({ SELO_QUESTIONS: "unforeseen" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(fileJson()).toEqual({ env: { SELO_QUESTIONS: "unforeseen" } });
+    });
+
     it("writes nothing when the old keys already stand for the change", async () => {
       // Arrange
       const content = '{"env":{"SELO_COMMIT":"auto"}}';

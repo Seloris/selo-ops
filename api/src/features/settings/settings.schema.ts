@@ -30,7 +30,7 @@ export type SettingKey = (typeof SETTING_KEYS)[number];
 
 // `settings` BR-02: the approvals and the questions during the work, their default first.
 export const MODES = ["manual", "supervised", "auto"] as const;
-export const QUESTIONS = ["all", "business", "none"] as const;
+export const QUESTIONS = ["all", "business", "unforeseen", "none"] as const;
 // `settings` BR-09: the switches of before, read as the mode and questions they stood for while the new keys are absent.
 export const LEGACY_KEYS = ["SELO_COMMIT", "SELO_PILOT", "SELO_LAND"] as const;
 const roleSchema = z.enum(ROLES);

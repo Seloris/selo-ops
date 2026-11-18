@@ -3095,6 +3095,7 @@
                 "enum": [
                   "all",
                   "business",
+                  "unforeseen",
                   "none"
                 ]
               }
@@ -3120,6 +3121,7 @@
                 "enum": [
                   "all",
                   "business",
+                  "unforeseen",
                   "none"
                 ]
               }
@@ -3173,6 +3175,7 @@
             "enum": [
               "all",
               "business",
+              "unforeseen",
               "none",
               null
             ]
@@ -3289,6 +3292,7 @@
             ],
             "enum": [
               "business",
+              "unforeseen",
               "none",
               null
             ]
