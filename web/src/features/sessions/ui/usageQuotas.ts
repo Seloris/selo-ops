@@ -10,7 +10,7 @@ export type UsageQuota = NonNullable<UsageQuotas["fiveHour"]>;
 export interface QuotaView {
   // « 42 % », a narrow no-break space before the sign.
   percent: string;
-  // The bar's fill, 0 to 1.
+  // The ring's arc, 0 to 1.
   ratio: number;
   // « 13:00 », with its day (« 21 nov. ») when it is not today; null when Claude gives no reset time.
   reset: { time: string; day: string | null } | null;
@@ -23,9 +23,6 @@ export function quotaView(quota: UsageQuota, now: number): QuotaView {
   const { day, time, isToday } = dayTime(quota.resetsAt, now);
   return { percent, ratio, reset: { time, day: isToday ? null : day } };
 }
-
-// « 13:00 » today, « 21 nov. 08:00 » another day.
-export const resetText = ({ time, day }: { time: string; day: string | null }) => (day === null ? time : `${day} ${time}`);
 
 // Nothing shows while neither window is known.
 export const hasQuotas = (quotas: UsageQuotas | undefined): quotas is UsageQuotas => quotas !== undefined && (quotas.fiveHour !== null || quotas.sevenDay !== null);

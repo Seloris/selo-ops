@@ -1,8 +1,8 @@
-/* sessions-live FR-104: two compact gauges, neutral (no state colour), in the head of the list column. */
+/* sessions-live FR-104: two compact ring gauges, neutral (no state colour), in the head of the list column. */
 .quotas {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   font-size: 0.8em;
   color: var(--text-muted);
@@ -12,47 +12,36 @@
 .quota {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   cursor: default;
+}
+
+.ring {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  transform: rotate(-90deg);
+}
+
+.track,
+.arc {
+  fill: none;
+  stroke-width: 3;
+}
+
+.track {
+  stroke: var(--border);
+}
+
+.arc {
+  stroke: var(--text-muted);
 }
 
 .label {
   font-weight: 600;
 }
 
-.track {
-  width: 36px;
-  height: 5px;
-  overflow: hidden;
-  background: var(--border);
-  border-radius: var(--radius-pill);
-}
-
-.fill {
-  display: block;
-  height: 100%;
-  background: var(--text-muted);
-  border-radius: var(--radius-pill);
-}
-
 .percent {
   font-variant-numeric: tabular-nums;
   color: var(--text);
-}
-
-/* A narrow list column (a session open, a phone) keeps the shares and drops the reset times, then the bars. */
-@container (max-width: 560px) {
-  .reset {
-    display: none;
-  }
-}
-
-@container (max-width: 480px) {
-  .track {
-    display: none;
-  }
-
-  .quotas {
-    gap: 8px;
-  }
 }

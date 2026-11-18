@@ -147,7 +147,6 @@
   "sessions.quotas.fiveHourName": "Limite de 5 heures",
   "sessions.quotas.sevenDay": "Sem.",
   "sessions.quotas.sevenDayName": "Limite hebdomadaire",
-  "sessions.quotas.reset": "↻ {reset}",
   "sessions.quotas.title": "{name} : {percent} utilisés · réinitialisée à {time}",
   "sessions.quotas.titleOtherDay": "{name} : {percent} utilisés · réinitialisée le {day} à {time}",
   "sessions.quotas.titleNoReset": "{name} : {percent} utilisés",
