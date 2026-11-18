@@ -48,6 +48,6 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 ## Progress
 - [x] Stage 1 — api
 - [x] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
-- [ ] Spec merged
+- [x] Review
+- [-] Browser test: partial (the slot's demo held by another run: read-only on the dev server against the person's API, nothing saved nor launched) — Réglages « Lancement » models shown and « Par défaut » following, recap preset « (par défaut) » and change with its flag at 1280 and 360 px, agent row « Modèle » menu, model tags on rows passed; the saves, the toast, « Faire un retour » « Autre », FR-66's hint and a launched session's model not run
+- [x] Spec merged

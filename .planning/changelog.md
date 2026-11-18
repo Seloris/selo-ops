@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.21 — 2026-11-18
+
+- Added — Choose the model of the sessions Selo Ops launches: « Modèle des sessions » and « Modèle des orchestrateurs » in Réglages (Opus by default, or « Selon Claude Code »), a « Modèle » choice in the launch recap and in « Faire un retour » « Autre », a model per agent on its row; each session row and card now shows its model (Opus, Sonnet, Haiku, Fable). ([blueprint](blueprints/2026-11-18-session-model.md))
+
 ## 0.20 — 2026-11-18
 
 - Fixed — In the « Nouvelle session » window, « Avancé », the « Changer quelque chose » (fastlane) choice now offers « Nouveau worktree », on by default, so a fastlane, such as a bug fix launched as one, runs in a worktree of its own instead of the shared checkout.
