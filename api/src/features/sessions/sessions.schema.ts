@@ -245,6 +245,25 @@ export const sessionsResponseSchema = z.object({
   plugins: z.array(installedPluginSchema),
 });
 
+// sessions-live FR-103: one agent of a project, its session recorded (null: never launched or forgotten) and its switch.
+export const agentKindSchema = z.enum(["bugMonitor", "devAgent"]).meta({ id: "AgentKind" });
+export const agentSchema = z
+  .object({
+    // The project as the sessions name it.
+    projectId: z.string(),
+    // The project as `/v1/projects` and the agent routes name it.
+    targetId: z.string(),
+    kind: agentKindSchema,
+    sessionId: z.string().nullable(),
+    isEnabled: z.boolean(),
+  })
+  .meta({ id: "Agent" });
+export const sessionsListSchema = sessionsResponseSchema.extend({ agents: z.array(agentSchema) });
+export type Agent = z.infer<typeof agentSchema>;
+export type AgentKind = z.infer<typeof agentKindSchema>;
+export const agentParamsSchema = z.object({ id: z.string().min(1), kind: agentKindSchema });
+export const agentSwitchBodySchema = z.object({ isEnabled: z.boolean() });
+
 export const sessionParamsSchema = z.object({ id: z.string().min(1) });
 
 export const NOTE_MAX = 200;
@@ -427,7 +446,7 @@ registry.registerPath({
   path: "/v1/sessions",
   summary: "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
   responses: {
-    200: { description: "The sessions and projects", content: { "application/json": { schema: sessionsResponseSchema } } },
+    200: { description: "The sessions, projects and each project's agents", content: { "application/json": { schema: sessionsListSchema } } },
   },
 });
 
@@ -507,6 +526,36 @@ registry.registerPath({
     409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
     502: problem("Claude Code was not found (claude_not_found), failed to start the session (launch_failed), its own words as the detail, or started it without naming its session (dev_agent_unnamed)"),
     504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/v1/projects/{id}/agents/{kind}",
+  summary: "Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started)",
+  request: { params: agentParamsSchema, body: { content: { "application/json": { schema: agentSwitchBodySchema } } } },
+  responses: {
+    204: { description: "Switched" },
+    400: problem("The kind is neither bugMonitor nor devAgent, or isEnabled is missing"),
+    404: problem("No such project, or the bug monitor of a project other than Selo Ops' own"),
+    409: problem("The stop or the resume was refused, « Lancer les sessions en CLI » being off (cli_launch_off) among others"),
+    502: problem("Claude Code failed to stop, resume or start the session"),
+    504: problem("Claude Code did not answer within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/agents/{kind}/reset",
+  summary: "Reset a project's agent: its session archived (stopped first) and a new one started, never resumed; the bug monitor's on the watch's next tick",
+  request: { params: agentParamsSchema },
+  responses: {
+    204: { description: "Reset" },
+    400: problem("The kind is neither bugMonitor nor devAgent"),
+    404: problem("No such project, or the bug monitor of a project other than Selo Ops' own"),
+    409: problem("The agent is switched off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off)"),
+    502: problem("Claude Code failed to stop or start the session"),
+    504: problem("Claude Code did not answer within 30 s"),
   },
 });
 

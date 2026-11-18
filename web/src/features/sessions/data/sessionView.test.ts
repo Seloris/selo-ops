@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  agentOf,
+  agentsMissingFrom,
+  type Agent,
   isLaunch,
   isAlwaysPinned,
   isPinned,
@@ -696,5 +699,43 @@ describe("sub-sessions (sessions-live FR-91)", () => {
 
     // Assert
     expect(ids(shown)).toEqual(["p1", "p2", "c2"]);
+  });
+});
+
+describe("agents (sessions-live FR-103)", () => {
+  const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "p-ledger", targetId: "t-ledger", kind: "devAgent", sessionId: null, isEnabled: true, ...overrides });
+
+  it("finds the agent a session is, none for another session", () => {
+    // Arrange
+    const dev = agent({ sessionId: "s-dev" });
+
+    // Act / Assert
+    expect(agentOf({ id: "s-dev" }, [dev])).toBe(dev);
+    expect(agentOf({ id: "s-other" }, [dev])).toBeUndefined();
+  });
+
+  it("gives a project block the agents its rows lack, the bug monitor first, never those of another project", () => {
+    // Arrange
+    const shown = agent({ sessionId: "s-dev" });
+    const monitor = agent({ kind: "bugMonitor", sessionId: "s-closed" });
+    const never = agent({ projectId: "p-other" });
+    const block = { key: "p-ledger", kind: "project" as const, sessions: [buildSession({ id: "s-dev" })] };
+
+    // Act
+    const missing = agentsMissingFrom(block, [shown, never, agent({ isEnabled: false }), monitor]);
+
+    // Assert
+    expect(missing.map((a) => a.kind)).toEqual(["bugMonitor", "devAgent"]);
+    expect(missing[1]!.isEnabled).toBe(false);
+  });
+
+  it("counts an archived row as missing, and gives no agent row outside « Par projet »", () => {
+    // Arrange
+    const dev = agent({ sessionId: "s-dev" });
+    const sessions = [buildSession({ id: "s-dev", isArchived: true })];
+
+    // Act / Assert
+    expect(agentsMissingFrom({ key: "p-ledger", kind: "project", sessions }, [dev])).toEqual([dev]);
+    expect(agentsMissingFrom({ key: "all", kind: "all", sessions: [] }, [dev])).toEqual([]);
   });
 });

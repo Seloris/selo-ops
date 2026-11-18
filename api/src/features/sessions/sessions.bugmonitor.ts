@@ -7,7 +7,8 @@ import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
-import { afterSent, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type Recipient } from "./sessions.orchestrators.js";
+import { isBugMonitorOn } from "./sessions.agents.js";
+import { afterSent, AGENT_RESUME_TITLE, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type Recipient } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -274,6 +275,13 @@ export function createBugMonitor({
   let isStarting = false;
 
   return {
+    // sessions-live FR-103, `bug-monitor` BR-12: the row's agent, its reset and the prompt resuming it switched on again.
+    root: config.root,
+    recordedId: () => bugMonitorIdOf(appSettings),
+    // The old monitor never an event (BR-03); a new one starts on the next tick and gets the events not sent (BR-02).
+    forget: (old: string | null) => update((state) => (state.sessionId === old ? { ...state, sessionId: null, predecessors: old === null ? state.predecessors : [...state.predecessors, old] } : state)),
+    resumePrompt: `${AGENT_RESUME_TITLE}\n\n${bugMonitorInstructionsOf(place)}`,
+
     // `bug-monitor` BR-07: queued through the tick's own store, so that neither overwrites the other; sent with the
     // events, to a new monitor too (BR-02).
     queueFix: (fix: Omit<BugFixRequest, "kind">) => update((state) => ({ ...state, events: [...state.events, { kind: "fix" as const, ...fix }] })),
@@ -285,7 +293,7 @@ export function createBugMonitor({
       const session = list.sessions.find((s) => s.id === id && !s.isOutsideSelo && s.flow !== "launch");
       if (session === undefined) throw new NotFoundError("Session", id);
       if (session.isBugMonitor) throw new BusinessRuleError("is_bug_monitor", "The bug monitor does not analyse itself");
-      if (!(await appSettings.isBugMonitor())) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
+      if (!(await isBugMonitorOn(appSettings, projects.projectIdOf(config.root)))) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
       if (!(await appSettings.isCliLaunch())) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const { sessionId: monitorId } = await update((state) => state);
       if (monitorId === null) throw new ConflictError("bug_monitor_not_started", "The bug monitor has not started yet");
@@ -345,7 +353,8 @@ export function createBugMonitor({
             // `bug-monitor` BR-10: before the missing reads are counted, so that a predecessor gone never starts another;
             // whatever the switches, so that a monitor cleared while off is still the one once on (BR-02).
             if (await follow().catch((error: unknown) => console.error("bug monitor successor not recorded:", messageOf(error)))) presence.reset(true);
-            const isMonitorOn = await appSettings.isBugMonitor();
+            // `bug-monitor` BR-12: its row's switch off reads as « Moniteur de bugs » off.
+            const isMonitorOn = await isBugMonitorOn(appSettings, projects.projectIdOf(config.root));
             const isOn = isMonitorOn && (await appSettings.isCliLaunch());
             const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
             let monitor: Recipient | undefined;

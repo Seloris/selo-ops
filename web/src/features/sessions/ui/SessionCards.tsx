@@ -2,7 +2,8 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
-import { isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/sessionView.ts";
+import { agentOf, isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/sessionView.ts";
+import { AgentButtons, AgentStateLabel } from "./AgentControls.tsx";
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
@@ -58,6 +59,7 @@ export function SessionCards({
         const isNextOpen = hasNext && nextShown.has(s.id);
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
+        const agent = agentOf(s, actions.agents.agents);
         return (
           <li key={s.id} className={`${styles.card} ${tint} ${s.isBugMonitor ? styles.monitor : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
             <button
@@ -69,7 +71,7 @@ export function SessionCards({
             >
               <span className={styles.head}>
                 {isPickable && <PickMark isPicked={isPicked} />}
-                <StateLabel session={s} />
+                {agent?.isEnabled === false ? <AgentStateLabel /> : <StateLabel session={s} />}
                 {showProject && <span className={styles.meta}>· {projectName(s.projectId)}</span>}
                 <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span></span>
                 <OriginTag session={s} />
@@ -153,6 +155,7 @@ export function SessionCards({
                     {t("sessions.actions.note")}
                   </Button>
                   <PinButton session={s} flags={actions.flags} />
+                  {agent && <AgentButtons agent={agent} actions={actions.agents} />}
                 </>
               )}
               {s.canStop && (

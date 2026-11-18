@@ -181,6 +181,21 @@ export function createProjectService({ opsExport, planning, slots }: { opsExport
     const { projects, sessions } = opsExport.read();
     return { groups: groupCheckouts(projects).filter((g) => hasPlanningOf(g.base)), live: sessions.filter((s) => s.status === "live") };
   };
+  // The project whose deepest checkout holds each folder, null when none does; the export read once.
+  const holdersOf = (folders: string[]): (string | null)[] => {
+    const { groups } = checkoutsOf();
+    return folders.map((folder) => {
+      const f = norm(folder);
+      let best: { id: string; length: number } | null = null;
+      for (const g of groups) {
+        for (const c of [g.base, ...g.worktrees]) {
+          const r = norm(c.root);
+          if ((f === r || f.startsWith(`${r}/`)) && (best === null || r.length > best.length)) best = { id: keyOf(g.base.root), length: r.length };
+        }
+      }
+      return best?.id ?? null;
+    });
+  };
   return {
     list: (): ProjectsResponse => {
       const { groups, live } = checkoutsOf();
@@ -218,17 +233,9 @@ export function createProjectService({ opsExport, planning, slots }: { opsExport
     },
     // `session` BR-43: whether a session's folder lies in the project: the deepest checkout holding it is the project's
     // base checkout or one of its worktrees (a project nested in another's folder is its own).
-    holdsCheckout: (id: string, folder: string): boolean => {
-      const f = norm(folder);
-      let best: { id: string; length: number } | null = null;
-      for (const g of checkoutsOf().groups) {
-        for (const c of [g.base, ...g.worktrees]) {
-          const r = norm(c.root);
-          if ((f === r || f.startsWith(`${r}/`)) && (best === null || r.length > best.length)) best = { id: keyOf(g.base.root), length: r.length };
-        }
-      }
-      return best?.id === id;
-    },
+    holdsCheckout: (id: string, folder: string): boolean => holdersOf([folder])[0] === id,
+    // sessions-live FR-103: the project holding each folder, in one read of the export.
+    projectIdsHolding: holdersOf,
     // `dev-agent` BR-01: the project's own checkout.
     rootOf: (id: string): string => {
       const group = checkoutsOf().groups.find((g) => keyOf(g.base.root) === id);

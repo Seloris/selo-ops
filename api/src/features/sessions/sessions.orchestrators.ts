@@ -33,6 +33,8 @@ const RETRY_MS = 60_000;
 export const EVENTS_PROMPT_MAX = 20_000;
 // `session` BR-10: a run whose request opens with it never gives the orchestrator's row its request; its runs list still shows it.
 export const EVENTS_TITLE = "Selo Ops : du nouveau dans tes sessions enfants";
+// `bug-monitor` BR-12, `dev-agent` BR-06: the prompt resuming an agent switched on again, never its request (`session` BR-10).
+export const AGENT_RESUME_TITLE = "Selo Ops : agent réactivé";
 // Cut so that the header and one event always fit: a batch always sends its oldest event.
 const ID_MAX = 200;
 const REQUEST_MAX = 300;
@@ -68,6 +70,8 @@ export const eventsPromptOf = (events: OrchestratorEvent[], footer = "") => batc
 // `dev-agent` BR-04: the dev agents, kept and sent their events while closed, and the restatement ending their prompt.
 export interface DevAgentEvents {
   ids: () => Promise<Set<string>>;
+  // `dev-agent` BR-06: switched off, sent nothing, its events kept.
+  disabledIds: () => Promise<Set<string>>;
   footer: string;
 }
 
@@ -189,6 +193,7 @@ export function createOrchestratorEvents({
           try {
             const ids = new Set((await orchestrators.list()).map((o) => o.sessionId));
             const devAgentIds = await devAgents.ids();
+            const disabledIds = await devAgents.disabledIds();
             const byId = new Map(list.sessions.map((s) => [s.id, s]));
             // `session` BR-41: the free session embedded in an orchestrator (BR-43) is the person's conversation, no event.
             const links = await parents.list();
@@ -220,7 +225,7 @@ export function createOrchestratorEvents({
               const isDevAgent = devAgentIds.has(id);
               // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
               const orchestrator: Recipient | undefined = byId.get(id) ?? (isDevAgent && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
-              if (orchestrator === undefined || !isReady(orchestrator)) continue;
+              if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator)) continue;
               const { prompt, sent } = eventsPromptOf(events, isDevAgent ? devAgents.footer : "");
               const sentEvents = events.slice(0, sent);
               void sender.send(orchestrator, prompt, () => update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })));

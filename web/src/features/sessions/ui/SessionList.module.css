@@ -140,6 +140,23 @@
   color: var(--text-muted);
 }
 
+/* sessions-live FR-102: the agent's icon before its name, in a row with no session. */
+.agentIcon {
+  display: inline-flex;
+  vertical-align: -0.15em;
+  margin-right: 6px;
+  color: var(--text-muted);
+}
+
+.monitor .agentIcon {
+  color: var(--monitor);
+}
+
+.agentIcon > svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* The next action: a violet chip with the command in mono (its button, at the end, copies it: FR-21). */
 .chip {
   min-width: 0;

@@ -245,3 +245,18 @@ export const closedSessions = (sessions: Session[], filters: Filters, projects: 
 // sessions-live FR-17: those `shownIds` holds under their parent aside.
 export const archivedSessions = (sessions: Session[], filters: Filters, projects: Map<string, Project>, shownIds: Set<string> = new Set()) =>
   sessions.filter((s) => s.isArchived && !shownIds.has(s.id) && matches(s, filters, projects)).sort(byArchive);
+
+// sessions-live FR-103: a project's agent, its session recorded (null: never launched) and its switch.
+export type Agent = components["schemas"]["Agent"];
+
+// sessions-live FR-103: the agent a session is, undefined for any other session.
+export const agentOf = (s: Pick<Session, "id">, agents: Agent[]) => agents.find((a) => a.sessionId === s.id);
+
+// sessions-live FR-103: a project block's agents whose session is not among its rows (never launched, forgotten, closed
+// or archived), shown in a row of their own so that no agent ever leaves its block; the bug monitor first.
+export const agentsMissingFrom = (block: Pick<Block, "key" | "kind" | "sessions">, agents: Agent[]) =>
+  block.kind !== "project"
+    ? []
+    : agents
+        .filter((a) => a.projectId === block.key && !block.sessions.some((s) => s.id === a.sessionId && !s.isArchived))
+        .sort((a, b) => Number(b.kind === "bugMonitor") - Number(a.kind === "bugMonitor"));

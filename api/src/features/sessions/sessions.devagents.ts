@@ -7,6 +7,7 @@ import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { PushService } from "../push/push.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { disabledAgentsOf, isAgentDisabled } from "./sessions.agents.js";
 import { keptSessionIdOf, presenceOf, successorMover } from "./sessions.bugmonitor.js";
 import { messageOf, storeOf, type OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
@@ -23,6 +24,13 @@ type DevAgentsState = z.infer<typeof stateSchema>;
 // `session` BR-28, BR-41: the recorded dev agents, resumed open or closed, their events kept while closed.
 export const devAgentIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> =>
   new Set(Object.values(stateSchema.safeParse(await appSettings.read(STATE)).data ?? {}).map((a) => a.sessionId));
+
+// `dev-agent` BR-06: the recorded dev agents whose row's switch is off.
+export const disabledDevAgentIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> => {
+  const disabled = await disabledAgentsOf(appSettings);
+  const agents = stateSchema.safeParse(await appSettings.read(STATE)).data ?? {};
+  return new Set(Object.entries(agents).flatMap(([projectId, a]) => ((disabled[projectId] ?? []).includes("devAgent") ? [a.sessionId] : [])));
+};
 
 export function createDevAgents({
   appSettings,
@@ -68,17 +76,37 @@ export function createDevAgents({
     return sessionId;
   };
 
+  // One start in flight per project, shared by « Agent dev » and a reset.
+  const startOnce = (projectId: string): Promise<string> => {
+    let pending = starting.get(projectId);
+    if (pending === undefined) {
+      pending = start(projectId).finally(() => starting.delete(projectId));
+      starting.set(projectId, pending);
+    }
+    return pending;
+  };
+
   return {
     // `dev-agent` BR-02: the recorded one, else a new one; the launch refuses while the CLI mode is off.
     async open(projectId: string): Promise<{ sessionId: string }> {
       const recorded = (await update((state) => state))[projectId];
       if (recorded !== undefined) return { sessionId: recorded.sessionId };
-      let pending = starting.get(projectId);
-      if (pending === undefined) {
-        pending = start(projectId).finally(() => starting.delete(projectId));
-        starting.set(projectId, pending);
-      }
-      return { sessionId: await pending };
+      // BR-06: switched off, never started.
+      if (await isAgentDisabled(appSettings, projectId, "devAgent")) throw new AppError(409, "agent_disabled", "The dev agent is switched off");
+      return { sessionId: await startOnce(projectId) };
+    },
+
+    // sessions-live FR-103: each project's recorded dev agent.
+    recorded: async (): Promise<Record<string, string>> => Object.fromEntries(Object.entries(await update((state) => state)).map(([projectId, a]) => [projectId, a.sessionId])),
+
+    // BR-06: a new dev agent recorded in place of `old` (archived by the caller after), with its children, events and
+    // « Me notifier ».
+    async replace(projectId: string, old: string | null): Promise<void> {
+      const next = await startOnce(projectId);
+      if (old === null) return;
+      await parents.moveChildren(old, next);
+      await orchestratorEvents.moveEvents(old, next);
+      await notify.moveNotify(old, next);
     },
 
     // On the watch's tick, before the orchestrators' events, so that these go to a successor and stay while it is closed.

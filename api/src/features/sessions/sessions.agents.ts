@@ -1,0 +1,117 @@
+import { z } from "zod";
+import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import { DEV_AGENT_REMINDER } from "../launches/launches.prompt.js";
+import type { ProjectService } from "../projects/projects.service.js";
+import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { AGENT_RESUME_TITLE, storeOf } from "./sessions.orchestrators.js";
+import { agentKindSchema, type Agent, type AgentKind, type SessionsResponse } from "./sessions.schema.js";
+import type { SessionService } from "./sessions.service.js";
+
+// sessions-live FR-103, `bug-monitor` BR-12, `dev-agent` BR-06: each project's agents, switched off, on and reset by the person.
+
+const STATE = "disabledAgents";
+// The agents switched off, by project id (`/v1/projects`' own); absent: on, so that an install from before runs as it did.
+const stateSchema = z.record(z.string(), z.array(agentKindSchema));
+type DisabledAgents = z.infer<typeof stateSchema>;
+
+export const disabledAgentsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<DisabledAgents> => stateSchema.safeParse(await appSettings.read(STATE)).data ?? {};
+export const isAgentDisabled = async (appSettings: Pick<AppSettingsRepository, "read">, projectId: string | null, kind: AgentKind): Promise<boolean> =>
+  projectId !== null && ((await disabledAgentsOf(appSettings))[projectId] ?? []).includes(kind);
+// `bug-monitor` BR-02, BR-12: « Moniteur de bugs » on, and its row's switch too.
+export const isBugMonitorOn = async (appSettings: Pick<AppSettingsRepository, "read" | "isBugMonitor">, projectId: string | null): Promise<boolean> =>
+  (await appSettings.isBugMonitor()) && !(await isAgentDisabled(appSettings, projectId, "bugMonitor"));
+// Nothing to stop or archive (closed, not a CLI session, no job id, gone) is no failure: a kept agent is often idle or
+// closed; a stop already running, or a launch not seen yet, is.
+const NOTHING_TO_STOP = new Set(["session_closed", "not_cli_session", "no_job_id"]);
+const quietly = (action: Promise<void>) =>
+  action.catch((error: unknown) => {
+    if (!(error instanceof NotFoundError || (error instanceof ConflictError && NOTHING_TO_STOP.has(error.code)))) throw error;
+  });
+
+export function createAgents({
+  appSettings,
+  projects,
+  sessions,
+  bugMonitor,
+  devAgents,
+}: {
+  appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
+  projects: Pick<ProjectService, "projectIdsHolding" | "projectIdOf" | "rootOf">;
+  sessions: Pick<SessionService, "list" | "stop" | "reply" | "archive">;
+  bugMonitor: { root: string; recordedId: () => Promise<string | null>; forget: (old: string | null) => Promise<unknown>; resumePrompt: string };
+  devAgents: { recorded: () => Promise<Record<string, string>>; open: (projectId: string) => Promise<unknown>; replace: (projectId: string, old: string | null) => Promise<unknown> };
+}) {
+  const update = storeOf<DisabledAgents>(appSettings, STATE, stateSchema, {});
+
+  // The bug monitor belongs to Selo Ops' own project alone; a dev agent to any project of the export.
+  const check = (projectId: string, kind: AgentKind) => {
+    if (kind === "bugMonitor" && projects.projectIdOf(bugMonitor.root) !== projectId) throw new NotFoundError("Agent", `${projectId} ${kind}`);
+    projects.rootOf(projectId);
+  };
+  const recordedOf = async (projectId: string, kind: AgentKind) => (kind === "bugMonitor" ? bugMonitor.recordedId() : ((await devAgents.recorded())[projectId] ?? null));
+
+  return {
+    // sessions-live FR-103: the agents of each project the list holds, placed by a session of it, `projectId` as the
+    // sessions name it, `targetId` as the agent routes take it.
+    async listFor(list: SessionsResponse): Promise<Agent[]> {
+      const disabled = await disabledAgentsOf(appSettings);
+      const monitorId = await bugMonitor.recordedId();
+      const devAgentIds = await devAgents.recorded();
+      const placed = list.projects.flatMap((p) => {
+        const folder = list.sessions.find((s) => s.projectId === p.id && !s.isOutsideSelo)?.folder;
+        return folder === undefined ? [] : [{ p, folder }];
+      });
+      const [monitorProject, ...targetIds] = projects.projectIdsHolding([bugMonitor.root, ...placed.map((x) => x.folder)]);
+      return placed.flatMap(({ p }, i) => {
+        const targetId = targetIds[i] ?? null;
+        if (targetId === null) return [];
+        const agent = (kind: AgentKind, sessionId: string | null): Agent => ({ projectId: p.id, targetId, kind, sessionId, isEnabled: !(disabled[targetId] ?? []).includes(kind) });
+        return [...(targetId === monitorProject ? [agent("bugMonitor", monitorId)] : []), agent("devAgent", devAgentIds[targetId] ?? null)];
+      });
+    },
+
+    // `bug-monitor` BR-12, `dev-agent` BR-06: off, its session stopped and nothing sent nor started; on, started again:
+    // its stopped session resumed, else a new one (the bug monitor's on the watch's next tick).
+    async setEnabled(projectId: string, kind: AgentKind, isEnabled: boolean): Promise<void> {
+      check(projectId, kind);
+      await update((state) => {
+        const others = (state[projectId] ?? []).filter((k) => k !== kind);
+        const next = isEnabled ? others : [...others, kind];
+        const rest = Object.fromEntries(Object.entries(state).filter(([id]) => id !== projectId));
+        return next.length === 0 ? rest : { ...rest, [projectId]: next };
+      });
+      const sessionId = await recordedOf(projectId, kind);
+      if (sessionId === null) {
+        if (isEnabled && kind === "devAgent") await devAgents.open(projectId);
+        return;
+      }
+      const session = (await sessions.list()).sessions.find((s) => s.id === sessionId);
+      if (!isEnabled) {
+        if (session?.canStop === true) await quietly(sessions.stop(sessionId));
+        return;
+      }
+      if (session?.state === "stopped" && session.canReply) {
+        const prompt = kind === "bugMonitor" ? bugMonitor.resumePrompt : `${AGENT_RESUME_TITLE}${DEV_AGENT_REMINDER}`;
+        // A reply already on its way resumes it as well.
+        await sessions.reply(sessionId, { prompt, runId: session.runId }).catch((error: unknown) => {
+          if (!(error instanceof ConflictError && error.code === "reply_in_progress")) throw error;
+        });
+      }
+    },
+
+    // `bug-monitor` BR-12, `dev-agent` BR-06: a new session started (the bug monitor's on the watch's next tick), the old
+    // one archived (stopped first), never resumed; the dev agent's new one started first, so that a failed start loses
+    // nothing.
+    async reset(projectId: string, kind: AgentKind): Promise<void> {
+      check(projectId, kind);
+      if (await isAgentDisabled(appSettings, projectId, kind)) throw new AppError(409, "agent_disabled", "The agent is disabled");
+      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+      const old = await recordedOf(projectId, kind);
+      if (kind === "devAgent") await devAgents.replace(projectId, old);
+      if (old !== null) await quietly(sessions.archive(old));
+      if (kind === "bugMonitor") await bugMonitor.forget(old);
+    },
+  };
+}
+
+export type Agents = ReturnType<typeof createAgents>;

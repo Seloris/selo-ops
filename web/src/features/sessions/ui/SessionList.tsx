@@ -4,7 +4,8 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { isAlwaysPinned, isLaunch, isOpen, isTodo, worktreeOf, type Session, type TreeNode } from "../data/sessionView.ts";
+import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, worktreeOf, type Agent, type Session, type TreeNode } from "../data/sessionView.ts";
+import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, type AgentActions } from "./AgentControls.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { AgeLabel, AwaitedIcon, BugCountChip, FilesCount, MonitorMark, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
@@ -42,6 +43,8 @@ export interface SessionActions {
   // sessions-live FR-100: the bug monitor's session and its open bugs, null at 0; its chip opens « Bugs ».
   monitorBugs: MonitorBugs | null;
   onOpenBugs: () => void;
+  // sessions-live FR-103: the agents' switch and reset, on their rows.
+  agents: AgentActions;
 }
 
 // sessions-live FR-91: the list's trees — each row's depth and children —, the parents folded, and their fold.
@@ -70,6 +73,7 @@ export function SessionList({
   metaChars,
   pickedIds,
   tree,
+  agentRows = [],
 }: {
   sessions: Session[];
   projectName: (projectId: string) => string;
@@ -83,12 +87,41 @@ export function SessionList({
   // sessions-live FR-78: in selection mode, the picked sessions; a row that can be archived then toggles on a click.
   pickedIds: ReadonlySet<string> | null;
   tree?: TreeView;
+  // sessions-live FR-103: the block's agents with no session among its rows, first.
+  agentRows?: Agent[];
 }) {
   const projectOf = new Map(sessions.map((p) => [p.id, p.projectId]));
   return (
     <ul className={styles.rows} style={{ "--meta-ch": metaChars } as CSSProperties}>
+      {agentRows.map((a) => (
+        <li key={`${a.targetId} ${a.kind}`} className={`${styles.row} ${a.kind === "bugMonitor" ? styles.monitor : ""} ${styles.dim}`}>
+          <button type="button" className={styles.main} disabled={!canOpen(a)} onClick={() => actions.agents.onOpen(a)}>
+            <span className={styles.badge}>
+              <AgentStateLabel label={agentStateText(a)} />
+            </span>
+            <span className={styles.request}>
+              <span className={styles.agentIcon}>
+                <AgentIcon agent={a} />
+              </span>
+              {t(`sessions.agent.${a.kind}`)}
+            </span>
+            <span className={styles.age} />
+            <span className={styles.meta}>
+              <span className={styles.metaText}>{t("sessions.agent.lane")}</span>
+            </span>
+            <span className={`${styles.context} ${styles.calm}`}>
+              <span className={styles.text}>{agentHint(a)}</span>
+            </span>
+            <span className={styles.counts} />
+          </button>
+          <span className={styles.actions}>
+            <AgentButtons agent={a} actions={actions.agents} />
+          </span>
+        </li>
+      ))}
       {sessions.map((s) => {
-        const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
+        // FR-103: a disabled agent waits on nobody: no tint.
+        const tint = !isTodo(s) || agentOf(s, actions.agents.agents)?.isEnabled === false ? "" : s.state === "stopped" ? styles.danger : styles.warn;
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
         const { depth, childCount, style } = treeOf(s, tree);
@@ -106,7 +139,7 @@ export function SessionList({
               <span className={styles.badge}>
                 {depth > 0 && <span className={styles.branchMark} aria-hidden="true">↳</span>}
                 {isPickable && <PickMark isPicked={isPicked} />}
-                <StateLabel session={s} />
+                {agentOf(s, actions.agents.agents)?.isEnabled === false ? <AgentStateLabel /> : <StateLabel session={s} />}
                 <span className={styles.narrowOrigin}>
                   <OriginTag session={s} />
                 </span>
@@ -147,8 +180,10 @@ export function SessionList({
 
 // sessions-live FR-11: the buttons that close a row, across both lines; FR-82: in a compact row, shown on hover.
 function RowActions({ session: s, actions, className }: { session: Session; actions: SessionActions; className: string | undefined }) {
+  const agent = agentOf(s, actions.agents.agents);
   return (
     <span className={className}>
+      {agent && <AgentButtons agent={agent} actions={actions.agents} />}
       <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
       <PinButton session={s} flags={actions.flags} />
       <IconButton
@@ -177,6 +212,7 @@ export function CompactSessionList({
   actions,
   pickedIds,
   tree,
+  agentRows = [],
 }: {
   sessions: Session[];
   now: number;
@@ -185,9 +221,32 @@ export function CompactSessionList({
   actions: SessionActions;
   pickedIds: ReadonlySet<string> | null;
   tree?: TreeView;
+  agentRows?: Agent[];
 }) {
   return (
     <ul className={styles.compact}>
+      {agentRows.map((a) => (
+        <li key={`${a.targetId} ${a.kind}`} className={`${styles.crow} ${a.kind === "bugMonitor" ? styles.monitor : ""} ${styles.dim}`}>
+          <button type="button" className={styles.cmain} disabled={!canOpen(a)} onClick={() => actions.agents.onOpen(a)}>
+            <span className={styles.cdot} role="img" aria-label={agentStateText(a)} title={agentStateText(a)}>
+              <StatusDot tone="off" />
+            </span>
+            <span className={styles.crequest}>
+              <span className={styles.agentIcon}>
+                <AgentIcon agent={a} />
+              </span>
+              {t(`sessions.agent.${a.kind}`)}
+            </span>
+            <span className={styles.cmeta}>
+              <span className={styles.clane}>{agentStateText(a)}</span>
+            </span>
+          </button>
+          <span className={styles.cage} />
+          <span className={styles.cactions}>
+            <AgentButtons agent={a} actions={actions.agents} />
+          </span>
+        </li>
+      ))}
       {sessions.map((s) => {
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
@@ -200,9 +259,7 @@ export function CompactSessionList({
                   <PickMark isPicked={isPicked} />
                 </span>
               ) : (
-                <span className={styles.cdot} role="img" aria-label={stateLabel(s)} title={stateLabel(s)}>
-                  <StatusDot tone={toneOf(s)} />
-                </span>
+                <CompactDot session={s} agent={agentOf(s, actions.agents.agents)} />
               )}
               {outdatedIds.has(s.id) && (
                 <span className={styles.cwarn}>
@@ -242,6 +299,20 @@ export function CompactSessionList({
         );
       })}
     </ul>
+  );
+}
+
+// sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (FR-101).
+const canOpen = (a: Agent) => a.sessionId !== null || (a.kind === "devAgent" && a.isEnabled);
+
+// sessions-live FR-82: the state's dot; FR-103: a disabled agent's hollow grey, « Désactivé ».
+function CompactDot({ session: s, agent }: { session: Session; agent: Agent | undefined }) {
+  const isOff = agent?.isEnabled === false;
+  const label = isOff ? t("sessions.agent.disabled") : stateLabel(s);
+  return (
+    <span className={styles.cdot} role="img" aria-label={label} title={label}>
+      <StatusDot tone={isOff ? "off" : toneOf(s)} />
+    </span>
   );
 }
 

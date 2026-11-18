@@ -6,6 +6,7 @@ import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../..
 import type { ProjectService } from "../projects/projects.service.js";
 import type { BugMonitor } from "../sessions/sessions.bugmonitor.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { isBugMonitorOn } from "../sessions/sessions.agents.js";
 import { BUG_ID_PATTERN, bugFixSessionSchema, bugSchema, type Bug, type BugsResponse, type BugStatus } from "./bugs.schema.js";
 
 interface Entry {
@@ -122,7 +123,7 @@ export function createBugService({
       return {
         bugs,
         skippedFiles: skippedFiles.sort(),
-        isBugMonitorOn: await appSettings.isBugMonitor(),
+        isBugMonitorOn: await isBugMonitorOn(appSettings, projectId),
         isCliLaunchOn: await appSettings.isCliLaunch(),
         seloOpsProject: projectId === null ? null : { id: projectId, folder: root },
       };
@@ -154,12 +155,12 @@ export function createBugService({
     },
 
     async send(id: string): Promise<Bug> {
-      const isBugMonitorOn = await appSettings.isBugMonitor();
+      const isMonitorOn = await isBugMonitorOn(appSettings, projects.projectIdOf(root));
       const isCliLaunchOn = await appSettings.isCliLaunch();
       // From the read to the write, nothing awaited: two sends of one bug never both see it open.
       const entry = entryById(id);
       if (entry.bug.status !== "open") throw new ConflictError("bug_not_open", `Bug ${id} is ${entry.bug.status}, not open`);
-      if (!isBugMonitorOn) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
+      if (!isMonitorOn) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
       if (!isCliLaunchOn) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const launched = setStatusOf(entry, "launched");
       try {

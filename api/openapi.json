@@ -1190,6 +1190,43 @@
           "versions"
         ]
       },
+      "Agent": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AgentKind"
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projectId",
+          "targetId",
+          "kind",
+          "sessionId",
+          "isEnabled"
+        ]
+      },
+      "AgentKind": {
+        "type": "string",
+        "enum": [
+          "bugMonitor",
+          "devAgent"
+        ]
+      },
       "DevAgent": {
         "type": "object",
         "properties": {
@@ -3497,7 +3534,7 @@
         "summary": "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
         "responses": {
           "200": {
-            "description": "The sessions and projects",
+            "description": "The sessions, projects and each project's agents",
             "content": {
               "application/json": {
                 "schema": {
@@ -3520,12 +3557,19 @@
                       "items": {
                         "$ref": "#/components/schemas/InstalledPlugin"
                       }
+                    },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Agent"
+                      }
                     }
                   },
                   "required": [
                     "sessions",
                     "projects",
-                    "plugins"
+                    "plugins",
+                    "agents"
                   ]
                 }
               }
@@ -3937,6 +3981,181 @@
           },
           "504": {
             "description": "Claude Code did not start the session within 30 s (launch_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/agents/{kind}": {
+      "put": {
+        "summary": "Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AgentKind"
+            },
+            "required": true,
+            "name": "kind",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isEnabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "isEnabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Switched"
+          },
+          "400": {
+            "description": "The kind is neither bugMonitor nor devAgent, or isEnabled is missing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or the bug monitor of a project other than Selo Ops' own",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The stop or the resume was refused, « Lancer les sessions en CLI » being off (cli_launch_off) among others",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code failed to stop, resume or start the session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not answer within 30 s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/agents/{kind}/reset": {
+      "post": {
+        "summary": "Reset a project's agent: its session archived (stopped first) and a new one started, never resumed; the bug monitor's on the watch's next tick",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AgentKind"
+            },
+            "required": true,
+            "name": "kind",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Reset"
+          },
+          "400": {
+            "description": "The kind is neither bugMonitor nor devAgent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or the bug monitor of a project other than Selo Ops' own",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The agent is switched off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code failed to stop or start the session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not answer within 30 s",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -365,7 +365,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The sessions and projects */
+                /** @description The sessions, projects and each project's agents */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -375,6 +375,7 @@ export interface paths {
                             sessions: components["schemas"]["Session"][];
                             projects: components["schemas"]["Project"][];
                             plugins: components["schemas"]["InstalledPlugin"][];
+                            agents: components["schemas"]["Agent"][];
                         };
                     };
                 };
@@ -804,6 +805,176 @@ export interface paths {
                     };
                 };
                 /** @description Claude Code did not start the session within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/agents/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    kind: components["schemas"]["AgentKind"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isEnabled: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Switched */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The kind is neither bugMonitor nor devAgent, or isEnabled is missing */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or the bug monitor of a project other than Selo Ops' own */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The stop or the resume was refused, « Lancer les sessions en CLI » being off (cli_launch_off) among others */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code failed to stop, resume or start the session */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not answer within 30 s */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/agents/{kind}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset a project's agent: its session archived (stopped first) and a new one started, never resumed; the bug monitor's on the watch's next tick */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    kind: components["schemas"]["AgentKind"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reset */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The kind is neither bugMonitor nor devAgent */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or the bug monitor of a project other than Selo Ops' own */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The agent is switched off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code failed to stop or start the session */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not answer within 30 s */
                 504: {
                     headers: {
                         [name: string]: unknown;
@@ -2220,6 +2391,15 @@ export interface components {
             name: "selo-flow" | "selo-feed";
             versions: string[];
         };
+        Agent: {
+            projectId: string;
+            targetId: string;
+            kind: components["schemas"]["AgentKind"];
+            sessionId: string | null;
+            isEnabled: boolean;
+        };
+        /** @enum {string} */
+        AgentKind: "bugMonitor" | "devAgent";
         DevAgent: {
             sessionId: string;
         };
