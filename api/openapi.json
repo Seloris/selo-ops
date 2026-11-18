@@ -3108,6 +3108,16 @@
               "mode",
               "questions"
             ]
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "not_ignored",
+              null
+            ]
           }
         },
         "required": [
@@ -3116,7 +3126,8 @@
           "error",
           "values",
           "inherited",
-          "effective"
+          "effective",
+          "warning"
         ]
       },
       "ProjectSeloSettingChanges": {
@@ -5957,6 +5968,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The file, or its .claude folder, is a symbolic link: never read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -6014,7 +6035,7 @@
             }
           },
           "409": {
-            "description": "The file is unreadable: nothing written",
+            "description": "The file is unreadable, or it or its .claude folder is a symbolic link: nothing written",
             "content": {
               "application/problem+json": {
                 "schema": {

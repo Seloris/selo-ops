@@ -46,7 +46,7 @@ import { remoteRoutes } from "./features/remote/remote.routes.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
 import type { SessionScreenReader } from "./features/sessions/sessions.screen.js";
 import type { SessionStopper } from "./features/sessions/sessions.stopper.js";
-import { createSettingsFile } from "./features/settings/settings.file.js";
+import { createSettingsFile, isIgnoredByGit } from "./features/settings/settings.file.js";
 import { createAppSettingsRepository } from "./features/settings/settings.repository.js";
 import { settingsRoutes } from "./features/settings/settings.routes.js";
 import { createSettingsService } from "./features/settings/settings.service.js";
@@ -169,7 +169,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const settings = createSettingsService({
     file: createSettingsFile(claudeSettingsFile),
     // `settings` BR-08: the project's own file, personal and never versioned, in its base checkout.
-    projectFile: (id) => createSettingsFile(join(projects.rootOf(id), ".claude", "settings.local.json")),
+    projectFile: (id) => createSettingsFile(join(projects.rootOf(id), ".claude", "settings.local.json"), { isLinkRefused: true }),
+    isProjectFileIgnored: (id) => isIgnoredByGit(projects.rootOf(id), ".claude/settings.local.json"),
     appSettings,
     remote,
   });

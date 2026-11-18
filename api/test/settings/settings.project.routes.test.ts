@@ -1,4 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -10,6 +12,20 @@ import { createTestContext } from "../setup.js";
 // A project's own selo settings: SELO_MODE and SELO_QUESTIONS in its `.claude/settings.local.json` (`settings` BR-08).
 
 const slash = (path: string) => path.replace(/\\/g, "/");
+
+// A file symlink needs Developer Mode or admin rights on Windows; a junction (a folder link) does not.
+const canSymlinkFiles = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "selo-ops-link-"));
+  try {
+    writeFileSync(join(dir, "a"), "");
+    symlinkSync(join(dir, "a"), join(dir, "b"));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
 
 describe("project settings routes", () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
@@ -114,6 +130,108 @@ describe("project settings routes", () => {
 
       // Assert
       expect(res.status).toBe(404);
+    });
+  });
+
+  describe("symbolic links (settings BR-10)", () => {
+    const outside = () => {
+      const dir = mkdtempSync(join(tmpdir(), "selo-ops-outside-"));
+      writeFileSync(join(dir, "settings.local.json"), '{"keep":true}');
+      return dir;
+    };
+
+    it.skipIf(!canSymlinkFiles)("refuses a linked project file with settings_symlink, reading and writing, the target untouched", async () => {
+      // Arrange
+      const dir = outside();
+      mkdirSync(join(root, ".claude"), { recursive: true });
+      symlinkSync(join(dir, "settings.local.json"), localFile());
+
+      // Act
+      const got = await request(ctx.app).get(`/v1/projects/${projectId}/settings`);
+      const put = await save({ SELO_MODE: "auto", SELO_QUESTIONS: null });
+
+      // Assert
+      expect(got.status).toBe(409);
+      expect((got.body as ProblemDetails).code).toBe("settings_symlink");
+      expect(put.status).toBe(409);
+      expect((put.body as ProblemDetails).code).toBe("settings_symlink");
+      expect(readFileSync(join(dir, "settings.local.json"), "utf8")).toBe('{"keep":true}');
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("refuses a project file under a linked .claude folder, the target untouched", async () => {
+      // Arrange
+      const dir = outside();
+      symlinkSync(dir, join(root, ".claude"), "junction");
+
+      // Act
+      const got = await request(ctx.app).get(`/v1/projects/${projectId}/settings`);
+      const res = await save({ SELO_MODE: "auto", SELO_QUESTIONS: null });
+
+      // Assert
+      expect(got.status).toBe(409);
+      expect((got.body as ProblemDetails).code).toBe("settings_symlink");
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("settings_symlink");
+      expect(readFileSync(join(dir, "settings.local.json"), "utf8")).toBe('{"keep":true}');
+      rmSync(join(root, ".claude"), { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
+    });
+  });
+
+  describe("git ignore (settings BR-10)", () => {
+    const gitInit = () => {
+      rmSync(join(root, ".git"), { recursive: true, force: true });
+      execFileSync("git", ["init", "-q"], { cwd: root });
+      // The machine's own global ignore list stays out of the test.
+      writeFileSync(join(root, ".git", "no-excludes"), "");
+      execFileSync("git", ["config", "core.excludesFile", join(root, ".git", "no-excludes")], { cwd: root });
+    };
+
+    it("creates the file and warns when git does not ignore it", async () => {
+      // Arrange
+      gitInit();
+
+      // Act
+      const res = await save({ SELO_MODE: "auto", SELO_QUESTIONS: null });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(projectSettingsSchema.parse(res.body).warning).toBe("not_ignored");
+      expect(localJson()).toEqual({ env: { SELO_MODE: "auto" } });
+    });
+
+    it("does not warn when git ignores it", async () => {
+      // Arrange
+      gitInit();
+      writeFileSync(join(root, ".gitignore"), ".claude/settings.local.json");
+
+      // Act
+      const res = await save({ SELO_MODE: "auto", SELO_QUESTIONS: null });
+
+      // Assert
+      expect(projectSettingsSchema.parse(res.body).warning).toBeNull();
+    });
+
+    it("does not warn when git cannot say, outside a repository", async () => {
+      // Act
+      const res = await save({ SELO_MODE: "auto", SELO_QUESTIONS: null });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(projectSettingsSchema.parse(res.body).warning).toBeNull();
+    });
+
+    it("does not warn when the file already existed", async () => {
+      // Arrange
+      gitInit();
+      writeLocal("{}");
+
+      // Act
+      const res = await save({ SELO_MODE: "auto", SELO_QUESTIONS: null });
+
+      // Assert
+      expect(projectSettingsSchema.parse(res.body).warning).toBeNull();
     });
   });
 

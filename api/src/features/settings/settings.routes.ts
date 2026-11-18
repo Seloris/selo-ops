@@ -20,9 +20,9 @@ export function settingsRoutes({ settings }: { settings: SettingsService }): Rou
   router.get("/v1/projects/:id/settings", validate(project), (_req, res) => {
     res.json(settings.readProject(inputOf<typeof project>(res).params.id));
   });
-  router.put("/v1/projects/:id/settings", validate(saveProject), (_req, res) => {
+  router.put("/v1/projects/:id/settings", validate(saveProject), async (_req, res) => {
     const { params, body } = inputOf<typeof saveProject>(res);
-    res.json(settings.saveProject(params.id, body));
+    res.json(await settings.saveProject(params.id, body));
   });
   return router;
 }

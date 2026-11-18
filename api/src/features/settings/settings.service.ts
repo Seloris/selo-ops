@@ -31,7 +31,7 @@ export interface SettingsService {
   read(): Promise<SeloSettings>;
   save(changes: SettingChanges): Promise<SeloSettings>;
   readProject(projectId: string): ProjectSettings;
-  saveProject(projectId: string, changes: ProjectSettingChanges): ProjectSettings;
+  saveProject(projectId: string, changes: ProjectSettingChanges): Promise<ProjectSettings>;
 }
 
 type Env = Record<string, unknown>;
@@ -52,12 +52,26 @@ function withDerived(env: Env = {}): Env {
 // `settings` BR-02: an unknown value reads as the default.
 const levelsOf = (env: Env | undefined): Levels => ({ mode: levelOf(MODES, env?.SELO_MODE) ?? "manual", questions: levelOf(QUESTIONS, env?.SELO_QUESTIONS) ?? "all" });
 
-export function createSettingsService({ file, projectFile, appSettings, remote }: { file: SettingsFile; projectFile: (projectId: string) => SettingsFile; appSettings: AppSettingsRepository; remote: RemoteService }): SettingsService {
-  // A file that cannot be read at all (rights, a folder): its OS error, not a bare 500.
+export function createSettingsService({
+  file,
+  projectFile,
+  isProjectFileIgnored,
+  appSettings,
+  remote,
+}: {
+  file: SettingsFile;
+  projectFile: (projectId: string) => SettingsFile;
+  // `settings` BR-10: whether git ignores the project's file, null when it cannot say.
+  isProjectFileIgnored: (projectId: string) => Promise<boolean | null>;
+  appSettings: AppSettingsRepository;
+  remote: RemoteService;
+}): SettingsService {
+  // A file that cannot be read at all (rights, a folder): its OS error, not a bare 500; a refusal keeps its own code.
   const readOf = (target: SettingsFile) => {
     try {
       return target.read();
     } catch (err) {
+      if (err instanceof AppError) throw err;
       throw new AppError(500, "settings_read_failed", `The settings file could not be read: ${messageOf(err)}`);
     }
   };
@@ -90,6 +104,7 @@ export function createSettingsService({ file, projectFile, appSettings, remote }
     try {
       target.write({ ...root, env });
     } catch (err) {
+      if (err instanceof AppError) throw err;
       throw new AppError(500, "settings_write_failed", `The settings file could not be written: ${messageOf(err)}`);
     }
     return readOf(target);
@@ -106,6 +121,7 @@ export function createSettingsService({ file, projectFile, appSettings, remote }
       values: { SELO_MODE: valueOf(env?.SELO_MODE), SELO_QUESTIONS: valueOf(env?.SELO_QUESTIONS) },
       inherited,
       effective: { mode: levelOf(MODES, env?.SELO_MODE) ?? inherited.mode, questions: levelOf(QUESTIONS, env?.SELO_QUESTIONS) ?? inherited.questions },
+      warning: null,
     };
   };
 
@@ -115,9 +131,13 @@ export function createSettingsService({ file, projectFile, appSettings, remote }
       const target = projectFile(projectId);
       return toProject(target, readOf(target));
     },
-    saveProject: (projectId, changes) => {
+    saveProject: async (projectId, changes) => {
       const target = projectFile(projectId);
-      return toProject(target, writeEnv(target, changes));
+      const isNew = readOf(target).state === "missing";
+      const project = toProject(target, writeEnv(target, changes));
+      // `settings` BR-10: a file Selo Ops created that git does not ignore is written all the same, and said.
+      if (isNew && project.state === "ok" && (await isProjectFileIgnored(projectId)) === false) return { ...project, warning: "not_ignored" };
+      return project;
     },
     // `settings` BR-05: Selo Ops' own settings once the file is written, so that a failed write saves nothing.
     save: async ({ seloOps, ...changes }) => {

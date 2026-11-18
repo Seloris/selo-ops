@@ -1,6 +1,8 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { ConflictError } from "../../shared/errors.js";
 import type { SeloSettings } from "./settings.schema.js";
 
 // Claude Code's user settings file (`settings` BR-01): the one file outside its own data Selo Ops writes.
@@ -30,10 +32,32 @@ function positionOf(message: string, text: string): { line: number | null; colum
   return { line: before.split("\n").length, column: at - before.lastIndexOf("\n") };
 }
 
-export function createSettingsFile(path: string): SettingsFile {
+const isLink = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+
+// `settings` BR-10: git says whether it ignores `file` in `cwd`; null when it cannot say (no repository, no git, a timeout).
+export function isIgnoredByGit(cwd: string, file: string): Promise<boolean | null> {
+  return new Promise((resolve) => {
+    execFile(
+      "git",
+      ["-c", "core.fsmonitor=false", "check-ignore", "-q", "--", file],
+      { cwd, timeout: 5000, windowsHide: true, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } },
+      (error) => {
+        const code = error ? (error as { code?: unknown }).code : 0;
+        resolve(code === 0 ? true : code === 1 ? false : null);
+      },
+    );
+  });
+}
+
+// `isLinkRefused`: a project's own file (`settings` BR-10), which a repository can ship as a link, or under a linked `.claude`.
+export function createSettingsFile(path: string, { isLinkRefused = false }: { isLinkRefused?: boolean } = {}): SettingsFile {
+  const refuseLink = () => {
+    if (isLinkRefused && (isLink(path) || isLink(dirname(path)))) throw new ConflictError("settings_symlink", `The settings file is a symbolic link, never followed: ${path}`);
+  };
   return {
     path,
     read: () => {
+      refuseLink();
       let text: string;
       try {
         // A BOM, as an editor on Windows may save it, is not a JSON error.
@@ -55,7 +79,8 @@ export function createSettingsFile(path: string): SettingsFile {
     // Replaced whole, atomically: Claude Code reads the file at any time, never half-written.
     // A symlinked file (a dotfiles manager) is written through its link, with its mode kept: `env` may hold tokens.
     write: (root) => {
-      const target = existsSync(path) ? realpathSync(path) : path;
+      refuseLink();
+      const target = !isLinkRefused && existsSync(path) ? realpathSync(path) : path;
       const mode = existsSync(target) ? statSync(target).mode : undefined;
       mkdirSync(dirname(target), { recursive: true });
       const temp = `${target}.${randomUUID()}.tmp`;

@@ -111,6 +111,8 @@ export const projectSettingsSchema = z
     inherited: levelsSchema,
     // The project's value when known, else the inherited one.
     effective: levelsSchema,
+    // `settings` BR-10: on the save that created the file, `not_ignored` when git does not ignore it; null otherwise.
+    warning: z.enum(["not_ignored"]).nullable(),
   })
   .meta({ id: "ProjectSeloSettings" });
 // Both keys, each a value or null (« Hérité »: the key removed); « Manuel » and « Toutes » are written, overriding the user file.
@@ -145,7 +147,7 @@ registry.registerPath({
   path: "/v1/projects/{id}/settings",
   summary: "A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values",
   request: { params: projectParamsSchema },
-  responses: { 200: projectSettingsResponse, 404: problem("The export lists no such project") },
+  responses: { 200: projectSettingsResponse, 404: problem("The export lists no such project"), 409: problem("The file, or its .claude folder, is a symbolic link: never read") },
 });
 
 registry.registerPath({
@@ -157,7 +159,7 @@ registry.registerPath({
     200: projectSettingsResponse,
     400: problem("An unknown key, or a value not allowed"),
     404: problem("The export lists no such project"),
-    409: problem("The file is unreadable: nothing written"),
+    409: problem("The file is unreadable, or it or its .claude folder is a symbolic link: nothing written"),
     500: problem("The file could not be written"),
   },
 });
