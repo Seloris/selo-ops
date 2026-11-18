@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, orchestratorInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, optionsApart, orchestratorInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
 
 // `session` BR-43: the exchange handed to an orchestrator, its newest part within its budget.
@@ -104,5 +104,19 @@ describe("devAgentInstructionsOf", () => {
     expect(DEV_AGENT_REMINDER).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --autonomous");
     expect(DEV_AGENT_REMINDER).toContain("start one landing child");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
+  });
+});
+
+describe("optionsApart", () => {
+  it.each([
+    ["/selo-flow:pilot Fix it — fastlane — worktree — autonomous", "/selo-flow:pilot Fix it", "— fastlane — worktree — autonomous"],
+    ["/selo-flow:fastlane Fix it — mockup .planning/mockups/a.html — no browser — worktree due-date", "/selo-flow:fastlane Fix it", "— mockup .planning/mockups/a.html — no browser — worktree due-date"],
+    ["/selo-flow:build .planning/blueprints/b.md — stage 2", "/selo-flow:build .planning/blueprints/b.md", "— stage 2"],
+    ["/selo-flow:pilot A — B — blueprint — until blueprint — autonomous", "/selo-flow:pilot A — B", "— blueprint — until blueprint — autonomous"],
+    ["/selo-flow:pilot Fix it --fastlane --worktree --autonomous", "/selo-flow:pilot Fix it", "--fastlane --worktree --autonomous"],
+    ["/selo-flow:grill Should we?", "/selo-flow:grill Should we?", null],
+    ["Why — in short — autonomous", "Why — in short — autonomous", null],
+  ])("splits %s", (command, request, options) => {
+    expect(optionsApart(command)).toEqual({ request, options });
   });
 });

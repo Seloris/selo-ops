@@ -7,7 +7,7 @@ import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { SessionService } from "../sessions/sessions.service.js";
-import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, orchestratorInstructionsOf } from "./launches.prompt.js";
+import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 
 export function createLaunchService({
@@ -50,13 +50,14 @@ export function createLaunchService({
       if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
       const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
       const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
-      // `session` BR-43: the free session's exchange between the request and the instructions, within the first prompt's size.
+      // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
+      // orchestrator's instructions when there are any, within the first prompt's size; whatever the session started.
       let exchange: string | null = null;
-      if (input.freeSessionId !== undefined && instructions !== null) {
+      if (input.freeSessionId !== undefined) {
         const { folder, page } = await sessions.lastExchange(input.freeSessionId);
         if (!projects.holdsCheckout(projectId, folder)) throw new AppError(400, "exchange_other_project", "The free session belongs to another project");
         if (page === null) throw new AppError(400, "exchange_unreadable", "The free session's exchange cannot be read");
-        const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(input.command) - argLengthOf(instructions) - 4);
+        const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(input.command) - argLengthOf(instructions ?? "") - 6);
         // Below this, no text of the exchange would fit beside its header.
         if (budget < EXCHANGE_MIN) throw new AppError(400, "exchange_no_room", "The request leaves no room for the free session's exchange");
         exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget });
@@ -64,7 +65,8 @@ export function createLaunchService({
       let id: string | null;
       let sessionId: string | null;
       try {
-        const command = [input.command, exchange, instructions].filter((part) => part !== null).join("\n\n");
+        const { request, options } = exchange === null ? { request: input.command, options: null } : optionsApart(input.command);
+        const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
         ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode }));
       } catch (error) {
         // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
@@ -97,8 +99,8 @@ export function createLaunchService({
           console.error("parent link not recorded:", error instanceof Error ? error.message : error);
         }
       }
-      // `session` BR-43: the free session listed under the orchestrator, unless it has a parent already or is the
-      // orchestrator's own; the session started whatever the record does.
+      // `session` BR-43: the free session listed under the session it handed its exchange to, unless it has a parent
+      // already or is that session's own parent; the session started whatever the record does.
       if (sessionId !== null && exchange !== null && input.freeSessionId !== undefined && input.freeSessionId !== parentId) {
         try {
           await parents.save({ sessionId: input.freeSessionId, parentId: sessionId, how: "embedded", linkedAt: clock.now() });

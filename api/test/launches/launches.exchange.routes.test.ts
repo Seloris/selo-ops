@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { FIRST_PROMPT_MAX } from "../../src/features/launches/launches.prompt.js";
 import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
-import { sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -223,16 +223,33 @@ describe("POST /v1/projects/:id/sessions — from a free session's exchange", ()
     expect(ctx.launches).toEqual([]);
   });
 
-  it("refuses a free session's exchange for a launch that is no orchestrator", async () => {
+  it("hands the exchange to a launch that is no orchestrator, between its request and its options, the free session its child", async () => {
+    // Arrange
+    const id = freeSession([person("On garde le cache ?"), claude({ type: "text", text: "Oui — invalidé au landing." })]);
+
+    // Act
+    const res = await launch({ freeSessionId: id, isOrchestrator: false, command: "/selo-flow:pilot Mets en œuvre ce que l'échange a conclu — fastlane — worktree — autonomous" });
+
+    // Assert
+    expect(res.status).toBe(201);
+    const prompt = firstPrompt();
+    expect(prompt.startsWith(`/selo-flow:pilot Mets en œuvre ce que l'échange a conclu\n\nThe exchange of the free session ${id}`)).toBe(true);
+    expect(prompt).toContain("Claude: Oui — invalidé au landing.");
+    expect(prompt.endsWith("\n\n— fastlane — worktree — autonomous")).toBe(true);
+    expect(prompt).not.toContain("Selo Ops' orchestrator instructions");
+    expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: id, parentId: LAUNCHED_SESSION_ID, how: "embedded", linkedAt: ctx.clock.now() }]);
+    expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([]);
+  });
+
+  it("puts the exchange after a command with no option, such as a question's request", async () => {
     // Arrange
     const id = freeSession([person("On garde le cache ?")]);
 
     // Act
-    const res = await launch({ freeSessionId: id, isOrchestrator: false });
+    await launch({ freeSessionId: id, isOrchestrator: false, command: "Pourquoi — en résumé — autonomous" }).expect(201);
 
     // Assert
-    expect(res.status).toBe(400);
-    expect(ctx.launches).toEqual([]);
+    expect(firstPrompt().startsWith(`Pourquoi — en résumé — autonomous\n\nThe exchange of the free session ${id}`)).toBe(true);
   });
 
   it("leaves an orchestrator launched without a free session as before: the request, then the instructions", async () => {

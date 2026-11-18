@@ -412,11 +412,25 @@ describe("« Orchestrer la suite » (sessions-live FR-90, FR-96)", () => {
     expect(shownCommandOf(f)).toBe("Mets en œuvre ce que l’échange a conclu + échange de la session libre + consignes d’orchestrateur de Selo Ops");
   });
 
-  it("drops the exchange once « Retirer » clears it, or with a card that is no orchestrator", () => {
+  it("drops the exchange once « Retirer » clears it", () => {
     const f = { ...EMPTY_FORM, ...orchestratePresetOf(session()) };
     expect(shownCommandOf({ ...f, exchange: null })).toBe("Mets en œuvre ce que l’échange a conclu + consignes d’orchestrateur de Selo Ops");
-    expect(attachedExchange({ ...f, card: "question" })).toBeNull();
-    expect(shownCommandOf({ ...f, card: "question" })).toBe("Mets en œuvre ce que l’échange a conclu");
+  });
+
+  it("keeps the exchange with a card that is no orchestrator, without the orchestrator's instructions", () => {
+    const f = { ...EMPTY_FORM, ...orchestratePresetOf(session()) };
+    expect(attachedExchange({ ...f, card: "question" })).toEqual({ sessionId: "free-1", label: "Pourquoi le build casse ?" });
+    expect(shownCommandOf({ ...f, card: "question" })).toBe("Mets en œuvre ce que l’échange a conclu + échange de la session libre");
+    const pilot = { ...f, card: "quick" as const };
+    expect(attachedExchange(pilot)?.sessionId).toBe("free-1");
+    expect(shownCommandOf(pilot)).toBe("/selo-flow:pilot Mets en œuvre ce que l’échange a conclu — fastlane — worktree — autonomous + échange de la session libre");
+    expect(attachedExchange({ ...f, mode: "advanced", skill: "pilot" })?.sessionId).toBe("free-1");
+  });
+
+  it("sends no exchange when a blueprint replaces the request", () => {
+    const f = { ...EMPTY_FORM, ...orchestratePresetOf(session()) };
+    expect(attachedExchange({ ...f, card: "quick", resume: { kind: "blueprint", file: ".planning/blueprints/x.md", isWorktreeOnly: false } })).toBeNull();
+    expect(attachedExchange({ ...f, mode: "advanced", skill: "build", blueprintFile: ".planning/blueprints/x.md" })).toBeNull();
   });
 
   it("is offered only on a session whose type of work reads « libre »", () => {

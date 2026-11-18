@@ -41,7 +41,7 @@ export interface Resume {
   isWorktreeOnly: boolean;
 }
 
-// sessions-live FR-96: the free session whose exchange an orchestrator starts from.
+// sessions-live FR-96: the free session whose exchange a session starts from.
 export interface Exchange {
   sessionId: string;
   // Its name, else its request.
@@ -69,7 +69,7 @@ export interface NewSessionForm {
   mockupFile: string | null;
   // FR-95: « Nouveau worktree », for the pilot choices from a request.
   newWorktree: boolean;
-  // FR-96: the free session's exchange attached, sent only with « Orchestrer ».
+  // FR-96: the free session's exchange attached, sent whatever is chosen.
   exchange: Exchange | null;
   // FR-45: « Autonome », for the three pilot cards of « Simple ».
   isAutonomous: boolean;
@@ -167,13 +167,14 @@ function simpleCommand(f: NewSessionForm): string {
 
 // FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).
 export const isOrchestratorForm = (f: NewSessionForm) => (f.mode === "advanced" ? f.skill === "orchestrate" : f.card === "orchestrate");
-// FR-96: the exchange goes with an orchestrator only.
-export const attachedExchange = (f: NewSessionForm): Exchange | null => (isOrchestratorForm(f) ? f.exchange : null);
+// FR-96: the exchange goes with whatever the session runs, unless a blueprint replaces the request (its card then hidden).
+export const attachedExchange = (f: NewSessionForm): Exchange | null =>
+  (f.mode === "simple" ? isPilotCard(f.card) && f.resume?.kind === "blueprint" : usesBlueprint(f)) ? null : f.exchange;
 
-// FR-47, FR-90: the foot's command, then what Selo Ops adds after it: the free session's exchange, then the
+// FR-47, FR-90, FR-96: the foot's command, then what Selo Ops adds after it: the free session's exchange, then an
 // orchestrator's instructions.
 export function shownCommandOf(f: NewSessionForm): string {
-  const added = isOrchestratorForm(f) ? [...(attachedExchange(f) ? [t("sessions.new.exchangeSuffix")] : []), t("sessions.new.orchestratorSuffix")] : [];
+  const added = [...(attachedExchange(f) ? [t("sessions.new.exchangeSuffix")] : []), ...(isOrchestratorForm(f) ? [t("sessions.new.orchestratorSuffix")] : [])];
   return joined([commandOf(f), ...added]);
 }
 
@@ -264,7 +265,7 @@ export interface LaunchRequest {
   isAutoMode: boolean;
   // FR-90: an orchestrator, its instructions added by Selo Ops after the command (`session` BR-39).
   isOrchestrator?: boolean;
-  // FR-96: the free session whose exchange the orchestrator starts from (`session` BR-43).
+  // FR-96: the free session whose exchange the session starts from (`session` BR-43).
   freeSessionId?: string;
   // FR-102: the orchestrator the session starts under (`session` BR-38).
   parentSessionId?: string;

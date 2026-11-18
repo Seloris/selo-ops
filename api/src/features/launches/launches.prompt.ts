@@ -10,6 +10,18 @@ export const EXCHANGE_MIN = 1_000;
 // What a text costs on Windows' command line: Node escapes each quote and backslash with one more backslash.
 export const argLengthOf = (text: string) => text.length + (text.match(/["\\]/g)?.length ?? 0);
 
+// The options a selo command ends with, as the « Nouvelle session » window writes them (sessions-live FR-46, FR-47), or
+// in their `--` form.
+const OPTION = String.raw` (?:— |--)(?:mockup(?: \S+)?|fastlane|blueprint|until[ -]blueprint|iterate|stage \d+|no[ -]browser|worktree(?: \S+)?|autonomous)`;
+const WITH_OPTIONS = new RegExp(String.raw`^(/selo-flow:\S+[\s\S]*?)((?:${OPTION})+)$`);
+
+// `session` BR-43: a selo command's request and its trailing options apart, so that the exchange goes between them and
+// the skill still finds its options at the end of its prompt; any other command is all request.
+export function optionsApart(command: string): { request: string; options: string | null } {
+  const match = WITH_OPTIONS.exec(command);
+  return match?.[1] !== undefined && match[2] !== undefined ? { request: match[1], options: match[2].trimStart() } : { request: command, options: null };
+}
+
 // The end of a text costing `budget` at most, never starting inside a surrogate pair.
 function tailOf(text: string, budget: number): string {
   let start = text.length;

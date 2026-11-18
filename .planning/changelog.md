@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Fixed — « Orchestrer la suite » now hands the free session's exchange to the new session whatever card you pick (« Rapide », « Prendre le temps », « Question / recherche »…), not only « Plusieurs sujets »: the foot shows « + échange de la session libre », and the free session shows under the new one.
 - Changed — The Claude usage quotas beside the search of « Sessions live » are now two small ring gauges with their share, more compact; their reset time shows on hover.
 - Changed — In Sessions live, the bug monitor is now named « selo-ops/bug-monitor » and each project's dev agent « {project}/dev » (« selo-ops/dev », « kookiz/dev »), so you tell at a glance whose agent a session is; agents already running take their new name on their own, a name you gave them being kept.
 - Added — Beside the search of « Sessions live », now narrower, your Claude usage quotas: the share of the 5-hour limit and of the weekly limit already used, each with when it resets; they stay hidden whenever Claude cannot be read.

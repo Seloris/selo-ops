@@ -139,7 +139,7 @@ export function NewSessionDialog({
   const blueprints = project ? buildableBlueprints(project) : [];
   const mockups = project?.mockups ?? [];
   const command = commandOf(form);
-  // FR-90, FR-96: an orchestrator gets the free session's exchange and Selo Ops' instructions after its request
+  // FR-90, FR-96: the free session's exchange after the request, then an orchestrator's Selo Ops instructions
   // (`session` BR-39), said in the foot and the recap.
   const isOrchestrator = isOrchestratorForm(form);
   const exchange = attachedExchange(form);
@@ -225,7 +225,7 @@ export function NewSessionDialog({
     );
   };
 
-  // FR-96: the free session's exchange the orchestrator starts from, above the request field.
+  // FR-96: the free session's exchange the session starts from, above the request field.
   const exchangeCard = () =>
     exchange && (
       <div className={styles.chosen} data-kind="exchange">

@@ -27,14 +27,13 @@ export const launchSessionSchema = z
     parentSessionId: z.union([z.literal(""), z.uuid()]).optional(),
     // sessions-live FR-90: an orchestrator, its instructions added after the command (`session` BR-39).
     isOrchestrator: z.boolean().optional(),
-    // sessions-live FR-96: the free session whose exchange the orchestrator starts from (`session` BR-43).
+    // sessions-live FR-96: the free session whose exchange the session starts from, whatever it runs (`session` BR-43).
     freeSessionId: z.string().min(1).max(200).optional(),
     // sessions-live FR-61, `session` BR-37: the session's name, as its rename takes it; empty starts it unnamed.
     name: z.string().trim().max(NAME_MAX).optional(),
     // bugs FR-05: the bug whose fix this session is; once started, the bug turns « lancé » (`bug-monitor` BR-09).
     bugId: z.string().regex(BUG_ID_PATTERN).optional(),
   })
-  .refine((l) => l.freeSessionId === undefined || l.isOrchestrator === true, { message: "Only an orchestrator starts from a free session's exchange", path: ["freeSessionId"] })
   .meta({ id: "LaunchSession" });
 
 export const launchedSessionSchema = z
