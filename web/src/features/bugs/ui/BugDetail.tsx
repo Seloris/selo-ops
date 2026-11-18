@@ -10,21 +10,16 @@ import { CopyIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
-import { ageText, blockText, dateText, fixBlockText, STATUSES, statusColor, statusLabel, type Bug, type FixAvailability, type SendAvailability } from "./bugView.ts";
+import { ageText, dateText, fixBlockText, STATUSES, statusColor, statusLabel, type Bug, type FixAvailability } from "./bugView.ts";
 import styles from "./BugDetail.module.css";
 
 const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
 
-// bugs FR-02 to FR-06: one bug's facts, its texts as Claude's Markdown, « Lancer la correction » and « Envoyer au
-// moniteur » on an open one, and « Statut ».
+// bugs FR-02, FR-05, FR-06: one bug's facts, its texts as Claude's Markdown, « Lancer la correction » on an open one,
+// and « Statut ».
 export function BugDetail({
   bug,
   now,
-  availability,
-  isSending,
-  sentText,
-  errorText,
-  onSend,
   fixAvailability,
   onFix,
   isStatusPending,
@@ -35,11 +30,6 @@ export function BugDetail({
 }: {
   bug: Bug;
   now: number;
-  availability: SendAvailability;
-  isSending: boolean;
-  sentText: string | null;
-  errorText: string | null;
-  onSend(): void;
   fixAvailability: FixAvailability;
   onFix(): void;
   isStatusPending: boolean;
@@ -48,7 +38,6 @@ export function BugDetail({
   onCopyId(): void;
   onBack(): void;
 }) {
-  const reasonId = useId();
   const fixReasonId = useId();
   const [isStatusOpen, setStatusOpen] = useState(false);
   return (
@@ -107,11 +96,6 @@ export function BugDetail({
             {t("bugs.fix.button")}
           </Button>
         )}
-        {availability !== "hidden" && (
-          <Button size="sm" disabled={availability !== "ready" || isSending} onClick={onSend} aria-describedby={availability !== "ready" ? reasonId : undefined}>
-            {isSending ? t("bugs.send.sending") : t("bugs.send.button")}
-          </Button>
-        )}
         <Dropdown
           size="sm"
           trigger={t("bugs.status.button", { status: statusLabel(bug.status) })}
@@ -141,19 +125,7 @@ export function BugDetail({
           {fixBlockText(fixAvailability)}
         </p>
       )}
-      {availability !== "hidden" && availability !== "ready" && (
-        <p id={reasonId} className={styles.reason}>
-          {blockText(availability)}
-        </p>
-      )}
-      {/* Outside the button's block: a refusal still shows once the refreshed bug no longer offers it. */}
-      {errorText !== null && <ErrorMessage>{errorText}</ErrorMessage>}
       {statusErrorText !== null && <ErrorMessage>{statusErrorText}</ErrorMessage>}
-      {sentText !== null && (
-        <p role="status" className={styles.sent}>
-          {sentText}
-        </p>
-      )}
       <Section title={t("bugs.detail.description")} text={bug.description} />
       <Section title={t("bugs.detail.evidence")} text={bug.evidence} />
       <Section title={t("bugs.detail.fixPrompt")} text={bug.fixPrompt} />

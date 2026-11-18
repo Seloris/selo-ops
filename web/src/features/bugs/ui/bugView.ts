@@ -7,7 +7,6 @@ import type { NewSessionForm } from "../../sessions/ui/newSession.ts";
 export type Bug = components["schemas"]["BugEntry"];
 type BugStatus = Bug["status"];
 type BugsResponse = components["schemas"]["BugsResponse"];
-type Switches = Pick<BugsResponse, "isBugMonitorOn" | "isCliLaunchOn">;
 
 export const STATUSES: BugStatus[] = ["open", "launched", "fixed", "dismissed"];
 
@@ -62,18 +61,6 @@ export function monitorCount(data: Pick<BugsResponse, "bugs"> | undefined): Moni
   return data && open > 0 ? { open, total: data.bugs.length } : null;
 }
 
-// bugs FR-03: « Envoyer au moniteur » on an open bug only; ready, or disabled with the first reason that holds.
-export type SendAvailability = "hidden" | "ready" | "monitorOff" | "cliOff";
-
-export function sendAvailability(bug: Bug, { isBugMonitorOn, isCliLaunchOn }: Switches): SendAvailability {
-  if (bug.status !== "open") return "hidden";
-  if (!isBugMonitorOn) return "monitorOff";
-  if (!isCliLaunchOn) return "cliOff";
-  return "ready";
-}
-
-export const blockText = (block: Exclude<SendAvailability, "hidden" | "ready">) => t(`bugs.send.${block}`);
-
 // bugs FR-05: « Lancer la correction » on an open bug only; disabled with sessions-live FR-60's reason, else while the
 // export holds no project for Selo Ops' checkout.
 export type FixAvailability = "hidden" | "ready" | "cliOff" | "apiDown" | "noProject";
@@ -93,18 +80,6 @@ export const fixRequestOf = (fixPrompt: string) => fixPrompt.trim().replace(/^\/
 export const fixPresetOf = (fixPrompt: string): Partial<NewSessionForm> => ({ mode: "advanced", skill: "autonomous", lane: "agent", fromBlueprint: false, newWorktree: true, request: fixRequestOf(fixPrompt) });
 
 // bugs FR-07: every failure in the page's own words, by the problem's code, never the API's English detail.
-const REFUSALS: Record<string, Exclude<SendAvailability, "hidden" | "ready"> | "notOpen" | "notFound"> = {
-  bug_monitor_off: "monitorOff",
-  cli_launch_off: "cliOff",
-  bug_not_open: "notOpen",
-  not_found: "notFound",
-};
-
-export function sendErrorText(code: string | null): string {
-  const refusal = code !== null && Object.hasOwn(REFUSALS, code) ? REFUSALS[code] : undefined;
-  return refusal === undefined ? t("bugs.send.failed", { message: t(code === "bugs_unreadable" ? "bugs.page.folderUnreadable" : "bugs.send.unknown") }) : t(`bugs.send.${refusal}`);
-}
-
 const STATUS_REFUSALS: Record<string, "bugs.status.notFound" | "bugs.status.invalid" | "bugs.page.folderUnreadable"> = {
   not_found: "bugs.status.notFound",
   validation_failed: "bugs.status.invalid",
@@ -113,7 +88,7 @@ const STATUS_REFUSALS: Record<string, "bugs.status.notFound" | "bugs.status.inva
 
 export function statusErrorText(code: string | null): string {
   const reason = code !== null && Object.hasOwn(STATUS_REFUSALS, code) ? STATUS_REFUSALS[code] : undefined;
-  return t("bugs.status.failed", { message: t(reason ?? "bugs.send.unknown") });
+  return t("bugs.status.failed", { message: t(reason ?? "bugs.status.unknown") });
 }
 
 // bugs FR-01: the first read's failure, the folder named when it cannot be read.

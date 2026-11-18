@@ -46,8 +46,7 @@
   gap: 8px;
 }
 
-.reason,
-.sent {
+.reason {
   margin: 0;
   font-size: 0.93em;
   color: var(--text-muted);

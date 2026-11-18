@@ -36,8 +36,8 @@ const eventSchema = z.object({
   recap: z.string().nullable(),
 });
 export type BugEvent = z.infer<typeof eventSchema>;
-// `bug-monitor` BR-07: a bug the person sent to the monitor, queued with its events; `kind` tells it from a session event
-// (those recorded before it have none).
+// A bug sent to the monitor (`POST /v1/bugs/{id}/send`, no caller left: technical-debt.md), queued with its events; `kind`
+// tells it from a session event (those recorded before it have none).
 const fixSchema = z.object({ kind: z.literal("fix"), bugId: z.string(), file: z.string() });
 export type BugFixRequest = z.infer<typeof fixSchema>;
 type QueuedEvent = BugEvent | BugFixRequest;
@@ -73,7 +73,7 @@ const TEXT_MAX = 1_500;
 interface Place {
   bugsDir: string;
   apiUrl: string;
-  // Selo Ops' own checkout, where every fix runs (`bug-monitor` BR-06, BR-07).
+  // Selo Ops' own checkout, where every fix runs (`bug-monitor` BR-06).
   root: string;
 }
 
@@ -88,7 +88,7 @@ const stepsOf = ({ bugsDir, apiUrl }: Omit<Place, "root">, starts: string) => `1
 // Restated in each prompt: the monitor's context may be compacted or cleared between two of them.
 function rulesOf({ bugsDir, apiUrl, root }: Place): string {
   const folder = root.replace(/\\/g, "/");
-  // `bug-monitor` BR-07, `session` BR-38: the fix started as the monitor's child, in a new worktree of Selo Ops' checkout.
+  // A sent bug, `session` BR-38: the fix started as the monitor's child, in a new worktree of Selo Ops' checkout.
   const call = launchCallOf({
     apiUrl,
     projectId: "{project id}",
@@ -139,7 +139,7 @@ function fixProposalOf({ apiUrl, root }: Place): string {
   });
   return `6. Once your bug files are written, for each new bug you judged simple: its fix on one page or one component, adding no page, entity nor business rule, ask the person through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer: the question « Corriger « {title} » directement en fastlane ? », the options « Oui » first, then « Non ». A bug not simple gets no question. On « Oui », start its fix as one child session of the bug monitor through Selo Ops' launch, in Selo Ops' checkout ${folder}:
    ${call}.
-   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {monitor id}: the \`parentId\` of your own session's entry in GET ${apiUrl}/v1/sessions (its \`id\` is $CLAUDE_CODE_SESSION_ID), read just before; when it is null or your entry is missing, start nothing and tell the person to send the bug from « Bugs » instead; {bug id}, {fixPrompt} and {title}: the bug's, {sessionId}: the analysed session's, JSON-escaped (\\" \\\\ and \\n). On « Non », nothing more.`;
+   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {monitor id}: the \`parentId\` of your own session's entry in GET ${apiUrl}/v1/sessions (its \`id\` is $CLAUDE_CODE_SESSION_ID), read just before; when it is null or your entry is missing, start nothing and tell the person to launch its fix from « Bugs » instead; {bug id}, {fixPrompt} and {title}: the bug's, {sessionId}: the analysed session's, JSON-escaped (\\" \\\\ and \\n). On « Non », nothing more.`;
 }
 
 // `bug-monitor` BR-08: its first prompt, the person's text right after the request, then the session as read now, the
@@ -151,7 +151,7 @@ export const bugAnalysisPromptOf = (place: Place, request: string, text: string,
     `${stepsOf(place, "start no session but the fixes the person accepts (step 6)")}\n${fixProposalOf(place)}`,
   ].join("\n\n");
 
-// `bug-monitor` BR-04, BR-07: the oldest queued items that fit within the bound, in queue order (only a prefix is ever
+// `bug-monitor` BR-04: the oldest queued items that fit within the bound, in queue order (only a prefix is ever
 // sent, `afterSent`), the session events, then the fix requests under their own heading; those left over wait.
 export function bugEventsPromptOf(place: Place, events: QueuedEvent[]): { prompt: string; sent: number } {
   const promptOf = (batch: QueuedEvent[]) => {
@@ -282,7 +282,7 @@ export function createBugMonitor({
     forget: (old: string | null) => update((state) => (state.sessionId === old ? { ...state, sessionId: null, predecessors: old === null ? state.predecessors : [...state.predecessors, old] } : state)),
     resumePrompt: `${AGENT_RESUME_TITLE}\n\n${bugMonitorInstructionsOf(place)}`,
 
-    // `bug-monitor` BR-07: queued through the tick's own store, so that neither overwrites the other; sent with the
+    // A sent bug: queued through the tick's own store, so that neither overwrites the other; sent with the
     // events, to a new monitor too (BR-02).
     queueFix: (fix: Omit<BugFixRequest, "kind">) => update((state) => ({ ...state, events: [...state.events, { kind: "fix" as const, ...fix }] })),
 

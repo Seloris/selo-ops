@@ -35,7 +35,7 @@ export function createLaunchService({
   parents: Pick<SessionParentRepository, "save">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   names: Pick<SessionNameRepository, "save">;
-  bugs: Pick<BugService, "assertFixable" | "fixLaunched">;
+  bugs: Pick<BugService, "assertFixable" | "fixLaunched" | "fixParent">;
   // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
   apiUrl: string;
   clock: Clock;
@@ -86,12 +86,13 @@ export function createLaunchService({
           console.error("next action launch not recorded:", error instanceof Error ? error.message : error);
         }
       }
-      // `session` BR-38: the parent the launch named, else the « Action suivante »'s session; the session started whatever
-      // the record does.
-      const parentId = input.parentSessionId || input.source?.sessionId;
+      // `session` BR-38: the parent the launch named, else the « Action suivante »'s session, else for a bug's fix the
+      // recorded monitor (`bug-monitor` BR-07); the session started whatever the record does.
+      const bugParent = !input.parentSessionId && input.source === undefined && input.bugId !== undefined ? await bugs.fixParent() : null;
+      const parentId = input.parentSessionId || input.source?.sessionId || bugParent || undefined;
       if (sessionId !== null && parentId !== undefined) {
         try {
-          await parents.save({ sessionId, parentId, how: input.parentSessionId ? "named" : "next", linkedAt: clock.now() });
+          await parents.save({ sessionId, parentId, how: input.parentSessionId || bugParent ? "named" : "next", linkedAt: clock.now() });
         } catch (error) {
           console.error("parent link not recorded:", error instanceof Error ? error.message : error);
         }

@@ -1356,6 +1356,7 @@
   "bugs.status.failed": "Statut non modifié : {message}",
   "bugs.status.notFound": "ce bug n’est plus dans la liste",
   "bugs.status.invalid": "statut invalide",
+  "bugs.status.unknown": "erreur inconnue",
   "bugs.detail.sessionId": "Id de session",
   "bugs.detail.copyId": "Copier l'id de la session",
   "bugs.toast.copiedId": "Id de session copié",
@@ -1387,14 +1388,5 @@
   "bugs.detail.openSession": "Ouvrir la session dans Sessions live",
   "bugs.detail.description": "Description",
   "bugs.detail.evidence": "Preuves",
-  "bugs.detail.fixPrompt": "Prompt de correction",
-  "bugs.send.button": "Envoyer au moniteur",
-  "bugs.send.sending": "Envoi…",
-  "bugs.send.sent": "Envoyé au moniteur : la session de correction apparaîtra sous lui dans Sessions live",
-  "bugs.send.monitorOff": "« Moniteur de bugs » est désactivé dans les Réglages",
-  "bugs.send.cliOff": "« Lancer les sessions en CLI » est désactivé dans les Réglages",
-  "bugs.send.notOpen": "Ce bug n’est plus ouvert",
-  "bugs.send.notFound": "Ce bug n’est plus dans la liste",
-  "bugs.send.failed": "Envoi impossible : {message}",
-  "bugs.send.unknown": "erreur inconnue"
+  "bugs.detail.fixPrompt": "Prompt de correction"
 }

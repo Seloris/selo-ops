@@ -19,11 +19,10 @@ import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/new
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { BugsFailure, useBugsQuery } from "../data/useBugsQuery.ts";
-import { useSendBugMutation } from "../data/useSendBugMutation.ts";
 import { useSetBugStatusMutation } from "../data/useSetBugStatusMutation.ts";
 import { BugDetail, BugGone } from "../ui/BugDetail.tsx";
 import { BugList } from "../ui/BugList.tsx";
-import { FILTERS, filterBugs, filterCounts, fixAvailability, fixPresetOf, readErrorText, sendAvailability, sendErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
+import { FILTERS, filterBugs, filterCounts, fixAvailability, fixPresetOf, readErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
 import styles from "./BugsPage.module.css";
 
 interface ToastState {
@@ -36,7 +35,6 @@ interface ToastState {
 // bugs FR-01 to FR-06: the monitor's bugs, searched and filtered, beside the one picked, kept in the address (`?bug=`).
 export function BugsPage() {
   const query = useBugsQuery();
-  const send = useSendBugMutation();
   const setStatus = useSetBugStatusMutation();
   const launch = useLaunchSessionMutation();
   const cliLaunch = useCliLaunchQuery();
@@ -62,8 +60,7 @@ export function BugsPage() {
   const failureCode = (error: Error | null) => (error instanceof BugsFailure ? error.code : null);
   const errorText = readErrorText(failureCode(query.error), query.error instanceof BugsFailure ? query.error.detail : null);
   const selected = data?.bugs.find((b) => b.id === selectedId) ?? null;
-  // The send's and the status' outcomes belong to the bug they were for.
-  const isForSelected = selected !== null && send.variables === selected.id;
+  // The status' outcome belongs to the bug it was for.
   const isStatusForSelected = selected !== null && setStatus.variables?.id === selected.id;
   const counts = filterCounts(data?.bugs ?? []);
   const shown = filterBugs(data?.bugs ?? [], filter, search);
@@ -153,11 +150,6 @@ export function BugsPage() {
               <BugDetail
                 bug={selected}
                 now={now}
-                availability={sendAvailability(selected, data)}
-                isSending={isForSelected && send.isPending}
-                sentText={isForSelected && send.isSuccess ? t("bugs.send.sent") : null}
-                errorText={isForSelected && send.isError ? sendErrorText(failureCode(send.error)) : null}
-                onSend={() => send.mutate(selected.id)}
                 fixAvailability={fixAvailability(selected, data.seloOpsProject, block)}
                 onFix={() => openFix(selected)}
                 isStatusPending={setStatus.isPending}

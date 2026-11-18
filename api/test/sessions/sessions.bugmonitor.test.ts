@@ -78,7 +78,7 @@ describe("bugEventsPromptOf", () => {
   });
 });
 
-describe("the fix requests (`bug-monitor` BR-07)", () => {
+describe("the fix requests of a sent bug", () => {
   const fix = (bugId: string) => ({ kind: "fix" as const, bugId, file: `${place.bugsDir}/${bugId}.json` });
 
   it("gives the monitor the launch call naming itself as the parent, in Selo Ops' checkout, with the session to read", () => {

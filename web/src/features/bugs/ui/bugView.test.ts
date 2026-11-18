@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commandOf, EMPTY_FORM } from "../../sessions/ui/newSession.ts";
-import { filterBugs, filterCounts, fixAvailability, fixPresetOf, fixRequestOf, monitorCount, openCount, readErrorText, sendAvailability, sendErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
+import { filterBugs, filterCounts, fixAvailability, fixPresetOf, fixRequestOf, monitorCount, openCount, readErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
 
 const bug = (overrides: Partial<Bug> = {}): Bug => ({
   id: "20261117-101500-1",
@@ -16,24 +16,6 @@ const bug = (overrides: Partial<Bug> = {}): Bug => ({
   fixSession: null,
   ...overrides,
 });
-const on = { isBugMonitorOn: true, isCliLaunchOn: true };
-
-describe("sendAvailability", () => {
-  it("is ready for an open bug, with or without a project, both switches on", () => {
-    expect(sendAvailability(bug(), on)).toBe("ready");
-    expect(sendAvailability(bug({ project: null }), on)).toBe("ready");
-  });
-
-  it("hides the button for a bug that is not open", () => {
-    for (const status of ["launched", "fixed", "dismissed"] as const) expect(sendAvailability(bug({ status }), on)).toBe("hidden");
-  });
-
-  it("gives the first reason that holds: the monitor off, then the CLI mode off", () => {
-    expect(sendAvailability(bug(), { isBugMonitorOn: false, isCliLaunchOn: false })).toBe("monitorOff");
-    expect(sendAvailability(bug(), { isBugMonitorOn: true, isCliLaunchOn: false })).toBe("cliOff");
-  });
-});
-
 describe("fixAvailability", () => {
   const project = { id: "C--code-selo-ops", folder: "C:/code/selo-ops" };
 
@@ -111,19 +93,6 @@ describe("statusLabel and statusColor", () => {
   it("names each status in French, each in its own colour", () => {
     expect(["open", "launched", "fixed", "dismissed"].map((s) => statusLabel(s as Bug["status"]))).toEqual(["ouvert", "lancé", "corrigé", "écarté"]);
     expect(new Set(["open", "launched", "fixed", "dismissed"].map((s) => statusColor(s as Bug["status"]))).size).toBe(4);
-  });
-});
-
-describe("sendErrorText", () => {
-  it("words a refusal by its code, any other failure as unknown, never the API's message (FR-07)", () => {
-    expect(sendErrorText("cli_launch_off")).toBe("« Lancer les sessions en CLI » est désactivé dans les Réglages");
-    expect(sendErrorText("bug_monitor_off")).toBe("« Moniteur de bugs » est désactivé dans les Réglages");
-    expect(sendErrorText("bug_not_open")).toBe("Ce bug n’est plus ouvert");
-    expect(sendErrorText("not_found")).toBe("Ce bug n’est plus dans la liste");
-    expect(sendErrorText("bugs_unreadable")).toBe("Envoi impossible : dossier inaccessible");
-    expect(sendErrorText("disk full")).toBe("Envoi impossible : erreur inconnue");
-    expect(sendErrorText("toString")).toBe("Envoi impossible : erreur inconnue");
-    expect(sendErrorText(null)).toBe("Envoi impossible : erreur inconnue");
   });
 });
 

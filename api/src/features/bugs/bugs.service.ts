@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
-import type { BugMonitor } from "../sessions/sessions.bugmonitor.js";
+import { bugMonitorIdOf, type BugMonitor } from "../sessions/sessions.bugmonitor.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { isBugMonitorOn } from "../sessions/sessions.agents.js";
 import { BUG_ID_PATTERN, bugFixSessionSchema, bugSchema, type Bug, type BugsResponse, type BugStatus } from "./bugs.schema.js";
@@ -143,6 +143,9 @@ export function createBugService({
       if (entry.bug.status !== "open") throw new ConflictError("bug_not_open", `Bug ${id} is ${entry.bug.status}, not open`);
       if (projects.projectIdOf(root) !== projectId) throw new BusinessRuleError("bug_fix_elsewhere", "A bug's fix runs in Selo Ops' own project");
     },
+
+    // `bug-monitor` BR-07: a fix launched from « Bugs » shows under the recorded monitor; none recorded, under nothing.
+    fixParent: (): Promise<string | null> => bugMonitorIdOf(appSettings),
 
     // `bug-monitor` BR-09: once its fix session started, the bug turns « lancé » and that session is kept; a status the
     // person set during the launch stays.

@@ -165,6 +165,34 @@ describe("bugs", () => {
       expect(listed!.fixSession).toEqual({ sessionId: LAUNCHED_SESSION_ID, title: "Corrige le bug", launchedAt: "2026-11-17T12:00:00.000Z" });
     });
 
+    it("starts the fix under the recorded bug monitor when the launch names no parent (`bug-monitor` BR-07)", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug();
+      seed(bug);
+      const monitorId = "0b6c2f1e-7d4a-4c39-9a5e-3f8d1c2b4e70";
+      await createAppSettingsRepository(ctx.db).write("bugMonitorState", { sessionId: monitorId, events: [] });
+
+      // Act
+      await launchFix(bug.id).expect(201);
+
+      // Assert
+      expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId, p.how])).toEqual([[LAUNCHED_SESSION_ID, monitorId, "named"]]);
+    });
+
+    it("starts the fix with no parent while no bug monitor is recorded", async () => {
+      // Arrange
+      await switches(false, true);
+      const bug = buildBug();
+      seed(bug);
+
+      // Act
+      await launchFix(bug.id).expect(201);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionParents)).toEqual([]);
+    });
+
     it("sets the bug « lancé » and links the fix to the parent it names, as an analysis session's « Oui » does (`bug-monitor` BR-08)", async () => {
       // Arrange
       await switches(false, true);
@@ -172,6 +200,8 @@ describe("bugs", () => {
       seed(bug);
       const { root, id } = seedSeloOps();
       const monitorId = "0b6c2f1e-7d4a-4c39-9a5e-3f8d1c2b4e70";
+      // Another monitor recorded: the parent the launch names wins over it.
+      await createAppSettingsRepository(ctx.db).write("bugMonitorState", { sessionId: "6a2d9c4e-1b3f-4e58-8c7a-0d9e2f4b6a81", events: [] });
 
       // Act
       await request(ctx.app)
