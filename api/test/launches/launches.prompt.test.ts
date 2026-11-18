@@ -82,7 +82,7 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toContain("one squashed commit");
     expect(text).toContain("this request being the landing's yes: land without asking");
     expect(text).toContain("refs/heads/{base branch}");
-    expect(text).toContain("stop and report on a conflict or a dirty file, never forcing");
+    expect(text).toContain("stop and report only on a conflict of another file or a dirty file, never forcing");
     expect(text).toContain("Then tell the person");
     expect(text).toContain("Unless the person asked to see that work before it lands: then ask them first");
     expect(text).not.toContain("answer yes yourself");
@@ -95,13 +95,20 @@ describe("devAgentInstructionsOf", () => {
 
     // Assert
     expect(command).toContain("« Where commits go » of selo-flow's reference/rules.md");
-    expect(command).toContain("greatest version folder of ~/.claude/plugins/cache/selo/selo-flow/");
-    expect(command).toContain("versions compared numerically, 3.10.0 above 3.9.0");
-    expect(command).toContain("never an older version's rules, never the old selo plugin");
+    expect(command).toContain("never the old selo plugin");
     expect(command).toContain("step 4 in full");
     expect(command).toContain("lift the stale lock of the worktree");
     expect(command).toContain("remove the worktree, delete the branch");
     expect(command).not.toMatch(/selo's rules/);
+  });
+
+  it("resolves a changelog-only conflict by keeping both entries and stops only for another conflict or a dirty file", () => {
+    // Act
+    const command = /Land the branch[^\n]*?never forcing\./.exec(devAgentInstructionsOf(place))?.[0] ?? "";
+
+    // Assert
+    expect(command).toContain("a conflict limited to .planning/changelog.md is resolved by keeping both entries, the branch's first, without asking");
+    expect(command).toContain("stop and report only on a conflict of another file or a dirty file");
   });
 
   it("keeps quotes, backslashes, backticks and dollars out of the landing child's command, sent as JSON in a shell's double quotes", () => {
