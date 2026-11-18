@@ -39,7 +39,7 @@ describe("projects", () => {
   // A base checkout on main, with a worktree on its own branch.
   const seedRepoWithWorktree = () => {
     const root = slash(ctx.code.repo("ledger-api"));
-    const worktree = slash(ctx.code.folder("ledger-api-wt"));
+    const worktree = slash(ctx.code.worktree(root, "ledger-api-wt", "claude/tags"));
     ctx.seed.project(
       buildProjectFile({
         root,
@@ -429,6 +429,10 @@ describe("projects", () => {
       writeFile(root, `.git/selo/landings/${String(e.worktree)}.json`, JSON.stringify(e));
     };
     const landings = (id: string) => request(ctx.app).get(`/v1/projects/${id}/landings`);
+    // `project` BR-07: git's own record of a worktree at `folder`.
+    const gitRecord = (root: string, id: string, folder: string) => writeFile(root, `.git/worktrees/${id}/gitdir`, `${folder}/.git\n`);
+    // The same folder spelled with backslashes and its drive letter's other case, as Windows may write it.
+    const respelled = (path: string) => path.replace(/\//g, "\\").replace(/^[A-Za-z]/, (d) => (d === d.toLowerCase() ? d.toUpperCase() : d.toLowerCase()));
 
     it("lists the entries newest first, orphan when its worktree is gone, with the session holding its commit, and names an unreadable file", async () => {
       // Arrange
@@ -451,6 +455,28 @@ describe("projects", () => {
         ["gone", true, null],
       ]);
       expect(project).toMatchObject({ landingCount: 2, landingReadyCount: 1 });
+    });
+
+    it("reads an entry as orphan only when git records no worktree at its folder, whatever the export lists", async () => {
+      // Arrange
+      const { root, worktree } = seedRepoWithWorktree();
+      const id = rootKeyOf(root);
+      const listed = slash(ctx.code.folder("ledger-api-listed"));
+      ctx.seed.project(buildProjectFile({ root: listed, repo: `${root}/.git`, branch: "claude/listed" }));
+      gitRecord(root, "unlisted-1", `${root}-unlisted`);
+      // git's `worktree.useRelativePaths`: the record relative to its own folder.
+      writeFile(root, ".git/worktrees/relative/gitdir", "../../../../ledger-api-relative/.git\n");
+      entry(root, { worktree: "relative", path: `${dirname(root)}/ledger-api-relative` });
+      entry(root, { worktree: "ledger-api-wt", path: process.platform === "win32" ? respelled(worktree) : worktree });
+      entry(root, { worktree: "unlisted", path: `${root}-unlisted` });
+      entry(root, { worktree: "listed", path: listed });
+
+      // Act
+      const res = await landings(id).expect(200);
+
+      // Assert
+      const orphanOf = Object.fromEntries(res.body.entries.map((e: { worktree: string; isOrphan: boolean }) => [e.worktree, e.isOrphan]));
+      expect(orphanOf).toEqual({ "ledger-api-wt": false, unlisted: false, listed: true, relative: false });
     });
 
     it("lists none for a repository with no landing folder, 404 for no such project", async () => {
@@ -477,22 +503,32 @@ describe("projects", () => {
       await request(ctx.app).delete(`/v1/projects/${id}/landings/ledger-api-wt`).expect(404);
     });
 
-    it("opens the entry's worktree folder, 409 when it is gone, 502 when the explorer cannot start", async () => {
+    it("opens the entry's worktree folder, 409 when git records no worktree there or it is no folder, 502 when the explorer cannot start", async () => {
       // Arrange
       const { root, worktree } = seedRepoWithWorktree();
       const id = rootKeyOf(root);
       entry(root, { worktree: "ledger-api-wt", path: worktree });
+      entry(root, { worktree: "unrecorded", path: `${root}/unrecorded` });
+      mkdirSync(join(root, "unrecorded"));
+      gitRecord(root, "gone", `${root}/gone`);
       entry(root, { worktree: "gone", path: `${root}/gone` });
+      writeFile(root, "run.cmd", "echo pwned");
+      gitRecord(root, "script", `${root}/run.cmd`);
+      entry(root, { worktree: "script", path: `${root}/run.cmd` });
       const openFolder = (name: string) => request(ctx.app).post(`/v1/projects/${id}/landings/${name}/open-folder`);
 
       // Act
       await openFolder("ledger-api-wt").expect(204);
+      const unrecorded = await openFolder("unrecorded");
       const gone = await openFolder("gone");
+      const script = await openFolder("script");
       ctx.bugs.answerOpen(new Error("spawn failed"));
       const failed = await openFolder("ledger-api-wt");
 
       // Assert
       expect(ctx.bugs.opened.map(slash)).toEqual([worktree]);
+      expect([unrecorded.status, unrecorded.body.code]).toEqual([409, "worktree_not_recorded"]);
+      expect([script.status, script.body.code]).toEqual([409, "worktree_folder_missing"]);
       expect(gone.status).toBe(409);
       expect(gone.body.code).toBe("worktree_folder_missing");
       expect(failed.status).toBe(502);

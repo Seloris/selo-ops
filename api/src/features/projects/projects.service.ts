@@ -1,12 +1,12 @@
-import { existsSync } from "node:fs";
+import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { FolderOpener } from "../bugs/bugs.opener.js";
-import { landedSessionOf, lastSegmentOf, parseIdeas, type LandingReader } from "./projects.landings.js";
+import { landedSessionOf, parseIdeas, pathKey, type LandingReader } from "./projects.landings.js";
 import type { ExportBlueprint, ExportSheet, OpsExportReader, ProjectFile, SessionFile } from "../sessions/sessions.export.js";
 import type { PlanningReader } from "./projects.planning.js";
 import type { SlotReader } from "./projects.slots.js";
-import type { Blueprint, Idea, LandingEntry, LandingsResponse, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
+import type { Blueprint, Idea, LandingEntry, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
 
 export const IDEAS_FILE = ".planning/ideas.md";
 export const DEBT_FILE = ".planning/technical-debt.md";
@@ -132,21 +132,28 @@ function slotsOf({ base, worktrees }: Checkouts, slots: SlotReader): ProjectSlot
     .sort((a, b) => a.number - b.number);
 }
 
-// `project` BR-07: the repository's entries, each orphan when its worktree is none of the project's worktrees the export
+// An entry as the projects read it; the land service adds what Selo Ops sent for it (`dev-agent` BR-07).
+export type ReadEntry = Omit<LandingEntry, "isRequested" | "lastSent">;
+export interface ReadLandings {
+  entries: ReadEntry[];
+  skippedFiles: string[];
+}
+
+// `project` BR-07: the repository's entries, each orphan when git records no worktree at its folder, whatever the export
 // lists; newest first.
-function landingsOf({ base, worktrees }: Checkouts, landings: LandingReader, files: SessionFile[]): LandingsResponse {
+function landingsOf({ base }: Checkouts, landings: LandingReader, files: SessionFile[]): ReadLandings {
   if (base.repo == null) return { entries: [], skippedFiles: [] };
-  const names = new Set(worktrees.map((w) => lastSegmentOf(w.root)));
+  const recorded = landings.worktrees(base.repo);
   const { entries, skippedFiles } = landings.read(base.repo);
   return {
     entries: entries
-      .map((e): LandingEntry => ({ ...e, isOrphan: !names.has(e.worktree), sessionId: landedSessionOf(files, e.path, e.sha) }))
+      .map((e): ReadEntry => ({ ...e, isOrphan: !recorded.has(pathKey(resolve(e.path))), sessionId: landedSessionOf(files, e.path, e.sha) }))
       .sort((a, b) => b.readyAt.localeCompare(a.readyAt)),
     skippedFiles,
   };
 }
 
-function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: PlanningReader, slots: SlotReader, landings: LandingEntry[]): Project {
+function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: PlanningReader, slots: SlotReader, landings: ReadEntry[]): Project {
   const { base, worktrees } = checkouts;
   const roots = new Set([base, ...worktrees].map((f) => norm(f.root)));
   const sessions = liveSessions.filter((s) => roots.has(norm(s.root)));
@@ -287,15 +294,15 @@ export function createProjectService({
     // sessions-live FR-103: the project holding each folder, in one read of the export.
     projectIdsHolding: holdersOf,
     // `workbench` FR-02: the project's landing entries.
-    landings: (id: string): LandingsResponse => {
+    landings: (id: string): ReadLandings => {
       const { entries, skippedFiles } = landingsFor(id);
       return { entries, skippedFiles };
     },
     // `session` BR-47, `dev-agent` BR-07: one entry, by the worktree it names.
-    landingEntry: (id: string, worktree: string): LandingEntry => entryOf(id, worktree).entry,
+    landingEntry: (id: string, worktree: string): ReadEntry => entryOf(id, worktree).entry,
     // `dev-agent` BR-07: the « Prêt » entries, not orphan, of the projects named, the export read once, their sessions not
     // looked up.
-    readyLandings: (ids: ReadonlySet<string>): { projectId: string; entries: LandingEntry[] }[] =>
+    readyLandings: (ids: ReadonlySet<string>): { projectId: string; entries: ReadEntry[] }[] =>
       checkoutsOf()
         .groups.filter((g) => ids.has(keyOf(g.base.root)))
         .map((g) => ({ projectId: keyOf(g.base.root), entries: landingsOf(g, landings, []).entries.filter((e) => e.status === "ready" && !e.isOrphan) })),
@@ -308,12 +315,21 @@ export function createProjectService({
         throw new AppError(500, "landing_remove_failed", error instanceof Error ? error.message : String(error));
       }
     },
-    // `workbench` FR-06: the entry's worktree folder, as `bugs` FR-08 opens the bug list's.
+    // `workbench` FR-06: the entry's worktree folder, as `bugs` FR-08 opens the bug list's; the entry's path is the file's
+    // word, so only a folder git records as that worktree is opened: Explorer would run a file with its handler.
     openWorktree: async (id: string, worktree: string): Promise<void> => {
       const { entry } = entryOf(id, worktree);
       // Resolved: a path written with forward slashes would make Explorer open its default folder instead.
       const folder = resolve(entry.path);
-      if (!existsSync(folder)) throw new ConflictError("worktree_folder_missing", `${folder} does not exist`);
+      if (entry.isOrphan) throw new ConflictError("worktree_not_recorded", `git records no worktree at ${folder}`);
+      // git keeps a worktree's record a while after its folder is deleted.
+      let isFolder = false;
+      try {
+        isFolder = statSync(folder).isDirectory();
+      } catch {
+        // Gone, or out of reach: no folder to open either way.
+      }
+      if (!isFolder) throw new ConflictError("worktree_folder_missing", `${folder} is not a folder`);
       try {
         await folderOpener(folder);
       } catch (error) {

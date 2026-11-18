@@ -18,9 +18,6 @@ export function projectsRoutes({ projects }: { projects: ProjectService }): Rout
     const { params, query } = inputOf<typeof file>(res);
     res.json(projects.readFile(params.id, query.path));
   });
-  router.get("/v1/projects/:id/landings", validate(project), (_req, res) => {
-    res.json(projects.landings(inputOf<typeof project>(res).params.id));
-  });
   router.delete("/v1/projects/:id/landings/:worktree", validate(landing), (_req, res) => {
     const { params } = inputOf<typeof landing>(res);
     projects.removeLanding(params.id, params.worktree);
@@ -40,6 +37,9 @@ export function projectsRoutes({ projects }: { projects: ProjectService }): Rout
 // Public, like the whole application (see app.ts). Apart: it reaches the dev agents, built after the projects.
 export function landRoutes({ land }: { land: LandService }): Router {
   const router = Router();
+  router.get("/v1/projects/:id/landings", validate(project), async (_req, res) => {
+    res.json(await land.landings(inputOf<typeof project>(res).params.id));
+  });
   router.post("/v1/projects/:id/landings/:worktree/land", validate(landing), async (_req, res) => {
     const { params } = inputOf<typeof landing>(res);
     await land.land(params.id, params.worktree);

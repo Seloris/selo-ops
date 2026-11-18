@@ -403,6 +403,8 @@ function writeWorktree(repository: string, root: string, name: string) {
   mkdirSync(root, { recursive: true });
   writeFileSync(join(gitDir, "HEAD"), `ref: refs/heads/claude/${name}\n`);
   writeFileSync(join(gitDir, "commondir"), "../..\n");
+  // `project` BR-07: git's record of the worktree's folder.
+  writeFileSync(join(gitDir, "gitdir"), `${root}/.git\n`);
   writeFileSync(join(root, ".git"), `gitdir: ${gitDir}\n`);
 }
 
@@ -542,11 +544,15 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   });
   mkdirSync(landingsDir, { recursive: true });
   writeFileSync(join(landingsDir, "broken.json"), "{ \"worktree\": ");
+  // git records the two worktrees still there; wishlist-v1's is gone, so its entry reads « Orphelin ».
+  for (const name of ["size-guide", "one-step-checkout"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
 
   // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.
   const whisperDir = join(folders.scratchDir, "whisper");
   mkdirSync(whisperDir, { recursive: true });
   const appSettings = createAppSettingsRepository(db);
+  // `workbench` FR-04: size-guide's « Lander » already sent, so that it reads « Demandé à l'agent dev ».
+  await appSettings.write("devAgentLandsRequested", [`${keyOf(`${ROOT}/atelier-web`)}:size-guide@3e8f1a6`]);
   for (const [which, name] of [["whisperProgram", "whisper-cli.exe"], ["whisperModel", "ggml-demo.bin"]] as const) {
     writeFileSync(join(whisperDir, name), "");
     await appSettings.setWhisperPath(which, join(whisperDir, name));

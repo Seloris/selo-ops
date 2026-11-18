@@ -102,12 +102,14 @@ export interface DevAgentEvents {
   pendingLands: () => Promise<{ key: string; devAgentId: string; land: LandEvent["land"] }[]>;
 }
 
-// `dev-agent` BR-07: the landing entries already sent, `{project}:{worktree}@{sha}`.
-const LANDS_SENT = "devAgentLandsSent";
+// `dev-agent` BR-07: the landing entries already sent, `{project}:{worktree}@{sha}:{now|ask}`.
+export const LANDS_SENT = "devAgentLandsSent";
+// A key stored before the mode joined it (`…@{sha}`) counts as sent `ask`, so that a switch to `auto` still sends its `now`.
+export const sentKeysOf = (keys: string[]) => new Set(keys.map((k) => (/:(now|ask)$/.test(k) ? k : `${k}:ask`)));
 // shortcut: only the newest keys are kept, so an entry older than the last 1 000 sent could be sent again; the dev agent's
 // one landing per worktree and commit absorbs it; upgrade if seen.
-const LANDS_SENT_MAX = 1_000;
-const sentSchema = z.array(z.string());
+export const LANDS_SENT_MAX = 1_000;
+export const sentSchema = z.array(z.string());
 
 const eventOf = (s: Session): ChildEvent => ({ sessionId: s.id, state: s.state, request: s.request || null, question: s.question, recap: s.recap });
 export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));
@@ -209,7 +211,7 @@ export function createOrchestratorEvents({
   const freshLands = async () => {
     const pending = await devAgents.pendingLands();
     if (pending.length === 0) return [];
-    const done = new Set(await sent((keys) => keys));
+    const done = sentKeysOf(await sent((keys) => keys));
     return pending.filter((p) => !done.has(p.key));
   };
   // An orchestrator with no event left leaves the queue.

@@ -2355,6 +2355,20 @@
           "isOrphan": {
             "type": "boolean"
           },
+          "isRequested": {
+            "type": "boolean"
+          },
+          "lastSent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "now",
+              "ask",
+              null
+            ]
+          },
           "sessionId": {
             "type": [
               "string",
@@ -2377,6 +2391,8 @@
           "status",
           "reason",
           "isOrphan",
+          "isRequested",
+          "lastSent",
           "sessionId"
         ]
       },
@@ -5402,7 +5418,7 @@
         ],
         "responses": {
           "204": {
-            "description": "The yes queued for the dev agent"
+            "description": "The yes queued for the dev agent, or already queued for this commit (nothing queued again)"
           },
           "400": {
             "description": "Not a worktree name",
@@ -5425,7 +5441,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto (landing_mode_auto), or no dev agent recorded (no_dev_agent)",
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto while the last event sent was not `ask` (landing_mode_auto), or no dev agent recorded (no_dev_agent)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5545,7 +5561,7 @@
             }
           },
           "409": {
-            "description": "The worktree's folder is gone (worktree_folder_missing)",
+            "description": "git records no worktree at the entry's path (worktree_not_recorded), or that path is not a folder (worktree_folder_missing)",
             "content": {
               "application/problem+json": {
                 "schema": {

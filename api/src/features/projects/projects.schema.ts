@@ -132,8 +132,12 @@ export const landingEntrySchema = z
     readyAt: z.string(),
     status: z.enum(["ready", "landing", "failed"]),
     reason: z.string().nullable(),
-    // Its worktree is none of the project's worktrees the export lists.
+    // git records no worktree at its folder.
     isOrphan: z.boolean(),
+    // `workbench` FR-04: the person's « Lander » already sent for this commit.
+    isRequested: z.boolean(),
+    // `dev-agent` BR-07: the last event sent to the dev agent for this commit, `now` or `ask`; null before any.
+    lastSent: z.enum(["now", "ask"]).nullable(),
     // `session` BR-47: the session whose commits hold the entry's commit; null when the export shows none.
     sessionId: z.string().nullable(),
   })
@@ -204,10 +208,10 @@ registry.registerPath({
   summary: "Send the person's yes to land a « Prêt » entry to the project's dev agent",
   request: { params: landingParamsSchema },
   responses: {
-    204: { description: "The yes queued for the dev agent" },
+    204: { description: "The yes queued for the dev agent, or already queued for this commit (nothing queued again)" },
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
-    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto (landing_mode_auto), or no dev agent recorded (no_dev_agent)"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto while the last event sent was not `ask` (landing_mode_auto), or no dev agent recorded (no_dev_agent)"),
   },
 });
 
@@ -233,7 +237,7 @@ registry.registerPath({
     204: { description: "The explorer started" },
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
-    409: problem("The worktree's folder is gone (worktree_folder_missing)"),
+    409: problem("git records no worktree at the entry's path (worktree_not_recorded), or that path is not a folder (worktree_folder_missing)"),
     502: problem("The explorer could not start (worktree_open_failed)"),
   },
 });

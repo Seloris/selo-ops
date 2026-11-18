@@ -118,6 +118,7 @@ function createCodeDir() {
     mkdirSync(gitDir, { recursive: true });
     writeFileSync(join(gitDir, "HEAD"), `ref: refs/heads/${branch}\n`);
     writeFileSync(join(gitDir, "commondir"), "../..\n");
+    writeFileSync(join(gitDir, "gitdir"), `${path}/.git\n`);
     writeFileSync(join(path, ".git"), `gitdir: ${gitDir}\n`);
     return path;
   };

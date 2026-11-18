@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { SessionFile } from "../sessions/sessions.export.js";
 
@@ -45,6 +45,8 @@ export interface LandingReader {
   read(gitDir: string): { entries: LandingEntryFile[]; skippedFiles: string[] };
   // `workbench` FR-07: the entry's file deleted, nothing else.
   remove(gitDir: string, worktree: string): void;
+  // `project` BR-07: the folders of the worktrees git records for the repository, as `samePath` keys.
+  worktrees(gitDir: string): Set<string>;
 }
 
 const dirOf = (gitDir: string) => join(gitDir, "selo", "landings");
@@ -75,11 +77,38 @@ export function createLandingReader(): LandingReader {
       if (!WORKTREE_NAME.test(worktree)) throw new Error(`not a worktree name: ${worktree}`);
       rmSync(join(dirOf(gitDir), `${worktree}.json`));
     },
+    // git's own record, `{common dir}/worktrees/{id}/gitdir` holding `{worktree}/.git`, read without a git process; the id
+    // is not always the folder's name (git suffixes it on a collision), so only the paths count.
+    worktrees: (gitDir) => {
+      const dir = join(gitDir, "worktrees");
+      let ids: string[];
+      try {
+        ids = readdirSync(dir);
+      } catch {
+        return new Set();
+      }
+      const paths = new Set<string>();
+      for (const id of ids) {
+        try {
+          const target = resolve(join(dir, id), readFileSync(join(dir, id, "gitdir"), "utf8").trim());
+          paths.add(pathKey(target.replace(/[\\/]\.git$/, "")));
+        } catch {
+          // A record being written or pruned: that worktree is not known on this read.
+        }
+      }
+      return paths;
+    },
   };
 }
 
+// `project` BR-07: one folder however it is spelled: forward slashes, no trailing one; on Windows, whose folder names
+// ignore case, in lower case (the drive letter included).
+export const pathKey = (path: string) => {
+  const key = path.replace(/\\/g, "/").replace(/\/+$/, "");
+  return process.platform === "win32" ? key.toLowerCase() : key;
+};
+
 const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-export const lastSegmentOf = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? path;
 // Two shas of one commit, whatever the length git abbreviated either to.
 const sameCommit = (a: string, b: string) => SHA.test(a) && SHA.test(b) && (a.toLowerCase().startsWith(b.toLowerCase()) || b.toLowerCase().startsWith(a.toLowerCase()));
 
