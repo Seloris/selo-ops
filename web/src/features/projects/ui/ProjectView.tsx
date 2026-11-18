@@ -18,6 +18,7 @@ import {
   type Blueprint,
   type ProjectOverview,
   type SpecSheet,
+  workbenchPath,
 } from "../data/projectView.ts";
 import { filterBlueprints, hasFilter, monthLabel, periodGroups, sheetChips, type BlueprintFilter, type Period } from "./blueprintList.ts";
 import { ChangelogTimeline, type ChangelogState } from "./ChangelogTimeline.tsx";
@@ -25,8 +26,6 @@ import { DeltaFigures, DoneSummary, HueChip, InlineStateBar, LiveSessions, Progr
 import styles from "./ProjectView.module.css";
 
 const IDEAS_FILE = ".planning/ideas.md";
-// projects FR-06, FR-10: the project's Atelier on one of its segments (`workbench` FR-01).
-export const workbenchPath = (projectId: string, tab: "landings" | "ideas") => `/projects/${encodeURIComponent(projectId)}/workbench?tab=${tab}`;
 export const DEBT_FILE = ".planning/technical-debt.md";
 
 // projects FR-08: a group's heading.

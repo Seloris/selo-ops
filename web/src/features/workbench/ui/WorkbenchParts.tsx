@@ -6,7 +6,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
-import { ideaKey, ideaTitle, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry } from "./workbenchView.ts";
+import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 const ageOf = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
@@ -32,6 +32,7 @@ export function EntryList({ entries, selected, now, onSelect }: { entries: Landi
               <Tag size="sm" color={statusColor(statusOf(e))}>
                 {statusLabel(statusOf(e))}
               </Tag>
+              {isAsked(e) && <Tag size="sm">{t("workbench.land.requested")}</Tag>}
               <span className={styles.project}>{e.worktree}</span>
               <span className={styles.age}>{t("workbench.age", { age: ageOf(e.readyAt, now) })}</span>
             </span>
@@ -71,7 +72,8 @@ export function EntryDetail({
         <dd>
           <Tag size="sm" color={statusColor(status)}>
             {statusLabel(status)}
-          </Tag>
+          </Tag>{" "}
+          {isAsked(entry) && <Tag size="sm">{t("workbench.land.requested")}</Tag>}
         </dd>
         <dt>{t("workbench.detail.branch")}</dt>
         <dd className={styles.detailMono}>{entry.branch}</dd>
@@ -90,7 +92,7 @@ export function EntryDetail({
           <Button
             variant="primary"
             size="sm"
-            disabled={land === "noAgent" || isLandPending}
+            disabled={land === "noAgent" || land === "requested" || isAsked(entry) || isLandPending}
             title={land === "noAgent" ? t("workbench.land.noAgent") : undefined}
             aria-describedby={land === "noAgent" || land === "agentOff" ? reasonId : undefined}
             onClick={onLand}

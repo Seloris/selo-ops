@@ -1824,7 +1824,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The yes queued for the dev agent */
+                /** @description The yes queued for the dev agent, or already queued for this commit (nothing queued again) */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -1849,7 +1849,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto (landing_mode_auto), or no dev agent recorded (no_dev_agent) */
+                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto while the last event sent was not `ask` (landing_mode_auto), or no dev agent recorded (no_dev_agent) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1977,7 +1977,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The worktree's folder is gone (worktree_folder_missing) */
+                /** @description git records no worktree at the entry's path (worktree_not_recorded), or that path is not a folder (worktree_folder_missing) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3174,6 +3174,9 @@ export interface components {
             status: "ready" | "landing" | "failed";
             reason: string | null;
             isOrphan: boolean;
+            isRequested: boolean;
+            /** @enum {string|null} */
+            lastSent: "now" | "ask" | null;
             sessionId: string | null;
         };
         IdeasResponse: {

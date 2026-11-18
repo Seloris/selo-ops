@@ -69,7 +69,7 @@ export function ProjectHeader({
             <RobotIcon />
           </IconButton>
         )}
-        {workbench && !isCompact && (
+        {workbench && (
           <span className={styles.badged}>
             <IconButton
               label={workbench.readyCount > 0 ? tn("sessions.workbench.openReady", workbench.readyCount, { project: project.name }) : t("sessions.workbench.open", { project: project.name })}

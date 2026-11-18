@@ -18,15 +18,25 @@ export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status
 // Each status in its own token (web CLAUDE.md, Design), in its tag and its dot.
 export const statusColor = (status: EntryStatus) => `var(--land-${status})`;
 
-// `workbench` FR-04: « Lander » for a « Prêt » entry not orphan while the mode is not « Auto »; disabled while no dev agent
-// is recorded; switched off, its yes kept; hidden while the mode is not known yet.
-export type LandAvailability = "hidden" | "noAgent" | "agentOff" | "ready";
+// `workbench` FR-04: « Lander » for a « Prêt » entry not orphan while the mode is not « Auto », or whose last event was
+// `ask` (`dev-agent` BR-07); disabled while no dev agent is recorded, and once asked; switched off, its yes kept; hidden
+// while the mode is not known yet.
+export type LandAvailability = "hidden" | "noAgent" | "agentOff" | "requested" | "ready";
 
-export function landAvailability(e: Pick<LandingEntry, "status" | "isOrphan">, mode: SeloMode | null, agent: { sessionId: string | null; isEnabled: boolean } | undefined): LandAvailability {
-  if (statusOf(e) !== "ready" || mode === null || mode === "auto") return "hidden";
+export function landAvailability(
+  e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested" | "lastSent">,
+  mode: SeloMode | null,
+  agent: { sessionId: string | null; isEnabled: boolean } | undefined,
+): LandAvailability {
+  if (statusOf(e) !== "ready" || mode === null || (mode === "auto" && e.lastSent !== "ask")) return "hidden";
   if (agent?.sessionId == null) return "noAgent";
-  return agent.isEnabled ? "ready" : "agentOff";
+  // Switched off, its note says the yes is kept, asked or not.
+  if (!agent.isEnabled) return "agentOff";
+  return e.isRequested ? "requested" : "ready";
 }
+
+// `workbench` FR-04: « Demandé à l'agent dev » on a « Prêt » entry whose « Lander » was sent.
+export const isAsked = (e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested">) => e.isRequested && statusOf(e) === "ready";
 
 const TITLE_MAX = 80;
 
@@ -51,6 +61,7 @@ const REFUSALS: Record<string, MessageKey> = {
   validation_failed: "workbench.error.invalid",
   landing_not_ready: "workbench.error.notReady",
   landing_orphan: "workbench.error.orphan",
+  worktree_not_recorded: "workbench.error.notRecorded",
   landing_mode_auto: "workbench.error.modeAuto",
   no_dev_agent: "workbench.error.noAgent",
   landing_remove_failed: "workbench.error.removeFailed",

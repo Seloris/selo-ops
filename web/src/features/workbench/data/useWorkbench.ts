@@ -49,13 +49,15 @@ export function useIdeasQuery(projectId: string) {
 
 const path = (projectId: string, worktree: string) => ({ params: { path: { id: projectId, worktree } } });
 
-// `workbench` FR-04: the person's yes sent to the dev agent.
+// `workbench` FR-04: the person's yes sent to the dev agent, the list read again so that the entry reads asked at once.
 export function useLandMutation(projectId: string) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (worktree: string) => {
       const { error } = await api.POST("/v1/projects/{id}/landings/{worktree}/land", path(projectId, worktree));
       if (error !== undefined) throw failureOf(error);
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),
   });
 }
 

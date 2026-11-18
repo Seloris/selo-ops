@@ -830,8 +830,12 @@ describe("the Atelier from Sessions live (sessions-live FR-105, FR-106)", () => 
   });
 
   it("shows « Atelier » while the project has an entry or an idea, counting its « Prêt » entries", () => {
-    expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 0 })).toBeNull();
-    expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 2 })).toEqual({ readyCount: 0 });
-    expect(workbenchBadgeOf({ landingCount: 3, landingReadyCount: 1, ideaCount: 0 })).toEqual({ readyCount: 1 });
+    expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 0 }, false)).toBeNull();
+    expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 2 }, false)).toEqual({ readyCount: 0 });
+    expect(workbenchBadgeOf({ landingCount: 3, landingReadyCount: 1, ideaCount: 0 }, false)).toEqual({ readyCount: 1 });
+  });
+
+  it("hides « Atelier » while the list is compact, beside an open session", () => {
+    expect(workbenchBadgeOf({ landingCount: 3, landingReadyCount: 2, ideaCount: 1 }, true)).toBeNull();
   });
 });

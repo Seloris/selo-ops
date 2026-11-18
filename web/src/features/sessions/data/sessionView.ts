@@ -318,6 +318,7 @@ export const agentsMissingFrom = (block: Pick<Block, "key" | "kind">, agents: Ag
 export const workbenchPath = (projectId: string, entry?: string) =>
   `/projects/${encodeURIComponent(projectId)}/workbench${entry === undefined ? "" : `?tab=landings&entry=${encodeURIComponent(entry)}`}`;
 
-// sessions-live FR-106: « Atelier » while the project has a landing entry or an idea, its « Prêt » entries counted.
-export const workbenchBadgeOf = (p: { landingCount: number; landingReadyCount: number; ideaCount: number }) =>
-  p.landingCount > 0 || p.ideaCount > 0 ? { readyCount: p.landingReadyCount } : null;
+// sessions-live FR-106: « Atelier » while the project has a landing entry or an idea and the list is not compact, its
+// « Prêt » entries counted.
+export const workbenchBadgeOf = (p: { landingCount: number; landingReadyCount: number; ideaCount: number }, isCompact: boolean) =>
+  !isCompact && (p.landingCount > 0 || p.ideaCount > 0) ? { readyCount: p.landingReadyCount } : null;

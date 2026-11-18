@@ -832,7 +832,7 @@ export function SessionsLivePage() {
       const selo = b.sessions.find((s) => !s.isOutsideSelo);
       // sessions-live FR-106: the project as the projects list names it, from a session's folder.
       const listed = selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
-      const badge = listed ? workbenchBadgeOf(listed) : null;
+      const badge = listed ? workbenchBadgeOf(listed, isPanelOpen) : null;
       const workbench = listed && badge ? { ...badge, onOpen: () => void navigate(workbenchPath(listed.id)) } : undefined;
       return (
         <ProjectHeader
