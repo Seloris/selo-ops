@@ -392,8 +392,8 @@ describe("pinned sessions (sessions-live FR-09, FR-42)", () => {
     ];
 
     // Act
-    const pulled = groupSessions(sessions, "none", all, byId, new Set(["kid"]));
-    const notPulled = groupSessions(sessions, "none", all, byId, new Set(["gone"]));
+    const pulled = groupSessions(sessions, "none", all, byId, new Set(["kid"]), new Set(["root2"]));
+    const notPulled = groupSessions(sessions, "none", all, byId, new Set(["gone"]), new Set(["root2"]));
 
     // Assert
     expect(pulled.map((b) => ids(b.sessions))).toEqual([["root", "kid", "a", "root2", "gone"]]);
@@ -591,7 +591,7 @@ describe("sub-sessions (sessions-live FR-91)", () => {
   const all = { projectIds: null, search: "" };
   const depths = (nested: { sessions: Session[]; nodes: Map<string, { depth: number }> }) => nested.sessions.map((s) => [s.id, nested.nodes.get(s.id)?.depth]);
 
-  it("puts each child right under its parent, deeper by one per level, its archived children last", () => {
+  it("puts each child right under its parent, deeper by one per level, its archived children last once shown", () => {
     // Arrange
     const sessions = [
       buildSession({ id: "parent", state: "turn-ended" }),
@@ -602,12 +602,53 @@ describe("sub-sessions (sessions-live FR-91)", () => {
     ];
 
     // Act
-    const [block] = groupSessions(sessions, "none", all, byId);
+    const [block] = groupSessions(sessions, "none", all, byId, new Set(), new Set(["parent"]));
 
     // Assert
     expect(depths(block!)).toEqual([["parent", 0], ["child", 1], ["grandchild", 2], ["done", 1], ["other", 0]]);
-    expect(block!.nodes.get("parent")?.childCount).toBe(2);
+    expect(block!.nodes.get("parent")).toMatchObject({ childCount: 1, archivedCount: 1 });
     expect(block!.count).toBe(4);
+  });
+
+  it("hides a parent's archived children until it shows them, counting them on the parent", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "agent", state: "turn-ended" }),
+      buildSession({ id: "child", parentId: "agent", state: "working" }),
+      buildSession({ id: "done1", parentId: "agent", isArchived: true, archivedAt: ago(1), state: "job-done" }),
+      buildSession({ id: "done2", parentId: "agent", isArchived: true, archivedAt: ago(2), state: "job-done" }),
+    ];
+
+    // Act
+    const [block] = groupSessions(sessions, "none", all, byId);
+    const archived = archivedSessions(sessions, all, byId, new Set(ids(block!.sessions)));
+    const closedParent = closedSessions([{ ...sessions[0]!, isClosed: true }, ...sessions.slice(2)], all, byId);
+
+    // Assert
+    expect(depths(block!)).toEqual([["agent", 0], ["child", 1]]);
+    expect(block!.nodes.get("agent")).toMatchObject({ childCount: 1, archivedCount: 2 });
+    expect(ids(archived)).toEqual(["done1", "done2"]);
+    expect(depths(closedParent)).toEqual([["agent", 0]]);
+    expect(closedParent.nodes.get("agent")?.archivedCount).toBe(2);
+  });
+
+  it("shows on its own a child not archived whose archived parent stays hidden", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "agent", state: "turn-ended" }),
+      buildSession({ id: "done", parentId: "agent", isArchived: true, archivedAt: ago(1), state: "job-done" }),
+      buildSession({ id: "follow-up", parentId: "done", state: "awaiting-answer" }),
+      buildSession({ id: "done-kid", parentId: "done", isArchived: true, archivedAt: ago(2), state: "job-done" }),
+    ];
+
+    // Act
+    const [hidden] = groupSessions(sessions, "none", all, byId);
+    const [shown] = groupSessions(sessions, "none", all, byId, new Set(), new Set(["agent"]));
+
+    // Assert
+    expect(depths(hidden!)).toEqual([["follow-up", 0], ["agent", 0]]);
+    expect(depths(shown!)).toEqual([["agent", 0], ["done", 1], ["follow-up", 2], ["done-kid", 2]]);
+    expect(shown!.nodes.get("done")?.archivedCount).toBe(0);
   });
 
   it("ranks and groups a parent by the most urgent state of itself and its children not archived", () => {
@@ -620,8 +661,8 @@ describe("sub-sessions (sessions-live FR-91)", () => {
     ];
 
     // Act
-    const none = groupSessions(sessions, "none", all, byId);
-    const byStatus = groupSessions(sessions, "status", all, byId);
+    const none = groupSessions(sessions, "none", all, byId, new Set(), new Set(["parent"]));
+    const byStatus = groupSessions(sessions, "status", all, byId, new Set(), new Set(["parent"]));
 
     // Assert
     expect(ids(none[0]!.sessions)).toEqual(["parent", "asking", "stopped", "busy"]);
@@ -667,7 +708,7 @@ describe("sub-sessions (sessions-live FR-91)", () => {
       buildSession({ id: "done", parentId: "parent", isArchived: true, archivedAt: ago(1), state: "job-done" }),
       buildSession({ id: "archived", isArchived: true, archivedAt: ago(2), state: "job-done" }),
     ];
-    const shownIds = new Set(groupSessions(sessions, "none", all, byId).flatMap((b) => ids(b.sessions)));
+    const shownIds = new Set(groupSessions(sessions, "none", all, byId, new Set(), new Set(["parent"])).flatMap((b) => ids(b.sessions)));
 
     // Act
     const archived = archivedSessions(sessions, all, byId, shownIds);

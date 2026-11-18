@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Changed — On Sessions live, a parent session such as an « Agent dev » no longer lists its archived sub-sessions under it: its row shows « {N} archivées », a click shows them again (« Masquer les {N} archivées » hides them), and until then they sit in « Archivées » at the bottom.
 - Added — In Sessions live, each project's « Agent dev » and the bug monitor have buttons to disable, enable and reset them: a disabled agent is stopped and left alone until you turn it back on, a reset starts it over in a fresh session, and its row stays in place, « Désactivé » or « Jamais lancé », whatever its state.
 - Fixed — A bug's « Lancer la correction » again opens on « Confier à l'agent » in a new worktree: selo picks the lane of the fix and runs it on its own, instead of always forcing the fastlane.
 - Changed — The « Nouvelle session » window's « Simple » mode now offers « Réfléchir » (« Question / recherche », « Me faire challenger ») and « Développer » (« Rapide », « Prendre le temps », « Maquetter d'abord », « Plusieurs sujets »), with « Autonome » and « Nouveau worktree » switches on by default; an orchestrator, the « Agent dev » included, gets « Ajouter une sous-session », which opens that window and starts the session under it.

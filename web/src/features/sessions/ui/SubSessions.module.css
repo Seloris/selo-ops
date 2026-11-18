@@ -58,13 +58,19 @@
   white-space: nowrap;
 }
 
-.fold {
+.foldBar {
   grid-column: 1 / -1;
   justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: -1px 0 1px calc(8px + var(--depth, 0) * 12px);
+}
+
+.fold {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: -1px 0 1px calc(8px + var(--depth, 0) * 12px);
   min-height: calc(var(--control-h) - 16px); /* 24px: WCAG 2.5.8 target size */
   padding: 2px 6px;
   font: inherit;

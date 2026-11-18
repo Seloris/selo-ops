@@ -184,6 +184,8 @@ export function SessionsLivePage() {
   const [isArchivedOpen, setArchivedOpen] = useState(false);
   // sessions-live FR-91: the parents whose sub-sessions the person folded, kept until the page reloads.
   const [foldedIds, setFoldedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // sessions-live FR-91: the parents whose archived children show under them, none at first.
+  const [archivedShownIds, setArchivedShownIds] = useState<ReadonlySet<string>>(() => new Set());
   const [nextShown, setNextShown] = useState<Set<string>>(() => new Set());
   const isNarrow = useSyncExternalStore(subscribeNarrow, isNarrowNow);
   // sessions-live FR-84: « Session » at each opening of a session.
@@ -685,34 +687,42 @@ export function SessionsLivePage() {
   const outdatedIds = outdatedIdsOf(sessions, query.data?.plugins ?? []);
   // sessions-live FR-09: the pinned sessions come first.
   const pinnedIds = new Set(sessions.filter((s) => flags.isFlagged(s.id)).map((s) => s.id));
-  const blocks = groupSessions(sessions, settings.grouping, filters, projectsById, pinnedIds);
-  const closed = closedSessions(sessions, filters, projectsById, pinnedIds);
+  const isList = settings.view === "list";
+  const isPanelOpen = selected !== null;
+  // sessions-live FR-91: a card leaves the archived children out, whatever the list shows.
+  const isCards = !isList && !isPanelOpen;
+  const shownArchivedOf = isCards ? new Set<string>() : archivedShownIds;
+  const blocks = groupSessions(sessions, settings.grouping, filters, projectsById, pinnedIds, shownArchivedOf);
+  const closed = closedSessions(sessions, filters, projectsById, pinnedIds, shownArchivedOf);
   const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived).length;
   // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
   const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));
   const archived = archivedSessions(sessions, filters, projectsById, shownIds);
   const hasArchives = sessions.some((s) => s.isArchived);
-  const isList = settings.view === "list";
-  const isPanelOpen = selected !== null;
   const shownLists = [...blocks.map((b) => ({ list: b.sessions, showProject: b.kind !== "project" })), { list: closed.sessions, showProject: true }, { list: archived, showProject: true }];
   // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight;
   // FR-91: the rows a fold leaves, and in Cards the cards alone, a sub-session being a line of its parent's card.
-  const isCards = !isList && !isPanelOpen;
   const shownOf = (nested: Nested) => (isCards ? nested.sessions.filter((s) => (nested.nodes.get(s.id)?.depth ?? 0) === 0) : unfoldedSessions(nested, foldedIds));
   const pickable = [...blocks.flatMap(shownOf), ...(showClosed ? shownOf(closed) : [])].filter((s) => s.canArchive);
   const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
   const metaChars = Math.max(0, ...shownLists.flatMap(({ list, showProject }) => list.map((s) => metaWidth(s, showProject ? projectName(s.projectId) : null))));
 
-  // sessions-live FR-91: a parent's fold, its sub-sessions hidden or shown again.
+  // sessions-live FR-91: a parent's fold, its sub-sessions hidden or shown again, and its archived children shown or hidden.
+  const toggled = (ids: ReadonlySet<string>, id: string) => {
+    const next = new Set(ids);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  };
   const tree = (nested: Nested) => ({
     nodes: nested.nodes,
     foldedIds,
-    onFold: (id: string) =>
-      setFoldedIds((ids) => {
-        const next = new Set(ids);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      }),
+    onFold: (id: string) => setFoldedIds((ids) => toggled(ids, id)),
+    archivedShownIds,
+    // Showing them unfolds the parent, so that they appear.
+    onShowArchived: (id: string) => {
+      if (!archivedShownIds.has(id)) setFoldedIds((ids) => new Set([...ids].filter((f) => f !== id)));
+      setArchivedShownIds((ids) => toggled(ids, id));
+    },
   });
   // sessions-live FR-82: compact while a session is open, in either view; FR-91: the cards list the sub-sessions in their
   // parent's card.

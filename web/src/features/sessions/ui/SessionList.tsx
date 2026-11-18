@@ -52,13 +52,16 @@ export interface TreeView {
   nodes: ReadonlyMap<string, TreeNode>;
   foldedIds: ReadonlySet<string>;
   onFold: (id: string) => void;
+  // The parents whose archived children show under them.
+  archivedShownIds: ReadonlySet<string>;
+  onShowArchived: (id: string) => void;
 }
 
 // sessions-live FR-91: a child's row indented one step per level after a « ↳ » (three at most), and the parent's fold.
 function treeOf(s: Session, tree: TreeView | undefined) {
   const node = tree?.nodes.get(s.id);
   const depth = node?.depth ?? 0;
-  return { depth, childCount: node?.childCount ?? 0, style: { "--depth": Math.min(depth, 3) } as CSSProperties };
+  return { depth, childCount: node?.childCount ?? 0, archivedCount: node?.archivedCount ?? 0, style: { "--depth": Math.min(depth, 3) } as CSSProperties };
 }
 
 // sessions-live FR-11: two lines per session — state, request and age, then type and project, the context and the counts.
@@ -124,7 +127,7 @@ export function SessionList({
         const tint = !isTodo(s) || agentOf(s, actions.agents.agents)?.isEnabled === false ? "" : s.state === "stopped" ? styles.danger : styles.warn;
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
-        const { depth, childCount, style } = treeOf(s, tree);
+        const { depth, childCount, archivedCount, style } = treeOf(s, tree);
         // FR-91: a child's project shows when it differs from its parent's.
         const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
         return (
@@ -170,7 +173,17 @@ export function SessionList({
             </button>
             {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
             {!isLaunch(s) && <RowActions session={s} actions={actions} className={styles.actions} />}
-            {tree && childCount > 0 && <FoldButton count={childCount} depth={depth} isFolded={tree.foldedIds.has(s.id)} onToggle={() => tree.onFold(s.id)} />}
+            {tree && (childCount > 0 || archivedCount > 0) && (
+              <FoldButton
+                count={childCount}
+                depth={depth}
+                isFolded={tree.foldedIds.has(s.id)}
+                onToggle={() => tree.onFold(s.id)}
+                archivedCount={archivedCount}
+                isArchivedShown={tree.archivedShownIds.has(s.id)}
+                onToggleArchived={() => tree.onShowArchived(s.id)}
+              />
+            )}
           </li>
         );
       })}
@@ -250,7 +263,7 @@ export function CompactSessionList({
       {sessions.map((s) => {
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
-        const { depth, childCount, style } = treeOf(s, tree);
+        const { depth, childCount, archivedCount, style } = treeOf(s, tree);
         return (
           <li key={s.id} style={style} className={`${styles.crow} ${s.isBugMonitor ? styles.monitor : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""}`}>
             <button type="button" className={styles.cmain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
@@ -294,7 +307,17 @@ export function CompactSessionList({
               <AgeLabel session={s} now={now} />
             </span>
             {!isLaunch(s) && <RowActions session={s} actions={actions} className={styles.cactions} />}
-            {tree && childCount > 0 && <FoldButton count={childCount} depth={depth} isFolded={tree.foldedIds.has(s.id)} onToggle={() => tree.onFold(s.id)} />}
+            {tree && (childCount > 0 || archivedCount > 0) && (
+              <FoldButton
+                count={childCount}
+                depth={depth}
+                isFolded={tree.foldedIds.has(s.id)}
+                onToggle={() => tree.onFold(s.id)}
+                archivedCount={archivedCount}
+                isArchivedShown={tree.archivedShownIds.has(s.id)}
+                onToggleArchived={() => tree.onShowArchived(s.id)}
+              />
+            )}
           </li>
         );
       })}

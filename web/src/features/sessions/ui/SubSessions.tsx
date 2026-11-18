@@ -47,12 +47,38 @@ export function SubSessionList({
   );
 }
 
-// sessions-live FR-91: under a parent's row, its chevron with « {N} sous-sessions », folding them.
-export function FoldButton({ count, isFolded, depth, onToggle }: { count: number; isFolded: boolean; depth: number; onToggle: () => void }) {
+// sessions-live FR-91: under a parent's row, its chevron with « {N} sous-sessions », folding them, then its archived
+// children's count, showing or hiding them.
+export function FoldButton({
+  count,
+  isFolded,
+  depth,
+  onToggle,
+  archivedCount,
+  isArchivedShown,
+  onToggleArchived,
+}: {
+  count: number;
+  isFolded: boolean;
+  depth: number;
+  onToggle: () => void;
+  archivedCount: number;
+  isArchivedShown: boolean;
+  onToggleArchived: () => void;
+}) {
   return (
-    <button type="button" className={styles.fold} style={{ "--depth": Math.min(depth, 3) } as CSSProperties} aria-expanded={!isFolded} onClick={onToggle}>
-      {isFolded ? <ChevronRightIcon /> : <ChevronDownIcon />}
-      {tn("sessions.tree.children", count)}
-    </button>
+    <div className={styles.foldBar} style={{ "--depth": Math.min(depth, 3) } as CSSProperties}>
+      {count > 0 && (
+        <button type="button" className={styles.fold} aria-expanded={!isFolded} onClick={onToggle}>
+          {isFolded ? <ChevronRightIcon /> : <ChevronDownIcon />}
+          {tn("sessions.tree.children", count)}
+        </button>
+      )}
+      {archivedCount > 0 && (
+        <button type="button" className={styles.fold} aria-pressed={isArchivedShown} onClick={onToggleArchived}>
+          {tn(isArchivedShown ? "sessions.tree.hideArchived" : "sessions.tree.showArchived", archivedCount)}
+        </button>
+      )}
+    </div>
   );
 }
