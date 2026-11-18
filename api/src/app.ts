@@ -14,11 +14,13 @@ import type { SessionLauncher } from "./features/launches/launches.launcher.js";
 import { launchesRoutes } from "./features/launches/launches.routes.js";
 import { createLaunchService } from "./features/launches/launches.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
+import { createLandService, type SeloMode } from "./features/projects/projects.land.js";
+import { createLandingReader } from "./features/projects/projects.landings.js";
 import type { Pusher } from "./features/push/push.pusher.js";
 import { createPushDeviceRepository } from "./features/push/push.repository.js";
 import { pushRoutes } from "./features/push/push.routes.js";
 import { createPushService } from "./features/push/push.service.js";
-import { projectsRoutes } from "./features/projects/projects.routes.js";
+import { landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
 import { createProjectService } from "./features/projects/projects.service.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { questionsRoutes } from "./features/questions/questions.routes.js";
@@ -31,7 +33,7 @@ import { createGitDiffReader } from "./features/sessions/sessions.git.js";
 import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
-import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
@@ -123,6 +125,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const sessionOrchestrators = createSessionOrchestratorRepository(db);
   const sessionStops = createSessionStopRepository(db);
   const slots = createSlotReader();
+  const landingReader = createLandingReader();
+  const sessionLandings = createSessionLandingRepository(db);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
@@ -146,13 +150,15 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     appSettings,
     waitFiles: createWaitFiles(opsDir),
     slots,
+    landingReader,
+    landingLinks: sessionLandings,
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(isProcessAlive === undefined ? {} : { isProcessAlive }),
     clock,
   });
   const remote = createRemoteService({ opsDir, clock });
   app.use(remoteRoutes({ remote }));
-  const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots });
+  const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener });
   app.use(projectsRoutes({ projects }));
   app.use(
     questionsRoutes({
@@ -160,25 +166,37 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     }),
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
-  app.use(settingsRoutes({ settings: createSettingsService({
+  const settings = createSettingsService({
     file: createSettingsFile(claudeSettingsFile),
     // `settings` BR-08: the project's own file, personal and never versioned, in its base checkout.
     projectFile: (id) => createSettingsFile(join(projects.rootOf(id), ".claude", "settings.local.json")),
     appSettings,
     remote,
-  }) }));
+  });
+  app.use(settingsRoutes({ settings }));
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
   // The bug service queues fixes to the monitor, which launches through the launch service, which marks a bug's fix
   // launched: the monitor is reached at call time, once built.
   const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, folderOpener, clock });
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, orchestrators: sessionOrchestrators, names: sessionNames, bugs, apiUrl, clock });
+  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, apiUrl, clock });
   app.use(launchesRoutes({ launches }));
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
   app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock });
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), byProject: () => devAgentsByProjectOf(appSettings), footer: DEV_AGENT_REMINDER }, projects, clock });
+  // `settings` BR-08: a project file that cannot be read lands on the person's yes, as `manual`.
+  const modeOf = (projectId: string): SeloMode => {
+    try {
+      return settings.readProject(projectId).effective.mode;
+    } catch {
+      return "manual";
+    }
+  };
+  // `dev-agent` BR-07, `workbench` FR-04: the queue is reached at call time, once built.
+  const land = createLandService({ projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l) });
+  app.use(landRoutes({ land }));
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: () => land.pending() }, clock });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, notify: push, sessions, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents });

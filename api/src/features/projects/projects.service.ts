@@ -1,8 +1,12 @@
-import { NotFoundError, ValidationError } from "../../shared/errors.js";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
+import type { FolderOpener } from "../bugs/bugs.opener.js";
+import { landedSessionOf, lastSegmentOf, parseIdeas, type LandingReader } from "./projects.landings.js";
 import type { ExportBlueprint, ExportSheet, OpsExportReader, ProjectFile, SessionFile } from "../sessions/sessions.export.js";
 import type { PlanningReader } from "./projects.planning.js";
 import type { SlotReader } from "./projects.slots.js";
-import type { Blueprint, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
+import type { Blueprint, Idea, LandingEntry, LandingsResponse, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
 
 export const IDEAS_FILE = ".planning/ideas.md";
 export const DEBT_FILE = ".planning/technical-debt.md";
@@ -128,7 +132,21 @@ function slotsOf({ base, worktrees }: Checkouts, slots: SlotReader): ProjectSlot
     .sort((a, b) => a.number - b.number);
 }
 
-function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: PlanningReader, slots: SlotReader): Project {
+// `project` BR-10: the repository's entries, each orphan when its worktree is none of the project's worktrees the export
+// lists; newest first.
+function landingsOf({ base, worktrees }: Checkouts, landings: LandingReader, files: SessionFile[]): LandingsResponse {
+  if (base.repo == null) return { entries: [], skippedFiles: [] };
+  const names = new Set(worktrees.map((w) => lastSegmentOf(w.root)));
+  const { entries, skippedFiles } = landings.read(base.repo);
+  return {
+    entries: entries
+      .map((e): LandingEntry => ({ ...e, isOrphan: !names.has(e.worktree), sessionId: landedSessionOf(files, e.path, e.sha) }))
+      .sort((a, b) => b.readyAt.localeCompare(a.readyAt)),
+    skippedFiles,
+  };
+}
+
+function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: PlanningReader, slots: SlotReader, landings: LandingEntry[]): Project {
   const { base, worktrees } = checkouts;
   const roots = new Set([base, ...worktrees].map((f) => norm(f.root)));
   const sessions = liveSessions.filter((s) => roots.has(norm(s.root)));
@@ -158,6 +176,8 @@ function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: 
     mockups: mockupsOf(checkouts),
     ideaCount: countItems(planning.read(base.root, IDEAS_FILE)),
     debtCount: countItems(planning.read(base.root, DEBT_FILE)),
+    landingCount: landings.length,
+    landingReadyCount: landings.filter((e) => e.status === "ready" && !e.isOrphan).length,
     sessionIds: sessions.map((s) => s.sessionId),
     slots: slotsOf(checkouts, slots),
   };
@@ -176,10 +196,40 @@ export interface LaunchTarget {
   root: string;
 }
 
-export function createProjectService({ opsExport, planning, slots }: { opsExport: OpsExportReader; planning: PlanningReader; slots: SlotReader }) {
+export function createProjectService({
+  opsExport,
+  planning,
+  slots,
+  landings,
+  folderOpener,
+}: {
+  opsExport: OpsExportReader;
+  planning: PlanningReader;
+  slots: SlotReader;
+  landings: LandingReader;
+  // `workbench` FR-06: the system's file explorer in the server, a fake in the tests and the demo.
+  folderOpener: FolderOpener;
+}) {
   const checkoutsOf = () => {
     const { projects, sessions } = opsExport.read();
-    return { groups: groupCheckouts(projects).filter((g) => hasPlanningOf(g.base)), live: sessions.filter((s) => s.status === "live") };
+    return { groups: groupCheckouts(projects).filter((g) => hasPlanningOf(g.base)), live: sessions.filter((s) => s.status === "live"), sessions };
+  };
+  const groupOf = (id: string) => {
+    const read = checkoutsOf();
+    const group = read.groups.find((g) => keyOf(g.base.root) === id);
+    if (group === undefined) throw new NotFoundError("Project", id);
+    return { group, sessions: read.sessions };
+  };
+  const landingsFor = (id: string) => {
+    const { group, sessions } = groupOf(id);
+    return { group, ...landingsOf(group, landings, sessions) };
+  };
+  // Only a worktree an entry names, never a path of the request.
+  const entryOf = (id: string, worktree: string) => {
+    const { group, entries } = landingsFor(id);
+    const entry = entries.find((e) => e.worktree === worktree);
+    if (entry === undefined) throw new NotFoundError("Landing entry", worktree);
+    return { group, entry };
   };
   // The project whose deepest checkout holds each folder, null when none does; the export read once.
   const holdersOf = (folders: string[]): (string | null)[] => {
@@ -198,8 +248,8 @@ export function createProjectService({ opsExport, planning, slots }: { opsExport
   };
   return {
     list: (): ProjectsResponse => {
-      const { groups, live } = checkoutsOf();
-      const projects = groups.map((g) => toProject(g, live, planning, slots));
+      const { groups, live, sessions } = checkoutsOf();
+      const projects = groups.map((g) => toProject(g, live, planning, slots, landingsOf(g, landings, sessions).entries));
       return { projects: projects.sort((a, b) => a.name.localeCompare(b.name)) };
     },
     // Only a file the export lists for the project, or its ideas, debt or changelog: never any path of the disk.
@@ -236,6 +286,36 @@ export function createProjectService({ opsExport, planning, slots }: { opsExport
     holdsCheckout: (id: string, folder: string): boolean => holdersOf([folder])[0] === id,
     // sessions-live FR-103: the project holding each folder, in one read of the export.
     projectIdsHolding: holdersOf,
+    // `workbench` FR-02: the project's landing entries.
+    landings: (id: string): LandingsResponse => {
+      const { entries, skippedFiles } = landingsFor(id);
+      return { entries, skippedFiles };
+    },
+    // `session` BR-47, `dev-agent` BR-07: one entry, by the worktree it names.
+    landingEntry: (id: string, worktree: string): LandingEntry => entryOf(id, worktree).entry,
+    // `workbench` FR-07: the entry's file only, the worktree and its branch kept.
+    removeLanding: (id: string, worktree: string): void => {
+      const { group } = entryOf(id, worktree);
+      try {
+        landings.remove(group.base.repo ?? "", worktree);
+      } catch (error) {
+        throw new AppError(500, "landing_remove_failed", error instanceof Error ? error.message : String(error));
+      }
+    },
+    // `workbench` FR-06: the entry's worktree folder, as `bugs` FR-08 opens the bug list's.
+    openWorktree: async (id: string, worktree: string): Promise<void> => {
+      const { entry } = entryOf(id, worktree);
+      // Resolved: a path written with forward slashes would make Explorer open its default folder instead.
+      const folder = resolve(entry.path);
+      if (!existsSync(folder)) throw new ConflictError("worktree_folder_missing", `${folder} does not exist`);
+      try {
+        await folderOpener(folder);
+      } catch (error) {
+        throw new AppError(502, "worktree_open_failed", error instanceof Error ? error.message : String(error));
+      }
+    },
+    // `project` BR-11: read, never written.
+    ideas: (id: string): Idea[] => parseIdeas(planning.read(groupOf(id).group.base.root, IDEAS_FILE) ?? ""),
     // `dev-agent` BR-01: the project's own checkout.
     rootOf: (id: string): string => {
       const group = checkoutsOf().groups.find((g) => keyOf(g.base.root) === id);

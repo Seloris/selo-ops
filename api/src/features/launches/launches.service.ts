@@ -1,7 +1,7 @@
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
-import type { SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
+import type { SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
 import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
@@ -19,13 +19,14 @@ export function createLaunchService({
   launches,
   nextLaunches,
   parents,
+  landings,
   orchestrators,
   names,
   bugs,
   apiUrl,
   clock,
 }: {
-  projects: Pick<ProjectService, "launchTarget" | "holdsCheckout">;
+  projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry">;
   sessions: Pick<SessionService, "lastExchange">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch">;
   launcher: SessionLauncher;
@@ -33,6 +34,7 @@ export function createLaunchService({
   launches: Pick<SessionLaunchRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
   parents: Pick<SessionParentRepository, "save">;
+  landings: Pick<SessionLandingRepository, "save">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   names: Pick<SessionNameRepository, "save">;
   bugs: Pick<BugService, "assertFixable" | "fixLaunched" | "fixParent">;
@@ -48,6 +50,8 @@ export function createLaunchService({
       const target = projects.launchTarget(projectId, input.folder);
       const name = remoteControlNameOf(target.name, input.title);
       if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
+      // `session` BR-47: only a worktree the project's entries name.
+      const landed = input.landing === undefined ? null : projects.landingEntry(projectId, input.landing);
       const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
       const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
       // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
@@ -114,6 +118,15 @@ export function createLaunchService({
           await orchestrators.save({ sessionId, request: input.title, launchedAt: clock.now() });
         } catch (error) {
           console.error("orchestrator not recorded:", error instanceof Error ? error.message : error);
+        }
+      }
+      // `session` BR-47: the landing and the session it lands, that one looked up at later reads while the export does not
+      // show it; the session started whatever the record does.
+      if (sessionId !== null && landed !== null) {
+        try {
+          await landings.save({ sessionId, worktree: landed.worktree, worktreePath: landed.path, sha: landed.sha, landedSessionId: landed.sessionId, linkedAt: clock.now() });
+        } catch (error) {
+          console.error("landing link not recorded:", error instanceof Error ? error.message : error);
         }
       }
       // `session` BR-37: written to the store directly, the session not being listed yet; a failure leaves it unnamed.

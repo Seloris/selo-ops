@@ -102,3 +102,17 @@ export const sessionOrchestrators = pgTable("session_orchestrators", {
 });
 
 export type SessionOrchestrator = typeof sessionOrchestrators.$inferSelect;
+
+// A session Selo Ops launched as the landing of a worktree's work (`session` BR-47), recorded at the launch once Claude
+// Code names its id and kept for good, through the removal of the worktree and of the entry: the entry's worktree, folder
+// and commit, and the session landed, null until the export shows it.
+export const sessionLandings = pgTable("session_landings", {
+  sessionId: text().primaryKey(),
+  worktree: text().notNull(),
+  worktreePath: text().notNull(),
+  sha: text().notNull(),
+  landedSessionId: text(),
+  linkedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+export type SessionLanding = typeof sessionLandings.$inferSelect;

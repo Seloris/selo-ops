@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionLandings, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionLanding, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -184,6 +184,26 @@ export function createSessionOrchestratorRepository(db: Database): SessionOrches
     list: () => db.select().from(sessionOrchestrators),
     save: async (orchestrator) => {
       await db.insert(sessionOrchestrators).values(orchestrator).onConflictDoNothing();
+    },
+  };
+}
+
+export interface SessionLandingRepository {
+  list(): Promise<SessionLanding[]>;
+  // `session` BR-47: kept for good, the first link of a session stays.
+  save(landing: SessionLanding): Promise<void>;
+  // `session` BR-47: the session landed, once the export shows it.
+  setLanded(sessionId: string, landedSessionId: string): Promise<void>;
+}
+
+export function createSessionLandingRepository(db: Database): SessionLandingRepository {
+  return {
+    list: () => db.select().from(sessionLandings),
+    save: async (landing) => {
+      await db.insert(sessionLandings).values(landing).onConflictDoNothing();
+    },
+    setLanded: async (sessionId, landedSessionId) => {
+      await db.update(sessionLandings).set({ landedSessionId }).where(eq(sessionLandings.sessionId, sessionId));
     },
   };
 }

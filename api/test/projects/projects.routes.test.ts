@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { dirname, join } from "node:path";
 import request from "supertest";
@@ -420,6 +420,95 @@ describe("projects", () => {
         { number: 1, root: worktree, branch: "claude/tags", startedAt: "2026-01-01T09:00:00.000Z", isRunning: false, components: [{ name: "api", mode: "dev", url: "http://localhost:3010" }] },
         { number: 2, root, branch: "main", startedAt: null, isRunning: false, components: [] },
       ]);
+    });
+  });
+
+  describe("landing entries and ideas (workbench)", () => {
+    const entry = (root: string, rec: Record<string, unknown>) => {
+      const e = { path: `${root}-wt`, branch: "claude/tags", baseBranch: "main", sha: "a1b2c3d", subject: "feat(tags): tags", body: "Stages", files: ["a.ts"], changelog: "- Added — Tags.", blueprint: null, readyAt: "2026-01-01T10:00:00.000Z", status: "ready", reason: null, ...rec };
+      writeFile(root, `.git/selo/landings/${String(e.worktree)}.json`, JSON.stringify(e));
+    };
+    const landings = (id: string) => request(ctx.app).get(`/v1/projects/${id}/landings`);
+
+    it("lists the entries newest first, orphan when its worktree is gone, with the session holding its commit, and names an unreadable file", async () => {
+      // Arrange
+      const { root, worktree } = seedRepoWithWorktree();
+      const id = rootKeyOf(root);
+      entry(root, { worktree: "ledger-api-wt", path: worktree, readyAt: "2026-01-02T10:00:00.000Z" });
+      entry(root, { worktree: "gone", path: `${root}/gone`, status: "failed", reason: "conflict" });
+      writeFile(root, ".git/selo/landings/broken.json", "{");
+      const session = buildSessionFile({ root: worktree, repo: `${root}/.git`, current: buildRun({ commits: [{ sha: "a1b2c3d9", subject: "feat(tags): tags" }] }) });
+      ctx.seed.session(session);
+
+      // Act
+      const res = await landings(id).expect(200);
+      const [project] = await list();
+
+      // Assert
+      expect(res.body.skippedFiles).toEqual(["broken.json"]);
+      expect(res.body.entries.map((e: { worktree: string; isOrphan: boolean; sessionId: string | null }) => [e.worktree, e.isOrphan, e.sessionId])).toEqual([
+        ["ledger-api-wt", false, session.sessionId],
+        ["gone", true, null],
+      ]);
+      expect(project).toMatchObject({ landingCount: 2, landingReadyCount: 1 });
+    });
+
+    it("lists none for a repository with no landing folder, 404 for no such project", async () => {
+      // Arrange
+      const { root } = seedRepoWithWorktree();
+
+      // Act, Assert
+      expect((await landings(rootKeyOf(root)).expect(200)).body).toEqual({ entries: [], skippedFiles: [] });
+      await landings("nope").expect(404);
+    });
+
+    it("removes the entry's file only, 404 for a worktree with no entry", async () => {
+      // Arrange
+      const { root, worktree } = seedRepoWithWorktree();
+      const id = rootKeyOf(root);
+      entry(root, { worktree: "ledger-api-wt", path: worktree });
+
+      // Act
+      await request(ctx.app).delete(`/v1/projects/${id}/landings/ledger-api-wt`).expect(204);
+
+      // Assert
+      expect(existsSync(join(root, ".git/selo/landings/ledger-api-wt.json"))).toBe(false);
+      expect(existsSync(worktree)).toBe(true);
+      await request(ctx.app).delete(`/v1/projects/${id}/landings/ledger-api-wt`).expect(404);
+    });
+
+    it("opens the entry's worktree folder, 409 when it is gone, 502 when the explorer cannot start", async () => {
+      // Arrange
+      const { root, worktree } = seedRepoWithWorktree();
+      const id = rootKeyOf(root);
+      entry(root, { worktree: "ledger-api-wt", path: worktree });
+      entry(root, { worktree: "gone", path: `${root}/gone` });
+      const openFolder = (name: string) => request(ctx.app).post(`/v1/projects/${id}/landings/${name}/open-folder`);
+
+      // Act
+      await openFolder("ledger-api-wt").expect(204);
+      const gone = await openFolder("gone");
+      ctx.bugs.answerOpen(new Error("spawn failed"));
+      const failed = await openFolder("ledger-api-wt");
+
+      // Assert
+      expect(ctx.bugs.opened.map(slash)).toEqual([worktree]);
+      expect(gone.status).toBe(409);
+      expect(gone.body.code).toBe("worktree_folder_missing");
+      expect(failed.status).toBe(502);
+      expect(failed.body.code).toBe("worktree_open_failed");
+    });
+
+    it("gives the project's ideas in the file's order", async () => {
+      // Arrange
+      const { root } = seedRepoWithWorktree();
+      writeFile(root, ".planning/ideas.md", "# Ideas\n\n## app\n\n- 2026-10-20 — **Dark theme:** a dark theme.\n");
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/projects/${rootKeyOf(root)}/ideas`).expect(200);
+
+      // Assert
+      expect(res.body).toEqual({ ideas: [{ scope: "app", date: "2026-10-20", title: "Dark theme", text: "a dark theme." }] });
     });
   });
 

@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { projectFileQuerySchema, projectParamsSchema } from "./projects.schema.js";
+import type { LandService } from "./projects.land.js";
+import { landingParamsSchema, projectFileQuerySchema, projectParamsSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
+const project = { params: projectParamsSchema };
+const landing = { params: landingParamsSchema };
 
 // Public, like the whole application (see app.ts).
 export function projectsRoutes({ projects }: { projects: ProjectService }): Router {
@@ -14,6 +17,33 @@ export function projectsRoutes({ projects }: { projects: ProjectService }): Rout
   router.get("/v1/projects/:id/file", validate(file), (_req, res) => {
     const { params, query } = inputOf<typeof file>(res);
     res.json(projects.readFile(params.id, query.path));
+  });
+  router.get("/v1/projects/:id/landings", validate(project), (_req, res) => {
+    res.json(projects.landings(inputOf<typeof project>(res).params.id));
+  });
+  router.delete("/v1/projects/:id/landings/:worktree", validate(landing), (_req, res) => {
+    const { params } = inputOf<typeof landing>(res);
+    projects.removeLanding(params.id, params.worktree);
+    res.status(204).end();
+  });
+  router.post("/v1/projects/:id/landings/:worktree/open-folder", validate(landing), async (_req, res) => {
+    const { params } = inputOf<typeof landing>(res);
+    await projects.openWorktree(params.id, params.worktree);
+    res.status(204).end();
+  });
+  router.get("/v1/projects/:id/ideas", validate(project), (_req, res) => {
+    res.json({ ideas: projects.ideas(inputOf<typeof project>(res).params.id) });
+  });
+  return router;
+}
+
+// Public, like the whole application (see app.ts). Apart: it reaches the dev agents, built after the projects.
+export function landRoutes({ land }: { land: LandService }): Router {
+  const router = Router();
+  router.post("/v1/projects/:id/landings/:worktree/land", validate(landing), async (_req, res) => {
+    const { params } = inputOf<typeof landing>(res);
+    await land.land(params.id, params.worktree);
+    res.status(204).end();
   });
   return router;
 }

@@ -429,6 +429,43 @@
           "isDevAgent": {
             "type": "boolean"
           },
+          "isLanding": {
+            "type": "boolean"
+          },
+          "landingOf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landingEntry": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "worktree": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "failed"
+                ]
+              }
+            },
+            "required": [
+              "worktree",
+              "status"
+            ]
+          },
           "question": {
             "type": [
               "string",
@@ -753,6 +790,10 @@
           "isOrchestrator",
           "isBugMonitor",
           "isDevAgent",
+          "isLanding",
+          "landingOf",
+          "landedBy",
+          "landingEntry",
           "question",
           "permissionTool",
           "waits",
@@ -1713,6 +1754,10 @@
           "bugId": {
             "type": "string",
             "pattern": "^\\d{8}-\\d{6}-\\d+$"
+          },
+          "landing": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
           }
         },
         "required": [
@@ -1844,6 +1889,12 @@
           "debtCount": {
             "type": "integer"
           },
+          "landingCount": {
+            "type": "integer"
+          },
+          "landingReadyCount": {
+            "type": "integer"
+          },
           "sessionIds": {
             "type": "array",
             "items": {
@@ -1873,6 +1924,8 @@
           "mockups",
           "ideaCount",
           "debtCount",
+          "landingCount",
+          "landingReadyCount",
           "sessionIds",
           "slots"
         ]
@@ -2216,6 +2269,157 @@
         },
         "required": [
           "path",
+          "text"
+        ]
+      },
+      "LandingsResponse": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandingEntry"
+            }
+          },
+          "skippedFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "entries",
+          "skippedFiles"
+        ]
+      },
+      "LandingEntry": {
+        "type": "object",
+        "properties": {
+          "worktree": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "baseBranch": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changelog": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blueprint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readyAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "landing",
+              "failed"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isOrphan": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "worktree",
+          "path",
+          "branch",
+          "baseBranch",
+          "sha",
+          "subject",
+          "body",
+          "files",
+          "changelog",
+          "blueprint",
+          "readyAt",
+          "status",
+          "reason",
+          "isOrphan",
+          "sessionId"
+        ]
+      },
+      "IdeasResponse": {
+        "type": "object",
+        "properties": {
+          "ideas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Idea"
+            }
+          }
+        },
+        "required": [
+          "ideas"
+        ]
+      },
+      "Idea": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "date",
+          "title",
           "text"
         ]
       },
@@ -4998,7 +5202,7 @@
             }
           },
           "404": {
-            "description": "No such project, no such free session, or no such bug",
+            "description": "No such project, no such free session, no such bug, or no landing entry for that worktree",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5113,6 +5317,272 @@
           },
           "404": {
             "description": "No such project, a path the export does not list, or a file that cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings": {
+      "get": {
+        "summary": "The project's landing entries, newest first, and the entry files that could not be read",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandingsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/land": {
+      "post": {
+        "summary": "Send the person's yes to land a « Prêt » entry to the project's dev agent",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The yes queued for the dev agent"
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto (landing_mode_auto), or no dev agent recorded (no_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}": {
+      "delete": {
+        "summary": "Delete the entry's file only, the worktree and its branch kept",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The entry removed"
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The entry's file could not be deleted (landing_remove_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/open-folder": {
+      "post": {
+        "summary": "Open the entry's worktree folder in the file explorer of the machine Selo Ops runs on",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The explorer started"
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The worktree's folder is gone (worktree_folder_missing)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The explorer could not start (worktree_open_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/ideas": {
+      "get": {
+        "summary": "The project's ideas, read from its .planning/ideas.md, in the file's order",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ideas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeasResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
             "content": {
               "application/problem+json": {
                 "schema": {

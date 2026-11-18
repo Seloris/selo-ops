@@ -153,6 +153,14 @@ export const sessionSchema = z
     isBugMonitor: z.boolean(),
     // `dev-agent` BR-01: the session is a project's recorded dev agent, always pinned (sessions-live FR-42).
     isDevAgent: z.boolean(),
+    // `session` BR-47: Selo Ops launched the session as the landing of a worktree's work, and the session it lands, null
+    // until the export shows it.
+    isLanding: z.boolean(),
+    landingOf: z.string().nullable(),
+    // sessions-live FR-105: the landing session of this one, newest first launched; null when none.
+    landedBy: z.string().nullable(),
+    // sessions-live FR-105: before any landing, the « Prêt » or « Échec » entry of the session's worktree; null otherwise.
+    landingEntry: z.object({ worktree: z.string(), status: z.enum(["ready", "failed"]) }).nullable(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.

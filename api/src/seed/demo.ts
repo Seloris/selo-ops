@@ -192,6 +192,12 @@ const SESSIONS: DemoSession[] = [
     files: [".planning/blueprints/2026-10-22-session-archive.md"] },
   { id: "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49", project: "ledger-api", flow: "free", skill: "grill", phase: "turn-ended", age: 1020, origin: "cli", stoppedAge: 1000,
     request: "Export CSV des factures", model: SONNET, effort: "medium", perms: "default", blockers: ["not-done"] },
+  // `workbench` FR-02, sessions-live FR-105: a worktree's work squashed, its landing entry « Prêt » (`project` BR-10).
+  { id: "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845", project: "atelier-web", worktree: "size-guide", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 900, origin: "cli",
+    request: "Ajouter un guide des tailles sur la fiche produit", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "Guide des tailles ajouté sur la fiche produit, travail squashé et prêt à lander.",
+    commits: [{ sha: "3e8f1a6", subject: "feat(size-guide): size guide on the product page" }],
+    files: ["web/src/features/catalog/ui/SizeGuide.tsx", ".planning/pages/product.md"] },
   { id: "a9c7e215-3f8b-4d06-b2e4-61d0f5a8c793", project: "atelier-web", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 540,
     request: "Le filtre par taille se vide quand on revient en arrière", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
     recap: "Le filtre par taille garde la sélection après un retour arrière.",
@@ -514,6 +520,28 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     slot: 2, root: worktreeRootOf("atelier-web", "one-step-checkout"), pid: process.pid, boot, startedAt: at(600), stoppedAt: null,
     components: [{ name: "api", mode: "demo", url: "http://localhost:3121", pid: process.pid }, { name: "web", mode: "demo", url: "http://localhost:5201", pid: process.pid }],
   });
+
+  // `project` BR-10, `workbench` FR-02: atelier-web's landing entries, one per status shown, an orphan and an unreadable file.
+  const landingsDir = join(`${ROOT}/atelier-web`, ".git", "selo", "landings");
+  const landing = (worktree: string, rec: object) => writeJson(landingsDir, `${worktree}.json`, {
+    worktree, path: worktreeRootOf("atelier-web", worktree), branch: `claude/${worktree}`, baseBranch: "main", changelog: null, blueprint: null, reason: null, ...rec,
+  });
+  landing("size-guide", {
+    sha: "3e8f1a6", subject: "feat(size-guide): size guide on the product page", readyAt: at(840), status: "ready",
+    body: "Stages:\n- **api** — the size chart per product\n- **web** — the « Guide des tailles » panel\n\nSpec: product +FR-12 +FR-13",
+    files: ["api/src/features/catalog/sizes.ts", "web/src/features/catalog/ui/SizeGuide.tsx", ".planning/pages/product.md", ".planning/changelog.md"],
+    changelog: "- Added — A size guide opens from the product page. ([blueprint](blueprints/2026-10-22-size-guide.md))", blueprint: ".planning/blueprints/2026-10-22-size-guide.md",
+  });
+  landing("one-step-checkout", {
+    sha: "b07c4d2", subject: "feat(one-step-checkout): checkout on one screen", readyAt: at(3600), status: "failed",
+    body: "Stages:\n- web — one screen", files: ["web/src/features/checkout/pages/CheckoutPage.tsx"],
+    reason: "web/src/features/checkout/pages/CheckoutPage.tsx is modified in the checkout",
+  });
+  landing("wishlist-v1", {
+    sha: "9d41e7c", subject: "feat(wishlist): keep products for later", readyAt: at(86_400 * 3), status: "ready", body: "", files: ["web/src/features/wishlist/WishlistPage.tsx"],
+  });
+  mkdirSync(landingsDir, { recursive: true });
+  writeFileSync(join(landingsDir, "broken.json"), "{ \"worktree\": ");
 
   // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.
   const whisperDir = join(folders.scratchDir, "whisper");

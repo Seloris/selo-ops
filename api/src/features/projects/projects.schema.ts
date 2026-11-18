@@ -2,6 +2,7 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
+import { WORKTREE_NAME } from "./projects.landings.js";
 
 // `project` BR-02: the export's states, in the order the page shows them.
 export const blueprintStateSchema = z.enum(BLUEPRINT_STATES).meta({ id: "BlueprintState" });
@@ -99,6 +100,9 @@ export const projectSchema = z
     mockups: z.array(mockupSchema),
     ideaCount: z.number().int(),
     debtCount: z.number().int(),
+    // `project` BR-10: its landing entries read, and those « Prêt » not orphan.
+    landingCount: z.number().int(),
+    landingReadyCount: z.number().int(),
     // The live sessions in its base checkout or one of its worktrees.
     sessionIds: z.array(z.string()),
     // By slot number.
@@ -112,12 +116,49 @@ export const projectParamsSchema = z.object({ id: z.string().min(1) });
 export const projectFileQuerySchema = z.object({ path: z.string().min(1) });
 export const projectFileResponseSchema = z.object({ path: z.string(), text: z.string() }).meta({ id: "ProjectFile" });
 
+// `project` BR-10: a landing entry selo wrote for one of the project's worktrees.
+export const landingEntrySchema = z
+  .object({
+    worktree: z.string(),
+    path: z.string(),
+    branch: z.string(),
+    baseBranch: z.string(),
+    sha: z.string(),
+    subject: z.string(),
+    body: z.string(),
+    files: z.array(z.string()),
+    changelog: z.string().nullable(),
+    blueprint: z.string().nullable(),
+    readyAt: z.string(),
+    status: z.enum(["ready", "landing", "failed"]),
+    reason: z.string().nullable(),
+    // Its worktree is none of the project's worktrees the export lists.
+    isOrphan: z.boolean(),
+    // `session` BR-47: the session whose commits hold the entry's commit; null when the export shows none.
+    sessionId: z.string().nullable(),
+  })
+  .meta({ id: "LandingEntry" });
+
+// Newest first; `skippedFiles`: the entry files that could not be read.
+export const landingsResponseSchema = z.object({ entries: z.array(landingEntrySchema), skippedFiles: z.array(z.string()) }).meta({ id: "LandingsResponse" });
+
+// `project` BR-11: one idea of `.planning/ideas.md`, in the file's order.
+export const ideaSchema = z
+  .object({ scope: z.string().nullable(), date: z.string(), title: z.string().nullable(), text: z.string() })
+  .meta({ id: "Idea" });
+export const ideasResponseSchema = z.object({ ideas: z.array(ideaSchema) }).meta({ id: "IdeasResponse" });
+
+export const landingParamsSchema = z.object({ id: z.string().min(1), worktree: z.string().regex(WORKTREE_NAME) });
+
 export type Project = z.infer<typeof projectSchema>;
 export type Blueprint = z.infer<typeof blueprintSchema>;
 export type Mockup = z.infer<typeof mockupSchema>;
 export type SpecSheet = z.infer<typeof sheetSchema>;
 export type ProjectSlot = z.infer<typeof projectSlotSchema>;
 export type ProjectsResponse = z.infer<typeof projectsResponseSchema>;
+export type LandingEntry = z.infer<typeof landingEntrySchema>;
+export type LandingsResponse = z.infer<typeof landingsResponseSchema>;
+export type Idea = z.infer<typeof ideaSchema>;
 export type ProjectFileResponse = z.infer<typeof projectFileResponseSchema>;
 
 const problem = (description: string) => ({
@@ -143,5 +184,67 @@ registry.registerPath({
     200: { description: "The file's text", content: { "application/json": { schema: projectFileResponseSchema } } },
     400: problem("The path is missing"),
     404: problem("No such project, a path the export does not list, or a file that cannot be read"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/landings",
+  summary: "The project's landing entries, newest first, and the entry files that could not be read",
+  request: { params: projectParamsSchema },
+  responses: {
+    200: { description: "The entries", content: { "application/json": { schema: landingsResponseSchema } } },
+    404: problem("No such project"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/{worktree}/land",
+  summary: "Send the person's yes to land a « Prêt » entry to the project's dev agent",
+  request: { params: landingParamsSchema },
+  responses: {
+    204: { description: "The yes queued for the dev agent" },
+    400: problem("Not a worktree name"),
+    404: problem("No such project, or no entry for that worktree"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto (landing_mode_auto), or no dev agent recorded (no_dev_agent)"),
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/v1/projects/{id}/landings/{worktree}",
+  summary: "Delete the entry's file only, the worktree and its branch kept",
+  request: { params: landingParamsSchema },
+  responses: {
+    204: { description: "The entry removed" },
+    400: problem("Not a worktree name"),
+    404: problem("No such project, or no entry for that worktree"),
+    500: problem("The entry's file could not be deleted (landing_remove_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/{worktree}/open-folder",
+  summary: "Open the entry's worktree folder in the file explorer of the machine Selo Ops runs on",
+  request: { params: landingParamsSchema },
+  responses: {
+    204: { description: "The explorer started" },
+    400: problem("Not a worktree name"),
+    404: problem("No such project, or no entry for that worktree"),
+    409: problem("The worktree's folder is gone (worktree_folder_missing)"),
+    502: problem("The explorer could not start (worktree_open_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/ideas",
+  summary: "The project's ideas, read from its .planning/ideas.md, in the file's order",
+  request: { params: projectParamsSchema },
+  responses: {
+    200: { description: "The ideas", content: { "application/json": { schema: ideasResponseSchema } } },
+    404: problem("No such project"),
   },
 });

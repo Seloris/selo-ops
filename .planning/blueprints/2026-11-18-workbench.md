@@ -49,6 +49,17 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - A failed entry's worktree session → « Landing en échec » linking to the Atelier (the request names « Prêt » only; a failure needs a way to its reason)
 - Demo → atelier-web gets one « Prêt » entry on its worktree (its session's commit), one « Échec », one orphan and one unreadable file; ideas already seeded
 
+### Decided during build
+- « Ouvrir le worktree »'s route → `POST …/landings/:worktree/open-folder`, the entry's `path` through the bugs' `folderOpener`, `409 worktree_folder_missing`, `502 worktree_open_failed` (FR-06 named none)
+- 409 codes of « Lander » → `landing_not_ready`, `landing_orphan`, `landing_mode_auto`, `no_dev_agent`, so that the page words each (FR-10); a dev agent switched off is no refusal, the yes kept for it (FR-04)
+- Sent key → `{project}:{worktree}@{sha}` (two projects may name a worktree alike); an entry of a project with no recorded dev agent is not marked sent, so it goes once one is recorded
+- Event shape → a land event of its own (`land`: worktree, branch, commit, `now`, `ask` or `yes`), the child event's old `landing` branch dropped when an older queue is read
+- Mode → the project settings' `effective`, a project file that cannot be read counting as `manual`
+- Commit match → a prefix either way, hex only (selo writes the short sha); several sessions holding it: the one whose current run started last
+- Launch `landing` naming no entry → `404`, nothing started
+- Ideas before any `## {scope}` → scope null
+- Demo → the « Prêt » entry on a new atelier-web worktree session (`size-guide`, done, its commit), the « Échec » on `one-step-checkout`; no dev agent recorded, so « Lander » shows disabled there
+
 ## Stages
 1. api — `feat(workbench): api — landing entries, ideas, dev agent landings from entries, landing link`
 2. web — `feat(workbench): web — Atelier page, landing links and type, entry points`
@@ -59,7 +70,7 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - browser (demo): Atelier of atelier-web both segments, detail, « Retirer de la liste », « Lancer »; Live header « Atelier » badge; worktree session « Prêt à lander »; projects tiles; 1280 and 360 px
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

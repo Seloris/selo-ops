@@ -71,51 +71,48 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/with its decisions/);
   });
 
-  it("lands a child's unmerged branch through a landing child in the checkout, never answering its landing question, unless the person asked to see the work", () => {
+  it("lands a worktree its Land line gives, through one landing child at a time in the checkout, never landing itself nor answering a child's landing question", () => {
     // Act
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    expect(text).toContain("committed on its worktree's branch and not merged (its JOB DONE footer says « not merged », or it stops on its landing question)");
-    expect(text).toContain("never answer its landing question");
-    expect(text).toContain("start one landing child through Selo Ops' launch as step 1 does, {folder} the project's checkout (its `root`), without --worktree, in auto mode");
-    expect(text).toContain("one squashed commit");
+    expect(text).toContain("never answer a child's landing question and never land yourself");
+    expect(text).toContain("start its landing child now, or ask the person first through your question tool and start it on their yes");
+    expect(text).toContain("whichever comes first: one landing either way");
+    expect(text).toContain("One landing child at a time for the project: the next only once the previous one ended");
+    expect(text).toContain("{folder} the project's checkout (its `root`), without --worktree, in auto mode");
+    expect(text).toContain(`"landing":"{worktree}" added to its body`);
     expect(text).toContain("this request being the landing's yes: land without asking");
-    expect(text).toContain("refs/heads/{base branch}");
-    expect(text).toContain("stop and report only on a conflict of another file or a dirty file, never forcing");
     expect(text).toContain("Then tell the person");
-    expect(text).toContain("Unless the person asked to see that work before it lands: then ask them first");
-    expect(text).not.toContain("answer yes yourself");
     expect(text).toMatch(/never do project work yourself/);
   });
 
-  it("designates selo-flow's rules for the landing, its step 4 in full, never the old selo plugin", () => {
+  it("designates selo-flow's rules for the landing, « Who lands » and its step 4 in full, never the old selo plugin", () => {
     // Act
-    const command = /Land the branch[^\n]*?never forcing\./.exec(devAgentInstructionsOf(place))?.[0] ?? "";
+    const command = /Land the worktree[^\n]*?never forcing;/.exec(devAgentInstructionsOf(place))?.[0] ?? "";
 
     // Assert
-    expect(command).toContain("« Where commits go » of selo-flow's reference/rules.md");
+    expect(command).toContain("« Who lands » and « Where commits go » of selo-flow's reference/rules.md");
     expect(command).toContain("greatest version folder of ~/.claude/plugins/cache/selo/selo-flow/");
     expect(command).toContain("versions compared numerically, 3.10.0 above 3.9.0");
     expect(command).toContain("never an older version's rules, never the old selo plugin");
-    expect(command).toContain("step 4 in full");
-    expect(command).toContain("lift the stale lock of the worktree");
-    expect(command).toContain("remove the worktree, delete the branch");
-    expect(command).not.toMatch(/selo's rules/);
+    expect(command).toContain("step 4 in full, the entry read with its landing.mjs list");
+    expect(command).toContain("remove the worktree and its branch, and remove the entry");
   });
 
-  it("resolves a changelog-only conflict by keeping both entries and stops only for another conflict or a dirty file", () => {
+  it("resolves a conflict in the worktree as a developer would, asking the person only a business choice", () => {
     // Act
-    const command = /Land the branch[^\n]*?never forcing\./.exec(devAgentInstructionsOf(place))?.[0] ?? "";
+    const command = /Land the worktree[^\n]*?never forcing;/.exec(devAgentInstructionsOf(place))?.[0] ?? "";
 
     // Assert
-    expect(command).toContain("a conflict limited to .planning/changelog.md is resolved by keeping both entries, the branch's first, without asking");
-    expect(command).toContain("stop and report only on a conflict of another file or a dirty file");
+    expect(command).toContain("resolve a conflict in the worktree as a developer would (read both intents, run the suites again, squash the branch again)");
+    expect(command).toContain("take the technical choices alone and ask the person only a business choice");
+    expect(command).not.toContain("stop and report");
   });
 
   it("keeps quotes, backslashes, backticks and dollars out of the landing child's command, sent as JSON in a shell's double quotes", () => {
     // Act
-    const command = /Land the branch[^\n]*?never forcing\./.exec(devAgentInstructionsOf(place))?.[0] ?? "";
+    const command = /Land the worktree[^\n]*?never forcing;/.exec(devAgentInstructionsOf(place))?.[0] ?? "";
 
     // Assert
     expect(command).not.toBe("");
@@ -126,7 +123,7 @@ describe("devAgentInstructionsOf", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
     expect(DEV_AGENT_REMINDER).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
-    expect(DEV_AGENT_REMINDER).toContain("start one landing child");
+    expect(DEV_AGENT_REMINDER).toContain("One landing child at a time for the project");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
   });
 });

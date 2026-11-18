@@ -15,7 +15,7 @@ describe("createLaunchService", () => {
     };
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true) },
       launcher,
@@ -23,6 +23,7 @@ describe("createLaunchService", () => {
       launches: { save: ok },
       nextLaunches: { save: ok },
       parents: { save: () => Promise.reject(new Error("disk full")) },
+      landings: { save: ok },
       orchestrators: { save: ok },
       bugs: { assertFixable: () => undefined, fixLaunched: ok, fixParent: () => Promise.resolve(null) },
       names: { save: ok },
@@ -50,7 +51,7 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true) },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
@@ -58,6 +59,7 @@ describe("createLaunchService", () => {
       launches: { save: ok },
       nextLaunches: { save: ok },
       parents: { save: ok },
+      landings: { save: ok },
       orchestrators: { save: () => Promise.reject(new Error("disk full")) },
       bugs: { assertFixable: () => undefined, fixLaunched: ok, fixParent: () => Promise.resolve(null) },
       names: { save: ok },
@@ -78,7 +80,7 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
       sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true) },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
@@ -86,6 +88,7 @@ describe("createLaunchService", () => {
       launches: { save: ok },
       nextLaunches: { save: ok },
       parents: { save: ok },
+      landings: { save: ok },
       orchestrators: { save: ok },
       names: { save: () => Promise.reject(new Error("disk full")) },
       apiUrl: "http://127.0.0.1:3000",

@@ -13,7 +13,8 @@ import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
-import type { SessionArchiveRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
+import { landedSessionOf, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
+import type { SessionArchiveRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
@@ -78,6 +79,9 @@ function slotOf(folder: string, projectId: string, runsOf: (repo: string) => Slo
   const slots = runsOf(projectId).filter((r) => r.isRunning && norm(r.root) === norm(root)).map((r) => r.slot);
   return slots.length === 0 ? null : Math.min(...slots);
 }
+
+// `session` BR-47, sessions-live FR-105: filled by the list, from the landing links and entries.
+type LandingFields = "isLanding" | "landingOf" | "landedBy" | "landingEntry";
 
 // The export keeps a session's latest 100 runs, subagents included.
 const EXPORT_MAX_RUNS = 100;
@@ -238,7 +242,7 @@ function toSession(
   nextLaunches: SessionNextLaunch[],
   // `session` BR-28, `bug-monitor` BR-04, `dev-agent` BR-04: the bug monitor and the dev agents are resumed open or closed.
   isClosedResumable: boolean,
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot"> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -354,7 +358,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot"> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -436,7 +440,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot"> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -554,6 +558,8 @@ export function createSessionService({
   appSettings,
   waitFiles,
   slots,
+  landingReader,
+  landingLinks,
   replyStopPoll = REPLY_STOP_POLL,
   isProcessAlive = isPidAlive,
   clock,
@@ -589,6 +595,9 @@ export function createSessionService({
   waitFiles: WaitFiles;
   // sessions-live FR-97: the repositories' run slots, read-only (`project` BR-05).
   slots: SlotReader;
+  // sessions-live FR-105: the repositories' landing entries, read-only (`project` BR-10), and the landing links (`session` BR-47).
+  landingReader: Pick<LandingReader, "read">;
+  landingLinks: Pick<SessionLandingRepository, "list" | "setLanded">;
   replyStopPoll?: { intervalMs: number; attempts: number };
   // Whether a stopped session's process still exists: the system's in the server, a fake in the tests.
   isProcessAlive?: (pid: number) => boolean;
@@ -731,7 +740,28 @@ export function createSessionService({
         const request = orchestratorRequestOf.get(id);
         return request == null ? {} : { request, isRequestCut: false, isRequestImage: false };
       };
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot">): Session => ({
+      // `session` BR-47: a session landed not known yet looked up in the export, kept once found.
+      const landingLinksNow = await Promise.all(
+        (await landingLinks.list()).map(async (l) => {
+          if (l.landedSessionId !== null) return l;
+          const found = landedSessionOf(sessions, l.worktreePath, l.sha);
+          if (found !== null) await landingLinks.setLanded(l.sessionId, found).catch((error: unknown) => console.error("landed session not recorded:", error instanceof Error ? error.message : error));
+          return { ...l, landedSessionId: found };
+        }),
+      );
+      const landingOfId = new Map(landingLinksNow.map((l) => [l.sessionId, l.landedSessionId]));
+      const landedById = new Map<string, string>();
+      for (const l of [...landingLinksNow].sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime())) if (l.landedSessionId !== null) landedById.set(l.landedSessionId, l.sessionId);
+      const entriesByRepo = new Map<string, LandingEntryFile[]>();
+      const entriesOf = (repo: string) => entriesByRepo.get(repo) ?? entriesByRepo.set(repo, landingReader.read(repo).entries).get(repo) ?? [];
+      // sessions-live FR-105: the « Prêt » or « Échec » entry of the session's worktree, by its name.
+      const landingEntryOf = (folder: string, projectId: string): Session["landingEntry"] => {
+        const root = WORKTREE_ROOT.exec(folder.replace(/\\/g, "/"))?.[0];
+        if (root === undefined) return null;
+        const entry = entriesOf(projectId).find((e) => e.worktree === lastSegment(root));
+        return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status };
+      };
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields>): Session => ({
         ...session,
         ...launchRequestOf(session.id),
         slot: slotOf(session.folder, session.projectId, runsOf),
@@ -741,6 +771,10 @@ export function createSessionService({
         isOrchestrator: orchestratorRequestOf.has(session.id),
         isBugMonitor: session.id === bugMonitorId,
         isDevAgent: devAgentIds.has(session.id),
+        isLanding: landingOfId.has(session.id),
+        landingOf: landingOfId.get(session.id) ?? null,
+        landedBy: landedById.get(session.id) ?? null,
+        landingEntry: landedById.has(session.id) ? null : landingEntryOf(session.folder, session.projectId),
       });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.

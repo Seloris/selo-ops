@@ -2,6 +2,7 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
+import { WORKTREE_NAME } from "../projects/projects.landings.js";
 import { NAME_MAX } from "../sessions/sessions.schema.js";
 
 export const launchParamsSchema = z.object({ id: z.string().min(1) });
@@ -33,6 +34,8 @@ export const launchSessionSchema = z
     name: z.string().trim().max(NAME_MAX).optional(),
     // bugs FR-05: the bug whose fix this session is; once started, the bug turns « lancé » (`bug-monitor` BR-09).
     bugId: z.string().regex(BUG_ID_PATTERN).optional(),
+    // `session` BR-47: the worktree whose landing entry (`project` BR-10) this session lands.
+    landing: z.string().regex(WORKTREE_NAME).optional(),
   })
   .meta({ id: "LaunchSession" });
 
@@ -63,7 +66,7 @@ registry.registerPath({
   responses: {
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange"),
-    404: problem("No such project, no such free session, or no such bug"),
+    404: problem("No such project, no such free session, no such bug, or no landing entry for that worktree"),
     409: problem("« Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open)"),
     422: problem("A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)"),
     502: problem("Claude Code was not found, or failed to start the session: its own words as the detail"),

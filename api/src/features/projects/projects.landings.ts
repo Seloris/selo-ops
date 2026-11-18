@@ -1,0 +1,133 @@
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import type { SessionFile } from "../sessions/sessions.export.js";
+
+// `project` BR-10: a worktree's name, as selo names its entry file; nothing else reaches a path.
+export const WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const SHA = /^[0-9a-f]{4,40}$/i;
+
+// A landing entry, as the selo plugin's landing.mjs writes it: {git-common-dir}/selo/landings/{worktree}.json.
+const entryFileSchema = z.object({
+  worktree: z.string().regex(WORKTREE_NAME),
+  path: z.string().min(1),
+  branch: z.string(),
+  baseBranch: z.string(),
+  sha: z.string().regex(SHA),
+  subject: z.string(),
+  body: z.string().nullish(),
+  files: z.array(z.string()).nullish(),
+  changelog: z.string().nullish(),
+  blueprint: z.string().nullish(),
+  readyAt: z.string(),
+  status: z.enum(["ready", "landing", "failed"]),
+  reason: z.string().nullish(),
+});
+
+export interface LandingEntryFile {
+  worktree: string;
+  path: string;
+  branch: string;
+  baseBranch: string;
+  sha: string;
+  subject: string;
+  body: string;
+  files: string[];
+  changelog: string | null;
+  blueprint: string | null;
+  readyAt: string;
+  status: "ready" | "landing" | "failed";
+  reason: string | null;
+}
+
+export interface LandingReader {
+  // The entries of a repository, from its git common dir, and the files that could not be read; never written.
+  read(gitDir: string): { entries: LandingEntryFile[]; skippedFiles: string[] };
+  // `workbench` FR-07: the entry's file deleted, nothing else.
+  remove(gitDir: string, worktree: string): void;
+}
+
+const dirOf = (gitDir: string) => join(gitDir, "selo", "landings");
+
+export function createLandingReader(): LandingReader {
+  return {
+    read: (gitDir) => {
+      let files: string[];
+      try {
+        // Skips the lock folder landing.mjs keeps there.
+        files = readdirSync(dirOf(gitDir)).filter((f) => f.endsWith(".json"));
+      } catch {
+        return { entries: [], skippedFiles: [] };
+      }
+      const entries: LandingEntryFile[] = [];
+      const skippedFiles: string[] = [];
+      for (const f of files.sort()) {
+        try {
+          const e = entryFileSchema.parse(JSON.parse(readFileSync(join(dirOf(gitDir), f), "utf8")));
+          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? null, blueprint: e.blueprint ?? null, reason: e.reason ?? null });
+        } catch {
+          skippedFiles.push(f);
+        }
+      }
+      return { entries, skippedFiles };
+    },
+    remove: (gitDir, worktree) => {
+      if (!WORKTREE_NAME.test(worktree)) throw new Error(`not a worktree name: ${worktree}`);
+      rmSync(join(dirOf(gitDir), `${worktree}.json`));
+    },
+  };
+}
+
+const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+export const lastSegmentOf = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? path;
+// Two shas of one commit, whatever the length git abbreviated either to.
+const sameCommit = (a: string, b: string) => SHA.test(a) && SHA.test(b) && (a.toLowerCase().startsWith(b.toLowerCase()) || b.toLowerCase().startsWith(a.toLowerCase()));
+
+// `session` BR-47: the session of the worktree whose commits, any run's, hold the entry's commit; the newest one wins.
+export function landedSessionOf(files: SessionFile[], path: string, sha: string): string | null {
+  const root = norm(path);
+  const found = files
+    .filter((f) => {
+      const r = norm(f.root);
+      return r === root || r.startsWith(`${root}/`);
+    })
+    .filter((f) => [...f.runs, ...(f.current ? [f.current] : [])].some((run) => (run.commits ?? []).some((c) => sameCommit(c.sha, sha))))
+    .sort((a, b) => (b.current?.since ?? "").localeCompare(a.current?.since ?? ""));
+  return found[0]?.sessionId ?? null;
+}
+
+export interface Idea {
+  scope: string | null;
+  date: string;
+  title: string | null;
+  text: string;
+}
+
+const SECTION = /^##\s+(.+?)\s*$/;
+const ITEM = /^-\s+(\d{4}-\d{2}-\d{2})\s+[—–-]\s+(.*)$/;
+const BOLD = /^\*\*(.+?)(?::\*\*|\*\*:)\s*(.*)$/;
+const PLAIN = /^([^:]+):\s*(.*)$/;
+
+// `project` BR-11: one scope per `## {scope}` section, one idea per `- {date} — **{title}:** {text}` line, read too with
+// `-` in place of `—` and with no bold.
+export function parseIdeas(markdown: string): Idea[] {
+  let scope: string | null = null;
+  const ideas: Idea[] = [];
+  for (const line of markdown.split(/\r?\n/)) {
+    const section = SECTION.exec(line);
+    if (section?.[1] !== undefined) {
+      scope = section[1];
+      continue;
+    }
+    const item = ITEM.exec(line);
+    if (item?.[1] === undefined || item[2] === undefined) continue;
+    const rest = item[2].trim();
+    const titled = BOLD.exec(rest) ?? PLAIN.exec(rest);
+    ideas.push(
+      titled?.[1] !== undefined && titled[2] !== undefined
+        ? { scope, date: item[1], title: titled[1].trim(), text: titled[2].trim() }
+        : { scope, date: item[1], title: null, text: rest },
+    );
+  }
+  return ideas;
+}
