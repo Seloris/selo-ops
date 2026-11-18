@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.24 — 2026-11-18
+
+- Fixed — An orchestrator relaying a child's question no longer stays « Attend ta réponse » once you answered in the child itself, even when the orchestrator asked through Claude Code's dialog: it reads « Tour terminé », its question gone.
+
 ## 0.23 — 2026-11-18
 
 - Added — The Atelier has a « File » of tasks per project: type a request, or put an idea or an open bug in it, and Selo Ops starts them one after the other, each in its own worktree, as many at once as « Tâches en parallèle » allows; the merges of a project run one at a time. ([blueprint](blueprints/2026-11-18-task-queue.md))

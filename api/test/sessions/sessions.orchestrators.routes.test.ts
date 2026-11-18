@@ -460,6 +460,22 @@ describe("orchestrator events", () => {
       expect(orchestrator).toMatchObject({ state: "working", question: null, canReply: true });
     });
 
+    it("ends the turn of an orchestrator « Attend ta réponse » by its process alone once the child is answered and closed", async () => {
+      // Arrange: the hook missed the relayed question, the run stays working and Claude Code says it waits (BR-17).
+      const asked = await relayed();
+      file(ORCHESTRATOR_ID, "working", { id: "events-run", request: `${EVENTS_TITLE}\n\nSelo Ops' events`, question: null });
+      ctx.seed.running(buildRunningStatusFile({ sessionId: ORCHESTRATOR_ID, cwd: root, kind: "bg", jobId: "bg-1234", status: "waiting", waitingFor: "input needed" }));
+      const before = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Act
+      ctx.seed.session({ ...move(asked, "job-done", { id: "child-again", question: null }), status: "ended" });
+      const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(before).toMatchObject({ state: "awaiting-answer" });
+      expect(orchestrator).toMatchObject({ state: "turn-ended", question: null });
+    });
+
     it("keeps the orchestrator's question while the child still waits", async () => {
       // Arrange
       await relayed();

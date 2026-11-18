@@ -257,7 +257,10 @@ function toSession(
   // A stop hook that timed out never wrote the turn's end: a process idle since after the run's last update tells it
   // (`session` BR-23).
   const isMissedEnd = !isClosed && current.phase === "working" && idleSince !== undefined && idleSince > Date.parse(current.updatedAt);
-  const isRelayDone = isRelayAnswered && current.phase === "awaiting-answer" && cleanRequest(current.request ?? "").text.startsWith(EVENTS_TITLE);
+  // `session` BR-48: the relayed question is the run's own, or one the export missed (BR-17).
+  const isDialogWait = !permissionWait && isAnswerWait;
+  const isRelayAsking = current.phase === "awaiting-answer" || (isDialogWait && current.phase === "working");
+  const isRelayDone = isRelayAnswered && isRelayAsking && cleanRequest(current.request ?? "").text.startsWith(EVENTS_TITLE);
   const runPhase = isMissedEnd || isRelayDone ? "turn-ended" : current.phase;
   // The trail ends where the turn did, so the detail stops its clock there.
   const lastEntry = current.trail[current.trail.length - 1];
@@ -273,7 +276,7 @@ function toSession(
   const phase = !isClosed && isCalm && isSubagentWorking ? "working" : runPhase;
   // A permission dialog holds the run whatever its phase (`session` BR-16); a question the export missed holds a
   // working one (`session` BR-17).
-  const isMissedQuestion = !permissionWait && isAnswerWait && phase === "working";
+  const isMissedQuestion = !isRelayDone && isDialogWait && phase === "working";
   // A session Selo Ops stopped is « Arrêtée » whatever its run's phase, until a new run (`session` BR-26).
   const isStopped = isStoppedOn(stop, current.id);
   const canStop = stopRefusalOf({ runId: current.id, isClosed, link: link ?? null }, stop) === null;
