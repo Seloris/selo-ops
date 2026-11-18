@@ -95,7 +95,9 @@ describe("devAgentInstructionsOf", () => {
 
     // Assert
     expect(command).toContain("« Where commits go » of selo-flow's reference/rules.md");
-    expect(command).toContain("never the old selo plugin");
+    expect(command).toContain("greatest version folder of ~/.claude/plugins/cache/selo/selo-flow/");
+    expect(command).toContain("versions compared numerically, 3.10.0 above 3.9.0");
+    expect(command).toContain("never an older version's rules, never the old selo plugin");
     expect(command).toContain("step 4 in full");
     expect(command).toContain("lift the stale lock of the worktree");
     expect(command).toContain("remove the worktree, delete the branch");
