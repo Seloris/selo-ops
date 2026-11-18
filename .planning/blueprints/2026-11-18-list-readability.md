@@ -46,4 +46,4 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - [x] Stage 1 — web
 - [x] Review
 - [x] Browser test
-- [ ] Spec merged
+- [x] Spec merged

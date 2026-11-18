@@ -6,7 +6,7 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 
 ## Header
 
-- **FR-01** — The Atelier is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind; « Fermer », Échap or a click outside close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « À lander · {n} » and « Idées · {n} », the one chosen kept in the address, « À lander » on opening.
+- **FR-01** — The Atelier is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind; « Fermer », Échap or a click outside close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then three segments « À lander · {n} », « Idées · {n} » and « Journal », the one chosen kept in the address, « À lander » on opening.
 
 ## À lander
 
@@ -22,6 +22,10 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 
 - **FR-08** — « Idées » lists the project's ideas (`project` BR-08) in the file's order, each with its title (its text cut when it has none), scope and date; none says « Aucune idée notée ».
 - **FR-09** — A click on an idea opens its detail (title, scope, date, text) with « Lancer », which opens the « Nouvelle session » window (`sessions-live` FR-44) on this project with the idea's title and text as its request, not sent, every choice open to change.
+
+## Journal
+
+- **FR-12** — « Journal » shows the project's changelog as the Projects page's « Journal des changements » does (`projects` FR-18), read again every 5 s, its « Blueprint » link opening that blueprint in the Projects page's side panel (`projects` FR-10), the Atelier closed, so that the person reads what landed where they land it.
 
 ## Whole Atelier
 
