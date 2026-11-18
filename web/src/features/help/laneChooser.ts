@@ -167,7 +167,7 @@ function pilotTrack(preview: Preview): Track {
     colour: "pilot",
     name: "help.lanes.pilot.name",
     steps: [
-      preview === "mockup" ? step("leave", "you") : request(cmd("help.lanes.cmd.pilot", "help.options.autonomous"), "help.lanes.step.request.pilot"),
+      preview === "mockup" ? step("leave", "you") : request(cmd("help.lanes.cmd.pilot", "help.options.questionsNone"), "help.lanes.step.request.pilot"),
       step("grill", "on", "help.lanes.step.grill.pilot"),
       step("blueprint", "on"),
       step("approval", "skip", "help.lanes.step.approval.pilot"),
@@ -195,9 +195,9 @@ export function laneFor(answers: Answers): LaneResult | null {
     return {
       lane: "pilot",
       name: "help.lanes.pilot.name",
-      options: [...mockupOption, { label: t("help.options.autonomous"), colour: "pilot" }],
+      options: [...mockupOption, { label: t("help.options.questionsNone"), colour: "pilot" }],
       why: ["help.lanes.why.leave", ...(preview === "mockup" ? [whyPreview.mockup] : [])],
-      prompts: [...drawFirst, { command: cmd("help.lanes.cmd.pilot", ...withMockup(preview), "help.options.autonomous"), then: afterMockup }],
+      prompts: [...drawFirst, { command: cmd("help.lanes.cmd.pilot", ...withMockup(preview), "help.options.questionsNone"), then: afterMockup }],
       text: preview === "mockup" ? "help.lanes.text.pilotMockup" : "help.lanes.text.pilot",
       tracks: [...(preview === "mockup" ? [mockupTrack] : []), pilotTrack(preview)],
       foot: "help.lanes.foot.pilot",

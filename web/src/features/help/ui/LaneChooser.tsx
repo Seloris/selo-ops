@@ -189,7 +189,7 @@ function Worktree() {
   return (
     <p className={styles.worktree}>
       {t("help.lanes.worktree.before")} <code className={styles.code}>{t("help.options.worktree")}</code> {t("help.lanes.worktree.middle")}{" "}
-      <code className={styles.code}>{t("help.options.autonomous")}</code>
+      <code className={styles.code}>{t("help.options.questionsNone")}</code>
       {t("help.lanes.worktree.after")}
     </p>
   );

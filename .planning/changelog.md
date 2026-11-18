@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Fixed — A project's own selo settings file that is a symbolic link is no longer followed, and creating it in a checkout where git does not ignore it now says so under the project's selectors; the help teaches « --questions » and the « Manuel · Supervisé · Auto » mode instead of the old switches.
 - Added — Each project has an « Atelier »: the worktrees whose work waits to land, with their status, details and a « Lander » that asks the dev agent to land them, and the ideas noted, each started as a new session with « Lancer ». Sessions live opens it from a project's header, shows the « landing » sessions in cyan and says in a session's detail whether its work is ready to land, landing, landed or failed. ([blueprint](blueprints/2026-11-18-workbench.md))
 - Changed — « Réglages » now sets a « Mode » (Manuel, Supervisé, Auto: which commits and landings wait for your yes) and « Questions » (Aucune, Métier, Toutes) in place of the three switches, your old choices carried over; each project can override both under « Réglages selo » on its view, and « Nouvelle session » presets « Questions » from the project it starts in. ([blueprint](blueprints/2026-11-18-selo-mode.md))
 - Fixed — In « Nouvelle session », a double click on « Lancer » (or Entrée in the name field plus a click) now starts one session, not two identical ones; the same holds when a bug's fix is launched from « Bugs ».

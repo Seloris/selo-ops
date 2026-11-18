@@ -2501,6 +2501,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description The file, or its .claude folder, is a symbolic link: never read */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
         /** Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one */
@@ -2546,7 +2555,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The file is unreadable: nothing written */
+                /** @description The file is unreadable, or it or its .claude folder is a symbolic link: nothing written */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3315,6 +3324,8 @@ export interface components {
                 /** @enum {string} */
                 questions: "all" | "business" | "none";
             };
+            /** @enum {string|null} */
+            warning: "not_ignored" | null;
         };
         ProjectSeloSettingChanges: {
             /** @enum {string|null} */

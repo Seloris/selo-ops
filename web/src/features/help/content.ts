@@ -295,7 +295,7 @@ export const skills: Row[] = [
     head: "help.skills.pilot.prompt",
     lane: "pilot",
     text: "help.skills.pilot.what",
-    codes: ["help.options.autonomous", "help.options.mockup", "help.options.fastlane", "help.options.blueprint", "help.options.untilBlueprint", "help.options.noBrowser", "help.options.worktree"],
+    codes: ["help.options.questions", "help.options.mockup", "help.options.fastlane", "help.options.blueprint", "help.options.untilBlueprint", "help.options.noBrowser", "help.options.worktree"],
   },
   { head: "help.skills.mockup.prompt", lane: "mockup", text: "help.skills.mockup.what", codes: ["help.options.mockupRevise", "help.options.worktree"] },
   { head: "help.skills.grill.prompt", text: "help.skills.grill.what" },
@@ -324,8 +324,7 @@ export const roles: Row[] = [
 // help FR-18: the person's selo settings.
 export const settings: Row[] = [
   { head: "help.settings.routing.head", text: "help.settings.routing.text" },
-  { head: "help.settings.commit.head", text: "help.settings.commit.text" },
-  { head: "help.settings.pilot.head", text: "help.settings.pilot.text" },
-  { head: "help.settings.land.head", text: "help.settings.land.text" },
+  { head: "help.settings.mode.head", text: "help.settings.mode.text" },
+  { head: "help.settings.questions.head", text: "help.settings.questions.text" },
   { head: "help.settings.models.head", text: "help.settings.models.text" },
 ];

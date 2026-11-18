@@ -26,8 +26,8 @@ describe("laneFor", () => {
   });
 
   it("gives the autonomous pilot when the person leaves, with a mockup drawn first", () => {
-    expect(prompts({ stay: "leave", scope: "new", preview: "direct" })).toEqual(["/selo-flow:pilot {demande} --autonomous"]);
-    expect(prompts({ stay: "leave", preview: "mockup" })).toEqual(["/selo-flow:mockup {demande}", "/selo-flow:pilot {demande} --mockup .planning/mockups/{fichier} --autonomous"]);
+    expect(prompts({ stay: "leave", scope: "new", preview: "direct" })).toEqual(["/selo-flow:pilot {demande} --questions none"]);
+    expect(prompts({ stay: "leave", preview: "mockup" })).toEqual(["/selo-flow:mockup {demande}", "/selo-flow:pilot {demande} --mockup .planning/mockups/{fichier} --questions none"]);
   });
 
   it("gives the interactive pilot to a person who stays but is unsure of the scope", () => {
@@ -54,7 +54,7 @@ describe("laneFor", () => {
     const pilot = laneFor({ stay: "leave", scope: "page", preview: "mockup" });
     expect(pilot?.options).toEqual([
       { label: "--mockup", colour: "mockup" },
-      { label: "--autonomous", colour: "pilot" },
+      { label: "--questions none", colour: "pilot" },
     ]);
     expect(pilot?.why).toEqual(["help.lanes.why.leave", "help.lanes.why.mockup"]);
   });

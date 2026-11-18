@@ -18,6 +18,7 @@ export function ProjectSeloSettings({
   error,
   saving,
   saveError,
+  isNotIgnored,
   onSave,
 }: {
   // undefined while read.
@@ -27,6 +28,8 @@ export function ProjectSeloSettings({
   // The choice being saved, shown at once; a failed save then shows the file's again.
   saving: Changes | undefined;
   saveError: string | null;
+  // `settings` BR-10: the save that created the file found it not ignored by git.
+  isNotIgnored: boolean;
   onSave: (changes: Changes) => void;
 }) {
   if (error !== null) return <ErrorMessage>{error}</ErrorMessage>;
@@ -74,6 +77,11 @@ export function ProjectSeloSettings({
         </div>
       </fieldset>
       {saveError !== null && <ErrorMessage>{t("projects.settings.saveFailed", { message: saveError })}</ErrorMessage>}
+      {isNotIgnored && (
+        <p role="status" className={styles.seloSettingsWarning}>
+          {t("projects.settings.notIgnored")}
+        </p>
+      )}
     </section>
   );
 }

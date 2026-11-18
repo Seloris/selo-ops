@@ -73,6 +73,12 @@
   min-width: 0;
 }
 
+/* `settings` BR-10: the file was written, so a warning, not an error. */
+.seloSettingsWarning {
+  margin: 0;
+  color: var(--warn);
+}
+
 /* projects FR-27: an unreadable file leaves both choices disabled. */
 .seloSettingsRows:disabled {
   opacity: 0.5;
