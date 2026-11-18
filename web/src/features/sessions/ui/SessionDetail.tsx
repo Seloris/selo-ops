@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
@@ -7,7 +8,7 @@ import { Fragment, useId, useState, type ComponentProps, type CSSProperties, typ
 import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, isLaunch, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
+import { ageMs, isLaunch, isTodo, worktreeOf, type LandingLine, type Session } from "../data/sessionView.ts";
 import { panelTabsOf, shownPanelTab, type DetailSection, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { filterPaths } from "./fileTree.ts";
 import { condenseMessages } from "./conversationText.ts";
@@ -66,6 +67,7 @@ export function SessionDetail({
   onShowScreen,
   subSessions,
   parent,
+  landing,
   newSessionOff,
   onOrchestrateFrom,
   onAddSubSession,
@@ -111,6 +113,9 @@ export function SessionDetail({
   // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
   subSessions: Session[];
   parent: Session | null;
+  // sessions-live FR-105: the landing line, and the address of the project's Atelier on the entry (null while the
+  // project is not known).
+  landing: { line: LandingLine; entryTo: string | null };
   // sessions-live FR-60: why a new session cannot start, null when it can.
   newSessionOff: string | null;
   // sessions-live FR-96: « Orchestrer la suite », only for a free session of a project the export holds.
@@ -162,6 +167,7 @@ export function SessionDetail({
   const next = nextCommands(s);
   const choice = launchChoiceOf(s, actions.onStartNext !== undefined);
   const worktree = worktreeOf(s.folder);
+  const landingSession = landing.line !== null && landing.line.kind !== "entry" ? landing.line.session : null;
   const newFolder = worktree !== null ? t("sessions.launch.newHintWorktree", { name: worktree }) : t("sessions.launch.newHint", { folder: projectName });
   const firstNext = next[0];
   const nextSection = firstNext && (
@@ -574,6 +580,16 @@ export function SessionDetail({
             <TreeIcon />
             {worktree}
           </span>
+        )}
+        {landing.line !== null && landing.line.kind !== "entry" && (
+          <button type="button" className={styles.launchedBy} onClick={() => landingSession && actions.onOpen(landingSession.id)}>
+            {t(`sessions.detail.landing.${landing.line.kind}`, { title: titleText(landing.line.session) })}
+          </button>
+        )}
+        {landing.line?.kind === "entry" && landing.entryTo !== null && (
+          <Link className={styles.launchedBy} to={landing.entryTo}>
+            {t(landing.line.status === "ready" ? "sessions.detail.landing.ready" : "sessions.detail.landing.failed")}
+          </Link>
         )}
         {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
         <span>

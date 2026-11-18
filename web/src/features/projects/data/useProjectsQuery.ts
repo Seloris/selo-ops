@@ -14,7 +14,7 @@ const projectsQuery = {
   },
 };
 
-// `enabled`: sessions-live reads it only while its « Nouvelle session » window is open (FR-44).
+// `enabled`: sessions-live reads it only while it needs it (FR-44, FR-96, FR-105, FR-106).
 export function useProjectsQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({ ...projectsQuery, enabled, refetchInterval: REFRESH_MS });
 }

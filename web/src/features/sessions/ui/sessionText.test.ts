@@ -65,6 +65,10 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isOrchestrator: false,
     isBugMonitor: false,
     isDevAgent: false,
+    isLanding: false,
+    landingOf: null,
+    landedBy: null,
+    landingEntry: null,
     question: null,
     permissionTool: null,
     waits: [],
@@ -816,5 +820,12 @@ describe("launched sessions not yet seen by the export (sessions-live FR-77)", (
     // Act / Assert
     expect(stopConfirmOf(launch())).toBeNull();
     expect(stopConfirmOf(launch({ state: "start-blocked" }))).toBeNull();
+  });
+});
+
+describe("a landing session (`session` BR-22, sessions-live FR-29)", () => {
+  it("reads « landing » in cyan, « lancement » included", () => {
+    expect(workLabel(buildSession({ isLanding: true, flow: "launch" }))).toBe("landing");
+    expect(laneColor(buildSession({ isLanding: true, flow: "free" }))).toBe("var(--lane-landing)");
   });
 });

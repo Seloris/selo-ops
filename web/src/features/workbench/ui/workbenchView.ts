@@ -1,0 +1,61 @@
+import type { components } from "../../../api/schema.d.ts";
+import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+
+export type LandingEntry = components["schemas"]["LandingEntry"];
+export type Idea = components["schemas"]["Idea"];
+export type Tab = "landings" | "ideas";
+export type EntryStatus = "ready" | "landing" | "failed" | "orphan";
+export type SeloMode = "manual" | "supervised" | "auto";
+
+// `workbench` FR-01: « À lander » on opening, and for an address naming no known segment.
+export const tabOf = (value: string | null): Tab => (value === "ideas" ? "ideas" : "landings");
+
+// `project` BR-10: an orphan entry reads « Orphelin », whatever selo wrote.
+export const statusOf = (e: Pick<LandingEntry, "status" | "isOrphan">): EntryStatus => (e.isOrphan ? "orphan" : e.status);
+
+export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status}` as MessageKey);
+
+// Each status in its own token (web CLAUDE.md, Design), in its tag and its dot.
+export const statusColor = (status: EntryStatus) => `var(--land-${status})`;
+
+// `workbench` FR-04: « Lander » for a « Prêt » entry not orphan while the mode is not « Auto »; disabled while no dev agent
+// is recorded; switched off, its yes kept; hidden while the mode is not known yet.
+export type LandAvailability = "hidden" | "noAgent" | "agentOff" | "ready";
+
+export function landAvailability(e: Pick<LandingEntry, "status" | "isOrphan">, mode: SeloMode | null, agent: { sessionId: string | null; isEnabled: boolean } | undefined): LandAvailability {
+  if (statusOf(e) !== "ready" || mode === null || mode === "auto") return "hidden";
+  if (agent?.sessionId == null) return "noAgent";
+  return agent.isEnabled ? "ready" : "agentOff";
+}
+
+const TITLE_MAX = 80;
+
+// `workbench` FR-08: its title, else its text cut.
+export const ideaTitle = (idea: Pick<Idea, "title" | "text">) =>
+  idea.title ?? (idea.text.length > TITLE_MAX ? `${idea.text.slice(0, TITLE_MAX - 1)}…` : idea.text);
+
+// `workbench` FR-03, FR-08: an idea's id in the address, from its date and words, so that a line added or removed above it
+// keeps it picked.
+export function ideaKey(idea: Pick<Idea, "date" | "scope" | "title" | "text">): string {
+  let hash = 5381;
+  for (const char of `${idea.scope ?? ""}|${idea.title ?? ""}|${idea.text}`) hash = ((hash * 33) ^ char.charCodeAt(0)) >>> 0;
+  return `${idea.date}-${hash.toString(36)}`;
+}
+
+// `workbench` FR-09: the request « Lancer » puts in the « Nouvelle session » window.
+export const ideaRequest = (idea: Pick<Idea, "title" | "text">) => (idea.title === null ? idea.text : `${idea.title} : ${idea.text}`);
+
+// `workbench` FR-10: every failure in the page's own words, by the problem's code.
+const REFUSALS: Record<string, MessageKey> = {
+  not_found: "workbench.error.notFound",
+  validation_failed: "workbench.error.invalid",
+  landing_not_ready: "workbench.error.notReady",
+  landing_orphan: "workbench.error.orphan",
+  landing_mode_auto: "workbench.error.modeAuto",
+  no_dev_agent: "workbench.error.noAgent",
+  landing_remove_failed: "workbench.error.removeFailed",
+  worktree_folder_missing: "workbench.error.folderMissing",
+  worktree_open_failed: "workbench.error.openFailed",
+};
+
+export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");

@@ -77,6 +77,27 @@ export function worktreeOf(folder: string): string | null {
   return /[\\/]\.claude[\\/]worktrees[\\/]([^\\/]+)/.exec(folder)?.[1] ?? null;
 }
 
+// sessions-live FR-105: the detail's landing line: the session a landing session lands, the landing session of a landed
+// one (« en cours » until it is done), else the landing entry of its worktree, an « Échec » winning over « landé »; null
+// when none is known.
+export type LandingLine =
+  | { kind: "lands" | "landing" | "landed"; session: Session }
+  | { kind: "entry"; status: "ready" | "failed"; worktree: string }
+  | null;
+
+export function landingLineOf(s: Session, sessions: readonly Session[]): LandingLine {
+  const find = (id: string | null) => (id === null ? undefined : sessions.find((c) => c.id === id));
+  if (s.isLanding) {
+    const landed = find(s.landingOf);
+    return landed ? { kind: "lands", session: landed } : null;
+  }
+  const by = find(s.landedBy);
+  // Open and not done, waiting on the person included, it still lands; ended with the entry « Échec », it failed.
+  if (by && isOpen(by) && by.state !== "job-done") return { kind: "landing", session: by };
+  if (s.landingEntry && (s.landingEntry.status === "failed" || !by)) return { kind: "entry", ...s.landingEntry };
+  return by ? { kind: "landed", session: by } : null;
+}
+
 export interface Counts {
   open: number;
   projects: number;
@@ -292,3 +313,11 @@ export const agentsMissingFrom = (block: Pick<Block, "key" | "kind">, agents: Ag
     : agents
         .filter((a) => a.projectId === block.key && !sessions.some((s) => s.id === a.sessionId && isOpen(s)))
         .sort((a, b) => Number(b.kind === "bugMonitor") - Number(a.kind === "bugMonitor"));
+
+// sessions-live FR-105, FR-106: the address of a project's Atelier (`workbench` FR-01, FR-03), on an entry when one is given.
+export const workbenchPath = (projectId: string, entry?: string) =>
+  `/projects/${encodeURIComponent(projectId)}/workbench${entry === undefined ? "" : `?tab=landings&entry=${encodeURIComponent(entry)}`}`;
+
+// sessions-live FR-106: « Atelier » while the project has a landing entry or an idea, its « Prêt » entries counted.
+export const workbenchBadgeOf = (p: { landingCount: number; landingReadyCount: number; ideaCount: number }) =>
+  p.landingCount > 0 || p.ideaCount > 0 ? { readyCount: p.landingReadyCount } : null;

@@ -19,7 +19,7 @@ const TAB_KEYS = { summary: "projects.panel.summary", text: "projects.panel.text
 export type PanelSubject =
   | { kind: "blueprint"; blueprint: Blueprint }
   | { kind: "sheet"; sheet: SpecSheet; touching: { blueprint: Blueprint; lines: DeltaLine[] }[] }
-  | { kind: "ideas" | "debt"; title: string }
+  | { kind: "debt"; title: string }
   // projects FR-19, FR-25: the questions on the whole project, or on all its specs.
   | { kind: "ask"; scope: "project" | "specs"; title: string };
 
@@ -54,7 +54,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// projects FR-10 to FR-13, FR-19, FR-20: a blueprint, a sheet, the ideas, the debt or the questions on the project, in the side panel.
+// projects FR-10 to FR-13, FR-19, FR-20: a blueprint, a sheet, the debt or the questions on the project, in the side panel.
 export function ProjectPanel({
   subject,
   file,
@@ -70,7 +70,7 @@ export function ProjectPanel({
 }: {
   subject: PanelSubject;
   file: FileText;
-  // The questions on the panel's file, or on the whole project; null for the ideas and the debt.
+  // The questions on the panel's file, or on the whole project; null for the debt.
   questions: QuestionsState | null;
   now: number;
   age: (ms: number) => string;

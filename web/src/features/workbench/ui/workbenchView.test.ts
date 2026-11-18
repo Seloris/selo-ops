@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { errorText, ideaKey, ideaRequest, ideaTitle, landAvailability, statusOf, tabOf } from "./workbenchView.ts";
+
+describe("workbenchView", () => {
+  it("opens on « À lander » unless the address names the ideas", () => {
+    expect(tabOf(null)).toBe("landings");
+    expect(tabOf("nope")).toBe("landings");
+    expect(tabOf("ideas")).toBe("ideas");
+  });
+
+  it("reads an orphan entry « Orphelin » whatever its status", () => {
+    expect(statusOf({ status: "ready", isOrphan: true })).toBe("orphan");
+    expect(statusOf({ status: "failed", isOrphan: false })).toBe("failed");
+  });
+
+  it("shows « Lander » for a « Prêt » entry not orphan outside mode auto, disabled with no dev agent, its yes kept while it is off", () => {
+    const ready = { status: "ready" as const, isOrphan: false };
+    const agent = { sessionId: "s1", isEnabled: true };
+    expect(landAvailability(ready, "manual", agent)).toBe("ready");
+    expect(landAvailability(ready, "supervised", { ...agent, isEnabled: false })).toBe("agentOff");
+    expect(landAvailability(ready, "manual", undefined)).toBe("noAgent");
+    expect(landAvailability(ready, "manual", { sessionId: null, isEnabled: true })).toBe("noAgent");
+    expect(landAvailability(ready, "auto", agent)).toBe("hidden");
+    expect(landAvailability(ready, null, agent)).toBe("hidden");
+    expect(landAvailability({ status: "landing", isOrphan: false }, "manual", agent)).toBe("hidden");
+    expect(landAvailability({ status: "ready", isOrphan: true }, "manual", agent)).toBe("hidden");
+  });
+
+  it("titles an idea by its title, else its text cut", () => {
+    expect(ideaTitle({ title: "Wishlist", text: "keep" })).toBe("Wishlist");
+    expect(ideaTitle({ title: null, text: "x".repeat(100) })).toHaveLength(80);
+    expect(ideaRequest({ title: "Wishlist", text: "keep products." })).toBe("Wishlist : keep products.");
+    expect(ideaRequest({ title: null, text: "keep products." })).toBe("keep products.");
+  });
+
+  it("keys an idea by its date and words, not its place", () => {
+    const idea = { date: "2026-11-18", scope: "web", title: "Wishlist", text: "keep products." };
+    expect(ideaKey(idea)).toBe(ideaKey({ ...idea }));
+    expect(ideaKey(idea)).toMatch(/^2026-11-18-[0-9a-z]+$/);
+    expect(ideaKey(idea)).not.toBe(ideaKey({ ...idea, text: "other." }));
+  });
+
+  it("words a failure by its code, any other one as unknown", () => {
+    expect(errorText("no_dev_agent")).not.toBe(errorText(null));
+    expect(errorText("something")).toBe(errorText(null));
+  });
+});

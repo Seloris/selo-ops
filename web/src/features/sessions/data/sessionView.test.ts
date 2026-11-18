@@ -4,6 +4,9 @@ import {
   agentsMissingFrom,
   type Agent,
   isLaunch,
+  landingLineOf,
+  workbenchBadgeOf,
+  workbenchPath,
   isAlwaysPinned,
   isPinned,
   archivedSessions,
@@ -55,6 +58,10 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isOrchestrator: false,
     isBugMonitor: false,
     isDevAgent: false,
+    isLanding: false,
+    landingOf: null,
+    landedBy: null,
+    landingEntry: null,
     question: null,
     permissionTool: null,
     waits: [],
@@ -788,5 +795,43 @@ describe("agents (sessions-live FR-103)", () => {
 
     // Act / Assert
     expect(agentsMissingFrom({ key: "p-ledger", kind: "project" }, [dev], [buildSession({ id: "s-dev" })])).toEqual([]);
+  });
+});
+
+describe("landingLineOf (sessions-live FR-105)", () => {
+  it("names the session a landing session lands", () => {
+    const landed = buildSession();
+    const landing = buildSession({ isLanding: true, landingOf: landed.id });
+    expect(landingLineOf(landing, [landed, landing])).toEqual({ kind: "lands", session: landed });
+    expect(landingLineOf({ ...landing, landingOf: "gone" }, [landing])).toBeNull();
+  });
+
+  it("reads « en cours » until the landing session is done, then « landé », an « Échec » left winning", () => {
+    const landing = buildSession({ isLanding: true, state: "working" });
+    const landed = buildSession({ landedBy: landing.id, landingEntry: { worktree: "w", status: "ready" } });
+    expect(landingLineOf(landed, [landed, landing])?.kind).toBe("landing");
+    expect(landingLineOf(landed, [landed, { ...landing, state: "awaiting-answer" }])?.kind).toBe("landing");
+    expect(landingLineOf(landed, [landed, { ...landing, state: "job-done" }])?.kind).toBe("landed");
+    expect(landingLineOf({ ...landed, landingEntry: null }, [landed, { ...landing, isClosed: true, state: "stopped" }])?.kind).toBe("landed");
+    expect(landingLineOf({ ...landed, landingEntry: { worktree: "w", status: "failed" } }, [landed, { ...landing, state: "job-done" }])).toEqual({ kind: "entry", worktree: "w", status: "failed" });
+  });
+
+  it("falls back on the worktree's landing entry", () => {
+    const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed" } });
+    expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed" });
+    expect(landingLineOf(buildSession(), [])).toBeNull();
+  });
+});
+
+describe("the Atelier from Sessions live (sessions-live FR-105, FR-106)", () => {
+  it("opens a project's Atelier, on an entry when given", () => {
+    expect(workbenchPath("a b")).toBe("/projects/a%20b/workbench");
+    expect(workbenchPath("p", "size-guide")).toBe("/projects/p/workbench?tab=landings&entry=size-guide");
+  });
+
+  it("shows « Atelier » while the project has an entry or an idea, counting its « Prêt » entries", () => {
+    expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 0 })).toBeNull();
+    expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 2 })).toEqual({ readyCount: 0 });
+    expect(workbenchBadgeOf({ landingCount: 3, landingReadyCount: 1, ideaCount: 0 })).toEqual({ readyCount: 1 });
   });
 });

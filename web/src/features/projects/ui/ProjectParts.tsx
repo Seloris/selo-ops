@@ -227,19 +227,33 @@ export function LiveDots({ items }: { items: LiveItem[] }) {
   );
 }
 
-// projects FR-06: each count large, its label below.
-export function Tiles({ tiles }: { tiles: { label: string; value: ReactNode; kind?: SpecKind }[] }) {
+// projects FR-06: each count large, its label below; a tile with `to` opens that address (the ideas and « à lander » the
+// project's Atelier).
+export function Tiles({ tiles }: { tiles: { label: string; value: ReactNode; kind?: SpecKind; to?: string }[] }) {
   return (
     <ul className={styles.tiles}>
-      {tiles.map((tile) => (
-        <li key={tile.label} className={styles.tile}>
-          <span className={styles.tileValue}>
-            {tile.kind && <SpecChip kind={tile.kind} />}
-            {tile.value}
-          </span>
-          <span className={styles.tileLabel}>{tile.label}</span>
-        </li>
-      ))}
+      {tiles.map((tile) => {
+        const content = (
+          <>
+            <span className={styles.tileValue}>
+              {tile.kind && <SpecChip kind={tile.kind} />}
+              {tile.value}
+            </span>
+            <span className={styles.tileLabel}>{tile.label}</span>
+          </>
+        );
+        return tile.to === undefined ? (
+          <li key={tile.label} className={styles.tile}>
+            {content}
+          </li>
+        ) : (
+          <li key={tile.label}>
+            <Link className={`${styles.tile} ${styles.tileLink}`} to={tile.to}>
+              {content}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

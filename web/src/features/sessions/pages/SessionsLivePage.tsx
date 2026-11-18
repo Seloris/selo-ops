@@ -27,6 +27,9 @@ import {
   type Agent,
   isLaunch,
   isOpen,
+  landingLineOf,
+  workbenchBadgeOf,
+  workbenchPath,
   openCountByProject,
   unfoldedSessions,
   type Block,
@@ -283,7 +286,9 @@ export function SessionsLivePage() {
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(newSession !== null);
-  const projectsQuery = useProjectsQuery({ enabled: newSession !== null || (selected !== null && isFreeSession(selected)) });
+  // sessions-live FR-106: and while the list is not compact, for each project block's « Atelier »; FR-105: and for a
+  // session's landing entry, opened in its project's Atelier.
+  const projectsQuery = useProjectsQuery({ enabled: newSession !== null || selected === null || isFreeSession(selected) || selected.landingEntry !== null });
   const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
@@ -815,10 +820,20 @@ export function SessionsLivePage() {
     );
   };
 
+  // sessions-live FR-105: the session's landing entry in its project's Atelier.
+  const workbenchEntryOf = (s: Session) => {
+    const listed = s.landingEntry && projectsQuery.data ? projectOfFolder(s.folder, projectsQuery.data.projects) : null;
+    return listed && s.landingEntry ? workbenchPath(listed.id, s.landingEntry.worktree) : null;
+  };
+
   const blockHeader = (b: Block, project: Project | undefined) => {
     if (b.kind === "project" && project) {
       // sessions-live FR-12: a block only sessions outside selo show has no project the export holds, so no « + ».
       const selo = b.sessions.find((s) => !s.isOutsideSelo);
+      // sessions-live FR-106: the project as the projects list names it, from a session's folder.
+      const listed = selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
+      const badge = listed ? workbenchBadgeOf(listed) : null;
+      const workbench = listed && badge ? { ...badge, onOpen: () => void navigate(workbenchPath(listed.id)) } : undefined;
       return (
         <ProjectHeader
           project={project}
@@ -828,6 +843,7 @@ export function SessionsLivePage() {
           newSessionOff={newSessionOffText}
           onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
           onDevAgent={selo ? () => openDevAgent(selo.folder) : undefined}
+          workbench={workbench}
         />
       );
     }
@@ -1021,6 +1037,7 @@ export function SessionsLivePage() {
             }}
             subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
+            landing={{ line: landingLineOf(selected, sessions), entryTo: workbenchEntryOf(selected) }}
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}

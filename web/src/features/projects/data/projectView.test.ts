@@ -53,6 +53,8 @@ const project = (name: string, blueprints: Blueprint[] = []): ProjectOverview =>
   mockups: [],
   ideaCount: 0,
   debtCount: 0,
+  landingCount: 0,
+  landingReadyCount: 0,
   sessionIds: [],
   slots: [],
 });

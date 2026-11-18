@@ -109,3 +109,27 @@
   font-size: 0.88em;
   white-space: nowrap;
 }
+
+/* sessions-live FR-106: the Atelier's count of « Prêt » entries, on the button's corner. */
+.badged {
+  position: relative;
+  display: inline-flex;
+}
+
+.badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 0.7em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--land-ready);
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}

@@ -1608,7 +1608,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description No such project, no such free session, or no such bug */
+                /** @description No such project, no such free session, no such bug, or no landing entry for that worktree */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1737,6 +1737,301 @@ export interface paths {
                     };
                 };
                 /** @description No such project, a path the export does not list, or a file that cannot be read */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The project's landing entries, newest first, and the entry files that could not be read */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The entries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LandingsResponse"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/land": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the person's yes to land a « Prêt » entry to the project's dev agent */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The yes queued for the dev agent */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto (landing_mode_auto), or no dev agent recorded (no_dev_agent) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete the entry's file only, the worktree and its branch kept */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The entry removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The entry's file could not be deleted (landing_remove_failed) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/open-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open the entry's worktree folder in the file explorer of the machine Selo Ops runs on */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The explorer started */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The worktree's folder is gone (worktree_folder_missing) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The explorer could not start (worktree_open_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The project's ideas, read from its .planning/ideas.md, in the file's order */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The ideas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdeasResponse"];
+                    };
+                };
+                /** @description No such project */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2472,6 +2767,14 @@ export interface components {
             isOrchestrator: boolean;
             isBugMonitor: boolean;
             isDevAgent: boolean;
+            isLanding: boolean;
+            landingOf: string | null;
+            landedBy: string | null;
+            landingEntry: {
+                worktree: string;
+                /** @enum {string} */
+                status: "ready" | "failed";
+            } | null;
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];
@@ -2739,6 +3042,7 @@ export interface components {
             freeSessionId?: string;
             name?: string;
             bugId?: string;
+            landing?: string;
         };
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
@@ -2764,6 +3068,8 @@ export interface components {
             mockups: components["schemas"]["Mockup"][];
             ideaCount: number;
             debtCount: number;
+            landingCount: number;
+            landingReadyCount: number;
             sessionIds: string[];
             slots: components["schemas"]["ProjectSlot"][];
         };
@@ -2837,6 +3143,37 @@ export interface components {
         };
         ProjectFile: {
             path: string;
+            text: string;
+        };
+        LandingsResponse: {
+            entries: components["schemas"]["LandingEntry"][];
+            skippedFiles: string[];
+        };
+        LandingEntry: {
+            worktree: string;
+            path: string;
+            branch: string;
+            baseBranch: string;
+            sha: string;
+            subject: string;
+            body: string;
+            files: string[];
+            changelog: string | null;
+            blueprint: string | null;
+            readyAt: string;
+            /** @enum {string} */
+            status: "ready" | "landing" | "failed";
+            reason: string | null;
+            isOrphan: boolean;
+            sessionId: string | null;
+        };
+        IdeasResponse: {
+            ideas: components["schemas"]["Idea"][];
+        };
+        Idea: {
+            scope: string | null;
+            date: string;
+            title: string | null;
             text: string;
         };
         PushKey: {

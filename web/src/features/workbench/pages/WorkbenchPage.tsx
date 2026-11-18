@@ -1,0 +1,206 @@
+import { useState } from "react";
+import { useParams, useSearchParams } from "react-router";
+import { copyText } from "../../../shared/lib/clipboard.ts";
+import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { readStored, writeStored } from "../../../shared/lib/storage.ts";
+import { useNow } from "../../../shared/lib/useNow.ts";
+import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
+import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
+import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
+import { PageTitle } from "../../../shared/ui/PageTitle.tsx";
+import { Segmented } from "../../../shared/ui/Segmented.tsx";
+import { Toast, type ToastTone } from "../../../shared/ui/Toast.tsx";
+import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
+import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
+import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/useLaunchSessionMutation.ts";
+import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
+import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
+import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
+import { useIdeasQuery, useLandingsQuery, useLandMutation, useOpenWorktreeMutation, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
+import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
+import { errorText, ideaKey, ideaRequest, landAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
+import styles from "./WorkbenchPage.module.css";
+
+interface ToastState {
+  id: number;
+  title: string;
+  tone: ToastTone;
+}
+
+const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? error.code : null);
+
+// `workbench` FR-01 to FR-10: a project's Atelier, its landing entries and its ideas, the segment and the item picked kept
+// in the address (`?tab=`, `?entry=`, `?idea=`).
+export function WorkbenchPage() {
+  const projectId = useParams().id ?? "";
+  const [params, setParams] = useSearchParams();
+  const tab = tabOf(params.get("tab"));
+  const landings = useLandingsQuery(projectId);
+  const ideas = useIdeasQuery(projectId);
+  const projects = useProjectsQuery();
+  const sessions = useSessionsQuery();
+  const settings = useProjectSettingsQuery(projectId);
+  const land = useLandMutation(projectId);
+  const remove = useRemoveLandingMutation(projectId);
+  const openFolder = useOpenWorktreeMutation(projectId);
+  const launch = useLaunchSessionMutation();
+  const now = useNow(30_000);
+  const [removing, setRemoving] = useState<LandingEntry | null>(null);
+  const [launching, setLaunching] = useState<Idea | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const shownQuestions = useShownProjectQuestions(launching !== null);
+  const showToast = (title: string, tone: ToastTone) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, title, tone }));
+
+  const project = projects.data?.projects.find((p) => p.id === projectId) ?? null;
+  const mode = settings.data?.effective.mode ?? null;
+  const agent = sessions.data?.agents.find((a) => a.targetId === projectId && a.kind === "devAgent");
+  const entries = landings.data?.entries ?? [];
+  const ideaList = ideas.data?.ideas ?? [];
+  const entryParam = params.get("entry");
+  const ideaParam = params.get("idea");
+  const selectedEntry = entries.find((e) => e.worktree === entryParam) ?? null;
+  const selectedIdea = ideaList.find((idea) => ideaKey(idea) === ideaParam) ?? null;
+  const isSelected = tab === "landings" ? entryParam !== null : ideaParam !== null;
+
+  const setParam = (changes: Record<string, string | null>) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value === null) next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    });
+  const back = () => setParam({ entry: null, idea: null });
+
+  // `workbench` FR-04: the yes sent says so; a refusal is worded by its code.
+  const sendLand = (e: LandingEntry) =>
+    land.mutate(e.worktree, {
+      onSuccess: () => showToast(t("workbench.land.toast"), "done"),
+      onError: (error) => showToast(t("workbench.land.failed", { reason: errorText(codeOf(error)) }), "danger"),
+    });
+  // `workbench` FR-06: a folder that cannot be opened says why in a toast.
+  const openWorktree = (e: LandingEntry) => openFolder.mutate(e.worktree, { onError: (error) => showToast(t("workbench.detail.openFailed", { reason: errorText(codeOf(error)) }), "danger") });
+  // `workbench` FR-07: removed, the detail closes; a failed removal keeps the question with its error.
+  const removeEntry = (e: LandingEntry) =>
+    remove.mutate(e.worktree, {
+      onSuccess: () => {
+        setRemoving(null);
+        back();
+        showToast(t("workbench.remove.toast"), "done");
+      },
+    });
+  // `workbench` FR-09: the session started closes the window; a failed start keeps it open.
+  const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, name }: LaunchRequest) =>
+    launch.mutate(
+      { projectId: target.id, body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(name === undefined ? {} : { name }) } },
+      {
+        onSuccess: () => {
+          setLaunching(null);
+          showToast(t("sessions.toast.launched", { project: target.name }), "done");
+        },
+      },
+    );
+
+  const listOf = (current: Tab) => {
+    if (current === "ideas") {
+      if (ideas.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
+      if (!ideas.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(ideas.error)) })}</ErrorMessage>;
+      return ideaList.length === 0 ? <EmptyState>{t("workbench.ideas.empty")}</EmptyState> : <IdeaList ideas={ideaList} selected={ideaParam} onSelect={(key) => setParam({ idea: key })} />;
+    }
+    if (landings.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
+    if (!landings.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(landings.error)) })}</ErrorMessage>;
+    return (
+      <>
+        {landings.isError && <ErrorMessage>{t("workbench.page.stale", { message: errorText(codeOf(landings.error)) })}</ErrorMessage>}
+        {landings.data.skippedFiles.length > 0 && (
+          <p className={styles.skipped}>{tn("workbench.landings.skipped", landings.data.skippedFiles.length, { files: landings.data.skippedFiles.join(", ") })}</p>
+        )}
+        {entries.length === 0 ? <EmptyState>{t("workbench.landings.empty")}</EmptyState> : <EntryList entries={entries} selected={entryParam} now={now} onSelect={(w) => setParam({ entry: w })} />}
+      </>
+    );
+  };
+
+  const detailOf = (current: Tab) => {
+    if (current === "ideas") {
+      if (selectedIdea !== null) return <IdeaDetail idea={selectedIdea} onLaunch={() => { launch.reset(); setLaunching(selectedIdea); }} onBack={back} />;
+      if (ideaParam !== null && ideas.data) return <Gone text={t("workbench.idea.gone")} onBack={back} />;
+      return ideaList.length > 0 && <EmptyState>{t("workbench.idea.choose")}</EmptyState>;
+    }
+    if (selectedEntry !== null)
+      return (
+        <EntryDetail
+          entry={selectedEntry}
+          land={landAvailability(selectedEntry, mode, agent)}
+          isLandPending={land.isPending}
+          onLand={() => sendLand(selectedEntry)}
+          onOpenFolder={() => openWorktree(selectedEntry)}
+          onRemove={() => {
+            remove.reset();
+            setRemoving(selectedEntry);
+          }}
+          onBack={back}
+        />
+      );
+    if (entryParam !== null && landings.data) return <Gone text={t("workbench.detail.gone")} onBack={back} />;
+    return entries.length > 0 && <EmptyState>{t("workbench.detail.choose")}</EmptyState>;
+  };
+
+  return (
+    <div className={styles.page} data-selected={isSelected ? "" : undefined}>
+      <div className={styles.top}>
+        <PageTitle>{t("workbench.page.title", { project: project?.name ?? "…" })}</PageTitle>
+        {mode !== null && <span className={styles.mode}>{t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) })}</span>}
+      </div>
+      <div className={styles.tabs}>
+        <Segmented
+          label={t("workbench.page.tabs")}
+          options={[
+            { value: "landings" as const, label: t("workbench.tab.landings", { count: entries.length }) },
+            { value: "ideas" as const, label: t("workbench.tab.ideas", { count: ideaList.length }) },
+          ]}
+          value={tab}
+          onChange={(next) => setParam({ tab: next, entry: null, idea: null })}
+        />
+      </div>
+      <main className={styles.content}>
+        <div className={styles.list}>{listOf(tab)}</div>
+        <div className={styles.detail}>{detailOf(tab)}</div>
+      </main>
+      {launching && (
+        <NewSessionDialog
+          projects={projects.data?.projects ?? null}
+          error={projects.isError ? t("workbench.error.unknown") : null}
+          folder={project?.root ?? null}
+          preset={{ request: ideaRequest(launching) }}
+          prefs={parsePrefs(readStored(PREFS_KEY))}
+          onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
+          onCopy={copyText}
+          launch={{ isPending: launch.isPending, error: launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message } }}
+          projectQuestions={shownQuestions.projectQuestions}
+          onProjectShown={shownQuestions.onProjectShown}
+          onRecapOpen={() => launch.reset()}
+          onLaunch={startSession}
+          onClose={() => {
+            if (!launch.isPending) setLaunching(null);
+          }}
+        />
+      )}
+      <ConfirmDialog
+        isOpen={removing !== null}
+        title={t("workbench.remove.title")}
+        message={t("workbench.remove.message", { subject: removing?.subject ?? "", worktree: removing?.worktree ?? "" })}
+        confirmLabel={t("workbench.remove.button")}
+        cancelLabel={t("workbench.remove.cancel")}
+        isPending={remove.isPending}
+        error={remove.isError ? errorText(codeOf(remove.error)) : null}
+        onConfirm={() => {
+          if (removing) removeEntry(removing);
+        }}
+        onCancel={() => setRemoving(null)}
+      />
+      {toast && <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)} />}
+    </div>
+  );
+}

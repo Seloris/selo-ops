@@ -15,6 +15,10 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import("./features/projects/pages/ProjectsPage.tsx")).ProjectsPage }),
       },
       {
+        path: "projects/:id/workbench",
+        lazy: async () => ({ Component: (await import("./features/workbench/pages/WorkbenchPage.tsx")).WorkbenchPage }),
+      },
+      {
         path: "stats",
         lazy: async () => ({ Component: (await import("./features/stats/pages/StatsPage.tsx")).StatsPage }),
       },

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
@@ -23,7 +24,9 @@ import { ChangelogTimeline, type ChangelogState } from "./ChangelogTimeline.tsx"
 import { DeltaFigures, DoneSummary, HueChip, InlineStateBar, LiveSessions, ProgressTrack, SectionTitle, StateBar, StateTag, Tiles, type Hue, type LiveItem } from "./ProjectParts.tsx";
 import styles from "./ProjectView.module.css";
 
-export const IDEAS_FILE = ".planning/ideas.md";
+const IDEAS_FILE = ".planning/ideas.md";
+// projects FR-06, FR-10: the project's Atelier on one of its segments (`workbench` FR-01).
+export const workbenchPath = (projectId: string, tab: "landings" | "ideas") => `/projects/${encodeURIComponent(projectId)}/workbench?tab=${tab}`;
 export const DEBT_FILE = ".planning/technical-debt.md";
 
 // projects FR-08: a group's heading.
@@ -291,8 +294,9 @@ export function ProjectView({
           { label: t("projects.tiles.domains"), value: domains.length, kind: "domain" },
           { label: t("projects.tiles.frs"), value: frs },
           { label: t("projects.tiles.brs"), value: brs },
-          { label: t("projects.tiles.ideas"), value: p.ideaCount },
+          { label: t("projects.tiles.ideas"), value: p.ideaCount, to: workbenchPath(p.id, "ideas") },
           { label: t("projects.tiles.debt"), value: p.debtCount },
+          { label: t("projects.tiles.landings"), value: p.landingCount, to: workbenchPath(p.id, "landings") },
         ]}
       />
 
@@ -449,7 +453,15 @@ export function ProjectView({
           </>
         )}
         <ul className={styles.rows}>
-          {noteRow(IDEAS_FILE, <NoteIcon />, "ideas", t("projects.specs.ideas"), p.ideaCount, t("projects.empty.ideas"))}
+          <li key={IDEAS_FILE}>
+            <Link className={`${styles.row} ${styles.sheetRow} ${styles.linkRow}`} to={workbenchPath(p.id, "ideas")}>
+              <span className={styles.rowTitle}>
+                <HueChip icon={<NoteIcon />} hue="ideas" />
+                <span className={styles.ellipsis}>{t("projects.specs.ideas")}</span>
+              </span>
+              <span className={styles.noteCount}>{p.ideaCount > 0 ? tn("projects.specs.items", p.ideaCount) : t("projects.empty.ideas")}</span>
+            </Link>
+          </li>
           {noteRow(DEBT_FILE, <WarningIcon />, "debt", t("projects.specs.debt"), p.debtCount, t("projects.empty.debt"))}
         </ul>
       </section>

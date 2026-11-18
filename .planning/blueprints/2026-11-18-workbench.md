@@ -59,6 +59,14 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - Launch `landing` naming no entry → `404`, nothing started
 - Ideas before any `## {scope}` → scope null
 - Demo → the « Prêt » entry on a new atelier-web worktree session (`size-guide`, done, its commit), the « Échec » on `one-step-checkout`; no dev agent recorded, so « Lander » shows disabled there
+- An idea in the address → `?idea={date}-{hash of its scope, title and text}`, not its place, so that a line added above it keeps it picked (the ideas are read every 5 s)
+- « Lancer »'s request → `{title} : {text}`, the text alone with no title; an idea's title, when it has none → its text cut at 80 characters
+- « Landing en cours » → the landing session open and not « Job done » (waiting on the person included); ended, an entry still « Échec » reads « Landing en échec », else « Landé par »; a landed session keeps its worktree's entry in the list for that
+- « Lander » while the mode is not read yet → hidden, so that it never flashes in mode `auto`
+- The header's « Atelier » → the Atelier on « À lander »; its badge read in its label (« … · {n} entrée(s) prête(s) à lander »), the projects list read by Sessions live while no session is open or the one open has a landing entry
+- The landing line → in the detail's facts row after the worktree (FR-19)
+- The dev agent's watch → the export and the entries read once per tick, only for projects with a recorded dev agent, their sessions not looked up
+- Removing an entry → the projects list read again too (tiles, badge)
 
 ## Stages
 1. api — `feat(workbench): api — landing entries, ideas, dev agent landings from entries, landing link`
@@ -71,7 +79,7 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
+- [x] Stage 2 — web
+- [x] Review
+- [x] Browser test
 - [ ] Spec merged

@@ -69,6 +69,10 @@
   --lane: var(--lane-mockup);
 }
 
+.lane-landing {
+  --lane: var(--lane-landing);
+}
+
 .dot {
   flex: none;
   display: inline-block;

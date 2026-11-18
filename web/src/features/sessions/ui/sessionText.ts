@@ -21,9 +21,10 @@ export const stateLabel = (s: Session) => t(`sessions.state.${s.state}` as Messa
 
 // `session` BR-22: an autonomous pilot reads « pilot autonome », an orchestrator (BR-39) « orchestrateur » whatever its flow,
 // a project's dev agent and the bug monitor's free run « agent ».
-function flowLabel(s: Pick<Session, "flow" | "mode" | "isOrchestrator" | "isBugMonitor" | "isDevAgent">): string {
+function flowLabel(s: Pick<Session, "flow" | "mode" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isLanding">): string {
   if (s.isDevAgent) return t("sessions.lane.agent");
   if (s.isOrchestrator) return t("sessions.lane.orchestrator");
+  if (s.isLanding) return t("sessions.lane.landing");
   if (s.flow === "free") return t(s.isBugMonitor ? "sessions.lane.agent" : "sessions.lane.free");
   if (s.flow === "launch") return t("sessions.lane.launch");
   return s.flow === "pilot" && s.mode === "autonomous" ? t("sessions.lane.pilotAutonomous") : s.flow;
@@ -35,7 +36,7 @@ export const LOOP_SUBSTEPS: ReadonlySet<string | null> = new Set([null, "code"])
 export const isIterating = (s: Pick<Session, "mode" | "substep" | "trail">): boolean =>
   s.mode === "iterate" && LOOP_SUBSTEPS.has(s.substep) && s.trail.every((e) => LOOP_SUBSTEPS.has(e.substep));
 
-type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "flow" | "skill" | "mode" | "substep" | "trail">;
+type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isLanding" | "flow" | "skill" | "mode" | "substep" | "trail">;
 
 // `session` BR-22: the run's flow, then the skill running when it is another, or « itération » in a fastlane's loop;
 // a session outside selo (`session` BR-12) reads « hors selo ».
@@ -65,11 +66,12 @@ export const originLabel = (s: Pick<Session, "origin">): string | null => (s.ori
 const LANES: ReadonlySet<string> = new Set(["free", "fastlane", "blueprint", "pilot"]);
 
 // sessions-live FR-29: the type of work in its lane's colour, the help's, a mockup or a fastlane's loop in its flow's, an
-// orchestrator in the launch picker's, a dev agent's « agent » in the free lane's; neutral outside selo or for an unknown flow.
+// orchestrator in the launch picker's, a dev agent's « agent » in the free lane's, a landing in cyan; neutral outside selo or for an unknown flow.
 export function laneColor(s: WorkOf): string | undefined {
   if (s.isOutsideSelo) return undefined;
   if (s.isDevAgent) return "var(--lane-free)";
   if (s.isOrchestrator) return "var(--lane-pilot)";
+  if (s.isLanding) return "var(--lane-landing)";
   if (isIterating(s)) return "var(--lane-iterate)";
   if (s.skill === "mockup") return "var(--lane-mockup)";
   return LANES.has(s.flow) ? `var(--lane-${s.flow})` : undefined;

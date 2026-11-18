@@ -28,7 +28,7 @@ import { ProjectCards } from "../ui/ProjectCards.tsx";
 import { ProjectPanel, type PanelSubject } from "../ui/ProjectPanel.tsx";
 import type { LiveItem } from "../ui/ProjectParts.tsx";
 import type { QuestionsState } from "../ui/QuestionsTab.tsx";
-import { DEBT_FILE, IDEAS_FILE, ProjectView } from "../ui/ProjectView.tsx";
+import { DEBT_FILE, ProjectView } from "../ui/ProjectView.tsx";
 import { ProjectSeloSettings } from "../ui/ProjectSeloSettings.tsx";
 import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
 import { useSaveProjectSettingsMutation } from "../../settings/data/useSaveProjectSettingsMutation.ts";
@@ -43,13 +43,13 @@ interface ToastState {
   tone?: "done" | "warn";
 }
 
-// What the panel shows for a path of the project: one of its blueprints or sheets, its ideas or its debt.
+// What the panel shows for a path of the project: one of its blueprints or sheets, or its debt; the ideas open the
+// Atelier (projects FR-10).
 function subjectOf(project: ProjectOverview, path: string): PanelSubject | null {
   const blueprint = project.blueprints.find((b) => b.file === path);
   if (blueprint) return { kind: "blueprint", blueprint };
   const sheet = project.sheets.find((s) => s.file === path);
   if (sheet) return { kind: "sheet", sheet, touching: blueprintsTouching(project.blueprints, sheet) };
-  if (path === IDEAS_FILE) return { kind: "ideas", title: t("projects.specs.ideas") };
   if (path === DEBT_FILE) return { kind: "debt", title: t("projects.specs.debt") };
   return null;
 }

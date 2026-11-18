@@ -641,3 +641,11 @@ export function BugIcon() {
     </svg>
   );
 }
+
+export function WorkbenchIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M3 10h18M5 10v10M19 10v10M8 10V6a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}

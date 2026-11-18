@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../data/sessionView.ts";
-import { currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, spanText, trailChapters, trailLines, trailPath, type Subagent, type TrailEntry, type TrailRun } from "./trail.ts";
+import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, spanText, trailChapters, trailLines, trailPath, type Subagent, type TrailEntry, type TrailRun } from "./trail.ts";
 
 describe("skillColor", () => {
   it("colours the lane skills, build as a blueprint, mockup as its flow, and leaves the others neutral", () => {
@@ -293,8 +293,8 @@ describe("trailPath", () => {
     const free = trailLines([entry(0, "working", { skill: null }), entry(1, "awaiting-answer", { skill: null })]);
 
     // Act
-    const path = trailPath(trailChapters(lines, [], T0 + 6 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: false, isDevAgent: false });
-    const freePath = trailPath(trailChapters(free, [], T0 + 6 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: false, isDevAgent: false });
+    const path = trailPath(trailChapters(lines, [], T0 + 6 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isLanding: false });
+    const freePath = trailPath(trailChapters(free, [], T0 + 6 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isLanding: false });
 
     // Assert
     expect(path.map((p) => [p.label, p.color])).toEqual([
@@ -310,7 +310,7 @@ describe("trailPath", () => {
     const lines = trailLines([entry(0, "working", { skill: null }), entry(1, "turn-ended", { skill: null })]);
 
     // Act
-    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: true, isBugMonitor: false, isDevAgent: false });
+    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: true, isBugMonitor: false, isDevAgent: false, isLanding: false });
 
     // Assert
     expect(path).toEqual([{ label: "orchestrateur", color: "var(--lane-pilot)" }]);
@@ -321,7 +321,7 @@ describe("trailPath", () => {
     const lines = trailLines([entry(0, "working", { skill: null }), entry(1, "turn-ended", { skill: null })]);
 
     // Act
-    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: true, isDevAgent: false });
+    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: false, isBugMonitor: true, isDevAgent: false, isLanding: false });
 
     // Assert
     expect(path).toEqual([{ label: "agent", color: "var(--lane-free)" }]);
@@ -332,7 +332,7 @@ describe("trailPath", () => {
     const lines = trailLines([entry(0, "working", { skill: null }), entry(1, "turn-ended", { skill: null })]);
 
     // Act
-    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: true, isBugMonitor: false, isDevAgent: true });
+    const path = trailPath(trailChapters(lines, [], T0 + 2 * 60_000).chapters, { isOrchestrator: true, isBugMonitor: false, isDevAgent: true, isLanding: false });
 
     // Assert
     expect(path).toEqual([{ label: "agent", color: "var(--lane-free)" }]);
@@ -419,5 +419,11 @@ describe("earlierRuns", () => {
 
     // Assert
     expect(prompts.map((p) => p.request)).toEqual(["Selo Ops : du nouveau dans tes sessions enfants", "Orchestre la refonte"]);
+  });
+});
+
+describe("bareStep of a landing session", () => {
+  it("reads « landing » in cyan", () => {
+    expect(bareStep({ isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isLanding: true })).toEqual({ label: "landing", color: "var(--lane-landing)" });
   });
 });

@@ -3,7 +3,7 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Card } from "../../../shared/ui/Card.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { SpecChip, SpecIcon, specColor } from "../../../shared/ui/SpecKind.tsx";
-import type { ColourId, DeltaMark, Flow, HelpTab, LaneId, MdDiff, MdFile, MdLine, Row, Rule, Section, Step, TreeNode } from "../content.ts";
+import type { ColourId, DeltaMark, Flow, HelpTab, MdDiff, MdFile, MdLine, Row, Rule, Section, Step, TreeNode } from "../content.ts";
 import styles from "./HelpParts.module.css";
 
 // help FR-11: a lane's class sets --lane, which its boxes, names, prompts and dots read.
@@ -67,7 +67,7 @@ export function Flows({ flows }: { flows: Flow[] }) {
 }
 
 // help FR-04: the lanes' dots, named once above the steps.
-export function LaneLegend({ lanes }: { lanes: { id: LaneId; name: MessageKey }[] }) {
+export function LaneLegend({ lanes }: { lanes: { id: ColourId; name: MessageKey }[] }) {
   return (
     <ul className={styles.legend}>
       {lanes.map((lane) => (
@@ -81,7 +81,7 @@ export function LaneLegend({ lanes }: { lanes: { id: LaneId; name: MessageKey }[
 }
 
 // help FR-04, FR-14: numbered tiles in reading order, several per row, one per row when narrow.
-export function Steps({ steps, lanes }: { steps: Step[]; lanes?: { id: LaneId; name: MessageKey }[] }) {
+export function Steps({ steps, lanes }: { steps: Step[]; lanes?: { id: ColourId; name: MessageKey }[] }) {
   return (
     <ol className={styles.steps}>
       {steps.map((step, index) => {

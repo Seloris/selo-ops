@@ -10,8 +10,8 @@ export interface Section {
 
 export type LaneId = "fastlane" | "blueprint" | "pilot";
 
-// help FR-11: the mockup and iterate flows wear a colour of their own beside the lanes.
-export type ColourId = LaneId | "mockup" | "iterate";
+// help FR-11: the mockup and iterate flows, and the landing, wear a colour of their own beside the lanes.
+export type ColourId = LaneId | "mockup" | "iterate" | "landing";
 
 // help FR-12: the three tabs of the page and of the popup.
 export type HelpTab = "guide" | "specs" | "technical";
@@ -54,14 +54,16 @@ export interface Step {
   name: MessageKey;
   hint: MessageKey;
   code?: MessageKey;
-  lanes?: LaneId[];
+  lanes?: ColourId[];
 }
 
 // help FR-04: the legend of the lifecycle's dots.
-export const laneLegend: { id: LaneId; name: MessageKey }[] = [
+export const laneLegend: { id: ColourId; name: MessageKey }[] = [
   { id: "fastlane", name: "help.lanes.fastlane.name" },
   { id: "blueprint", name: "help.lanes.blueprint.short" },
   { id: "pilot", name: "help.lanes.pilot.short" },
+  // help FR-11: the session that lands a worktree's work.
+  { id: "landing", name: "help.lanes.landing.short" },
 ];
 
 // help FR-04: the steps of a piece of work, in order, with the lanes that run each one.
@@ -74,7 +76,7 @@ export const lifecycle: Step[] = [
   { name: "help.lifecycle.suites.name", hint: "help.lifecycle.suites.hint", lanes: ["fastlane", "blueprint", "pilot"] },
   { name: "help.lifecycle.browser.name", hint: "help.lifecycle.browser.hint", lanes: ["fastlane", "blueprint", "pilot"] },
   { name: "help.lifecycle.specMerged.name", hint: "help.lifecycle.specMerged.hint", lanes: ["blueprint", "pilot"] },
-  { name: "help.lifecycle.footer.name", hint: "help.lifecycle.footer.hint", lanes: ["fastlane", "blueprint", "pilot"] },
+  { name: "help.lifecycle.footer.name", hint: "help.lifecycle.footer.hint", lanes: ["fastlane", "blueprint", "pilot", "landing"] },
 ];
 
 // A short card: an optional code or kind chip on top, then one sentence.

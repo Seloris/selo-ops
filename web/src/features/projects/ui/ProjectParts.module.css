@@ -375,3 +375,14 @@
   font-size: 0.78em;
   color: var(--text-muted);
 }
+
+/* projects FR-06: a tile that opens the project's Atelier. */
+.tileLink {
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tileLink:hover {
+  background: var(--surface-2);
+}

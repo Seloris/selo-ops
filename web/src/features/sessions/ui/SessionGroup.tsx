@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { BranchIcon, ChevronRightIcon, PlusIcon, RobotIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, ChevronRightIcon, PlusIcon, RobotIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Bucket, Project } from "../data/sessionView.ts";
 import { changedText } from "./sessionText.ts";
@@ -20,6 +20,7 @@ export function SessionGroup({ header, isFlat = false, children }: { header: Rea
 // sessions-live FR-12, FR-101.
 // FR-60: `newSessionOff`, worded, while « Lancer les sessions en CLI » is off or the API cannot be reached; it disables
 // « Agent dev » too.
+// FR-106: `workbench` while the project has a landing entry or an idea, its « Prêt » entries counted.
 // FR-82: `isCompact` beside an open session, its name, branch and counts on one line.
 export function ProjectHeader({
   project,
@@ -28,6 +29,7 @@ export function ProjectHeader({
   newSessionOff,
   onNewSession,
   onDevAgent,
+  workbench,
   isCompact = false,
 }: {
   project: Project;
@@ -37,6 +39,7 @@ export function ProjectHeader({
   onNewSession?: () => void;
   // FR-101: given with `onNewSession`, for a project the export holds.
   onDevAgent?: () => void;
+  workbench?: { readyCount: number; onOpen: () => void };
   isCompact?: boolean;
 }) {
   const changed = isCompact ? null : changedText(project);
@@ -65,6 +68,22 @@ export function ProjectHeader({
           <IconButton label={t("sessions.devAgent.open", { project: project.name })} tooltip={newSessionOff ?? undefined} disabled={newSessionOff !== null} onClick={onDevAgent}>
             <RobotIcon />
           </IconButton>
+        )}
+        {workbench && !isCompact && (
+          <span className={styles.badged}>
+            <IconButton
+              label={workbench.readyCount > 0 ? tn("sessions.workbench.openReady", workbench.readyCount, { project: project.name }) : t("sessions.workbench.open", { project: project.name })}
+              tooltip={t("sessions.workbench.open", { project: project.name })}
+              onClick={workbench.onOpen}
+            >
+              <WorkbenchIcon />
+            </IconButton>
+            {workbench.readyCount > 0 && (
+              <span className={styles.badge} aria-hidden="true">
+                {workbench.readyCount}
+              </span>
+            )}
+          </span>
         )}
       </span>
     </div>
