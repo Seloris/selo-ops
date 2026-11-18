@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { agentOf, isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/sessionView.ts";
-import { AgentButtons, AgentStateLabel } from "./AgentControls.tsx";
+import { AgentButtons } from "./AgentControls.tsx";
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
@@ -71,7 +71,7 @@ export function SessionCards({
             >
               <span className={styles.head}>
                 {isPickable && <PickMark isPicked={isPicked} />}
-                {agent?.isEnabled === false ? <AgentStateLabel /> : <StateLabel session={s} />}
+                <StateLabel session={s} />
                 {showProject && <span className={styles.meta}>· {projectName(s.projectId)}</span>}
                 <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span><LandedVersion session={s} /></span>
                 <OriginTag session={s} />

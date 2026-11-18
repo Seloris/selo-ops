@@ -10,8 +10,20 @@ export type SessionState = components["schemas"]["SessionState"];
 export type Bucket = "todo" | "run" | "rest" | "done";
 export type Grouping = "project" | "status" | "none";
 
+// `session` BR-02: what a session reads; an agent's own states (`dev-agent` BR-09, `bug-monitor` BR-13) stay on the page,
+// the API keeping its raw state for the rules that act on it (resume, events).
+export type ShownState = SessionState | "paused" | "waiting";
+
+// `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
+// ended, « En attente »; an error of its own stays « Arrêtée ».
+export function stateOf(s: Pick<Session, "state" | "isStopped" | "isBugMonitor" | "isDevAgent" | "isClosed" | "isArchived">): ShownState {
+  if (!s.isBugMonitor && !s.isDevAgent) return s.state;
+  if (s.isStopped) return "paused";
+  return s.state === "turn-ended" && isOpen(s) ? "waiting" : s.state;
+}
+
 // `session` BR-02: the order of urgency.
-export const STATE_ORDER: Record<SessionState, number> = {
+export const STATE_ORDER: Record<ShownState, number> = {
   "awaiting-answer": 1,
   "awaiting-permission": 2,
   "awaiting-commit": 3,
@@ -20,10 +32,12 @@ export const STATE_ORDER: Record<SessionState, number> = {
   working: 6,
   starting: 7,
   "turn-ended": 8,
-  "job-done": 9,
+  waiting: 9,
+  "job-done": 10,
+  paused: 11,
 };
 
-const BUCKET: Record<SessionState, Bucket> = {
+const BUCKET: Record<ShownState, Bucket> = {
   "awaiting-answer": "todo",
   "awaiting-permission": "todo",
   "awaiting-commit": "todo",
@@ -32,15 +46,17 @@ const BUCKET: Record<SessionState, Bucket> = {
   working: "run",
   starting: "run",
   "turn-ended": "rest",
+  waiting: "rest",
+  paused: "rest",
   "job-done": "done",
 };
 
 export const BUCKETS: Bucket[] = ["todo", "run", "rest", "done"];
 
-export const bucketOf = (state: SessionState): Bucket => BUCKET[state];
+export const bucketOf = (state: ShownState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
 export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
-export const isOpen = (s: Session) => !s.isClosed && !s.isArchived;
+export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClosed && !s.isArchived;
 // sessions-live FR-42: the bug monitor and the dev agents are always pinned (`bug-monitor` BR-01, `dev-agent` BR-01).
 export const isAlwaysPinned = (s: Pick<Session, "isBugMonitor" | "isDevAgent">) => s.isBugMonitor || s.isDevAgent;
 // sessions-live FR-42: a stored pin, or a session always pinned.
@@ -48,12 +64,12 @@ export const isPinned = (s: Session, pinnedIds: ReadonlySet<string>) => isAlways
 // `session` BR-35, BR-36: a session Selo Ops launched that the export has not seen yet.
 export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
 // `session` BR-04.
-export const isTodo = (s: Session) => isOpen(s) && bucketOf(s.state) === "todo";
+export const isTodo = (s: Session) => isOpen(s) && bucketOf(stateOf(s)) === "todo";
 
 // The age a row shows: since the archive for an archived session, since the last update otherwise.
 export const ageMs = (s: Session, now: number) => now - Date.parse(s.isArchived && s.archivedAt ? s.archivedAt : s.updatedAt);
 
-const compare = (a: Session, b: Session) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+const compare = (a: Session, b: Session) => STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 
 export const sortSessions = (list: Session[]) => [...list].sort(compare);
 
@@ -134,7 +150,7 @@ interface Tree {
   // The root first, then its children, depth-first.
   rows: Session[];
   // The most urgent state of the root and its children not archived.
-  rank: SessionState;
+  rank: ShownState;
   // sessions-live FR-09: the root or a child not archived is pinned (FR-42).
   isPinned: boolean;
   // sessions-live FR-09: the bug monitor's tree comes before the other pinned ones.
@@ -181,7 +197,11 @@ function treesOf(
   const trees = pool.filter((s) => s.parentId === null || !ids.has(s.parentId)).map(rowsOf);
   // A loop of parents (never written by Selo Ops) has no root: its first session becomes one.
   for (const s of pool) if (!visited.has(s.id)) trees.push(rowsOf(s));
-  const rankOf = (rows: Session[]) => rows.filter((r) => !r.isArchived).reduce((best, r) => (STATE_ORDER[r.state] < STATE_ORDER[best] ? r.state : best), rows[0]!.state);
+  const rankOf = (rows: Session[]) =>
+    rows
+      .filter((r) => !r.isArchived)
+      .map(stateOf)
+      .reduce((best, state) => (STATE_ORDER[state] < STATE_ORDER[best] ? state : best), stateOf(rows[0]!));
   const ranked = trees
     .map((rows) => ({
       rows,

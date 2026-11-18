@@ -287,7 +287,7 @@ export function SessionDetail({
       </span>
     );
   };
-  const stateWords = (state: Session["state"]) => stateLabel({ ...s, state }).toLowerCase();
+  const stateWords = (state: Session["state"]) => stateLabel({ ...s, state, isBugMonitor: false, isDevAgent: false }).toLowerCase();
   // Oldest first, the newest near the present: a chapter's line, then, unfolded, its passages and subagents; the state's
   // badge on the current run's last chapter only.
   const chapterItems = (list: Chapter<(typeof trail)[number]>[], isCurrentRun: boolean) =>
@@ -465,7 +465,7 @@ export function SessionDetail({
             <span className={styles.hash}>{a.type}</span>
             <span className={styles.line}>{a.task ?? ""}</span>
             <span className={styles.status}>
-              {stateLabel({ ...s, state: a.state })} · {a.model ?? unknown} ·{" "}
+              {stateLabel({ ...s, state: a.state, isBugMonitor: false, isDevAgent: false })} · {a.model ?? unknown} ·{" "}
               {a.usage ? <TokenCount count={totalTokens(a.usage.tokens)} /> : unknown}
             </span>
           </li>

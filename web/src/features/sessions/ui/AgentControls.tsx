@@ -45,9 +45,8 @@ export function AgentButtons({ agent, actions }: { agent: Agent; actions: AgentA
   );
 }
 
-// FR-103: « Désactivé », in place of the state of a disabled agent's session too; `label` the state of an agent with no
-// session shown.
-export function AgentStateLabel({ label = t("sessions.agent.disabled") }: { label?: string }) {
+// FR-103: the state of an agent with no session shown; one whose session shows reads its state (`dev-agent` BR-09).
+export function AgentStateLabel({ label }: { label: string }) {
   return (
     <span className={`${bits.state} ${bits["tone-off"]}`}>
       <StatusDot tone="off" />

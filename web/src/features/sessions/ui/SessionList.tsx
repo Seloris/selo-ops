@@ -145,8 +145,7 @@ export function SessionList({
         </li>
       ))}
       {sessions.map((s) => {
-        // FR-103: a disabled agent waits on nobody: no tint.
-        const tint = !isTodo(s) || agentOf(s, actions.agents.agents)?.isEnabled === false ? "" : s.state === "stopped" ? styles.danger : styles.warn;
+        const tint = !isTodo(s) ? "" : s.state === "stopped" ? styles.danger : styles.warn;
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
         const { depth, childCount, archivedCount, style } = treeOf(s, tree);
@@ -164,7 +163,7 @@ export function SessionList({
             >
               <span className={styles.badge}>
                 {isPickable && <PickMark isPicked={isPicked} />}
-                {agentOf(s, actions.agents.agents)?.isEnabled === false ? <AgentStateLabel /> : <StateLabel session={s} />}
+                <StateLabel session={s} />
                 <span className={styles.narrowOrigin}>
                   <OriginTag session={s} />
                 </span>
@@ -302,7 +301,7 @@ export function CompactSessionList({
                   <PickMark isPicked={isPicked} />
                 </span>
               ) : (
-                <CompactDot session={s} agent={agentOf(s, actions.agents.agents)} />
+                <CompactDot session={s} />
               )}
               {outdatedIds.has(s.id) && (
                 <span className={styles.cwarn}>
@@ -358,13 +357,12 @@ export function CompactSessionList({
 // sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (FR-101).
 const canOpen = (a: Agent) => a.sessionId !== null || (a.kind === "devAgent" && a.isEnabled);
 
-// sessions-live FR-82: the state's dot; FR-103: a disabled agent's hollow grey, « Désactivé ».
-function CompactDot({ session: s, agent }: { session: Session; agent: Agent | undefined }) {
-  const isOff = agent?.isEnabled === false;
-  const label = isOff ? t("sessions.agent.disabled") : stateLabel(s);
+// sessions-live FR-82: the state's dot.
+function CompactDot({ session: s }: { session: Session }) {
+  const label = stateLabel(s);
   return (
     <span className={styles.cdot} role="img" aria-label={label} title={label}>
-      <StatusDot tone={isOff ? "off" : toneOf(s)} />
+      <StatusDot tone={toneOf(s)} />
     </span>
   );
 }

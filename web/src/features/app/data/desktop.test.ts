@@ -22,6 +22,8 @@ describe("todoCount", () => {
       session("c", "working"),
       session("d", "awaiting-commit", { isArchived: true }),
       session("e", "awaiting-permission", { isClosed: true }),
+      // `dev-agent` BR-09: an agent Selo Ops stopped is « En pause », never « à traiter ».
+      session("f", "stopped", { isDevAgent: true, isStopped: true }),
     ];
 
     // Act / Assert
@@ -103,5 +105,20 @@ describe("noticesOf", () => {
     expect(missing.raised).toEqual([]);
     expect(back.raised).toEqual([]);
     expect(back.seen.get("a")).toBe("working");
+  });
+
+  it("never raises an agent going « En pause » by « Arrêtée », and raises a dev agent's switch at « En attente »", () => {
+    // Arrange
+    const bell = choice({ states: ["stopped", "turn-ended"], flagged: ["d"], notify: ["d"] });
+    const agent = { isDevAgent: true };
+    const first = noticesOf(null, [session("d", "working", agent), session("m", "working", { isBugMonitor: true })], bell);
+
+    // Act
+    const paused = noticesOf(first.seen, [session("d", "stopped", { ...agent, isStopped: true }), session("m", "turn-ended", { isBugMonitor: true })], bell);
+    const waiting = noticesOf(paused.seen, [session("d", "turn-ended", agent), session("m", "turn-ended", { isBugMonitor: true })], bell);
+
+    // Assert
+    expect(paused.raised).toEqual([]);
+    expect(waiting.raised.map((s) => s.id)).toEqual(["d"]);
   });
 });

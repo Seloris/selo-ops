@@ -12,8 +12,10 @@ import {
   archivedSessions,
   closedSessions,
   countsOf,
+  stateOf,
   groupSessions,
   isFinished,
+  isTodo,
   matches,
   worktreeOf,
   openCountByProject,
@@ -860,5 +862,65 @@ describe("treeGuides (sessions-live FR-91)", () => {
     const deep = treeGuides([{ id: "r" }, { id: "c" }, { id: "g" }, { id: "gg" }, { id: "ggg" }], (id) => ({ r: 0, c: 1, g: 2, gg: 3, ggg: 4 })[id] ?? 0);
     expect(deep.get("ggg")).toEqual({ isLast: true, openLevels: [false, false], hasChildShown: false });
     expect(deep.get("gg")?.hasChildShown).toBe(true);
+  });
+});
+
+describe("an agent's states (`dev-agent` BR-09, `bug-monitor` BR-13)", () => {
+  // The dev agent of session 401a0837: switched off, so stopped by Selo Ops (`session` BR-26).
+  const paused = () => buildSession({ id: "d", isDevAgent: true, isOrchestrator: true, state: "stopped", isStopped: true });
+
+  it("reads « En pause » once Selo Ops stopped it, and is never « à traiter »", () => {
+    // Act
+    const counts = countsOf([paused(), buildSession({ id: "m", isBugMonitor: true, state: "stopped", isStopped: true })]);
+
+    // Assert
+    expect(stateOf(paused())).toBe("paused");
+    expect(isTodo(paused())).toBe(false);
+    expect(counts.todo).toBe(0);
+  });
+
+  it("reads « En attente » when its open session's turn ended, « Tour terminé » once closed", () => {
+    // Act / Assert
+    expect(stateOf(buildSession({ isDevAgent: true, state: "turn-ended" }))).toBe("waiting");
+    expect(stateOf(buildSession({ isBugMonitor: true, state: "turn-ended" }))).toBe("waiting");
+    expect(stateOf(buildSession({ isDevAgent: true, state: "turn-ended", isClosed: true }))).toBe("turn-ended");
+  });
+
+  it("stays « Arrêtée » and « à traiter » on an error of its own, as any session", () => {
+    // Act
+    const failed = buildSession({ isDevAgent: true, state: "stopped", isStopped: false });
+
+    // Assert
+    expect(stateOf(failed)).toBe("stopped");
+    expect(isTodo(failed)).toBe(true);
+  });
+
+  it("leaves the other sessions' states as they are", () => {
+    // Act / Assert
+    expect(stateOf(buildSession({ state: "stopped", isStopped: true }))).toBe("stopped");
+    expect(stateOf(buildSession({ state: "turn-ended" }))).toBe("turn-ended");
+    expect(isTodo(buildSession({ state: "stopped", isStopped: true }))).toBe(true);
+  });
+
+  it("sorts « En attente » after « Tour terminé » and « En pause » last, grouped « Au repos »", () => {
+    // Arrange
+    const list = [
+      paused(),
+      buildSession({ id: "w", isDevAgent: true, state: "turn-ended", updatedAt: ago(0) }),
+      buildSession({ id: "j", state: "job-done", updatedAt: ago(0) }),
+      buildSession({ id: "t", state: "turn-ended", updatedAt: ago(5) }),
+    ];
+
+    // Act
+    const sorted = sortSessions(list);
+    const blocks = groupSessions(list, "status", { projectIds: null, search: "" }, byId);
+
+    // Assert
+    expect(ids(sorted)).toEqual(["t", "w", "j", "d"]);
+    expect(blocks.map((b) => [b.key, b.todoCount])).toEqual([
+      ["rest", 0],
+      ["done", 0],
+    ]);
+    expect(ids(blocks[0]!.sessions).sort()).toEqual(["d", "t", "w"]);
   });
 });

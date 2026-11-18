@@ -26,6 +26,7 @@ import {
   nextCommand, nextCommands,
   openLinkOf,
   originLabel,
+  stateLabel,
   stopConfirmOf,
   workLabel,
   shownBlockers,
@@ -250,6 +251,8 @@ describe("toneOf", () => {
     [{ state: "job-done", isClosed: true }, "off"],
     [{ state: "job-done", isArchived: true }, "off"],
     [{ state: "working", isArchived: true }, "off"],
+    [{ state: "stopped", isStopped: true, isDevAgent: true }, "idle"],
+    [{ state: "turn-ended", isBugMonitor: true }, "idle"],
   ] as const)("colours %o as %s", (overrides, tone) => {
     // Act, Assert
     expect(toneOf(buildSession(overrides))).toBe(tone);
@@ -834,5 +837,21 @@ describe("a landing session (`session` BR-22, sessions-live FR-29)", () => {
   it("reads « landing » in cyan, « lancement » included", () => {
     expect(workLabel(buildSession({ isLanding: true, flow: "launch" }))).toBe("landing");
     expect(laneColor(buildSession({ isLanding: true, flow: "free" }))).toBe("var(--lane-landing)");
+  });
+});
+
+describe("an agent's states (`dev-agent` BR-09, `bug-monitor` BR-13)", () => {
+  it("labels a stopped agent « En pause », with nothing awaited, and an open one whose turn ended « En attente »", () => {
+    // Arrange
+    const paused = buildSession({ isDevAgent: true, state: "stopped", isStopped: true });
+    const waiting = buildSession({ isBugMonitor: true, state: "turn-ended" });
+
+    // Act / Assert
+    expect(stateLabel(paused)).toBe("En pause");
+    expect(awaitedOf(paused)).toBeNull();
+    expect(rowContext(paused).kind).not.toBe("awaited");
+    expect(stateLabel(waiting)).toBe("En attente");
+    expect(stateLabel(buildSession({ state: "turn-ended" }))).toBe("Tour terminé");
+    expect(stateLabel(buildSession({ state: "stopped", isStopped: true }))).toBe("Arrêtée");
   });
 });

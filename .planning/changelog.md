@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.17 — 2026-11-18
+
+- Fixed — In Sessions live, the dev agent and the bug monitor no longer look like work waiting on you: one switched off or stopped reads « En pause » and no longer counts « à traiter », and one whose turn ended reads « En attente » instead of « Tour terminé »; a push or desktop notification no longer fires for those states, except a dev agent's own « Me notifier ».
+
 ## 0.16 — 2026-11-18
 
 - Changed — In the Atelier, the project's journal now sits in a column on the right, beside « À lander » and « Idées », instead of a segment of its own; fold it into a narrow strip when you need the room, unfold it again, and it stays as you left it.

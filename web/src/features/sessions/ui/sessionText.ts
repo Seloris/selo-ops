@@ -2,7 +2,7 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
-import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isTodo, landedVersionOf, worktreeOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isTodo, landedVersionOf, stateOf, worktreeOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 
 // The words and tones a session shows, shared by its row, its card and its detail.
@@ -17,7 +17,7 @@ export function createdText(iso: string, now: number): string {
   return t("sessions.detail.created", { day, time });
 }
 
-export const stateLabel = (s: Session) => t(`sessions.state.${s.state}` as MessageKey);
+export const stateLabel = (s: Session) => t(`sessions.state.${stateOf(s)}` as MessageKey);
 
 // `session` BR-22: an autonomous pilot reads « pilot autonome », an orchestrator (BR-39) « orchestrateur » whatever its flow,
 // a project's dev agent and the bug monitor's free run « agent ».
@@ -144,9 +144,10 @@ export function blockerTone(b: Session["blockers"][number]): DotTone {
 export function toneOf(s: Session): DotTone {
   if (!isOpen(s)) return "off";
   if (isTodo(s)) return s.state === "stopped" ? "danger" : "warn";
-  if (s.state === "working" || s.state === "starting") return "pulse";
-  if (s.state === "turn-ended") return "turn";
-  return s.state === "job-done" ? "done" : "idle";
+  const state = stateOf(s);
+  if (state === "working" || state === "starting") return "pulse";
+  if (state === "turn-ended") return "turn";
+  return state === "job-done" ? "done" : "idle";
 }
 
 export type AwaitedKind = "question" | "permission" | "commit" | "start" | "error";
@@ -163,7 +164,7 @@ export interface Awaited {
 
 // sessions-live FR-15: only the states that wait on the person have something awaited.
 export function awaitedOf(s: Session): Awaited | null {
-  if (bucketOf(s.state) !== "todo") return null;
+  if (bucketOf(stateOf(s)) !== "todo") return null;
   if (s.state === "awaiting-answer") {
     // A session outside selo, or a question the export missed, gives no text: Claude Code only says it awaits an answer.
     const text = s.question ?? t("sessions.awaited.outsideQuestion");
@@ -222,7 +223,10 @@ export function calmText(s: Session): string {
     return step ? t("sessions.calm.workingStep", { step }) : t("sessions.calm.working");
   }
   if (s.state === "starting") return t("sessions.calm.starting");
-  if (s.state === "turn-ended") return t("sessions.calm.turnEnded");
+  const state = stateOf(s);
+  if (state === "waiting") return t("sessions.calm.waiting");
+  if (state === "paused") return t("sessions.calm.paused");
+  if (state === "turn-ended") return t("sessions.calm.turnEnded");
   if (s.state === "job-done") return t("sessions.calm.jobDone");
   return t("sessions.calm.none");
 }
