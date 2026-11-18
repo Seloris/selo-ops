@@ -15,6 +15,6 @@ export type UsageQuotas = z.infer<typeof usageQuotasSchema>;
 registry.registerPath({
   method: "get",
   path: "/v1/usage",
-  summary: "The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once a minute: both null when unavailable",
+  summary: "The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once every 5 minutes; while unavailable, the last quotas read, a window past its reset time null; both null when none has been read",
   responses: { 200: { description: "The usage quotas", content: { "application/json": { schema: usageQuotasSchema } } } },
 });
