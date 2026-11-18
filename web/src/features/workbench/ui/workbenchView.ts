@@ -3,12 +3,12 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 
 export type LandingEntry = components["schemas"]["LandingEntry"];
 export type Idea = components["schemas"]["Idea"];
-export type Tab = "landings" | "ideas" | "changelog";
+export type Tab = "landings" | "ideas";
 export type EntryStatus = "ready" | "landing" | "failed" | "orphan";
 export type SeloMode = "manual" | "supervised" | "auto";
 
-// `workbench` FR-01: « À lander » on opening, and for an address naming no known segment.
-export const tabOf = (value: string | null): Tab => (value === "ideas" || value === "changelog" ? value : "landings");
+// `workbench` FR-01: « À lander » on opening, and for an address naming no known segment (a former `?tab=changelog` too).
+export const tabOf = (value: string | null): Tab => (value === "ideas" ? value : "landings");
 
 // `workbench` FR-01, FR-03: the address parameters that open a project's Atelier, on a segment or on an entry.
 export const workbenchParams = (projectId: string, tab: Tab, entry?: string): Record<string, string> => ({ atelier: projectId, tab, ...(entry === undefined ? {} : { entry }) });

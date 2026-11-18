@@ -1,7 +1,17 @@
+/* workbench FR-12: the segments, then the journal on the right, each scrolling on its own; folded, a narrow strip. */
 .page {
   flex: 1;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.page[data-folded] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.segments {
   min-width: 0;
   overflow: auto;
 }
@@ -15,16 +25,75 @@
 
 .content {
   display: grid;
-  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
   align-items: start;
   gap: 16px 24px;
   padding: 8px 24px 24px;
 }
 
-/* workbench FR-12: the journal on the whole width. */
 .journal {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: 8px 24px 24px;
+  min-height: 0;
+  border-left: var(--border-width) solid var(--border);
+}
+
+.journalHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 8px 12px;
+}
+
+.journalTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.journalIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: calc(var(--radius-control) / 2);
+  color: var(--hue-changelog);
+  background: color-mix(in srgb, var(--hue-changelog) 16%, transparent);
+}
+
+.journalIcon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.journalBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 16px 24px;
+  /* The timeline's narrow layout is a container query. */
+  container-type: inline-size;
+}
+
+/* Folded: the toggle above the journal's icon, its name hidden. */
+.page[data-folded] .journalHead {
+  flex-direction: column;
+  padding: 12px 8px;
+}
+
+.page[data-folded] .journalName {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .list,
@@ -54,12 +123,51 @@
   .page:not([data-selected]) .detail {
     display: none;
   }
+
+  /* workbench FR-12: the journal under the segments, the whole Atelier scrolling as one; folded, its title bar alone. */
+  .page,
+  .page[data-folded] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+    overflow: auto;
+  }
+
+  /* Folding up and down here: the chevrons turn a quarter. */
+  .journalHead svg {
+    rotate: 90deg;
+  }
+
+  .journalIcon svg {
+    rotate: none;
+  }
+
+  .segments,
+  .journalBody {
+    overflow: visible;
+  }
+
+  .journal {
+    border-left: 0;
+    border-top: var(--border-width) solid var(--border);
+  }
+
+  .page[data-folded] .journalHead {
+    flex-direction: row;
+    padding: 12px 16px 8px 12px;
+  }
+
+  .page[data-folded] .journalName {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
 }
 
 @media (max-width: 640px) {
   .tabs,
-  .content,
-  .journal {
+  .content {
     padding-inline: 16px;
   }
 }

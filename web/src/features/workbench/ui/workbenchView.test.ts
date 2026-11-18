@@ -9,11 +9,11 @@ describe("workbenchParams (workbench FR-01, FR-03)", () => {
 });
 
 describe("workbenchView", () => {
-  it("opens on « À lander » unless the address names the ideas or the journal", () => {
+  it("opens on « À lander » unless the address names the ideas, the journal being no segment", () => {
     expect(tabOf(null)).toBe("landings");
     expect(tabOf("nope")).toBe("landings");
     expect(tabOf("ideas")).toBe("ideas");
-    expect(tabOf("changelog")).toBe("changelog");
+    expect(tabOf("changelog")).toBe("landings");
   });
 
   it("reads an orphan entry « Orphelin » whatever its status", () => {

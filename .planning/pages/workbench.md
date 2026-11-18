@@ -6,7 +6,7 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 
 ## Header
 
-- **FR-01** — The Atelier is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind; « Fermer », Échap or a click outside close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then three segments « À lander · {n} », « Idées · {n} » and « Journal », the one chosen kept in the address, « À lander » on opening.
+- **FR-01** — The Atelier is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind; « Fermer », Échap or a click outside close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « À lander · {n} » and « Idées · {n} », the one chosen kept in the address, « À lander » on opening (an address naming another segment opens « À lander »), the project's « Journal » beside them on the right (FR-12).
 
 ## À lander
 
@@ -25,7 +25,7 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 
 ## Journal
 
-- **FR-12** — « Journal » shows the project's changelog as the Projects page's « Journal des changements » does (`projects` FR-18), read again every 5 s, its « Blueprint » link opening that blueprint in the Projects page's side panel (`projects` FR-10), the Atelier closed, so that the person reads what landed where they land it.
+- **FR-12** — « Journal », a column on the right of the Atelier beside the segments, shows the project's changelog as the Projects page's « Journal des changements » does (`projects` FR-18), read again every 5 s while unfolded, its « Blueprint » link opening that blueprint in the Projects page's side panel (`projects` FR-10), the Atelier closed, so that the person reads what landed where they land it. « Replier le journal » folds it into a narrow strip on the right, the segments taking the width, and « Déplier le journal » opens it again; unfolded on first opening, the choice kept on this device. Below 1100 px it sits under the segments, the button of its title bar folding and unfolding it the same way.
 
 ## Whole Atelier
 

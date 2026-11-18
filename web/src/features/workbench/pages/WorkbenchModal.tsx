@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -7,6 +7,8 @@ import { useNow } from "../../../shared/lib/useNow.ts";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
+import { BackIcon, ChevronRightIcon, HistoryIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
@@ -33,16 +35,21 @@ interface ToastState {
 
 const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? error.code : null);
 
-// `workbench` FR-01 to FR-12: a project's Atelier, in a window over the page it was opened from; its landing entries,
-// its ideas and its journal, the segment and the item picked kept in the address (`?tab=`, `?entry=`, `?idea=`, beside `?atelier=`).
+// `workbench` FR-12: the journal folded or not, kept on this device.
+const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
+
+// `workbench` FR-01 to FR-12: a project's Atelier, in a window over the page it was opened from; its landing entries and
+// its ideas, the segment and the item picked kept in the address (`?tab=`, `?entry=`, `?idea=`, beside `?atelier=`), its journal on the right.
 export function WorkbenchModal({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get("tab"));
   const landings = useLandingsQuery(projectId);
   const ideas = useIdeasQuery(projectId);
   const projects = useProjectsQuery();
-  // `workbench` FR-12: the changelog, read while « Journal » shows.
-  const changelog = useProjectChangelogQuery(tab === "changelog" ? projectId : null);
+  const [isJournalFolded, setJournalFolded] = useState(() => readStored(JOURNAL_KEY) === true);
+  const journalId = useId();
+  // `workbench` FR-12: the changelog, read while the journal is unfolded.
+  const changelog = useProjectChangelogQuery(isJournalFolded ? null : projectId);
   const navigate = useNavigate();
   const sessions = useSessionsQuery();
   const settings = useProjectSettingsQuery(projectId);
@@ -79,6 +86,10 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
       return next;
     });
   const back = () => setParam({ entry: null, idea: null });
+  const toggleJournal = () => {
+    writeStored(JOURNAL_KEY, !isJournalFolded);
+    setJournalFolded(!isJournalFolded);
+  };
 
   // `workbench` FR-04: the yes sent says so; a refusal is worded by its code.
   const sendLand = (e: LandingEntry) =>
@@ -170,36 +181,54 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
       closeLabel={t("workbench.page.close")}
       onClose={onClose}
     >
-      <div className={styles.page} data-selected={isSelected ? "" : undefined}>
-      <div className={styles.tabs}>
-        <Segmented
-          label={t("workbench.page.tabs")}
-          options={[
-            { value: "landings" as const, label: t("workbench.tab.landings", { count: entries.length }) },
-            { value: "ideas" as const, label: t("workbench.tab.ideas", { count: ideaList.length }) },
-            { value: "changelog" as const, label: t("workbench.tab.changelog") },
-          ]}
-          value={tab}
-          onChange={(next) => setParam({ tab: next, entry: null, idea: null })}
-        />
-      </div>
-      {tab === "changelog" ? (
-        // `workbench` FR-12: as the Projects page's journal; « Blueprint » opens it there, the Atelier closed.
-        <main className={styles.journal}>
-          <ChangelogTimeline
-            changelog={{ isPending: changelog.isPending, error: changelog.isError ? changelog.error.message : null, text: changelog.data ?? null }}
-            today={localDay(now)}
-            blueprintFiles={new Set(project?.blueprints.map((b) => b.file))}
-            openPath={null}
-            onOpenFile={(file) => void navigate(`/projects?${new URLSearchParams({ project: projectId, file }).toString()}`)}
-          />
-        </main>
-      ) : (
-        <main className={styles.content}>
-          <div className={styles.list}>{listOf(tab)}</div>
-          <div className={styles.detail}>{detailOf(tab)}</div>
-        </main>
-      )}
+      <div className={styles.page} data-selected={isSelected ? "" : undefined} data-folded={isJournalFolded ? "" : undefined}>
+        <div className={styles.segments}>
+          <div className={styles.tabs}>
+            <Segmented
+              label={t("workbench.page.tabs")}
+              options={[
+                { value: "landings" as const, label: t("workbench.tab.landings", { count: entries.length }) },
+                { value: "ideas" as const, label: t("workbench.tab.ideas", { count: ideaList.length }) },
+              ]}
+              value={tab}
+              onChange={(next) => setParam({ tab: next, entry: null, idea: null })}
+            />
+          </div>
+          <main className={styles.content}>
+            <div className={styles.list}>{listOf(tab)}</div>
+            <div className={styles.detail}>{detailOf(tab)}</div>
+          </main>
+        </div>
+        {/* `workbench` FR-12: as the Projects page's journal, on the right, folded or not; « Blueprint » opens it there, the Atelier closed. */}
+        <aside className={styles.journal} aria-label={t("workbench.journal.title")}>
+          <div className={styles.journalHead}>
+            <IconButton
+              label={t(isJournalFolded ? "workbench.journal.unfold" : "workbench.journal.fold")}
+              aria-expanded={!isJournalFolded}
+              aria-controls={isJournalFolded ? undefined : journalId}
+              onClick={toggleJournal}
+            >
+              {isJournalFolded ? <BackIcon /> : <ChevronRightIcon />}
+            </IconButton>
+            <h3 className={styles.journalTitle}>
+              <span className={styles.journalIcon}>
+                <HistoryIcon />
+              </span>
+              <span className={styles.journalName}>{t("workbench.journal.title")}</span>
+            </h3>
+          </div>
+          {!isJournalFolded && (
+            <div id={journalId} className={styles.journalBody}>
+              <ChangelogTimeline
+                changelog={{ isPending: changelog.isPending, error: changelog.isError ? changelog.error.message : null, text: changelog.data ?? null }}
+                today={localDay(now)}
+                blueprintFiles={new Set(project?.blueprints.map((b) => b.file))}
+                openPath={null}
+                onOpenFile={(file) => void navigate(`/projects?${new URLSearchParams({ project: projectId, file }).toString()}`)}
+              />
+            </div>
+          )}
+        </aside>
       </div>
       {launching && (
         <NewSessionDialog
