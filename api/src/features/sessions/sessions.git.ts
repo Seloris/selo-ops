@@ -2,9 +2,12 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { AppError } from "../../shared/errors.js";
 
-// `session` BR-01: git runs read-only in a session's folder, when the person asks for its files, never on the 5 s poll.
+// `session` BR-01: git runs read-only in a session's folder, when the person asks for its files, never on the 5 s poll; the one
+// exception is `followRewrite` (BR-46), a single log of an open worktree session's folder, its failure never an error.
 
 const TIMEOUT_MS = 5000;
+// A recorded sha as git prints it; anything else never reaches git.
+const SHA = /^[0-9a-f]{4,40}$/i;
 // What git may print before it is stopped; the diff the response carries is cut shorter.
 const MAX_BUFFER = 1024 * 1024;
 export const DIFF_MAX = 200_000;
@@ -43,6 +46,8 @@ export interface GitDiffReader {
   commitStats(root: string, sha: string, files: readonly string[]): Promise<FileStat[] | null>;
   // The files of `files` changed against HEAD, then those git does not track yet, counted in full.
   uncommittedStats(root: string, files: readonly string[]): Promise<FileStat[]>;
+  // The recorded commits no longer on HEAD's branch (a rebase rewrote them), old sha to the sha of the branch's commit of the same subject, each used once.
+  followRewrite(root: string, commits: readonly { sha: string; subject: string }[]): Promise<Map<string, string>>;
 }
 
 interface GitResult {
@@ -159,6 +164,32 @@ export function createGitDiffReader(): GitDiffReader {
         stats.push({ file, status: "A", added: stat ? stat.added : 0, removed: stat ? stat.removed : 0 });
       }
       return stats;
+    },
+
+    async followRewrite(root, commits) {
+      const moved = new Map<string, string>();
+      // Only a hex sha reaches the log's comparison; the log itself takes no recorded text.
+      const recorded = commits.filter((c) => SHA.test(c.sha));
+      if (recorded.length === 0) return moved;
+      // shortcut: the branch's latest 500 commits, a rewrite older than that is not followed.
+      const log = await git(root, ["log", "-n", "500", "--format=%h%x09%s", "HEAD"]);
+      if (log.code !== 0) throw new GitFailedError();
+      const lines = wholeLines(log).split(/\r?\n/).filter((l) => l !== "").map((l) => ({ sha: l.slice(0, l.indexOf("\t")), subject: l.slice(l.indexOf("\t") + 1), isTaken: false }));
+      const hasSha = (line: { sha: string }, sha: string) => sha.toLowerCase().startsWith(line.sha) || line.sha.startsWith(sha.toLowerCase());
+      // A recorded commit still on the branch holds its line, so that no other one takes it.
+      const off = recorded.filter((c) => {
+        const line = lines.find((l) => !l.isTaken && hasSha(l, c.sha));
+        if (line) line.isTaken = true;
+        return line === undefined;
+      });
+      // Newest first, each log line used once: two recorded commits never show the same sha.
+      for (const c of [...off].reverse()) {
+        const line = lines.find((l) => !l.isTaken && l.subject === c.subject);
+        if (!line) continue;
+        line.isTaken = true;
+        moved.set(c.sha, line.sha);
+      }
+      return moved;
     },
   };
 }

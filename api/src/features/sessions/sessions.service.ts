@@ -617,6 +617,28 @@ export function createSessionService({
     return stored;
   };
 
+  // A rebase of a worktree's branch rewrites the commits a session recorded: each one gone from the branch is replaced by the
+  // branch's commit of the same subject. Git failing keeps what was recorded. shortcut: cached 30 s, one entry per folder, a
+  // rewrite shows within that; only a worktree's folder is read, the base branch's commits are never rewritten.
+  const followed = new Map<string, { key: string; at: number; moved: Map<string, string> }>();
+  const FOLLOW_MS = 30_000;
+  const followRewrite = async <C extends { sha: string; subject: string }>(root: string, commits: C[]): Promise<C[]> => {
+    if (commits.length === 0 || !WORKTREE_ROOT.test(root.replace(/\\/g, "/"))) return commits;
+    const key = commits.map((c) => c.sha).join(",");
+    const now = clock.now().getTime();
+    let hit = followed.get(root);
+    if (hit === undefined || hit.key !== key || now - hit.at > FOLLOW_MS) {
+      try {
+        hit = { key, at: now, moved: (await git.isCheckout(root)) ? await git.followRewrite(root, commits) : new Map() };
+      } catch {
+        hit = { key, at: now, moved: new Map() };
+      }
+      followed.set(root, hit);
+    }
+    const moved = hit.moved;
+    return moved.size === 0 ? commits : commits.map((c) => ({ ...c, sha: moved.get(c.sha) ?? c.sha }));
+  };
+
   const currentOf = (file: SessionFile) => file.current ?? file.runs.find((r) => !r.agentId) ?? null;
 
   // A session deleted in Claude Code is still the export's: never shown as outside selo (`session` BR-12, BR-14); nor is
@@ -762,8 +784,13 @@ export function createSessionService({
       const namedChildren = new Set(parentLinks.filter((p) => p.how === "named").map((p) => p.sessionId));
       const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (s.state === "working" || s.state === "starting")).map((s) => s.parentId));
       const isCarried = (s: Session) => !s.isClosed && (s.state === "turn-ended" || s.state === "job-done") && heldBy.has(s.id);
+      const carried = listed.map((s) => (isCarried(s) ? { ...s, state: "working" as const } : s));
+      const followedSessions: Session[] = [];
+      for (let i = 0; i < carried.length; i += GIT_PARALLEL) {
+        followedSessions.push(...(await Promise.all(carried.slice(i, i + GIT_PARALLEL).map(async (s) => (s.isClosed || s.isArchived ? s : { ...s, commits: await followRewrite(s.folder, s.commits) })))));
+      }
       return {
-        sessions: listed.map((s) => (isCarried(s) ? { ...s, state: "working" } : s)),
+        sessions: followedSessions,
         projects: projectsOf([...exportIds, ...outside.map(projectIdOfOutside), ...launched.map((l) => l.projectId)], projects, outsideGit),
         plugins: installedPlugins.read(),
       };
