@@ -95,16 +95,35 @@ describe("bug monitor", () => {
       const [launched] = ctx.launches;
       expect(slash(launched!.cwd)).toBe(seloOps);
       expect(launched!.isAutoMode).toBe(true);
-      expect(launched!.name).toContain(BUG_MONITOR_NAME);
+      expect(launched!.name).toBe("selo-ops · bug-monitor");
       expect(launched!.command).toContain(ctx.bugs.dir);
       expect(launched!.command).toContain(API_URL);
       await vi.waitFor(async () => expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: MONITOR_ID, name: BUG_MONITOR_NAME, updatedAt: ctx.clock.now() }]));
       expect((await list()).find((s) => s.id === MONITOR_ID)).toMatchObject({ name: BUG_MONITOR_NAME });
     });
 
-    it("names a new monitor « bug-monitor »", () => {
+    it("names a new monitor « selo-ops/bug-monitor »", () => {
       // Assert
-      expect(BUG_MONITOR_NAME).toBe("bug-monitor");
+      expect(BUG_MONITOR_NAME).toBe("selo-ops/bug-monitor");
+    });
+
+    it("renames the recorded monitor still named « bug-monitor » on a tick, never a name the person gave", async () => {
+      // Arrange
+      await switches(false);
+      await ctx.db.insert(appSettings).values({ key: "bugMonitorState", value: { sessionId: MONITOR_ID, events: [] } });
+      await ctx.db.insert(sessionNames).values([
+        { sessionId: MONITOR_ID, name: "bug-monitor", updatedAt: ctx.clock.now() },
+        { sessionId: OTHER_ID, name: "bug-monitor", updatedAt: ctx.clock.now() },
+      ]);
+      file(MONITOR_ID, seloOps, "working");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      const names = new Map((await ctx.db.select().from(sessionNames)).map((n) => [n.sessionId, n.name]));
+      expect(names.get(MONITOR_ID)).toBe(BUG_MONITOR_NAME);
+      expect(names.get(OTHER_ID)).toBe("bug-monitor");
     });
 
     it("flags the recorded monitor's session, and no other", async () => {

@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError } from "../../shared/errors.js";
-import { DEV_AGENT_NAME, DEV_AGENT_REQUEST } from "../launches/launches.prompt.js";
+import { DEV_AGENT_REQUEST, DEV_AGENT_ROLE, devAgentNameOf } from "../launches/launches.prompt.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { PushService } from "../push/push.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { disabledAgentsOf, isAgentDisabled } from "./sessions.agents.js";
-import { keptSessionIdOf, presenceOf, successorMover } from "./sessions.bugmonitor.js";
+import { keptSessionIdOf, legacyNameFixer, presenceOf, successorMover } from "./sessions.bugmonitor.js";
 import { messageOf, storeOf, type OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
 import type { SessionsResponse } from "./sessions.schema.js";
@@ -47,7 +47,7 @@ export function createDevAgents({
   clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write">;
-  projects: Pick<ProjectService, "rootOf">;
+  projects: Pick<ProjectService, "rootOf" | "launchTarget">;
   launches: Pick<LaunchService, "launch">;
   launcher: Pick<SessionLauncher, "currentSessionOf">;
   links: Pick<SessionLinkRepository, "list" | "saveMany">;
@@ -65,9 +65,12 @@ export function createDevAgents({
   // One start at a time per project, whatever the watch: a second « Agent dev » meanwhile gets the same session.
   const starting = new Map<string, Promise<string>>();
 
+  // `dev-agent` BR-01: « {project}/dev », the project named as the project list and the launch name it.
+  const nameOf = (projectId: string, root = projects.rootOf(projectId)) => devAgentNameOf(projects.launchTarget(projectId, root).name);
+
   const start = async (projectId: string): Promise<string> => {
     const root = projects.rootOf(projectId);
-    const launched = await launches.launch(projectId, { folder: root, command: DEV_AGENT_REQUEST, title: DEV_AGENT_REQUEST, isAutoMode: true, isOrchestrator: true, name: DEV_AGENT_NAME }, { isDevAgent: true });
+    const launched = await launches.launch(projectId, { folder: root, command: DEV_AGENT_REQUEST, title: DEV_AGENT_REQUEST, isAutoMode: true, isOrchestrator: true, name: nameOf(projectId, root) }, { isDevAgent: true });
     // shortcut: a dev agent that cannot be kept (`keptSessionIdOf`, as the bug monitor) is not recorded; it runs unrecorded
     // and the next « Agent dev » starts another; upgrade if seen.
     const sessionId = keptSessionIdOf(launched);
@@ -112,6 +115,7 @@ export function createDevAgents({
     // On the watch's tick, before the orchestrators' events, so that these go to a successor and stay while it is closed.
     watch() {
       const presences = new Map<string, ReturnType<typeof presenceOf>>();
+      const fixLegacyName = legacyNameFixer(names, clock);
       const presenceFor = (projectId: string) => presences.get(projectId) ?? presences.set(projectId, presenceOf(clock)).get(projectId)!;
 
       // `dev-agent` BR-05: the successor becomes the project's dev agent, an orchestrator with the predecessor's events;
@@ -135,6 +139,7 @@ export function createDevAgents({
           try {
             for (const [projectId, agent] of Object.entries(await update((state) => state))) {
               await follow(projectId, agent.sessionId, agent.predecessors).catch((error: unknown) => console.error("dev agent successor not recorded:", messageOf(error)));
+              await fixLegacyName(agent.sessionId, DEV_AGENT_ROLE, () => nameOf(projectId)).catch((error: unknown) => console.error("dev agent not renamed:", messageOf(error)));
             }
             // `dev-agent` BR-02: forgotten once the person archived it or once missing two reads in a row with no successor.
             await update((state) =>

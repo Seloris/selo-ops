@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Changed — In Sessions live, the bug monitor is now named « selo-ops/bug-monitor » and each project's dev agent « {project}/dev » (« selo-ops/dev », « kookiz/dev »), so you tell at a glance whose agent a session is; agents already running take their new name on their own, a name you gave them being kept.
 - Added — Beside the search of « Sessions live », now narrower, your Claude usage quotas: the share of the 5-hour limit and of the weekly limit already used, each with when it resets; they stay hidden whenever Claude cannot be read.
 - Added — Each session's row and card on « Sessions live » now show its current context size (« ctx 142 k »), the exact count on hover.
 - Changed — On « Bugs », a bug has a single « Lancer la correction » button (« Envoyer au moniteur » is gone): its window opens pre-filled, selo choosing the lane in a new worktree, every choice still yours to change, and the fix then shows under the bug monitor in Sessions live.

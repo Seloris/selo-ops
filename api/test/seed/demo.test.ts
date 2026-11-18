@@ -186,7 +186,7 @@ describe("demo", { timeout: 30_000 }, () => {
     // Assert
     const monitors = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.isBugMonitor);
     expect(monitors).toHaveLength(1);
-    expect(monitors[0]).toMatchObject({ name: "bug-monitor", isArchived: false });
+    expect(monitors[0]).toMatchObject({ name: "selo-ops/bug-monitor", isArchived: false });
   });
 
   it("holds the three « Worker Vérificateur » sessions as ordinary ones, two of them archived", async () => {

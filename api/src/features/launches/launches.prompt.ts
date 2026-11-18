@@ -96,9 +96,10 @@ export function orchestratorInstructionsOf({ apiUrl, projectId, folder }: { apiU
 5. A prompt that opens with « ${EVENTS_TITLE} » is Selo Ops telling you the states your children entered (BR-42), not the person: it answers no child. Tell the person briefly what is done and what waits on them (each child waiting, and its question), and relay nothing the person did not say.`;
 }
 
-// `dev-agent` BR-01: its launch's request and its name (`session` BR-37).
+// `dev-agent` BR-01: its launch's request, its role, and its name « {project}/{role} » (`session` BR-37).
 export const DEV_AGENT_REQUEST = "Agent dev";
-export const DEV_AGENT_NAME = "dev";
+export const DEV_AGENT_ROLE = "dev";
+export const devAgentNameOf = (project: string): string => `${project}/${DEV_AGENT_ROLE}`;
 
 // `dev-agent` BR-03: the rules that make an orchestrator the project's dev agent, restated at the end of each events
 // prompt (BR-04), so that a dev agent whose context was compacted still follows them.
@@ -109,11 +110,11 @@ const DEV_AGENT_RULES = `- Each new subject starts as /selo-flow:pilot {work} [-
 // `dev-agent` BR-03: the orchestrator instructions (`session` BR-39), then the dev agent's rules, which come first.
 export const devAgentInstructionsOf = (place: { apiUrl: string; projectId: string; folder: string }): string =>
   `${orchestratorInstructionsOf(place)}
-6. You are this project's dev agent (« ${DEV_AGENT_NAME} »): the person's one interlocutor for all its developments, kept for good. These rules come before steps 1 and 3:
+6. You are this project's dev agent (« ${DEV_AGENT_ROLE} »): the person's one interlocutor for all its developments, kept for good. These rules come before steps 1 and 3:
 ${DEV_AGENT_RULES}`;
 
 // `dev-agent` BR-04: the end of each events prompt sent to a dev agent.
 export const DEV_AGENT_REMINDER = `
 
-Reminder: you are this project's dev agent (« ${DEV_AGENT_NAME} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, and:
+Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, and:
 ${DEV_AGENT_RULES}`;

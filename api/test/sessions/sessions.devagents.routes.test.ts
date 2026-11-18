@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
-import { DEV_AGENT_NAME, DEV_AGENT_REQUEST } from "../../src/features/launches/launches.prompt.js";
+import { DEV_AGENT_REQUEST } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
@@ -15,6 +15,8 @@ import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 // children's events while closed too (a fake launcher here, never `claude`).
 
 const DEV_ID = LAUNCHED_SESSION_ID;
+// `dev-agent` BR-01: « {project}/dev », the project as the project list names it.
+const DEV_NAME = "ledger-api/dev";
 const DEV_JOB = "bg-1234";
 const NEXT_DEV_ID = "3a7c1e90-5b2d-4f86-8e14-c9d0b2a6f357";
 const SUCCESSOR_ID = "c4e2a817-9d3b-4f60-b5a1-7e8d0c2f9b34";
@@ -79,7 +81,7 @@ describe("dev agent", () => {
   };
 
   describe("POST /v1/projects/:id/dev-agent", () => {
-    it("starts one dev agent in the project's checkout, an orchestrator named « dev » in auto mode, its rules in its first prompt", async () => {
+    it("starts one dev agent in the project's checkout, an orchestrator named « ledger-api/dev » in auto mode, its rules in its first prompt", async () => {
       // Act
       const response = await open().expect(200);
 
@@ -94,7 +96,36 @@ describe("dev agent", () => {
       expect(launched!.command).toContain("landing question");
       expect(await recorded()).toEqual({ [projectId]: { sessionId: DEV_ID, predecessors: [] } });
       expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: DEV_ID, request: DEV_AGENT_REQUEST, launchedAt: ctx.clock.now() }]);
-      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: DEV_ID, name: DEV_AGENT_NAME, updatedAt: ctx.clock.now() }]);
+      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: DEV_ID, name: DEV_NAME, updatedAt: ctx.clock.now() }]);
+    });
+
+    it("names it after the project's name as the project list gives it, not its folder", async () => {
+      // Arrange
+      ctx.seed.project(buildProjectFile({ root, manifest: { name: "kookiz" } }));
+
+      // Act
+      await open().expect(200);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: DEV_ID, name: "kookiz/dev", updatedAt: ctx.clock.now() }]);
+    });
+
+    it("renames on a tick the recorded dev agent still named « dev », never a name the person gave", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [projectId]: { sessionId: DEV_ID, predecessors: [] } } });
+      await ctx.db.insert(sessionNames).values([
+        { sessionId: DEV_ID, name: "dev", updatedAt: ctx.clock.now() },
+        { sessionId: CHILD_ID, name: "dev", updatedAt: ctx.clock.now() },
+      ]);
+      file(DEV_ID, "working");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      const names = new Map((await ctx.db.select().from(sessionNames)).map((n) => [n.sessionId, n.name]));
+      expect(names.get(DEV_ID)).toBe(DEV_NAME);
+      expect(names.get(CHILD_ID)).toBe("dev");
     });
 
     it("opens the recorded dev agent on a second call, and starts one for two calls at once", async () => {
@@ -183,7 +214,7 @@ describe("dev agent", () => {
       const sessions = await list();
 
       // Assert
-      expect(sessions.find((s) => s.id === DEV_ID)).toMatchObject({ isDevAgent: true, isOrchestrator: true, name: DEV_AGENT_NAME, isClosed: true, canReply: true });
+      expect(sessions.find((s) => s.id === DEV_ID)).toMatchObject({ isDevAgent: true, isOrchestrator: true, name: DEV_NAME, isClosed: true, canReply: true });
       expect(sessions.find((s) => s.id === CHILD_ID)).toMatchObject({ isDevAgent: false, parentId: DEV_ID });
     });
   });
@@ -258,7 +289,7 @@ describe("dev agent", () => {
 
       // Assert
       expect(await recorded()).toEqual({ [projectId]: { sessionId: SUCCESSOR_ID, predecessors: [DEV_ID] } });
-      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: SUCCESSOR_ID, name: DEV_AGENT_NAME, updatedAt: ctx.clock.now() }]);
+      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: SUCCESSOR_ID, name: DEV_NAME, updatedAt: ctx.clock.now() }]);
       expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId])).toEqual([[CHILD_ID, SUCCESSOR_ID]]);
       expect((await ctx.db.select().from(sessionOrchestrators)).map((o) => o.sessionId)).toContain(SUCCESSOR_ID);
       await vi.waitFor(() => expect(ctx.resumes.map((r) => r.sessionId)).toEqual([SUCCESSOR_ID]));

@@ -22,8 +22,9 @@ export interface BugMonitorConfig {
   bugsDir: string;
 }
 
-// `bug-monitor` BR-01, `session` BR-37: its launch's request and its name.
-export const BUG_MONITOR_NAME = "bug-monitor";
+// `bug-monitor` BR-01, `session` BR-37: its role, its launch's request, and its name, « {owner project}/{role} ».
+export const BUG_MONITOR_ROLE = "bug-monitor";
+export const BUG_MONITOR_NAME = `selo-ops/${BUG_MONITOR_ROLE}`;
 // `session` BR-10: a run whose request opens with it is never the monitor's row request.
 export const BUG_EVENTS_TITLE = "Selo Ops : de nouvelles sessions « Job done » à analyser";
 
@@ -99,7 +100,7 @@ function rulesOf({ bugsDir, apiUrl, root }: Place): string {
       isAutoMode: true,
     },
   });
-  return `You are Selo Ops' bug monitor (« ${BUG_MONITOR_NAME} »). Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:
+  return `You are Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} »). Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:
 
 ${stepsOf({ bugsDir, apiUrl }, "start no session but the fixes Selo Ops sends you")}
 
@@ -147,7 +148,7 @@ function fixProposalOf({ apiUrl, root }: Place): string {
 export const bugAnalysisPromptOf = (place: Place, request: string, text: string, e: BugEvent) =>
   [
     text === "" ? request : `${request}\n${text}`,
-    `You analyse this session for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_NAME} ») does: the person sent it as a bug report, whatever its state, even one analysed before; their text above, when there is one, is your lead: they saw something wrong there. Talk to the person in French.\n\n${eventLines(e, 0)}`,
+    `You analyse this session for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} ») does: the person sent it as a bug report, whatever its state, even one analysed before; their text above, when there is one, is your lead: they saw something wrong there. Talk to the person in French.\n\n${eventLines(e, 0)}`,
     `${stepsOf(place, "start no session but the fixes the person accepts (step 6)")}\n${fixProposalOf(place)}`,
   ].join("\n\n");
 
@@ -203,6 +204,19 @@ export function successorMover({
     await parents.moveChildren(current, next);
     await links.saveMany([{ sessionId: next, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
     return next;
+  };
+}
+
+// `bug-monitor` BR-01, `dev-agent` BR-01: a kept session still named by its bare role, as before « {project}/{role} »,
+// takes its typed name; a name the person gave is kept. shortcut: checked once per session id and API run; drop once every
+// install has run it.
+export function legacyNameFixer(names: Pick<SessionNameRepository, "list" | "save">, clock: Clock) {
+  const checked = new Set<string>();
+  return async (sessionId: string, role: string, nameOf: () => string): Promise<void> => {
+    if (checked.has(sessionId)) return;
+    const found = (await names.list()).find((n) => n.sessionId === sessionId);
+    if (found?.name === role) await names.save({ sessionId, name: nameOf(), updatedAt: clock.now() });
+    checked.add(sessionId);
   };
 }
 
@@ -318,6 +332,7 @@ export function createBugMonitor({
       const presence = presenceOf(clock);
       let startAt = 0;
       const sender = eventSender({ sessions, stops, clock, inFlight, label: "bug monitor" });
+      const fixLegacyName = legacyNameFixer(names, clock);
 
       // `bug-monitor` BR-01: through the launch, as any CLI session; not awaited by the tick.
       const start = async () => {
@@ -326,7 +341,7 @@ export function createBugMonitor({
         try {
           const projectId = projects.projectIdOf(config.root);
           if (projectId === null) throw new Error(`the export lists no project for ${config.root}`);
-          const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_NAME, isAutoMode: true });
+          const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_ROLE, isAutoMode: true });
           // shortcut: a monitor that cannot be kept (`keptSessionIdOf`) is not followed, and another starts a minute later;
           // upgrade if seen.
           const sessionId = keptSessionIdOf(launched);
@@ -372,6 +387,7 @@ export function createBugMonitor({
               const added = isMonitorOn ? changed.filter((s) => s.state === "job-done" && !isMonitor(s.id)).map((s) => eventOf(s, projectNames)) : [];
               return { ...before, sessionId, events: [...before.events, ...added] };
             });
+            if (state.sessionId !== null) await fixLegacyName(state.sessionId, BUG_MONITOR_ROLE, () => BUG_MONITOR_NAME).catch((error: unknown) => console.error("bug monitor not renamed:", messageOf(error)));
             // `bug-monitor` BR-02: switched off, the recorded monitor stays as it is and is sent nothing.
             if (!isOn) return;
             if (state.sessionId === null) {
