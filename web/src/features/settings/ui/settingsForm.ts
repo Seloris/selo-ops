@@ -9,14 +9,20 @@ export type Role = Catalog["roles"][number];
 
 export type SeloOpsSettings = SeloSettings["seloOps"];
 
-// The window's choices: the preset, each role's model ("" follows the preset), the four switches, then Selo Ops' own.
+// `settings` BR-02: the approvals and the questions during the work, in the order the choices show them.
+type Levels = components["schemas"]["ProjectSeloSettings"]["effective"];
+export type Mode = Levels["mode"];
+export type Questions = Levels["questions"];
+export const MODES: Mode[] = ["manual", "supervised", "auto"];
+export const QUESTIONS: Questions[] = ["none", "business", "all"];
+
+// The window's choices: the preset, each role's model ("" follows the preset), routing, the mode and questions, then Selo Ops' own.
 export interface SettingsChoices {
   preset: string;
   roles: Record<Role, string>;
   isRouting: boolean;
-  isAutoCommit: boolean;
-  isAutoPilot: boolean;
-  isAutoLand: boolean;
+  mode: Mode;
+  questions: Questions;
   // app FR-13: « Lancer les sessions en CLI » (`settings` BR-05).
   isCliLaunch: boolean;
   // app FR-13: « Moniteur de bugs » (`bug-monitor` BR-02).
@@ -58,6 +64,10 @@ export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as Set
 // As the selo plugin reads a value: trimmed, empty as absent.
 const set = (v: string | null) => (v !== null && v.trim() !== "" ? v.trim() : null);
 
+// `settings` BR-02: an unknown mode or questions value reads as its default.
+export const modeOf = (value: string | null): Mode => MODES.find((m) => m === set(value)) ?? "manual";
+export const questionsOf = (value: string | null): Questions => QUESTIONS.find((q) => q === set(value)) ?? "all";
+
 // `settings` BR-02: an unknown preset reads as the default one.
 export function presetOf(value: string | null, catalog: Catalog): string {
   const preset = set(value);
@@ -69,9 +79,8 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     preset: presetOf(values.SELO_MODELS, catalog),
     roles: Object.fromEntries(catalog.roles.map((role) => [role, set(values[roleKey(role)]) ?? ""])) as Record<Role, string>,
     isRouting: values.SELO_ROUTING === "on",
-    isAutoCommit: values.SELO_COMMIT === "auto",
-    isAutoPilot: values.SELO_PILOT === "auto",
-    isAutoLand: values.SELO_LAND === "auto",
+    mode: modeOf(values.SELO_MODE),
+    questions: questionsOf(values.SELO_QUESTIONS),
     isCliLaunch: seloOps.cliLaunch,
     isBugMonitor: seloOps.bugMonitor,
     isPhone: seloOps.phone,
@@ -116,9 +125,9 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
     if (current.roles[role] !== initial.roles[role]) changes[roleKey(role)] = current.roles[role] === "" ? null : current.roles[role];
   }
   if (current.isRouting !== initial.isRouting) changes.SELO_ROUTING = current.isRouting ? "on" : null;
-  if (current.isAutoCommit !== initial.isAutoCommit) changes.SELO_COMMIT = current.isAutoCommit ? "auto" : null;
-  if (current.isAutoPilot !== initial.isAutoPilot) changes.SELO_PILOT = current.isAutoPilot ? "auto" : null;
-  if (current.isAutoLand !== initial.isAutoLand) changes.SELO_LAND = current.isAutoLand ? "auto" : null;
+  // `settings` BR-03: « Manuel » and « Toutes » leave `env`.
+  if (current.mode !== initial.mode) changes.SELO_MODE = current.mode === "manual" ? null : current.mode;
+  if (current.questions !== initial.questions) changes.SELO_QUESTIONS = current.questions === "all" ? null : current.questions;
   // `settings` BR-05: kept by Selo Ops, not in `env`; a delay out of bounds is left out (« Enregistrer » is disabled meanwhile).
   const seloOps: NonNullable<SettingChanges["seloOps"]> = {};
   if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;

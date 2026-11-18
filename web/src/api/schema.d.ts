@@ -2169,6 +2169,115 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/projects/{id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project's own SELO_MODE and SELO_QUESTIONS (its .claude/settings.local.json), with what they inherit and the effective values */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The project's own selo settings, the inherited and the effective ones */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectSeloSettings"];
+                    };
+                };
+                /** @description The export lists no such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Save a project's own SELO_MODE and SELO_QUESTIONS: the file read again, only these keys of its env block written, null removing one */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ProjectSeloSettingChanges"];
+                };
+            };
+            responses: {
+                /** @description The project's own selo settings, the inherited and the effective ones */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectSeloSettings"];
+                    };
+                };
+                /** @description An unknown key, or a value not allowed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The export lists no such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The file is unreadable: nothing written */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The file could not be written */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stats": {
         parameters: {
             query?: never;
@@ -2832,9 +2941,8 @@ export interface components {
             SELO_MODEL_RUNNER: string | null;
             SELO_MODEL_EXPLORER: string | null;
             SELO_ROUTING: string | null;
-            SELO_COMMIT: string | null;
-            SELO_PILOT: string | null;
-            SELO_LAND: string | null;
+            SELO_MODE: string | null;
+            SELO_QUESTIONS: string | null;
         };
         SeloOpsSettings: {
             cliLaunch: boolean;
@@ -2843,6 +2951,39 @@ export interface components {
             waitSeconds: number;
             whisperProgram: string | null;
             whisperModel: string | null;
+        };
+        ProjectSeloSettings: {
+            path: string;
+            /** @enum {string} */
+            state: "ok" | "missing" | "unreadable";
+            error: {
+                /** @enum {string} */
+                reason: "json" | "root" | "env";
+                line: number | null;
+                column: number | null;
+            } | null;
+            values: {
+                SELO_MODE: string | null;
+                SELO_QUESTIONS: string | null;
+            };
+            inherited: {
+                /** @enum {string} */
+                mode: "manual" | "supervised" | "auto";
+                /** @enum {string} */
+                questions: "all" | "business" | "none";
+            };
+            effective: {
+                /** @enum {string} */
+                mode: "manual" | "supervised" | "auto";
+                /** @enum {string} */
+                questions: "all" | "business" | "none";
+            };
+        };
+        ProjectSeloSettingChanges: {
+            /** @enum {string|null} */
+            SELO_MODE: "manual" | "supervised" | "auto" | null;
+            /** @enum {string|null} */
+            SELO_QUESTIONS: "all" | "business" | "none" | null;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -2860,11 +3001,9 @@ export interface components {
             /** @enum {string|null} */
             SELO_ROUTING?: "on" | null;
             /** @enum {string|null} */
-            SELO_COMMIT?: "auto" | null;
+            SELO_MODE?: "supervised" | "auto" | null;
             /** @enum {string|null} */
-            SELO_PILOT?: "auto" | null;
-            /** @enum {string|null} */
-            SELO_LAND?: "auto" | null;
+            SELO_QUESTIONS?: "business" | "none" | null;
             seloOps?: {
                 cliLaunch?: boolean;
                 bugMonitor?: boolean;

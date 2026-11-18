@@ -52,6 +52,44 @@
   overflow-wrap: anywhere;
 }
 
+/* projects FR-28: the project's own selo settings, under its facts. */
+.seloSettings {
+  display: grid;
+  gap: 6px;
+  font-size: 0.86em;
+}
+
+.seloSettingsTitle {
+  color: var(--text-muted);
+}
+
+.seloSettingsRows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* projects FR-29: an unreadable file leaves both choices disabled. */
+.seloSettingsRows:disabled {
+  opacity: 0.5;
+}
+
+.seloSetting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.seloSettingName {
+  font-weight: 600;
+}
+
 .worktrees {
   display: flex;
   flex-wrap: wrap;

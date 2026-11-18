@@ -66,6 +66,7 @@ import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useAgentMutation } from "../data/useAgentMutation.ts";
 import type { AgentActions } from "../ui/AgentControls.tsx";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, isFreeSession, launchErrorKey, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
@@ -280,6 +281,8 @@ export function SessionsLivePage() {
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
+  // sessions-live FR-45: « Questions » preset with the project the window shows.
+  const shownQuestions = useShownProjectQuestions(newSession !== null);
   const projectsQuery = useProjectsQuery({ enabled: newSession !== null || (selected !== null && isFreeSession(selected)) });
   const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
@@ -1134,6 +1137,8 @@ export function SessionsLivePage() {
             isPending: launch.isPending,
             error: launchError,
           }}
+          projectQuestions={shownQuestions.projectQuestions}
+          onProjectShown={shownQuestions.onProjectShown}
           onRecapOpen={() => launch.reset()}
           onLaunch={startSession}
           // A start under way finishes in the window: its toast or its error stays seen.

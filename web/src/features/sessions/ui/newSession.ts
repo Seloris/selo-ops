@@ -2,6 +2,7 @@ import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { Session } from "../data/sessionView.ts";
 import { titleText } from "./sessionText.ts";
+import type { Questions } from "../../settings/ui/settingsForm.ts";
 
 export type ProjectOverview = components["schemas"]["ProjectOverview"];
 export type Blueprint = components["schemas"]["Blueprint"];
@@ -17,11 +18,11 @@ export type SimpleCard = "question" | "grill" | "quick" | "deliberate" | "mockup
 const SIMPLE_CARDS: SimpleCard[] = ["question", "grill", "quick", "deliberate", "mockup", "orchestrate"];
 // The pilot's lane flag each « Développer » card gives.
 const PILOT_FLAGS: Partial<Record<SimpleCard, string>> = { quick: "fastlane", deliberate: "blueprint", mockup: "mockup" };
-// The three pilot cards: they offer « Autonome », « Nouveau worktree » and « Reprendre ».
+// The three pilot cards: they offer « Questions », « Nouveau worktree » and « Reprendre ».
 export const isPilotCard = (card: SimpleCard) => PILOT_FLAGS[card] !== undefined;
 
 // sessions-live FR-46: what the « Avancé » mode offers, in its groups and order.
-// `autonomous`: « Confier à l'agent », the pilot with `— autonomous`; `pilot`: « Laisser selo choisir la voie ».
+// `autonomous`: « Confier à l'agent », the pilot with `--questions none`; `pilot`: « Laisser selo choisir la voie ».
 // `orchestrate`: « Orchestrer », the request alone, Selo Ops adding its orchestrator instructions (FR-90).
 export type SkillId = "autonomous" | "orchestrate" | "pilot" | "fastlane" | "mockup" | "blueprint" | "build" | "grill" | "review" | "try" | "free";
 export type SkillGroup = "do" | "check" | "free";
@@ -71,8 +72,8 @@ export interface NewSessionForm {
   newWorktree: boolean;
   // FR-96: the free session's exchange attached, sent whatever is chosen.
   exchange: Exchange | null;
-  // FR-45: « Autonome », for the three pilot cards of « Simple ».
-  isAutonomous: boolean;
+  // FR-45: « Questions », for the three pilot cards of « Simple », preset with the project's.
+  questions: Questions;
   // FR-102: the orchestrator the session starts under, whatever is chosen.
   parent: Exchange | null;
 }
@@ -94,17 +95,16 @@ export const EMPTY_FORM: NewSessionForm = {
   mockupFile: null,
   newWorktree: true,
   exchange: null,
-  isAutonomous: true,
+  questions: "all",
   parent: null,
 };
 
-// sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Autonome », « Nouveau worktree » and « Mode auto »
-// chosen last, as the browser keeps them.
+// sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last,
+// as the browser keeps them; « Questions » comes from the project instead (FR-45).
 export interface NewSessionPrefs {
   mode: Mode;
   card: SimpleCard;
   newWorktree: boolean;
-  isAutonomous: boolean;
   isAutoMode: boolean;
 }
 // A new key: the choices kept under the old one are dropped once, so that every window opens on the new defaults.
@@ -112,7 +112,7 @@ export const PREFS_KEY = "selo-ops/new-session-v3";
 export function parsePrefs(raw: unknown): NewSessionPrefs {
   const r = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   const card = SIMPLE_CARDS.find((c) => c === r.card) ?? "quick";
-  return { mode: r.mode === "advanced" ? "advanced" : "simple", card, newWorktree: r.newWorktree !== false, isAutonomous: r.isAutonomous !== false, isAutoMode: r.isAutoMode !== false };
+  return { mode: r.mode === "advanced" ? "advanced" : "simple", card, newWorktree: r.newWorktree !== false, isAutoMode: r.isAutoMode !== false };
 }
 
 export const usesBlueprint = (f: NewSessionForm) => f.skill === "build" || (f.skill === "autonomous" && f.fromBlueprint);
@@ -131,7 +131,7 @@ export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWo
 // The selo skill a choice runs: both pilot choices run `/selo-flow:pilot`.
 export const seloSkillOf = (skill: SkillId) => (skill === "autonomous" ? "pilot" : skill);
 
-// sessions-live FR-46, FR-47: each option a skill takes, as its selo flag; the mockup first, `— autonomous` last.
+// sessions-live FR-46, FR-47: each option a skill takes, as its selo flag; the mockup first.
 function flagsOf(f: NewSessionForm): string[] {
   const flags: string[] = [];
   if (hasMockupOption(f.skill) && f.mockupFile !== null) flags.push(`mockup ${f.mockupFile}`);
@@ -143,26 +143,25 @@ function flagsOf(f: NewSessionForm): string[] {
   if (f.skill === "build" && f.stage !== null) flags.push(`stage ${f.stage}`);
   if (hasNoBrowser(f.skill) && f.noBrowser) flags.push("no browser");
   if (isNewWorktree(f)) flags.push("worktree");
-  if (f.skill === "autonomous") flags.push("autonomous");
   return flags;
 }
 
 const joined = (parts: string[]) => parts.filter((part) => part !== "").join(" ");
 
-// sessions-live FR-47: « Simple » runs the pilot on the card's lane, or builds a chosen blueprint without « Autonome »;
+// sessions-live FR-47: « Simple » runs the pilot on the card's lane, or on a chosen blueprint, `--questions` last;
 // « Me faire challenger » the grill; « Plusieurs sujets » (FR-90) and « Question / recherche » give the request alone.
 function simpleCommand(f: NewSessionForm): string {
   if (f.card === "grill") return joined(["/selo-flow:grill", f.request.trim()]);
   const lane = PILOT_FLAGS[f.card];
   if (lane === undefined) return f.request.trim();
-  const autonomous = f.isAutonomous ? ["— autonomous"] : [];
-  if (f.resume?.kind === "blueprint") return f.isAutonomous ? joined(["/selo-flow:pilot", f.resume.file, ...autonomous]) : `/selo-flow:build ${f.resume.file}`;
+  const questions = `--questions ${f.questions}`;
+  if (f.resume?.kind === "blueprint") return joined(["/selo-flow:pilot", f.resume.file, questions]);
   const mockupFile = f.resume?.kind === "mockup" ? f.resume.file : null;
   // A chosen mockup is drawn already: « Maquetter d'abord » then builds it, the other cards keep their lane after it.
   const mockup = mockupFile === null ? [] : [`— mockup ${mockupFile}`];
   const flags = lane === "mockup" ? (mockupFile === null ? ["— mockup"] : mockup) : [...mockup, `— ${lane}`];
   const worktree = isNewWorktree(f) ? ["— worktree"] : [];
-  return joined(["/selo-flow:pilot", f.request.trim(), ...flags, ...worktree, ...autonomous]);
+  return joined(["/selo-flow:pilot", f.request.trim(), ...flags, ...worktree, questions]);
 }
 
 // FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).
@@ -208,7 +207,9 @@ export function commandOf(f: NewSessionForm): string {
   if (f.mode === "simple") return simpleCommand(f);
   const subject = usesBlueprint(f) ? (f.blueprintFile ?? "") : joined([f.request.trim(), ...f.touches.map((file) => `@${file}`)]);
   if (f.skill === "free" || f.skill === "orchestrate") return subject;
-  return joined([`/selo-flow:${seloSkillOf(f.skill)}`, subject, ...flagsOf(f).map((flag) => `— ${flag}`)]);
+  // FR-47: « Confier à l'agent » goes to the end with no question.
+  const questions = f.skill === "autonomous" ? ["--questions none"] : [];
+  return joined([`/selo-flow:${seloSkillOf(f.skill)}`, subject, ...flagsOf(f).map((flag) => `— ${flag}`), ...questions]);
 }
 
 export function canOpen(f: NewSessionForm): boolean {

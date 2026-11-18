@@ -180,6 +180,11 @@
   padding: 8px 12px;
 }
 
+/* A choice among a few: no switch to align its description on. */
+.choice .desc {
+  padding-left: 0;
+}
+
 .flag {
   font-family: var(--font-mono);
   font-size: 0.78em;

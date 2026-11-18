@@ -19,9 +19,8 @@ const empty: SettingValues = {
   SELO_MODEL_RUNNER: null,
   SELO_MODEL_EXPLORER: null,
   SELO_ROUTING: null,
-  SELO_COMMIT: null,
-  SELO_PILOT: null,
-  SELO_LAND: null,
+  SELO_MODE: null,
+  SELO_QUESTIONS: null,
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
@@ -62,21 +61,29 @@ describe("changesOf", () => {
   });
 
   it("writes what moved and removes what came back to its default", () => {
-    const initial = choicesOf({ ...empty, SELO_COMMIT: "auto", SELO_MODEL_RUNNER: "sonnet" }, catalog, off);
-    const current = { ...initial, preset: "lean", isRouting: true, isAutoCommit: false, roles: { ...initial.roles, reviewer: "fable", runner: "" } };
+    const initial = choicesOf({ ...empty, SELO_MODE: "supervised", SELO_MODEL_RUNNER: "sonnet" }, catalog, off);
+    const current = { ...initial, preset: "lean", isRouting: true, mode: "manual" as const, roles: { ...initial.roles, reviewer: "fable", runner: "" } };
     expect(changesOf(initial, current, catalog)).toEqual({
       SELO_MODELS: "lean",
       SELO_MODEL_REVIEWER: "fable",
       SELO_MODEL_RUNNER: null,
       SELO_ROUTING: "on",
-      SELO_COMMIT: null,
+      SELO_MODE: null,
     });
   });
 
-  it("writes SELO_PILOT and SELO_LAND as auto, and removes them when set back to ask", () => {
-    const initial = choicesOf({ ...empty, SELO_LAND: "auto" }, catalog, off);
-    expect(initial).toMatchObject({ isAutoPilot: false, isAutoLand: true });
-    expect(changesOf(initial, { ...initial, isAutoPilot: true, isAutoLand: false }, catalog)).toEqual({ SELO_PILOT: "auto", SELO_LAND: null });
+  it("reads the mode and the questions, an unknown value as its default (settings BR-02)", () => {
+    expect(choicesOf({ ...empty, SELO_MODE: "auto", SELO_QUESTIONS: "business" }, catalog, off)).toMatchObject({ mode: "auto", questions: "business" });
+    expect(choicesOf({ ...empty, SELO_MODE: "turbo", SELO_QUESTIONS: "some" }, catalog, off)).toMatchObject({ mode: "manual", questions: "all" });
+    expect(choicesOf(empty, catalog, off)).toMatchObject({ mode: "manual", questions: "all" });
+  });
+
+  it("writes SELO_MODE and SELO_QUESTIONS, and removes them when set back to Manuel and Toutes", () => {
+    const initial = choicesOf({ ...empty, SELO_MODE: "auto" }, catalog, off);
+    expect(changesOf(initial, { ...initial, mode: "supervised", questions: "none" }, catalog)).toEqual({ SELO_MODE: "supervised", SELO_QUESTIONS: "none" });
+    expect(changesOf(initial, { ...initial, mode: "manual" }, catalog)).toEqual({ SELO_MODE: null });
+    const business = choicesOf({ ...empty, SELO_QUESTIONS: "business" }, catalog, off);
+    expect(changesOf(business, { ...business, questions: "all" }, catalog)).toEqual({ SELO_QUESTIONS: null });
   });
 
   it("removes the preset's key when it is set back to the default", () => {
@@ -130,9 +137,9 @@ describe("changesOf", () => {
   });
 
   it("names the Whisper paths the API refused, from its field errors (app FR-21)", () => {
-    const sent = { SELO_COMMIT: "auto" as const, seloOps: { whisperProgram: "whisper-cli.exe", whisperModel: "D:/models/absent.bin" } };
+    const sent = { SELO_MODE: "auto" as const, seloOps: { whisperProgram: "whisper-cli.exe", whisperModel: "D:/models/absent.bin" } };
     expect(refusedPaths({ errors: { "body.seloOps.whisperModel": ["File not found: D:/models/absent.bin"] } }, sent)).toEqual({ whisperModel: "D:/models/absent.bin" });
-    expect(refusedPaths({ errors: { "body.seloOps.whisperProgram": ["File not found"], "body.SELO_COMMIT": ["bad"] } }, sent)).toEqual({ whisperProgram: "whisper-cli.exe" });
+    expect(refusedPaths({ errors: { "body.seloOps.whisperProgram": ["File not found"], "body.SELO_MODE": ["bad"] } }, sent)).toEqual({ whisperProgram: "whisper-cli.exe" });
     expect(refusedPaths({ detail: "The settings file could not be written" }, sent)).toEqual({});
     expect(refusedPaths(undefined, undefined)).toEqual({});
   });
@@ -191,15 +198,14 @@ describe("presetSummary", () => {
 
 describe("previewOf", () => {
   it("lists the keys env will hold, each marked new, changed or kept", () => {
-    const values = { ...empty, SELO_MODELS: "lean", SELO_COMMIT: "auto", SELO_MODEL_EXPLORER: "gpt" };
-    const preview = previewOf(values, { SELO_MODELS: null, SELO_MODEL_REVIEWER: "fable", SELO_COMMIT: "auto", SELO_ROUTING: "on", SELO_PILOT: "auto", SELO_LAND: "auto" });
+    const values = { ...empty, SELO_MODELS: "lean", SELO_MODE: "auto", SELO_MODEL_EXPLORER: "gpt" };
+    const preview = previewOf(values, { SELO_MODELS: null, SELO_MODEL_REVIEWER: "fable", SELO_MODE: "auto", SELO_ROUTING: "on", SELO_QUESTIONS: "none" });
     expect(preview).toEqual([
       { key: "SELO_MODEL_REVIEWER", value: "fable", mark: "add" },
       { key: "SELO_MODEL_EXPLORER", value: "gpt", mark: "same" },
       { key: "SELO_ROUTING", value: "on", mark: "add" },
-      { key: "SELO_COMMIT", value: "auto", mark: "same" },
-      { key: "SELO_PILOT", value: "auto", mark: "add" },
-      { key: "SELO_LAND", value: "auto", mark: "add" },
+      { key: "SELO_MODE", value: "auto", mark: "same" },
+      { key: "SELO_QUESTIONS", value: "none", mark: "add" },
     ]);
   });
 

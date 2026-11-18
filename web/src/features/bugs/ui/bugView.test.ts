@@ -43,9 +43,9 @@ describe("fixRequestOf", () => {
 });
 
 describe("fixPresetOf", () => {
-  it("opens on the pilot choosing the lane, in a new worktree, autonomous, whatever the remembered choices", () => {
-    const remembered = { ...EMPTY_FORM, mode: "simple" as const, card: "quick" as const, newWorktree: false, isAutonomous: false };
-    expect(commandOf({ ...remembered, ...fixPresetOf("/selo-flow:pilot Garde le filtre") })).toBe("/selo-flow:pilot Garde le filtre — worktree — autonomous");
+  it("opens on the pilot choosing the lane, in a new worktree, with no question, whatever the remembered choices", () => {
+    const remembered = { ...EMPTY_FORM, mode: "simple" as const, card: "quick" as const, newWorktree: false, questions: "all" as const };
+    expect(commandOf({ ...remembered, ...fixPresetOf("/selo-flow:pilot Garde le filtre") })).toBe("/selo-flow:pilot Garde le filtre — worktree --questions none");
   });
 });
 

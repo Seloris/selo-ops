@@ -47,6 +47,7 @@ import {
   type SkillId,
   type SpecSheet,
 } from "./newSession.ts";
+import { QUESTIONS, type Questions } from "../../settings/ui/settingsForm.ts";
 import styles from "./NewSessionDialog.module.css";
 
 const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill.${skill}.${part}` as MessageKey;
@@ -103,6 +104,8 @@ export function NewSessionDialog({
   onRecapOpen,
   onLaunch,
   onClose,
+  projectQuestions,
+  onProjectShown,
 }: {
   // null while the projects are read.
   projects: ProjectOverview[] | null;
@@ -120,9 +123,13 @@ export function NewSessionDialog({
   onRecapOpen(): void;
   onLaunch(request: LaunchRequest): void;
   onClose(): void;
+  // FR-45: the effective SELO_QUESTIONS of the project it names (`settings` BR-08), undefined while not read.
+  projectQuestions: { projectId: string; questions: Questions } | undefined;
+  // FR-45: the project « Dans » shows, so that the page reads its settings.
+  onProjectShown(projectId: string | null): void;
 }) {
   const [projectId, setProjectId] = useState<string | null>(null);
-  const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, isAutonomous: prefs.isAutonomous, ...preset });
+  const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, ...preset });
   const [isAutoMode, setAutoMode] = useState(prefs.isAutoMode);
   // FR-61: the recap's name, empty at each window, kept across « Retour ».
   const [name, setName] = useState("");
@@ -154,17 +161,27 @@ export function NewSessionDialog({
   const target = project ? folderOf(project, form) : null;
   const isReady = project !== null && canOpen(form);
 
+  // FR-45: « Questions » preset with the project's when the window opens and when « Dans » changes, then as chosen.
+  const shownId = project?.id ?? null;
+  const [presetFor, setPresetFor] = useState<string | null>(null);
+  useEffect(() => onProjectShown(shownId), [shownId, onProjectShown]);
+  if (shownId !== null && projectQuestions?.projectId === shownId && presetFor !== shownId) {
+    setPresetFor(shownId);
+    setForm((f) => ({ ...f, questions: projectQuestions.questions }));
+  }
+
   const update = (patch: Partial<NewSessionForm>) => {
     const next = { ...form, ...patch };
+    // FR-45: a « Questions » chosen before the project's arrives is kept.
+    if (patch.questions !== undefined) setPresetFor(shownId);
     setForm(next);
     setCopied(null);
     // FR-49: only the choice the person changed is remembered, so that a preset's (FR-96, FR-102) never is.
-    if (next.mode !== form.mode || next.card !== form.card || next.newWorktree !== form.newWorktree || next.isAutonomous !== form.isAutonomous)
+    if (next.mode !== form.mode || next.card !== form.card || next.newWorktree !== form.newWorktree)
       onPrefs({
         ...(next.mode !== form.mode ? { mode: next.mode } : {}),
         ...(next.card !== form.card ? { card: next.card } : {}),
         ...(next.newWorktree !== form.newWorktree ? { newWorktree: next.newWorktree } : {}),
-        ...(next.isAutonomous !== form.isAutonomous ? { isAutonomous: next.isAutonomous } : {}),
       });
   };
   const openRecap = () => {
@@ -303,7 +320,21 @@ export function NewSessionDialog({
           {requestArea(t("sessions.new.what"), t("sessions.new.whatPlaceholder"), true)}
         </>
       )}
-      {isPilot && option(t("sessions.new.autonomous"), "— autonomous", t("sessions.new.autonomousHint"), form.isAutonomous, (on) => update({ isAutonomous: on }))}
+      {isPilot && (
+        <div className={styles.option}>
+          <span className={styles.optionName}>{t("sessions.new.questions")}</span>
+          <code className={styles.flag}>--questions {form.questions}</code>
+          <span className={styles.hint}>{t(`sessions.new.questionsHint.${form.questions}`)}</span>
+          <span className={styles.wide}>
+            <Segmented
+              label={t("sessions.new.questions")}
+              value={form.questions}
+              onChange={(questions) => update({ questions })}
+              options={QUESTIONS.map((q) => ({ value: q, label: t(`sessions.new.questions.${q}`) }))}
+            />
+          </span>
+        </div>
+      )}
       {worktreeOption()}
       {isPilot && form.resume === null && resumables.length > 0 && (
         <>

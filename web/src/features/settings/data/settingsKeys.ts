@@ -6,6 +6,9 @@ export const settingsKeys = {
   cliLaunch: ["cli-launch"] as const,
   // app FR-05, sessions-live FR-42: the notify choice, the same on every device.
   notify: ["notify"] as const,
+  // `settings` BR-08: a project's own SELO_MODE and SELO_QUESTIONS, with what they inherit.
+  projects: ["project-settings"] as const,
+  project: (projectId: string) => [...settingsKeys.projects, projectId] as const,
   // app FR-16: the VAPID public key a device subscribes with.
   pushKey: ["push-key"] as const,
 };

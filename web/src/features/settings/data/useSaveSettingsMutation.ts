@@ -16,6 +16,8 @@ export function useSaveSettingsMutation() {
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: settingsKeys.all });
       await queryClient.invalidateQueries({ queryKey: settingsKeys.cliLaunch });
+      // What a project's « Hérité » stands for (`settings` BR-08).
+      await queryClient.invalidateQueries({ queryKey: settingsKeys.projects });
     },
   });
 }

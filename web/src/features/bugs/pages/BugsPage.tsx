@@ -18,6 +18,7 @@ import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/use
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { BugsFailure, useBugsQuery } from "../data/useBugsQuery.ts";
 import { useDeleteBugMutation } from "../data/useDeleteBugMutation.ts";
@@ -52,6 +53,8 @@ export function BugsPage() {
   const remove = useDeleteBugMutation();
   // bugs FR-09: the bug whose deletion the confirmation asks.
   const [deleting, setDeleting] = useState<Bug | null>(null);
+  // sessions-live FR-45: « Questions » preset with the project the window shows.
+  const shownQuestions = useShownProjectQuestions(fixing !== null);
   const projects = useProjectsQuery({ enabled: fixing !== null });
   const selectedId = params.get("bug");
   const select = (id: string | null) =>
@@ -203,6 +206,8 @@ export function BugsPage() {
           onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
           onCopy={copyText}
           launch={{ isPending: launch.isPending, error: launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message } }}
+          projectQuestions={shownQuestions.projectQuestions}
+          onProjectShown={shownQuestions.onProjectShown}
           onRecapOpen={() => launch.reset()}
           onLaunch={(request) => startFix(fixing, request)}
           // A start under way finishes in the window: its toast or its error stays seen.

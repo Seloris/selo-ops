@@ -29,6 +29,9 @@ import { ProjectPanel, type PanelSubject } from "../ui/ProjectPanel.tsx";
 import type { LiveItem } from "../ui/ProjectParts.tsx";
 import type { QuestionsState } from "../ui/QuestionsTab.tsx";
 import { DEBT_FILE, IDEAS_FILE, ProjectView } from "../ui/ProjectView.tsx";
+import { ProjectSeloSettings } from "../ui/ProjectSeloSettings.tsx";
+import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
+import { useSaveProjectSettingsMutation } from "../../settings/data/useSaveProjectSettingsMutation.ts";
 import styles from "./ProjectsPage.module.css";
 
 const PANEL_WIDTH_KEY = "selo-ops/projects/panel-width";
@@ -191,6 +194,21 @@ export function ProjectsPage() {
   };
 
   const toastId = useRef(0);
+  // projects FR-28: the project's own selo settings, saved at once.
+  const projectSettings = useProjectSettingsQuery(project ? project.id : null);
+  const saveProjectSettings = useSaveProjectSettingsMutation();
+  const isSavingHere = saveProjectSettings.isPending && saveProjectSettings.variables.projectId === project?.id;
+  const isFailedHere = saveProjectSettings.isError && saveProjectSettings.variables.projectId === project?.id;
+  const saveSettings = (projectId: string, changes: Parameters<typeof saveProjectSettings.mutate>[0]["changes"]) =>
+    saveProjectSettings.mutate(
+      { projectId, changes },
+      {
+        onSuccess: () => {
+          toastId.current += 1;
+          setToast({ id: toastId.current, title: t("projects.settings.saved") });
+        },
+      },
+    );
   const copy = async (prompt: string) => {
     toastId.current += 1;
     const isCopied = await copyText(prompt);
@@ -264,6 +282,15 @@ export function ProjectsPage() {
                     onAsk={() => setAddress({ file: null, ask: "project" })}
                     onAskSpecs={() => setAddress({ file: null, ask: "specs" })}
                     onCopy={(prompt) => void copy(prompt)}
+                    seloSettings={
+                      <ProjectSeloSettings
+                        settings={projectSettings.data}
+                        error={projectSettings.isError ? projectSettings.error.message : null}
+                        saving={isSavingHere ? saveProjectSettings.variables.changes : undefined}
+                        saveError={isFailedHere ? saveProjectSettings.error.message : null}
+                        onSave={(changes) => saveSettings(project.id, changes)}
+                      />
+                    }
                   />
                 ) : (
                   <>

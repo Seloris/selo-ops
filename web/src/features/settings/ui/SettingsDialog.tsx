@@ -24,6 +24,8 @@ import {
   type SeloSettings,
   type SettingChanges,
   type SettingsChoices,
+  MODES,
+  QUESTIONS,
   WAIT_PRESETS,
   waitSecondsOf,
   WHISPER_PATHS,
@@ -237,31 +239,26 @@ export function SettingsDialog({
             </span>
             <span className={styles.desc}>{t("settings.routing.desc")}</span>
           </div>
-          <div className={styles.option}>
-            <Switch
-              label={t("settings.commit.label")}
-              checked={choices.isAutoCommit}
-              disabled={isUnreadable}
-              onChange={(isAutoCommit) => setChoices((c) => ({ ...c, isAutoCommit }))}
+          <div className={`${styles.option} ${styles.choice}`}>
+            <span className={styles.name}>{t("settings.mode.label")}</span>
+            <Segmented label={t("settings.mode.label")} value={choices.mode} onChange={(mode) => setChoices((c) => ({ ...c, mode }))} options={MODES.map((m) => ({ value: m, label: t(`settings.mode.${m}`) }))} />
+            <span className={styles.flag}>
+              SELO_MODE = <b>{choices.mode}</b>
+            </span>
+            <span className={styles.desc}>{t(`settings.mode.${choices.mode}Desc`)}</span>
+          </div>
+          <div className={`${styles.option} ${styles.choice}`}>
+            <span className={styles.name}>{t("settings.questions.label")}</span>
+            <Segmented
+              label={t("settings.questions.label")}
+              value={choices.questions}
+              onChange={(questions) => setChoices((c) => ({ ...c, questions }))}
+              options={QUESTIONS.map((q) => ({ value: q, label: t(`settings.questions.${q}`) }))}
             />
             <span className={styles.flag}>
-              SELO_COMMIT = <b>{choices.isAutoCommit ? "auto" : "ask"}</b>
+              SELO_QUESTIONS = <b>{choices.questions}</b>
             </span>
-            <span className={styles.desc}>{t("settings.commit.desc")}</span>
-          </div>
-          <div className={styles.option}>
-            <Switch label={t("settings.pilot.label")} checked={choices.isAutoPilot} disabled={isUnreadable} onChange={(isAutoPilot) => setChoices((c) => ({ ...c, isAutoPilot }))} />
-            <span className={styles.flag}>
-              SELO_PILOT = <b>{choices.isAutoPilot ? "auto" : "ask"}</b>
-            </span>
-            <span className={styles.desc}>{t("settings.pilot.desc")}</span>
-          </div>
-          <div className={styles.option}>
-            <Switch label={t("settings.land.label")} checked={choices.isAutoLand} disabled={isUnreadable} onChange={(isAutoLand) => setChoices((c) => ({ ...c, isAutoLand }))} />
-            <span className={styles.flag}>
-              SELO_LAND = <b>{choices.isAutoLand ? "auto" : "ask"}</b>
-            </span>
-            <span className={styles.desc}>{t("settings.land.desc")}</span>
+            <span className={styles.desc}>{t(`settings.questions.${choices.questions}Desc`)}</span>
           </div>
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
