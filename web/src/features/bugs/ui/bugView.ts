@@ -85,7 +85,7 @@ export function fixAvailability(bug: Bug, seloOpsProject: BugsResponse["seloOpsP
 
 export const fixBlockText = (block: Exclude<FixAvailability, "hidden" | "ready">) => (block === "noProject" ? t("bugs.fix.noProject") : t(`sessions.new.${block}`));
 
-// bugs FR-05: the request the window opens with; its « Confier à l'agent » card adds `/selo-flow:pilot` itself.
+// bugs FR-05: the request the window opens with; its « Rapide » card adds `/selo-flow:pilot` itself.
 export const fixRequestOf = (fixPrompt: string) => fixPrompt.trim().replace(/^\/selo-flow:pilot\s+/, "");
 
 // bugs FR-07: every failure in the page's own words, by the problem's code, never the API's English detail.

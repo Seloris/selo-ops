@@ -53,12 +53,29 @@ const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill
 const skillName = (skill: SkillId) =>
   skill === "free" ? t("sessions.lane.free") : skill === "autonomous" ? t("sessions.lane.pilotAutonomous") : skill === "orchestrate" ? t("sessions.lane.orchestrator") : skill;
 const LANES: PilotLane[] = ["agent", "fastlane", "blueprint"];
-// sessions-live FR-45: the two main cases first, then « Je reste là » and « Libre », smaller, on a row of their own.
-const CARDS: { value: SimpleCard; name: MessageKey; hint: MessageKey; skill: string; icon: ReactNode }[] = [
-  { value: "agent", name: "sessions.new.skill.autonomous.label", hint: "sessions.new.skill.autonomous.when", skill: t("sessions.lane.pilotAutonomous"), icon: <RobotIcon /> },
-  { value: "orchestrate", name: "sessions.new.skill.orchestrate.label", hint: "sessions.new.skill.orchestrate.when", skill: t("sessions.lane.orchestrator"), icon: <TreeIcon /> },
-  { value: "stay", name: "sessions.new.card.stay", hint: "sessions.new.card.stayHint", skill: "pilot", icon: <PromptIcon /> },
-  { value: "free", name: "sessions.new.card.free", hint: "sessions.new.card.freeHint", skill: t("sessions.lane.free"), icon: <ChatIcon /> },
+// `hint`: a card whose hint is another choice's.
+type Card = { value: SimpleCard; skill: string; icon: ReactNode; hint?: MessageKey };
+const cardKey = (card: SimpleCard, part: "" | "Hint") => `sessions.new.card.${card}${part}` as MessageKey;
+// sessions-live FR-45: « Réfléchir », smaller, then « Développer ».
+const CARD_GROUPS: { group: MessageKey; isSmall: boolean; cards: Card[] }[] = [
+  {
+    group: "sessions.new.reflect",
+    isSmall: true,
+    cards: [
+      { value: "question", skill: t("sessions.lane.free"), icon: <ChatIcon /> },
+      { value: "grill", skill: "grill", icon: <PromptIcon /> },
+    ],
+  },
+  {
+    group: "sessions.new.develop",
+    isSmall: false,
+    cards: [
+      { value: "quick", skill: "pilot › fastlane", icon: <RobotIcon /> },
+      { value: "deliberate", skill: "pilot › blueprint", icon: <BlueprintIcon /> },
+      { value: "mockup", skill: "pilot › mockup", icon: <ImageIcon /> },
+      { value: "orchestrate", skill: t("sessions.lane.orchestrator"), icon: <TreeIcon />, hint: "sessions.new.skill.orchestrate.when" },
+    ],
+  },
 ];
 // `app` FR-04: a page spec indigo with a window, a domain sheet (the `app` sheet with them) pink with a book.
 const isPage = (s: SpecSheet) => s.kind === "page";
@@ -104,7 +121,7 @@ export function NewSessionDialog({
   onClose(): void;
 }) {
   const [projectId, setProjectId] = useState<string | null>(null);
-  const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, ...preset });
+  const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, isAutonomous: prefs.isAutonomous, ...preset });
   const [isAutoMode, setAutoMode] = useState(prefs.isAutoMode);
   // FR-61: the recap's name, empty at each window, kept across « Retour ».
   const [name, setName] = useState("");
@@ -134,12 +151,13 @@ export function NewSessionDialog({
     const next = { ...form, ...patch };
     setForm(next);
     setCopied(null);
-    // FR-49: only the choice the person changed is remembered, so that a preset's (FR-96) never is.
-    if (next.mode !== form.mode || next.card !== form.card || next.newWorktree !== form.newWorktree)
+    // FR-49: only the choice the person changed is remembered, so that a preset's (FR-96, FR-102) never is.
+    if (next.mode !== form.mode || next.card !== form.card || next.newWorktree !== form.newWorktree || next.isAutonomous !== form.isAutonomous)
       onPrefs({
         ...(next.mode !== form.mode ? { mode: next.mode } : {}),
         ...(next.card !== form.card ? { card: next.card } : {}),
         ...(next.newWorktree !== form.newWorktree ? { newWorktree: next.newWorktree } : {}),
+        ...(next.isAutonomous !== form.isAutonomous ? { isAutonomous: next.isAutonomous } : {}),
       });
   };
   const openRecap = () => {
@@ -162,6 +180,7 @@ export function NewSessionDialog({
         isAutoMode,
         isOrchestrator,
         ...(exchange ? { freeSessionId: exchange.sessionId } : {}),
+        ...(form.parent ? { parentSessionId: form.parent.sessionId } : {}),
         ...(launchName === undefined ? {} : { name: launchName }),
       });
   };
@@ -182,7 +201,7 @@ export function NewSessionDialog({
     </div>
   );
 
-  // FR-95: « Nouveau worktree », in « Simple » under both pilot cards and in the options of « Avancé ».
+  // FR-95: « Nouveau worktree », in « Simple » under the three pilot cards and in the options of « Avancé ».
   const worktreeOption = () =>
     offersNewWorktree(form) && option(t("sessions.new.worktree"), "— worktree", t("sessions.new.worktreeHint"), form.newWorktree, (on) => update({ newWorktree: on }));
 
@@ -221,6 +240,17 @@ export function NewSessionDialog({
       </div>
     );
 
+  // FR-102: the orchestrator the session starts under, above the form in both modes.
+  const parentCard = () =>
+    form.parent && (
+      <div className={styles.chosen} data-kind="parent">
+        <span className={styles.chosenIcon}>
+          <TreeIcon />
+        </span>
+        <span className={styles.chosenTitle}>{t("sessions.new.parent", { label: form.parent.label })}</span>
+      </div>
+    );
+
   const resumables = [
     ...blueprints.map((b) => ({ kind: "blueprint" as const, file: b.file, title: b.title, state: b.state, isWorktreeOnly: b.worktreeBranch !== null })),
     ...mockups.map((m) => ({ kind: "mockup" as const, file: m.file, title: m.title, state: null, isWorktreeOnly: m.worktreeBranch !== null })),
@@ -229,27 +259,29 @@ export function NewSessionDialog({
 
   const simple = (
     <>
-      <div className={styles.field}>
-        <span className={styles.label}>{t("sessions.new.how")}</span>
-        <div className={styles.presence} role="group" aria-label={t("sessions.new.how")}>
-          {CARDS.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              aria-pressed={form.card === c.value}
-              className={styles.presenceCard}
-              data-small={!(c.value === "agent" || c.value === "orchestrate") || undefined}
-              data-card={c.value}
-              onClick={() => update({ card: c.value })}
-            >
-              <span className={styles.presenceIcon}>{c.icon}</span>
-              <span className={styles.presenceName}>{t(c.name)}</span>
-              <span className={styles.presenceHint}>{t(c.hint)}</span>
-              <span className={styles.presenceSkill}>{c.skill}</span>
-            </button>
-          ))}
+      {CARD_GROUPS.map(({ group, isSmall, cards }) => (
+        <div key={group} className={styles.field}>
+          <span className={styles.label}>{t(group)}</span>
+          <div className={styles.presence} role="group" aria-label={t(group)}>
+            {cards.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                aria-pressed={form.card === c.value}
+                className={styles.presenceCard}
+                data-small={isSmall || undefined}
+                data-card={c.value}
+                onClick={() => update({ card: c.value })}
+              >
+                <span className={styles.presenceIcon}>{c.icon}</span>
+                <span className={styles.presenceName}>{t(cardKey(c.value, ""))}</span>
+                <span className={styles.presenceHint}>{t(c.hint ?? cardKey(c.value, "Hint"))}</span>
+                <span className={styles.presenceSkill}>{c.skill}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      ))}
       {isPilot && form.resume?.kind === "blueprint" ? (
         <div className={styles.field}>
           <span className={styles.label}>{t("sessions.new.what")}</span>
@@ -262,6 +294,7 @@ export function NewSessionDialog({
           {requestArea(t("sessions.new.what"), t("sessions.new.whatPlaceholder"), true)}
         </>
       )}
+      {isPilot && option(t("sessions.new.autonomous"), "— autonomous", t("sessions.new.autonomousHint"), form.isAutonomous, (on) => update({ isAutonomous: on }))}
       {worktreeOption()}
       {isPilot && form.resume === null && resumables.length > 0 && (
         <>
@@ -571,7 +604,7 @@ export function NewSessionDialog({
                     onChange={(event) => {
                       setProjectId(event.target.value);
                       // Files of the other project are picked again.
-                      update({ resume: null, blueprintFile: null, mockupFile: null, touches: [], exchange: null });
+                      update({ resume: null, blueprintFile: null, mockupFile: null, touches: [], exchange: null, parent: null });
                     }}
                   >
                     {list.map((p) => (
@@ -602,9 +635,12 @@ export function NewSessionDialog({
             </>
           )}
           {isRecap ? (
-            <Recap projectName={project.name} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
+            <Recap projectName={project.name} parentLabel={form.parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
           ) : (
-            <div className={styles.body}>{form.mode === "simple" ? simple : advanced}</div>
+            <div className={styles.body}>
+              {parentCard()}
+              {form.mode === "simple" ? simple : advanced}
+            </div>
           )}
         </div>
       )}
@@ -640,6 +676,7 @@ function RecapFoot({ launch, onBack, onStart }: { launch: LaunchState; onBack():
 // sessions-live FR-61: what will start, where and how, before it starts; its actions are in RecapFoot.
 function Recap({
   projectName,
+  parentLabel,
   folder,
   isNewWorktree,
   command,
@@ -651,6 +688,8 @@ function Recap({
   onStart,
 }: {
   projectName: string;
+  // FR-102: the orchestrator the session starts under.
+  parentLabel: string | null;
   folder: string;
   // FR-95: selo moves the session to a new worktree of its own.
   isNewWorktree: boolean;
@@ -669,6 +708,12 @@ function Recap({
       <dl className={styles.facts}>
         <dt>{t("sessions.recap.project")}</dt>
         <dd>{projectName}</dd>
+        {parentLabel !== null && (
+          <>
+            <dt>{t("sessions.recap.parent")}</dt>
+            <dd>{parentLabel}</dd>
+          </>
+        )}
         <dt>{t("sessions.recap.folder")}</dt>
         <dd>
           <span className={styles.mono}>{folder}</span>

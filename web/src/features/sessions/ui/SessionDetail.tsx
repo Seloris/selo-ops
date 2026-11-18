@@ -4,7 +4,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, isLaunch, isTodo, worktreeOf, type Session } from "../data/sessionView.ts";
@@ -68,6 +68,7 @@ export function SessionDetail({
   parent,
   newSessionOff,
   onOrchestrateFrom,
+  onAddSubSession,
   bugAnalysisOff,
   onAnalyseBug,
 }: {
@@ -114,6 +115,8 @@ export function SessionDetail({
   newSessionOff: string | null;
   // sessions-live FR-96: « Orchestrer la suite », only for a free session of a project the export holds.
   onOrchestrateFrom: ((session: Session) => void) | undefined;
+  // sessions-live FR-102: « Ajouter une sous-session », only for an orchestrator not archived.
+  onAddSubSession: ((session: Session) => void) | undefined;
   // sessions-live FR-99: why « Faire un retour » is disabled, null when it is not, and its dialog.
   bugAnalysisOff: string | null;
   onAnalyseBug: (session: Session) => void;
@@ -610,6 +613,12 @@ export function SessionDetail({
           <Button size="sm" disabled={newSessionOff !== null} title={newSessionOff ?? undefined} onClick={() => onOrchestrateFrom(s)}>
             <TreeIcon />
             {t("sessions.actions.orchestrateNext")}
+          </Button>
+        )}
+        {onAddSubSession && (
+          <Button size="sm" disabled={newSessionOff !== null} title={newSessionOff ?? undefined} onClick={() => onAddSubSession(s)}>
+            <PlusIcon />
+            {t("sessions.actions.addSubSession")}
           </Button>
         )}
         {s.canStop && (

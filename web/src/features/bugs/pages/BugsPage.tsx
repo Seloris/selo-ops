@@ -179,7 +179,7 @@ export function BugsPage() {
           projects={projects.data?.projects ?? null}
           error={projects.isError ? projects.error.message || t("bugs.page.errorUnknown") : null}
           folder={data?.seloOpsProject?.folder ?? null}
-          preset={{ mode: "simple", card: "agent", request: fixRequestOf(fixing.fixPrompt) }}
+          preset={{ mode: "simple", card: "quick", isAutonomous: true, request: fixRequestOf(fixing.fixPrompt) }}
           prefs={parsePrefs(readStored(PREFS_KEY))}
           onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
           onCopy={copyText}

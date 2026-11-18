@@ -62,7 +62,7 @@ import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessio
 import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
-import { PREFS_KEY, canOrchestrateFrom, isFreeSession, launchErrorKey, nextLaunchOf, orchestratePresetOf, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
+import { PREFS_KEY, canOrchestrateFrom, isFreeSession, launchErrorKey, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
@@ -719,11 +719,11 @@ export function SessionsLivePage() {
   };
 
   // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
-  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, name }: LaunchRequest) =>
+  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, parentSessionId, name }: LaunchRequest) =>
     launch.mutate(
       {
         projectId: project.id,
-        body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(freeSessionId === undefined ? {} : { freeSessionId }), ...(name === undefined ? {} : { name }) },
+        body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(freeSessionId === undefined ? {} : { freeSessionId }), ...(parentSessionId === undefined ? {} : { parentSessionId }), ...(name === undefined ? {} : { name }) },
       },
       {
         onSuccess: () => {
@@ -962,6 +962,7 @@ export function SessionsLivePage() {
             onShowScreen={showScreen}
             newSessionOff={newSessionOffText}
             onOrchestrateFrom={canOrchestrateSelected ? (s) => openNewSessionDialog(s.folder, orchestratePresetOf(s)) : undefined}
+            onAddSubSession={canAddSubSession(selected) ? (s) => openNewSessionDialog(s.folder, subSessionPresetOf(s)) : undefined}
             bugAnalysisOff={newSessionOffText}
             onAnalyseBug={(s) => {
               setFeedbackSend(null);
