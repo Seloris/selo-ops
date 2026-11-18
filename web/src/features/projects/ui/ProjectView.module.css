@@ -52,7 +52,7 @@
   overflow-wrap: anywhere;
 }
 
-/* projects FR-28: the project's own selo settings, under its facts. */
+/* projects FR-26: the project's own selo settings, under its facts. */
 .seloSettings {
   display: grid;
   gap: 6px;
@@ -73,7 +73,7 @@
   min-width: 0;
 }
 
-/* projects FR-29: an unreadable file leaves both choices disabled. */
+/* projects FR-27: an unreadable file leaves both choices disabled. */
 .seloSettingsRows:disabled {
   opacity: 0.5;
 }

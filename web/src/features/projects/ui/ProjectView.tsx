@@ -71,7 +71,7 @@ export function ProjectView({
   // projects FR-25: opens the questions on all the specs in the panel.
   onAskSpecs: () => void;
   onCopy: (prompt: string) => void;
-  // projects FR-28: the project's own « Réglages selo », under its facts.
+  // projects FR-26: the project's own « Réglages selo », under its facts.
   seloSettings: ReactNode;
 }) {
   const open = p.blueprints.filter(isOpenBlueprint);

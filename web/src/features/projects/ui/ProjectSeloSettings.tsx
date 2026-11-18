@@ -12,7 +12,7 @@ const INHERIT = "inherit";
 // `settings` BR-08: a value the file holds that is none of the choices reads as « Hérité ».
 const known = <T extends string>(choices: T[], value: string | null): T | null => choices.find((c) => c === value) ?? null;
 
-// projects FR-28, FR-29: the project's own « Mode » and « Questions », each « Hérité » or one of its values.
+// projects FR-26, FR-27: the project's own « Mode » and « Questions », each « Hérité » or one of its values.
 export function ProjectSeloSettings({
   settings,
   error,

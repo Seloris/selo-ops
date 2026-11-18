@@ -6,7 +6,7 @@ import { settingsKeys } from "./settingsKeys.ts";
 
 export type ProjectSettings = components["schemas"]["ProjectSeloSettings"];
 
-// projects FR-28, sessions-live FR-45: a project's own selo settings (`settings` BR-08), null while none is wanted.
+// projects FR-26, sessions-live FR-45: a project's own selo settings (`settings` BR-08), null while none is wanted.
 export function useProjectSettingsQuery(projectId: string | null) {
   return useQuery({
     queryKey: settingsKeys.project(projectId ?? ""),

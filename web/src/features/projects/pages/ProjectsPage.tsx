@@ -194,7 +194,7 @@ export function ProjectsPage() {
   };
 
   const toastId = useRef(0);
-  // projects FR-28: the project's own selo settings, saved at once.
+  // projects FR-26: the project's own selo settings, saved at once.
   const projectSettings = useProjectSettingsQuery(project ? project.id : null);
   const saveProjectSettings = useSaveProjectSettingsMutation();
   const isSavingHere = saveProjectSettings.isPending && saveProjectSettings.variables.projectId === project?.id;
