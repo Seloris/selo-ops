@@ -69,6 +69,27 @@ export function seedConversation(projectsDir: string, file: SessionFile, now: nu
   utimesSync(path, modifiedAt, modifiedAt);
 }
 
+// sessions-live FR-107: the bug monitor's short exchange, its replies naming the launched and the open bug they noted, so
+// that their fix buttons show under them.
+export function seedMonitorExchange(projectsDir: string, file: SessionFile, now: number, newestAge: number, [openId = "", , launchedId = ""]: string[]): void {
+  const at = (i: number) => new Date(now - (newestAge + (3 - i) * 60) * 1000).toISOString();
+  const message = (i: number, content: unknown, extra: Record<string, unknown> = {}) => ({ timestamp: at(i), sessionId: file.sessionId, message: { content, ...extra } });
+  const person = (i: number, content: unknown) => ({ type: "user", ...message(i, content, { role: "user" }) });
+  const claude = (i: number, text: string) => ({ type: "assistant", ...message(i, [{ type: "text", text }], { id: `msg_monitor_${String(i)}`, model: file.model, role: "assistant", stop_reason: "end_turn" }) });
+  const lines = [
+    person(0, "Session 91d0b7e3 entrée en « Job done »."),
+    claude(1, `J'ai trouvé 1 nouveau bug dans la session \`91d0b7e3\` et créé \`${launchedId}.json\`.\n\n**Le code promo disparaît au retour sur le panier depuis le paiement.**`),
+    person(2, "Session 2b8f6c15 entrée en « Job done »."),
+    claude(3, `J'ai trouvé 1 nouveau bug dans la session \`2b8f6c15\` : \`${openId}\`.\n\n**L'arrondi de la TVA ignore les avoirs.**`),
+  ];
+  const dir = join(projectsDir, file.rootKey);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${file.sessionId}.jsonl`);
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const modifiedAt = new Date(now - newestAge * 1000);
+  utimesSync(path, modifiedAt, modifiedAt);
+}
+
 // sessions-live FR-96: a free session's short exchange, so that « Orchestrer la suite » launches from it.
 export function seedFreeExchange(projectsDir: string, file: SessionFile, now: number, newestAge: number): void {
   const at = (i: number) => new Date(now - (newestAge + (5 - i) * 60) * 1000).toISOString();

@@ -151,6 +151,8 @@ export const sessionSchema = z
     isOrchestrator: z.boolean(),
     // `bug-monitor` BR-01: the session is the recorded bug monitor, always pinned (sessions-live FR-42).
     isBugMonitor: z.boolean(),
+    // `bug-monitor` BR-08: the session is an analysis session Selo Ops started for « Faire un retour » « Bug ».
+    isBugAnalysis: z.boolean(),
     // `dev-agent` BR-01: the session is a project's recorded dev agent, always pinned (sessions-live FR-42).
     isDevAgent: z.boolean(),
     // `session` BR-47: Selo Ops launched the session as the landing of a worktree's work, and the session it lands, null

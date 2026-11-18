@@ -2,6 +2,7 @@ import type { components } from "../../../api/schema.d.ts";
 import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import type { ConversationMessage } from "../../sessions/data/conversation.ts";
 import type { NewSessionForm } from "../../sessions/ui/newSession.ts";
 
 export type Bug = components["schemas"]["BugEntry"];
@@ -78,6 +79,43 @@ export const fixRequestOf = (fixPrompt: string) => fixPrompt.trim().replace(/^\/
 
 // bugs FR-05: the window opens on « Avancé », « Confier à l'agent » in a new worktree: pilot picks the lane, autonomously.
 export const fixPresetOf = (fixPrompt: string): Partial<NewSessionForm> => ({ mode: "advanced", skill: "autonomous", lane: "agent", fromBlueprint: false, newWorktree: true, request: fixRequestOf(fixPrompt) });
+
+// sessions-live FR-107: the conversation's « Lancer la correction » starts at once, as an analysis' « Oui » does
+// (`bug-monitor` BR-08): the pilot in fastlane, in a new worktree, with no question, in Selo Ops' checkout, auto mode on,
+// the bug named so that it turns « lancé » and its fix shows under the monitor (BR-07, BR-09). The same command as the
+// API's `fixProposalOf` (sessions.bugmonitor.ts): a change of one goes to the other.
+export const directFixOf = (bug: Bug, project: { id: string; folder: string }) => ({
+  projectId: project.id,
+  body: {
+    folder: project.folder,
+    command: `/selo-flow:pilot ${fixRequestOf(bug.fixPrompt)} Read the session ${bug.sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --fastlane --worktree --questions none`,
+    title: bug.title,
+    isAutoMode: true,
+    bugId: bug.id,
+  },
+});
+
+const BUG_ID = /\b\d{8}-\d{6}-\d+\b/g;
+
+// sessions-live FR-107: each « ouvert » or « lancé » bug of the list under the first reply of Claude whose text names its
+// id, the message that noted it; keyed by the message's offset.
+export function bugsNotedIn(messages: readonly ConversationMessage[], bugs: readonly Bug[]): Map<number, Bug[]> {
+  const left = new Map(bugs.filter((b) => b.status === "open" || b.status === "launched").map((b) => [b.id, b]));
+  const noted = new Map<number, Bug[]>();
+  for (const message of messages) {
+    if (message.role !== "claude") continue;
+    for (const part of message.parts) {
+      if (part.kind !== "text") continue;
+      for (const [id] of part.text.matchAll(BUG_ID)) {
+        const bug = left.get(id);
+        if (bug === undefined) continue;
+        left.delete(id);
+        noted.set(message.offset, [...(noted.get(message.offset) ?? []), bug]);
+      }
+    }
+  }
+  return noted;
+}
 
 // bugs FR-07: every failure in the page's own words, by the problem's code, never the API's English detail.
 const STATUS_REFUSALS: Record<string, "bugs.status.notFound" | "bugs.status.invalid" | "bugs.page.folderUnreadable"> = {

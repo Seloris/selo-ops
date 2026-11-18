@@ -66,6 +66,8 @@ const runKeyOf = (e: QueuedEvent) => ("runId" in e && e.runId !== undefined ? `$
 
 // `session` BR-28: the recorded monitor, resumed open or closed.
 export const bugMonitorIdOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<string | null> => stateSchema.safeParse(await appSettings.read(STATE)).data?.sessionId ?? null;
+// `bug-monitor` BR-08: the analysis sessions started for « Faire un retour » « Bug ».
+export const bugAnalysisIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> => new Set(stateSchema.safeParse(await appSettings.read(STATE)).data?.analyses ?? []);
 
 export { NO_RUN_YET };
 
@@ -91,7 +93,7 @@ interface Place {
 const stepsOf = ({ bugsDir, apiUrl }: Omit<Place, "root">, starts: string) => `1. Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions (its entry whose \`id\` matches; GET ${apiUrl}/v1/projects lists the projects) and GET ${apiUrl}/v1/sessions/{id}/conversation.
 2. Look for bugs of Selo Ops or selo only: a defect of Selo Ops the session met and left unfixed, or a failure of selo or Selo Ops while it ran (a wrong state, a hook or export failure, a broken step). Never a defect of another project: the session's own project is not yours to watch. A session that went well adds none.
 3. Read the bug list first: one JSON file per bug in ${bugsDir}. A bug the list already holds with \`status\` "open" or "launched" is not added again.
-4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; Selo Ops and the person set the others: "launched", "fixed", "dismissed"), \`project\` ({ "name", "folder" } of the analysed session's project, as Selo Ops lists it, for information only; null when none), \`sessionId\` (the analysed session's id, so that a fix can read that session's data again), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it in Selo Ops' checkout: what goes wrong, where, and what the fix must achieve, naming that session's id), \`createdAt\` and \`updatedAt\` (ISO 8601). Write \`title\`, \`description\`, \`evidence\` and \`fixPrompt\` in French, even when the session and its conversation are in English; keep code, paths, commands and ids as they are.
+4. Add one file per new bug, ${bugsDir}/{id}.json, an object with the keys \`id\` (\`{YYYYMMDD-HHmmss}-{n}\`, the file's name), \`status\` ("open"; Selo Ops and the person set the others: "launched", "fixed", "dismissed"), \`project\` ({ "name", "folder" } of the analysed session's project, as Selo Ops lists it, for information only; null when none), \`sessionId\` (the analysed session's id, so that a fix can read that session's data again), \`title\`, \`description\`, \`evidence\`, \`fixPrompt\` (a request for /selo-flow:pilot that would fix it in Selo Ops' checkout: what goes wrong, where, and what the fix must achieve, naming that session's id), \`createdAt\` and \`updatedAt\` (ISO 8601). Write \`title\`, \`description\`, \`evidence\` and \`fixPrompt\` in French, even when the session and its conversation are in English; keep code, paths, commands and ids as they are. Then name each new bug's id in your reply, so that Selo Ops shows its fix button under it.
 5. Write nothing but new bug files: never rewrite nor delete one, fix nothing yourself, ${starts}, commit nothing.`;
 
 // Restated in each prompt: the monitor's context may be compacted or cleared between two of them.

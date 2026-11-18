@@ -2775,6 +2775,7 @@ export interface components {
             parentId: string | null;
             isOrchestrator: boolean;
             isBugMonitor: boolean;
+            isBugAnalysis: boolean;
             isDevAgent: boolean;
             isLanding: boolean;
             landingOf: string | null;

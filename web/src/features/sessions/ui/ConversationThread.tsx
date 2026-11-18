@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { bugsNotedIn, type Bug } from "../../bugs/ui/bugView.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
@@ -16,8 +17,18 @@ const BOTTOM_PX = 32;
 // sessions-live FR-70: the tool calls shown under a reply before « + N autres appels ».
 const SHOWN_TOOLS = 3;
 
+// sessions-live FR-107: the bug list and the direct fix, for the bug monitor's and an analysis session's thread only.
+export interface BugFixes {
+  bugs: readonly Bug[];
+  // Why an « ouvert » bug's fix cannot start now (`sessions-live` FR-60, no Selo Ops project); null when it can.
+  blockText: string | null;
+  // A fix under way, until the list reads its bug « lancé »: every button waits.
+  isPending: boolean;
+  onFix: (bug: Bug) => void;
+}
+
 // sessions-live FR-67 to FR-70: the session's transcript as a read-only thread, oldest first, scrolling inside its tab.
-export function ConversationThread({ thread, now }: { thread: Thread; now: number }) {
+export function ConversationThread({ thread, now, bugFixes }: { thread: Thread; now: number; bugFixes?: BugFixes }) {
   const scroller = useRef<HTMLDivElement>(null);
   // FR-68: whether the person reads the bottom, and the newest message they saw there, for the chip of new messages.
   const [isReadingBottom, setReadingBottom] = useState(true);
@@ -45,6 +56,7 @@ export function ConversationThread({ thread, now }: { thread: Thread; now: numbe
   if (messages.length === 0) return <p className={`${styles.notice} ${styles.muted}`}>{t("sessions.conversation.empty")}</p>;
   // FR-70: a run of tool calls reads as one message.
   const shownMessages = condenseMessages(messages);
+  const noted = bugFixes === undefined ? null : bugsNotedIn(shownMessages, bugFixes.bugs);
   const unseen = isReadingBottom ? 0 : shownMessages.filter((m) => m.offset > seenOffset).length;
   return (
     <div className={styles.wrap}>
@@ -67,7 +79,9 @@ export function ConversationThread({ thread, now }: { thread: Thread; now: numbe
       )}
       <ol className={styles.messages}>
         {shownMessages.map((m) => (
-          <Message key={m.offset} message={m} now={now} />
+          <Message key={m.offset} message={m} now={now}>
+            {bugFixes && noted?.get(m.offset)?.map((bug) => <BugFix key={bug.id} bug={bug} fixes={bugFixes} />)}
+          </Message>
         ))}
       </ol>
     </div>
@@ -81,7 +95,7 @@ export function ConversationThread({ thread, now }: { thread: Thread; now: numbe
   );
 }
 
-function Message({ message, now }: { message: ConversationMessage; now: number }) {
+function Message({ message, now, children }: { message: ConversationMessage; now: number; children?: ReactNode }) {
   const isPerson = message.role === "person";
   return (
     <li className={`${styles.message} ${isPerson ? styles.person : styles.claude}`}>
@@ -90,7 +104,35 @@ function Message({ message, now }: { message: ConversationMessage; now: number }
         {message.at && <span className={styles.muted}>{runTimeText(message.at, now)}</span>}
       </div>
       {isPerson ? message.parts.map((part, i) => <Part key={i} part={part} />) : <ClaudeParts parts={message.parts} />}
+      {children}
     </li>
+  );
+}
+
+// FR-107: an « ouvert » bug's « Lancer la correction », which starts its fix at once; a « lancé » one's inactive
+// « Correction lancée ».
+function BugFix({ bug, fixes }: { bug: Bug; fixes: BugFixes }) {
+  const reasonId = useId();
+  const isLaunched = bug.status === "launched";
+  const reason = isLaunched ? null : fixes.blockText;
+  return (
+    <div className={styles.bugFix}>
+      <span className={styles.bugTitle}>{bug.title}</span>
+      <Button
+        variant={isLaunched ? "quiet" : "primary"}
+        size="sm"
+        disabled={isLaunched || reason !== null || fixes.isPending}
+        aria-describedby={reason === null ? undefined : reasonId}
+        onClick={() => fixes.onFix(bug)}
+      >
+        {t(isLaunched ? "sessions.conversation.bugFixLaunched" : "sessions.conversation.bugFix")}
+      </Button>
+      {reason !== null && (
+        <span id={reasonId} className={styles.bugReason}>
+          {reason}
+        </span>
+      )}
+    </div>
   );
 }
 

@@ -426,6 +426,9 @@
           "isBugMonitor": {
             "type": "boolean"
           },
+          "isBugAnalysis": {
+            "type": "boolean"
+          },
           "isDevAgent": {
             "type": "boolean"
           },
@@ -789,6 +792,7 @@
           "parentId",
           "isOrchestrator",
           "isBugMonitor",
+          "isBugAnalysis",
           "isDevAgent",
           "isLanding",
           "landingOf",

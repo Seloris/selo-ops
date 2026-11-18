@@ -74,6 +74,28 @@
   color: var(--text);
 }
 
+/* FR-107: each bug the message noted, its title then its fix button. */
+.bugFix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-top: 6px;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.bugTitle {
+  flex: 1 1 12em;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.bugReason {
+  flex-basis: 100%;
+  font-size: 0.86em;
+  color: var(--text-muted);
+}
+
 .older {
   display: flex;
   justify-content: center;

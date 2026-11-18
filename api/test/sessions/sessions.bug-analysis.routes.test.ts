@@ -80,6 +80,31 @@ describe("POST /v1/sessions/{id}/bug-analysis", () => {
     expect(listed.sessions.find((s) => s.id === ANALYSIS_ID)).toMatchObject({ parentId: MONITOR_ID, request: `Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») : Le bouton reste gris` });
   });
 
+  it("flags an analysis session it started, and neither the monitor nor the analysed session", async () => {
+    // Arrange
+    await ready();
+    await analyse(SESSION_ID).expect(204);
+    ctx.seed.session(buildSessionFile({ sessionId: ANALYSIS_ID, root: seloOps, current: buildRun({ phase: "working", request: "analysis" }) }));
+
+    // Act
+    const listed = (await request(ctx.app).get("/v1/sessions").expect(200)).body as { sessions: { id: string; isBugAnalysis: boolean }[] };
+
+    // Assert
+    expect(listed.sessions.filter((s) => s.isBugAnalysis).map((s) => s.id)).toEqual([ANALYSIS_ID]);
+    expect(listed.sessions.find((s) => s.id === MONITOR_ID)?.isBugAnalysis).toBe(false);
+  });
+
+  it("asks the analysis to name each new bug's id in its reply", async () => {
+    // Arrange
+    await ready();
+
+    // Act
+    await analyse(SESSION_ID).expect(204);
+
+    // Assert
+    expect(ctx.launches[0]!.command).toContain("name each new bug's id in your reply");
+  });
+
   it("names the session by its name when it has one, and starts one session per send, a blank text being none", async () => {
     // Arrange
     await ready();

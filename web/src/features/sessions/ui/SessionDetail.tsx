@@ -14,7 +14,7 @@ import { filterPaths } from "./fileTree.ts";
 import { condenseMessages } from "./conversationText.ts";
 import type { FileSummary } from "../data/useFileSummaryQuery.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
-import { ConversationThread } from "./ConversationThread.tsx";
+import { ConversationThread, type BugFixes } from "./ConversationThread.tsx";
 import { fileTotals } from "./fileTotals.ts";
 import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
@@ -56,6 +56,7 @@ export function SessionDetail({
   fileSummary,
   earlierTrails,
   conversation,
+  bugFixes,
   screen,
   reply,
   waitAnswers,
@@ -95,6 +96,8 @@ export function SessionDetail({
   earlierTrails: readonly TrailRun[] | undefined;
   // The session's transcript as messages, read while its tab shows (sessions-live FR-67, FR-68).
   conversation: Thread;
+  // sessions-live FR-107: the bugs its thread noted and their direct fix, for the bug monitor and an analysis session only.
+  bugFixes?: BugFixes;
   // sessions-live FR-76: the session's screen, undefined until its first read while its « Écran » tab shows.
   screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
@@ -711,7 +714,7 @@ export function SessionDetail({
   const narrowShown: NarrowTab = narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : "session";
   const panelOf = (shown: PanelTab) =>
     shown === "conversation" ? (
-      <ConversationThread thread={conversation} now={now} />
+      <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} />
     ) : shown === "screen" ? (
       screenTab
     ) : (

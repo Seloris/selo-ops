@@ -7,7 +7,7 @@ import type { ExportRun, ExportRunUsage, ExportUsage, ProjectFileInput, SessionF
 import { normRoot, type RunningStatusFile } from "../features/sessions/sessions.outside.js";
 import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { seedBugs } from "./demo.bugs.js";
-import { seedConversation, seedFreeExchange } from "./demo.conversation.js";
+import { seedConversation, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
 import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
@@ -561,7 +561,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // waits until the person turns the CLI mode on; the demo never starts a monitor, it records one of its sessions.
   await appSettings.setBugMonitor(true);
   await appSettings.write("bugMonitorState", { sessionId: BUG_MONITOR, events: [] });
-  seedBugs(folders.bugsDir, ROOT, at);
+  const bugIds = seedBugs(folders.bugsDir, ROOT, at);
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);
@@ -617,6 +617,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
     if (s.id === CONVERSATION_SESSION) seedConversation(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === FREE_EXCHANGE_SESSION) seedFreeExchange(folders.claudeProjectsDir, file, now, s.age);
+    if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
     if (s.stoppedAge !== undefined) await stops.save({ sessionId: s.id, runId: current.id, stoppedAt: new Date(now - s.stoppedAge * 1000), isBeforeReply: false });
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });

@@ -5,7 +5,8 @@ import type { Bug } from "../features/bugs/bugs.schema.js";
 // `bugs` FR-01 to FR-06: the bug monitor's list, one of each case the page shows: open with a project, open without one,
 // launched, fixed and dismissed, and a malformed file named above the list; found in sessions the demo lists, so that their
 // link opens one.
-export function seedBugs(bugsDir: string, root: string, at: (secondsAgo: number) => string): void {
+// Returns the ids written, in the list's order (open, open, launched, fixed, dismissed).
+export function seedBugs(bugsDir: string, root: string, at: (secondsAgo: number) => string): string[] {
   const stamp = (secondsAgo: number) => at(secondsAgo).replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
   const project = (name: string) => ({ name, folder: `${root}/${name}` });
   const bugs: (Omit<Bug, "id" | "createdAt" | "updatedAt"> & { age: number; changed?: number })[] = [
@@ -48,8 +49,9 @@ export function seedBugs(bugsDir: string, root: string, at: (secondsAgo: number)
   mkdirSync(bugsDir, { recursive: true });
   // `bug-monitor` BR-09: a file that is no entry, named above the list.
   writeFileSync(join(bugsDir, "20261101-090000-1.json"), "{ \"id\": \"20261101-090000-1\", \"title\": ");
-  for (const [index, { age, changed, ...bug }] of bugs.entries()) {
+  return [...bugs.entries()].map(([index, { age, changed, ...bug }]) => {
     const id = `${stamp(age)}-${String(index + 1)}`;
     writeFileSync(join(bugsDir, `${id}.json`), `${JSON.stringify({ id, ...bug, createdAt: at(age), updatedAt: at(changed ?? age) }, null, 2)}\n`);
-  }
+    return id;
+  });
 }

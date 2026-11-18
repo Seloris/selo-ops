@@ -4,7 +4,7 @@ import { LaunchError, type SessionLauncher } from "../launches/launches.launcher
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
-import { bugMonitorIdOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
+import { bugAnalysisIdsOf, bugMonitorIdOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
 import { AGENT_RESUME_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema } from "./sessions.orchestrators.js";
@@ -244,7 +244,7 @@ function toSession(
   isClosedResumable: boolean,
   // `session` BR-48: every child its events turn asked the person about has had its answer.
   isRelayAnswered = false,
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -361,7 +361,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | LandingFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -443,7 +443,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | LandingFields> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -733,6 +733,7 @@ export function createSessionService({
       const parentOf = new Map(parentLinks.map((p) => [p.sessionId, p.parentId]));
       const orchestratorRequestOf = new Map((await orchestrators.list()).map((o) => [o.sessionId, o.request]));
       const bugMonitorId = await bugMonitorIdOf(appSettings);
+      const bugAnalysisIds = await bugAnalysisIdsOf(appSettings);
       const devAgentIds = await devAgentIdsOf(appSettings);
       // Each repository's slot files read once per list.
       const runsByRepo = new Map<string, SlotRun[]>();
@@ -764,7 +765,7 @@ export function createSessionService({
         const entry = entriesOf(projectId).find((e) => e.worktree === lastSegment(root));
         return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status };
       };
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields>): Session => ({
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | LandingFields>): Session => ({
         ...session,
         ...launchRequestOf(session.id),
         slot: slotOf(session.folder, session.projectId, runsOf),
@@ -773,6 +774,7 @@ export function createSessionService({
         parentId: parentOf.get(session.id) ?? null,
         isOrchestrator: orchestratorRequestOf.has(session.id),
         isBugMonitor: session.id === bugMonitorId,
+        isBugAnalysis: bugAnalysisIds.has(session.id),
         isDevAgent: devAgentIds.has(session.id),
         isLanding: landingOfId.has(session.id),
         landingOf: landingOfId.get(session.id) ?? null,

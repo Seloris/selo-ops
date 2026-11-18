@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useS
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
-import { monitorCount } from "../../bugs/ui/bugView.ts";
+import { directFixOf, fixBlockText, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
@@ -76,6 +76,7 @@ import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
+import type { BugFixes } from "../ui/ConversationThread.tsx";
 import { SessionDetail } from "../ui/SessionDetail.tsx";
 import { NoteDialog } from "../ui/NoteDialog.tsx";
 import { RenameDialog } from "../ui/RenameDialog.tsx";
@@ -239,6 +240,9 @@ export function SessionsLivePage() {
   const isNewSessionOff = newSessionOff !== null;
   const newSessionOffText = newSessionOff && t(`sessions.new.${newSessionOff}`);
   const launch = useLaunchSessionMutation();
+  // sessions-live FR-107: a bug's fix started from the bug monitor's or an analysis session's thread.
+  const bugFix = useLaunchSessionMutation();
+  const [fixingBugId, setFixingBugId] = useState<string | null>(null);
   const devAgent = useDevAgentMutation();
   const agentMutation = useAgentMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
@@ -582,6 +586,31 @@ export function SessionsLivePage() {
     });
   const launchFailed = (error: Error) =>
     showToast({ title: t("sessions.toast.failed"), hint: [t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" "), tone: "danger" });
+  // sessions-live FR-107: in the bug monitor's or an analysis session's thread, an « ouvert » bug's fix starts at once, as
+  // « Lancer la correction » of « Bugs » does (`bug-monitor` BR-07, BR-09), the bug then reading « lancé ».
+  const seloOpsProject = bugs.data?.seloOpsProject ?? null;
+  // One fix at a time, held until the list reads it « lancé », so that a second click never meets a 409.
+  const startBugFix = (bug: Bug) => {
+    if (seloOpsProject === null || fixingBugId !== null) return;
+    setFixingBugId(bug.id);
+    bugFix.mutate(directFixOf(bug, seloOpsProject), {
+      onSuccess: () => {
+        showToast({ title: t("sessions.toast.bugFixLaunched"), hint: t("sessions.toast.bugFixLaunchedHint") });
+        void bugs.refetch().finally(() => setFixingBugId(null));
+      },
+      onError: (error) => {
+        setFixingBugId(null);
+        launchFailed(error);
+      },
+    });
+  };
+  const bugBlock = newSessionOff ?? (seloOpsProject === null ? "noProject" : null);
+  const bugFixes: BugFixes = {
+    bugs: bugs.data?.bugs ?? [],
+    blockText: bugBlock === null ? null : fixBlockText(bugBlock),
+    isPending: fixingBugId !== null,
+    onFix: startBugFix,
+  };
   // sessions-live FR-101: the dev agent of a project (`/v1/projects`' id), started when none is recorded, then opened.
   const startDevAgent = (projectId: string) => devAgent.mutate(projectId, { onSuccess: ({ sessionId }) => openSession(sessionId), onError: launchFailed });
   // sessions-live FR-103: each project's agents, switched off, on and reset from their rows.
@@ -1020,6 +1049,7 @@ export function SessionsLivePage() {
             fileSummary={fileSummary.data}
             earlierTrails={trails.data?.runs}
             conversation={conversation}
+            bugFixes={selected.isBugMonitor || selected.isBugAnalysis ? bugFixes : undefined}
             screen={{ text: screen.data?.text, isFailed: screen.isError }}
             reply={replyOf(selected)}
             waitAnswers={waitAnswersOf(selected)}

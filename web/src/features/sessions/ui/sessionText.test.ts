@@ -64,6 +64,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     parentId: null,
     isOrchestrator: false,
     isBugMonitor: false,
+    isBugAnalysis: false,
     isDevAgent: false,
     isLanding: false,
     landingOf: null,
