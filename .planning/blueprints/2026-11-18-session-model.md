@@ -11,6 +11,8 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - sessions-live ~ FR-66 — « …« Dans une nouvelle session » (« Repart d'un contexte vide, dans {dossier} »)… » → « …« Dans une nouvelle session » (« Repart d'un contexte vide, dans {dossier}, sur {modèle} », « Modèle des sessions », `settings` BR-11)… »
 - sessions-live ~ FR-99 — « …« Lancer la session »; sent, a new session starts… » → « …« Modèle » as the launch recap's (FR-61), then « Lancer la session »; sent, a new session starts on that model… »
 - sessions-live ~ FR-103 — « …disabled with its reason while the agent is off; switching on… » → « …disabled with its reason while the agent is off, and « Modèle », a menu « Par défaut ({modèle}) · Opus · Sonnet · Haiku · Fable · Selon Claude Code » on the agent's model (`settings` BR-12), saved at once with the toast « Modèle enregistré : appliqué au prochain démarrage de l’agent » (`session` BR-50); switching on… »
+- sessions-live ~ FR-11 — « …(« fastlane · selo-ops »), whole,… » → « …(« fastlane · selo-ops »), whole, then a small tag of the session's model (`session` BR-20) by its family, « Opus », « Sonnet », « Haiku » or « Fable », the full model on hover, none when the model is unknown or of no such family, or for a launched session the export has not seen yet (`session` BR-35), so that the model a session runs on shows at a glance,… »
+- sessions-live ~ FR-13 — « A card adds the whole request… » → « A card shows the model's tag of FR-11 beside its type of work, and adds the whole request… »
 - app ~ FR-13 — « …disabled while the first is off (`settings` BR-05, `bug-monitor` BR-02), both saved… » → « …disabled while the first is off (`settings` BR-05, `bug-monitor` BR-02), then « Modèle des sessions » (« Opus · Sonnet · Haiku · Fable · Selon Claude Code ») and « Modèle des orchestrateurs » (« Par défaut ({modèle}) » and the same choices) (`settings` BR-11, BR-12), all saved… »
 
 ## Business decisions
@@ -18,7 +20,7 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - Models offered → opus, sonnet, haiku, fable, « Selon Claude Code » (the aliases `claude --model` takes, the same list as the role models of `settings` BR-02)
 - Who picks → the launch recap and « Faire un retour » « Autre », each preset with the default; a one-click launch (« Action suivante » in a new session) names the model it takes; resume untouched (BR-29 forbids an option)
 - Agents → the bug monitor, each dev agent and the orchestrators each have their own setting, « Par défaut » following the general one, applied at their next start or reset; orchestrator and dev-agent children, landings (Atelier and dev agent), bug analysis and fix sessions take the general default (the person asked for their agents; those sessions are ordinary work)
-- Session's model on its row → not added: the detail already shows it (FR-19); a choice made with no recommended answer
+- Session's model on its row → yes, a small tag by family (Opus, Sonnet, Haiku, Fable) on each row and card, none when unknown (the person's answer: the model a session runs on must show without opening it)
 
 ## Technical defaults
 - Launch contract → an optional `model` on the launch body: an alias, `null` for « Selon Claude Code », absent for « Modèle des sessions » (orchestrator and dev-agent `curl` bodies unchanged); `--model {alias}` added to `claude --bg` only when one is set, `resumeArgsOf` untouched
@@ -28,12 +30,12 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 
 ## Stages
 1. api — `feat(session-model): api — model setting per launch, general default and per agent`
-2. web — `feat(session-model): web — model choice in the launch recap, feedback, agent rows and settings`
+2. web — `feat(session-model): web — model choice in the launch recap, feedback, agent rows and settings, model tag on rows`
 
 ## Tests
 - api: `launchArgsOf` with and without a model; a launch with no `model` takes the general default, `null` passes none; orchestrator recap launch keeps its chosen model; bug monitor and dev agent starts take their own setting, « Par défaut » the general; landing and bug fix launches take the general; resume args unchanged; settings save and read of both models and per-agent models, Claude Code's `model` label
-- web: recap preset per kind (orchestrator or not) and the model sent; FR-99 « Autre » sends its model; agent row menu saves; Réglages saves both models
-- browser: Réglages « Lancement » models saved and reread; recap preset and change, launched session's detail shows the model; agent row « Modèle » toast; 1280 and 360 px
+- web: recap preset per kind (orchestrator or not) and the model sent; FR-99 « Autre » sends its model; agent row menu saves; Réglages saves both models; model tag from a full id and an alias per family, none for unknown, other family or a launch not seen
+- browser: Réglages « Lancement » models saved and reread; recap preset and change, launched session's detail shows the model; agent row « Modèle » toast; model tag on rows and cards; 1280 and 360 px
 
 ## Progress
 - [ ] Stage 1 — api
