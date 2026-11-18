@@ -16,6 +16,8 @@ The selo projects of the developer, read from the ops export and their `.plannin
 ## Project's view
 
 - **FR-05** — The project's view opens with its name, folder, branch and base branch, the selo version of its export, its uncommitted files, commits not pushed and worktrees (each with its branch and commits ahead), and the export's error when it has one.
+- **FR-26** — Under the project's facts (FR-05), « Réglages selo » offers « Mode » (« Hérité · Manuel · Supervisé · Auto ») and « Questions » (« Hérité · Aucune · Métier · Toutes ») for this project (`settings` BR-08), « Hérité » naming the value it inherits (« Hérité · Supervisé »); a choice saves at once with the toast « Réglage enregistré », a failed save puts the choice back and says why under the selectors.
+- **FR-27** — A project file that is unreadable (`settings` BR-04) disables both selectors under a message naming the file and its error; a missing one reads as « Hérité » for both.
 - **FR-06** — Under it, tiles give each count large with its label: closed blueprints (`project` BR-02) out of all, pages, domain sheets, FRs, BRs, ideas and technical debts.
 - **FR-07** — « Avancement des blueprints » shows a bar splitting the blueprints by state with a legend counting each, then one line per open blueprint: title, state, the worktree's branch when only a worktree holds it, its progress track (`project` BR-03: one pip per stage, filled once ticked, numbered and named by its component, then « revue » and « fusion » in plain text), its live sessions and its next prompt with « Copier ».
 - **FR-08** — « Blueprints » lists every blueprint not legacy, newest first, grouped by the period of its date: « Cette semaine » and « La semaine dernière » (weeks starting on Monday), « Plus tôt en {mois} » for the rest of the current month, then one group per earlier month (« Septembre 2026 »), and « Sans date » last; each group's heading gives its count and a bar splitting its blueprints by state; the two weeks, the rest of the current month and the newest group are open, the earlier months folded; under a header naming its columns: date, title, state, pages and domain sheets, its delta lines added, changed and removed in figures with the zeros left out, each in its own colour (green, yellow, red), and its progress track, each stage's pip holding its number, or for a « Terminé » one a short track: one filled pip per commit holding its number, then « ✓ revu » and « ✓ fusionné »; the legacy ones sit in a folded section at the bottom with their count.
@@ -47,7 +49,7 @@ The selo projects of the developer, read from the ops export and their `.plannin
 
 ## Non-goals
 
-- Editing a file or running a selo command: the page reads, copies prompts and asks questions (`question` BR-02) only.
+- Editing a file or running a selo command: the page reads, copies prompts, asks questions (`question` BR-02) and writes the project's own selo settings (FR-26) only.
 - A blueprint's mockup image and a spec's commit history.
 
 Retired: FR-03

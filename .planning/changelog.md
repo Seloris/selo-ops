@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Changed — « Réglages » now sets a « Mode » (Manuel, Supervisé, Auto: which commits and landings wait for your yes) and « Questions » (Aucune, Métier, Toutes) in place of the three switches, your old choices carried over; each project can override both under « Réglages selo » on its view, and « Nouvelle session » presets « Questions » from the project it starts in. ([blueprint](blueprints/2026-11-18-selo-mode.md))
 - Fixed — In « Nouvelle session », a double click on « Lancer » (or Entrée in the name field plus a click) now starts one session, not two identical ones; the same holds when a bug's fix is launched from « Bugs ».
 - Changed — The Claude usage quota rings beside the search of « Sessions live » now take a colour by how full they are: green under 70 %, amber from 70 %, rose from 90 %.
 - Fixed — In Sessions live, a session's context size (« ctx 142 k » on its row, « Contexte » on its card) no longer disappears while Claude works after a skill or a long prompt: it stays shown until the next call updates it.
