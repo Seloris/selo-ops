@@ -69,7 +69,9 @@ export interface NewSessionForm {
   touches: string[];
   // fastlane and blueprint: « Partir d'une maquette ».
   mockupFile: string | null;
-  // FR-95: « Nouveau worktree », for the pilot choices from a request.
+  // FR-95: the chosen mockup is one only a worktree holds.
+  isMockupWorktreeOnly: boolean;
+  // FR-95: « Nouveau worktree », for the pilot choices from a request and fastlane.
   newWorktree: boolean;
   // FR-96: the free session's exchange attached, sent whatever is chosen.
   exchange: Exchange | null;
@@ -98,6 +100,7 @@ export const EMPTY_FORM: NewSessionForm = {
   stage: null,
   touches: [],
   mockupFile: null,
+  isMockupWorktreeOnly: false,
   newWorktree: true,
   exchange: null,
   questions: "all",
@@ -127,13 +130,22 @@ export const isRequestOptional = (skill: SkillId) => skill === "review" || skill
 export const hasNoBrowser = (skill: SkillId) => skill === "autonomous" || skill === "pilot" || skill === "fastlane" || skill === "build";
 export const hasMockupOption = (skill: SkillId) => skill === "fastlane" || skill === "blueprint";
 
-// sessions-live FR-95: « Nouveau worktree » shows for both pilot choices from a request, in « Simple » unless a blueprint
-// or a mockup only a worktree holds is chosen.
+// sessions-live FR-46, FR-95: « Nouveau worktree » shows for both pilot choices from a request and for fastlane, unless a
+// blueprint or a mockup only a worktree holds is chosen.
 export function offersNewWorktree(f: NewSessionForm): boolean {
-  if (f.mode === "advanced") return (f.skill === "autonomous" && !f.fromBlueprint) || f.skill === "pilot";
+  if (f.mode === "advanced") {
+    if (f.skill === "fastlane") return !(f.mockupFile !== null && f.isMockupWorktreeOnly);
+    return (f.skill === "autonomous" && !f.fromBlueprint) || f.skill === "pilot";
+  }
   return isPilotCard(f.card) && f.resume?.kind !== "blueprint" && f.resume?.isWorktreeOnly !== true;
 }
 export const isNewWorktree = (f: NewSessionForm) => f.newWorktree && offersNewWorktree(f);
+
+// FR-46, FR-95: « Partir d'une maquette », remembering whether only a worktree holds the mockup chosen.
+export const mockupChoiceOf = (mockups: Mockup[], file: string | null) => ({
+  mockupFile: file,
+  isMockupWorktreeOnly: mockups.some((m) => m.file === file && m.worktreeBranch !== null),
+});
 
 // The selo skill a choice runs: both pilot choices run `/selo-flow:pilot`.
 export const seloSkillOf = (skill: SkillId) => (skill === "autonomous" ? "pilot" : skill);

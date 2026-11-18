@@ -40,6 +40,7 @@ import {
   launchTitleOf,
   NAME_MAX,
   offersNewWorktree,
+  mockupChoiceOf,
   launchErrorKey,
   projectOfFolder,
   shownCommandOf,
@@ -269,6 +270,8 @@ export function NewSessionDialog({
       <span className={styles.hint}>{hint}</span>
     </div>
   );
+
+  const mockupChoice = (file: string | null) => mockupChoiceOf(mockups, file);
 
   // FR-95: « Nouveau worktree », in « Simple » under the three pilot cards and in the options of « Avancé ».
   const worktreeOption = () =>
@@ -571,13 +574,13 @@ export function NewSessionDialog({
           label={t("sessions.new.mockup")}
           checked={form.mockupFile !== null}
           disabled={mockups.length === 0}
-          onChange={(on) => update({ mockupFile: on ? (mockups[0]?.file ?? null) : null })}
+          onChange={(on) => update(mockupChoice(on ? (mockups[0]?.file ?? null) : null))}
         />
         <code className={styles.flag}>— mockup</code>
         <span className={styles.hint}>{t(mockups.length === 0 ? "sessions.new.mockupNone" : "sessions.new.mockupHint")}</span>
         {form.mockupFile !== null && (
           <span className={styles.wide}>
-            <Select aria-label={t("sessions.new.mockupPick")} value={form.mockupFile} onChange={(event) => update({ mockupFile: event.target.value })}>
+            <Select aria-label={t("sessions.new.mockupPick")} value={form.mockupFile} onChange={(event) => update(mockupChoice(event.target.value))}>
               {mockups.map((m) => (
                 <option key={m.file} value={m.file}>
                   {m.title}
@@ -753,7 +756,7 @@ export function NewSessionDialog({
                         setProjectId(event.target.value);
                         setAwaited(null);
                         // Files and agents of the other project are picked again.
-                        update({ resume: null, blueprintFile: null, mockupFile: null, touches: [], ...withoutExchange(form), parent: null, agent: null });
+                        update({ resume: null, blueprintFile: null, ...mockupChoice(null), touches: [], ...withoutExchange(form), parent: null, agent: null });
                       }}
                     >
                       {list.map((p) => (

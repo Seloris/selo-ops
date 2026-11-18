@@ -12,6 +12,8 @@ import {
   launchTitleOf,
   nextLaunchOf,
   isNewWorktree,
+  offersNewWorktree,
+  mockupChoiceOf,
   orchestratePresetOf,
   subSessionPresetOf,
   canAddSubSession,
@@ -187,9 +189,31 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
     expect(commandOf(form({ skill: "pilot", request: "x", newWorktree: true }))).toBe("/selo-flow:pilot x — worktree");
   });
 
+  it("offers « Nouveau worktree » to fastlane too, its `— worktree` after the other flags (FR-46, FR-95)", () => {
+    expect(offersNewWorktree(form({ skill: "fastlane", request: "x" }))).toBe(true);
+    expect(commandOf(form({ skill: "fastlane", request: "x", newWorktree: true }))).toBe("/selo-flow:fastlane x — worktree");
+    expect(commandOf(form({ skill: "fastlane", request: "x", mockupFile: "m.html", iterate: true, noBrowser: true, newWorktree: true }))).toBe(
+      "/selo-flow:fastlane x — mockup m.html — iterate — no browser — worktree",
+    );
+    expect(commandOf(form({ skill: "fastlane", request: "x", newWorktree: false }))).toBe("/selo-flow:fastlane x");
+  });
+
+  it("leaves out « Nouveau worktree » for fastlane on a mockup only a worktree holds (FR-95)", () => {
+    const f = form({ skill: "fastlane", request: "x", mockupFile: "w.html", isMockupWorktreeOnly: true, newWorktree: true });
+    expect(offersNewWorktree(f)).toBe(false);
+    expect(commandOf(f)).toBe("/selo-flow:fastlane x — mockup w.html");
+  });
+
+  it("knows a chosen mockup only a worktree holds from the project's mockups (FR-95)", () => {
+    const mockups = [mockup("m"), mockup("w", "wt")];
+    expect(mockupChoiceOf(mockups, mockup("w").file)).toEqual({ mockupFile: mockup("w").file, isMockupWorktreeOnly: true });
+    expect(mockupChoiceOf(mockups, mockup("m").file)).toEqual({ mockupFile: mockup("m").file, isMockupWorktreeOnly: false });
+    expect(mockupChoiceOf(mockups, null)).toEqual({ mockupFile: null, isMockupWorktreeOnly: false });
+  });
+
   it("leaves out `— worktree` for a blueprint and for the other skills", () => {
     expect(commandOf(form({ fromBlueprint: true, blueprintFile: "b.md", newWorktree: true }))).toBe("/selo-flow:pilot b.md --questions none");
-    expect(commandOf(form({ skill: "fastlane", request: "x", newWorktree: true }))).toBe("/selo-flow:fastlane x");
+    expect(commandOf(form({ skill: "blueprint", request: "x", newWorktree: true }))).toBe("/selo-flow:blueprint x");
     expect(commandOf(form({ skill: "build", blueprintFile: "b.md", newWorktree: true }))).toBe("/selo-flow:build b.md");
   });
 
