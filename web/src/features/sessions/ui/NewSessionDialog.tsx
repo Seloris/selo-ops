@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
+import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { DropdownCheck, DropdownNote } from "../../../shared/ui/Dropdown.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
-import { BackIcon, BlueprintIcon, ChatIcon, CloseIcon, DomainIcon, ImageIcon, PageIcon, PlusIcon, PromptIcon, RobotIcon, TerminalIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
+import { BackIcon, BlueprintIcon, BugIcon, ChatIcon, CloseIcon, DomainIcon, ImageIcon, PageIcon, PlusIcon, PromptIcon, RobotIcon, TerminalIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
@@ -17,6 +18,11 @@ import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import {
   EMPTY_FORM,
+  agentChoicesOf,
+  canStartUnder,
+  parentOf,
+  type AgentChoice,
+  type AgentKind,
   SKILL_GROUPS,
   attachedExchange,
   withoutExchange,
@@ -48,6 +54,9 @@ import {
   type SpecSheet,
 } from "./newSession.ts";
 import { QUESTIONS, type Questions } from "../../settings/ui/settingsForm.ts";
+import { ActionFailure } from "../data/actionFailure.ts";
+import type { Agent } from "../data/sessionView.ts";
+import { actionErrorText } from "./sessionText.ts";
 import styles from "./NewSessionDialog.module.css";
 
 const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill.${skill}.${part}` as MessageKey;
@@ -84,6 +93,17 @@ const isPage = (s: SpecSheet) => s.kind === "page";
 const sheetColor = (s: SpecSheet) => (isPage(s) ? "var(--spec-page)" : "var(--spec-domain)");
 const sheetIcon = (s: SpecSheet) => (isPage(s) ? <PageIcon /> : <DomainIcon />);
 
+// FR-108: the agents « Agent » offers and their activation; absent, the field is left out.
+export interface AgentPicker {
+  list: readonly Agent[];
+  // FR-60's reason, worded, while activating waits for the CLI mode.
+  off: string | null;
+  // While « Moniteur de bugs » is off (`settings` BR-05), the bug monitor never starts: its reason, worded.
+  monitorOff: string | null;
+  // « Activer l’agent » (`dev-agent` BR-06, `bug-monitor` BR-12); rejects with the reason it failed.
+  onActivate(agent: Agent): Promise<unknown>;
+}
+
 export interface LaunchState {
   isPending: boolean;
   // Why the last start failed: the problem's code and its message.
@@ -106,6 +126,7 @@ export function NewSessionDialog({
   onClose,
   projectQuestions,
   onProjectShown,
+  agents,
 }: {
   // null while the projects are read.
   projects: ProjectOverview[] | null;
@@ -127,6 +148,7 @@ export function NewSessionDialog({
   projectQuestions: { projectId: string; questions: Questions } | undefined;
   // FR-45: the project « Dans » shows, so that the page reads its settings.
   onProjectShown(projectId: string | null): void;
+  agents?: AgentPicker | undefined;
 }) {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, ...preset });
@@ -159,7 +181,18 @@ export function NewSessionDialog({
   const exchange = attachedExchange(form);
   const shownCommand = shownCommandOf(form);
   const target = project ? folderOf(project, form) : null;
-  const isReady = project !== null && canOpen(form);
+  // FR-108: the project's agents, the session started under the one chosen.
+  const agentChoices = project && agents ? agentChoicesOf(project, agents.list, form.isAgentLocked) : [];
+  const parent = parentOf(form, agentChoices);
+  // The greyed agent whose activation is asked, then the one activated, chosen once its session is known.
+  const [asking, setAsking] = useState<AgentChoice | null>(null);
+  const [activation, setActivation] = useState<{ isPending: boolean; error: string | null }>({ isPending: false, error: null });
+  const [awaited, setAwaited] = useState<AgentKind | null>(null);
+  if (awaited !== null && agentChoices.some((c) => c.agent.kind === awaited && c.isReady)) {
+    setAwaited(null);
+    setForm((f) => ({ ...f, agent: awaited }));
+  }
+  const isReady = project !== null && canOpen(form) && canStartUnder(form, agentChoices);
 
   // FR-45: « Questions » preset with the project's when the window opens and when « Dans » changes, then as chosen.
   const shownId = project?.id ?? null;
@@ -205,7 +238,7 @@ export function NewSessionDialog({
         isAutoMode,
         isOrchestrator,
         ...(exchange ? { freeSessionId: exchange.sessionId } : {}),
-        ...(form.parent ? { parentSessionId: form.parent.sessionId } : {}),
+        ...(parent ? { parentSessionId: parent.sessionId } : {}),
         ...(launchName === undefined ? {} : { name: launchName }),
       });
     }
@@ -266,8 +299,9 @@ export function NewSessionDialog({
       </div>
     );
 
-  // FR-102: the orchestrator the session starts under, above the form in both modes.
+  // FR-102: the orchestrator the session starts under, above the form in both modes, unless an agent is chosen (FR-108).
   const parentCard = () =>
+    form.agent === null &&
     form.parent && (
       <div className={styles.chosen} data-kind="parent">
         <span className={styles.chosenIcon}>
@@ -276,6 +310,62 @@ export function NewSessionDialog({
         <span className={styles.chosenTitle}>{t("sessions.new.parent", { label: form.parent.label })}</span>
       </div>
     );
+
+  // FR-108: a ready agent is chosen at once; a greyed one asks to be activated first.
+  const pickAgent = (choice: AgentChoice | null) => {
+    if (choice === null || choice.isReady) return update({ agent: choice?.agent.kind ?? null });
+    setActivation({ isPending: false, error: null });
+    setAsking(choice);
+  };
+  const activate = () => {
+    if (asking === null || !agents) return;
+    const choice = asking;
+    setActivation({ isPending: true, error: null });
+    agents.onActivate(choice.agent).then(
+      () => {
+        setActivation({ isPending: false, error: null });
+        setAsking(null);
+        setAwaited(choice.agent.kind);
+      },
+      // Worded as the agent's own switch words it (FR-103).
+      (error: Error) => setActivation({ isPending: false, error: error instanceof ActionFailure ? actionErrorText(error.code, error.message) : error.message || t("sessions.new.agentActivateFailed") }),
+    );
+  };
+  const agentField = agents && (
+    <div className={styles.field}>
+      <span className={styles.label}>
+        {t("sessions.new.agent")}
+        {form.isAgentLocked && <span className={styles.labelNote}> · {t("sessions.new.agentLocked")}</span>}
+      </span>
+      <div className={styles.chips} role="group" aria-label={t("sessions.new.agent")}>
+        <button type="button" className={styles.chip} data-skill="free" aria-pressed={form.agent === null} disabled={form.isAgentLocked} onClick={() => pickAgent(null)}>
+          {t("sessions.new.agentNone")}
+        </button>
+        {agentChoices.map((c) => {
+          const kind = c.agent.kind;
+          const isAwaited = awaited === kind;
+          const off = c.isReady ? null : (agents.off ?? (kind === "bugMonitor" ? agents.monitorOff : null));
+          return (
+            <button
+              key={kind}
+              type="button"
+              className={styles.chip}
+              data-skill="orchestrate"
+              data-off={!c.isReady || undefined}
+              aria-pressed={form.agent === kind}
+              disabled={(form.isAgentLocked && form.agent !== kind) || off !== null || isAwaited}
+              title={off ?? (c.isReady ? undefined : t(isAwaited ? "sessions.new.agentStarting" : "sessions.new.agentOffHint"))}
+              onClick={() => pickAgent(c)}
+            >
+              {kind === "bugMonitor" ? <BugIcon /> : <RobotIcon />}
+              {c.label}
+              {!c.isReady && <span className={styles.skill}>{t(isAwaited ? "sessions.new.agentStarting" : "sessions.new.agentOff")}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   const resumables = [
     ...blueprints.map((b) => ({ kind: "blueprint" as const, file: b.file, title: b.title, state: b.state, isWorktreeOnly: b.worktreeBranch !== null })),
@@ -586,8 +676,13 @@ export function NewSessionDialog({
     </>
   );
 
-  const needHint =
-    form.mode === "simple" ? "sessions.new.needRequestOrBlueprint" : usesBlueprint(form) ? "sessions.new.needBlueprint" : "sessions.new.needRequest";
+  const needHint = !canStartUnder(form, agentChoices)
+    ? "sessions.new.needAgent"
+    : form.mode === "simple"
+      ? "sessions.new.needRequestOrBlueprint"
+      : usesBlueprint(form)
+        ? "sessions.new.needBlueprint"
+        : "sessions.new.needRequest";
 
   // FR-47: the shortcut opens the recap; only « Lancer » starts the session.
   const onShortcut = (event: KeyboardEvent) => {
@@ -620,71 +715,90 @@ export function NewSessionDialog({
   );
 
   return (
-    <Modal title={t("sessions.new.title")} closeLabel={t("sessions.new.close")} footer={foot} onClose={onClose}>
-      {error !== null && !projects ? (
-        <ErrorMessage>{t("sessions.new.error", { message: error })}</ErrorMessage>
-      ) : !projects ? (
-        <LoadingState>{t("sessions.new.loading")}</LoadingState>
-      ) : !project ? (
-        <p className={styles.hint}>{t("sessions.new.noProject")}</p>
-      ) : (
-        <div
-          className={styles.window}
-          onKeyDown={onShortcut}
-        >
-          {/* FR-61: the recap shows what starts; the project and the mode change only from the form, behind « Retour ». */}
-          {!isRecap && (
-            <>
-              <div className={styles.top}>
-                <span className={styles.in}>{t("sessions.new.in")}</span>
-                <span className={styles.project}>
-                  <Select
-                    aria-label={t("sessions.new.project")}
-                    value={project.id}
-                    onChange={(event) => {
-                      setProjectId(event.target.value);
-                      // Files of the other project are picked again.
-                      update({ resume: null, blueprintFile: null, mockupFile: null, touches: [], ...withoutExchange(form), parent: null });
-                    }}
-                  >
-                    {list.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </Select>
-                </span>
-                <span className={styles.path}>{target}</span>
-                <span className={styles.mode}>
-                  <Segmented
-                    label={t("sessions.new.mode")}
-                    options={[
-                      { value: "simple", label: t("sessions.new.mode.simple") },
-                      { value: "advanced", label: t("sessions.new.mode.advanced") },
-                    ]}
-                    value={form.mode}
-                    onChange={(mode) => update({ mode })}
-                  />
-                </span>
+    <>
+      <Modal title={t("sessions.new.title")} closeLabel={t("sessions.new.close")} footer={foot} onClose={onClose}>
+        {error !== null && !projects ? (
+          <ErrorMessage>{t("sessions.new.error", { message: error })}</ErrorMessage>
+        ) : !projects ? (
+          <LoadingState>{t("sessions.new.loading")}</LoadingState>
+        ) : !project ? (
+          <p className={styles.hint}>{t("sessions.new.noProject")}</p>
+        ) : (
+          <div
+            className={styles.window}
+            onKeyDown={onShortcut}
+          >
+            {/* FR-61: the recap shows what starts; the project and the mode change only from the form, behind « Retour ». */}
+            {!isRecap && (
+              <>
+                <div className={styles.top}>
+                  <span className={styles.in}>{t("sessions.new.in")}</span>
+                  <span className={styles.project}>
+                    <Select
+                      aria-label={t("sessions.new.project")}
+                      value={project.id}
+                      // FR-108: a bug's fix starts in Selo Ops' own project, under its bug monitor.
+                      disabled={form.isAgentLocked}
+                      onChange={(event) => {
+                        setProjectId(event.target.value);
+                        setAwaited(null);
+                        // Files and agents of the other project are picked again.
+                        update({ resume: null, blueprintFile: null, mockupFile: null, touches: [], ...withoutExchange(form), parent: null, agent: null });
+                      }}
+                    >
+                      {list.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </span>
+                  <span className={styles.path}>{target}</span>
+                  <span className={styles.mode}>
+                    <Segmented
+                      label={t("sessions.new.mode")}
+                      options={[
+                        { value: "simple", label: t("sessions.new.mode.simple") },
+                        { value: "advanced", label: t("sessions.new.mode.advanced") },
+                      ]}
+                      value={form.mode}
+                      onChange={(mode) => update({ mode })}
+                    />
+                  </span>
+                </div>
+                {isFolderOff && (
+                  <p className={styles.notice} role="note">
+                    {t("sessions.new.folderOff", { folder })}
+                  </p>
+                )}
+              </>
+            )}
+            {isRecap ? (
+              <Recap projectName={project.name} parentLabel={parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
+            ) : (
+              <div className={styles.body}>
+                {agentField}
+                {parentCard()}
+                {form.mode === "simple" ? simple : advanced}
               </div>
-              {isFolderOff && (
-                <p className={styles.notice} role="note">
-                  {t("sessions.new.folderOff", { folder })}
-                </p>
-              )}
-            </>
-          )}
-          {isRecap ? (
-            <Recap projectName={project.name} parentLabel={form.parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
-          ) : (
-            <div className={styles.body}>
-              {parentCard()}
-              {form.mode === "simple" ? simple : advanced}
-            </div>
-          )}
-        </div>
-      )}
-    </Modal>
+            )}
+          </div>
+        )}
+      </Modal>
+      {/* Beside the window, not in it: React would bubble its dialog's close to the window's, closing both. */}
+      <ConfirmDialog
+        isOpen={asking !== null}
+        title={t("sessions.new.agentActivateTitle")}
+        message={t("sessions.new.agentActivateMessage", { label: asking?.label ?? "" })}
+        confirmLabel={t("sessions.new.agentActivate")}
+        confirmVariant="primary"
+        cancelLabel={t("sessions.new.agentActivateCancel")}
+        isPending={activation.isPending}
+        error={activation.error}
+        onConfirm={activate}
+        onCancel={() => setAsking(null)}
+      />
+    </>
   );
 }
 

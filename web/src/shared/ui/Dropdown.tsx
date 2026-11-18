@@ -5,13 +5,15 @@ import styles from "./Dropdown.module.css";
 
 // A button opening a floating panel below it; a click outside closes it. The caller owns `isOpen`.
 // `triggerLabel` names an icon-only trigger; `align="end"` opens the panel leftwards, for a trigger at the right edge;
-// `size="sm"` sets the trigger beside a small button; `hasChevron={false}` leaves an icon trigger alone. Échap closes it, and goes no further.
+// `size="sm"` sets the trigger beside a small button; `hasChevron={false}` leaves an icon trigger alone; `disabled` keeps it shut.
+// Échap closes it, and goes no further.
 export function Dropdown({
   trigger,
   triggerLabel,
   align = "start",
   size = "md",
   hasChevron = true,
+  disabled = false,
   isOpen,
   onToggle,
   onClose,
@@ -24,6 +26,7 @@ export function Dropdown({
   align?: "start" | "end";
   size?: "md" | "sm";
   hasChevron?: boolean;
+  disabled?: boolean;
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
@@ -44,7 +47,7 @@ export function Dropdown({
   }, [isOpen, onClose]);
   return (
     <div className={styles.dropdown}>
-      <button type="button" className={`${styles.trigger} ${size === "sm" ? styles.sm : ""}`} aria-label={triggerLabel} title={triggerLabel} aria-expanded={isOpen} onClick={onToggle}>
+      <button type="button" className={`${styles.trigger} ${size === "sm" ? styles.sm : ""}`} aria-label={triggerLabel} title={triggerLabel} aria-expanded={isOpen} disabled={disabled} onClick={onToggle}>
         {trigger}
         {hasChevron && <ChevronDownIcon />}
       </button>

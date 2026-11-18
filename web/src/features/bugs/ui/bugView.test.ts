@@ -46,7 +46,13 @@ describe("fixRequestOf", () => {
 describe("fixPresetOf", () => {
   it("opens on the pilot choosing the lane, in a new worktree, with no question, whatever the remembered choices", () => {
     const remembered = { ...EMPTY_FORM, mode: "simple" as const, card: "quick" as const, newWorktree: false, questions: "all" as const };
-    expect(commandOf({ ...remembered, ...fixPresetOf("/selo-flow:pilot Garde le filtre") })).toBe("/selo-flow:pilot Garde le filtre — worktree --questions none");
+    expect(commandOf({ ...remembered, ...fixPresetOf(bug({ fixPrompt: "/selo-flow:pilot Garde le filtre" })) })).toBe(
+      "/selo-flow:pilot Garde le filtre Read the session 5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214 it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. — worktree --questions none",
+    );
+  });
+
+  it("locks the agent on the bug monitor", () => {
+    expect(fixPresetOf(bug())).toMatchObject({ agent: "bugMonitor", isAgentLocked: true });
   });
 });
 

@@ -448,6 +448,12 @@
   cursor: not-allowed;
 }
 
+/* sessions-live FR-108: an agent with no session, greyed but still clicked to activate it. */
+.chip[data-off] {
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
 .skill {
   font-family: var(--font-mono);
   font-size: 0.82em;

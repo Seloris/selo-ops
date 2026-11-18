@@ -77,8 +77,22 @@ export const fixBlockText = (block: Exclude<FixAvailability, "hidden" | "ready">
 // bugs FR-05: the request the window opens with; its « Confier à l'agent » choice adds `/selo-flow:pilot` itself.
 export const fixRequestOf = (fixPrompt: string) => fixPrompt.trim().replace(/^\/selo-flow:pilot\s+/, "");
 
-// bugs FR-05: the window opens on « Avancé », « Confier à l'agent » in a new worktree: pilot picks the lane, autonomously.
-export const fixPresetOf = (fixPrompt: string): Partial<NewSessionForm> => ({ mode: "advanced", skill: "autonomous", lane: "agent", fromBlueprint: false, newWorktree: true, request: fixRequestOf(fixPrompt) });
+// bugs FR-05, sessions-live FR-107: what the fix is asked, the session it was found in to read first.
+const fixTextOf = (bug: Bug) =>
+  `${fixRequestOf(bug.fixPrompt)} Read the session ${bug.sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.`;
+
+// bugs FR-05: the window opens on « Avancé », « Confier à l'agent » in a new worktree: pilot picks the lane, autonomously,
+// under the bug monitor, which « Agent » keeps (sessions-live FR-108).
+export const fixPresetOf = (bug: Bug): Partial<NewSessionForm> => ({
+  mode: "advanced",
+  skill: "autonomous",
+  lane: "agent",
+  fromBlueprint: false,
+  newWorktree: true,
+  request: fixTextOf(bug),
+  agent: "bugMonitor",
+  isAgentLocked: true,
+});
 
 // sessions-live FR-107: the conversation's « Lancer la correction » starts at once, as an analysis' « Oui » does
 // (`bug-monitor` BR-08): the pilot in fastlane, in a new worktree, with no question, in Selo Ops' checkout, auto mode on,
@@ -88,7 +102,7 @@ export const directFixOf = (bug: Bug, project: { id: string; folder: string }) =
   projectId: project.id,
   body: {
     folder: project.folder,
-    command: `/selo-flow:pilot ${fixRequestOf(bug.fixPrompt)} Read the session ${bug.sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --fastlane --worktree --questions none`,
+    command: `/selo-flow:pilot ${fixTextOf(bug)} --fastlane --worktree --questions none`,
     title: bug.title,
     isAutoMode: true,
     bugId: bug.id,

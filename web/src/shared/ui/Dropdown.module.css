@@ -24,7 +24,12 @@
   padding: 0 8px;
 }
 
-.trigger:hover {
+.trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.trigger:hover:not(:disabled) {
   background: var(--surface-2);
 }
 

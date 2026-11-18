@@ -2,8 +2,9 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { bugsNotedIn, type Bug } from "../../bugs/ui/bugView.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
-import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
+import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import type { ConversationMessage, ConversationPart } from "../data/conversation.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
@@ -25,6 +26,8 @@ export interface BugFixes {
   // A fix under way, until the list reads its bug « lancé »: every button waits.
   isPending: boolean;
   onFix: (bug: Bug) => void;
+  // « Ouvrir dans Nouvelle session… »: the fix in the « Nouvelle session » window, to review before it starts.
+  onOpenFix: (bug: Bug) => void;
 }
 
 // sessions-live FR-67 to FR-70: the session's transcript as a read-only thread, oldest first, scrolling inside its tab.
@@ -109,24 +112,51 @@ function Message({ message, now, children }: { message: ConversationMessage; now
   );
 }
 
-// FR-107: an « ouvert » bug's « Lancer la correction », which starts its fix at once; a « lancé » one's inactive
-// « Correction lancée ».
+// FR-107: an « ouvert » bug's « Lancer la correction », which starts its fix at once, its chevron opening it in the
+// « Nouvelle session » window instead; a « lancé » one's inactive « Correction lancée ».
 function BugFix({ bug, fixes }: { bug: Bug; fixes: BugFixes }) {
   const reasonId = useId();
+  const [isMenuOpen, setMenuOpen] = useState(false);
   const isLaunched = bug.status === "launched";
   const reason = isLaunched ? null : fixes.blockText;
+  const isDisabled = isLaunched || reason !== null || fixes.isPending;
+  const button = (
+    <Button variant={isLaunched ? "quiet" : "primary"} size="sm" disabled={isDisabled} aria-describedby={reason === null ? undefined : reasonId} onClick={() => fixes.onFix(bug)}>
+      {t(isLaunched ? "sessions.conversation.bugFixLaunched" : "sessions.conversation.bugFix")}
+    </Button>
+  );
   return (
     <div className={styles.bugFix}>
       <span className={styles.bugTitle}>{bug.title}</span>
-      <Button
-        variant={isLaunched ? "quiet" : "primary"}
-        size="sm"
-        disabled={isLaunched || reason !== null || fixes.isPending}
-        aria-describedby={reason === null ? undefined : reasonId}
-        onClick={() => fixes.onFix(bug)}
-      >
-        {t(isLaunched ? "sessions.conversation.bugFixLaunched" : "sessions.conversation.bugFix")}
-      </Button>
+      {isLaunched ? (
+        button
+      ) : (
+        <span className={styles.split}>
+          {button}
+          <Dropdown
+            trigger={null}
+            triggerLabel={t("sessions.conversation.bugFixMore")}
+            size="sm"
+            align="end"
+            disabled={isDisabled}
+            isOpen={isMenuOpen && !isDisabled}
+            onToggle={() => setMenuOpen((open) => !open)}
+            onClose={() => setMenuOpen(false)}
+            closeLabel={t("sessions.conversation.bugFixClose")}
+            panelLabel={t("sessions.conversation.bugFixMenu")}
+          >
+            <DropdownItem
+              icon={<PlusIcon />}
+              label={t("sessions.conversation.bugFixOpen")}
+              hint={t("sessions.conversation.bugFixOpenHint")}
+              onSelect={() => {
+                setMenuOpen(false);
+                fixes.onOpenFix(bug);
+              }}
+            />
+          </Dropdown>
+        </span>
+      )}
       {reason !== null && (
         <span id={reasonId} className={styles.bugReason}>
           {reason}

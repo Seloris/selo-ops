@@ -1,6 +1,6 @@
 import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
-import type { Session } from "../data/sessionView.ts";
+import type { Agent, Session } from "../data/sessionView.ts";
 import { titleText } from "./sessionText.ts";
 import type { Questions } from "../../settings/ui/settingsForm.ts";
 
@@ -74,8 +74,12 @@ export interface NewSessionForm {
   exchange: Exchange | null;
   // FR-45: « Questions », for the three pilot cards of « Simple », preset with the project's.
   questions: Questions;
-  // FR-102: the orchestrator the session starts under, whatever is chosen.
+  // FR-102: the orchestrator the session starts under, whatever is chosen, unless an agent is (FR-108).
   parent: Exchange | null;
+  // FR-108: « Agent », the project's agent the session starts under; null for « Aucun ».
+  agent: AgentKind | null;
+  // FR-108: a bug's fix, its agent kept on the bug monitor and its project on Selo Ops' own.
+  isAgentLocked: boolean;
 }
 
 export const EMPTY_FORM: NewSessionForm = {
@@ -97,6 +101,8 @@ export const EMPTY_FORM: NewSessionForm = {
   exchange: null,
   questions: "all",
   parent: null,
+  agent: null,
+  isAgentLocked: false,
 };
 
 // sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last,
@@ -198,10 +204,45 @@ export const orchestratePresetOf = (s: Session): Partial<NewSessionForm> => ({
   exchange: { sessionId: s.id, label: titleText(s) },
 });
 
-// FR-102: « Ajouter une sous-session » on an orchestrator (`session` BR-39), a dev agent included, not archived.
-export const canAddSubSession = (s: Session) => s.isOrchestrator && !s.isArchived;
-// FR-102: the window opens in « Simple », the orchestrator named as the parent; nothing of it is remembered (FR-49).
-export const subSessionPresetOf = (s: Session): Partial<NewSessionForm> => ({ mode: "simple", parent: { sessionId: s.id, label: titleText(s) } });
+// FR-102: « Ajouter une sous-session » on an orchestrator (`session` BR-39), a dev agent or the bug monitor included, not
+// archived.
+export const canAddSubSession = (s: Session) => (s.isOrchestrator || s.isBugMonitor) && !s.isArchived;
+// FR-102, FR-108: the window opens in « Simple », an agent chosen in « Agent », any other orchestrator named as the parent;
+// nothing of it is remembered (FR-49).
+export const subSessionPresetOf = (s: Session): Partial<NewSessionForm> =>
+  s.isDevAgent ? { mode: "simple", agent: "devAgent" } : s.isBugMonitor ? { mode: "simple", agent: "bugMonitor" } : { mode: "simple", parent: { sessionId: s.id, label: titleText(s) } };
+
+export type AgentKind = Agent["kind"];
+// FR-108: one choice of « Agent »; `isReady` once its session is recorded and it is switched on, else greyed.
+export interface AgentChoice {
+  label: string;
+  agent: Agent;
+  isReady: boolean;
+}
+const AGENT_ROLES: Record<AgentKind, string> = { devAgent: "dev", bugMonitor: "bug-monitor" };
+
+// FR-108: the project's dev agent, then its bug monitor when it has one (or a bug's fix is locked on it); an agent the
+// list does not hold yet (a project with no session listed) is offered never launched, so that it can be activated.
+export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[], withMonitor: boolean): AgentChoice[] {
+  const own = (kind: AgentKind): Agent => agents.find((a) => a.targetId === project.id && a.kind === kind) ?? { projectId: "", targetId: project.id, kind, sessionId: null, isEnabled: true };
+  const hasMonitor = withMonitor || agents.some((a) => a.targetId === project.id && a.kind === "bugMonitor");
+  return [own("devAgent"), ...(hasMonitor ? [own("bugMonitor")] : [])].map((agent) => ({
+    label: `${project.name}/${AGENT_ROLES[agent.kind]}`,
+    agent,
+    isReady: agent.sessionId !== null && agent.isEnabled,
+  }));
+}
+
+// FR-102, FR-108: the session it starts under: the chosen agent's while it is ready, else the orchestrator named, else none.
+// A chosen agent not ready yet starts nothing (`canStartUnder`), a bug's fix aside: the API names the monitor itself.
+export function parentOf(f: NewSessionForm, choices: readonly AgentChoice[]): Exchange | null {
+  if (f.agent === null) return f.parent;
+  const choice = choices.find((c) => c.agent.kind === f.agent);
+  return choice?.isReady && choice.agent.sessionId !== null ? { sessionId: choice.agent.sessionId, label: choice.label } : null;
+}
+
+// FR-108: a sub-session asked of an agent waits for its session, so that it never starts as a session of its own.
+export const canStartUnder = (f: NewSessionForm, choices: readonly AgentChoice[]) => f.agent === null || f.isAgentLocked || parentOf(f, choices) !== null;
 
 export function commandOf(f: NewSessionForm): string {
   if (f.mode === "simple") return simpleCommand(f);

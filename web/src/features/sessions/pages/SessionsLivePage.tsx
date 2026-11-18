@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useS
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
-import { directFixOf, fixBlockText, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
+import { directFixOf, fixBlockText, fixPresetOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
@@ -63,7 +63,7 @@ import { replyErrorText, replyOptions } from "../ui/reply.ts";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
 import { useFetchProjects, useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
-import { NewSessionDialog } from "../ui/NewSessionDialog.tsx";
+import { NewSessionDialog, type AgentPicker } from "../ui/NewSessionDialog.tsx";
 import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
 import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useAgentMutation } from "../data/useAgentMutation.ts";
@@ -226,7 +226,8 @@ export function SessionsLivePage() {
   const feedbackLaunch = useLaunchSessionMutation();
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
   // FR-96: with the form « Orchestrer la suite » opens it on.
-  const [newSession, setNewSession] = useState<{ folder: string | null; preset?: Partial<NewSessionForm> } | null>(null);
+  // sessions-live FR-107: `bug`, the bug whose fix the window launches.
+  const [newSession, setNewSession] = useState<{ folder: string | null; preset?: Partial<NewSessionForm>; bug?: Bug } | null>(null);
   // sessions-live FR-87: the session being renamed.
   const [renameFor, setRenameFor] = useState<Session | null>(null);
   // sessions-live FR-66: the « Action suivante » launched, while it runs or once it failed (its error under its command).
@@ -610,6 +611,12 @@ export function SessionsLivePage() {
     blockText: bugBlock === null ? null : fixBlockText(bugBlock),
     isPending: fixingBugId !== null,
     onFix: startBugFix,
+    // FR-107: the window opened as « Bugs » opens it (`bugs` FR-05), the fix then started under the bug monitor (FR-108).
+    onOpenFix: (bug) => {
+      if (seloOpsProject === null) return;
+      launch.reset();
+      setNewSession({ folder: seloOpsProject.folder, preset: fixPresetOf(bug), bug });
+    },
   };
   // sessions-live FR-101: the dev agent of a project (`/v1/projects`' id), started when none is recorded, then opened.
   const startDevAgent = (projectId: string) => devAgent.mutate(projectId, { onSuccess: ({ sessionId }) => openSession(sessionId), onError: launchFailed });
@@ -631,6 +638,14 @@ export function SessionsLivePage() {
     },
     busy: agentMutation.isPending ? agentMutation.variables.agent : null,
     off: newSessionOffText,
+  };
+
+  // sessions-live FR-108: « Agent » of the « Nouvelle session » window, a greyed agent activated as its row does (FR-103).
+  const agentPicker: AgentPicker = {
+    list: agentList,
+    off: newSessionOffText,
+    monitorOff: isBugMonitorOff(cliLaunch.data) ? t("sessions.bugAnalysis.monitorOff") : null,
+    onActivate: (agent) => agentMutation.mutateAsync({ agent, isEnabled: true }),
   };
 
   const actions: SessionActions = {
@@ -810,19 +825,38 @@ export function SessionsLivePage() {
   };
 
   // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
-  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, parentSessionId, name }: LaunchRequest) =>
+  // FR-107: a bug's fix named after the bug, the bug then reading « lancé ».
+  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, parentSessionId, name }: LaunchRequest) => {
+    const bug = newSession?.bug;
     launch.mutate(
       {
         projectId: project.id,
-        body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(freeSessionId === undefined ? {} : { freeSessionId }), ...(parentSessionId === undefined ? {} : { parentSessionId }), ...(name === undefined ? {} : { name }) },
+        body: {
+          folder,
+          command,
+          title: bug?.title ?? title,
+          isAutoMode,
+          isOrchestrator: isOrchestrator === true,
+          ...(freeSessionId === undefined ? {} : { freeSessionId }),
+          ...(parentSessionId === undefined ? {} : { parentSessionId }),
+          ...(name === undefined ? {} : { name }),
+          ...(bug === undefined ? {} : { bugId: bug.id }),
+        },
       },
       {
         onSuccess: () => {
           setNewSession(null);
-          showToast({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") });
+          if (bug === undefined) showToast({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") });
+          else {
+            showToast({ title: t("sessions.toast.bugFixLaunched"), hint: t("sessions.toast.bugFixLaunchedHint") });
+            // Held as a direct fix holds it, until the list reads the bug « lancé » (no 409 on a second click).
+            setFixingBugId(bug.id);
+            void bugs.refetch().finally(() => setFixingBugId(null));
+          }
         },
       },
     );
+  };
   // Why the last start failed, for the « Nouvelle session » recap.
   const launchError = launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message };
   const openNewSessionDialog = (folder: string | null, preset?: Partial<NewSessionForm>) => {
@@ -1188,6 +1222,7 @@ export function SessionsLivePage() {
           onProjectShown={shownQuestions.onProjectShown}
           onRecapOpen={() => launch.reset()}
           onLaunch={startSession}
+          agents={agentPicker}
           // A start under way finishes in the window: its toast or its error stays seen.
           onClose={() => {
             if (!launch.isPending) setNewSession(null);

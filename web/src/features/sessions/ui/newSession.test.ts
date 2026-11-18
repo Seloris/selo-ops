@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Session } from "../data/sessionView.ts";
+import type { Agent, Session } from "../data/sessionView.ts";
 import {
   EMPTY_FORM,
   attachedExchange,
@@ -15,6 +15,9 @@ import {
   orchestratePresetOf,
   subSessionPresetOf,
   canAddSubSession,
+  agentChoicesOf,
+  parentOf,
+  canStartUnder,
   parsePrefs,
   projectOfFolder,
   shownCommandOf,
@@ -386,7 +389,7 @@ describe("« Réfléchir » (sessions-live FR-45, FR-47)", () => {
 
 describe("« Ajouter une sous-session » (sessions-live FR-102, `session` BR-38)", () => {
   const orchestrator = (overrides: Partial<Session> = {}) =>
-    ({ id: "0b5c7e1a-2f44-4c1e-9a55-3c8d2e6f7a10", isOrchestrator: true, isArchived: false, name: "dev", request: "x", isRequestCut: false, isRequestImage: false, folder: "C:/code/ledger-api", ...overrides }) as Session;
+    ({ id: "0b5c7e1a-2f44-4c1e-9a55-3c8d2e6f7a10", isOrchestrator: true, isBugMonitor: false, isDevAgent: false, isArchived: false, name: "dev", request: "x", isRequestCut: false, isRequestImage: false, folder: "C:/code/ledger-api", ...overrides }) as Session;
 
   it("is offered on an orchestrator not archived", () => {
     expect(canAddSubSession(orchestrator())).toBe(true);
@@ -399,6 +402,52 @@ describe("« Ajouter une sous-session » (sessions-live FR-102, `session` BR-38)
     expect(f.mode).toBe("simple");
     expect(f.parent).toEqual({ sessionId: "0b5c7e1a-2f44-4c1e-9a55-3c8d2e6f7a10", label: "dev" });
     expect(commandOf({ ...f, request: "x" })).toBe("/selo-flow:pilot x — fastlane — worktree --questions all");
+  });
+
+  it("opens on the agent itself for a dev agent or the bug monitor, the bug monitor offered too", () => {
+    expect(subSessionPresetOf(orchestrator({ isDevAgent: true }))).toEqual({ mode: "simple", agent: "devAgent" });
+    expect(subSessionPresetOf(orchestrator({ isOrchestrator: false, isBugMonitor: true }))).toEqual({ mode: "simple", agent: "bugMonitor" });
+    expect(canAddSubSession(orchestrator({ isOrchestrator: false, isBugMonitor: true }))).toBe(true);
+  });
+});
+
+describe("« Agent » (sessions-live FR-108)", () => {
+  const p = project("C--code-selo-ops", "C:/code/selo-ops");
+  const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "selo-ops", targetId: "C--code-selo-ops", kind: "devAgent", sessionId: "dev-1", isEnabled: true, ...overrides });
+
+  it("offers the project's dev agent, then its bug monitor when it has one, named after the project", () => {
+    const choices = agentChoicesOf(p, [agent({ kind: "bugMonitor", sessionId: "mon-1" }), agent(), agent({ targetId: "other", sessionId: "x" })], false);
+    expect(choices.map((c) => [c.agent.kind, c.label, c.isReady])).toEqual([
+      ["devAgent", "C--code-selo-ops/dev", true],
+      ["bugMonitor", "C--code-selo-ops/bug-monitor", true],
+    ]);
+  });
+
+  it("greys an agent with no session or switched off, and offers a dev agent the list does not hold yet", () => {
+    expect(agentChoicesOf(p, [agent({ isEnabled: false })], false).map((c) => c.isReady)).toEqual([false]);
+    const [dev] = agentChoicesOf(p, [], false);
+    expect(dev).toMatchObject({ isReady: false, agent: { targetId: "C--code-selo-ops", kind: "devAgent", sessionId: null } });
+  });
+
+  it("keeps the bug monitor a bug's fix is locked on, even when the list does not hold it", () => {
+    expect(agentChoicesOf(p, [], true).map((c) => c.agent.kind)).toEqual(["devAgent", "bugMonitor"]);
+  });
+
+  it("starts under the chosen agent's session, else under the orchestrator named, else under none", () => {
+    const choices = agentChoicesOf(p, [agent(), agent({ kind: "bugMonitor", sessionId: null })], false);
+    const parent = { sessionId: "orch-1", label: "orch" };
+    expect(parentOf(simple({ agent: "devAgent", parent }), choices)).toEqual({ sessionId: "dev-1", label: "C--code-selo-ops/dev" });
+    expect(parentOf(simple({ agent: "bugMonitor" }), choices)).toBeNull();
+    expect(parentOf(simple({ parent }), choices)).toEqual(parent);
+    expect(parentOf(simple(), choices)).toBeNull();
+  });
+
+  it("waits for a chosen agent's session before starting, a bug's fix aside", () => {
+    const choices = agentChoicesOf(p, [agent(), agent({ kind: "bugMonitor", sessionId: null })], false);
+    expect(canStartUnder(simple(), choices)).toBe(true);
+    expect(canStartUnder(simple({ agent: "devAgent" }), choices)).toBe(true);
+    expect(canStartUnder(simple({ agent: "bugMonitor" }), choices)).toBe(false);
+    expect(canStartUnder(simple({ agent: "bugMonitor", isAgentLocked: true }), choices)).toBe(true);
   });
 });
 

@@ -15,6 +15,9 @@ import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Toast, type ToastTone } from "../../../shared/ui/Toast.tsx";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/useLaunchSessionMutation.ts";
+import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
+import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
+import { isBugMonitorOff } from "../../sessions/ui/bugAnalysis.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
@@ -56,6 +59,9 @@ export function BugsPage() {
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(fixing !== null);
   const projects = useProjectsQuery({ enabled: fixing !== null });
+  // sessions-live FR-108: the bug monitor « Agent » keeps, activated from the window when it has no session.
+  const sessions = useSessionsQuery({ enabled: fixing !== null });
+  const agentMutation = useAgentMutation();
   const selectedId = params.get("bug");
   const select = (id: string | null) =>
     setParams((p) => {
@@ -85,9 +91,9 @@ export function BugsPage() {
     setFixing(bug);
   };
   // bugs FR-05: the session started closes the window, the bug then reads « lancé »; a failed start keeps it open.
-  const startFix = (bug: Bug, { project, folder, command, title, isAutoMode }: LaunchRequest) =>
+  const startFix = (bug: Bug, { project, folder, command, isAutoMode, parentSessionId }: LaunchRequest) =>
     launch.mutate(
-      { projectId: project.id, body: { folder, command, title, isAutoMode, bugId: bug.id } },
+      { projectId: project.id, body: { folder, command, title: bug.title, isAutoMode, bugId: bug.id, ...(parentSessionId === undefined ? {} : { parentSessionId }) } },
       {
         onSuccess: () => {
           setFixing(null);
@@ -201,7 +207,7 @@ export function BugsPage() {
           projects={projects.data?.projects ?? null}
           error={projects.isError ? projects.error.message || t("bugs.page.errorUnknown") : null}
           folder={data?.seloOpsProject?.folder ?? null}
-          preset={fixPresetOf(fixing.fixPrompt)}
+          preset={fixPresetOf(fixing)}
           prefs={parsePrefs(readStored(PREFS_KEY))}
           onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
           onCopy={copyText}
@@ -210,6 +216,12 @@ export function BugsPage() {
           onProjectShown={shownQuestions.onProjectShown}
           onRecapOpen={() => launch.reset()}
           onLaunch={(request) => startFix(fixing, request)}
+          agents={{
+            list: sessions.data?.agents ?? [],
+            off: block && t(`sessions.new.${block}`),
+            monitorOff: isBugMonitorOff(cliLaunch.data) ? t("sessions.bugAnalysis.monitorOff") : null,
+            onActivate: (agent) => agentMutation.mutateAsync({ agent, isEnabled: true }),
+          }}
           // A start under way finishes in the window: its toast or its error stays seen.
           onClose={() => {
             if (!launch.isPending) setFixing(null);
