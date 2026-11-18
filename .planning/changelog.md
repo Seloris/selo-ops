@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## Unreleased`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.3 — 2026-11-18
+
+- Fixed — A sub-session of an orchestrator or of the bug monitor that finishes in a worktree not landed yet now stays listed in « Job done », so you can still land it from the list; it is archived once its work has landed.
+
 ## 0.2 — 2026-11-18
 
 - Added — The header shows the app's version beside « SELO OPS » (« v0.2 »); each landing of a work on the base branch raises it, and a project's « Journal des changements » shows the version of each day.

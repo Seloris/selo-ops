@@ -1,3 +1,5 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
@@ -244,6 +246,56 @@ describe("sub-sessions", () => {
       expect(ctx.stops).toEqual(["bg-1234"]);
       expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false }]);
       expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
+    });
+
+    // A child launched in a worktree whose landing entry selo registered (`project` BR-07), the watch past its baseline.
+    const startWorktreeChild = async () => {
+      const worktree = `${root}/.claude/worktrees/tag-filter`;
+      const entryFile = join(root, ".git", "selo", "landings", "tag-filter.json");
+      mkdirSync(join(root, ".git", "selo", "landings"), { recursive: true });
+      writeFileSync(entryFile, JSON.stringify({ worktree: "tag-filter", path: worktree, branch: "tag-filter", baseBranch: "main", sha: "a1b2c3d", subject: "feat(home): tag filter", body: "", files: ["src/a.ts"], changelog: null, blueprint: null, readyAt: "2026-01-01T10:00:00.000Z", status: "ready", reason: null }));
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      const file = buildSessionFile({ sessionId: LAUNCHED_SESSION_ID, root: worktree, repo: `${root}/.git`, current: buildRun({ phase: "working" }) });
+      ctx.seed.session(file);
+      const watch = ctx.watch();
+      await watch.tick();
+      return { file, watch, entryFile };
+    };
+
+    it("leaves listed a waiting child the person archived and unarchived, once landed on the same run", async () => {
+      // Arrange: its process ended, so « Archiver » stops nothing and it stays « Job done ».
+      const { file, watch, entryFile } = await startWorktreeChild();
+      const current = { ...file.current!, phase: "job-done" as const };
+      ctx.seed.session({ ...file, status: "ended", current, runs: [current] });
+      await watch.tick();
+      await request(ctx.app).put(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
+      await watch.tick();
+      await request(ctx.app).delete(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
+
+      // Act
+      rmSync(entryFile);
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    it("keeps a child in a worktree not landed yet on « Job done », then archives it once landed", async () => {
+      // Arrange
+      const { file, watch, entryFile } = await startWorktreeChild();
+
+      // Act
+      move(file, "job-done");
+      await watch.tick();
+      await watch.tick();
+      const before = await listed(LAUNCHED_SESSION_ID);
+      // The landing removes its entry (selo's rules, « Land »).
+      rmSync(entryFile);
+      await watch.tick();
+
+      // Assert
+      expect(before).toMatchObject({ state: "job-done", isArchived: false });
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now() }]);
     });
 
     it("archives nothing for a child whose stop fails, and still archives the other children", async () => {

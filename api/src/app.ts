@@ -221,7 +221,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         await agents.tick(list);
         await events.tick(list, changed);
         await monitor.tick(list, changed);
-        await sessions.archiveDoneChildren(changed);
+        await sessions.archiveDoneChildren(changed, list.sessions);
       },
     };
   };

@@ -698,6 +698,9 @@ export function createSessionService({
   // `session` BR-40: the runs of children archived on their « Job done »; shortcut: in memory, a restart forgets them,
   // harmless since only a state change seen by the watch archives.
   const autoArchived = new Set<string>();
+  // `session` BR-40: the runs of children done whose worktree's landing entry still waits; shortcut: in memory, a restart
+  // forgets them and leaves them in « Job done » for the person to archive; an entry « landing » reads as landed.
+  const awaitingLanding = new Set<string>();
 
   // A session's transcript and folder: undefined when the session is neither the export's nor running outside selo.
   const transcriptOf = async (id: string): Promise<{ path: string | null; folder: string } | undefined> => {
@@ -938,16 +941,27 @@ export function createSessionService({
     // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » is archived as « Archiver »
     // does, stopped first; once per run, so that a child the person unarchived waits for a new run. A failed stop archives
     // nothing and is logged, the tick going on with the other children.
-    async archiveDoneChildren(changed: Session[]): Promise<void> {
-      const done = changed.filter((s) => s.state === "job-done" && !s.isArchived && s.parentId !== null && !autoArchived.has(`${s.id} ${s.runId}`));
+    // A child in a worktree whose landing entry is still there (not landed) waits in « Job done » until the entry goes.
+    async archiveDoneChildren(changed: Session[], list: Session[]): Promise<void> {
+      const key = (s: Session) => `${s.id} ${s.runId}`;
+      const entered = changed.filter((s) => s.state === "job-done" && !s.isArchived && s.parentId !== null && !autoArchived.has(key(s)));
+      // A waiting child the person archived leaves the wait: unarchived, it waits for a new run, as any child unarchived.
+      for (const s of list) if (s.isArchived) awaitingLanding.delete(key(s));
+      const landed = list.filter((s) => awaitingLanding.has(key(s)) && s.state === "job-done" && s.landingEntry === null && !entered.some((e) => e.id === s.id));
+      const done = [...entered, ...landed];
       if (done.length === 0) return;
       const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
       for (const s of done.filter((d) => named.has(d.id))) {
         try {
           // A reply since the list started a new run: never stopped nor archived for the run it no longer is.
           if ((await findSession(s.id)).runId !== s.runId) continue;
+          if (s.landingEntry !== null) {
+            awaitingLanding.add(key(s));
+            continue;
+          }
+          awaitingLanding.delete(key(s));
           await service.archive(s.id);
-          autoArchived.add(`${s.id} ${s.runId}`);
+          autoArchived.add(key(s));
         } catch (error) {
           console.error(`child ${s.id} not archived:`, error instanceof AppError ? `${error.code} ${error.message}` : error);
         }
