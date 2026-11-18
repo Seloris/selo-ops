@@ -51,6 +51,14 @@
   color: var(--brand-suffix);
 }
 
+/* app FR-03: the app's version, small and muted beside the wordmark. */
+.version {
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 /* What the page puts after the tabs takes the rest of the line. */
 .slot {
   flex: 1;

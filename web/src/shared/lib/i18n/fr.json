@@ -1,6 +1,8 @@
 {
   "app.brand.name": "SELO",
   "app.brand.suffix": "OPS",
+  "app.brand.version": "v{version}",
+  "app.brand.versionTitle": "Version {version}",
   "app.nav.label": "Navigation principale",
   "app.nav.live": "Live",
   "app.nav.projects": "Projets",
@@ -1229,6 +1231,7 @@
   "projects.changelog.entries_one": "{count} changement",
   "projects.changelog.entries_other": "{count} changements",
   "projects.changelog.today": "aujourd’hui",
+  "projects.changelog.version": "v{version}",
   "projects.changelog.yesterday": "hier",
   "projects.changelog.blueprint": "Blueprint",
   "projects.changelog.blueprintGone": "Ce blueprint n’est plus dans le projet",

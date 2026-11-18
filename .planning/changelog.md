@@ -1,8 +1,14 @@
 # Changelog
 
-What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. Newest day first, newest entry first under its day. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
+What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## Unreleased`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
-## 2026-11-18
+## 0.2 — 2026-11-18
+
+- Added — The header shows the app's version beside « SELO OPS » (« v0.2 »); each landing of a work on the base branch raises it, and a project's « Journal des changements » shows the version of each day.
+
+## 0.1 — 2026-10-27 to 2026-11-18
+
+### 2026-11-18
 
 - Changed — « Questions » offers « Imprévus » between « Aucune » and « Métier », in « Réglages », in a project's « Réglages selo » and in « Nouvelle session »: selo goes to the end without asking and stops only on a business choice it did not foresee.
 - Added — In the conversation of the bug monitor and of a « Faire un retour » analysis, each bug it noted now shows « Lancer la correction » under the message that notes it: one click starts the fix at once, in fastlane in its own worktree, and the bug turns « lancé ».
@@ -33,7 +39,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 - Added — When a « Bug » feedback's analysis finds a simple bug (a fix on one page or one component), it asks you « Corriger … directement en fastlane ? »; on « Oui » the fix starts in its own worktree, under the bug monitor in Sessions live, and the bug turns « lancé ».
 - Changed — On Sessions live, a project's « Agent dev » now reads « agent » as its type of work, like the bug monitor, instead of « orchestrateur », in its row, its card and its detail; the other orchestrators keep « orchestrateur ».
 
-## 2026-11-17
+### 2026-11-17
 
 - Added — Each project block in Sessions live has an « Agent dev » button: it opens that project's dev agent, a « dev » orchestrator kept for good and always pinned first, or starts it; it starts each subject in its own worktree with the right lane, lands the finished work itself unless you asked to see it first, and keeps reporting to you even after Claude Code closed it. ([blueprint](blueprints/2026-11-17-dev-agent.md))
 - Changed — « Faire un retour » « Bug » now starts its own analysis session right away, shown as a sub-session under the bug monitor in Sessions live, so you can follow each feedback you send; while the monitor has not started yet, the send is refused with its reason. ([blueprint](blueprints/2026-11-17-bug-feedback-monitor.md))
@@ -89,7 +95,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 - Changed — « Réglages » now holds « Répondre dans Selo Ops » and the delay questions wait before showing in Claude Code (1, 3, 5 or 9 min 30, or a number of seconds), its sections saying when each setting applies; the header only shows « Réponses dans Claude Code » in amber while the answers go back to Claude Code, a click opening « Réglages ». ([blueprint](blueprints/2026-11-17-answers-settings.md))
 - Added — The Windows app takes commands, for you or Claude to drive it without the tray: `selo-ops.exe --restart` restarts what it started, `--mode build` or `--mode dev` switches its mode, without bringing its window to the front.
 
-## 2026-11-16
+### 2026-11-16
 
 - Changed — A session's waiting questions are easier to answer in its detail: several questions show one at a time, as slides with a tab per question ticked once answered, a choice moving on to the next one; short options sit side by side as buttons, and « Autre réponse… » unfolds the free text only when you want it, so a single question is just buttons to tap.
 - Added — Selo Ops can run as a Windows app of its own on the host machine: its window shows the same pages, its icon in the notification area carries the count of sessions « à traiter » and a menu (mode « Build » or « Dev », restart, start with Windows, quit), and a session that needs you raises a Windows notification that opens it. ([blueprint](blueprints/2026-11-16-desktop-app.md))
@@ -107,7 +113,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 - Added — Selo Ops can now be opened from your phone through a private VPN (Tailscale), once you list the machine's VPN name in `SELO_OPS_ALLOWED_HOSTS` (see `docs/phone-access.md`); any other address, and any change sent from a foreign web page, is refused.
 - Fixed — A session started from Selo Ops is tied to its real Claude Code session from its launch, so its « CLI » tag and « Arrêter » no longer depend on Selo Ops seeing it run first.
 
-## 2026-10-28
+### 2026-10-28
 
 - Changed — A folder with no selo planning (no manifest, no spec, no blueprint) that a session happens to open no longer appears on the « Projets » page, nor in its count or in the « Nouvelle session » project list: its sessions still show on « Live » under its folder's name.
 - Added — A session started from Selo Ops, or any Claude Code background session, now shows a small « CLI » tag (« App » for one the desktop app started), opens in the Claude app through Remote Control with « Ouvrir », and can be stopped with « Arrêter »: Claude Code stops it, it reads « Arrêtée depuis Selo Ops » until its next turn, and « Archiver » on such a session stops it first (« Arrêter et archiver ? »). ([blueprint](blueprints/2026-10-28-cli-sessions.md))
@@ -121,7 +127,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 - Added — A project's « Blueprints » list is grouped by period (« Cette semaine », « La semaine dernière », the rest of the month, then one folded group per earlier month), and can be filtered by a search on the title and by chips of the pages and domain sheets each blueprint touches; the filters stay in the address.
 - Changed — A project's view now counts its closed blueprints (« Terminé » or « Legacy ») out of all in its first tile, « Blueprints fermés », instead of the open ones.
 
-## 2026-10-27
+### 2026-10-27
 
 - Added — The projects page can ask Claude about a blueprint, a spec or the whole project: a « Questions » tab on a blueprint's or a sheet's panel offers « Explique-moi vite », « Résume » or a free question, and « Demander à Claude » asks about the whole project; Claude only reads the project, answers in French within a few minutes, and the answers stay until deleted. ([blueprint](blueprints/2026-10-27-ask-claude.md))
 - Changed — The « WIP » notice of the « Nouvelle session » window is now amber, so it stands out.

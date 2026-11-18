@@ -15,6 +15,8 @@ export interface ChangeEntry {
 export interface ChangeDay {
   // `YYYY-MM-DD`, or null when the heading is not a date.
   date: string | null;
+  // The version (`0.2`) of a `## {version} — {date}` heading, or of the version a `### {date}` day sits under, else null.
+  version: string | null;
   heading: string;
   entries: ChangeEntry[];
 }
@@ -37,6 +39,10 @@ const kindOf = (word: string): ChangeKind | undefined => KINDS[word.normalize("N
 
 const BULLET = /^[-*+]\s+(.*)$/;
 const HEADING = /^##\s+(.*?)\s*#*\s*$/;
+// A day under a version: `### {date}`; a `###` that is no date stays skipped (a `### Added` section).
+const SUB_DAY = /^###\s+(\d{4}-\d{2}-\d{2})\s*$/;
+// `0.2 — 2026-11-18`, the version first, then a dash and the rest (a date, or a range).
+const VERSIONED = /^v?(\d+\.\d+)\s+[—–-]\s+(.*)$/;
 // `Added — text`, the kind bold or not, then an em or en dash or a spaced hyphen; a colon only after a known kind, so
 // that `API: …` or `**Title:** …` stay whole.
 const KIND_PREFIX = /^\**(\p{L}+)\**\s*([—–:]|\s-)\s*(.*)$/su;
@@ -87,6 +93,7 @@ function byDay(a: { day: ChangeDay; i: number }, b: { day: ChangeDay; i: number 
 export function parseChangelog(source: string): ChangeDay[] {
   const days: ChangeDay[] = [];
   let day: ChangeDay | null = null;
+  let version: string | null = null;
   // The raw text of the entry being read, its continuation lines appended.
   let pending: string | null = null;
   const flush = () => {
@@ -98,7 +105,17 @@ export function parseChangelog(source: string): ChangeDay[] {
     if (heading) {
       flush();
       const text = heading[1] ?? "";
-      day = { date: isDate(text) ? text : null, heading: text, entries: [] };
+      const versioned = VERSIONED.exec(text);
+      version = versioned?.[1] ?? null;
+      const dated = versioned?.[2] ?? text;
+      day = { date: isDate(dated) ? dated : null, version, heading: text, entries: [] };
+      days.push(day);
+      continue;
+    }
+    const subDay = SUB_DAY.exec(line);
+    if (subDay?.[1] && day !== null && isDate(subDay[1])) {
+      flush();
+      day = { date: subDay[1], version, heading: subDay[1], entries: [] };
       days.push(day);
       continue;
     }

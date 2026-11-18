@@ -1,12 +1,18 @@
+import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+
+// `app` FR-03: the app's version, MAJOR.MINOR, from the repository's VERSION (bumped by each landing, CLAUDE.md).
+const version = readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim();
+if (!/^\d+\.\d+$/.test(version)) throw new Error(`VERSION must be MAJOR.MINOR, got "${version}"`);
 
 // A run of the app (the selo plugin's run.mjs, `npm run app`) gives the port and the API's url of its slot
 // in PORT and API_URL. Without them, the base ports: `npm run demo` runs in the `demo` mode, on the demo
 // ports. strictPort: a taken port fails the start instead of moving the front to another port.
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(version) },
   server: {
     port: Number(process.env.PORT ?? (mode === "demo" ? 5181 : 5173)),
     strictPort: true,

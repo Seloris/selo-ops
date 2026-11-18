@@ -93,6 +93,13 @@
   color: var(--text);
 }
 
+/* projects FR-18: the version a day belongs to, before its date. */
+.version {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--hue-changelog);
+}
+
 .relative {
   padding: 1px 8px;
   border-radius: var(--radius-pill);

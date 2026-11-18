@@ -42,10 +42,10 @@ A blueprint whose first lines say `Legacy:` is a 1.0 plan moved by `/selo-flow:s
 
 ## Changelog: `.planning/changelog.md`
 
-What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch (a blueprint's, a fastlane's `feat` or `fix`, a change the user sees), carried by the work's last commit (a build's `spec merged`, a fastlane's last commit), never a commit of its own; a refactor, tests, tooling or docs get none. Newest day first, newest entry first:
+What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch (a blueprint's, a fastlane's `feat` or `fix`, a change the user sees), carried by the work's last commit (a build's `spec merged`, a fastlane's last commit), never a commit of its own; a refactor, tests, tooling or docs get none. One heading per version, newest first, newest entry first under it; a work not landed yet keeps its entry under `## Unreleased` (root `CLAUDE.md`, « Versioning »):
 
 ```
-## {YYYY-MM-DD}
+## {MAJOR.MINOR} — {YYYY-MM-DD}
 - {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}. ([blueprint](blueprints/{file}))
 ```
 

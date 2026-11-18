@@ -100,6 +100,34 @@ describe("parseChangelog", () => {
     ]);
   });
 
+  it("reads a version heading with its date, and the dated days under a version, a `###` that is no date skipped", () => {
+    // Arrange
+    const source = [
+      "## 0.2 — 2026-11-18",
+      "- Added — Version.",
+      "## 0.1 — 2026-10-27 to 2026-11-18",
+      "### 2026-11-18",
+      "- Fixed — One.",
+      "### Added",
+      "- Added — Two.",
+      "### 2026-10-27",
+      "- Changed — Three.",
+      "## 2026-10-01",
+      "- Fixed — Four.",
+    ].join("\n");
+
+    // Act
+    const days = parseChangelog(source);
+
+    // Assert
+    expect(days.map((d) => [d.version, d.date, d.entries.map((e) => e.text)])).toEqual([
+      ["0.2", "2026-11-18", ["Version."]],
+      ["0.1", "2026-11-18", ["One.", "Two."]],
+      ["0.1", "2026-10-27", ["Three."]],
+      [null, "2026-10-01", ["Four."]],
+    ]);
+  });
+
   it("puts the newest day first when the file misplaces one, an undated heading on top", () => {
     // Act
     const days = parseChangelog("## 2026-10-20\n- Added — A.\n## 2026-10-27\n- Added — B.\n## Unreleased\n- Added — C.\n## 2026-10-24\n- Added — D.\n");

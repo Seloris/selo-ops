@@ -106,6 +106,7 @@ export function ChangelogTimeline({
             <li key={`${day.heading}-${i}`} className={`${styles.day} ${i === 0 ? styles.latest : ""}`}>
               <span className={styles.node} aria-hidden="true" />
               <h4 className={styles.dayHead}>
+                {day.version !== null && <span className={styles.version}>{t("projects.changelog.version", { version: day.version })}</span>}
                 <time className={styles.date} dateTime={day.date ?? undefined}>
                   {day.date === null ? day.heading : frenchDate(day.date)}
                 </time>

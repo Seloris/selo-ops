@@ -32,7 +32,7 @@ On another branch (a worktree), commits go on that branch without a question, fi
 
 Every commit that touches code carries a `Spec:` line in its body, as a second `-m`: `Spec: home +FR-18 ~FR-03 · todo ~BR-06`, `Spec: pending (.planning/blueprints/{file})` for a blueprint's stage, or `Spec: none ({reason})`. The plugin's commit hook checks the ids and warns when the line is missing.
 
-A work the user sees (a feature, a fix, a visible change), with a skill or without, adds one entry to `.planning/changelog.md` in its last commit: `- {Added|Changed|Fixed} — {one or two sentences from the user's side}`, under today's `## {YYYY-MM-DD}` heading, newest first. One entry per work, never per commit; a refactor, tests, tooling or docs get none.
+A work the user sees (a feature, a fix, a visible change), with a skill or without, adds one entry to `.planning/changelog.md` in its last commit: `- {Added|Changed|Fixed} — {one or two sentences from the user's side}`, under the version heading « Versioning » below says (not a date heading), newest first. One entry per work, never per commit; a refactor, tests, tooling or docs get none.
 <!-- selo:end specs -->
 
 <!-- selo:begin hard-rules -->
@@ -42,6 +42,20 @@ A work the user sees (a feature, a fix, a visible change), with a skill or witho
 - Integration tests and any suite calling real external systems run only on the person's explicit request, by name, in the session.
 - **Commit messages are proposed before the commit.** Asking to commit always shows the exact message (subject, and body when there is one) in a code block; never a bare "Commit?". The code block is the last text of the turn, written in the same message as the question or the call that shows it, never earlier in the turn where it is folded among tool calls. The question may then sit in a separate box with a yes button. A commit made without asking uses the subject announced beforehand (the blueprint's Stages, or the agreed approach).
 <!-- selo:end hard-rules -->
+
+## Versioning
+
+The app has a version, `MAJOR.MINOR` (no patch level), held in the root `VERSION` file alone (one line, `0.2`); the web header shows it (`app` FR-03), read at build. It overrides the date heading of selo's rules (« The changelog », « Where in the file ») and of the Specs block above: `.planning/changelog.md` has one heading per version, `## {MAJOR.MINOR} — {YYYY-MM-DD}`, newest first, and one landing is one version, holding that work's entries.
+
+- **A work's own commits** (in a worktree, before its landing) put its changelog entry under `## Unreleased`, first in the file under the intro (created when absent), never under a date heading, and never change `VERSION`.
+- **The landing session** (selo's rules, « Where commits go », step 4), in the base checkout, after `git merge --squash {branch}` and before `git commit --only`, bumps the version when the work has a changelog entry:
+  1. **Skip** when the squashed diff adds no changelog entry (a refactor, tests, docs, tooling), or when the branch changed `VERSION` itself since its merge base (`git diff --quiet refs/heads/main...{branch} -- VERSION` fails): no bump, no question.
+  2. **Ask** the person « Version : mineur (défaut) ou majeur ? », even with `SELO_MODE=auto` (`land: auto`) or a landing the dev agent started: the question waits for the answer; an empty answer or « oui » is the minor. A landing session that cannot ask (a subagent, an autonomous step) stops before `git commit`, nothing committed, and returns the question, as selo's rules say for a conflict's business choice.
+  3. **Read** the current version from `refs/heads/main`: `git show refs/heads/main:VERSION`, `{M}.{m}`.
+  4. **Compute** the next: minor `{M}.{m+1}` (`0.2` → `0.3`, `0.9` → `0.10`), major `{M+1}.0` (`0.3` → `1.0`).
+  5. **Write** `VERSION` (the next version, one line), and in `.planning/changelog.md` replace the work's `## Unreleased` heading (or, from a session that followed selo's date rule, the date heading the work added above the newest version) with `## {next} — {today}` (`YYYY-MM-DD`), its entries kept as they are.
+  6. **Commit** with the landing's message plus a body line `Version: {next}`, naming `VERSION` among the files of `git commit --only` and of the `git status --porcelain` dirty check (the landing entry's `files` do not list it).
+- **A work committed straight on `main`** (no worktree) is its own landing: its last commit, the one carrying its changelog entry, bumps the version the same way (steps 1 to 5, the question asked with the commit's yes, even when the commit needs none), its entry under its own `## {next} — {today}`.
 
 ## Domain glossary
 

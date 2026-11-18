@@ -20,7 +20,8 @@ const msiDir = join(root, "desktop", "src-tauri", "target", "release", "bundle",
 const targets = [
   // --noEmitOnError: a type error keeps the previous dist instead of emitting a broken one.
   { name: "api", command: "npx tsc -p tsconfig.build.json --noEmitOnError" },
-  { name: "web", command: "npm run build" },
+  // The header shows the root VERSION (app FR-03): a landing that only bumps it rebuilds the web too.
+  { name: "web", command: "npm run build", also: ["VERSION"] },
   { name: "desktop", command: "npx tauri build", after: copyMsi },
 ];
 
@@ -60,7 +61,7 @@ function rebuild() {
   for (const target of targets) {
     const built = state[target.name];
     const dir = join(root, target.name);
-    if (built && !changed(built, head, target.name)) {
+    if (built && !changed(built, head, target.name, ...(target.also ?? []))) {
       if (state.pending[target.name]) {
         delete state.pending[target.name];
         save(state);
@@ -108,8 +109,8 @@ function copyMsi() {
   log(`desktop: MSI ready, dist/${msi}`);
 }
 
-function changed(from, to, path) {
-  return spawnSync("git", ["diff", "--quiet", from, to, "--", path], { cwd: root }).status !== 0;
+function changed(from, to, ...paths) {
+  return spawnSync("git", ["diff", "--quiet", from, to, "--", ...paths], { cwd: root }).status !== 0;
 }
 
 function git(...gitArgs) {

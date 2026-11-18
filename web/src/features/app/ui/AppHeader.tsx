@@ -48,6 +48,9 @@ export function AppHeader({
         <span className={styles.wordmark}>
           {t("app.brand.name")} <span className={styles.suffix}>{t("app.brand.suffix")}</span>
         </span>
+        <span className={styles.version} title={t("app.brand.versionTitle", { version: import.meta.env.VITE_APP_VERSION })}>
+          {t("app.brand.version", { version: import.meta.env.VITE_APP_VERSION })}
+        </span>
       </span>
       <NavTabs
         label={t("app.nav.label")}
