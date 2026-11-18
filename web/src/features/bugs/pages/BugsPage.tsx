@@ -23,7 +23,7 @@ import { useSendBugMutation } from "../data/useSendBugMutation.ts";
 import { useSetBugStatusMutation } from "../data/useSetBugStatusMutation.ts";
 import { BugDetail, BugGone } from "../ui/BugDetail.tsx";
 import { BugList } from "../ui/BugList.tsx";
-import { FILTERS, filterBugs, filterCounts, fixAvailability, fixRequestOf, readErrorText, sendAvailability, sendErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
+import { FILTERS, filterBugs, filterCounts, fixAvailability, fixPresetOf, readErrorText, sendAvailability, sendErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
 import styles from "./BugsPage.module.css";
 
 interface ToastState {
@@ -179,7 +179,7 @@ export function BugsPage() {
           projects={projects.data?.projects ?? null}
           error={projects.isError ? projects.error.message || t("bugs.page.errorUnknown") : null}
           folder={data?.seloOpsProject?.folder ?? null}
-          preset={{ mode: "simple", card: "quick", isAutonomous: true, request: fixRequestOf(fixing.fixPrompt) }}
+          preset={fixPresetOf(fixing.fixPrompt)}
           prefs={parsePrefs(readStored(PREFS_KEY))}
           onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
           onCopy={copyText}

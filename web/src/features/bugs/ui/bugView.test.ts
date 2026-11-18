@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { filterBugs, filterCounts, fixAvailability, fixRequestOf, monitorCount, openCount, readErrorText, sendAvailability, sendErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
+import { commandOf, EMPTY_FORM } from "../../sessions/ui/newSession.ts";
+import { filterBugs, filterCounts, fixAvailability, fixPresetOf, fixRequestOf, monitorCount, openCount, readErrorText, sendAvailability, sendErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
 
 const bug = (overrides: Partial<Bug> = {}): Bug => ({
   id: "20261117-101500-1",
@@ -56,6 +57,13 @@ describe("fixRequestOf", () => {
     expect(fixRequestOf("/selo-flow:pilot  Garde le filtre au retour")).toBe("Garde le filtre au retour");
     expect(fixRequestOf("Garde le filtre au retour")).toBe("Garde le filtre au retour");
     expect(fixRequestOf("  /selo-flow:pilot\nGarde le filtre")).toBe("Garde le filtre");
+  });
+});
+
+describe("fixPresetOf", () => {
+  it("opens on the pilot choosing the lane, in a new worktree, autonomous, whatever the remembered choices", () => {
+    const remembered = { ...EMPTY_FORM, mode: "simple" as const, card: "quick" as const, newWorktree: false, isAutonomous: false };
+    expect(commandOf({ ...remembered, ...fixPresetOf("/selo-flow:pilot Garde le filtre") })).toBe("/selo-flow:pilot Garde le filtre — worktree — autonomous");
   });
 });
 

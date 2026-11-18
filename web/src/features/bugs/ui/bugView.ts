@@ -2,6 +2,7 @@ import type { components } from "../../../api/schema.d.ts";
 import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
+import type { NewSessionForm } from "../../sessions/ui/newSession.ts";
 
 export type Bug = components["schemas"]["BugEntry"];
 type BugStatus = Bug["status"];
@@ -85,8 +86,11 @@ export function fixAvailability(bug: Bug, seloOpsProject: BugsResponse["seloOpsP
 
 export const fixBlockText = (block: Exclude<FixAvailability, "hidden" | "ready">) => (block === "noProject" ? t("bugs.fix.noProject") : t(`sessions.new.${block}`));
 
-// bugs FR-05: the request the window opens with; its « Rapide » card adds `/selo-flow:pilot` itself.
+// bugs FR-05: the request the window opens with; its « Confier à l'agent » choice adds `/selo-flow:pilot` itself.
 export const fixRequestOf = (fixPrompt: string) => fixPrompt.trim().replace(/^\/selo-flow:pilot\s+/, "");
+
+// bugs FR-05: the window opens on « Avancé », « Confier à l'agent » in a new worktree: pilot picks the lane, autonomously.
+export const fixPresetOf = (fixPrompt: string): Partial<NewSessionForm> => ({ mode: "advanced", skill: "autonomous", lane: "agent", fromBlueprint: false, newWorktree: true, request: fixRequestOf(fixPrompt) });
 
 // bugs FR-07: every failure in the page's own words, by the problem's code, never the API's English detail.
 const REFUSALS: Record<string, Exclude<SendAvailability, "hidden" | "ready"> | "notOpen" | "notFound"> = {
