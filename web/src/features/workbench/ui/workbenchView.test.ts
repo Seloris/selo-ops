@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, statusOf, tabOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, ideaKey, ideaRequest, ideaTitle, isAsked, isQueuedFrom, landAvailability, launchAvailability, originLabel, parallelismLabel, reasonText, statusOf, tabOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -9,11 +9,32 @@ describe("workbenchParams (workbench FR-01, FR-03)", () => {
 });
 
 describe("workbenchView", () => {
-  it("opens on « PR » unless the address names the ideas, the journal being no segment", () => {
-    expect(tabOf(null)).toBe("landings");
-    expect(tabOf("nope")).toBe("landings");
+  it("opens on « File » unless the address names another segment, the journal being no segment", () => {
+    expect(tabOf(null)).toBe("queue");
+    expect(tabOf("nope")).toBe("queue");
     expect(tabOf("ideas")).toBe("ideas");
-    expect(tabOf("changelog")).toBe("landings");
+    expect(tabOf("landings")).toBe("landings");
+    expect(tabOf("changelog")).toBe("queue");
+  });
+
+  it("holds an idea or a bug in the file while its task is « En file », « En cours » or « À merger » (workbench FR-16, bugs FR-10)", () => {
+    const task = (state: "queued" | "running" | "to-land" | "landed" | "to-check", origin: "typed" | "idea" | "bug" = "idea", originKey: string | null = "k") => ({ origin, originKey, state });
+    expect(isQueuedFrom([task("queued")], "idea", "k")).toBe(true);
+    expect(isQueuedFrom([task("running")], "idea", "k")).toBe(true);
+    expect(isQueuedFrom([task("to-land")], "idea", "k")).toBe(true);
+    expect(isQueuedFrom([task("to-check"), task("landed")], "idea", "k")).toBe(false);
+    expect(isQueuedFrom([task("queued", "bug")], "idea", "k")).toBe(false);
+    expect(isQueuedFrom([task("queued", "idea", "other")], "idea", "k")).toBe(false);
+  });
+
+  it("words a task « À voir » by its reason, a failed start by its problem's code (workbench FR-13)", () => {
+    expect(reasonText({ reason: null, error: null })).toBeNull();
+    expect(reasonText({ reason: "failed", error: "launch_failed" })).toBe("Démarrage refusé : Claude Code n'a pas pu démarrer la session");
+    expect(reasonText({ reason: "done", error: null })).toBe("Sa session a fini sans rien à merger");
+    expect(originLabel("typed")).toBeNull();
+    expect(originLabel("bug")).toBe("Bug");
+    expect(parallelismLabel(0)).toBe("En pause");
+    expect(parallelismLabel(3)).toBe("3");
   });
 
   it("reads an orphan entry « Orphelin » whatever its status", () => {
@@ -54,6 +75,9 @@ describe("workbenchView", () => {
     const ready = { status: "ready" as const, isOrphan: false, isLaunched: false };
     expect(launchAvailability(ready)).toBe("ready");
     expect(launchAvailability({ ...ready, isLaunched: true })).toBe("launched");
+    // `session` BR-49: another landing of the project runs.
+    expect(launchAvailability(ready, true)).toBe("running");
+    expect(launchAvailability({ ...ready, isLaunched: true }, true)).toBe("launched");
     expect(landAvailability({ ...ready, isRequested: false, lastSent: null, isLaunched: true }, "manual", { sessionId: "s1", isEnabled: true })).toBe("hidden");
     expect(launchAvailability({ ...ready, status: "landing" })).toBe("hidden");
     expect(launchAvailability({ ...ready, status: "failed" })).toBe("hidden");

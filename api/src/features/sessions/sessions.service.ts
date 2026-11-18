@@ -70,7 +70,7 @@ function projectsOf(ids: string[], projectFiles: ProjectFile[], outsideGit: Map<
 }
 
 // sessions-live FR-97: a worktree's root is the folder's prefix up to `.claude/worktrees/{name}`; the session may work in a subfolder.
-const WORKTREE_ROOT = /^.*?\/\.claude\/worktrees\/[^/]+/i;
+export const WORKTREE_ROOT = /^.*?\/\.claude\/worktrees\/[^/]+/i;
 
 // The lowest slot a live run of the session's worktree holds; `runsOf` reads a repository's slots.
 function slotOf(folder: string, projectId: string, runsOf: (repo: string) => SlotRun[]): number | null {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { commandOf, EMPTY_FORM } from "../../sessions/ui/newSession.ts";
 import type { ConversationMessage } from "../../sessions/data/conversation.ts";
-import { bugsNotedIn, deleteErrorText, directFixOf, folderErrorText, filterBugs, filterCounts, fixAvailability, fixPresetOf, fixRequestOf, monitorCount, openCount, readErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
+import { bugsNotedIn, deleteErrorText, directFixOf, folderErrorText, filterBugs, filterCounts, fixAvailability, fixPresetOf, fixRequestOf, monitorCount, queueAvailability, openCount, readErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
 
 const bug = (overrides: Partial<Bug> = {}): Bug => ({
   id: "20261117-101500-1",
@@ -174,5 +174,14 @@ describe("directFixOf", () => {
         bugId: "20261117-101500-1",
       },
     });
+  });
+});
+
+describe("queueAvailability (bugs FR-10)", () => {
+  it("disables « Mettre en file » while the bug's task is in the file, else follows « Lancer la correction »", () => {
+    expect(queueAvailability("ready", false)).toBe("ready");
+    expect(queueAvailability("ready", true)).toBe("queued");
+    expect(queueAvailability("cliOff", false)).toBe("cliOff");
+    expect(queueAvailability("hidden", true)).toBe("hidden");
   });
 });

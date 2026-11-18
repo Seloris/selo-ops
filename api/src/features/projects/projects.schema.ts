@@ -147,7 +147,14 @@ export const landingEntrySchema = z
   .meta({ id: "LandingEntry" });
 
 // Newest first; `skippedFiles`: the entry files that could not be read.
-export const landingsResponseSchema = z.object({ entries: z.array(landingEntrySchema), skippedFiles: z.array(z.string()) }).meta({ id: "LandingsResponse" });
+export const landingsResponseSchema = z
+  .object({
+    entries: z.array(landingEntrySchema),
+    skippedFiles: z.array(z.string()),
+    // `workbench` FR-11, `session` BR-49: another landing session of the project runs, so none starts now.
+    isLandingRunning: z.boolean(),
+  })
+  .meta({ id: "LandingsResponse" });
 
 // `project` BR-08: one idea of `.planning/ideas.md`, in the file's order.
 export const ideaSchema = z
@@ -227,7 +234,7 @@ registry.registerPath({
     201: { description: "The landing session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
-    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), or a landing session already launched for this commit (landing_launched)"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), or another landing session of the project running (landing_running)"),
     502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
     504: problem("Claude Code did not return within 30 s (launch_timeout)"),
   },

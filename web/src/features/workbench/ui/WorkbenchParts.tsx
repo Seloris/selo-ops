@@ -110,8 +110,8 @@ export function EntryDetail({
           <Button
             variant={land === "hidden" || land === "noAgent" ? "primary" : "quiet"}
             size="sm"
-            disabled={launch === "launched" || isLaunchPending}
-            title={launch === "launched" ? t("workbench.launch.launched") : undefined}
+            disabled={launch === "launched" || launch === "running" || isLaunchPending}
+            title={launch === "launched" ? t("workbench.launch.launched") : launch === "running" ? t("workbench.launch.running") : undefined}
             onClick={onLaunch}
           >
             {t("workbench.launch.button")}
@@ -205,8 +205,8 @@ export function IdeaList({ ideas, selected, onSelect }: { ideas: Idea[]; selecte
   );
 }
 
-// `workbench` FR-09: one idea, and « Lancer ».
-export function IdeaDetail({ idea, onLaunch, onBack }: { idea: Idea; onLaunch(): void; onBack(): void }) {
+// `workbench` FR-09, FR-16: one idea, « Lancer » and « Mettre en file », disabled while a task made from it is not done.
+export function IdeaDetail({ idea, isQueued, isQueuePending, onLaunch, onQueue, onBack }: { idea: Idea; isQueued: boolean; isQueuePending: boolean; onLaunch(): void; onQueue(): void; onBack(): void }) {
   return (
     <article className={styles.detail}>
       <BackButton onBack={onBack} />
@@ -221,6 +221,9 @@ export function IdeaDetail({ idea, onLaunch, onBack }: { idea: Idea; onLaunch():
       <div className={styles.actions}>
         <Button variant="primary" size="sm" onClick={onLaunch}>
           {t("workbench.idea.launch")}
+        </Button>
+        <Button variant="quiet" size="sm" disabled={isQueued || isQueuePending} title={isQueued ? t("workbench.queue.already") : undefined} onClick={onQueue}>
+          {t("workbench.queue.put")}
         </Button>
       </div>
     </article>

@@ -16,8 +16,8 @@ describe("createLaunchService", () => {
     };
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
-      sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [] },
+      sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       launcher,
       links: { saveMany: ok },
@@ -52,8 +52,8 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
-      sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [] },
+      sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
       links: { saveMany: ok },
@@ -81,8 +81,8 @@ describe("createLaunchService", () => {
     // Arrange
     const ok = () => Promise.resolve();
     const service = createLaunchService({
-      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
-      sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
+      projects: { launchTarget: () => ({ name: "ledger-api", root: "C:/code/ledger-api" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [] },
+      sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
       appSettings: { isCliLaunch: () => Promise.resolve(true), read: () => Promise.resolve(undefined), sessionModel: () => Promise.resolve("opus") },
       launcher: { launch: () => Promise.resolve({ id: "bg-1234", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
       links: { saveMany: ok },
@@ -116,8 +116,8 @@ describe("createLaunchService", () => {
       const ok = () => Promise.resolve();
       const parents = { save: vi.fn(ok) };
       const service = createLaunchService({
-        projects: { launchTarget: () => ({ name: "webapp-factory", root: "C:/WS/webapp-factory" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); } },
-        sessions: { lastExchange: () => Promise.reject(new Error("not used")) },
+        projects: { launchTarget: () => ({ name: "webapp-factory", root: "C:/WS/webapp-factory" }), holdsCheckout: () => true, landingEntry: () => { throw new Error("not used"); }, projectIdsHolding: () => [] },
+        sessions: { lastExchange: () => Promise.reject(new Error("not used")), list: () => Promise.reject(new Error("not used")) },
         appSettings: { sessionModel: () => Promise.resolve("opus"), isCliLaunch: () => Promise.resolve(true), read: (key: string) => Promise.resolve(key === "devAgents" ? state : undefined) },
         launcher: { launch: () => Promise.resolve({ id: "bg-1", sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13" }), resume: () => Promise.reject(new Error("not used")), currentSessionOf: () => Promise.resolve(null) },
         links: { saveMany: ok },

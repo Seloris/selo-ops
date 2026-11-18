@@ -29,8 +29,10 @@ import { useDeleteBugMutation } from "../data/useDeleteBugMutation.ts";
 import { useOpenBugsFolderMutation } from "../data/useOpenBugsFolderMutation.ts";
 import { useSetBugStatusMutation } from "../data/useSetBugStatusMutation.ts";
 import { BugDetail, BugGone } from "../ui/BugDetail.tsx";
+import { useQueueMutation, useQueueQuery, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
+import { errorText as queueErrorText, isQueuedFrom } from "../../workbench/ui/workbenchView.ts";
 import { BugList } from "../ui/BugList.tsx";
-import { deleteErrorText, FILTERS, filterBugs, folderErrorText, filterCounts, fixAvailability, fixPresetOf, readErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
+import { deleteErrorText, FILTERS, filterBugs, folderErrorText, filterCounts, fixAvailability, fixPresetOf, fixTextOf, queueAvailability, readErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
 import styles from "./BugsPage.module.css";
 
 interface ToastState {
@@ -74,6 +76,10 @@ export function BugsPage() {
   const showToast = (next: Omit<ToastState, "id">) => setToast({ id: Date.now(), ...next });
 
   const data = query.data;
+  // bugs FR-10: Selo Ops' own project's queue, read while a bug is picked.
+  const queueProjectId = selectedId !== null ? (data?.seloOpsProject?.id ?? null) : null;
+  const queue = useQueueQuery(queueProjectId);
+  const queueChange = useQueueMutation(queueProjectId);
   const failureCode = (error: Error | null) => (error instanceof BugsFailure ? error.code : null);
   const errorText = readErrorText(failureCode(query.error), query.error instanceof BugsFailure ? query.error.detail : null);
   const selected = data?.bugs.find((b) => b.id === selectedId) ?? null;
@@ -104,6 +110,15 @@ export function BugsPage() {
       },
     );
   // bugs FR-08: a folder that cannot be opened says why in a toast.
+  // bugs FR-10: a task named after the bug, its request the fix « Lancer la correction » fills, its origin the bug.
+  const queueFix = (bug: Bug) =>
+    queueChange.mutate(
+      { kind: "add", task: { title: bug.title.slice(0, 80), request: fixTextOf(bug), origin: { kind: "bug", key: bug.id } } },
+      {
+        onSuccess: () => showToast({ title: t("bugs.queue.toast"), tone: "done" }),
+        onError: (error) => showToast({ title: t("bugs.queue.failed", { reason: queueErrorText(error instanceof WorkbenchFailure ? error.code : null) }), tone: "danger" }),
+      },
+    );
   const openBugsFolder = () => openFolder.mutate(undefined, { onError: (error) => showToast({ title: folderErrorText(failureCode(error)), tone: "danger" }) });
   // bugs FR-09: the bug deleted closes the window and its detail; a failed deletion keeps both, its error in the window.
   const deleteBug = (bug: Bug) =>
@@ -185,6 +200,9 @@ export function BugsPage() {
                 now={now}
                 fixAvailability={fixAvailability(selected, data.seloOpsProject, block)}
                 onFix={() => openFix(selected)}
+                queue={queueAvailability(fixAvailability(selected, data.seloOpsProject, block), isQueuedFrom(queue.data?.tasks ?? [], "bug", selected.id))}
+                isQueuePending={queueChange.isPending || (queueProjectId !== null && queue.isPending)}
+                onQueue={() => queueFix(selected)}
                 isStatusPending={setStatus.isPending}
                 statusErrorText={isStatusForSelected && setStatus.isError ? statusErrorText(failureCode(setStatus.error)) : null}
                 onStatus={(status) => setStatus.mutate({ id: selected.id, status })}

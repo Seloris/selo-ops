@@ -300,6 +300,13 @@ export function createProjectService({
     },
     // `session` BR-47, `dev-agent` BR-07: one entry, by the worktree it names.
     landingEntry: (id: string, worktree: string): ReadEntry => entryOf(id, worktree).entry,
+    // `task-queue` BR-02: the worktrees holding an entry, whatever its status, and whether git still records a folder as a
+    // worktree of the project; the export read once, the entries' sessions not looked up.
+    worktreeFacts: (id: string): { entryWorktrees: Set<string>; isRecorded: (folder: string) => boolean } => {
+      const { group } = groupOf(id);
+      const recorded = group.base.repo == null ? new Set<string>() : landings.worktrees(group.base.repo);
+      return { entryWorktrees: new Set(landingsOf(group, landings, []).entries.map((e) => e.worktree)), isRecorded: (folder) => recorded.has(pathKey(resolve(folder))) };
+    },
     // `dev-agent` BR-07: the « Prêt » entries, not orphan, of the projects named, the export read once, their sessions not
     // looked up.
     readyLandings: (ids: ReadonlySet<string>): { projectId: string; entries: ReadEntry[] }[] =>

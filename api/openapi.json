@@ -2343,11 +2343,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "isLandingRunning": {
+            "type": "boolean"
           }
         },
         "required": [
           "entries",
-          "skippedFiles"
+          "skippedFiles",
+          "isLandingRunning"
         ]
       },
       "LandingEntry": {
@@ -2772,6 +2776,199 @@
             "maxLength": 2000
           }
         }
+      },
+      "QueueResponse": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueTask"
+            }
+          },
+          "places": {
+            "type": "integer"
+          },
+          "parallelism": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "isCliLaunch": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tasks",
+          "places",
+          "parallelism",
+          "isCliLaunch"
+        ]
+      },
+      "QueueTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "request": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "typed",
+              "idea",
+              "bug"
+            ]
+          },
+          "originKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "to-land",
+              "landed",
+              "to-check"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "failed",
+              "unknown-session",
+              "done",
+              "stopped",
+              "archived",
+              "gone",
+              null
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionState"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "request",
+          "origin",
+          "originKey",
+          "state",
+          "reason",
+          "error",
+          "createdAt",
+          "startedAt",
+          "sessionId",
+          "sessionState"
+        ]
+      },
+      "AddQueueTask": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "request": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 19900
+          },
+          "origin": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "idea"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]{1,100}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "key"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "bug"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^\\d{8}-\\d{6}-\\d+$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
       },
       "Remote": {
         "type": "object",
@@ -5382,7 +5579,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or a landing session was already launched for that worktree's commit (landing_launched)",
+            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5651,7 +5848,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), or a landing session already launched for this commit (landing_launched)",
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), or another landing session of the project running (landing_running)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6081,6 +6278,385 @@
           },
           "404": {
             "description": "No such question",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/queue": {
+      "get": {
+        "summary": "The project's task queue: its tasks with their state, the places held and « Tâches en parallèle »",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/queue/parallelism": {
+      "put": {
+        "summary": "Set the project's « Tâches en parallèle », 0 for « En pause »; a lower value stops no task",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "parallelism": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 5
+                  }
+                },
+                "required": [
+                  "parallelism"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "Not an integer from 0 to 5",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/queue/tasks": {
+      "post": {
+        "summary": "Add a task at the end of the project's queue, typed or made from an idea or a bug",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddQueueTask"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The task added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty or too long request, a too long title, or an invalid origin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no such bug",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A task made from that idea or bug is « En file », « En cours » or « À merger » (already_queued), or the bug is not open (bug_not_open)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A bug put in another project's queue than Selo Ops' own (bug_fix_elsewhere)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/queue/tasks/{task}/move": {
+      "post": {
+        "summary": "Move a task « En file » one place up or down among the tasks « En file »",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "task",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down"
+                    ]
+                  }
+                },
+                "required": [
+                  "direction"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Moved, or already first or last (nothing changed)"
+          },
+          "400": {
+            "description": "Not up nor down",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no such task in its queue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The task is started (task_started)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/queue/tasks/{task}/requeue": {
+      "post": {
+        "summary": "Put a task « À voir » back at the end of the queue, its next start a new session",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "task",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Back in the queue"
+          },
+          "404": {
+            "description": "No such project, or no such task in its queue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The task is not « À voir » (task_not_to_check)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/queue/tasks/{task}": {
+      "delete": {
+        "summary": "Remove a task from the queue; a started one's session and worktree stay, its place frees",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "task",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "404": {
+            "description": "No such project, or no such task in its queue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/queue/landed": {
+      "delete": {
+        "summary": "Remove every « Mergée » task of the queue",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "404": {
+            "description": "No such project",
             "content": {
               "application/problem+json": {
                 "schema": {

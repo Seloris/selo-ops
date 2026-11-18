@@ -1,0 +1,25 @@
+.header {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.places {
+  font-weight: 600;
+}
+
+.label {
+  font-size: 0.87em;
+  color: var(--text-muted);
+}
+
+.select {
+  min-width: 120px;
+}

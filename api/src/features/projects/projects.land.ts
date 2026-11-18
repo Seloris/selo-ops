@@ -33,6 +33,7 @@ export function createLandService({
   queueLand,
   launch,
   launchedLandings,
+  isLandingRunning,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write">;
   projects: Pick<ProjectService, "readyLandings" | "landingEntry" | "landings" | "rootOf">;
@@ -43,6 +44,7 @@ export function createLandService({
   // `workbench` FR-11: Selo Ops' launch (`session` BR-24), and the landing sessions it launched (`session` BR-47, BR-49).
   launch: (projectId: string, input: LaunchSession) => Promise<LaunchedSession>;
   launchedLandings: () => Promise<{ worktreePath: string; sha: string }[]>;
+  isLandingRunning: (projectId: string) => Promise<boolean>;
 }) {
   const landOf = (e: { worktree: string; sha: string; branch: string; subject: string }, how: LandHow): Land => ({ worktree: e.worktree, sha: e.sha, branch: e.branch, subject: e.subject, how });
 
@@ -62,6 +64,7 @@ export function createLandService({
       return {
         entries: entries.map((e) => ({ ...e, isRequested: asked.has(keyOf(projectId, e)), lastSent: lastSentOf(sent, keyOf(projectId, e)), isLaunched: launched.has(`${e.path}@${e.sha}`) })),
         skippedFiles,
+        isLandingRunning: await isLandingRunning(projectId),
       };
     },
 

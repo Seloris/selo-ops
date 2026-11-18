@@ -72,13 +72,18 @@ export function fixAvailability(bug: Bug, seloOpsProject: BugsResponse["seloOpsP
   return seloOpsProject === null ? "noProject" : "ready";
 }
 
+// bugs FR-10: « Mettre en file » on an open bug, disabled while a task made from it is not done, else as « Lancer la
+// correction » is.
+export type QueueAvailability = FixAvailability | "queued";
+export const queueAvailability = (fix: FixAvailability, isQueued: boolean): QueueAvailability => (fix === "hidden" ? "hidden" : isQueued ? "queued" : fix);
+
 export const fixBlockText = (block: Exclude<FixAvailability, "hidden" | "ready">) => (block === "noProject" ? t("bugs.fix.noProject") : t(`sessions.new.${block}`));
 
 // bugs FR-05: the request the window opens with; its « Confier à l'agent » choice adds `/selo-flow:pilot` itself.
 export const fixRequestOf = (fixPrompt: string) => fixPrompt.trim().replace(/^\/selo-flow:pilot\s+/, "");
 
 // bugs FR-05, sessions-live FR-107: what the fix is asked, the session it was found in to read first.
-const fixTextOf = (bug: Bug) =>
+export const fixTextOf = (bug: Bug) =>
   `${fixRequestOf(bug.fixPrompt)} Read the session ${bug.sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.`;
 
 // bugs FR-05: the window opens on « Avancé », « Confier à l'agent » in a new worktree: pilot picks the lane, autonomously,

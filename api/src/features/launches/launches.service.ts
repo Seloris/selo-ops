@@ -32,8 +32,8 @@ export function createLaunchService({
   apiUrl,
   clock,
 }: {
-  projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry">;
-  sessions: Pick<SessionService, "lastExchange">;
+  projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry" | "projectIdsHolding">;
+  sessions: Pick<SessionService, "lastExchange" | "list">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "sessionModel">;
   launcher: SessionLauncher;
   links: Pick<SessionLinkRepository, "saveMany">;
@@ -52,7 +52,16 @@ export function createLaunchService({
   const devAgentOf = async (projectId: string): Promise<string | null> =>
     (await isAgentDisabled(appSettings, projectId, "devAgent")) ? null : ((await devAgentsByProjectOf(appSettings))[projectId] ?? null);
 
+  // `session` BR-49: a landing session of the project open, not archived, neither « Job done » nor « Arrêtée »; one
+  // launched and not yet seen by the export counts (BR-35).
+  const isLandingRunning = async (projectId: string): Promise<boolean> => {
+    const running = (await sessions.list()).sessions.filter((s) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped");
+    return running.length > 0 && projects.projectIdsHolding(running.map((s) => s.folder)).includes(projectId);
+  };
+
   return {
+    isLandingRunning,
+
     // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
     // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
     // (`bug-monitor` BR-01), never a route's.
@@ -68,6 +77,8 @@ export function createLaunchService({
       // known is not recorded, so not refused; upgrade if seen.
       if (landed !== null && (await landings.list()).some((l) => l.worktreePath === landed.path && l.sha === landed.sha))
         throw new ConflictError("landing_launched", "A landing session was already launched for this commit");
+      // So that two landings never write the project's checkout at once.
+      if (landed !== null && (await isLandingRunning(projectId))) throw new ConflictError("landing_running", "Another landing session of this project is running");
       const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
       const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
       // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
