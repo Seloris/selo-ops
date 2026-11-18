@@ -3,7 +3,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { DEV_AGENT_REQUEST } from "../../src/features/launches/launches.prompt.js";
-import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
+import type { ExportRun, ProjectFileInput, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
@@ -318,6 +318,19 @@ describe("dev agent", () => {
       await vi.waitFor(async () => expect(await queued()).toEqual({}));
     });
 
+    it("survives a queue stored before the landing events, its events sent", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      await ctx.db.insert(appSettings).values({ key: "orchestratorEvents", value: { [DEV_ID]: [{ sessionId: CHILD_ID, state: "awaiting-answer", request: "Ajoute un tag", question: null, recap: null }] } });
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      expect(ctx.resumes[0]!.prompt).toContain(CHILD_ID);
+    });
+
     it("still drops a plain orchestrator's events once it is closed", async () => {
       // Arrange
       await open().expect(200);
@@ -335,6 +348,196 @@ describe("dev agent", () => {
 
       // Assert
       expect(await queued()).toEqual({});
+      expect(ctx.resumes).toEqual([]);
+    });
+  });
+
+  describe("its landing event", () => {
+    // `dev-agent` BR-07: a session of the project done with its commits on a worktree's branch not merged.
+    const FREE_ID = "9b3e5a10-4d7c-4e28-b6f1-2a8c0d9e7f53";
+    const BRANCH = "tag-filter";
+    const worktree = () => `${root}/.claude/worktrees/${BRANCH}`;
+    const seedWorktree = (extra: Partial<ProjectFileInput> = {}) =>
+      ctx.seed.project(buildProjectFile({ root: worktree(), repo: `${root}/.git`, branch: BRANCH, baseBranch: "main", aheadCount: 2, ...extra }));
+    const inWorktree = (sessionId: string, phase: ExportRun["phase"], run: Partial<ExportRun> = {}, extra: Partial<SessionFile> = {}) => {
+      const seeded = buildSessionFile({ sessionId, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase, request: "Ajoute un filtre", ...run }), ...extra });
+      ctx.seed.session(seeded);
+      return seeded;
+    };
+    const committed = { commits: [{ sha: "a1b2c3d", subject: "feat(home): tag filter" }] };
+    // The dev agent seen idle, a session working in the worktree, the watch past its baseline.
+    const arrange = async (sessionId = FREE_ID, run: Partial<ExportRun> = {}) => {
+      await open().expect(200);
+      file(DEV_ID, "turn-ended");
+      seedWorktree();
+      const seeded = inWorktree(sessionId, "working", run);
+      const watch = ctx.watch();
+      await watch.tick();
+      return { seeded, watch };
+    };
+    const done = (seeded: SessionFile, run: Partial<ExportRun> = committed, extra: Partial<SessionFile> = {}) => {
+      const current = { ...seeded.current!, phase: "job-done" as const, ...run };
+      ctx.seed.session({ ...seeded, current, runs: [current], ...extra });
+    };
+
+    it("asks the dev agent to land the branch a free session finished, committed and not merged", async () => {
+      // Arrange
+      const { seeded, watch } = await arrange();
+      done(seeded);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      const [resumed] = ctx.resumes;
+      expect(resumed!.sessionId).toBe(DEV_ID);
+      expect(resumed!.prompt.startsWith(EVENTS_TITLE)).toBe(true);
+      expect(resumed!.prompt).toContain(FREE_ID);
+      expect(resumed!.prompt).toContain(`Land: branch ${BRANCH}`);
+    });
+
+    it("puts the landing on its own child's event, one event only", async () => {
+      // Arrange
+      await open().expect(200);
+      await launchChild(DEV_ID, FREE_ID);
+      file(DEV_ID, "turn-ended");
+      seedWorktree();
+      const seeded = inWorktree(FREE_ID, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+      done(seeded);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      const prompt = ctx.resumes[0]!.prompt;
+      expect(prompt.split(FREE_ID)).toHaveLength(2);
+      expect(prompt).toContain(`Land: branch ${BRANCH}`);
+    });
+
+    it("sends it once for the same session, whatever its later runs", async () => {
+      // Arrange
+      const { seeded, watch } = await arrange();
+      done(seeded);
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      ctx.seed.session({ ...seeded, current: { ...seeded.current!, id: "run-2", phase: "working" }, runs: [{ ...seeded.current!, id: "run-2", phase: "working" }] });
+      await watch.tick();
+
+      // Act
+      done({ ...seeded, current: { ...seeded.current!, id: "run-2" } });
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(async () => expect(await queued()).toEqual({}));
+      expect(ctx.resumes).toHaveLength(1);
+    });
+
+    it("sends a plain orchestrator's child's event to it and its landing to the dev agent", async () => {
+      // Arrange
+      await open().expect(200);
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-8e1d", sessionId: ORCHESTRATOR_ID }));
+      await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "Prépare la 2.4", title: "Prépare la 2.4", isAutoMode: true, isOrchestrator: true }).expect(201);
+      await launchChild(ORCHESTRATOR_ID, FREE_ID);
+      file(DEV_ID, "turn-ended");
+      file(ORCHESTRATOR_ID, "turn-ended");
+      seedWorktree();
+      const seeded = inWorktree(FREE_ID, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+      done(seeded);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(() => expect(ctx.resumes.map((r) => r.sessionId).sort()).toEqual([DEV_ID, ORCHESTRATOR_ID].sort()));
+      expect(ctx.resumes.find((r) => r.sessionId === DEV_ID)!.prompt).toContain(`Land: branch ${BRANCH}`);
+      expect(ctx.resumes.find((r) => r.sessionId === ORCHESTRATOR_ID)!.prompt).not.toContain("Land:");
+    });
+
+    it("remembers a session already sent across a new watch", async () => {
+      // Arrange
+      const { seeded, watch } = await arrange();
+      done(seeded);
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      const working = { ...seeded.current!, id: "run-2", phase: "working" as const };
+      ctx.seed.session({ ...seeded, current: working, runs: [working] });
+      const next = ctx.watch();
+      await next.tick();
+
+      // Act
+      done({ ...seeded, current: working });
+      await next.tick();
+
+      // Assert
+      expect(await queued()).toEqual({});
+      expect(ctx.resumes).toHaveLength(1);
+    });
+
+    it("sends nothing for a run with no commit, one that gives a next step, or a branch already landed", async () => {
+      // Arrange
+      const { seeded, watch } = await arrange();
+      const other = "7c2d9e41-8a5b-4f37-9e06-b1d4c8a2f965";
+      const third = inWorktree(other, "working");
+      await watch.tick();
+      done(seeded, { commits: [] });
+      done(third, { ...committed, next: [{ text: "Construire le blueprint", prompt: "/selo-flow:build .planning/blueprints/x.md --worktree tag-filter" }] });
+
+      // Act
+      await watch.tick();
+      seedWorktree({ aheadCount: 0 });
+      const landed = "e4a1c7b2-6d3f-4a95-8c20-f7b9e1d3a648";
+      const fourth = inWorktree(landed, "working");
+      await watch.tick();
+      done(fourth);
+      await watch.tick();
+
+      // Assert
+      expect(await queued()).toEqual({});
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it("sends nothing for a session in the project's checkout, nor an archived one", async () => {
+      // Arrange
+      await open().expect(200);
+      file(DEV_ID, "turn-ended");
+      seedWorktree();
+      const inCheckout = file(FREE_ID, "working");
+      const archivedId = "2f8b6d93-1c4e-4a70-b5d8-e3a9c0f7b142";
+      const archived = inWorktree(archivedId, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+      await request(ctx.app).put(`/v1/sessions/${archivedId}/archive`).expect(204);
+
+      // Act
+      done(inCheckout);
+      done(archived);
+      await watch.tick();
+
+      // Assert
+      expect(await queued()).toEqual({});
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it("launches nothing when the project has no dev agent", async () => {
+      // Arrange
+      seedWorktree();
+      const seeded = inWorktree(FREE_ID, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+      done(seeded);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect(await queued()).toEqual({});
+      expect(ctx.launches).toEqual([]);
       expect(ctx.resumes).toEqual([]);
     });
   });

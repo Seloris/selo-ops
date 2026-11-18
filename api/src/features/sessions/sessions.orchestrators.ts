@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError } from "../../shared/errors.js";
+import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import type { SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { sessionStateSchema, type Session, type SessionsResponse } from "./sessions.schema.js";
@@ -15,6 +16,8 @@ const eventSchema = z.object({
   request: z.string().nullable(),
   question: z.string().nullable(),
   recap: z.string().nullable(),
+  // `dev-agent` BR-07: the branch to land; optional, so that a queue stored before it still parses.
+  landing: z.string().optional(),
 });
 export type OrchestratorEvent = z.infer<typeof eventSchema>;
 // Each orchestrator's events not sent yet, oldest first, kept across restarts.
@@ -49,7 +52,13 @@ export const field = (label: string, text: string | null, max: number) => {
   return `   ${label}: ${flat === "" ? "(none)" : cut(flat, max)}`;
 };
 const eventLines = (e: OrchestratorEvent, index: number) =>
-  [`${String(index + 1)}. Child ${cut(e.sessionId, ID_MAX)} · state ${e.state}`, field("Request", e.request, REQUEST_MAX), field("Question", e.question, TEXT_MAX), field("Recap", e.recap, TEXT_MAX)].join("\n");
+  [
+    `${String(index + 1)}. ${e.landing === undefined ? "Child" : "Session"} ${cut(e.sessionId, ID_MAX)} · state ${e.state}`,
+    field("Request", e.request, REQUEST_MAX),
+    field("Question", e.question, TEXT_MAX),
+    field("Recap", e.recap, TEXT_MAX),
+    ...(e.landing === undefined ? [] : [`   Land: branch ${cut(e.landing, ID_MAX)}, committed and not merged: land it as your landing rule says, this session your child or not.`]),
+  ].join("\n");
 
 // The header, then the oldest events that fit within the bound; those left over wait for the next prompt. Shared with
 // the bug monitor's events (`bug-monitor` BR-04). `footer` (`dev-agent` BR-04) ends the prompt, counted in the bound.
@@ -72,8 +81,27 @@ export interface DevAgentEvents {
   ids: () => Promise<Set<string>>;
   // `dev-agent` BR-06: switched off, sent nothing, its events kept.
   disabledIds: () => Promise<Set<string>>;
+  // `dev-agent` BR-07: each project's dev agent by `/v1/projects` id.
+  byProject: () => Promise<Record<string, string>>;
   footer: string;
 }
+
+const LANDED = "devAgentLandings";
+// shortcut: only the newest ids are kept, so a session older than the last 1 000 landings could trigger again; the dev
+// agent's one landing child per branch absorbs it; upgrade if seen.
+const LANDED_MAX = 1_000;
+const landedSchema = z.array(z.string());
+
+// `dev-agent` BR-07: a finished run that committed and points to no next step, in a worktree on another branch than the
+// base one and still ahead of it (a landed branch's worktree is gone).
+const isLandable = (s: Session) => s.state === "job-done" && !s.isArchived && s.commits.length > 0 && s.nextSteps.length === 0;
+const normPath = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+// shortcut: a branch squashed while its worktree stayed (a refused removal) still reads ahead; the landing child's
+// sync reports it; upgrade if seen.
+const worktreeHolding = <W extends { root: string }>(worktrees: W[], folder: string) => {
+  const f = normPath(folder);
+  return worktrees.find((w) => f === normPath(w.root) || f.startsWith(`${normPath(w.root)}/`));
+};
 
 const eventOf = (s: Session): OrchestratorEvent => ({ sessionId: s.id, state: s.state, request: s.request || null, question: s.question, recap: s.recap });
 export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));
@@ -158,6 +186,7 @@ export function createOrchestratorEvents({
   stops,
   sessions,
   devAgents,
+  projects,
   clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
@@ -166,9 +195,29 @@ export function createOrchestratorEvents({
   stops: Pick<SessionStopRepository, "list">;
   sessions: Pick<SessionService, "reply" | "runlessRootOf">;
   devAgents: DevAgentEvents;
+  projects: Pick<ProjectService, "list">;
   clock: Clock;
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
+  const landed = storeOf(appSettings, LANDED, landedSchema, []);
+
+  // `dev-agent` BR-07: each session newly finished on a branch to land, with its project's dev agent; once per session.
+  const landingsOf = async (changed: Session[], devAgentIds: Set<string>) => {
+    const candidates = changed.filter((s) => isLandable(s) && !devAgentIds.has(s.id));
+    if (candidates.length === 0) return [];
+    const done = new Set(await landed((ids) => ids));
+    const byProject = await devAgents.byProject();
+    const { projects: all } = projects.list();
+    return candidates.flatMap((s) => {
+      if (done.has(s.id)) return [];
+      for (const p of all) {
+        const w = worktreeHolding(p.worktrees, s.folder);
+        const devAgentId = byProject[p.id];
+        if (w !== undefined) return w.branch !== null && (w.aheadCount ?? 0) > 0 && devAgentId !== undefined ? [{ session: s, devAgentId, branch: w.branch }] : [];
+      }
+      return [];
+    });
+  };
   // An orchestrator with no event left leaves the queue.
   const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
   const inFlight = new Set<string>();
@@ -205,6 +254,17 @@ export function createOrchestratorEvents({
               const parentId = parentNow.get(s.id) ?? s.parentId;
               return parentId !== null && ids.has(parentId) && !embedded.has(s.id) && isEvent(s) ? [{ parentId, event: eventOf(s) }] : [];
             });
+            // `dev-agent` BR-07: on its own child's event when it has one, else an event of its own.
+            // A failure never costs the tick its children's events, sent once per state change.
+            const landings = await landingsOf(changed, devAgentIds).catch((error: unknown) => {
+              console.error("dev agent landings failed:", messageOf(error));
+              return [];
+            });
+            for (const { session, devAgentId, branch } of landings) {
+              const own = added.find((a) => a.parentId === devAgentId && a.event.sessionId === session.id);
+              if (own !== undefined) own.event.landing = branch;
+              else added.push({ parentId: devAgentId, event: { ...eventOf(session), landing: branch } });
+            }
             const queue = await update((before) => {
               const next: Queue = { ...before };
               for (const { parentId, event } of added) next[parentId] = [...(next[parentId] ?? []), event];
@@ -218,6 +278,8 @@ export function createOrchestratorEvents({
               }
               return next;
             });
+            // Recorded once queued: a lost landing is worse than a second one.
+            if (landings.length > 0) await landed((before) => [...before, ...landings.map((l) => l.session.id)].slice(-LANDED_MAX));
             // The CLI mode off keeps them, quietly: a reply would refuse.
             if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
             const isReady = await sender.readiness();

@@ -23,7 +23,11 @@ type DevAgentsState = z.infer<typeof stateSchema>;
 
 // `session` BR-28, BR-41: the recorded dev agents, resumed open or closed, their events kept while closed.
 export const devAgentIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> =>
-  new Set(Object.values(stateSchema.safeParse(await appSettings.read(STATE)).data ?? {}).map((a) => a.sessionId));
+  new Set(Object.values(await devAgentsByProjectOf(appSettings)));
+
+// `dev-agent` BR-07: each project's recorded dev agent, by `/v1/projects` id.
+export const devAgentsByProjectOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Record<string, string>> =>
+  Object.fromEntries(Object.entries(stateSchema.safeParse(await appSettings.read(STATE)).data ?? {}).map(([projectId, a]) => [projectId, a.sessionId]));
 
 // `dev-agent` BR-06: the recorded dev agents whose row's switch is off.
 export const disabledDevAgentIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> => {
