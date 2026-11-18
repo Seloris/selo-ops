@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionLauncher } from "../../src/features/launches/launches.launcher.js";
 import { createLaunchService } from "../../src/features/launches/launches.service.js";
+import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { createTestClock } from "../setup.js";
 
 // `session` BR-37, BR-38, BR-41: the name, the parent link and the orchestrator are recorded after the session started; a failed save never
@@ -109,7 +110,7 @@ describe("createLaunchService", () => {
   describe("a selo work launched with no parent", () => {
     const DEV = "77372ba5-031a-4491-ae76-b1a889c722a1";
     const recorded = { "C--WS-webapp-factory": { sessionId: DEV, predecessors: [] } };
-    const work = "Background (from the session that started this one): ...\n\nTask:\n/selo-flow:pilot Remplace les réglages --blueprint --autonomous";
+    const work = "/selo-flow:pilot Remplace les réglages --blueprint --autonomous";
 
     const launchIn = async ({ state, command, extra = {}, flags = {} }: { state: unknown; command: string; extra?: object; flags?: { isDevAgent?: boolean } }) => {
       const ok = () => Promise.resolve();
@@ -146,10 +147,11 @@ describe("createLaunchService", () => {
       expect(named).toHaveBeenCalledWith(expect.objectContaining({ parentId: "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357" }));
     });
 
-    // The bug monitor's own prompt shows a pilot launch call mid-line: it is no work, the monitor is no dev agent's child.
-    it("stays free when the skill is only named inside a line, as the bug monitor's instructions do", async () => {
-      const monitor = `You are the bug monitor.\n   curl -d '{"command":"/selo-flow:pilot {fixPrompt} --worktree"}'`;
-      expect(await launchIn({ state: recorded, command: monitor })).not.toHaveBeenCalled();
+    // The bug monitor's own prompt quotes a pilot launch call: it is no work, the monitor is no dev agent's child.
+    it("stays free when the skill is only quoted in the command, as the bug monitor's instructions do", async () => {
+      const command = bugMonitorInstructionsOf({ bugsDir: "C:/WS/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000", root: "C:/WS/webapp-factory" });
+      expect(command).toContain("/selo-flow:pilot");
+      expect(await launchIn({ state: recorded, command })).not.toHaveBeenCalled();
     });
 
     it("never puts the dev agent's own launch under itself", async () => {
