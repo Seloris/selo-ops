@@ -138,6 +138,25 @@ describe("bug monitor", () => {
       expect(sessions.find((s) => s.id === OTHER_ID)).toMatchObject({ isBugMonitor: false });
     });
 
+    it("lists the monitor and the sessions that were it with no parent, links recorded for them under the dev agent ignored", async () => {
+      // Arrange
+      await switches(false);
+      await ctx.db.insert(appSettings).values({ key: "bugMonitorState", value: { sessionId: MONITOR_ID, events: [], predecessors: [NEXT_MONITOR_ID] } });
+      file(OTHER_ID, ledger, "working");
+      file(MONITOR_ID, seloOps, "working");
+      file(NEXT_MONITOR_ID, seloOps, "job-done");
+      file(CHILD_ID, seloOps, "working");
+      await ctx.db.insert(sessionParents).values([MONITOR_ID, NEXT_MONITOR_ID, CHILD_ID].map((sessionId) => ({ sessionId, parentId: OTHER_ID, how: "named" as const, linkedAt: ctx.clock.now() })));
+
+      // Act
+      const parentOf = new Map((await list()).map((s) => [s.id, s.parentId]));
+
+      // Assert
+      expect(parentOf.get(MONITOR_ID)).toBeNull();
+      expect(parentOf.get(NEXT_MONITOR_ID)).toBeNull();
+      expect(parentOf.get(CHILD_ID)).toBe(OTHER_ID);
+    });
+
     it.each([
       ["« Moniteur de bugs » is off", false, true],
       ["« Lancer les sessions en CLI » is off", true, false],

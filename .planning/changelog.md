@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.15 — 2026-11-18
+
+- Fixed — The bug monitor no longer shows up as a sub-session of the project's dev agent, even one relaunched before the earlier fix: it stays a session of its own in Sessions live, and is never archived with the dev agent's finished children.
+
 ## 0.14 — 2026-11-18
 
 - Fixed — The bug monitor and the dev agent no longer wake each other in an endless loop: the dev agent is no longer told when the bug monitor, its child, ends a turn.

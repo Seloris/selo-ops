@@ -4,7 +4,7 @@ import { LaunchError, type SessionLauncher } from "../launches/launches.launcher
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
-import { bugAnalysisIdsOf, bugMonitorIdOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
+import { bugAnalysisIdsOf, bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
 import { AGENT_RESUME_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema } from "./sessions.orchestrators.js";
@@ -736,6 +736,7 @@ export function createSessionService({
       const parentOf = new Map(parentLinks.map((p) => [p.sessionId, p.parentId]));
       const orchestratorRequestOf = new Map((await orchestrators.list()).map((o) => [o.sessionId, o.request]));
       const bugMonitorId = await bugMonitorIdOf(appSettings);
+      const monitorIds = await bugMonitorIdsOf(appSettings);
       const bugAnalysisIds = await bugAnalysisIdsOf(appSettings);
       const devAgentIds = await devAgentIdsOf(appSettings);
       // Each repository's slot files read once per list.
@@ -784,7 +785,8 @@ export function createSessionService({
         slot: slotOf(session.folder, session.projectId, runsOf),
         note: noteOf.get(session.id) ?? null,
         name: nameOf.get(session.id) ?? null,
-        parentId: parentOf.get(session.id) ?? null,
+        // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
+        parentId: monitorIds.has(session.id) ? null : (parentOf.get(session.id) ?? null),
         isOrchestrator: orchestratorRequestOf.has(session.id),
         isBugMonitor: session.id === bugMonitorId,
         isBugAnalysis: bugAnalysisIds.has(session.id),

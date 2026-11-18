@@ -66,6 +66,11 @@ const runKeyOf = (e: QueuedEvent) => ("runId" in e && e.runId !== undefined ? `$
 
 // `session` BR-28: the recorded monitor, resumed open or closed.
 export const bugMonitorIdOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<string | null> => stateSchema.safeParse(await appSettings.read(STATE)).data?.sessionId ?? null;
+// The recorded monitor and the sessions that were it (BR-10, a reset, a forget): none of them has a parent (`session` BR-38).
+export const bugMonitorIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> => {
+  const state = stateSchema.safeParse(await appSettings.read(STATE)).data;
+  return new Set([...(state?.sessionId == null ? [] : [state.sessionId]), ...(state?.predecessors ?? [])]);
+};
 // `bug-monitor` BR-08: the analysis sessions started for « Faire un retour » « Bug ».
 export const bugAnalysisIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> => new Set(stateSchema.safeParse(await appSettings.read(STATE)).data?.analyses ?? []);
 
