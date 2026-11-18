@@ -7,7 +7,7 @@ import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile,
 import { bugMonitorIdOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
-import { AGENT_RESUME_TITLE, EVENTS_TITLE } from "./sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
@@ -242,6 +242,8 @@ function toSession(
   nextLaunches: SessionNextLaunch[],
   // `session` BR-28, `bug-monitor` BR-04, `dev-agent` BR-04: the bug monitor and the dev agents are resumed open or closed.
   isClosedResumable: boolean,
+  // `session` BR-48: every child its events turn asked the person about has had its answer.
+  isRelayAnswered = false,
 ): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "slot" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -255,7 +257,8 @@ function toSession(
   // A stop hook that timed out never wrote the turn's end: a process idle since after the run's last update tells it
   // (`session` BR-23).
   const isMissedEnd = !isClosed && current.phase === "working" && idleSince !== undefined && idleSince > Date.parse(current.updatedAt);
-  const runPhase = isMissedEnd ? "turn-ended" : current.phase;
+  const isRelayDone = isRelayAnswered && current.phase === "awaiting-answer" && cleanRequest(current.request ?? "").text.startsWith(EVENTS_TITLE);
+  const runPhase = isMissedEnd || isRelayDone ? "turn-ended" : current.phase;
   // The trail ends where the turn did, so the detail stops its clock there.
   const lastEntry = current.trail[current.trail.length - 1];
   const trail = isMissedEnd
@@ -308,7 +311,7 @@ function toSession(
     canArchive: !isArchived,
     // The session file holds no text for a question asked through the dialog, the wait does (sessions-live FR-15); a
     // question it kept is an earlier one's.
-    question: waitQuestion ?? (isMissedQuestion ? null : (current.question ?? null)),
+    question: waitQuestion ?? (isMissedQuestion || isRelayDone ? null : (current.question ?? null)),
     permissionTool: waitSummary ?? permissionWait?.tool ?? null,
     waits: waits.map((w) => toWait(w, now)),
     pendingCommit: current.pendingCommit ? { subject: current.pendingCommit.subject, body: current.pendingCommit.body ?? "" } : null,
@@ -786,9 +789,8 @@ export function createSessionService({
       const exportIds = withRun.map(({ file }) => projectIdOf(file, projects));
       const exportProjects = new Set(exportIds);
       const outsideGit = new Map(outside.filter((o) => !exportProjects.has(projectIdOfOutside(o))).map((o) => [projectIdOfOutside(o), o.git]));
-      const listed: Session[] = [
-        ...withRun.map(({ file, current }) =>
-          withNote(toSession(
+      const exportSession = ({ file, current }: (typeof withRun)[number], isRelayAnswered = false) =>
+        withNote(toSession(
             file,
             current,
             byId.get(file.sessionId),
@@ -808,11 +810,21 @@ export function createSessionService({
             inBackground.has(file.sessionId),
             launchedNextOf.get(file.sessionId) ?? [],
             file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
-          )),
-        ),
+            isRelayAnswered,
+          ));
+      const firstListed: Session[] = [
+        ...withRun.map((r) => exportSession(r)),
         ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
         ...launched.map(withNote),
       ];
+      // `session` BR-48: an orchestrator asking about its children's waits, each of them answered since, ends its turn.
+      const relays = relaysSchema.safeParse(await appSettings.read(RELAYS_KEY)).data ?? {};
+      const waitingIds = new Set(firstListed.filter((s) => !s.isArchived && !s.isClosed && RELAYED_STATES.has(s.state)).map((s) => s.id));
+      const isAnswered = (id: string) => {
+        const children = relays[id] ?? [];
+        return children.length > 0 && !children.some((child) => waitingIds.has(child));
+      };
+      const listed = firstListed.map((s, i) => (i < withRun.length && s.state === "awaiting-answer" && isAnswered(s.id) ? exportSession(withRun[i]!, true) : s));
       // `session` BR-44: a parent whose named child still works reads « En cours »; only its state, `canReply` keeps its
       // own run's (BR-28) so that its children's events still reach it.
       const namedChildren = new Set(parentLinks.filter((p) => p.how === "named").map((p) => p.sessionId));

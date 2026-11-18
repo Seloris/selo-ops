@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Fixed — When you answer a sub-session's question directly in Selo Ops, the orchestrator that relayed it no longer stays on « Attend ta réponse » with that question: it shows « En cours » while the sub-session works again.
 - Fixed — In a project's « Atelier », an entry whose worktree git still has no longer reads « Orphelin » when Sessions live lost track of it, so it can be landed; « Lander » asks the dev agent once and marks the entry « Demandé à l'agent dev », an entry already asked about before the project switched to « Auto » still lands, and « Ouvrir le worktree » opens only the worktree's own folder.
 - Fixed — A project's own selo settings file that is a symbolic link is no longer followed, and creating it in a checkout where git does not ignore it now says so under the project's selectors; the help teaches « --questions » and the « Manuel · Supervisé · Auto » mode instead of the old switches.
 - Added — Each project has an « Atelier »: the worktrees whose work waits to land, with their status, details and a « Lander » that asks the dev agent to land them, and the ideas noted, each started as a new session with « Lancer ». Sessions live opens it from a project's header, shows the « landing » sessions in cyan and says in a session's detail whether its work is ready to land, landing, landed or failed. ([blueprint](blueprints/2026-11-18-workbench.md))

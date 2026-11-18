@@ -3,7 +3,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -409,6 +409,83 @@ describe("orchestrator events", () => {
       // Assert
       expect(afterArchive).toEqual({});
       expect(await queued()).toEqual({});
+    });
+  });
+
+  // `session` BR-48: the question an orchestrator relays from its events goes once the person answered the child itself.
+  describe("a child's question relayed by its orchestrator", () => {
+    // The child asked, its event sent; the orchestrator's events turn ends relaying the question (or `request` given).
+    const relayed = async (request = `${EVENTS_TITLE}\n\nSelo Ops' events`) => {
+      const { orchestrator, child, watch } = await start("turn-ended");
+      const asked = move(child, "awaiting-answer", { question: "Quel nom ?" });
+      await watch.tick();
+      await resumed();
+      await drained();
+      await vi.waitFor(async () => {
+        const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorRelays"));
+        expect(row?.value).toEqual({ [ORCHESTRATOR_ID]: [CHILD_ID] });
+      });
+      move(orchestrator, "awaiting-answer", { id: "events-run", request, question: "L'enfant demande : quel nom ?" });
+      return asked;
+    };
+
+    it("clears the orchestrator's question once the child is answered, « En cours » while the child works, and resumable", async () => {
+      // Arrange
+      const asked = await relayed();
+
+      // Act
+      move(asked, "working", { id: "child-again", question: null });
+      const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(orchestrator).toMatchObject({ state: "working", question: null, canReply: true });
+    });
+
+    it("keeps the orchestrator's question while the child still waits", async () => {
+      // Arrange
+      await relayed();
+
+      // Act
+      const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(orchestrator).toMatchObject({ state: "awaiting-answer", question: "L'enfant demande : quel nom ?", canReply: false });
+    });
+
+    it("clears the orchestrator's question once the waiting child is archived", async () => {
+      // Arrange
+      await relayed();
+
+      // Act
+      await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/archive`).expect(204);
+      const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(orchestrator).toMatchObject({ state: "turn-ended", question: null, canReply: true });
+    });
+
+    it("keeps a question the orchestrator asks in a turn resuming it as an agent switched on again", async () => {
+      // Arrange
+      const asked = await relayed(AGENT_RESUME_TITLE);
+
+      // Act
+      move(asked, "working", { id: "child-again", question: null });
+      const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(orchestrator).toMatchObject({ state: "awaiting-answer", question: "L'enfant demande : quel nom ?" });
+    });
+
+    it("keeps a question the orchestrator asks in a turn of the person's", async () => {
+      // Arrange
+      const asked = await relayed("Et la suite ?");
+
+      // Act
+      move(asked, "working", { id: "child-again", question: null });
+      const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(orchestrator).toMatchObject({ state: "awaiting-answer", question: "L'enfant demande : quel nom ?" });
     });
   });
 });

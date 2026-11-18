@@ -29,6 +29,14 @@ export type OrchestratorEvent = z.infer<typeof eventSchema>;
 const queueSchema = z.record(z.string(), z.array(eventSchema));
 type Queue = z.infer<typeof queueSchema>;
 
+// `session` BR-48: per orchestrator, the children its last events prompt gave as waiting on the person.
+export const RELAYS_KEY = "orchestratorRelays";
+export const relaysSchema = z.record(z.string(), z.array(z.string()));
+export const RELAYED_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission", "awaiting-commit"]);
+// A landing to ask about (`dev-agent` BR-07) is a question of the orchestrator's own: none recorded, so it stays.
+export const relayedOf =(events: OrchestratorEvent[]) =>
+  events.some((e) => "land" in e && e.land.how === "ask") ? [] : events.flatMap((e) => ("land" in e || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
+
 // `session` BR-41: « Arrêtée » only when Selo Ops did not stop it (BR-26).
 const EVENT_STATES = new Set<Session["state"]>(["job-done", "awaiting-answer", "awaiting-permission", "awaiting-commit", "turn-ended"]);
 const isEvent = (s: Session) => EVENT_STATES.has(s.state) || (s.state === "stopped" && !s.isStopped);
@@ -206,6 +214,7 @@ export function createOrchestratorEvents({
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
   const sent = storeOf(appSettings, LANDS_SENT, sentSchema, []);
+  const relays = storeOf(appSettings, RELAYS_KEY, relaysSchema, {});
 
   // `dev-agent` BR-07: the entries not sent yet, an entry already there when Selo Ops starts included.
   const freshLands = async () => {
@@ -284,7 +293,9 @@ export function createOrchestratorEvents({
               if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator)) continue;
               const { prompt, sent } = eventsPromptOf(events, isDevAgent ? devAgents.footer : "");
               const sentEvents = events.slice(0, sent);
-              void sender.send(orchestrator, prompt, () => update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })));
+              void sender.send(orchestrator, prompt, () =>
+                Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) }))]),
+              );
             }
           } catch (error) {
             console.error("orchestrator events failed:", messageOf(error));

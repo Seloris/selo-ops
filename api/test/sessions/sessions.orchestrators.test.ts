@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEV_AGENT_REMINDER } from "../../src/features/launches/launches.prompt.js";
-import { EVENTS_PROMPT_MAX, EVENTS_TITLE, eventsPromptOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
+import { EVENTS_PROMPT_MAX, EVENTS_TITLE, eventsPromptOf, relayedOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 
 // `session` BR-42: the prompt of an orchestrator's events, its texts cut and its whole within the launch command's bound.
 
@@ -66,5 +66,24 @@ describe("eventsPromptOf", () => {
     expect(sent).toBeGreaterThan(0);
     expect(sent).toBeLessThanOrEqual(eventsPromptOf(events).sent);
     expect(eventsPromptOf(events.slice(0, sent + 1), DEV_AGENT_REMINDER).sent).toBe(sent);
+  });
+});
+
+// `session` BR-48: the children an events prompt gives as waiting on the person.
+describe("relayedOf", () => {
+  it("gives the children waiting on the person, never those whose state waits on no one", () => {
+    // Act
+    const relayed = relayedOf([event(), event({ sessionId: "other", state: "awaiting-permission" }), event({ sessionId: "done", state: "job-done" })]);
+
+    // Assert
+    expect(relayed).toEqual([CHILD_ID, "other"]);
+  });
+
+  it("gives none when the prompt also has a landing to ask the person about", () => {
+    // Act
+    const relayed = relayedOf([event(), { land: { worktree: "tag", sha: "abc1234", branch: "tag", subject: "feat(tag): add", how: "ask" } }]);
+
+    // Assert
+    expect(relayed).toEqual([]);
   });
 });
