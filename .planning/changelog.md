@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Changed — « Questions » offers « Imprévus » between « Aucune » and « Métier », in « Réglages », in a project's « Réglages selo » and in « Nouvelle session »: selo goes to the end without asking and stops only on a business choice it did not foresee.
 - Added — In the conversation of the bug monitor and of a « Faire un retour » analysis, each bug it noted now shows « Lancer la correction » under the message that notes it: one click starts the fix at once, in fastlane in its own worktree, and the bug turns « lancé ».
 - Fixed — When you answer a sub-session's question directly in Selo Ops, the orchestrator that relayed it no longer stays on « Attend ta réponse » with that question: it shows « En cours » while the sub-session works again.
 - Fixed — In a project's « Atelier », an entry whose worktree git still has no longer reads « Orphelin » when Sessions live lost track of it, so it can be landed; « Lander » asks the dev agent once and marks the entry « Demandé à l'agent dev », an entry already asked about before the project switched to « Auto » still lands, and « Ouvrir le worktree » opens only the worktree's own folder.

@@ -3320,13 +3320,13 @@ export interface components {
                 /** @enum {string} */
                 mode: "manual" | "supervised" | "auto";
                 /** @enum {string} */
-                questions: "all" | "business" | "none";
+                questions: "all" | "business" | "unforeseen" | "none";
             };
             effective: {
                 /** @enum {string} */
                 mode: "manual" | "supervised" | "auto";
                 /** @enum {string} */
-                questions: "all" | "business" | "none";
+                questions: "all" | "business" | "unforeseen" | "none";
             };
             /** @enum {string|null} */
             warning: "not_ignored" | null;
@@ -3335,7 +3335,7 @@ export interface components {
             /** @enum {string|null} */
             SELO_MODE: "manual" | "supervised" | "auto" | null;
             /** @enum {string|null} */
-            SELO_QUESTIONS: "all" | "business" | "none" | null;
+            SELO_QUESTIONS: "all" | "business" | "unforeseen" | "none" | null;
         };
         SeloSettingChanges: {
             /** @enum {string|null} */
@@ -3355,7 +3355,7 @@ export interface components {
             /** @enum {string|null} */
             SELO_MODE?: "supervised" | "auto" | null;
             /** @enum {string|null} */
-            SELO_QUESTIONS?: "business" | "none" | null;
+            SELO_QUESTIONS?: "business" | "unforeseen" | "none" | null;
             seloOps?: {
                 cliLaunch?: boolean;
                 bugMonitor?: boolean;

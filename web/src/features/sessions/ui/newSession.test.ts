@@ -79,6 +79,7 @@ describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => 
     expect(commandOf(simple({ request: "x" }))).toBe("/selo-flow:pilot x — fastlane --questions all");
     expect(commandOf(simple({ request: "x", questions: "none" }))).toBe("/selo-flow:pilot x — fastlane --questions none");
     expect(commandOf(simple({ request: "x", questions: "business", newWorktree: true }))).toBe("/selo-flow:pilot x — fastlane — worktree --questions business");
+    expect(commandOf(simple({ request: "x", questions: "unforeseen" }))).toBe("/selo-flow:pilot x — fastlane --questions unforeseen");
   });
 
   it("forces the blueprint lane on « Prendre le temps », draws a mockup first on « Maquetter d'abord »", () => {

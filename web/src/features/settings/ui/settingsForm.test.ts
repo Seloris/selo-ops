@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { QUESTIONS, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -74,13 +74,19 @@ describe("changesOf", () => {
 
   it("reads the mode and the questions, an unknown value as its default (settings BR-02)", () => {
     expect(choicesOf({ ...empty, SELO_MODE: "auto", SELO_QUESTIONS: "business" }, catalog, off)).toMatchObject({ mode: "auto", questions: "business" });
+    expect(choicesOf({ ...empty, SELO_QUESTIONS: "unforeseen" }, catalog, off)).toMatchObject({ questions: "unforeseen" });
     expect(choicesOf({ ...empty, SELO_MODE: "turbo", SELO_QUESTIONS: "some" }, catalog, off)).toMatchObject({ mode: "manual", questions: "all" });
     expect(choicesOf(empty, catalog, off)).toMatchObject({ mode: "manual", questions: "all" });
+  });
+
+  it("offers the questions from the fewest to the most (settings BR-02)", () => {
+    expect(QUESTIONS).toEqual(["none", "unforeseen", "business", "all"]);
   });
 
   it("writes SELO_MODE and SELO_QUESTIONS, and removes them when set back to Manuel and Toutes", () => {
     const initial = choicesOf({ ...empty, SELO_MODE: "auto" }, catalog, off);
     expect(changesOf(initial, { ...initial, mode: "supervised", questions: "none" }, catalog)).toEqual({ SELO_MODE: "supervised", SELO_QUESTIONS: "none" });
+    expect(changesOf(initial, { ...initial, questions: "unforeseen" }, catalog)).toEqual({ SELO_QUESTIONS: "unforeseen" });
     expect(changesOf(initial, { ...initial, mode: "manual" }, catalog)).toEqual({ SELO_MODE: null });
     const business = choicesOf({ ...empty, SELO_QUESTIONS: "business" }, catalog, off);
     expect(changesOf(business, { ...business, questions: "all" }, catalog)).toEqual({ SELO_QUESTIONS: null });

@@ -14,7 +14,7 @@ type Levels = components["schemas"]["ProjectSeloSettings"]["effective"];
 export type Mode = Levels["mode"];
 export type Questions = Levels["questions"];
 export const MODES: Mode[] = ["manual", "supervised", "auto"];
-export const QUESTIONS: Questions[] = ["none", "business", "all"];
+export const QUESTIONS: Questions[] = ["none", "unforeseen", "business", "all"];
 
 // The window's choices: the preset, each role's model ("" follows the preset), routing, the mode and questions, then Selo Ops' own.
 export interface SettingsChoices {
