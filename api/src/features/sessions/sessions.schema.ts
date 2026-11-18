@@ -159,7 +159,8 @@ export const sessionSchema = z
     landingOf: z.string().nullable(),
     // sessions-live FR-105: the landing session of this one, newest first launched; null when none.
     landedBy: z.string().nullable(),
-    // sessions-live FR-105: before any landing, the « Prêt » or « Échec » entry of the session's worktree; null otherwise.
+    // sessions-live FR-105: the « Prêt » or « Échec » entry of the session's worktree, landed or not (a landing that failed
+    // keeps its « Échec »); null otherwise.
     landingEntry: z.object({ worktree: z.string(), status: z.enum(["ready", "failed"]) }).nullable(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;

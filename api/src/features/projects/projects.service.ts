@@ -293,6 +293,12 @@ export function createProjectService({
     },
     // `session` BR-47, `dev-agent` BR-07: one entry, by the worktree it names.
     landingEntry: (id: string, worktree: string): LandingEntry => entryOf(id, worktree).entry,
+    // `dev-agent` BR-07: the « Prêt » entries, not orphan, of the projects named, the export read once, their sessions not
+    // looked up.
+    readyLandings: (ids: ReadonlySet<string>): { projectId: string; entries: LandingEntry[] }[] =>
+      checkoutsOf()
+        .groups.filter((g) => ids.has(keyOf(g.base.root)))
+        .map((g) => ({ projectId: keyOf(g.base.root), entries: landingsOf(g, landings, []).entries.filter((e) => e.status === "ready" && !e.isOrphan) })),
     // `workbench` FR-07: the entry's file only, the worktree and its branch kept.
     removeLanding: (id: string, worktree: string): void => {
       const { group } = entryOf(id, worktree);

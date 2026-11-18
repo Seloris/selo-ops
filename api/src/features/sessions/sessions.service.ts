@@ -774,7 +774,7 @@ export function createSessionService({
         isLanding: landingOfId.has(session.id),
         landingOf: landingOfId.get(session.id) ?? null,
         landedBy: landedById.get(session.id) ?? null,
-        landingEntry: landedById.has(session.id) ? null : landingEntryOf(session.folder, session.projectId),
+        landingEntry: landingEntryOf(session.folder, session.projectId),
       });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.

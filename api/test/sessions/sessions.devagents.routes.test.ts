@@ -539,7 +539,7 @@ describe("dev agent", () => {
         // Assert
         expect(before.find((s) => s.id === LANDING_ID)).toMatchObject({ isLanding: true, landingOf: null });
         expect(after.find((s) => s.id === LANDING_ID)).toMatchObject({ isLanding: true, landingOf: FREE_ID });
-        expect(after.find((s) => s.id === FREE_ID)).toMatchObject({ landedBy: LANDING_ID, landingEntry: null });
+        expect(after.find((s) => s.id === FREE_ID)).toMatchObject({ landedBy: LANDING_ID, landingEntry: { worktree: WORKTREE, status: "ready" } });
       });
 
       it("gives a worktree's session its « Prêt » or « Échec » entry before any landing", async () => {

@@ -21,7 +21,7 @@ export function createLandService({
   modeOf,
   queueLand,
 }: {
-  projects: Pick<ProjectService, "list" | "landings" | "landingEntry">;
+  projects: Pick<ProjectService, "readyLandings" | "landingEntry">;
   devAgentsByProject: () => Promise<Record<string, string>>;
   // `settings` BR-08: the project's effective SELO_MODE.
   modeOf: (projectId: string) => SeloMode;
@@ -46,14 +46,13 @@ export function createLandService({
     // `key` tells one worktree and commit from another.
     async pending(): Promise<{ key: string; devAgentId: string; land: Land }[]> {
       const byProject = await devAgentsByProject();
-      return projects.list().projects.flatMap((p) => {
-        const devAgentId = byProject[p.id];
-        if (devAgentId === undefined || p.landingReadyCount === 0) return [];
-        const how: LandHow = modeOf(p.id) === "auto" ? "now" : "ask";
-        return projects
-          .landings(p.id)
-          .entries.filter((e) => e.status === "ready" && !e.isOrphan)
-          .map((e) => ({ key: `${p.id}:${e.worktree}@${e.sha}`, devAgentId, land: landOf(e, how) }));
+      const ids = new Set(Object.keys(byProject));
+      if (ids.size === 0) return [];
+      return projects.readyLandings(ids).flatMap(({ projectId, entries }) => {
+        const devAgentId = byProject[projectId];
+        if (devAgentId === undefined || entries.length === 0) return [];
+        const how: LandHow = modeOf(projectId) === "auto" ? "now" : "ask";
+        return entries.map((e) => ({ key: `${projectId}:${e.worktree}@${e.sha}`, devAgentId, land: landOf(e, how) }));
       });
     },
   };
