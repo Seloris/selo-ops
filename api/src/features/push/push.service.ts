@@ -9,8 +9,17 @@ import { notifyChoiceSchema, type NotifyChoice, type PushDevice } from "./push.s
 const VAPID_KEYS = "vapidKeys";
 const NOTIFY_CHOICE = "notifyChoice";
 
+// `session` BR-02, `dev-agent` BR-09: an agent Selo Ops stopped reads « En pause », its open session whose turn ended
+// « En attente », as web's `stateOf`; the raw state stays for the rules that act on it.
+type ShownState = SessionState | "paused" | "waiting";
+const shownStateOf = (s: Session): ShownState => {
+  if (!s.isBugMonitor && !s.isDevAgent) return s.state;
+  if (s.isStopped) return "paused";
+  return s.state === "turn-ended" && !s.isClosed && !s.isArchived ? "waiting" : s.state;
+};
+
 // The app's own labels (web's fr.json), for the notification the API writes.
-const STATE_LABELS: Record<SessionState, string> = {
+const STATE_LABELS: Record<ShownState, string> = {
   "awaiting-answer": "Attend ta réponse",
   "awaiting-permission": "Attend ta permission",
   "awaiting-commit": "Commit à valider",
@@ -20,9 +29,12 @@ const STATE_LABELS: Record<SessionState, string> = {
   starting: "Démarrage…",
   "turn-ended": "Tour terminé",
   "job-done": "Job done",
+  paused: "En pause",
+  waiting: "En attente",
 };
-// app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job.
-const FLAG_STATES: ReadonlySet<SessionState> = new Set(["turn-ended", "job-done"]);
+// app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job, a dev agent's turn end
+// read « En attente »; an agent's « En pause » and « En attente » are no state the bell checks.
+const FLAG_STATES: ReadonlySet<ShownState> = new Set(["turn-ended", "waiting", "job-done"]);
 // A push payload holds about 4 KB: a longer request is cut, short enough in characters for 4-byte ones too.
 const BODY_MAX = 500;
 // The push service says the device is gone: it is unregistered (app FR-15).
@@ -49,7 +61,7 @@ function requestOf(s: Session): string {
 // app FR-05: its state and its project, with its request; `tag` gives one notification per session on a device.
 const payloadOf = (s: Session, projectNames: Map<string, string>) =>
   JSON.stringify({
-    title: `${STATE_LABELS[s.state]} · ${projectNames.get(s.projectId) ?? s.projectId}`,
+    title: `${STATE_LABELS[shownStateOf(s)]} · ${projectNames.get(s.projectId) ?? s.projectId}`,
     body: requestOf(s),
     tag: s.id,
     url: `/?session=${encodeURIComponent(s.id)}`,
@@ -120,7 +132,10 @@ export function createPushService({
             const choice = await readChoice();
             const raised = raisable.filter(
               // sessions-live FR-42: the bug monitor has no « Me notifier », a switch stored before included.
-              (s) => choice.states.includes(s.state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(s.state)),
+              (s) => {
+                const state = shownStateOf(s);
+                return (choice.states as ShownState[]).includes(state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state));
+              },
             );
             if (raised.length === 0) return changed;
             const targets = await devices.list();

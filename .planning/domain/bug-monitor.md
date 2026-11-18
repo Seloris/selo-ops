@@ -25,6 +25,7 @@ What holds for Selo Ops' bug monitor, the one background session that analyses e
 - **BR-11** — On a successor (BR-10), Selo Ops moves to it the predecessor's name (`session` BR-37) and the parent link of the predecessor's children (`session` BR-38), keeps the events not sent yet for it (BR-04) and sends them to it as soon as it can be resumed, before its first run shows too; the predecessor stays a plain closed session, neither archived nor ever an event (BR-03).
 
 - **BR-12** — The person switches the monitor off and on, and resets it, from its row in Selo Ops' own project (`sessions-live` FR-103), the switch kept in Selo Ops' own data, on while never set: switched off, it reads as « Moniteur de bugs » off (BR-02, BR-03: no start, no event, nothing sent) and Selo Ops also stops its session when it can be stopped; switched on, Selo Ops resumes its session when it reads « Arrêtée », with a prompt restating its instructions that never becomes its request (`session` BR-10), else starts one as BR-02 says; reset, refused while it is off, Selo Ops archives its session (stopped first, `session` BR-26) and forgets it, a session it went on from that is never an event (BR-03), and starts a new one as BR-02 says, never resuming the old one, the events not sent yet going to the new one.
+- **BR-13** — The monitor's session reads « En pause » and « En attente » as a dev agent's does (`dev-agent` BR-09).
 
 ## Non-goals
 

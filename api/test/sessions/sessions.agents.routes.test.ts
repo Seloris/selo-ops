@@ -265,4 +265,55 @@ describe("agents", () => {
       expect(ctx.launches).toHaveLength(1);
     });
   });
+
+  describe("the pushes of an agent's states (`dev-agent` BR-09)", () => {
+    const PHONE = "https://push.example.com/send/phone";
+    const keys = { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" };
+    const setUp = async (choice: { states: string[]; flagged: string[]; notify: string[] } = { states: ["stopped", "turn-ended"], flagged: [AGENT_ID], notify: [AGENT_ID] }) => {
+      // The monitor off: its start would take a launch answer of its own.
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
+      await devAgent();
+      await request(ctx.app).post("/v1/push/devices").send({ endpoint: PHONE, expirationTime: null, keys }).expect(204);
+      await request(ctx.app).put("/v1/notify").send(choice).expect(200);
+      const watch = ctx.watch();
+      await watch.tick();
+      return watch;
+    };
+
+    it("pushes nothing when the dev agent switched off goes « En pause », whatever « Arrêtée » checks", async () => {
+      // Arrange
+      const watch = await setUp();
+
+      // Act
+      await toggle(ledgerId, "devAgent", false).expect(204);
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes).toEqual([]);
+    });
+
+    it("pushes nothing by « Tour terminé » when the dev agent's turn ends: it reads « En attente »", async () => {
+      // Arrange
+      const watch = await setUp({ states: ["turn-ended"], flagged: [], notify: [] });
+
+      // Act
+      file(AGENT_ID, ledger, "turn-ended");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes).toEqual([]);
+    });
+
+    it("pushes its « Me notifier » switch as « En attente » when its turn ends", async () => {
+      // Arrange
+      const watch = await setUp();
+
+      // Act
+      file(AGENT_ID, ledger, "turn-ended");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes.map((p) => (p.payload as { title: string }).title)).toEqual([expect.stringMatching(/^En attente · /) as string]);
+    });
+  });
 });
