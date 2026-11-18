@@ -67,7 +67,7 @@ registry.registerPath({
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange"),
     404: problem("No such project, no such free session, no such bug, or no landing entry for that worktree"),
-    409: problem("« Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open)"),
+    409: problem("« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or a landing session was already launched for that worktree's commit (landing_launched)"),
     422: problem("A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)"),
     502: problem("Claude Code was not found, or failed to start the session: its own words as the detail"),
     504: problem("Claude Code did not return within 30 s"),

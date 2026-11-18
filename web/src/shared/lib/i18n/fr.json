@@ -1508,6 +1508,10 @@
   "workbench.land.noAgent": "Aucun agent dev pour ce projet",
   "workbench.land.requested": "Demandé à l'agent dev",
   "workbench.land.agentOff": "L'agent dev est désactivé : ton oui lui est gardé jusqu'à sa réactivation.",
+  "workbench.launch.button": "Lancer le landing",
+  "workbench.launch.toast": "Landing lancé",
+  "workbench.launch.failed": "Landing non lancé : {reason}",
+  "workbench.launch.launched": "Landing déjà lancé pour ce commit",
   "workbench.remove.button": "Retirer de la liste",
   "workbench.remove.title": "Retirer cette entrée ?",
   "workbench.remove.message": "Seule l'entrée « {subject} » est retirée : le worktree {worktree} et sa branche restent.",
@@ -1531,5 +1535,10 @@
   "workbench.error.removeFailed": "le fichier de l'entrée n'a pas pu être supprimé",
   "workbench.error.folderMissing": "le dossier du worktree n'existe plus",
   "workbench.error.openFailed": "l'explorateur de fichiers n'a pas pu démarrer",
+  "workbench.error.launched": "un landing est déjà lancé pour ce commit",
+  "workbench.error.cliOff": "« Lancer les sessions en CLI » est désactivé dans les réglages",
+  "workbench.error.claudeNotFound": "Claude Code est introuvable",
+  "workbench.error.launchFailed": "Claude Code n'a pas pu démarrer la session",
+  "workbench.error.launchTimeout": "Claude Code n'a pas répondu à temps",
   "workbench.error.unknown": "erreur inconnue"
 }

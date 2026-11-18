@@ -45,5 +45,9 @@ export function landRoutes({ land }: { land: LandService }): Router {
     await land.land(params.id, params.worktree);
     res.status(204).end();
   });
+  router.post("/v1/projects/:id/landings/:worktree/launch", validate(landing), async (_req, res) => {
+    const { params } = inputOf<typeof landing>(res);
+    res.status(201).json(await land.launchLanding(params.id, params.worktree));
+  });
   return router;
 }

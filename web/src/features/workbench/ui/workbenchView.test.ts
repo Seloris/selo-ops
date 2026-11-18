@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, statusOf, tabOf } from "./workbenchView.ts";
+import { errorText, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, statusOf, tabOf } from "./workbenchView.ts";
 
 describe("workbenchView", () => {
   it("opens on « À lander » unless the address names the ideas", () => {
@@ -14,7 +14,7 @@ describe("workbenchView", () => {
   });
 
   it("shows « Lander » for a « Prêt » entry not orphan outside mode auto, disabled with no dev agent, its yes kept while it is off", () => {
-    const ready = { status: "ready" as const, isOrphan: false, isRequested: false, lastSent: null };
+    const ready = { status: "ready" as const, isOrphan: false, isRequested: false, lastSent: null, isLaunched: false };
     const agent = { sessionId: "s1", isEnabled: true };
     expect(landAvailability(ready, "manual", agent)).toBe("ready");
     expect(landAvailability(ready, "supervised", { ...agent, isEnabled: false })).toBe("agentOff");
@@ -27,7 +27,7 @@ describe("workbenchView", () => {
   });
 
   it("disables « Lander » once asked, the entry reading « Demandé à l'agent dev » while « Prêt »", () => {
-    const asked = { status: "ready" as const, isOrphan: false, isRequested: true, lastSent: "ask" as const };
+    const asked = { status: "ready" as const, isOrphan: false, isRequested: true, lastSent: "ask" as const, isLaunched: false };
     expect(landAvailability(asked, "manual", { sessionId: "s1", isEnabled: true })).toBe("requested");
     expect(landAvailability(asked, "manual", { sessionId: "s1", isEnabled: false })).toBe("agentOff");
     expect(isAsked(asked)).toBe(true);
@@ -36,10 +36,20 @@ describe("workbenchView", () => {
   });
 
   it("keeps « Lander » in mode auto for an entry whose last event was `ask`, until its `now` goes", () => {
-    const ready = { status: "ready" as const, isOrphan: false, isRequested: false };
+    const ready = { status: "ready" as const, isOrphan: false, isRequested: false, isLaunched: false };
     const agent = { sessionId: "s1", isEnabled: true };
     expect(landAvailability({ ...ready, lastSent: "ask" }, "auto", agent)).toBe("ready");
     expect(landAvailability({ ...ready, lastSent: "now" }, "auto", agent)).toBe("hidden");
+  });
+
+  it("shows « Lancer le landing » for a « Prêt » entry not orphan, disabled once launched for its commit", () => {
+    const ready = { status: "ready" as const, isOrphan: false, isLaunched: false };
+    expect(launchAvailability(ready)).toBe("ready");
+    expect(launchAvailability({ ...ready, isLaunched: true })).toBe("launched");
+    expect(landAvailability({ ...ready, isRequested: false, lastSent: null, isLaunched: true }, "manual", { sessionId: "s1", isEnabled: true })).toBe("hidden");
+    expect(launchAvailability({ ...ready, status: "landing" })).toBe("hidden");
+    expect(launchAvailability({ ...ready, status: "failed" })).toBe("hidden");
+    expect(launchAvailability({ ...ready, isOrphan: true })).toBe("hidden");
   });
 
   it("titles an idea by its title, else its text cut", () => {
@@ -59,6 +69,7 @@ describe("workbenchView", () => {
   it("words a failure by its code, any other one as unknown", () => {
     expect(errorText("no_dev_agent")).not.toBe(errorText(null));
     expect(errorText("worktree_not_recorded")).not.toBe(errorText(null));
+    for (const code of ["landing_launched", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout"]) expect(errorText(code)).not.toBe(errorText(null));
     expect(errorText("something")).toBe(errorText(null));
   });
 });

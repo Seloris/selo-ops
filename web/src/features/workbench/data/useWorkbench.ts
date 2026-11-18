@@ -61,6 +61,18 @@ export function useLandMutation(projectId: string) {
   });
 }
 
+// `workbench` FR-11: the landing session started, the list read again so that the entry reads launched at once.
+export function useLaunchLandingMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (worktree: string) => {
+      const { error } = await api.POST("/v1/projects/{id}/landings/{worktree}/launch", path(projectId, worktree));
+      if (error !== undefined) throw failureOf(error);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),
+  });
+}
+
 // `workbench` FR-07: the entry's file deleted, the list read again, and the projects' counts (tiles, « Atelier » badge).
 export function useRemoveLandingMutation(projectId: string) {
   const queryClient = useQueryClient();

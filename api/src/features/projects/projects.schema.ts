@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
 import { WORKTREE_NAME } from "./projects.landings.js";
 
@@ -138,6 +139,8 @@ export const landingEntrySchema = z
     isRequested: z.boolean(),
     // `dev-agent` BR-07: the last event sent to the dev agent for this commit, `now` or `ask`; null before any.
     lastSent: z.enum(["now", "ask"]).nullable(),
+    // `session` BR-49, `workbench` FR-11: a landing session already launched for this commit.
+    isLaunched: z.boolean(),
     // `session` BR-47: the session whose commits hold the entry's commit; null when the export shows none.
     sessionId: z.string().nullable(),
   })
@@ -212,6 +215,21 @@ registry.registerPath({
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
     409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto while the last event sent was not `ask` (landing_mode_auto), or no dev agent recorded (no_dev_agent)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/{worktree}/launch",
+  summary: "Start the landing session of a « Prêt » entry in the project's checkout, in auto mode",
+  request: { params: landingParamsSchema },
+  responses: {
+    201: { description: "The landing session started", content: { "application/json": { schema: launchedSessionSchema } } },
+    400: problem("Not a worktree name"),
+    404: problem("No such project, or no entry for that worktree"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), or a landing session already launched for this commit (landing_launched)"),
+    502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
+    504: problem("Claude Code did not return within 30 s (launch_timeout)"),
   },
 });
 

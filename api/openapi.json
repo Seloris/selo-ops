@@ -2373,6 +2373,9 @@
               null
             ]
           },
+          "isLaunched": {
+            "type": "boolean"
+          },
           "sessionId": {
             "type": [
               "string",
@@ -2397,6 +2400,7 @@
           "isOrphan",
           "isRequested",
           "lastSent",
+          "isLaunched",
           "sessionId"
         ]
       },
@@ -5254,7 +5258,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open)",
+            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or a landing session was already launched for that worktree's commit (landing_launched)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5457,6 +5461,93 @@
           },
           "409": {
             "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto while the last event sent was not `ask` (landing_mode_auto), or no dev agent recorded (no_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/launch": {
+      "post": {
+        "summary": "Start the landing session of a « Prêt » entry in the project's checkout, in auto mode",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The landing session started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchedSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), or a landing session already launched for this commit (landing_launched)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not return within 30 s (launch_timeout)",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -133,7 +133,7 @@ function slotsOf({ base, worktrees }: Checkouts, slots: SlotReader): ProjectSlot
 }
 
 // An entry as the projects read it; the land service adds what Selo Ops sent for it (`dev-agent` BR-07).
-export type ReadEntry = Omit<LandingEntry, "isRequested" | "lastSent">;
+export type ReadEntry = Omit<LandingEntry, "isRequested" | "lastSent" | "isLaunched">;
 export interface ReadLandings {
   entries: ReadEntry[];
   skippedFiles: string[];

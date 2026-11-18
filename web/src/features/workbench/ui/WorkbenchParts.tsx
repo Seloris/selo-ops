@@ -6,7 +6,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
-import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry } from "./workbenchView.ts";
+import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry, type LaunchAvailability } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 const ageOf = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
@@ -49,6 +49,9 @@ export function EntryDetail({
   land,
   isLandPending,
   onLand,
+  launch,
+  isLaunchPending,
+  onLaunch,
   onOpenFolder,
   onRemove,
   onBack,
@@ -57,6 +60,9 @@ export function EntryDetail({
   land: LandAvailability;
   isLandPending: boolean;
   onLand(): void;
+  launch: LaunchAvailability;
+  isLaunchPending: boolean;
+  onLaunch(): void;
   onOpenFolder(): void;
   onRemove(): void;
   onBack(): void;
@@ -98,6 +104,17 @@ export function EntryDetail({
             onClick={onLand}
           >
             {t("workbench.land.button")}
+          </Button>
+        )}
+        {launch !== "hidden" && (
+          <Button
+            variant={land === "hidden" || land === "noAgent" ? "primary" : "quiet"}
+            size="sm"
+            disabled={launch === "launched" || isLaunchPending}
+            title={launch === "launched" ? t("workbench.launch.launched") : undefined}
+            onClick={onLaunch}
+          >
+            {t("workbench.launch.button")}
           </Button>
         )}
         {entry.sessionId !== null ? (

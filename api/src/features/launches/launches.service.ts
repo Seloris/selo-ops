@@ -39,7 +39,7 @@ export function createLaunchService({
   launches: Pick<SessionLaunchRepository, "save">;
   nextLaunches: Pick<SessionNextLaunchRepository, "save">;
   parents: Pick<SessionParentRepository, "save">;
-  landings: Pick<SessionLandingRepository, "save">;
+  landings: Pick<SessionLandingRepository, "save" | "list">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   names: Pick<SessionNameRepository, "save">;
   bugs: Pick<BugService, "assertFixable" | "fixLaunched" | "fixParent">;
@@ -61,6 +61,11 @@ export function createLaunchService({
       if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
       // `session` BR-47: only a worktree the project's entries name.
       const landed = input.landing === undefined ? null : projects.landingEntry(projectId, input.landing);
+      // `session` BR-49: one landing session per worktree and commit, whoever asks.
+      // shortcut: one that ended before landing keeps its commit refused until a re-squash, and one launched with no session id
+      // known is not recorded, so not refused; upgrade if seen.
+      if (landed !== null && (await landings.list()).some((l) => l.worktreePath === landed.path && l.sha === landed.sha))
+        throw new ConflictError("landing_launched", "A landing session was already launched for this commit");
       const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
       const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
       // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the

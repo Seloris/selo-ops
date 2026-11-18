@@ -17,9 +17,9 @@ import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/use
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
 import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
-import { useIdeasQuery, useLandingsQuery, useLandMutation, useOpenWorktreeMutation, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
+import { useIdeasQuery, useLandingsQuery, useLandMutation, useLaunchLandingMutation, useOpenWorktreeMutation, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
-import { errorText, ideaKey, ideaRequest, landAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
+import { errorText, ideaKey, ideaRequest, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchPage.module.css";
 
 interface ToastState {
@@ -42,6 +42,7 @@ export function WorkbenchPage() {
   const sessions = useSessionsQuery();
   const settings = useProjectSettingsQuery(projectId);
   const land = useLandMutation(projectId);
+  const launchLanding = useLaunchLandingMutation(projectId);
   const remove = useRemoveLandingMutation(projectId);
   const openFolder = useOpenWorktreeMutation(projectId);
   const launch = useLaunchSessionMutation();
@@ -79,6 +80,12 @@ export function WorkbenchPage() {
     land.mutate(e.worktree, {
       onSuccess: () => showToast(t("workbench.land.toast"), "done"),
       onError: (error) => showToast(t("workbench.land.failed", { reason: errorText(codeOf(error)) }), "danger"),
+    });
+  // `workbench` FR-11: the landing session started says so; a refusal is worded by its code.
+  const startLanding = (e: LandingEntry) =>
+    launchLanding.mutate(e.worktree, {
+      onSuccess: () => showToast(t("workbench.launch.toast"), "done"),
+      onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
     });
   // `workbench` FR-06: a folder that cannot be opened says why in a toast.
   const openWorktree = (e: LandingEntry) => openFolder.mutate(e.worktree, { onError: (error) => showToast(t("workbench.detail.openFailed", { reason: errorText(codeOf(error)) }), "danger") });
@@ -135,6 +142,9 @@ export function WorkbenchPage() {
           land={landAvailability(selectedEntry, mode, agent)}
           isLandPending={land.isPending}
           onLand={() => sendLand(selectedEntry)}
+          launch={launchAvailability(selectedEntry)}
+          isLaunchPending={launchLanding.isPending}
+          onLaunch={() => startLanding(selectedEntry)}
           onOpenFolder={() => openWorktree(selectedEntry)}
           onRemove={() => {
             remove.reset();

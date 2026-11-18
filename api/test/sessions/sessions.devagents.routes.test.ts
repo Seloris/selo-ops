@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
-import { DEV_AGENT_REQUEST } from "../../src/features/launches/launches.prompt.js";
+import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
@@ -634,6 +634,99 @@ describe("dev agent", () => {
 
         // Assert
         expect(sessions.find((s) => s.id === FREE_ID)).toMatchObject({ isLanding: false, landedBy: null, landingEntry: { worktree: WORKTREE, status: "failed" } });
+      });
+
+      describe("POST /v1/projects/:id/landings/:worktree/launch", () => {
+        const launchLanding = (name = WORKTREE) => request(ctx.app).post(`/v1/projects/${projectId}/landings/${name}/launch`);
+
+        it("starts the landing session in the project's checkout in auto mode, with no dev agent, recorded as the worktree's landing", async () => {
+          // Arrange
+          seedWorktree();
+          entry();
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+
+          // Act
+          const res = await launchLanding().expect(201);
+          file(LANDING_ID, "working");
+          const sessions = await list();
+
+          // Assert
+          expect(res.body).toMatchObject({ sessionId: LANDING_ID, folder: root });
+          expect(ctx.launches).toHaveLength(1);
+          expect(slash(ctx.launches[0]!.cwd)).toBe(root);
+          expect(ctx.launches[0]!.isAutoMode).toBe(true);
+          expect(ctx.launches[0]!.command).toBe(landingCommandOf(WORKTREE));
+          expect(sessions.find((s) => s.id === LANDING_ID)).toMatchObject({ isLanding: true });
+          expect((await landings())[0]).toMatchObject({ worktree: WORKTREE, isLaunched: true });
+        });
+
+        it("refuses a second landing session for the same commit, from the page or a dev agent, until a re-squash", async () => {
+          // Arrange
+          seedWorktree();
+          entry();
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+          await launchLanding().expect(201);
+
+          // Act
+          const again = await launchLanding();
+          const fromAgent = await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "Land", title: "Land", isAutoMode: true, landing: WORKTREE });
+          entry({ sha: "e5f6a7b" });
+          const resquashed = await landings();
+
+          // Assert
+          expect(again.status).toBe(409);
+          expect(again.body.code).toBe("landing_launched");
+          expect(fromAgent.status).toBe(409);
+          expect(fromAgent.body.code).toBe("landing_launched");
+          expect(ctx.launches).toHaveLength(1);
+          expect(resquashed[0]).toMatchObject({ isLaunched: false });
+        });
+
+        it("sends the dev agent no land event for an entry whose landing session was launched", async () => {
+          // Arrange
+          await arrange();
+          entry();
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+          await launchLanding().expect(201);
+
+          // Act
+          await ctx.watch().tick();
+
+          // Assert
+          expect(await landsQueued()).toEqual([]);
+        });
+
+        it.each([
+          ["an entry not « Prêt »", "landing_not_ready", WORKTREE, (e: typeof entry) => e({ status: "landing" })],
+          ["an orphan entry", "landing_orphan", "gone", (e: typeof entry) => e({ worktree: "gone", path: `${root}/.claude/worktrees/gone` })],
+        ])("answers 409 for %s, starting nothing", async (_label, code, name, given) => {
+          // Arrange
+          seedWorktree();
+          given(entry);
+
+          // Act
+          const res = await launchLanding(name);
+
+          // Assert
+          expect(res.status).toBe(409);
+          expect(res.body.code).toBe(code);
+          expect(ctx.launches).toEqual([]);
+        });
+
+        it("answers 409 cli_launch_off while the CLI launch is off, 404 for no entry", async () => {
+          // Arrange
+          seedWorktree();
+          entry();
+          await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
+
+          // Act
+          const off = await launchLanding();
+
+          // Assert
+          expect(off.status).toBe(409);
+          expect(off.body.code).toBe("cli_launch_off");
+          await launchLanding("nope").expect(404);
+        });
       });
 
       it("refuses a launch naming a worktree with no entry", async () => {

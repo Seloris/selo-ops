@@ -1,4 +1,6 @@
 import { ConflictError } from "../../shared/errors.js";
+import { landingCommandOf } from "../launches/launches.prompt.js";
+import type { LaunchedSession, LaunchSession } from "../launches/launches.schema.js";
 import { LANDS_SENT, LANDS_SENT_MAX, sentKeysOf, sentSchema, storeOf } from "../sessions/sessions.orchestrators.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import type { LandingsResponse } from "./projects.schema.js";
@@ -29,13 +31,18 @@ export function createLandService({
   devAgentsByProject,
   modeOf,
   queueLand,
+  launch,
+  launchedLandings,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write">;
-  projects: Pick<ProjectService, "readyLandings" | "landingEntry" | "landings">;
+  projects: Pick<ProjectService, "readyLandings" | "landingEntry" | "landings" | "rootOf">;
   devAgentsByProject: () => Promise<Record<string, string>>;
   // `settings` BR-08: the project's effective SELO_MODE.
   modeOf: (projectId: string) => SeloMode;
   queueLand: (devAgentId: string, land: Land) => Promise<unknown>;
+  // `workbench` FR-11: Selo Ops' launch (`session` BR-24), and the landing sessions it launched (`session` BR-47, BR-49).
+  launch: (projectId: string, input: LaunchSession) => Promise<LaunchedSession>;
+  launchedLandings: () => Promise<{ worktreePath: string; sha: string }[]>;
 }) {
   const landOf = (e: { worktree: string; sha: string; branch: string; subject: string }, how: LandHow): Land => ({ worktree: e.worktree, sha: e.sha, branch: e.branch, subject: e.subject, how });
 
@@ -48,11 +55,12 @@ export function createLandService({
     async landings(projectId: string): Promise<LandingsResponse> {
       const { entries, skippedFiles } = projects.landings(projectId);
       const sent = await sentKeys();
+      const launched = new Set((await launchedLandings()).map((l) => `${l.worktreePath}@${l.sha}`));
       const listed = new Set(entries.map((e) => keyOf(projectId, e)));
       // A yes is forgotten once its entry goes or its commit changes.
       const asked = new Set(await requested((keys) => keys.filter((k) => !k.startsWith(`${projectId}:`) || listed.has(k))));
       return {
-        entries: entries.map((e) => ({ ...e, isRequested: asked.has(keyOf(projectId, e)), lastSent: lastSentOf(sent, keyOf(projectId, e)) })),
+        entries: entries.map((e) => ({ ...e, isRequested: asked.has(keyOf(projectId, e)), lastSent: lastSentOf(sent, keyOf(projectId, e)), isLaunched: launched.has(`${e.path}@${e.sha}`) })),
         skippedFiles,
       };
     },
@@ -84,14 +92,25 @@ export function createLandService({
       }
     },
 
-    // `dev-agent` BR-07: on the watch's tick, each « Prêt » entry, not orphan, of a project with a recorded dev agent;
-    // `key` tells one worktree, commit and mode from another.
+    // `workbench` FR-11: the landing session of a « Prêt » entry, not orphan, started in the project's checkout in auto mode,
+    // whatever the mode and the dev agent; the launch refuses a second one for the same commit (`session` BR-49).
+    async launchLanding(projectId: string, worktree: string): Promise<LaunchedSession> {
+      const entry = projects.landingEntry(projectId, worktree);
+      if (entry.isOrphan) throw new ConflictError("landing_orphan", "git records no worktree at the entry's folder");
+      if (entry.status !== "ready") throw new ConflictError("landing_not_ready", `The entry is ${entry.status}`);
+      return launch(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(entry.worktree), title: `Land ${entry.worktree}`, isAutoMode: true, landing: entry.worktree });
+    },
+
+    // `dev-agent` BR-07: on the watch's tick, each « Prêt » entry, not orphan, of a project with a recorded dev agent, whose
+    // landing session was not launched yet (`session` BR-49); `key` tells one worktree, commit and mode from another.
     async pending(): Promise<{ key: string; devAgentId: string; land: Land }[]> {
       const byProject = await devAgentsByProject();
       const ids = new Set(Object.keys(byProject));
       if (ids.size === 0) return [];
-      return projects.readyLandings(ids).flatMap(({ projectId, entries }) => {
+      const launched = new Set((await launchedLandings()).map((l) => `${l.worktreePath}@${l.sha}`));
+      return projects.readyLandings(ids).flatMap(({ projectId, entries: ready }) => {
         const devAgentId = byProject[projectId];
+        const entries = ready.filter((e) => !launched.has(`${e.path}@${e.sha}`));
         if (devAgentId === undefined || entries.length === 0) return [];
         const how: LandHow = modeOf(projectId) === "auto" ? "now" : "ask";
         // The mode in the key: an entry sent `ask`, then switched to `auto`, is sent its `now` once.

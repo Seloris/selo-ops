@@ -19,21 +19,28 @@ export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status
 export const statusColor = (status: EntryStatus) => `var(--land-${status})`;
 
 // `workbench` FR-04: « Lander » for a « Prêt » entry not orphan while the mode is not « Auto », or whose last event was
-// `ask` (`dev-agent` BR-07); disabled while no dev agent is recorded, and once asked; switched off, its yes kept; hidden
+// `ask` (`dev-agent` BR-07), and not launched from the page (FR-11); disabled while no dev agent is recorded, and once asked; switched off, its yes kept; hidden
 // while the mode is not known yet.
 export type LandAvailability = "hidden" | "noAgent" | "agentOff" | "requested" | "ready";
 
 export function landAvailability(
-  e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested" | "lastSent">,
+  e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested" | "lastSent" | "isLaunched">,
   mode: SeloMode | null,
   agent: { sessionId: string | null; isEnabled: boolean } | undefined,
 ): LandAvailability {
-  if (statusOf(e) !== "ready" || mode === null || (mode === "auto" && e.lastSent !== "ask")) return "hidden";
+  if (statusOf(e) !== "ready" || e.isLaunched || mode === null || (mode === "auto" && e.lastSent !== "ask")) return "hidden";
   if (agent?.sessionId == null) return "noAgent";
   // Switched off, its note says the yes is kept, asked or not.
   if (!agent.isEnabled) return "agentOff";
   return e.isRequested ? "requested" : "ready";
 }
+
+// `workbench` FR-11: « Lancer le landing » for a « Prêt » entry not orphan, whatever the mode and the dev agent; disabled
+// once a landing session was launched for its commit (`session` BR-49).
+export type LaunchAvailability = "hidden" | "launched" | "ready";
+
+export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "isLaunched">): LaunchAvailability =>
+  statusOf(e) !== "ready" ? "hidden" : e.isLaunched ? "launched" : "ready";
 
 // `workbench` FR-04: « Demandé à l'agent dev » on a « Prêt » entry whose « Lander » was sent.
 export const isAsked = (e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested">) => e.isRequested && statusOf(e) === "ready";
@@ -67,6 +74,11 @@ const REFUSALS: Record<string, MessageKey> = {
   landing_remove_failed: "workbench.error.removeFailed",
   worktree_folder_missing: "workbench.error.folderMissing",
   worktree_open_failed: "workbench.error.openFailed",
+  landing_launched: "workbench.error.launched",
+  cli_launch_off: "workbench.error.cliOff",
+  claude_not_found: "workbench.error.claudeNotFound",
+  launch_failed: "workbench.error.launchFailed",
+  launch_timeout: "workbench.error.launchTimeout",
 };
 
 export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");
