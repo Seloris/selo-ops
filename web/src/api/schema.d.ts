@@ -425,6 +425,7 @@ export interface paths {
                             status: "ok";
                             /** Format: date-time */
                             time: string;
+                            version: string | null;
                         };
                     };
                 };

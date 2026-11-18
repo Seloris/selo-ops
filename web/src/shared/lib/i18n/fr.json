@@ -3,6 +3,8 @@
   "app.brand.suffix": "OPS",
   "app.brand.version": "v{version}",
   "app.brand.versionTitle": "Version {version}",
+  "app.brand.versionStale": "v{version} · interface v{built}",
+  "app.brand.versionStaleTitle": "L'API tourne en version {version}, l'interface a été construite en version {built}",
   "app.nav.label": "Navigation principale",
   "app.nav.live": "Live",
   "app.nav.projects": "Projets",

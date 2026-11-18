@@ -14,6 +14,7 @@ export function AppHeader({
   onTheme,
   notify,
   isPhoneOn,
+  version,
   openBugs,
   isHelpPage,
   onHelp,
@@ -26,6 +27,8 @@ export function AppHeader({
   notify: ComponentProps<typeof NotifyMenu>;
   // app FR-17: the phone mode as read; off, its indicator shows.
   isPhoneOn: boolean;
+  // app FR-03: the version shown, and the interface's own when it differs (shownVersions).
+  version: { version: string; built: string | null };
   // app FR-23: the open bugs, in the « Bugs » tab's badge, none at 0.
   openBugs: number;
   // On the help page itself, « Aide » is its current link, not a popup.
@@ -48,8 +51,11 @@ export function AppHeader({
         <span className={styles.wordmark}>
           {t("app.brand.name")} <span className={styles.suffix}>{t("app.brand.suffix")}</span>
         </span>
-        <span className={styles.version} title={t("app.brand.versionTitle", { version: import.meta.env.VITE_APP_VERSION })}>
-          {t("app.brand.version", { version: import.meta.env.VITE_APP_VERSION })}
+        <span
+          className={styles.version}
+          title={t(version.built === null ? "app.brand.versionTitle" : "app.brand.versionStaleTitle", { version: version.version, built: version.built ?? "" })}
+        >
+          {t(version.built === null ? "app.brand.version" : "app.brand.versionStale", { version: version.version, built: version.built ?? "" })}
         </span>
       </span>
       <NavTabs

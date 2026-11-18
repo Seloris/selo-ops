@@ -11,7 +11,9 @@ import { useSaveSettingsMutation } from "../../settings/data/useSaveSettingsMuta
 import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
 import { refusedPaths } from "../../settings/ui/settingsForm.ts";
+import { shownVersions } from "../data/appVersion.ts";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
+import { useHealthQuery } from "../data/useHealth.ts";
 import { usePendingBuildsQuery } from "../data/usePendingBuilds.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
@@ -32,6 +34,8 @@ export function AppLayout() {
   const notify = { states: choice.states, onToggle: (state: (typeof choice.states)[number]) => update((c) => toggleState(c, state)), device };
   // app FR-17: the phone mode as read, on until read otherwise (its default), so that the indicator never flashes.
   const remote = useRemoteQuery();
+  // app FR-03: the version the running API reports.
+  const health = useHealthQuery();
   // app FR-19: every text field on several lines dictates through it.
   const dictation = useTranscribe();
   // app FR-22: the rebuilds left behind; a failed read keeps what was last read, the next one in 5 s.
@@ -87,6 +91,7 @@ export function AppLayout() {
             onTheme={setTheme}
             notify={notify}
             isPhoneOn={remote.data?.phone ?? true}
+            version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
             openBugs={openCount(bugs.data?.bugs ?? [])}
             isHelpPage={pathname === "/help"}
             onHelp={() => setHelpOpenOn(pathname)}

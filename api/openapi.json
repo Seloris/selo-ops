@@ -4020,11 +4020,18 @@
                     "time": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "status",
-                    "time"
+                    "time",
+                    "version"
                   ]
                 }
               }
