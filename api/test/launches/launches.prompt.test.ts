@@ -89,6 +89,19 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/never do project work yourself/);
   });
 
+  it("designates selo-flow's rules for the landing, its step 4 in full, never the old selo plugin", () => {
+    // Act
+    const command = /Land the branch[^\n]*?never forcing\./.exec(devAgentInstructionsOf(place))?.[0] ?? "";
+
+    // Assert
+    expect(command).toContain("« Where commits go » of selo-flow's reference/rules.md");
+    expect(command).toContain("never the old selo plugin");
+    expect(command).toContain("step 4 in full");
+    expect(command).toContain("lift the stale lock of the worktree");
+    expect(command).toContain("remove the worktree, delete the branch");
+    expect(command).not.toMatch(/selo's rules/);
+  });
+
   it("keeps quotes, backslashes, backticks and dollars out of the landing child's command, sent as JSON in a shell's double quotes", () => {
     // Act
     const command = /Land the branch[^\n]*?never forcing\./.exec(devAgentInstructionsOf(place))?.[0] ?? "";
