@@ -12,6 +12,8 @@ export interface QuotaView {
   percent: string;
   // The ring's arc, 0 to 1.
   ratio: number;
+  // The ring's state colour: green under 70 %, amber from 70 %, rose from 90 %.
+  level: "ok" | "warn" | "danger";
   // « 13:00 », with its day (« 21 nov. ») when it is not today; null when Claude gives no reset time.
   reset: { time: string; day: string | null } | null;
 }
@@ -19,9 +21,12 @@ export interface QuotaView {
 export function quotaView(quota: UsageQuota, now: number): QuotaView {
   const percent = percentText(quota.utilization / 100);
   const ratio = Math.min(Math.max(quota.utilization / 100, 0), 1);
-  if (quota.resetsAt === null) return { percent, ratio, reset: null };
+  // On the share shown, rounded: « 70 % » is never green.
+  const shown = Math.round(quota.utilization);
+  const level = shown >= 90 ? "danger" : shown >= 70 ? "warn" : "ok";
+  if (quota.resetsAt === null) return { percent, ratio, level, reset: null };
   const { day, time, isToday } = dayTime(quota.resetsAt, now);
-  return { percent, ratio, reset: { time, day: isToday ? null : day } };
+  return { percent, ratio, level, reset: { time, day: isToday ? null : day } };
 }
 
 // Nothing shows while neither window is known.

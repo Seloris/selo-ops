@@ -4,6 +4,7 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ## 2026-11-18
 
+- Changed — The Claude usage quota rings beside the search of « Sessions live » now take a colour by how full they are: green under 70 %, amber from 70 %, rose from 90 %.
 - Fixed — In Sessions live, a session's context size (« ctx 142 k » on its row, « Contexte » on its card) no longer disappears while Claude works after a skill or a long prompt: it stays shown until the next call updates it.
 - Fixed — When a session rebases its worktree's branch, « Sessions live » now lists the commits as they are after the rebase, not their old hashes.
 - Fixed — In « Nouvelle session », removing the free session's exchange (« Retirer », or picking another project) now also empties the prefilled « Mets en œuvre ce que l’échange a conclu », so a session never starts on a request that points to an exchange it did not get; a request you rewrote stays.

@@ -13,7 +13,7 @@ export function UsageQuotas({ quotas, now }: { quotas: Quotas; now: number }) {
 }
 
 function Quota({ quota, now, label, name }: { quota: UsageQuota; now: number; label: string; name: string }) {
-  const { percent, ratio, reset } = quotaView(quota, now);
+  const { percent, ratio, level, reset } = quotaView(quota, now);
   const title =
     reset === null
       ? t("sessions.quotas.titleNoReset", { name, percent })
@@ -26,7 +26,7 @@ function Quota({ quota, now, label, name }: { quota: UsageQuota; now: number; la
       <svg className={styles.ring} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
         <circle className={styles.track} cx="10" cy="10" r="8" />
         {/* pathLength 100: the dash is the used share in percent, drawn clockwise from the top. */}
-        <circle className={styles.arc} cx="10" cy="10" r="8" pathLength="100" strokeDasharray={`${String(ratio * 100)} 100`} />
+        <circle className={`${styles.arc} ${styles[level]}`} cx="10" cy="10" r="8" pathLength="100" strokeDasharray={`${String(ratio * 100)} 100`} />
       </svg>
       <span className={styles.label} aria-hidden="true">
         {label}
