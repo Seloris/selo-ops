@@ -37,7 +37,7 @@ A static page that explains how selo works, so that a person picks a lane and fo
 - **FR-09** — The page reads no data: it shows the same content with the API down.
 - **FR-10** — « Aide » in the header of any other page opens the same content in a popup over that page, which stays as it was; Échap, « Fermer » or a click outside the popup closes it.
 - **FR-16** — Above 640 px of width, an icon-only full-screen button beside « Fermer » makes the popup fill the screen (the browser goes full screen), its content kept to a readable width; the button then shows the reduce icon and gives the popup back, as does Échap (a second Échap closes it); closing the popup leaves the full screen; it is not remembered.
-- **FR-11** — Each lane wears its own colour: fastlane lime, pilot violet and blueprint teal; on its answer and its result card in « Choisir sa voie », its steps in the flow, its row of the spec flow, its dot in the lifecycle and the prompts of the skills that run it (build with blueprint), so that a lane is told at a glance. The mockup (fuchsia, with the mockup skill) and the iteration (orange) wear theirs on their answers, options and tracks.
+- **FR-11** — Each lane wears its own colour: fastlane lime, pilot violet and blueprint teal; on its answer and its result card in « Choisir sa voie », its steps in the flow, its row of the spec flow, its dot in the lifecycle and the prompts of the skills that run it (build with blueprint), so that a lane is told at a glance. The mockup (fuchsia, with the mockup skill) and the iteration (orange) wear theirs on their answers, options and tracks; the landing (cyan), the session that lands a worktree's work (`session` BR-22), its dot in the lifecycle's legend (FR-04), on « JOB DONE ».
 
 ## Non-goals
 

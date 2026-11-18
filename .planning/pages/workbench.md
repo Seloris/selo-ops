@@ -1,0 +1,34 @@
+# Atelier
+
+Route: `/projects/:id/workbench` · Domain: `project`, `dev-agent`, `settings`, `app`
+
+A project's workbench: the worktrees whose work waits to land and the ideas noted, so that the person lands the one and starts a session on the other where they already are.
+
+## Header
+
+- **FR-01** — The page is a project's « Atelier »: its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « À lander · {n} » and « Idées · {n} », the one chosen kept in the address, « À lander » on opening.
+
+## À lander
+
+- **FR-02** — « À lander » lists the project's landing entries (`project` BR-07) newest first, each with its status dot, subject, worktree, age and tag « Prêt », « Landing… », « Échec » or « Orphelin », read again every 5 s; files that cannot be read are named above the list in « {n} entrée(s) illisible(s) ignorée(s) : {fichiers} », none says « Rien à lander », and a failed refresh keeps the list as last read under a message saying so.
+- **FR-03** — A click on an entry opens its detail beside the list (in its place below 1100 px, with « Tout l'atelier » to go back), the address keeping it: subject, branch, commit, the count and list of its files, its changelog entry, its body rendered as `sessions-live` FR-85 renders Claude's Markdown, and the reason of an « Échec »; an entry no longer in the list says so.
+- **FR-04** — « Lander », shown for a « Prêt » entry that is not orphan while the mode is not « Auto », sends the person's yes to the project's dev agent (`dev-agent` BR-07) with the toast « Landing demandé à l'agent dev »; disabled with « Aucun agent dev pour ce projet » on hover while none is recorded, and saying under it that the agent is off, the yes kept for it, while it is switched off (`dev-agent` BR-06).
+- **FR-05** — « Voir la session » opens in Sessions live the session that produced the entry's commit (`session` BR-47's rule), disabled with « Session introuvable dans l'export » on hover while none is found.
+- **FR-06** — « Ouvrir le worktree » opens the entry's worktree folder in the file explorer of the machine Selo Ops runs on, as `bugs` FR-08 does, a folder gone or an explorer that cannot start said in the toast « Dossier non ouvert : {raison} ».
+- **FR-07** — « Retirer de la liste » asks in the page « Retirer cette entrée ? », saying that only the entry goes, the worktree and its branch staying; confirmed, the entry's file is deleted, the detail closes and « Entrée retirée » shows; a failed removal keeps the entry and the question with its error.
+
+## Idées
+
+- **FR-08** — « Idées » lists the project's ideas (`project` BR-08) in the file's order, each with its title (its text cut when it has none), scope and date; none says « Aucune idée notée ».
+- **FR-09** — A click on an idea opens its detail (title, scope, date, text) with « Lancer », which opens the « Nouvelle session » window (`sessions-live` FR-44) on this project with the idea's title and text as its request, not sent, every choice open to change.
+
+## Whole page
+
+- **FR-10** — Every text the page shows is in French: a refused or failed read, land or removal is worded by the page from the problem's code, any other failure reading « erreur inconnue ».
+
+## Non-goals
+
+- Writing a landing entry or an idea: selo writes the entries and the person the ideas; the page removes an entry only (`project` BR-07, BR-08).
+- Landing from the page itself: « Lander » sends the person's yes to the dev agent, which lands (`dev-agent` BR-03).
+
+Retired:
