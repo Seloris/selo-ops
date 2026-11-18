@@ -146,6 +146,12 @@ describe("createLaunchService", () => {
       expect(named).toHaveBeenCalledWith(expect.objectContaining({ parentId: "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357" }));
     });
 
+    // The bug monitor's own prompt shows a pilot launch call mid-line: it is no work, the monitor is no dev agent's child.
+    it("stays free when the skill is only named inside a line, as the bug monitor's instructions do", async () => {
+      const monitor = `You are the bug monitor.\n   curl -d '{"command":"/selo-flow:pilot {fixPrompt} --worktree"}'`;
+      expect(await launchIn({ state: recorded, command: monitor })).not.toHaveBeenCalled();
+    });
+
     it("never puts the dev agent's own launch under itself", async () => {
       expect(await launchIn({ state: recorded, command: "/selo-flow:pilot x", flags: { isDevAgent: true } })).not.toHaveBeenCalled();
     });

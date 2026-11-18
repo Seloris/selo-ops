@@ -13,7 +13,8 @@ import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchan
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 
 // `dev-agent` BR-08: a selo skill that does project work.
-const WORK_COMMAND = /\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
+// At a line's start: the bug monitor's instructions name the skill mid-line, in the launch call it gives its fixes.
+const WORK_COMMAND = /^[ \t]*\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/m;
 
 export function createLaunchService({
   projects,
