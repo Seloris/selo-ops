@@ -284,10 +284,11 @@ export type Agent = components["schemas"]["Agent"];
 export const agentOf = (s: Pick<Session, "id">, agents: Agent[]) => agents.find((a) => a.sessionId === s.id);
 
 // sessions-live FR-103: a project block's agents whose session is not among its rows (never launched, forgotten, closed
-// or archived), shown in a row of their own so that no agent ever leaves its block; the bug monitor first.
-export const agentsMissingFrom = (block: Pick<Block, "key" | "kind" | "sessions">, agents: Agent[]) =>
+// or archived), shown in a row of their own so that no agent ever leaves its block; the bug monitor first. `sessions` is
+// every session, unfiltered: an open agent session a filter or a search hides is hidden like any other, never shown as « Fermé ».
+export const agentsMissingFrom = (block: Pick<Block, "key" | "kind">, agents: Agent[], sessions: Session[]) =>
   block.kind !== "project"
     ? []
     : agents
-        .filter((a) => a.projectId === block.key && !block.sessions.some((s) => s.id === a.sessionId && !s.isArchived))
+        .filter((a) => a.projectId === block.key && !sessions.some((s) => s.id === a.sessionId && isOpen(s)))
         .sort((a, b) => Number(b.kind === "bugMonitor") - Number(a.kind === "bugMonitor"));

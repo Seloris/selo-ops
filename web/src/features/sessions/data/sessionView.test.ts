@@ -760,10 +760,11 @@ describe("agents (sessions-live FR-103)", () => {
     const shown = agent({ sessionId: "s-dev" });
     const monitor = agent({ kind: "bugMonitor", sessionId: "s-closed" });
     const never = agent({ projectId: "p-other" });
-    const block = { key: "p-ledger", kind: "project" as const, sessions: [buildSession({ id: "s-dev" })] };
+    const block = { key: "p-ledger", kind: "project" as const };
+    const sessions = [buildSession({ id: "s-dev" }), buildSession({ id: "s-closed", isClosed: true })];
 
     // Act
-    const missing = agentsMissingFrom(block, [shown, never, agent({ isEnabled: false }), monitor]);
+    const missing = agentsMissingFrom(block, [shown, never, agent({ isEnabled: false }), monitor], sessions);
 
     // Assert
     expect(missing.map((a) => a.kind)).toEqual(["bugMonitor", "devAgent"]);
@@ -776,7 +777,15 @@ describe("agents (sessions-live FR-103)", () => {
     const sessions = [buildSession({ id: "s-dev", isArchived: true })];
 
     // Act / Assert
-    expect(agentsMissingFrom({ key: "p-ledger", kind: "project", sessions }, [dev])).toEqual([dev]);
-    expect(agentsMissingFrom({ key: "all", kind: "all", sessions: [] }, [dev])).toEqual([]);
+    expect(agentsMissingFrom({ key: "p-ledger", kind: "project" }, [dev], sessions)).toEqual([dev]);
+    expect(agentsMissingFrom({ key: "all", kind: "all" }, [dev], [])).toEqual([]);
+  });
+
+  it("gives no row to an open agent session a filter hides, never shown as « Fermé »", () => {
+    // Arrange
+    const dev = agent({ sessionId: "s-dev" });
+
+    // Act / Assert
+    expect(agentsMissingFrom({ key: "p-ledger", kind: "project" }, [dev], [buildSession({ id: "s-dev" })])).toEqual([]);
   });
 });

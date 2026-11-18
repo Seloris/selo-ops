@@ -961,7 +961,7 @@ export function SessionsLivePage() {
                 {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
                 {blocks.map((b) => (
                   <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))}>
-                    {renderSessions(b, b.kind !== "project", agentsMissingFrom(b, agentList))}
+                    {renderSessions(b, b.kind !== "project", agentsMissingFrom(b, agentList, sessions))}
                   </SessionGroup>
                 ))}
                 {showClosed && closed.sessions.length > 0 && <SessionGroup header={<ClosedHeader count={closed.sessions.filter((s) => !s.isArchived).length} />}>{renderSessions(closed, true)}</SessionGroup>}
