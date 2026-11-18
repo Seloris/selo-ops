@@ -52,6 +52,17 @@ describe("conversation reader", () => {
     expect(before).toBeNull();
   });
 
+  it("gives another session's message as a prompt, its origin named", () => {
+    // Arrange
+    const path = transcript([prompt("Another Claude session sent a message:\n<cross-session-message>Do it</cross-session-message>", { isMeta: true, origin: { kind: "peer", name: "sibling", body: "Do it" } })]);
+
+    // Act
+    const { messages } = read(path);
+
+    // Assert
+    expect(messages).toEqual([{ offset: 0, role: "person", at: AT, parts: [{ kind: "text", text: "Message de la session « sibling » :\nDo it" }] }]);
+  });
+
   it("gives a slash command as typed and hides its expanded skill", () => {
     // Arrange
     const path = transcript([

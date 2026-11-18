@@ -404,6 +404,21 @@ describe("sessions routes", () => {
       expect(session.runs.map((r) => r.isRequestImage)).toEqual([false, true]);
     });
 
+    it("reads an empty request whose prompt is another session's message as that message, with its origin", async () => {
+      // Arrange
+      const relayed = { type: "user", isMeta: true, origin: { kind: "peer", name: "sibling", body: "Add the level" }, message: { role: "user", content: "Another Claude session sent a message:\n<cross-session-message>Add the level</cross-session-message>" } };
+      const transcriptPath = ctx.seed.transcript("C--code-ledger-api", "s-relayed", [relayed]);
+      const current = buildRun({ request: "", since: "2026-01-01T09:00:00.000Z", transcriptFrom: 0 });
+      ctx.seed.session(buildSessionFile({ transcriptPath, current, runs: [current] }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ request: "Message de la session « sibling » : Add the level", isRequestImage: false });
+      expect(session.runs.map((r) => r.request)).toEqual(["Message de la session « sibling » : Add the level"]);
+    });
+
     it("keeps the latest person's request as the session's request while Selo Ops' events prompts follow it", async () => {
       // Arrange
       const events = `${EVENTS_TITLE}

@@ -49,7 +49,7 @@ export function createTranscriptStartReader(): TranscriptStartReader {
 }
 
 // A run's prompt sits at the export's offset into the transcript; its head is enough, an image's data follows it.
-function readImagePrompt(path: string, from: number): boolean {
+function readPromptLine(path: string, from: number): string | undefined {
   let head: string;
   try {
     const fd = openSync(path, "r");
@@ -61,28 +61,49 @@ function readImagePrompt(path: string, from: number): boolean {
       closeSync(fd);
     }
   } catch {
-    return false;
+    return undefined;
   }
-  // The line may be cut inside the image's data: matched as text, never parsed.
-  const prompt = head.split("\n").find((line) => line.includes('"role":"user"'));
-  return prompt !== undefined && prompt.includes('"content":[{"type":"image"');
+  // The line may be cut inside the image's data: matched as text, parsed only by the reader that needs it.
+  return head.split("\n").find((line) => line.includes('"role":"user"'));
+}
+
+// A run's prompt never changes: each is read once, whatever the question asked of it.
+function memoPrompt<T>(read: (line: string | undefined) => T): (path: string, from: number) => T {
+  const known = new Map<string, T>();
+  return (path, from) => {
+    const key = `${path}:${from}`;
+    if (!known.has(key)) known.set(key, read(readPromptLine(path, from)));
+    return known.get(key) as T;
+  };
 }
 
 export type ImagePromptReader = (path: string, from: number) => boolean;
 
-// `session` BR-10: a prompt with no text whose first block is an image. A run's prompt never changes: each is read once.
-export function createImagePromptReader(): ImagePromptReader {
-  const known = new Map<string, boolean>();
-  return (path, from) => {
-    const key = `${path}:${from}`;
-    let isImage = known.get(key);
-    if (isImage === undefined) {
-      isImage = readImagePrompt(path, from);
-      known.set(key, isImage);
-    }
-    return isImage;
-  };
+// `session` BR-10: a prompt with no text whose first block is an image.
+export const createImagePromptReader = (): ImagePromptReader => memoPrompt((line) => line !== undefined && line.includes('"content":[{"type":"image"'));
+
+export interface RelayedMessage {
+  from: string;
+  text: string;
 }
+
+// The message of another Claude session that opened a turn: Claude Code writes it as a meta prompt whose `origin` names
+// the peer and holds its text (`session` BR-10). Null for any other prompt.
+// shortcut: a line over 16 KB (a very long message) is cut, never parsed, and reads as none; widen HEAD_BYTES if that shows.
+export function relayedMessageOf(line: string | undefined): RelayedMessage | null {
+  if (line === undefined || !line.includes('"kind":"peer"')) return null;
+  try {
+    const origin = (JSON.parse(line) as { origin?: { kind?: unknown; name?: unknown; body?: unknown } }).origin;
+    if (origin?.kind !== "peer" || typeof origin.body !== "string" || origin.body.trim() === "") return null;
+    return { from: typeof origin.name === "string" ? origin.name : "", text: origin.body.trim() };
+  } catch {
+    return null;
+  }
+}
+
+export type RelayedPromptReader = (path: string, from: number) => RelayedMessage | null;
+
+export const createRelayedPromptReader = (): RelayedPromptReader => memoPrompt(relayedMessageOf);
 
 const TAIL_BYTES = 256 * 1024;
 

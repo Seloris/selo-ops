@@ -1,5 +1,6 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { ValidationError } from "../../shared/errors.js";
+import { relayedMessageOf } from "./sessions.transcript.js";
 import type { Conversation, ConversationMessage, ConversationPart, ConversationQuery } from "./sessions.schema.js";
 
 // `session` BR-27: a session's conversation, read from its own transcript only, never written. A transcript grows to
@@ -117,6 +118,9 @@ function itemOf({ offset, bytes }: Line): Item | null {
   if (!isRecord(value) || value.isSidechain === true) return null;
   const at = stringOf(value.timestamp);
   if (value.type === "user") {
+    // `session` BR-27: another session's message opens a turn as a meta line; it shows as the turn's prompt, its origin named.
+    const relayed = relayedMessageOf(bytes.toString("utf8"));
+    if (relayed) return { kind: "person", offset, at, parts: [{ kind: "text", text: `Message de la session « ${relayed.from} » :\n${relayed.text}` }] };
     const parts = personParts(value);
     return parts && parts.length > 0 ? { kind: "person", offset, at, parts } : null;
   }

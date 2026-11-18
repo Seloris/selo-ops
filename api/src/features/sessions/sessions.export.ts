@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { createContextReader, createImagePromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
+import { createContextReader, createImagePromptReader, createRelayedPromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
 
 // The files the selo plugin's hooks write (its scripts/ops.mjs, schema version 1). Only the fields this
 // application reads are declared; a file that does not match is skipped, never fatal.
@@ -247,12 +247,25 @@ const isTranscriptGone = (file: SessionFile) => file.transcriptPath != null && !
 export function createOpsExportReader(opsDir: string): OpsExportReader {
   const transcriptStartOf = createTranscriptStartReader();
   const isImagePrompt = createImagePromptReader();
+  const relayedOf = createRelayedPromptReader();
   const contextOf = createContextReader();
   return {
     read: () => {
       const files = readFolder(join(opsDir, "sessions"), sessionFileSchema);
       const deleted = files.filter(isTranscriptGone);
       const sessions = files.filter((file) => !deleted.includes(file));
+      // `session` BR-10: a main run the plugin left without a request because another session's message opened it
+      // reads as that message, its origin named; cut as the plugin cuts a request, so the cut mark follows.
+      for (const file of sessions) {
+        const path = file.transcriptPath;
+        if (path == null) continue;
+        file.runs = file.runs.map((run) => {
+          const from = run.transcriptFrom;
+          const relayed = !run.agentId && !run.request && from != null ? relayedOf(path, from) : null;
+          return relayed === null ? run : { ...run, request: `Message de la session « ${relayed.from} » : ${relayed.text}`.slice(0, 200) };
+        });
+        if (file.current != null) file.current = file.runs.find((r) => r.id === file.current?.id) ?? file.current;
+      }
       const transcriptStarts = new Map<string, number>();
       for (const file of sessions) {
         const start = file.transcriptPath == null ? null : transcriptStartOf(file.transcriptPath);
