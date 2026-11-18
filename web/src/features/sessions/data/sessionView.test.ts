@@ -6,7 +6,6 @@ import {
   isLaunch,
   landingLineOf,
   workbenchBadgeOf,
-  workbenchPath,
   isAlwaysPinned,
   isPinned,
   archivedSessions,
@@ -826,11 +825,6 @@ describe("landingLineOf (sessions-live FR-105)", () => {
 });
 
 describe("the Atelier from Sessions live (sessions-live FR-105, FR-106)", () => {
-  it("opens a project's Atelier, on an entry when given", () => {
-    expect(workbenchPath("a b")).toBe("/projects/a%20b/workbench");
-    expect(workbenchPath("p", "size-guide")).toBe("/projects/p/workbench?tab=landings&entry=size-guide");
-  });
-
   it("shows « Atelier » while the project has an entry or an idea, counting its « Prêt » entries", () => {
     expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 0 }, false)).toBeNull();
     expect(workbenchBadgeOf({ landingCount: 0, landingReadyCount: 0, ideaCount: 2 }, false)).toEqual({ readyCount: 0 });

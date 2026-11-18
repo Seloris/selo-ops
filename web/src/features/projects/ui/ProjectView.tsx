@@ -1,5 +1,4 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Link } from "react-router";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
@@ -18,7 +17,6 @@ import {
   type Blueprint,
   type ProjectOverview,
   type SpecSheet,
-  workbenchPath,
 } from "../data/projectView.ts";
 import { filterBlueprints, hasFilter, monthLabel, periodGroups, sheetChips, type BlueprintFilter, type Period } from "./blueprintList.ts";
 import { ChangelogTimeline, type ChangelogState } from "./ChangelogTimeline.tsx";
@@ -52,6 +50,7 @@ export function ProjectView({
   onAsk,
   onAskSpecs,
   onCopy,
+  onOpenWorkbench,
   seloSettings,
 }: {
   project: ProjectOverview;
@@ -73,6 +72,8 @@ export function ProjectView({
   // projects FR-25: opens the questions on all the specs in the panel.
   onAskSpecs: () => void;
   onCopy: (prompt: string) => void;
+  // projects FR-06, FR-10: opens the project's Atelier over the page, on a segment.
+  onOpenWorkbench: (tab: "landings" | "ideas") => void;
   // projects FR-26: the project's own « Réglages selo », under its facts.
   seloSettings: ReactNode;
 }) {
@@ -293,9 +294,9 @@ export function ProjectView({
           { label: t("projects.tiles.domains"), value: domains.length, kind: "domain" },
           { label: t("projects.tiles.frs"), value: frs },
           { label: t("projects.tiles.brs"), value: brs },
-          { label: t("projects.tiles.ideas"), value: p.ideaCount, to: workbenchPath(p.id, "ideas") },
+          { label: t("projects.tiles.ideas"), value: p.ideaCount, onOpen: () => onOpenWorkbench("ideas") },
           { label: t("projects.tiles.debt"), value: p.debtCount },
-          { label: t("projects.tiles.landings"), value: p.landingCount, to: workbenchPath(p.id, "landings") },
+          { label: t("projects.tiles.landings"), value: p.landingCount, onOpen: () => onOpenWorkbench("landings") },
         ]}
       />
 
@@ -453,13 +454,13 @@ export function ProjectView({
         )}
         <ul className={styles.rows}>
           <li key={IDEAS_FILE}>
-            <Link className={`${styles.row} ${styles.sheetRow} ${styles.linkRow}`} to={workbenchPath(p.id, "ideas")}>
+            <button type="button" className={`${styles.row} ${styles.sheetRow}`} onClick={() => onOpenWorkbench("ideas")}>
               <span className={styles.rowTitle}>
                 <HueChip icon={<NoteIcon />} hue="ideas" />
                 <span className={styles.ellipsis}>{t("projects.specs.ideas")}</span>
               </span>
               <span className={styles.noteCount}>{p.ideaCount > 0 ? tn("projects.specs.items", p.ideaCount) : t("projects.empty.ideas")}</span>
-            </Link>
+            </button>
           </li>
           {noteRow(DEBT_FILE, <WarningIcon />, "debt", t("projects.specs.debt"), p.debtCount, t("projects.empty.debt"))}
         </ul>

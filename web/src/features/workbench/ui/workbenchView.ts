@@ -10,6 +10,9 @@ export type SeloMode = "manual" | "supervised" | "auto";
 // `workbench` FR-01: « À lander » on opening, and for an address naming no known segment.
 export const tabOf = (value: string | null): Tab => (value === "ideas" ? "ideas" : "landings");
 
+// `workbench` FR-01, FR-03: the address parameters that open a project's Atelier, on a segment or on an entry.
+export const workbenchParams = (projectId: string, tab: Tab, entry?: string): Record<string, string> => ({ atelier: projectId, tab, ...(entry === undefined ? {} : { entry }) });
+
 // `project` BR-07: an orphan entry reads « Orphelin », whatever selo wrote.
 export const statusOf = (e: Pick<LandingEntry, "status" | "isOrphan">): EntryStatus => (e.isOrphan ? "orphan" : e.status);
 

@@ -1,12 +1,12 @@
 # Atelier
 
-Route: `/projects/:id/workbench` · Domain: `project`, `dev-agent`, `settings`, `app`
+Route: none, a window over the page it is opened from (`?atelier={project id}`) · Domain: `project`, `dev-agent`, `settings`, `app`
 
 A project's workbench: the worktrees whose work waits to land and the ideas noted, so that the person lands the one and starts a session on the other where they already are.
 
 ## Header
 
-- **FR-01** — The page is a project's « Atelier »: its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « À lander · {n} » and « Idées · {n} », the one chosen kept in the address, « À lander » on opening.
+- **FR-01** — The Atelier is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind; « Fermer », Échap or a click outside close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « À lander · {n} » and « Idées · {n} », the one chosen kept in the address, « À lander » on opening.
 
 ## À lander
 

@@ -314,10 +314,6 @@ export const agentsMissingFrom = (block: Pick<Block, "key" | "kind">, agents: Ag
         .filter((a) => a.projectId === block.key && !sessions.some((s) => s.id === a.sessionId && isOpen(s)))
         .sort((a, b) => Number(b.kind === "bugMonitor") - Number(a.kind === "bugMonitor"));
 
-// sessions-live FR-105, FR-106: the address of a project's Atelier (`workbench` FR-01, FR-03), on an entry when one is given.
-export const workbenchPath = (projectId: string, entry?: string) =>
-  `/projects/${encodeURIComponent(projectId)}/workbench${entry === undefined ? "" : `?tab=landings&entry=${encodeURIComponent(entry)}`}`;
-
 // sessions-live FR-106: « Atelier » while the project has a landing entry or an idea and the list is not compact, its
 // « Prêt » entries counted.
 export const workbenchBadgeOf = (p: { landingCount: number; landingReadyCount: number; ideaCount: number }, isCompact: boolean) =>

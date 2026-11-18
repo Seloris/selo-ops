@@ -227,9 +227,9 @@ export function LiveDots({ items }: { items: LiveItem[] }) {
   );
 }
 
-// projects FR-06: each count large, its label below; a tile with `to` opens that address (the ideas and « à lander » the
+// projects FR-06: each count large, its label below; a tile with `onOpen` is a button (the ideas and « à lander » open the
 // project's Atelier).
-export function Tiles({ tiles }: { tiles: { label: string; value: ReactNode; kind?: SpecKind; to?: string }[] }) {
+export function Tiles({ tiles }: { tiles: { label: string; value: ReactNode; kind?: SpecKind; onOpen?: () => void }[] }) {
   return (
     <ul className={styles.tiles}>
       {tiles.map((tile) => {
@@ -242,15 +242,15 @@ export function Tiles({ tiles }: { tiles: { label: string; value: ReactNode; kin
             <span className={styles.tileLabel}>{tile.label}</span>
           </>
         );
-        return tile.to === undefined ? (
+        return tile.onOpen === undefined ? (
           <li key={tile.label} className={styles.tile}>
             {content}
           </li>
         ) : (
           <li key={tile.label}>
-            <Link className={`${styles.tile} ${styles.tileLink}`} to={tile.to}>
+            <button type="button" className={`${styles.tile} ${styles.tileLink}`} onClick={tile.onOpen}>
               {content}
-            </Link>
+            </button>
           </li>
         );
       })}

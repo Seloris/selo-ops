@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useS
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
+import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { directFixOf, fixBlockText, fixPresetOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
@@ -29,7 +30,6 @@ import {
   isOpen,
   landingLineOf,
   workbenchBadgeOf,
-  workbenchPath,
   openCountByProject,
   unfoldedSessions,
   type Block,
@@ -207,6 +207,7 @@ export function SessionsLivePage() {
   // sessions-live FR-100: the monitor's count of open bugs, the bugs page's query.
   const bugs = useBugsQuery();
   const navigate = useNavigate();
+  const openWorkbench = useOpenWorkbench();
   const [toast, setToast] = useState<ToastState | null>(null);
   // sessions-live FR-22, FR-64, FR-65: the session whose archive or stop waits for the person's confirmation, with its words.
   // sessions-live FR-89: or the « Action suivante » already launched that waits for « Lancer quand même ».
@@ -886,7 +887,8 @@ export function SessionsLivePage() {
   // sessions-live FR-105: the session's landing entry in its project's Atelier.
   const workbenchEntryOf = (s: Session) => {
     const listed = s.landingEntry && projectsQuery.data ? projectOfFolder(s.folder, projectsQuery.data.projects) : null;
-    return listed && s.landingEntry ? workbenchPath(listed.id, s.landingEntry.worktree) : null;
+    const entry = s.landingEntry;
+    return listed && entry ? () => openWorkbench(listed.id, "landings", entry.worktree) : null;
   };
 
   const blockHeader = (b: Block, project: Project | undefined) => {
@@ -896,7 +898,7 @@ export function SessionsLivePage() {
       // sessions-live FR-106: the project as the projects list names it, from a session's folder.
       const listed = selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
       const badge = listed ? workbenchBadgeOf(listed, isPanelOpen) : null;
-      const workbench = listed && badge ? { ...badge, onOpen: () => void navigate(workbenchPath(listed.id)) } : undefined;
+      const workbench = listed && badge ? { ...badge, onOpen: () => openWorkbench(listed.id, "landings") } : undefined;
       return (
         <ProjectHeader
           project={project}

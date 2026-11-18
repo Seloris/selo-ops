@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
@@ -8,7 +8,7 @@ import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
-import { PageTitle } from "../../../shared/ui/PageTitle.tsx";
+import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Toast, type ToastTone } from "../../../shared/ui/Toast.tsx";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
@@ -20,7 +20,7 @@ import { useProjectSettingsQuery, useShownProjectQuestions } from "../../setting
 import { useIdeasQuery, useLandingsQuery, useLandMutation, useLaunchLandingMutation, useOpenWorktreeMutation, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
 import { errorText, ideaKey, ideaRequest, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
-import styles from "./WorkbenchPage.module.css";
+import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
   id: number;
@@ -30,10 +30,9 @@ interface ToastState {
 
 const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? error.code : null);
 
-// `workbench` FR-01 to FR-10: a project's Atelier, its landing entries and its ideas, the segment and the item picked kept
-// in the address (`?tab=`, `?entry=`, `?idea=`).
-export function WorkbenchPage() {
-  const projectId = useParams().id ?? "";
+// `workbench` FR-01 to FR-10: a project's Atelier, in a window over the page it was opened from; its landing entries and
+// its ideas, the segment and the item picked kept in the address (`?tab=`, `?entry=`, `?idea=`, beside `?atelier=`).
+export function WorkbenchModal({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get("tab"));
   const landings = useLandingsQuery(projectId);
@@ -158,11 +157,14 @@ export function WorkbenchPage() {
   };
 
   return (
-    <div className={styles.page} data-selected={isSelected ? "" : undefined}>
-      <div className={styles.top}>
-        <PageTitle>{t("workbench.page.title", { project: project?.name ?? "…" })}</PageTitle>
-        {mode !== null && <span className={styles.mode}>{t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) })}</span>}
-      </div>
+    <Modal
+      title={t("workbench.page.title", { project: project?.name ?? "…" })}
+      subtitle={mode !== null ? t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) }) : undefined}
+      size="wide"
+      closeLabel={t("workbench.page.close")}
+      onClose={onClose}
+    >
+      <div className={styles.page} data-selected={isSelected ? "" : undefined}>
       <div className={styles.tabs}>
         <Segmented
           label={t("workbench.page.tabs")}
@@ -178,6 +180,7 @@ export function WorkbenchPage() {
         <div className={styles.list}>{listOf(tab)}</div>
         <div className={styles.detail}>{detailOf(tab)}</div>
       </main>
+      </div>
       {launching && (
         <NewSessionDialog
           projects={projects.data?.projects ?? null}
@@ -211,6 +214,6 @@ export function WorkbenchPage() {
         onCancel={() => setRemoving(null)}
       />
       {toast && <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)} />}
-    </div>
+    </Modal>
   );
 }

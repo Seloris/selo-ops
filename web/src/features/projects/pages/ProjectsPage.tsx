@@ -29,6 +29,7 @@ import { ProjectPanel, type PanelSubject } from "../ui/ProjectPanel.tsx";
 import type { LiveItem } from "../ui/ProjectParts.tsx";
 import type { QuestionsState } from "../ui/QuestionsTab.tsx";
 import { DEBT_FILE, ProjectView } from "../ui/ProjectView.tsx";
+import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { ProjectSeloSettings } from "../ui/ProjectSeloSettings.tsx";
 import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
 import { useSaveProjectSettingsMutation } from "../../settings/data/useSaveProjectSettingsMutation.ts";
@@ -69,6 +70,7 @@ export function ProjectsPage() {
   // projects FR-24: the filters of the blueprints' list.
   const blueprintFilter = parseFilter(params);
 
+  const openWorkbench = useOpenWorkbench();
   const [panelWidth, setPanelWidth] = useState(() => parsePanelWidth(readStored(PANEL_WIDTH_KEY)));
   const [isResizing, setResizing] = useState(false);
   const [isFullscreen, setFullscreen] = useState(false);
@@ -282,6 +284,7 @@ export function ProjectsPage() {
                     onAsk={() => setAddress({ file: null, ask: "project" })}
                     onAskSpecs={() => setAddress({ file: null, ask: "specs" })}
                     onCopy={(prompt) => void copy(prompt)}
+                    onOpenWorkbench={(tab) => openWorkbench(project.id, tab)}
                     seloSettings={
                       <ProjectSeloSettings
                         settings={projectSettings.data}

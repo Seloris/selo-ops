@@ -13,7 +13,6 @@ import {
   type Blueprint,
   type ProjectOverview,
   type SpecSheet,
-  workbenchPath,
 } from "./projectView.ts";
 
 const blueprint = (overrides: Partial<Blueprint> = {}): Blueprint => ({
@@ -166,12 +165,5 @@ describe("blueprintsTouching", () => {
 describe("dateOf", () => {
   it("reads the date from the blueprint's name", () => {
     expect([dateOf(blueprint()), dateOf(blueprint({ name: "no-date" }))]).toEqual(["2026-01-01", null]);
-  });
-});
-
-describe("workbenchPath (projects FR-06, FR-10)", () => {
-  it("routes the ideas and « à lander » tiles to the project's Atelier on that segment", () => {
-    expect(workbenchPath("C--a b", "ideas")).toBe("/projects/C--a%20b/workbench?tab=ideas");
-    expect(workbenchPath("p", "landings")).toBe("/projects/p/workbench?tab=landings");
   });
 });

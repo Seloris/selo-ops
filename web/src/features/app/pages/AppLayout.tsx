@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Outlet, ScrollRestoration, useLocation } from "react-router";
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Outlet, ScrollRestoration, useLocation, useSearchParams } from "react-router";
 import { AppHeaderContext } from "../../../shared/lib/appHeader.ts";
 import { DictationContext } from "../../../shared/lib/dictation.ts";
 import { toggleState } from "../../../shared/lib/flags.ts";
@@ -21,8 +21,12 @@ import { useTranscribe } from "../data/useTranscribe.ts";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { openCount } from "../../bugs/ui/bugView.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
+import { useCloseWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { AppHeader } from "../ui/AppHeader.tsx";
 import { PendingBuildBanner } from "../ui/PendingBuildBanner.tsx";
+
+// Loaded when first opened, like the pages.
+const WorkbenchModal = lazy(async () => ({ default: (await import("../../workbench/pages/WorkbenchModal.tsx")).WorkbenchModal }));
 
 // app FR-03: every page renders under the shared header, which scrolls away with the page;
 // its height goes to --app-header-h, for a page that fills the rest of the screen. A page may hide it (sessions-live FR-58).
@@ -43,6 +47,9 @@ export function AppLayout() {
   // app FR-23: the open bugs of the « Bugs » tab, read every 5 s, the page's query.
   const bugs = useBugsQuery();
   const { pathname } = useLocation();
+  // `workbench` FR-01: a project's Atelier, over whatever page is open, while the address names it.
+  const atelierId = useSearchParams()[0].get("atelier");
+  const closeWorkbench = useCloseWorkbench();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
   useDesktopBridge(choice);
   // The page the popup was opened on: on another page (back, forward), it is closed, never left over the new page.
@@ -108,6 +115,11 @@ export function AppLayout() {
           <Outlet />
         </DictationContext>
       </AppHeaderContext>
+      {atelierId !== null && (
+        <Suspense fallback={null}>
+          <WorkbenchModal key={atelierId} projectId={atelierId} onClose={closeWorkbench} />
+        </Suspense>
+      )}
       {isHelpOpen && <HelpDialog onClose={() => setHelpOpenOn(null)} />}
       {settingsOpening !== null && (
         <SettingsDialog

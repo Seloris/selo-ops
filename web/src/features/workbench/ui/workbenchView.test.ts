@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { errorText, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, statusOf, tabOf } from "./workbenchView.ts";
+import { errorText, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, statusOf, tabOf, workbenchParams } from "./workbenchView.ts";
+
+describe("workbenchParams (workbench FR-01, FR-03)", () => {
+  it("names the project, the segment and the entry when given", () => {
+    expect(workbenchParams("p", "ideas")).toEqual({ atelier: "p", tab: "ideas" });
+    expect(workbenchParams("p", "landings", "size-guide")).toEqual({ atelier: "p", tab: "landings", entry: "size-guide" });
+  });
+});
 
 describe("workbenchView", () => {
   it("opens on « À lander » unless the address names the ideas", () => {

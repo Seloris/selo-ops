@@ -1472,6 +1472,7 @@
   "sessions.detail.landing.version": "Version v{version}",
   "sessions.detail.landing.versionPlanned": "Version v{version} prévue",
   "workbench.page.title": "Atelier · {project}",
+  "workbench.page.close": "Fermer",
   "workbench.page.mode": "Mode : {mode}",
   "workbench.page.tabs": "Segments de l'atelier",
   "workbench.page.loading": "Lecture de l'atelier…",

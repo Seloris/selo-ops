@@ -90,6 +90,3 @@ export function blueprintsTouching(blueprints: Blueprint[], sheet: SpecSheet) {
 
 // A blueprint's date, from its name (`2026-10-23-projects-page`).
 export const dateOf = (b: Blueprint) => /^(\d{4}-\d{2}-\d{2})-/.exec(b.name)?.[1] ?? null;
-
-// projects FR-06, FR-10: the project's Atelier on one of its segments (`workbench` FR-01).
-export const workbenchPath = (projectId: string, tab: "landings" | "ideas") => `/projects/${encodeURIComponent(projectId)}/workbench?tab=${tab}`;

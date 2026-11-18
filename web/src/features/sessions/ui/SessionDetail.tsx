@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
@@ -116,9 +115,9 @@ export function SessionDetail({
   // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
   subSessions: Session[];
   parent: Session | null;
-  // sessions-live FR-105: the landing line, and the address of the project's Atelier on the entry (null while the
+  // sessions-live FR-105: the landing line, and what opens the project's Atelier on the entry (null while the
   // project is not known).
-  landing: { line: LandingLine; entryTo: string | null };
+  landing: { line: LandingLine; entryTo: (() => void) | null };
   // sessions-live FR-60: why a new session cannot start, null when it can.
   newSessionOff: string | null;
   // sessions-live FR-96: « Orchestrer la suite », only for a free session of a project the export holds.
@@ -593,9 +592,9 @@ export function SessionDetail({
           <span className={styles.mono}>{t(s.landingVersion.isPlanned ? "sessions.detail.landing.versionPlanned" : "sessions.detail.landing.version", { version: s.landingVersion.version })}</span>
         )}
         {landing.line?.kind === "entry" && landing.entryTo !== null && (
-          <Link className={styles.launchedBy} to={landing.entryTo}>
+          <button type="button" className={styles.launchedBy} onClick={landing.entryTo}>
             {t(landing.line.status === "ready" ? "sessions.detail.landing.ready" : "sessions.detail.landing.failed")}
-          </Link>
+          </button>
         )}
         {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
         <span>
