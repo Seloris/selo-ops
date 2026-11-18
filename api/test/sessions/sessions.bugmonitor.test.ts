@@ -28,8 +28,14 @@ const restatesTheRules = (prompt: string) => {
   expect(prompt).toContain("fix nothing yourself, start no session but the fixes Selo Ops sends you, commit nothing");
   expect(prompt).toContain("\"open\" or \"launched\" is not added again");
   // `bug-monitor` BR-05: Selo Ops' and selo's bugs only, the analysed session's id kept for the fix.
-  expect(prompt).toContain("Look for bugs of Selo Ops or selo only");
-  expect(prompt).toContain("Never a defect of another project");
+  expect(prompt).toContain("Look for functional bugs of Selo Ops or selo only, whatever the session's project");
+  // A session of another project is watched for Selo Ops' and selo's failures only, never for its own application's defects.
+  expect(prompt).toContain("Never a defect of another project's own application (its features, pages, data, tests or build)");
+  expect(prompt).toContain("even one the session met and left unfixed, or one the person's text points to");
+  // A session of Selo Ops' own project keeps its Selo Ops defects in scope: the ban names other projects only.
+  expect(prompt).toContain("a session of a project other than Selo Ops and selo is yours only for what Selo Ops or selo did wrong while it ran");
+  expect(prompt).toContain("Before adding an entry, check that its fix lies in Selo Ops' checkout or in selo, never in another project's code");
+  expect(prompt).not.toContain("session's own project");
   expect(prompt).toContain("`sessionId` (the analysed session's id");
   expect(prompt).toContain("naming that session's id");
   // `bug-monitor` BR-05: the four texts in French whatever the session's language, identifiers kept, the fix prompt explained.
@@ -152,7 +158,10 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
     expect(prompt).toContain("their text above, when there is one, is your lead");
     expect(prompt).toContain("fix nothing yourself, start no session but the fixes the person accepts (step 6), commit nothing");
     expect(prompt).not.toContain("fix requests");
-    expect(prompt).toContain("Look for bugs of Selo Ops or selo only");
+    expect(prompt).toContain("Look for functional bugs of Selo Ops or selo only, whatever the session's project");
+    expect(prompt).toContain("Never a defect of another project's own application");
+    // The person's lead never widens the scope: a retour on the project's own app adds no entry, and the person is told.
+    expect(prompt).toContain("when it points only to a defect of another project's own application, not of Selo Ops or selo, add no entry and tell them so");
     expect(prompt).toContain(`${place.bugsDir}/{id}.json`);
   });
 
