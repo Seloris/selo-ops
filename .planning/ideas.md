@@ -23,9 +23,12 @@ The person's ideas for this project, not yet specified. Grouped by scope: one `#
 - 2026-10-27 — **Start a slot on demand:** Start a slot by hand, on demand; each app exposes a file that runs the whole app, and if needed the web factory is updated to normalise it.
 - 2026-10-27 — **Multiple design swap:** Swap between multiple designs.
 - 2026-10-27 — **Search the specs:** A search across the specs.
+- 2026-11-17 — **Ideas screen:** A screen to see the list of ideas and launch sessions that implement them.
 
 ## selo
 
 - 2026-10-24 — **Mockup first:** Handle changes through a mockup first, iterated and approved before any code, maybe as its own skill.
 - 2026-10-24 — **Iterative lane:** A lane in iterative mode that does not commit at each change, and commits only at the end, once this particular flow is validated.
+- 2026-11-16 — **Destructive tester mode:** A tester agent that tries to make the application break.
+- 2026-11-16 — **Megapilot mode:** Given a goal, it goes on its own all the way, from A to Z.
 
