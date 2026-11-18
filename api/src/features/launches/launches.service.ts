@@ -7,7 +7,7 @@ import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { SessionService } from "../sessions/sessions.service.js";
-import { isAgentDisabled } from "../sessions/sessions.agents.js";
+import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
@@ -34,7 +34,7 @@ export function createLaunchService({
 }: {
   projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry">;
   sessions: Pick<SessionService, "lastExchange">;
-  appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read">;
+  appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "sessionModel">;
   launcher: SessionLauncher;
   links: Pick<SessionLinkRepository, "saveMany">;
   launches: Pick<SessionLaunchRepository, "save">;
@@ -54,8 +54,9 @@ export function createLaunchService({
 
   return {
     // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
-    // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), never a route's.
-    async launch(projectId: string, input: LaunchSession, { isDevAgent = false }: { isDevAgent?: boolean } = {}): Promise<LaunchedSession> {
+    // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
+    // (`bug-monitor` BR-01), never a route's.
+    async launch(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false }: { isDevAgent?: boolean; isBugMonitor?: boolean } = {}): Promise<LaunchedSession> {
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const target = projects.launchTarget(projectId, input.folder);
       const name = remoteControlNameOf(target.name, input.title);
@@ -81,12 +82,16 @@ export function createLaunchService({
         if (budget < EXCHANGE_MIN) throw new AppError(400, "exchange_no_room", "The request leaves no room for the free session's exchange");
         exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget });
       }
+      // `session` BR-50: the model named, else the agent's own, else « Modèle des sessions ».
+      const agent = isDevAgent ? "devAgent" : isBugMonitor ? "bugMonitor" : null;
+      const agentModel = agent === null ? "default" : await agentModelOf(appSettings, projectId, agent);
+      const model = input.model !== undefined ? input.model : agentModel !== "default" ? agentModel : await appSettings.sessionModel();
       let id: string | null;
       let sessionId: string | null;
       try {
         const { request, options } = exchange === null ? { request: input.command, options: null } : optionsApart(input.command);
         const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
-        ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode }));
+        ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, model }));
       } catch (error) {
         // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
         if (error instanceof LaunchError && error.code === "missing-binary") throw new AppError(502, "claude_not_found", error.detail ?? "");

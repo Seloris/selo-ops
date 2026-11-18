@@ -357,7 +357,7 @@ export function createBugMonitor({
         try {
           const projectId = projects.projectIdOf(config.root);
           if (projectId === null) throw new Error(`the export lists no project for ${config.root}`);
-          const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_ROLE, isAutoMode: true });
+          const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_ROLE, isAutoMode: true }, { isBugMonitor: true });
           // shortcut: a monitor that cannot be kept (`keptSessionIdOf`) is not followed, and another starts a minute later;
           // upgrade if seen.
           const sessionId = keptSessionIdOf(launched);

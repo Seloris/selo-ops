@@ -4,6 +4,7 @@ import { registry } from "../../shared/openapi.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { WORKTREE_NAME } from "../projects/projects.landings.js";
 import { NAME_MAX } from "../sessions/sessions.schema.js";
+import { launchModelSchema } from "../settings/settings.models.js";
 
 export const launchParamsSchema = z.object({ id: z.string().min(1) });
 
@@ -36,6 +37,8 @@ export const launchSessionSchema = z
     bugId: z.string().regex(BUG_ID_PATTERN).optional(),
     // `session` BR-47: the worktree whose landing entry (`project` BR-07) this session lands.
     landing: z.string().regex(WORKTREE_NAME).optional(),
+    // `session` BR-50: the session's model, null for « Selon Claude Code »; absent, « Modèle des sessions » (`settings` BR-11).
+    model: launchModelSchema.optional(),
   })
   .meta({ id: "LaunchSession" });
 

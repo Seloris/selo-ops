@@ -1282,6 +1282,9 @@
           },
           "isEnabled": {
             "type": "boolean"
+          },
+          "model": {
+            "$ref": "#/components/schemas/AgentModel"
           }
         },
         "required": [
@@ -1289,7 +1292,8 @@
           "targetId",
           "kind",
           "sessionId",
-          "isEnabled"
+          "isEnabled",
+          "model"
         ]
       },
       "AgentKind": {
@@ -1297,6 +1301,20 @@
         "enum": [
           "bugMonitor",
           "devAgent"
+        ]
+      },
+      "AgentModel": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "opus",
+          "sonnet",
+          "haiku",
+          "fable",
+          "default",
+          null
         ]
       },
       "DevAgent": {
@@ -1781,6 +1799,9 @@
           "landing": {
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+          },
+          "model": {
+            "$ref": "#/components/schemas/LaunchModel"
           }
         },
         "required": [
@@ -1790,6 +1811,19 @@
           "isAutoMode"
         ],
         "additionalProperties": false
+      },
+      "LaunchModel": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "opus",
+          "sonnet",
+          "haiku",
+          "fable",
+          null
+        ]
       },
       "ProjectsResponse": {
         "type": "object",
@@ -2914,6 +2948,12 @@
           },
           "seloOps": {
             "$ref": "#/components/schemas/SeloOpsSettings"
+          },
+          "claudeCodeModel": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2922,7 +2962,8 @@
           "error",
           "values",
           "catalog",
-          "seloOps"
+          "seloOps",
+          "claudeCodeModel"
         ]
       },
       "SeloSettingValues": {
@@ -3023,6 +3064,12 @@
               "string",
               "null"
             ]
+          },
+          "sessionModel": {
+            "$ref": "#/components/schemas/LaunchModel"
+          },
+          "orchestratorModel": {
+            "$ref": "#/components/schemas/AgentModel"
           }
         },
         "required": [
@@ -3031,7 +3078,9 @@
           "phone",
           "waitSeconds",
           "whisperProgram",
-          "whisperModel"
+          "whisperModel",
+          "sessionModel",
+          "orchestratorModel"
         ]
       },
       "ProjectSeloSettings": {
@@ -3352,6 +3401,12 @@
                 ],
                 "minLength": 1,
                 "maxLength": 500
+              },
+              "sessionModel": {
+                "$ref": "#/components/schemas/LaunchModel"
+              },
+              "orchestratorModel": {
+                "$ref": "#/components/schemas/AgentModel"
               }
             },
             "additionalProperties": false
@@ -4528,7 +4583,7 @@
     },
     "/v1/projects/{id}/agents/{kind}": {
       "put": {
-        "summary": "Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started)",
+        "summary": "Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started), and/or save its model for its next start",
         "parameters": [
           {
             "schema": {
@@ -4556,11 +4611,11 @@
                 "properties": {
                   "isEnabled": {
                     "type": "boolean"
+                  },
+                  "model": {
+                    "$ref": "#/components/schemas/AgentModel"
                   }
-                },
-                "required": [
-                  "isEnabled"
-                ]
+                }
               }
             }
           }
@@ -4570,7 +4625,7 @@
             "description": "Switched"
           },
           "400": {
-            "description": "The kind is neither bugMonitor nor devAgent, or isEnabled is missing",
+            "description": "The kind is neither bugMonitor nor devAgent, or neither isEnabled nor model is given",
             "content": {
               "application/problem+json": {
                 "schema": {

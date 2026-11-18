@@ -187,6 +187,8 @@ describe("bugs", () => {
       await request(ctx.app).post(`/v1/projects/${rootKeyOf(root)}/sessions`).send({ folder: root, command: "/selo-flow:pilot Corrige le bug", title: "Corrige le bug", isAutoMode: true, bugId: bug.id }).expect(201);
       const [kept] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "bugFixSessions"));
       expect(kept?.value).toHaveProperty(bug.id);
+      // `session` BR-50: a bug's fix takes « Modèle des sessions ».
+      expect(ctx.launches.at(-1)?.model).toBe("opus");
 
       // Act
       await request(ctx.app).delete(`/v1/bugs/${bug.id}`).expect(204);

@@ -53,7 +53,7 @@ describe("POST /v1/projects/:id/sessions", () => {
     expect(res.status).toBe(201);
     const launched = launchedSessionSchema.parse(res.body);
     expect(launched).toEqual({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID, name: "ledger-api · Ajoute un tag", folder: root });
-    expect(ctx.launches).toEqual([{ cwd: root, name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false }]);
+    expect(ctx.launches).toEqual([{ cwd: root, name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false, model: "opus" }]);
   });
 
   it("knows no folder without selo planning (`project` BR-04)", async () => {

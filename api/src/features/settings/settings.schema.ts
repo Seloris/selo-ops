@@ -4,6 +4,9 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
 import { WAIT_SECONDS_MAX, WAIT_SECONDS_MIN } from "../remote/remote.schema.js";
+import { agentModelSchema, launchModelSchema, MODELS } from "./settings.models.js";
+
+export { MODELS };
 
 // Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
 export const PRESETS = {
@@ -12,7 +15,6 @@ export const PRESETS = {
 } as const;
 export const DEFAULT_PRESET = "standard";
 export const ROLES = ["planner", "implementer", "reviewer", "runner", "explorer"] as const;
-export const MODELS = ["opus", "sonnet", "haiku", "fable"] as const;
 
 // The `SELO_` keys of the `env` block Selo Ops shows and writes, in the order the window lists them.
 export const SETTING_KEYS = [
@@ -57,7 +59,10 @@ export const settingValuesSchema = z
 // and « Moniteur de bugs » (`bug-monitor` BR-02) in its database, the phone mode and its delay (`session` BR-32, `settings` BR-06) in the export's folder;
 // the program and the model of « Dictée » in its database, full paths, no secret (`settings` BR-07).
 const waitSecondsSchema = z.number().int().min(WAIT_SECONDS_MIN).max(WAIT_SECONDS_MAX);
-export const seloOpsSettingsSchema = z.object({ cliLaunch: z.boolean(), bugMonitor: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema, whisperProgram: z.string().nullable(), whisperModel: z.string().nullable() }).meta({ id: "SeloOpsSettings" });
+// « Modèle des sessions » and « Modèle des orchestrateurs » in its database (`settings` BR-11, BR-12).
+export const seloOpsSettingsSchema = z
+  .object({ cliLaunch: z.boolean(), bugMonitor: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema, whisperProgram: z.string().nullable(), whisperModel: z.string().nullable(), sessionModel: launchModelSchema, orchestratorModel: agentModelSchema })
+  .meta({ id: "SeloOpsSettings" });
 
 export const settingsSchema = z
   .object({
@@ -74,6 +79,8 @@ export const settingsSchema = z
       models: z.array(modelSchema),
     }),
     seloOps: seloOpsSettingsSchema,
+    // `settings` BR-11: the top-level `model` of the user file, for « Selon Claude Code ({model}) »; null when it holds none.
+    claudeCodeModel: z.string().nullable(),
   })
   .meta({ id: "SeloSettings" });
 
@@ -94,7 +101,7 @@ export const settingChangesSchema = z
     SELO_ROUTING: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

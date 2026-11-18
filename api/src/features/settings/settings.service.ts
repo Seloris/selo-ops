@@ -82,8 +82,19 @@ export function createSettingsService({
     const env = withDerived(envOf(read));
     const values = Object.fromEntries(SETTING_KEYS.map((key) => [key, valueOf(env[key])])) as SettingValues;
     const { phone, waitSeconds } = remote.read();
-    const seloOps = { cliLaunch: await appSettings.isCliLaunch(), bugMonitor: await appSettings.isBugMonitor(), phone, waitSeconds, ...(await appSettings.whisperPaths()) };
-    return { path: file.path, state: read.state, error: read.state === "unreadable" ? read.error : null, values, catalog: CATALOG, seloOps };
+    const seloOps = {
+      cliLaunch: await appSettings.isCliLaunch(),
+      bugMonitor: await appSettings.isBugMonitor(),
+      phone,
+      waitSeconds,
+      ...(await appSettings.whisperPaths()),
+      sessionModel: await appSettings.sessionModel(),
+      orchestratorModel: await appSettings.orchestratorModel(),
+    };
+    // `settings` BR-11: read only, never written.
+    const model = read.state === "ok" ? read.root.model : undefined;
+    const claudeCodeModel = typeof model === "string" ? model : null;
+    return { path: file.path, state: read.state, error: read.state === "unreadable" ? read.error : null, values, catalog: CATALOG, seloOps, claudeCodeModel };
   };
 
   // `settings` BR-03 and BR-04: the file read again, only the changed keys of `env` touched, the rest left as it is;
@@ -157,6 +168,8 @@ export function createSettingsService({
       if (seloOps?.cliLaunch !== undefined) await appSettings.setCliLaunch(seloOps.cliLaunch);
       if (seloOps?.bugMonitor !== undefined) await appSettings.setBugMonitor(seloOps.bugMonitor);
       for (const { which, path } of paths) await appSettings.setWhisperPath(which, path);
+      if (seloOps?.sessionModel !== undefined) await appSettings.setSessionModel(seloOps.sessionModel);
+      if (seloOps?.orchestratorModel !== undefined) await appSettings.setOrchestratorModel(seloOps.orchestratorModel);
       return toSettings(read);
     },
   };

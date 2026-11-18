@@ -3,6 +3,7 @@ import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import { DEV_AGENT_REMINDER } from "../launches/launches.prompt.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { agentModelSchema, type AgentModel } from "../settings/settings.models.js";
 import { AGENT_RESUME_TITLE, storeOf } from "./sessions.orchestrators.js";
 import { agentKindSchema, type Agent, type AgentKind, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -17,6 +18,17 @@ type DisabledAgents = z.infer<typeof stateSchema>;
 export const disabledAgentsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<DisabledAgents> => stateSchema.safeParse(await appSettings.read(STATE)).data ?? {};
 export const isAgentDisabled = async (appSettings: Pick<AppSettingsRepository, "read">, projectId: string | null, kind: AgentKind): Promise<boolean> =>
   projectId !== null && ((await disabledAgentsOf(appSettings))[projectId] ?? []).includes(kind);
+// `settings` BR-12: each agent's model, by project id and kind; absent: « default ».
+const MODELS_STATE = "agentModels";
+const modelsSchema = z.record(z.string(), z.partialRecord(agentKindSchema, agentModelSchema));
+type AgentModels = z.infer<typeof modelsSchema>;
+const agentModelsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<AgentModels> => modelsSchema.safeParse(await appSettings.read(MODELS_STATE)).data ?? {};
+// Not `??`: null is « Selon Claude Code », a model of its own.
+const modelIn = (models: AgentModels, projectId: string, kind: AgentKind): AgentModel => {
+  const model = models[projectId]?.[kind];
+  return model === undefined ? "default" : model;
+};
+export const agentModelOf = async (appSettings: Pick<AppSettingsRepository, "read">, projectId: string, kind: AgentKind): Promise<AgentModel> => modelIn(await agentModelsOf(appSettings), projectId, kind);
 // `bug-monitor` BR-02, BR-12: « Moniteur de bugs » on, and its row's switch too.
 export const isBugMonitorOn = async (appSettings: Pick<AppSettingsRepository, "read" | "isBugMonitor">, projectId: string | null): Promise<boolean> =>
   (await appSettings.isBugMonitor()) && !(await isAgentDisabled(appSettings, projectId, "bugMonitor"));
@@ -42,6 +54,7 @@ export function createAgents({
   devAgents: { recorded: () => Promise<Record<string, string>>; open: (projectId: string) => Promise<unknown>; replace: (projectId: string, old: string | null) => Promise<unknown> };
 }) {
   const update = storeOf<DisabledAgents>(appSettings, STATE, stateSchema, {});
+  const updateModels = storeOf<AgentModels>(appSettings, MODELS_STATE, modelsSchema, {});
 
   // The bug monitor belongs to Selo Ops' own project alone; a dev agent to any project of the export.
   const check = (projectId: string, kind: AgentKind) => {
@@ -55,6 +68,7 @@ export function createAgents({
     // sessions name it, `targetId` as the agent routes take it.
     async listFor(list: SessionsResponse): Promise<Agent[]> {
       const disabled = await disabledAgentsOf(appSettings);
+      const models = await agentModelsOf(appSettings);
       const monitorId = await bugMonitor.recordedId();
       const devAgentIds = await devAgents.recorded();
       const placed = list.projects.flatMap((p) => {
@@ -65,7 +79,7 @@ export function createAgents({
       return placed.flatMap(({ p }, i) => {
         const targetId = targetIds[i] ?? null;
         if (targetId === null) return [];
-        const agent = (kind: AgentKind, sessionId: string | null): Agent => ({ projectId: p.id, targetId, kind, sessionId, isEnabled: !(disabled[targetId] ?? []).includes(kind) });
+        const agent = (kind: AgentKind, sessionId: string | null): Agent => ({ projectId: p.id, targetId, kind, sessionId, isEnabled: !(disabled[targetId] ?? []).includes(kind), model: modelIn(models, targetId, kind) });
         return [...(targetId === monitorProject ? [agent("bugMonitor", monitorId)] : []), agent("devAgent", devAgentIds[targetId] ?? null)];
       });
     },
@@ -97,6 +111,17 @@ export function createAgents({
           if (!(error instanceof ConflictError && error.code === "reply_in_progress")) throw error;
         });
       }
+    },
+
+    // `settings` BR-12: saved alone, applied at the agent's next start or reset (`session` BR-50), never to its running session.
+    async setModel(projectId: string, kind: AgentKind, model: AgentModel): Promise<void> {
+      check(projectId, kind);
+      await updateModels((state) => {
+        const others = Object.fromEntries(Object.entries(state[projectId] ?? {}).filter(([k]) => k !== kind));
+        const next = model === "default" ? others : { ...others, [kind]: model };
+        const rest = Object.fromEntries(Object.entries(state).filter(([id]) => id !== projectId));
+        return Object.keys(next).length === 0 ? rest : { ...rest, [projectId]: next };
+      });
     },
 
     // `bug-monitor` BR-12, `dev-agent` BR-06: a new session started (the bug monitor's on the watch's next tick), the old

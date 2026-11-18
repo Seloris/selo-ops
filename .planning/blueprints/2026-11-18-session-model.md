@@ -28,6 +28,12 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - Claude Code's `model` for the « Selon Claude Code (…) » label → read from the user file the settings read already parses, never written
 - Web → one model choice shared by the recap, « Faire un retour », the agent rows and « Réglages »
 
+### Decided during build
+- Settings values → `seloOps.sessionModel` an alias or `null` (« Selon Claude Code »), `seloOps.orchestratorModel` and each agent's `model` an alias, `"default"` or `null`; Claude Code's `model` served as `claudeCodeModel` beside them (the launch contract's `null`, one encoding everywhere)
+- Storage of « Selon Claude Code » → the string `claude-code` in `app_settings` (a row's value is never JSON null); the agents' models in `agentModels`, project id → kind → model, « Par défaut » removing the entry (as `disabledAgents`)
+- Agent model route → `PUT /v1/projects/{id}/agents/{kind}` takes `{isEnabled?, model?}`, at least one; a model alone saves without stopping, resuming nor starting the agent (BR-50: applied at its next start)
+- Model resolution → in the launch service alone: the launch's `model`, else the dev agent's or the bug monitor's own (flagged by their launch option, never `isOrchestrator`), else « Modèle des sessions »; the model schemas in a leaf `settings.models.ts` (the launch and sessions contracts would otherwise import settings.schema.ts in a cycle)
+
 ## Stages
 1. api — `feat(session-model): api — model setting per launch, general default and per agent`
 2. web — `feat(session-model): web — model choice in the launch recap, feedback, agent rows and settings, model tag on rows`
@@ -38,7 +44,7 @@ A `~` line quoting pieces between `…` on both sides replaces each piece in pla
 - browser: Réglages « Lancement » models saved and reread; recap preset and change, launched session's detail shows the model; agent row « Modèle » toast; model tag on rows and cards; 1280 and 360 px
 
 ## Progress
-- [ ] Stage 1 — api
+- [x] Stage 1 — api
 - [ ] Stage 2 — web
 - [ ] Review
 - [ ] Browser test

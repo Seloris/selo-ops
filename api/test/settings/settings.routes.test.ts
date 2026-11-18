@@ -366,7 +366,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default" });
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {

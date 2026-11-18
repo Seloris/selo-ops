@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { agentModelSchema } from "../settings/settings.models.js";
 import type { ExportRun } from "./sessions.export.js";
 
 type Phase = ExportRun["phase"];
@@ -272,13 +273,18 @@ export const agentSchema = z
     kind: agentKindSchema,
     sessionId: z.string().nullable(),
     isEnabled: z.boolean(),
+    // `settings` BR-12: « default » while never set.
+    model: agentModelSchema,
   })
   .meta({ id: "Agent" });
 export const sessionsListSchema = sessionsResponseSchema.extend({ agents: z.array(agentSchema) });
 export type Agent = z.infer<typeof agentSchema>;
 export type AgentKind = z.infer<typeof agentKindSchema>;
 export const agentParamsSchema = z.object({ id: z.string().min(1), kind: agentKindSchema });
-export const agentSwitchBodySchema = z.object({ isEnabled: z.boolean() });
+// Its switch, its model (`settings` BR-12), or both.
+export const agentSwitchBodySchema = z
+  .object({ isEnabled: z.boolean().optional(), model: agentModelSchema.optional() })
+  .refine((body) => body.isEnabled !== undefined || body.model !== undefined, "isEnabled or model");
 
 export const sessionParamsSchema = z.object({ id: z.string().min(1) });
 
@@ -548,11 +554,11 @@ registry.registerPath({
 registry.registerPath({
   method: "put",
   path: "/v1/projects/{id}/agents/{kind}",
-  summary: "Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started)",
+  summary: "Switch a project's agent off (its session stopped, nothing sent nor started) or on (its stopped session resumed, else a new one started), and/or save its model for its next start",
   request: { params: agentParamsSchema, body: { content: { "application/json": { schema: agentSwitchBodySchema } } } },
   responses: {
     204: { description: "Switched" },
-    400: problem("The kind is neither bugMonitor nor devAgent, or isEnabled is missing"),
+    400: problem("The kind is neither bugMonitor nor devAgent, or neither isEnabled nor model is given"),
     404: problem("No such project, or the bug monitor of a project other than Selo Ops' own"),
     409: problem("The stop or the resume was refused, « Lancer les sessions en CLI » being off (cli_launch_off) among others"),
     502: problem("Claude Code failed to stop, resume or start the session"),

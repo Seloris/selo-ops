@@ -1,9 +1,17 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
+import { MODELS, type AgentModel, type LaunchModel } from "./settings.models.js";
 import { appSettings } from "./settings.table.js";
 
 const CLI_LAUNCH = "cliLaunch";
 const BUG_MONITOR = "bugMonitor";
+const SESSION_MODEL = "sessionModel";
+const ORCHESTRATOR_MODEL = "orchestratorModel";
+// A row's value is never JSON null: « Selon Claude Code » is stored under its own name.
+const CLAUDE_CODE = "claude-code";
+const toStored = (model: AgentModel) => model ?? CLAUDE_CODE;
+const fromStored = <T extends string>(known: readonly T[], value: unknown): T | null | undefined =>
+  value === CLAUDE_CODE ? null : (known.find((k) => k === value) ?? undefined);
 
 // The program and the model of « Dictée » (`settings` BR-07): each row named after its setting.
 export interface WhisperPaths {
@@ -22,6 +30,12 @@ export interface AppSettingsRepository {
   // Null while not saved; null removes it.
   whisperPaths(): Promise<WhisperPaths>;
   setWhisperPath(which: keyof WhisperPaths, path: string | null): Promise<void>;
+  // « Modèle des sessions » (`settings` BR-11): « opus » while never set, null for « Selon Claude Code ».
+  sessionModel(): Promise<LaunchModel>;
+  setSessionModel(model: LaunchModel): Promise<void>;
+  // « Modèle des orchestrateurs » (`settings` BR-12): « default » while never set.
+  orchestratorModel(): Promise<AgentModel>;
+  setOrchestratorModel(model: AgentModel): Promise<void>;
   // Another value of Selo Ops' own (web push's keys and notify choice), undefined while never set.
   read(key: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
@@ -50,6 +64,16 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
       if (path !== null) await write(which, path);
       else await db.delete(appSettings).where(eq(appSettings.key, which));
     },
+    sessionModel: async () => {
+      const model = fromStored(MODELS, await read(SESSION_MODEL));
+      return model === undefined ? "opus" : model;
+    },
+    setSessionModel: (model) => write(SESSION_MODEL, toStored(model)),
+    orchestratorModel: async () => {
+      const model = fromStored([...MODELS, "default"] as const, await read(ORCHESTRATOR_MODEL));
+      return model === undefined ? "default" : model;
+    },
+    setOrchestratorModel: (model) => write(ORCHESTRATOR_MODEL, toStored(model)),
     read,
     write,
     writeOnce: async (key, value) => {

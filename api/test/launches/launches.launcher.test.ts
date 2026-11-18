@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { createClaudeLauncher, launchArgsOf, LaunchError, remoteControlNameOf } from "../../src/features/launches/launches.launcher.js";
+import { createClaudeLauncher, launchArgsOf, LaunchError, remoteControlNameOf, resumeArgsOf } from "../../src/features/launches/launches.launcher.js";
 import type { Spawn } from "../../src/shared/claude.js";
 
 // `session` BR-24: how a session is started, read on a fake child process: never the real `claude`.
@@ -38,7 +38,7 @@ function launcherWith(spawnImpl: Spawn, timeoutMs?: number, jobsDir = jobsDirWit
 }
 
 const SESSION_ID = "7aabf2db-6d2a-4c58-9a1b-2e4f6d8c0a13";
-const input = { cwd: "C:/code/ledger-api", name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false };
+const input = { cwd: "C:/code/ledger-api", name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false, model: null };
 // What `claude --bg` prints on stdout, as measured on Claude Code 2.1.325: the job id, then hints.
 const PRINTED = "backgrounded · 7aabf2db\n  claude agents             list sessions\n  claude attach 7aabf2db    open in this terminal\n  claude logs 7aabf2db      show recent output\n  claude stop 7aabf2db      stop this session\n";
 // Claude Code keeps a background session in the folder it starts in, instead of a worktree of its own (`session` BR-24).
@@ -60,6 +60,24 @@ describe("launchArgsOf", () => {
 
     // Assert
     expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "--permission-mode", "auto", "/selo-flow:pilot Ajoute un tag"]);
+  });
+});
+
+describe("launchArgsOf with a model", () => {
+  it("names the model before the command, and none for « Selon Claude Code »", () => {
+    // Act
+    const args = launchArgsOf({ ...input, model: "sonnet" });
+
+    // Assert
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "--model", "sonnet", "/selo-flow:pilot Ajoute un tag"]);
+    expect(launchArgsOf(input)).not.toContain("--model");
+  });
+});
+
+describe("resumeArgsOf", () => {
+  it("never names a model: a resume keeps the session's own (`session` BR-50)", () => {
+    // Act / Assert
+    expect(resumeArgsOf({ sessionId: SESSION_ID, prompt: "Continue" })).toEqual(["--bg", "--resume", SESSION_ID, "Continue"]);
   });
 });
 

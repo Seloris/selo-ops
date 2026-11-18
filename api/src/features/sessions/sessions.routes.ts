@@ -27,7 +27,7 @@ export function sessionsRoutes({
   sessions: SessionService;
   bugMonitor: Pick<BugMonitor, "analyse">;
   devAgents: Pick<DevAgents, "open">;
-  agents: Pick<Agents, "listFor" | "setEnabled" | "reset">;
+  agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset">;
 }): Router {
   const router = Router();
   router.post("/v1/projects/:id/dev-agent", validate(byId), async (_req, res) => {
@@ -40,7 +40,8 @@ export function sessionsRoutes({
   });
   router.put("/v1/projects/:id/agents/:kind", validate(agentSwitch), async (_req, res) => {
     const { params, body } = inputOf<typeof agentSwitch>(res);
-    await agents.setEnabled(params.id, params.kind, body.isEnabled);
+    if (body.model !== undefined) await agents.setModel(params.id, params.kind, body.model);
+    if (body.isEnabled !== undefined) await agents.setEnabled(params.id, params.kind, body.isEnabled);
     res.status(204).end();
   });
   router.post("/v1/projects/:id/agents/:kind/reset", validate(agent), async (_req, res) => {

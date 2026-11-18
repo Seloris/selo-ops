@@ -682,6 +682,8 @@ describe("dev agent", () => {
           expect(slash(ctx.launches[0]!.cwd)).toBe(root);
           expect(ctx.launches[0]!.isAutoMode).toBe(true);
           expect(ctx.launches[0]!.command).toBe(landingCommandOf(WORKTREE));
+          // `session` BR-50: a landing takes « Modèle des sessions ».
+          expect(ctx.launches[0]!.model).toBe("opus");
           expect(sessions.find((s) => s.id === LANDING_ID)).toMatchObject({ isLanding: true });
           expect((await landings())[0]).toMatchObject({ worktree: WORKTREE, isLaunched: true });
         });

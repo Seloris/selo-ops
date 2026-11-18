@@ -28,6 +28,8 @@ export interface LaunchInput {
   command: string;
   // Claude Code's auto mode instead of the person's own permission settings.
   isAutoMode: boolean;
+  // `session` BR-50: the model alias `--model` takes, null for none (Claude Code's own `model` setting, else its default).
+  model: string | null;
 }
 
 export interface ResumeInput {
@@ -67,12 +69,13 @@ export function remoteControlNameOf(project: string, request: string): string {
 const NO_ISOLATION = JSON.stringify({ worktree: { bgIsolation: "none" } });
 
 // `--bg` picks the session id itself and ignores `--session-id`.
-export function launchArgsOf({ name, command, isAutoMode }: Omit<LaunchInput, "cwd">): string[] {
+export function launchArgsOf({ name, command, isAutoMode, model }: Omit<LaunchInput, "cwd">): string[] {
   return [
     "--bg",
     ...["--remote-control", name],
     ...["--settings", NO_ISOLATION],
     ...(isAutoMode ? ["--permission-mode", "auto"] : []),
+    ...(model === null ? [] : ["--model", model]),
     command,
   ];
 }

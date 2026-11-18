@@ -65,9 +65,9 @@ describe("agents", () => {
       const ledgerKey = listed.find((a) => a.targetId === ledgerId)!.projectId;
       expect(listed).toEqual(
         expect.arrayContaining([
-          { projectId: expect.any(String) as string, targetId: seloOpsId, kind: "bugMonitor", sessionId: null, isEnabled: true },
-          { projectId: expect.any(String) as string, targetId: seloOpsId, kind: "devAgent", sessionId: null, isEnabled: true },
-          { projectId: ledgerKey, targetId: ledgerId, kind: "devAgent", sessionId: null, isEnabled: true },
+          { projectId: expect.any(String) as string, targetId: seloOpsId, kind: "bugMonitor", sessionId: null, isEnabled: true, model: "default" },
+          { projectId: expect.any(String) as string, targetId: seloOpsId, kind: "devAgent", sessionId: null, isEnabled: true, model: "default" },
+          { projectId: ledgerKey, targetId: ledgerId, kind: "devAgent", sessionId: null, isEnabled: true, model: "default" },
         ]),
       );
       expect(listed).toHaveLength(3);
