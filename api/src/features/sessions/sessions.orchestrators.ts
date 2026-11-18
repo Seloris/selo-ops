@@ -258,9 +258,10 @@ export function createOrchestratorEvents({
             // `dev-agent` BR-05: the parent as recorded now, so that a child of a dev agent followed on this tick, after the
             // list was read, queues under its successor.
             const parentNow = new Map(links.map((p) => [p.sessionId, p.parentId]));
+            // `bug-monitor`: the monitor, a child of the dev agent, is no event for it: the dev agent's « Job done » goes back to the monitor, a loop.
             const added: { parentId: string; event: OrchestratorEvent }[] = changed.flatMap((s) => {
               const parentId = parentNow.get(s.id) ?? s.parentId;
-              return parentId !== null && ids.has(parentId) && !embedded.has(s.id) && isEvent(s) ? [{ parentId, event: eventOf(s) }] : [];
+              return parentId !== null && ids.has(parentId) && !embedded.has(s.id) && !s.isBugMonitor && isEvent(s) ? [{ parentId, event: eventOf(s) }] : [];
             });
             // `dev-agent` BR-07: a failure never costs the tick its children's events, sent once per state change.
             const lands = await freshLands().catch((error: unknown) => {

@@ -214,6 +214,21 @@ describe("orchestrator events", () => {
       expect(await queued()).toEqual({});
     });
 
+    it("queues nothing for the bug monitor, a child of the dev agent, so that its turns and the dev agent's « Job done » never loop", async () => {
+      // Arrange
+      const { child, watch } = await start();
+      await ctx.db.insert(appSettings).values({ key: "bugMonitorState", value: { sessionId: CHILD_ID, events: [] } });
+
+      // Act
+      move(child, "turn-ended");
+      await watch.tick();
+      move(child, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect(await queued()).toEqual({});
+    });
+
     it.each<[string, ExportRun["phase"]]>([
       ["« Tour terminé »", "turn-ended"],
       ["« Job done »", "job-done"],

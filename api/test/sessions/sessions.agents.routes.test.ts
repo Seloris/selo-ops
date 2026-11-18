@@ -104,6 +104,8 @@ describe("agents", () => {
     it("sends a dev agent switched off none of its children's events, kept until it is on again", async () => {
       // Arrange
       await devAgent();
+      // The monitor off: its start would take the child's launch answer as its own session, which is no event.
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
       ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-5e1b", sessionId: CHILD_ID }));
       await request(ctx.app).post(`/v1/projects/${ledgerId}/sessions`).send({ folder: ledger, command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: true, parentSessionId: AGENT_ID }).expect(201);
       file(CHILD_ID, ledger, "working");
