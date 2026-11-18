@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentModelOf, effectiveModel, launchModelOf, modelFamilyOf, modelLabel, modelOptions, optionOf, presetModelOptions } from "./launchModels.ts";
+import { agentModelOf, effectiveModel, launchModelOf, modelFamilyOf, modelLabel, modelOptions, optionOf, pickedOrPreset, presetModelOptions, recapPreset } from "./launchModels.ts";
 
 describe("modelFamilyOf", () => {
   it("names the family of a full id and of an alias", () => {
@@ -40,6 +40,21 @@ describe("the model choices", () => {
   it("offers the four models then « Selon Claude Code », « Par défaut » first for an agent", () => {
     expect(modelOptions(null).map((o) => o.label)).toEqual(["Opus", "Sonnet", "Haiku", "Fable", "Selon Claude Code"]);
     expect(modelOptions(null, "sonnet")[0]).toEqual({ value: "default", label: "Par défaut (Sonnet)" });
+  });
+
+  it("presets the recap per kind, « Modèle des orchestrateurs » for an orchestrator, « default » following the general", () => {
+    const models = { sessionModel: "sonnet" as const, orchestratorModel: "haiku" as const, claudeCodeModel: null };
+    expect(recapPreset(models, false)).toBe("sonnet");
+    expect(recapPreset(models, true)).toBe("haiku");
+    expect(recapPreset({ ...models, orchestratorModel: "default" }, true)).toBe("sonnet");
+    expect(recapPreset(undefined, true)).toBeUndefined();
+  });
+
+  it("sends the model picked, « Selon Claude Code » as null, else the preset, none while unread", () => {
+    expect(pickedOrPreset(undefined, "opus")).toBe("opus");
+    expect(pickedOrPreset(null, "opus")).toBeNull();
+    expect(pickedOrPreset("fable", "opus")).toBe("fable");
+    expect(pickedOrPreset("fable", undefined)).toBeUndefined();
   });
 
   it("marks a launch's preset « par défaut »", () => {

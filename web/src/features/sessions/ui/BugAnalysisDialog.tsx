@@ -5,7 +5,7 @@ import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
-import { launchModelOf, optionOf, presetModelOptions, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
+import { launchModelOf, optionOf, pickedOrPreset, presetModelOptions, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { BUG_ANALYSIS_MAX } from "./bugAnalysis.ts";
 // The « Note » dialog's recipe (FR-40).
@@ -35,8 +35,8 @@ export function BugAnalysisDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState<FeedbackKind>("bug");
   const [text, setText] = useState("");
-  const [model, setModel] = useState<LaunchModel | undefined>(models?.sessionModel);
-  const shownModel = model ?? models?.sessionModel;
+  const [model, setModel] = useState<LaunchModel | undefined>(undefined);
+  const shownModel = pickedOrPreset(model, models?.sessionModel);
   const isOther = kind === "other";
   const blocked = isOther ? (text.trim() === "" ? t("sessions.bugAnalysis.emptyOther") : null) : bugOff;
   const send = () => {

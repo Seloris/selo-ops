@@ -6,8 +6,6 @@ import { projectParamsSchema } from "../projects/projects.schema.js";
 import { WAIT_SECONDS_MAX, WAIT_SECONDS_MIN } from "../remote/remote.schema.js";
 import { agentModelSchema, launchModelSchema, MODELS } from "./settings.models.js";
 
-export { MODELS };
-
 // Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
 export const PRESETS = {
   standard: { planner: "opus", implementer: "opus", reviewer: "opus", runner: "haiku", explorer: "haiku" },

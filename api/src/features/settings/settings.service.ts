@@ -3,11 +3,11 @@ import { isFile } from "../../shared/files.js";
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
+import { MODELS } from "./settings.models.js";
 import {
   DEFAULT_PRESET,
   LEGACY_KEYS,
   type Levels,
-  MODELS,
   MODES,
   PRESETS,
   type ProjectSettingChanges,

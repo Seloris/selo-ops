@@ -670,6 +670,8 @@ describe("dev agent", () => {
           seedWorktree();
           entry();
           ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+          await request(ctx.app).patch("/v1/settings").send({ seloOps: { sessionModel: "haiku" } }).expect(200);
+          await request(ctx.app).put(`/v1/projects/${projectId}/agents/devAgent`).send({ model: "sonnet" }).expect(204);
 
           // Act
           const res = await launchLanding().expect(201);
@@ -682,8 +684,8 @@ describe("dev agent", () => {
           expect(slash(ctx.launches[0]!.cwd)).toBe(root);
           expect(ctx.launches[0]!.isAutoMode).toBe(true);
           expect(ctx.launches[0]!.command).toBe(landingCommandOf(WORKTREE));
-          // `session` BR-50: a landing takes « Modèle des sessions ».
-          expect(ctx.launches[0]!.model).toBe("opus");
+          // `session` BR-50: a landing takes « Modèle des sessions », never the dev agent's own.
+          expect(ctx.launches[0]!.model).toBe("haiku");
           expect(sessions.find((s) => s.id === LANDING_ID)).toMatchObject({ isLanding: true });
           expect((await landings())[0]).toMatchObject({ worktree: WORKTREE, isLaunched: true });
         });

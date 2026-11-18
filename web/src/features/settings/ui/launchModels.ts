@@ -38,6 +38,13 @@ export function modelOptions(claudeCodeModel: string | null, general?: LaunchMod
   return general === undefined ? own : [{ value: "default", label: t("settings.model.default", { model: modelLabel(general, claudeCodeModel) }) }, ...own];
 }
 
+// sessions-live FR-61: the recap's preset, « Modèle des orchestrateurs » for an orchestrator; undefined while unread.
+export const recapPreset = (models: LaunchModels | undefined, isOrchestrator: boolean): LaunchModel | undefined =>
+  models && (isOrchestrator ? effectiveModel(models.orchestratorModel, models.sessionModel) : models.sessionModel);
+// sessions-live FR-61, FR-99: the model a launch sends, the one picked (null « Selon Claude Code » too) else the preset.
+export const pickedOrPreset = (picked: LaunchModel | undefined, preset: LaunchModel | undefined): LaunchModel | undefined =>
+  preset === undefined ? undefined : picked !== undefined ? picked : preset;
+
 // sessions-live FR-61, FR-99: a launch's choices, the preset one marked « par défaut ».
 export const presetModelOptions = (claudeCodeModel: string | null, preset: LaunchModel) =>
   modelOptions(claudeCodeModel).map((o) => (o.value === optionOf(preset) ? { ...o, label: t("settings.model.preset", { model: o.label }) } : o));

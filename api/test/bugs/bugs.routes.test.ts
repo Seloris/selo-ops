@@ -184,11 +184,13 @@ describe("bugs", () => {
       seed(other);
       const root = slash(ctx.code.repo(BUG_MONITOR_ROOT));
       ctx.seed.project(buildProjectFile({ root, manifest: { name: "selo-ops" } }));
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { sessionModel: "haiku" } }).expect(200);
+      await request(ctx.app).put(`/v1/projects/${rootKeyOf(root)}/agents/bugMonitor`).send({ model: "sonnet" }).expect(204);
       await request(ctx.app).post(`/v1/projects/${rootKeyOf(root)}/sessions`).send({ folder: root, command: "/selo-flow:pilot Corrige le bug", title: "Corrige le bug", isAutoMode: true, bugId: bug.id }).expect(201);
       const [kept] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "bugFixSessions"));
       expect(kept?.value).toHaveProperty(bug.id);
-      // `session` BR-50: a bug's fix takes « Modèle des sessions ».
-      expect(ctx.launches.at(-1)?.model).toBe("opus");
+      // `session` BR-50: a bug's fix takes « Modèle des sessions », never the monitor's own.
+      expect(ctx.launches.at(-1)?.model).toBe("haiku");
 
       // Act
       await request(ctx.app).delete(`/v1/bugs/${bug.id}`).expect(204);

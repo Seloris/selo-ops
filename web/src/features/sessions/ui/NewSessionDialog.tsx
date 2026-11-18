@@ -57,7 +57,7 @@ import { QUESTIONS, type Questions } from "../../settings/ui/settingsForm.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { Agent } from "../data/sessionView.ts";
 import { actionErrorText } from "./sessionText.ts";
-import { effectiveModel, launchModelOf, optionOf, presetModelOptions, type LaunchModels } from "../../settings/ui/launchModels.ts";
+import { launchModelOf, optionOf, pickedOrPreset, presetModelOptions, recapPreset, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
 import styles from "./NewSessionDialog.module.css";
 
 const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill.${skill}.${part}` as MessageKey;
@@ -160,7 +160,7 @@ export function NewSessionDialog({
   // FR-61: the recap's name, empty at each window, kept across « Retour ».
   const [name, setName] = useState("");
   // FR-61: the recap's « Modèle », preset at each window until the person picks one; kept across « Retour ».
-  const [pickedModel, setPickedModel] = useState<string | null>(null);
+  const [pickedModel, setPickedModel] = useState<LaunchModel | undefined>(undefined);
   // FR-61: the recap stands in for the form, which keeps its state behind it for « Retour ».
   const [isRecap, setRecap] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -187,8 +187,8 @@ export function NewSessionDialog({
   const exchange = attachedExchange(form);
   const shownCommand = shownCommandOf(form);
   // FR-61: « Modèle des orchestrateurs » for an orchestrator, « Modèle des sessions » otherwise.
-  const presetModel = models && (isOrchestrator ? effectiveModel(models.orchestratorModel, models.sessionModel) : models.sessionModel);
-  const model = presetModel === undefined ? undefined : pickedModel === null ? presetModel : launchModelOf(pickedModel);
+  const presetModel = recapPreset(models, isOrchestrator);
+  const model = pickedOrPreset(pickedModel, presetModel);
   const target = project ? folderOf(project, form) : null;
   // FR-108: the project's agents, the session started under the one chosen.
   const agentChoices = project && agents ? agentChoicesOf(project, agents.list, form.isAgentLocked) : [];
@@ -786,7 +786,7 @@ export function NewSessionDialog({
             {isRecap ? (
               <Recap
                 models={models && presetModel !== undefined && model !== undefined ? { options: presetModelOptions(models.claudeCodeModel, presetModel), value: optionOf(model) } : null}
-                onModel={setPickedModel}
+                onModel={(value) => setPickedModel(launchModelOf(value))}
                 projectName={project.name} parentLabel={parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
             ) : (
               <div className={styles.body}>
