@@ -595,7 +595,7 @@ export function createSessionService({
   waitFiles: WaitFiles;
   // sessions-live FR-97: the repositories' run slots, read-only (`project` BR-05).
   slots: SlotReader;
-  // sessions-live FR-105: the repositories' landing entries, read-only (`project` BR-10), and the landing links (`session` BR-47).
+  // sessions-live FR-105: the repositories' landing entries, read-only (`project` BR-07), and the landing links (`session` BR-47).
   landingReader: Pick<LandingReader, "read">;
   landingLinks: Pick<SessionLandingRepository, "list" | "setLanded">;
   replyStopPoll?: { intervalMs: number; attempts: number };

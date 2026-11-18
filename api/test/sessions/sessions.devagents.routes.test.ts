@@ -355,7 +355,7 @@ describe("dev agent", () => {
   });
 
   describe("its landing events", () => {
-    // `dev-agent` BR-07: a « Prêt » landing entry selo wrote for one of the project's worktrees (`project` BR-10).
+    // `dev-agent` BR-07: a « Prêt » landing entry selo wrote for one of the project's worktrees (`project` BR-07).
     const FREE_ID = "9b3e5a10-4d7c-4e28-b6f1-2a8c0d9e7f53";
     const WORKTREE = "tag-filter";
     const worktree = () => `${root}/.claude/worktrees/${WORKTREE}`;

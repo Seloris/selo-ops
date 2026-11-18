@@ -10,7 +10,7 @@ export type SeloMode = "manual" | "supervised" | "auto";
 // `workbench` FR-01: « À lander » on opening, and for an address naming no known segment.
 export const tabOf = (value: string | null): Tab => (value === "ideas" ? "ideas" : "landings");
 
-// `project` BR-10: an orphan entry reads « Orphelin », whatever selo wrote.
+// `project` BR-07: an orphan entry reads « Orphelin », whatever selo wrote.
 export const statusOf = (e: Pick<LandingEntry, "status" | "isOrphan">): EntryStatus => (e.isOrphan ? "orphan" : e.status);
 
 export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status}` as MessageKey);

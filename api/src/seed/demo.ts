@@ -192,7 +192,7 @@ const SESSIONS: DemoSession[] = [
     files: [".planning/blueprints/2026-10-22-session-archive.md"] },
   { id: "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49", project: "ledger-api", flow: "free", skill: "grill", phase: "turn-ended", age: 1020, origin: "cli", stoppedAge: 1000,
     request: "Export CSV des factures", model: SONNET, effort: "medium", perms: "default", blockers: ["not-done"] },
-  // `workbench` FR-02, sessions-live FR-105: a worktree's work squashed, its landing entry « Prêt » (`project` BR-10).
+  // `workbench` FR-02, sessions-live FR-105: a worktree's work squashed, its landing entry « Prêt » (`project` BR-07).
   { id: "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845", project: "atelier-web", worktree: "size-guide", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 900, origin: "cli",
     request: "Ajouter un guide des tailles sur la fiche produit", model: OPUS, effort: "high", perms: "auto", blockers: [],
     recap: "Guide des tailles ajouté sur la fiche produit, travail squashé et prêt à lander.",
@@ -521,7 +521,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     components: [{ name: "api", mode: "demo", url: "http://localhost:3121", pid: process.pid }, { name: "web", mode: "demo", url: "http://localhost:5201", pid: process.pid }],
   });
 
-  // `project` BR-10, `workbench` FR-02: atelier-web's landing entries, one per status shown, an orphan and an unreadable file.
+  // `project` BR-07, `workbench` FR-02: atelier-web's landing entries, one per status shown, an orphan and an unreadable file.
   const landingsDir = join(`${ROOT}/atelier-web`, ".git", "selo", "landings");
   const landing = (worktree: string, rec: object) => writeJson(landingsDir, `${worktree}.json`, {
     worktree, path: worktreeRootOf("atelier-web", worktree), branch: `claude/${worktree}`, baseBranch: "main", changelog: null, blueprint: null, reason: null, ...rec,

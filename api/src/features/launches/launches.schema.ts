@@ -34,7 +34,7 @@ export const launchSessionSchema = z
     name: z.string().trim().max(NAME_MAX).optional(),
     // bugs FR-05: the bug whose fix this session is; once started, the bug turns « lancé » (`bug-monitor` BR-09).
     bugId: z.string().regex(BUG_ID_PATTERN).optional(),
-    // `session` BR-47: the worktree whose landing entry (`project` BR-10) this session lands.
+    // `session` BR-47: the worktree whose landing entry (`project` BR-07) this session lands.
     landing: z.string().regex(WORKTREE_NAME).optional(),
   })
   .meta({ id: "LaunchSession" });

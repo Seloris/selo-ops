@@ -16,7 +16,7 @@ const childEventSchema = z.object({
   question: z.string().nullable(),
   recap: z.string().nullable(),
 });
-// `dev-agent` BR-07: a worktree to land, from its landing entry (`project` BR-10), and what to do with it.
+// `dev-agent` BR-07: a worktree to land, from its landing entry (`project` BR-07), and what to do with it.
 const landEventSchema = z.object({
   land: z.object({ worktree: z.string(), sha: z.string(), branch: z.string(), subject: z.string(), how: z.enum(["now", "ask", "yes"]) }),
 });

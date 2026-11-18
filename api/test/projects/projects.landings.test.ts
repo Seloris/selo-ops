@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseIdeas } from "../../src/features/projects/projects.landings.js";
 
-// `project` BR-11: the ideas of `.planning/ideas.md`, read in the file's order.
+// `project` BR-08: the ideas of `.planning/ideas.md`, read in the file's order.
 
 describe("parseIdeas", () => {
   it("reads one scope per section and one idea per dated line, its bold title apart", () => {

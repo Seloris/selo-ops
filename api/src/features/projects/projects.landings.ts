@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { SessionFile } from "../sessions/sessions.export.js";
 
-// `project` BR-10: a worktree's name, as selo names its entry file; nothing else reaches a path.
+// `project` BR-07: a worktree's name, as selo names its entry file; nothing else reaches a path.
 export const WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const SHA = /^[0-9a-f]{4,40}$/i;
 
@@ -108,7 +108,7 @@ const ITEM = /^-\s+(\d{4}-\d{2}-\d{2})\s+[—–-]\s+(.*)$/;
 const BOLD = /^\*\*(.+?)(?::\*\*|\*\*:)\s*(.*)$/;
 const PLAIN = /^([^:]+):\s*(.*)$/;
 
-// `project` BR-11: one scope per `## {scope}` section, one idea per `- {date} — **{title}:** {text}` line, read too with
+// `project` BR-08: one scope per `## {scope}` section, one idea per `- {date} — **{title}:** {text}` line, read too with
 // `-` in place of `—` and with no bold.
 export function parseIdeas(markdown: string): Idea[] {
   let scope: string | null = null;

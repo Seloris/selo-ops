@@ -100,7 +100,7 @@ export const projectSchema = z
     mockups: z.array(mockupSchema),
     ideaCount: z.number().int(),
     debtCount: z.number().int(),
-    // `project` BR-10: its landing entries read, and those « Prêt » not orphan.
+    // `project` BR-07: its landing entries read, and those « Prêt » not orphan.
     landingCount: z.number().int(),
     landingReadyCount: z.number().int(),
     // The live sessions in its base checkout or one of its worktrees.
@@ -116,7 +116,7 @@ export const projectParamsSchema = z.object({ id: z.string().min(1) });
 export const projectFileQuerySchema = z.object({ path: z.string().min(1) });
 export const projectFileResponseSchema = z.object({ path: z.string(), text: z.string() }).meta({ id: "ProjectFile" });
 
-// `project` BR-10: a landing entry selo wrote for one of the project's worktrees.
+// `project` BR-07: a landing entry selo wrote for one of the project's worktrees.
 export const landingEntrySchema = z
   .object({
     worktree: z.string(),
@@ -142,7 +142,7 @@ export const landingEntrySchema = z
 // Newest first; `skippedFiles`: the entry files that could not be read.
 export const landingsResponseSchema = z.object({ entries: z.array(landingEntrySchema), skippedFiles: z.array(z.string()) }).meta({ id: "LandingsResponse" });
 
-// `project` BR-11: one idea of `.planning/ideas.md`, in the file's order.
+// `project` BR-08: one idea of `.planning/ideas.md`, in the file's order.
 export const ideaSchema = z
   .object({ scope: z.string().nullable(), date: z.string(), title: z.string().nullable(), text: z.string() })
   .meta({ id: "Idea" });

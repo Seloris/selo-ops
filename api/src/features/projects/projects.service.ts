@@ -132,7 +132,7 @@ function slotsOf({ base, worktrees }: Checkouts, slots: SlotReader): ProjectSlot
     .sort((a, b) => a.number - b.number);
 }
 
-// `project` BR-10: the repository's entries, each orphan when its worktree is none of the project's worktrees the export
+// `project` BR-07: the repository's entries, each orphan when its worktree is none of the project's worktrees the export
 // lists; newest first.
 function landingsOf({ base, worktrees }: Checkouts, landings: LandingReader, files: SessionFile[]): LandingsResponse {
   if (base.repo == null) return { entries: [], skippedFiles: [] };
@@ -320,7 +320,7 @@ export function createProjectService({
         throw new AppError(502, "worktree_open_failed", error instanceof Error ? error.message : String(error));
       }
     },
-    // `project` BR-11: read, never written.
+    // `project` BR-08: read, never written.
     ideas: (id: string): Idea[] => parseIdeas(planning.read(groupOf(id).group.base.root, IDEAS_FILE) ?? ""),
     // `dev-agent` BR-01: the project's own checkout.
     rootOf: (id: string): string => {
