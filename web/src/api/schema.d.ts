@@ -2870,6 +2870,10 @@ export interface components {
                 /** @enum {string} */
                 status: "ready" | "failed";
             } | null;
+            landingVersion: {
+                version: string;
+                isPlanned: boolean;
+            } | null;
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];

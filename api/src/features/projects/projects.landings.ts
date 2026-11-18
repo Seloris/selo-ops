@@ -125,6 +125,27 @@ export function landedSessionOf(files: SessionFile[], path: string, sha: string)
   return found[0]?.sessionId ?? null;
 }
 
+// sessions-live FR-105: the version a landing gives, from the base checkout: the heading of the changelog that holds the
+// entry once the landing wrote it, else, planned, the next minor of VERSION (a major is the landing's choice, known once its
+// heading is written). Null without an entry's changelog line or a readable version.
+export function landingVersionOf(mainRoot: string, changelog: string | null): { version: string; isPlanned: boolean } | null {
+  if (changelog === null || changelog === "") return null;
+  try {
+    const lines = readFileSync(join(mainRoot, ".planning", "changelog.md"), "utf8").split(/\r?\n/);
+    const at = lines.findIndex((l) => l.includes(changelog));
+    const heading = at < 0 ? undefined : /^## (\d+\.\d+) — /.exec(lines.slice(0, at).reverse().find((l) => l.startsWith("## ")) ?? "");
+    if (heading?.[1] !== undefined) return { version: heading[1], isPlanned: false };
+  } catch {
+    // No changelog to read: planned below.
+  }
+  try {
+    const current = /^(\d+)\.(\d+)$/.exec(readFileSync(join(mainRoot, "VERSION"), "utf8").trim());
+    return current ? { version: `${current[1]}.${Number(current[2]) + 1}`, isPlanned: true } : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface Idea {
   scope: string | null;
   date: string;

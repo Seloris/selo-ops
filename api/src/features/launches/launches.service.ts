@@ -142,7 +142,7 @@ export function createLaunchService({
       // show it; the session started whatever the record does.
       if (sessionId !== null && landed !== null) {
         try {
-          await landings.save({ sessionId, worktree: landed.worktree, worktreePath: landed.path, sha: landed.sha, landedSessionId: landed.sessionId, linkedAt: clock.now() });
+          await landings.save({ sessionId, worktree: landed.worktree, worktreePath: landed.path, sha: landed.sha, landedSessionId: landed.sessionId, changelog: landed.changelog, linkedAt: clock.now() });
         } catch (error) {
           console.error("landing link not recorded:", error instanceof Error ? error.message : error);
         }

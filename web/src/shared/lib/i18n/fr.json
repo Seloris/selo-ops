@@ -1469,6 +1469,8 @@
   "sessions.detail.landing.landed": "Landé par {title}",
   "sessions.detail.landing.ready": "Prêt à lander",
   "sessions.detail.landing.failed": "Landing en échec",
+  "sessions.detail.landing.version": "Version v{version}",
+  "sessions.detail.landing.versionPlanned": "Version v{version} prévue",
   "workbench.page.title": "Atelier · {project}",
   "workbench.page.mode": "Mode : {mode}",
   "workbench.page.tabs": "Segments de l'atelier",

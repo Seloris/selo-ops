@@ -589,6 +589,9 @@ export function SessionDetail({
             {t(`sessions.detail.landing.${landing.line.kind}`, { title: titleText(landing.line.session) })}
           </button>
         )}
+        {s.landingVersion !== null && (
+          <span className={styles.mono}>{t(s.landingVersion.isPlanned ? "sessions.detail.landing.versionPlanned" : "sessions.detail.landing.version", { version: s.landingVersion.version })}</span>
+        )}
         {landing.line?.kind === "entry" && landing.entryTo !== null && (
           <Link className={styles.launchedBy} to={landing.entryTo}>
             {t(landing.line.status === "ready" ? "sessions.detail.landing.ready" : "sessions.detail.landing.failed")}

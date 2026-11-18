@@ -623,6 +623,32 @@ describe("dev agent", () => {
         expect(after.find((s) => s.id === FREE_ID)).toMatchObject({ landedBy: LANDING_ID, landingEntry: { worktree: WORKTREE, status: "ready" } });
       });
 
+      it("gives the landing and the session it lands the version the landing gives, planned until its changelog heading is written", async () => {
+        // Arrange
+        await arrange();
+        entry({ changelog: "Added — Tag filter." });
+        writeFileSync(join(root, "VERSION"), "0.9\n");
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+        await request(ctx.app)
+          .post(`/v1/projects/${projectId}/sessions`)
+          .send({ folder: root, command: "Land the worktree tag-filter", title: "Land tag-filter", isAutoMode: true, landing: WORKTREE, parentSessionId: DEV_ID })
+          .expect(201);
+        file(LANDING_ID, "working");
+        ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done", commits: [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] }) }));
+
+        // Act
+        const planned = await list();
+        mkdirSync(join(root, ".planning"), { recursive: true });
+        writeFileSync(join(root, ".planning", "changelog.md"), "# Changelog\n\n## 1.0 — 2026-11-18\n\n- Added — Tag filter.\n\n## 0.9 — 2026-11-01\n\n- Fixed — Older.\n");
+        const written = await list();
+
+        // Assert
+        for (const id of [LANDING_ID, FREE_ID]) {
+          expect(planned.find((s) => s.id === id)?.landingVersion).toEqual({ version: "0.10", isPlanned: true });
+          expect(written.find((s) => s.id === id)?.landingVersion).toEqual({ version: "1.0", isPlanned: false });
+        }
+      });
+
       it("gives a worktree's session its « Prêt » or « Échec » entry before any landing", async () => {
         // Arrange
         seedWorktree();

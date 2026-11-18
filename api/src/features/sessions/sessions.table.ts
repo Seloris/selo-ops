@@ -112,6 +112,8 @@ export const sessionLandings = pgTable("session_landings", {
   worktreePath: text().notNull(),
   sha: text().notNull(),
   landedSessionId: text(),
+  // The entry's changelog entry, as landing.mjs wrote it, to find the version the landing gave (sessions-live FR-105).
+  changelog: text(),
   linkedAt: timestamp({ withTimezone: true }).notNull(),
 });
 

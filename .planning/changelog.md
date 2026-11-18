@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.9 — 2026-11-18
+
+- Changed — A landing no longer asks for the version: it is the minor, except for a big feature (a blueprint's work), which still asks. The landing session and the session it lands show the version the landing gives (« Version v0.8 prévue » until the landing wrote it).
+
 ## 0.8 — 2026-11-18
 
 - Added — The Atelier's « Lancer le landing » starts the landing of a ready worktree right from its entry, even in a project with no dev agent; it stays disabled once that landing is started.

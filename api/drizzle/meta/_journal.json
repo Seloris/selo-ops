@@ -176,6 +176,13 @@
       "when": 1795004572791,
       "tag": "0024_session_landings",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795015773362,
+      "tag": "0025_landing_changelog",
+      "breakpoints": true
     }
   ]
 }

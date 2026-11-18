@@ -13,7 +13,7 @@ import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
-import { landedSessionOf, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
+import { landedSessionOf, landingVersionOf, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import type { SessionArchiveRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
@@ -81,7 +81,7 @@ function slotOf(folder: string, projectId: string, runsOf: (repo: string) => Slo
 }
 
 // `session` BR-47, sessions-live FR-105: filled by the list, from the landing links and entries.
-type LandingFields = "isLanding" | "landingOf" | "landedBy" | "landingEntry";
+type LandingFields = "isLanding" | "landingOf" | "landedBy" | "landingEntry" | "landingVersion";
 
 // The export keeps a session's latest 100 runs, subagents included.
 const EXPORT_MAX_RUNS = 100;
@@ -768,6 +768,11 @@ export function createSessionService({
         const entry = entriesOf(projectId).find((e) => e.worktree === lastSegment(root));
         return entry === undefined || entry.status === "landing" ? null : { worktree: entry.worktree, status: entry.status };
       };
+      const linkOfLanding = new Map(landingLinksNow.map((l) => [l.sessionId, l]));
+      const landingVersionOfSession = (session: { id: string; projectId: string }): Session["landingVersion"] => {
+        const link = linkOfLanding.get(landingOfId.has(session.id) ? session.id : (landedById.get(session.id) ?? ""));
+        return link === undefined ? null : landingVersionOf(mainRootOf(session.projectId), link.changelog);
+      };
       const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | LandingFields>): Session => ({
         ...session,
         ...launchRequestOf(session.id),
@@ -783,6 +788,7 @@ export function createSessionService({
         landingOf: landingOfId.get(session.id) ?? null,
         landedBy: landedById.get(session.id) ?? null,
         landingEntry: landingEntryOf(session.folder, session.projectId),
+        landingVersion: landingVersionOfSession(session),
       });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.

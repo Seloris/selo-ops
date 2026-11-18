@@ -164,6 +164,9 @@ export const sessionSchema = z
     // sessions-live FR-105: the « Prêt » or « Échec » entry of the session's worktree, landed or not (a landing that failed
     // keeps its « Échec »); null otherwise.
     landingEntry: z.object({ worktree: z.string(), status: z.enum(["ready", "failed"]) }).nullable(),
+    // sessions-live FR-105: the version the landing gives, on the landing session and the session it lands once linked; planned
+    // until the landing wrote its changelog heading; null when the entry has no changelog line or VERSION cannot be read.
+    landingVersion: z.object({ version: z.string(), isPlanned: z.boolean() }).nullable(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.

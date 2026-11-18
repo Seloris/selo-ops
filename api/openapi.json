@@ -469,6 +469,24 @@
               "status"
             ]
           },
+          "landingVersion": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "isPlanned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "version",
+              "isPlanned"
+            ]
+          },
           "question": {
             "type": [
               "string",
@@ -798,6 +816,7 @@
           "landingOf",
           "landedBy",
           "landingEntry",
+          "landingVersion",
           "question",
           "permissionTool",
           "waits",
