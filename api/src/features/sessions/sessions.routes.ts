@@ -3,7 +3,7 @@ import { inputOf, validate } from "../../shared/validate.js";
 import type { Agents } from "./sessions.agents.js";
 import type { BugMonitor } from "./sessions.bugmonitor.js";
 import type { DevAgents } from "./sessions.devagents.js";
-import { agentParamsSchema, agentSwitchBodySchema, bugAnalysisBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, bugAnalysisBodySchema, consultBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -12,6 +12,7 @@ const agentSwitch = { params: agentParamsSchema, body: agentSwitchBodySchema };
 const bugAnalysis = { params: sessionParamsSchema, body: bugAnalysisBodySchema };
 const note = { params: sessionParamsSchema, body: noteBodySchema };
 const name = { params: sessionParamsSchema, body: nameBodySchema };
+const consult = { params: sessionParamsSchema, body: consultBodySchema };
 const reply = { params: sessionParamsSchema, body: replyBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
@@ -55,6 +56,11 @@ export function sessionsRoutes({
   });
   router.put("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {
     await sessions.archive(inputOf<typeof byId>(res).params.id);
+    res.status(204).end();
+  });
+  router.put("/v1/sessions/:id/consulted", validate(consult), async (_req, res) => {
+    const { params, body } = inputOf<typeof consult>(res);
+    await sessions.consult(params.id, body.runId);
     res.status(204).end();
   });
   router.post("/v1/sessions/:id/stop", validate(byId), async (_req, res) => {

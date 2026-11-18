@@ -312,6 +312,9 @@ export const replyBodySchema = z.object({
 });
 export type ReplyBody = z.infer<typeof replyBodySchema>;
 
+// sessions-live FR-111, `session` BR-40: the run the detail showed in « Job done ».
+export const consultBodySchema = z.object({ runId: z.string().min(1).max(200) });
+
 export const BUG_ANALYSIS_MAX = 2000;
 // `bug-monitor` BR-08: the person's text, trimmed before the length check; blank or left out, none.
 export const bugAnalysisBodySchema = z.object({ text: z.string().trim().max(BUG_ANALYSIS_MAX).optional() });
@@ -483,6 +486,17 @@ registry.registerPath({
     409: problem("A session Selo Ops launched that the export has not seen yet (launch_not_seen)"),
     502: problem("Claude Code was not found, or failed to stop the session: its own words as the detail"),
     504: problem("Claude Code did not stop the session within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/v1/sessions/{id}/consulted",
+  summary: "Record that the person consulted this run of the session in « Job done »; a child its parent named is then archived on the watch's next tick (`session` BR-40)",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: consultBodySchema } } } },
+  responses: {
+    204: { description: "Recorded" },
+    404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
   },
 });
 

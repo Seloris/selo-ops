@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import { sessionArchives, sessionLandings, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionLanding, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
+import { sessionArchives, sessionConsultations, sessionLandings, sessionLaunches, sessionLinks, sessionNames, sessionNextLaunches, sessionNotes, sessionOrchestrators, sessionParents, sessionStops, type SessionArchive, type SessionConsultation, type SessionLanding, type SessionLaunch, type SessionLink, type SessionName, type SessionNextLaunch, type SessionNote, type SessionOrchestrator, type SessionParent, type SessionStop } from "./sessions.table.js";
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
@@ -19,6 +19,24 @@ export function createSessionArchiveRepository(db: Database): SessionArchiveRepo
     },
     remove: async (sessionId) => {
       await db.delete(sessionArchives).where(eq(sessionArchives.sessionId, sessionId));
+    },
+  };
+}
+
+// `session` BR-40: the person's consultation of a child's « Job done », one per session, its latest run.
+export interface SessionConsultationRepository {
+  list(): Promise<SessionConsultation[]>;
+  save(consultation: SessionConsultation): Promise<void>;
+}
+
+export function createSessionConsultationRepository(db: Database): SessionConsultationRepository {
+  return {
+    list: () => db.select().from(sessionConsultations),
+    save: async (consultation) => {
+      await db
+        .insert(sessionConsultations)
+        .values(consultation)
+        .onConflictDoUpdate({ target: sessionConsultations.sessionId, set: { runId: consultation.runId, consultedAt: consultation.consultedAt } });
     },
   };
 }

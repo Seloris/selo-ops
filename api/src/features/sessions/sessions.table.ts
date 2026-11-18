@@ -118,3 +118,12 @@ export const sessionLandings = pgTable("session_landings", {
 });
 
 export type SessionLanding = typeof sessionLandings.$inferSelect;
+
+// The person's consultation of a child session's « Job done » (`session` BR-40), tied to the run it was made on.
+export const sessionConsultations = pgTable("session_consultations", {
+  sessionId: text().primaryKey(),
+  runId: text().notNull(),
+  consultedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+export type SessionConsultation = typeof sessionConsultations.$inferSelect;

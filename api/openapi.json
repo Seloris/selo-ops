@@ -4257,6 +4257,56 @@
         }
       }
     },
+    "/v1/sessions/{id}/consulted": {
+      "put": {
+        "summary": "Record that the person consulted this run of the session in « Job done »; a child its parent named is then archived on the watch's next tick (`session` BR-40)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded"
+          },
+          "404": {
+            "description": "The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sessions/{id}/stop": {
       "post": {
         "summary": "Stop a CLI session through Claude Code's stop of its background job; it reads « Arrêtée » until a new run starts",

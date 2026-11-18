@@ -4,13 +4,14 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
-import { sessionArchives, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionConsultations, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, API_URL } from "../setup.js";
 
 // `session` BR-38 to BR-40: a session's parent recorded at Selo Ops' launch and listed with it, an orchestrator's
-// instructions, a child its parent named stopped and archived on « Job done » (a fake launcher and stopper here, never `claude`).
+// instructions, a child its parent named stopped and archived on « Job done » once the person consulted it (a fake launcher
+// and stopper here, never `claude`).
 
 const PARENT_ID = "7d2c9e41-3a5b-4f80-9c16-b0e4a8d2f357";
 const slash = (path: string) => path.replace(/\\/g, "/");
@@ -233,12 +234,32 @@ describe("sub-sessions", () => {
       return { file, watch };
     };
 
-    it("stops, then archives, a child its parent named once it enters « Job done »", async () => {
+    // sessions-live FR-111: the person leaves the detail that showed this run in « Job done ».
+    const consult = (runId: string) => request(ctx.app).put(`/v1/sessions/${LAUNCHED_SESSION_ID}/consulted`).send({ runId }).expect(204);
+
+    it("leaves listed a child its parent named that enters « Job done », until the person consulted it", async () => {
       // Arrange
       const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
 
       // Act
       move(file, "job-done");
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+      expect(ctx.stops).toEqual([]);
+      expect((await listed(LAUNCHED_SESSION_ID))?.state).toBe("job-done");
+    });
+
+    it("stops, then archives, a child its parent named in « Job done » once the person consulted that run", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      move(file, "job-done");
+      await watch.tick();
+
+      // Act
+      await consult(file.current!.id);
       await watch.tick();
 
       // Assert
@@ -268,6 +289,7 @@ describe("sub-sessions", () => {
       const current = { ...file.current!, phase: "job-done" as const };
       ctx.seed.session({ ...file, status: "ended", current, runs: [current] });
       await watch.tick();
+      await consult(current.id);
       await request(ctx.app).put(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
       await watch.tick();
       await request(ctx.app).delete(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
@@ -280,13 +302,14 @@ describe("sub-sessions", () => {
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
     });
 
-    it("keeps a child in a worktree not landed yet on « Job done », then archives it once landed", async () => {
+    it("keeps a consulted child in a worktree not landed yet on « Job done », then archives it once landed", async () => {
       // Arrange
       const { file, watch, entryFile } = await startWorktreeChild();
 
       // Act
       move(file, "job-done");
       await watch.tick();
+      await consult(file.current!.id);
       await watch.tick();
       const before = await listed(LAUNCHED_SESSION_ID);
       // The landing removes its entry (selo's rules, « Land »).
@@ -296,6 +319,89 @@ describe("sub-sessions", () => {
       // Assert
       expect(before).toMatchObject({ state: "job-done", isArchived: false });
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now() }]);
+    });
+
+    it("leaves a landed child in « Job done » until the person consulted it", async () => {
+      // Arrange
+      const { file, watch, entryFile } = await startWorktreeChild();
+      move(file, "job-done");
+      await watch.tick();
+
+      // Act
+      rmSync(entryFile);
+      await watch.tick();
+      const before = await ctx.db.select().from(sessionArchives);
+      await consult(file.current!.id);
+      await watch.tick();
+
+      // Assert
+      expect(before).toEqual([]);
+      expect(await ctx.db.select().from(sessionArchives)).toHaveLength(1);
+    });
+
+    it("never archives on a consultation of an earlier run", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      move(file, "job-done");
+      await watch.tick();
+
+      // Act
+      await consult("an-earlier-run");
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionConsultations)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: "an-earlier-run", consultedAt: ctx.clock.now() }]);
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    it("keeps one consultation per session, the latest run's, which then archives", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      move(file, "job-done");
+      await watch.tick();
+      await consult("an-earlier-run");
+
+      // Act
+      await consult(file.current!.id);
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionConsultations)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, consultedAt: ctx.clock.now() }]);
+      expect(await ctx.db.select().from(sessionArchives)).toHaveLength(1);
+    });
+
+    it("leaves a child already in « Job done » when the watch started listed, consulted or not", async () => {
+      // Arrange
+      await launch({ parentSessionId: PARENT_ID }).expect(201);
+      const file = seen("job-done");
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      await consult(file.current!.id);
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    it("never counts the reading of its conversation as a consultation", async () => {
+      // Arrange
+      const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
+      move(file, "job-done");
+      await watch.tick();
+
+      // Act
+      await request(ctx.app).get(`/v1/sessions/${LAUNCHED_SESSION_ID}/conversation`);
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+    });
+
+    it("returns 404 for the consultation of a session it does not know, and 400 without a run", async () => {
+      await request(ctx.app).put("/v1/sessions/0f9e8d7c-6b5a-4f32-9e10-a2b3c4d5e6f7/consulted").send({ runId: "run-1" }).expect(404);
+      await request(ctx.app).put(`/v1/sessions/${LAUNCHED_SESSION_ID}/consulted`).send({}).expect(400);
     });
 
     it("archives nothing for a child whose stop fails, and still archives the other children", async () => {
@@ -311,9 +417,13 @@ describe("sub-sessions", () => {
       await watch.tick();
       ctx.answerStop(() => (ctx.stops.length === 1 ? Promise.reject(new StopError("stop-failed", "No background session")) : Promise.resolve()));
 
-      // Act
       move(first, "job-done");
       move(second, "job-done");
+      await watch.tick();
+      await consult(first.current!.id);
+      await request(ctx.app).put(`/v1/sessions/${other}/consulted`).send({ runId: second.current!.id }).expect(204);
+
+      // Act
       await watch.tick();
 
       // Assert
@@ -328,6 +438,8 @@ describe("sub-sessions", () => {
 
       // Act
       move(file, "job-done");
+      await watch.tick();
+      await consult(file.current!.id);
       await watch.tick();
 
       // Assert
@@ -350,6 +462,8 @@ describe("sub-sessions", () => {
       // Arrange
       const { file, watch } = await startChild({ parentSessionId: PARENT_ID });
       move(file, "job-done");
+      await watch.tick();
+      await consult(file.current!.id);
       await watch.tick();
       await request(ctx.app).delete(`/v1/sessions/${LAUNCHED_SESSION_ID}/archive`).expect(204);
 

@@ -14,7 +14,7 @@ import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
 import { landedSessionOf, landingVersionOf, readLandingBase, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
-import type { SessionArchiveRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
+import type { SessionArchiveRepository, SessionConsultationRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
@@ -542,6 +542,7 @@ export function createSessionService({
   opsExport,
   outsideSessions,
   archives,
+  consultations,
   notes,
   names,
   stops,
@@ -570,6 +571,8 @@ export function createSessionService({
   opsExport: OpsExportReader;
   outsideSessions: OutsideSessionReader;
   archives: SessionArchiveRepository;
+  // `session` BR-40: the person's consultation of a child's « Job done », read by its archive.
+  consultations: SessionConsultationRepository;
   notes: SessionNoteRepository;
   names: SessionNameRepository;
   stops: SessionStopRepository;
@@ -698,9 +701,10 @@ export function createSessionService({
   // `session` BR-40: the runs of children archived on their « Job done »; shortcut: in memory, a restart forgets them,
   // harmless since only a state change seen by the watch archives.
   const autoArchived = new Set<string>();
-  // `session` BR-40: the runs of children done whose worktree's landing entry still waits; shortcut: in memory, a restart
-  // forgets them and leaves them in « Job done » for the person to archive; an entry « landing » reads as landed.
-  const awaitingLanding = new Set<string>();
+  // `session` BR-40: the runs of children the watch saw enter « Job done », waiting for the person's consultation and, in a
+  // worktree, for its landing entry to go; shortcut: in memory, a restart forgets them and leaves them in « Job done » for
+  // the person to archive; an entry « landing » reads as landed.
+  const awaitingArchive = new Set<string>();
 
   // A session's transcript and folder: undefined when the session is neither the export's nor running outside selo.
   const transcriptOf = async (id: string): Promise<{ path: string | null; folder: string } | undefined> => {
@@ -951,34 +955,40 @@ export function createSessionService({
       await archives.remove(id);
     },
 
-    // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » is archived as « Archiver »
+    // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » waits until the person consulted
+    // that run (sessions-live FR-111) and, in a worktree, until its landing entry goes, then is archived as « Archiver »
     // does, stopped first; once per run, so that a child the person unarchived waits for a new run. A failed stop archives
     // nothing and is logged, the tick going on with the other children.
-    // A child in a worktree whose landing entry is still there (not landed) waits in « Job done » until the entry goes.
     async archiveDoneChildren(changed: Session[], list: Session[]): Promise<void> {
       const key = (s: Session) => `${s.id} ${s.runId}`;
       const entered = changed.filter((s) => s.state === "job-done" && !s.isArchived && s.parentId !== null && !autoArchived.has(key(s)));
+      if (entered.length > 0) {
+        const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
+        for (const s of entered) if (named.has(s.id)) awaitingArchive.add(key(s));
+      }
       // A waiting child the person archived leaves the wait: unarchived, it waits for a new run, as any child unarchived.
-      for (const s of list) if (s.isArchived) awaitingLanding.delete(key(s));
-      const landed = list.filter((s) => awaitingLanding.has(key(s)) && s.state === "job-done" && s.landingEntry === null && !entered.some((e) => e.id === s.id));
-      const done = [...entered, ...landed];
-      if (done.length === 0) return;
-      const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
-      for (const s of done.filter((d) => named.has(d.id))) {
+      for (const s of list) if (s.isArchived) awaitingArchive.delete(key(s));
+      const ready = list.filter((l) => awaitingArchive.has(key(l)) && l.state === "job-done" && l.landingEntry === null);
+      if (ready.length === 0) return;
+      const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
+      for (const s of ready) {
         try {
+          if (consulted.get(s.id) !== s.runId) continue;
           // A reply since the list started a new run: never stopped nor archived for the run it no longer is.
           if ((await findSession(s.id)).runId !== s.runId) continue;
-          if (s.landingEntry !== null) {
-            awaitingLanding.add(key(s));
-            continue;
-          }
-          awaitingLanding.delete(key(s));
+          awaitingArchive.delete(key(s));
           await service.archive(s.id);
           autoArchived.add(key(s));
         } catch (error) {
           console.error(`child ${s.id} not archived:`, error instanceof AppError ? `${error.code} ${error.message}` : error);
         }
       }
+    },
+
+    // sessions-live FR-111, `session` BR-40: the person left the detail of a session that showed this run in « Job done ».
+    async consult(id: string, runId: string): Promise<void> {
+      await findSession(id);
+      await consultations.save({ sessionId: id, runId, consultedAt: clock.now() });
     },
 
     // sessions-live FR-64, `session` BR-26: a CLI session, open, not stopped yet, whose job id is known.

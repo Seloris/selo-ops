@@ -251,16 +251,20 @@ describe("orchestrator events", () => {
       expect(ctx.stops).toEqual([]);
     });
 
-    it("still archives a child done, after queuing its « Job done »", async () => {
+    it("queues a child's « Job done » and archives it only once the person consulted it (`session` BR-40)", async () => {
       // Arrange
       const { child, watch } = await start("working");
 
       // Act
       move(child, "job-done");
       await watch.tick();
+      const before = await ctx.db.select().from(sessionArchives);
+      await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/consulted`).send({ runId: child.current!.id }).expect(204);
+      await watch.tick();
 
       // Assert
       expect(await queued()).toEqual({ [ORCHESTRATOR_ID]: [expect.objectContaining({ sessionId: CHILD_ID, state: "job-done" })] });
+      expect(before).toEqual([]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: CHILD_ID, runId: child.current!.id, archivedAt: ctx.clock.now() }]);
     });
 
