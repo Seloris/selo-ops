@@ -6,7 +6,7 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 
 ## Header
 
-- **FR-01** — The Dashboard Projet is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind; « Fermer », Échap or a click outside close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « PR · {n} » and « Idées · {n} », the one chosen kept in the address, « PR » on opening (an address naming another segment opens « PR »), the project's « Journal » beside them on the right (FR-12).
+- **FR-01** — The Dashboard Projet is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind: on Projects, over the whole page, a click outside closing it; on Sessions live, in the zone of a session's detail, over the open session or in its place when none is open, the list compact on its left and usable (`sessions-live` FR-82; in the full screen of `sessions-live` FR-37, over the centre and the panel), so that the person keeps the sessions in sight (below 1024 px, over the whole page as on Projects); « Fermer » or Échap close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « PR · {n} » and « Idées · {n} », the one chosen kept in the address, « PR » on opening (an address naming another segment opens « PR »), the project's « Journal » beside them on the right (FR-12).
 
 ## Pull requests
 

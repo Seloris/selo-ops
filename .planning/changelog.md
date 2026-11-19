@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.29 — 2026-11-19
+
+- Changed — In Sessions live, the « Dashboard Projet » opens in the place of the session's detail, over the open session or in its place when none is open, so the list of sessions stays in sight on the left; on the Projects page it still opens as a window over the page.
+
 ## 0.28 — 2026-11-19
 
 - Changed — The bug monitor and the orchestrators, dev agent included, wake only for what asks them to act, a burst of events reaching them as one message after 30 s of calm (2 min at most); the bug monitor starts fresh once its context passes 150 000 tokens, or each day after 04:00, while idle.

@@ -42,7 +42,8 @@ const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
 
 // `workbench` FR-01 to FR-12: a project's Dashboard Projet, in a window over the page it was opened from; its landing entries and
 // its ideas, the segment and the item picked kept in the address (`?tab=`, `?entry=`, `?idea=`, beside `?atelier=`), its journal on the right.
-export function WorkbenchModal({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+// `isInline`: in Sessions live, in the zone of the session's detail, the list usable beside it.
+export function WorkbenchModal({ projectId, isInline = false, onClose }: { projectId: string; isInline?: boolean; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get("tab"));
   const landings = useLandingsQuery(projectId);
@@ -205,6 +206,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
       title={t("workbench.page.title", { project: project?.name ?? "…" })}
       subtitle={mode !== null ? t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) }) : undefined}
       size="wide"
+      inline={isInline}
       closeLabel={t("workbench.page.close")}
       onClose={onClose}
     >

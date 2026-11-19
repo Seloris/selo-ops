@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
-import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
+import { useCloseWorkbench, useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
 import { useHandOffMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
@@ -142,6 +142,7 @@ interface ToastState {
 
 // sessions-live FR-27, FR-84: three columns from 1024 px, one below.
 const NARROW = "(max-width: 1023px)";
+const WorkbenchModal = lazy(async () => ({ default: (await import("../../workbench/pages/WorkbenchModal.tsx")).WorkbenchModal }));
 const subscribeNarrow = (onChange: () => void) => {
   const media = window.matchMedia(NARROW);
   media.addEventListener("change", onChange);
@@ -186,6 +187,9 @@ export function SessionsLivePage() {
   const usageQuotas = useUsageQuotasQuery();
   const [params, setParams] = useSearchParams();
   const selectedId = params.get("session");
+  // `workbench` FR-01: the project whose Dashboard Projet is open, in the zone of a session's detail.
+  const workbenchId = params.get("atelier");
+  const closeWorkbench = useCloseWorkbench();
 
   const [settings, setSettings] = useState(readSettings);
   const [isFiltersOpen, setFiltersOpen] = useState(false);
@@ -360,9 +364,15 @@ export function SessionsLivePage() {
 
   // Échap closes « Affichage et filtres » first, then leaves the full screen, then closes the session, then leaves
   // selection mode; an open dialog takes it for itself.
+  // `workbench` FR-01: Échap closes the Dashboard Projet first, beside the list; a window over it (a confirmation, a form) takes it for itself.
+  const onWorkbenchEscape = useEffectEvent(() => {
+    if (!document.querySelector("dialog:modal")) closeWorkbench();
+  });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || isDialogOpen) return;
+      if (e.key !== "Escape") return;
+      if (workbenchId !== null) return onWorkbenchEscape();
+      if (isDialogOpen) return;
       if (isFiltersOpen) setFiltersOpen(false);
       else if (isFullscreen) setFullscreen(false);
       else if (selectedId) closeDetail();
@@ -370,7 +380,7 @@ export function SessionsLivePage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isFiltersOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending]);
+  }, [isFiltersOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending, workbenchId]);
 
   // sessions-live FR-58: Z switches the zen mode; FR-07: « / » focuses the search, while the list shows.
   const onZenKey = useEffectEvent(toggleZen);
@@ -738,7 +748,9 @@ export function SessionsLivePage() {
   // sessions-live FR-09: the pinned sessions come first.
   const pinnedIds = new Set(sessions.filter((s) => flags.isFlagged(s.id)).map((s) => s.id));
   const isList = settings.view === "list";
-  const isPanelOpen = selected !== null;
+  // sessions-live FR-82, `workbench` FR-01: the list compact beside an open session or Dashboard Projet (below 1024 px, the
+  // Dashboard Projet is a window over the page).
+  const isPanelOpen = selected !== null || (workbenchId !== null && !isNarrow);
   // sessions-live FR-91: a card leaves the archived children out, whatever the list shows.
   const isCards = !isList && !isPanelOpen;
   const shownArchivedOf = isCards ? new Set<string>() : archivedShownIds;
@@ -909,7 +921,7 @@ export function SessionsLivePage() {
         ? t("sessions.empty.noMatch", { search: search.trim() })
         : t("sessions.empty.none");
 
-  const isOnlyDetail = isPanelOpen && isFullscreen;
+  const isOnlyDetail = selected !== null && isFullscreen;
   // sessions-live FR-81: the settings not at their default, and putting them all back.
   const changedCount = changedSettingsCount({ view: settings.view, grouping: settings.grouping, hiddenProjectCount: projects.filter((p) => hidden.has(p.id)).length, showClosed });
   const resetSettings = () => {
@@ -1096,7 +1108,19 @@ export function SessionsLivePage() {
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
           />
         )}
+        {workbenchId !== null && !isNarrow && (
+          <div className={styles.workbench}>
+            <Suspense fallback={null}>
+              <WorkbenchModal key={workbenchId} projectId={workbenchId} isInline onClose={closeWorkbench} />
+            </Suspense>
+          </div>
+        )}
       </div>
+      {workbenchId !== null && isNarrow && (
+        <Suspense fallback={null}>
+          <WorkbenchModal key={workbenchId} projectId={workbenchId} onClose={closeWorkbench} />
+        </Suspense>
+      )}
       <ConfirmDialog
         isOpen={asked !== null}
         title={asked?.confirm.title ?? ""}

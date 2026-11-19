@@ -7,7 +7,8 @@ import styles from "./Modal.module.css";
 // A large native dialog over the page, open while mounted: Échap, « Fermer » or a click on the backdrop closes it.
 // `subtitle` sits under the title, `aside` before « Fermer ». `size="wide"` gives a tall, wide box whose body has no padding
 // and does not scroll, for a view that lays out and scrolls its own panes.
-// `footer` stays at the bottom of the box while the body scrolls. With `fullscreen` labels, an icon button beside « Fermer » fills the screen with it (the browser's too); Échap then leaves the full screen first.
+// `footer` stays at the bottom of the box while the body scrolls. `inline` shows it without modality, no backdrop, filling
+// its positioned parent: the page stays usable around it, and the page handles Échap. With `fullscreen` labels, an icon button beside « Fermer » fills the screen with it (the browser's too); Échap then leaves the full screen first.
 export function Modal({
   title,
   closeLabel,
@@ -16,6 +17,7 @@ export function Modal({
   size = "md",
   fullscreen,
   footer,
+  inline = false,
   onClose,
   children,
 }: {
@@ -26,6 +28,7 @@ export function Modal({
   closeLabel: string;
   fullscreen?: { enter: string; exit: string };
   footer?: ReactNode;
+  inline?: boolean;
   onClose(): void;
   children: ReactNode;
 }) {
@@ -38,8 +41,11 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current;
     // Guarded: StrictMode runs effects twice, and showModal() throws on an open dialog.
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
+    if (dialog && !dialog.open) {
+      if (inline) dialog.show();
+      else dialog.showModal();
+    }
+  }, [inline]);
 
   // A phone's on-screen keyboard shrinks only the visual viewport: at phone width the box follows it (--vvh, --vvt in
   // Modal.module.css), so its footer stays in sight above the keyboard.
@@ -81,7 +87,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={styles.modal}
+      className={inline ? `${styles.modal} ${styles.inline}` : styles.modal}
       aria-labelledby={titleId}
       onClose={(event) => {
         // A dialog nested in this one (a confirmation, a form) closes alone: its event bubbles here in React.
@@ -101,7 +107,7 @@ export function Modal({
       }}
       onClick={(event) => {
         // Pressed and released on the dialog itself, outside its box: a click on the backdrop.
-        if (event.target === event.currentTarget && pressTarget.current === event.currentTarget) event.currentTarget.close();
+        if (!inline && event.target === event.currentTarget && pressTarget.current === event.currentTarget) event.currentTarget.close();
       }}
     >
       <div className={[styles.box, size === "wide" ? styles.wide : "", isFull ? styles.full : ""].filter(Boolean).join(" ")}>

@@ -47,7 +47,8 @@ export function AppLayout() {
   // app FR-23: the open bugs of the « Bugs » tab, read every 5 s, the page's query.
   const bugs = useBugsQuery();
   const { pathname } = useLocation();
-  // `workbench` FR-01: a project's Dashboard Projet, over whatever page is open, while the address names it.
+  // `workbench` FR-01: a project's Dashboard Projet, over whatever page is open, while the address names it; Sessions live
+  // (the home address) shows it itself, in the zone of a session's detail.
   const atelierId = useSearchParams()[0].get("atelier");
   const closeWorkbench = useCloseWorkbench();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
@@ -115,7 +116,7 @@ export function AppLayout() {
           <Outlet />
         </DictationContext>
       </AppHeaderContext>
-      {atelierId !== null && (
+      {atelierId !== null && pathname !== "/" && (
         <Suspense fallback={null}>
           <WorkbenchModal key={atelierId} projectId={atelierId} onClose={closeWorkbench} />
         </Suspense>

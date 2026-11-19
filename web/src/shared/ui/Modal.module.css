@@ -72,6 +72,18 @@
   max-width: none;
 }
 
+/* Inline: no top layer, no backdrop; the dialog and its box fill the positioned parent the page gives them. */
+.inline {
+  position: absolute;
+  inset: 0;
+}
+
+.inline .box {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+
 .head {
   display: flex;
   align-items: center;

@@ -11,6 +11,7 @@
 .work {
   flex: 1;
   min-height: 0;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding: 0 32px;
@@ -73,6 +74,21 @@
 
 .fullscreen .list {
   display: none;
+}
+
+/* `workbench` FR-01: the Dashboard Projet over the session's centre and panel, or in their place with none open. Absolute in its
+grid area: it takes no cell, so the auto-placed columns of the session keep theirs. */
+.workbench {
+  position: absolute;
+  inset: 0;
+  /* Both lines named: an absolute item's `auto` line is the container's padding edge. */
+  grid-row: 1 / 2;
+  grid-column: 3 / -1;
+  z-index: 2;
+}
+
+.fullscreen .workbench {
+  grid-column: 1 / -1;
 }
 
 .error {
