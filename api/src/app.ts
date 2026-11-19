@@ -129,6 +129,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const slots = createSlotReader();
   const landingReader = createLandingReader();
   const sessionLandings = createSessionLandingRepository(db);
+  // Claude Code's user settings: the settings window's file (`settings` BR-01), and each model's auto-compact threshold (`session` BR-52).
+  const claudeSettings = createSettingsFile(claudeSettingsFile);
   const sessions = createSessionService({
     opsExport,
     outsideSessions: createOutsideSessionReader(claudeSessionsDir, claudeProjectsDir),
@@ -146,6 +148,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     parents: sessionParents,
     orchestrators: sessionOrchestrators,
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
+    claudeSettings,
     git: createGitDiffReader(),
     conversations: createConversationReader(),
     questionRuns: questionRepository,
@@ -170,7 +173,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   const settings = createSettingsService({
-    file: createSettingsFile(claudeSettingsFile),
+    file: claudeSettings,
     // `settings` BR-08: the project's own file, personal and never versioned, in its base checkout.
     projectFile: (id) => createSettingsFile(join(projects.rootOf(id), ".claude", "settings.local.json"), { isLinkRefused: true }),
     isProjectFileIgnored: (id) => isIgnoredByGit(projects.rootOf(id), ".claude/settings.local.json"),

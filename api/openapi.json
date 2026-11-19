@@ -694,6 +694,13 @@
             ],
             "minimum": 0
           },
+          "autoCompactWindow": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
           "runs": {
             "type": "array",
             "items": {
@@ -842,6 +849,7 @@
           "usage",
           "runUsage",
           "contextTokens",
+          "autoCompactWindow",
           "runs",
           "isRunListCut",
           "touchedFiles",

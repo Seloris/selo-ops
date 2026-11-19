@@ -346,4 +346,41 @@ describe("sessions usage", () => {
       expect(session.contextTokens).toBe(51_004);
     });
   });
+
+  // `session` BR-52: the threshold of the session's model in Claude Code's user settings, the export naming it exactly.
+  describe("auto-compact threshold", () => {
+    const OPUS = "claude-opus-5-5";
+
+    it("gives the threshold of the session's model, named exactly", async () => {
+      // Arrange
+      ctx.settings.write(JSON.stringify({ modelSettings: { [OPUS]: { autoCompactWindow: 400_000 }, [SONNET]: { autoCompactWindow: 150_000 } } }));
+      ctx.seed.session(buildSessionFile({ model: OPUS }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.autoCompactWindow).toBe(400_000);
+    });
+
+    it.each([
+      ["no settings file", null],
+      ["a file that does not read", "{ not json"],
+      ["no entry for the model", JSON.stringify({ modelSettings: { [SONNET]: { autoCompactWindow: 150_000 } } })],
+      ["a value of zero", JSON.stringify({ modelSettings: { [OPUS]: { autoCompactWindow: 0 } } })],
+      ["a negative value", JSON.stringify({ modelSettings: { [OPUS]: { autoCompactWindow: -1 } } })],
+      ["a value that is not a number", JSON.stringify({ modelSettings: { [OPUS]: { autoCompactWindow: "400000" } } })],
+      ["modelSettings that is not an object", JSON.stringify({ modelSettings: 3 })],
+    ])("gives none, and still lists the session, with %s", async (_case, content) => {
+      // Arrange
+      if (content !== null) ctx.settings.write(content);
+      ctx.seed.session(buildSessionFile({ model: OPUS }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.autoCompactWindow).toBeNull();
+    });
+  });
 });

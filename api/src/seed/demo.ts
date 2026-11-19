@@ -644,6 +644,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     model: "opus",
     permissions: { allow: ["Bash(npm test:*)"] },
     env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: "32000" },
+    // `session` BR-52: the Opus sessions' context gauges measured against this threshold.
+    modelSettings: { [OPUS]: { autoCompactWindow: 400_000 } },
   });
 }
 
