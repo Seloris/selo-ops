@@ -39,9 +39,6 @@ export const launchSessionSchema = z
     landing: z.string().regex(WORKTREE_NAME).optional(),
     // `session` BR-50: the session's model, null for « Selon Claude Code »; absent, « Modèle des sessions » (`settings` BR-11).
     model: launchModelSchema.optional(),
-    // `task-queue` BR-01: a launch the person asked for from Selo Ops' pages; absent, the orchestrator naming itself as the
-    // parent asked for it.
-    isFromPerson: z.boolean().optional(),
   })
   .meta({ id: "LaunchSession" });
 
@@ -56,15 +53,6 @@ export const launchedSessionSchema = z
   })
   .meta({ id: "LaunchedSession" });
 
-// `task-queue` BR-04: the launch waits « En file » in its project's task queue, at that place among the tasks « En file ».
-export const queuedSessionSchema = z
-  .object({
-    taskId: z.string(),
-    position: z.number().int().min(1),
-  })
-  .meta({ id: "QueuedSession" });
-
-export type QueuedSession = z.infer<typeof queuedSessionSchema>;
 export type LaunchSession = z.infer<typeof launchSessionSchema>;
 export type LaunchedSession = z.infer<typeof launchedSessionSchema>;
 
@@ -76,14 +64,13 @@ const problem = (description: string) => ({
 registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/sessions",
-  summary: "Start a Claude Code session in the background, Remote Control on, the command as its first prompt, or put it in its project's task queue while its places are full (never a landing nor an orchestrator)",
+  summary: "Start a Claude Code session in the background, Remote Control on, the command as its first prompt",
   request: { params: launchParamsSchema, body: { content: { "application/json": { schema: launchSessionSchema } } } },
   responses: {
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
-    202: { description: "The session waits « En file » in the project's task queue", content: { "application/json": { schema: queuedSessionSchema } } },
     400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange"),
     404: problem("No such project, no such free session, no such bug, or no landing entry for that worktree"),
-    409: problem("« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running), or a fix of that bug already waits in the task queue (already_queued)"),
+    409: problem("« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running)"),
     422: problem("A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)"),
     502: problem("Claude Code was not found, or failed to start the session: its own words as the detail"),
     504: problem("Claude Code did not return within 30 s"),

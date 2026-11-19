@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
-import { useQueueMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
+import { useHandOffMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
@@ -28,7 +28,6 @@ import {
   groupSessions,
   agentsMissingFrom,
   type Agent,
-  type QueuedSession,
   isLaunch,
   isOpen,
   landingLineOf,
@@ -67,7 +66,7 @@ import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation
 import { useFetchProjects, useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
 import { NewSessionDialog, type AgentPicker } from "../ui/NewSessionDialog.tsx";
-import { LaunchFailure, queuedPositionOf, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
+import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
 import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useAgentMutation } from "../data/useAgentMutation.ts";
 import type { AgentActions } from "../ui/AgentControls.tsx";
@@ -503,11 +502,6 @@ export function SessionsLivePage() {
 
   // sessions-live FR-66: « Dans cette session » sends the command as the session's reply (`session` BR-28), « Dans une
   // nouvelle session » starts one in the checkout holding its folder, in the « Mode auto » FR-61 last remembered.
-  // sessions-live FR-112: a launch the task queue holds « En file » gives its place in place of its started toast.
-  const launchedToast = (data: Parameters<typeof queuedPositionOf>[0], project: string, started: Omit<ToastState, "id">): Omit<ToastState, "id"> => {
-    const position = queuedPositionOf(data);
-    return position === null ? started : { title: t("sessions.toast.queued", { project, position }), hint: t("sessions.toast.queuedHint") };
-  };
   const launchNext = (s: Session, step: NextCommand, place: LaunchPlace) => {
     setNextRun({ sessionId: s.id, runId: s.runId, command: step.command, isPending: true, error: null });
     const done = (toast: Omit<ToastState, "id">) => {
@@ -538,7 +532,7 @@ export function SessionsLivePage() {
         nextLaunch.mutate(
           { projectId: project.id, body: { folder, command, title, isAutoMode, source: { sessionId: s.id, runId: s.runId } } },
           {
-            onSuccess: (data) => done(launchedToast(data, project.name, { title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") })),
+            onSuccess: () => done({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
             onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
           },
         );
@@ -576,7 +570,7 @@ export function SessionsLivePage() {
         feedbackLaunch.mutate(
           { projectId: project.id, body: { folder, command, title, isAutoMode, ...(model === undefined ? {} : { model }) } },
           {
-            onSuccess: (data) => sent(launchedToast(data, project.name, { title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") })),
+            onSuccess: () => sent({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
             onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
           },
         );
@@ -602,10 +596,10 @@ export function SessionsLivePage() {
   // sessions-live FR-107: in the bug monitor's or an analysis session's thread, an « ouvert » bug's fix is handed to Selo
   // Ops' dev agent, as « Lancer la correction » of « Bugs » does (`bugs` FR-05, `dev-agent` BR-10).
   const seloOpsProject = bugs.data?.seloOpsProject ?? null;
-  const handOff = useQueueMutation(seloOpsProject?.id ?? null);
+  const handOff = useHandOffMutation(seloOpsProject?.id ?? null);
   const handBugFix = (bug: Bug) =>
     handOff.mutate(
-      { kind: "add", task: { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id } } },
+      { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id } },
       {
         onSuccess: () => showToast({ title: t("bugs.fix.toast"), hint: t("bugs.fix.toastHint"), tone: "done" }),
         onError: (error) => showToast({ title: t("bugs.fix.failed", { reason: handOffErrorText(error instanceof WorkbenchFailure ? error.code : null) }), tone: "danger" }),
@@ -651,9 +645,6 @@ export function SessionsLivePage() {
   };
 
   const actions: SessionActions = {
-    // sessions-live FR-113: the tasks « En file », each opening its project's Atelier on « File » at that task.
-    queued: query.data?.queued ?? [],
-    onOpenQueued: (task) => openWorkbench(task.targetId, "queue", task.taskId),
     onOpen: (id) => {
       // sessions-live FR-78: in selection mode, a session that can be archived is picked, not opened.
       if (picked !== null && sessions.some((s) => s.id === id && s.canArchive)) return togglePicked(id);
@@ -757,13 +748,6 @@ export function SessionsLivePage() {
   // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
   const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));
   const archived = archivedSessions(sessions, filters, projectsById, shownIds);
-  // sessions-live FR-113: a task « En file » whose parent no list shows goes in its project's block (grouped otherwise, in
-  // the first block).
-  // An archived parent places none under it (FR-91 shows it greyed, or in « Archivées »): its task is a root too.
-  const archivedIds = new Set(sessions.filter((s) => s.isArchived).map((s) => s.id));
-  const queuedRoots = (query.data?.queued ?? []).filter((q) => q.parentId === null || !shownIds.has(q.parentId) || archivedIds.has(q.parentId));
-  const queuedRootsOf = (b: (typeof blocks)[number], i: number) =>
-    queuedRoots.filter((q) => (b.kind === "project" ? q.projectId === b.key : i === 0));
   const hasArchives = sessions.some((s) => s.isArchived);
   const shownLists = [...blocks.map((b) => ({ list: b.sessions, showProject: b.kind !== "project" })), { list: closed.sessions, showProject: true }, { list: archived, showProject: true }];
   // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight;
@@ -793,21 +777,17 @@ export function SessionsLivePage() {
   // sessions-live FR-82: compact while a session is open, in either view; FR-91: the cards list the sub-sessions in their
   // parent's card.
   // sessions-live FR-103: `agentRows`, the block's agents with no session among its rows, first, as list rows in Cards too.
-  // FR-113: `queuedRoots`, the block's tasks « En file » whose parent no list shows, last, as list rows in Cards too.
-  const renderSessions = (nested: Nested, showProject: boolean, agentRows: Agent[] = [], queuedRoots: QueuedSession[] = []) =>
+  const renderSessions = (nested: Nested, showProject: boolean, agentRows: Agent[] = []) =>
     isPanelOpen ? (
-      <CompactSessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} queuedRoots={queuedRoots} />
+      <CompactSessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
     ) : isList ? (
-      <SessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} showProject={showProject} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} queuedRoots={queuedRoots} />
+      <SessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} showProject={showProject} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
     ) : (
       <>
         {agentRows.length > 0 && (
           <SessionList sessions={[]} showProject={false} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
         )}
         <SessionCards sessions={nested.sessions} nodes={nested.nodes} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
-        {queuedRoots.length > 0 && (
-          <SessionList sessions={[]} showProject={false} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} queuedRoots={queuedRoots} />
-        )}
       </>
     );
 
@@ -858,9 +838,9 @@ export function SessionsLivePage() {
         },
       },
       {
-        onSuccess: (data) => {
+        onSuccess: () => {
           setNewSession(null);
-          showToast(launchedToast(data, project.name, { title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }));
+          showToast({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") });
         },
       },
     );
@@ -1053,9 +1033,9 @@ export function SessionsLivePage() {
                   />
                 )}
                 {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
-                {blocks.map((b, i) => (
+                {blocks.map((b) => (
                   <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))}>
-                    {renderSessions(b, b.kind !== "project", agentsMissingFrom(b, agentList, sessions), queuedRootsOf(b, i))}
+                    {renderSessions(b, b.kind !== "project", agentsMissingFrom(b, agentList, sessions))}
                   </SessionGroup>
                 ))}
                 {showClosed && closed.sessions.length > 0 && <SessionGroup header={<ClosedHeader count={closed.sessions.filter((s) => !s.isArchived).length} />}>{renderSessions(closed, true)}</SessionGroup>}

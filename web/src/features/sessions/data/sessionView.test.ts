@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   agentOf,
   agentsMissingFrom,
-  queuedAfter,
-  type QueuedSession,
   type Agent,
   isLaunch,
   landingLineOf,
@@ -924,33 +922,5 @@ describe("an agent's states (`dev-agent` BR-09, `bug-monitor` BR-13)", () => {
       ["done", 0],
     ]);
     expect(ids(blocks[0]!.sessions).sort()).toEqual(["d", "t", "w"]);
-  });
-});
-
-describe("queuedAfter (sessions-live FR-113)", () => {
-  const task = (taskId: string, parentId: string | null, position: number): QueuedSession => ({ taskId, targetId: "p", projectId: "p", folder: "C:/p", request: "r", name: taskId, launcher: "dev-agent", launcherName: null, parentId, position, createdAt: "2026-01-01T00:00:00.000Z" });
-  const rows = [{ id: "a" }, { id: "a1" }, { id: "a11" }, { id: "b" }, { id: "z" }].map((r) => ({ ...r, isArchived: r.id === "z" }));
-  const depths: Record<string, number> = { a: 0, a1: 1, a11: 2, b: 0 };
-  const depthOf = (id: string) => depths[id] ?? 0;
-
-  it("places a task after the last row of its parent's subtree, one level deeper, in order of position", () => {
-    // Act
-    const after = queuedAfter(rows, depthOf, new Set(), [task("t2", "a", 2), task("t1", "a", 1), task("t3", "a1", 3), task("t4", "b", 4)]);
-
-    // Assert
-    expect(after.get("a11")?.map((x) => [x.task.taskId, x.depth])).toEqual([
-      ["t1", 1],
-      ["t2", 1],
-      ["t3", 2],
-    ]);
-    expect(after.get("b")?.map((x) => [x.task.taskId, x.depth])).toEqual([["t4", 1]]);
-  });
-
-  it("leaves out a task with no parent, a parent not among the rows, a folded or an archived parent", () => {
-    // Act
-    const after = queuedAfter(rows, depthOf, new Set(["b"]), [task("t1", null, 1), task("t2", "gone", 2), task("t3", "b", 3), task("t4", "z", 4)]);
-
-    // Assert
-    expect(after.size).toBe(0);
   });
 });

@@ -59,24 +59,17 @@ export function createLaunchService({
     return running.length > 0 && projects.projectIdsHolding(running.map((s) => s.folder)).includes(projectId);
   };
 
-  // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists; also checked when
-  // the task queue takes the launch (`task-queue` BR-04).
-  const assertLaunchable = async (projectId: string, input: Pick<LaunchSession, "folder" | "bugId">) => {
-    if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-    const target = projects.launchTarget(projectId, input.folder);
-    if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
-    return target;
-  };
-
   return {
     isLandingRunning,
-    assertLaunchable,
 
+    // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
     // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
     // (`bug-monitor` BR-01), never a route's.
     async launch(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false }: { isDevAgent?: boolean; isBugMonitor?: boolean } = {}): Promise<LaunchedSession> {
-      const target = await assertLaunchable(projectId, input);
+      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+      const target = projects.launchTarget(projectId, input.folder);
       const name = remoteControlNameOf(target.name, input.title);
+      if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
       // `session` BR-47: only a worktree the project's entries name.
       const landed = input.landing === undefined ? null : projects.landingEntry(projectId, input.landing);
       // `session` BR-49: one landing session per worktree and commit, whoever asks.

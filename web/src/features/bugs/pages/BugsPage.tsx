@@ -19,8 +19,8 @@ import { useDeleteBugMutation } from "../data/useDeleteBugMutation.ts";
 import { useOpenBugsFolderMutation } from "../data/useOpenBugsFolderMutation.ts";
 import { useSetBugStatusMutation } from "../data/useSetBugStatusMutation.ts";
 import { BugDetail, BugGone } from "../ui/BugDetail.tsx";
-import { useQueueMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
-import { errorText as queueErrorText } from "../../workbench/ui/workbenchView.ts";
+import { useHandOffMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
+import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { BugList } from "../ui/BugList.tsx";
 import { deleteErrorText, FILTERS, filterBugs, folderErrorText, filterCounts, fixAvailability, fixTextOf, readErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
 import styles from "./BugsPage.module.css";
@@ -58,7 +58,7 @@ export function BugsPage() {
 
   const data = query.data;
   // bugs FR-05: every fix handed to Selo Ops' own project's dev agent (`dev-agent` BR-10).
-  const handOff = useQueueMutation(data?.seloOpsProject?.id ?? null);
+  const handOff = useHandOffMutation(data?.seloOpsProject?.id ?? null);
   const failureCode = (error: Error | null) => (error instanceof BugsFailure ? error.code : null);
   const errorText = readErrorText(failureCode(query.error), query.error instanceof BugsFailure ? query.error.detail : null);
   const selected = data?.bugs.find((b) => b.id === selectedId) ?? null;
@@ -76,10 +76,10 @@ export function BugsPage() {
   // bugs FR-05: the fix handed to the dev agent, which starts it as its child; the bug turns « lancé » at its start.
   const handFix = (bug: Bug) =>
     handOff.mutate(
-      { kind: "add", task: { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id } } },
+      { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id } },
       {
         onSuccess: () => showToast({ title: t("bugs.fix.toast"), hint: t("bugs.fix.toastHint"), tone: "done" }),
-        onError: (error) => showToast({ title: t("bugs.fix.failed", { reason: queueErrorText(error instanceof WorkbenchFailure ? error.code : null) }), tone: "danger" }),
+        onError: (error) => showToast({ title: t("bugs.fix.failed", { reason: handOffErrorText(error instanceof WorkbenchFailure ? error.code : null) }), tone: "danger" }),
       },
     );
   const openBugsFolder = () => openFolder.mutate(undefined, { onError: (error) => showToast({ title: folderErrorText(failureCode(error)), tone: "danger" }) });

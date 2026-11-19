@@ -16,18 +16,12 @@ export class LaunchFailure extends Error {
   }
 }
 
-type Launched = components["schemas"]["LaunchedSession"] | components["schemas"]["QueuedSession"];
-
-// sessions-live FR-112: the place of a launch the task queue holds « En file » (`task-queue` BR-04), null once started.
-export const queuedPositionOf = (data: Launched): number | null => ("position" in data ? data.position : null);
-
-// `session` BR-24: a session started in the background, or put in its project's task queue; the export lists it once its
-// first hook runs. Every launch of the pages is the person's (`task-queue` BR-01).
+// `session` BR-24: a session started in the background; the export lists it once its first hook runs.
 export function useLaunchSessionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ projectId, body }: { projectId: string; body: LaunchSession }): Promise<Launched> => {
-      const { data, error } = await api.POST("/v1/projects/{id}/sessions", { params: { path: { id: projectId } }, body: { ...body, isFromPerson: true } });
+    mutationFn: async ({ projectId, body }: { projectId: string; body: LaunchSession }) => {
+      const { data, error } = await api.POST("/v1/projects/{id}/sessions", { params: { path: { id: projectId } }, body });
       if (error !== undefined) throw new LaunchFailure(error.code ?? null, problemMessage(error));
       return data;
     },

@@ -125,10 +125,12 @@ describe("devAgentInstructionsOf", () => {
     expect(DEV_AGENT_REMINDER).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
     expect(DEV_AGENT_REMINDER).toContain("One landing child at a time for the project");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
-    // `task-queue` BR-04: only the dev agent's children are queued, so only it is told of a 202.
-    expect(DEV_AGENT_REMINDER).toContain('An answer {"taskId":…,"position":n} (HTTP 202) means Selo Ops put it there');
     expect(DEV_AGENT_REMINDER).toContain("A work Selo Ops' events say the person handed you");
-    expect(orchestratorInstructionsOf({ apiUrl: "http://127.0.0.1:3000", projectId: "p", folder: "C:/p" })).not.toContain("HTTP 202");
+    // No task queue: every child starts at once, so neither a 202 nor a queue is named.
+    for (const text of [DEV_AGENT_REMINDER, devAgentInstructionsOf(place)]) {
+      expect(text).not.toContain("HTTP 202");
+      expect(text).not.toMatch(/queue|En file/);
+    }
   });
 });
 

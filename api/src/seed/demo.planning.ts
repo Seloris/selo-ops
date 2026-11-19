@@ -111,7 +111,8 @@ export const DEMO_PLANNING: Record<string, DemoPlanning> = {
         stages: [["mobile", "cache purged over 200 MB", "5e8c2d1"]],
         delta: [["photos", "+", "FR-03", "At start, the photo cache is purged down to 200 MB, oldest sent photos first."]], decisions: ["Limit → 200 MB (the smallest phone in use)"] },
     ],
-    ideas: [],
+    // `workbench` FR-16: an idea its dev agent can be handed (« Confier au dev »).
+    ideas: [["photos", "**Wi-Fi only sync:** send the round photos only over Wi-Fi."]],
     debts: [],
   },
   "atelier-web": {

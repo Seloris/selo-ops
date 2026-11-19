@@ -123,10 +123,10 @@ const fixLines = (e: BugFixRequest, index: number) => `${String(index + 1)}. Bug
 // `bug-monitor` BR-08: an analysis session's request, the analysed session named by its name, else its request.
 export const bugAnalysisRequestOf = (s: Pick<Session, "id" | "name" | "request">) => `Retour bug sur la session ${cut(s.id, ID_MAX)} (« ${cut(s.name ?? s.request, REQUEST_MAX)} ») :`;
 
-// `bug-monitor` BR-07, `dev-agent` BR-10: a fix handed to Selo Ops' dev agent, which starts it as its child, through the
-// task queue; never a session the monitor or an analysis starts.
+// `bug-monitor` BR-07, `dev-agent` BR-10: a fix handed to Selo Ops' dev agent, which starts it at once as its child;
+// never a session the monitor or an analysis starts.
 const handOffOf = (apiUrl: string, folder: string) =>
-  `hand its fix to Selo Ops' dev agent: POST ${apiUrl}/v1/projects/{project id}/queue/tasks, Content-Type: application/json, body {"request":"{fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.","origin":{"kind":"bug","key":"{bug id}"}} (with curl in Bash, --data-binary @- <<'EOF', the body as plain JSON on the lines after it, then EOF, so that the shell expands nothing of it); {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {bug id}, {fixPrompt} and {sessionId}: the bug's, JSON-escaped (\\" \\\\ and \\n). An answer no_dev_agent: tell the person to start Selo Ops' dev agent (« Agent dev ») and to launch the fix from « Bugs »; already_queued: its fix already waits, nothing more`;
+  `hand its fix to Selo Ops' dev agent: POST ${apiUrl}/v1/projects/{project id}/dev-agent/work, Content-Type: application/json, body {"request":"{fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.","origin":{"kind":"bug","key":"{bug id}"}} (with curl in Bash, --data-binary @- <<'EOF', the body as plain JSON on the lines after it, then EOF, so that the shell expands nothing of it); {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {bug id}, {fixPrompt} and {sessionId}: the bug's, JSON-escaped (\\" \\\\ and \\n). An answer no_dev_agent: tell the person to start Selo Ops' dev agent (« Agent dev ») and to launch the fix from « Bugs »; already_queued: its fix already waits, nothing more`;
 
 // `bug-monitor` BR-08: on the person's yes, a simple bug's fix handed to Selo Ops' dev agent (BR-07).
 function fixProposalOf({ apiUrl, root }: Place): string {

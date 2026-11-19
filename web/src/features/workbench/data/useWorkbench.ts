@@ -7,7 +7,6 @@ export const workbenchKeys = {
   all: ["workbench"] as const,
   landings: (projectId: string) => [...workbenchKeys.all, "landings", projectId] as const,
   ideas: (projectId: string) => [...workbenchKeys.all, "ideas", projectId] as const,
-  queue: (projectId: string) => [...workbenchKeys.all, "queue", projectId] as const,
 };
 
 // `workbench` FR-10: a failed call keeps the problem's code, which the page words; the message is never shown.
@@ -49,46 +48,13 @@ export function useIdeasQuery(projectId: string) {
   });
 }
 
-// `workbench` FR-13, `bugs` FR-10: a project's task queue read again every 5 s; none while no project is known.
-export function useQueueQuery(projectId: string | null) {
-  return useQuery({
-    queryKey: workbenchKeys.queue(projectId ?? ""),
-    queryFn: async () => {
-      const { data, error } = await api.GET("/v1/projects/{id}/queue", { params: { path: { id: projectId ?? "" } } });
-      if (error !== undefined) throw failureOf(error);
-      return data;
-    },
-    enabled: projectId !== null,
-    refetchInterval: 5_000,
-  });
-}
-
-type AddTask = components["schemas"]["AddQueueTask"];
-type TaskAction = { kind: "move"; task: string; direction: "up" | "down" } | { kind: "requeue"; task: string } | { kind: "remove"; task: string } | { kind: "clearLanded" } | { kind: "parallelism"; parallelism: number } | { kind: "add"; task: AddTask };
-
-// `workbench` FR-13 to FR-16, `bugs` FR-10: every change of the file, the queue read again after it.
-export function useQueueMutation(projectId: string | null) {
-  const queryClient = useQueryClient();
+// `dev-agent` BR-10, `workbench` FR-16, `bugs` FR-05: a work handed to the project's dev agent; none while no project is known.
+export function useHandOffMutation(projectId: string | null) {
   return useMutation({
-    mutationFn: async (action: TaskAction) => {
-      const id = projectId ?? "";
-      const task = (taskId: string) => ({ params: { path: { id, task: taskId } } });
-      const project = { params: { path: { id } } };
-      const { error } =
-        action.kind === "add"
-          ? await api.POST("/v1/projects/{id}/queue/tasks", { ...project, body: action.task })
-          : action.kind === "parallelism"
-            ? await api.PUT("/v1/projects/{id}/queue/parallelism", { ...project, body: { parallelism: action.parallelism } })
-            : action.kind === "move"
-              ? await api.POST("/v1/projects/{id}/queue/tasks/{task}/move", { ...task(action.task), body: { direction: action.direction } })
-              : action.kind === "requeue"
-                ? await api.POST("/v1/projects/{id}/queue/tasks/{task}/requeue", task(action.task))
-                : action.kind === "remove"
-                  ? await api.DELETE("/v1/projects/{id}/queue/tasks/{task}", task(action.task))
-                  : await api.DELETE("/v1/projects/{id}/queue/landed", project);
+    mutationFn: async (work: components["schemas"]["DevAgentWork"]) => {
+      const { error } = await api.POST("/v1/projects/{id}/dev-agent/work", { params: { path: { id: projectId ?? "" } }, body: work });
       if (error !== undefined) throw failureOf(error);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.queue(projectId ?? "") }),
   });
 }
 

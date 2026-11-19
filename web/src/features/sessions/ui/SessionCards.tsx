@@ -42,8 +42,6 @@ export function SessionCards({
   nodes?: ReadonlyMap<string, TreeNode>;
 }) {
   const depthOf = (s: Session) => nodes?.get(s.id)?.depth ?? 0;
-  // sessions-live FR-113: the tasks « En file » a card's session or one of its sub-sessions asked for.
-  const queuedOf = (s: Session, subSessions: Session[]) => actions.queued.filter((q) => q.parentId === s.id || subSessions.some((c) => c.id === q.parentId));
   // A root and the rows after it down to the next root: its sub-sessions, depth-first.
   const cards = sessions.flatMap((s, i) => {
     if (depthOf(s) > 0) return [];
@@ -128,9 +126,9 @@ export function SessionCards({
                 <span className={styles.value}>{closeText(s)}</span>
               </span>
             </button>
-            {subSessions.length + queuedOf(s, subSessions).length > 0 && (
+            {subSessions.length > 0 && (
               <div className={styles.command}>
-                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} queued={queuedOf(s, subSessions)} onOpenQueued={actions.onOpenQueued} />
+                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} />
               </div>
             )}
             {hasNotifySwitch(s, actions.flags) && (

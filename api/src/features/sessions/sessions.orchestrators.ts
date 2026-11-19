@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
-import { AppError } from "../../shared/errors.js";
+import { AppError, ConflictError } from "../../shared/errors.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import type { SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { sessionStateSchema, type Session, type SessionsResponse } from "./sessions.schema.js";
@@ -20,7 +20,7 @@ const childEventSchema = z.object({
 const landEventSchema = z.object({
   land: z.object({ worktree: z.string(), sha: z.string(), branch: z.string(), subject: z.string(), how: z.enum(["now", "ask", "yes"]) }),
 });
-// `dev-agent` BR-10: a work the person handed it (a typed task, an idea, a bug's fix), to start as a new child.
+// `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
 const workEventSchema = z.object({
   work: z.object({ request: z.string(), bugId: z.string().nullable() }),
 });
@@ -82,7 +82,7 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
     ? [
         `${String(index + 1)}. Work the person handed you through Selo Ops${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
-        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with already_queued or bug_not_open: its fix already waits or runs, start none`}; then tell the person.`,
+        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}; then tell the person.`,
       ].join("\n")
     : "land" in e
     ? [
@@ -244,10 +244,14 @@ export function createOrchestratorEvents({
     // `workbench` FR-04: the person's yes from the Atelier, an event of its own, kept while the dev agent is off.
     queueLand: (devAgentId: string, land: LandEvent["land"]) => update((queue) => ({ ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { land }] })),
 
-    // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off.
-    queueWork: (devAgentId: string, work: WorkEvent["work"]) => update((queue) => ({ ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { work }] })),
-    // Whether a bug's fix handed to a dev agent waits there, not sent yet.
-    isBugWaiting: async (bugId: string) => Object.values(await update((queue) => queue)).some((events) => events.some((e) => "work" in e && e.work.bugId === bugId)),
+    // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off; a bug's fix refused while one waits unsent,
+    // checked and added in one change of the store, so that two hand-offs at once never both pass.
+    queueWork: (devAgentId: string, work: WorkEvent["work"]) =>
+      update((queue) => {
+        if (work.bugId !== null && Object.values(queue).some((events) => events.some((e) => "work" in e && e.work.bugId === work.bugId)))
+          throw new ConflictError("already_queued", "A fix of this bug already waits for the dev agent");
+        return { ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { work }] };
+      }),
 
     // `dev-agent` BR-05: a dev agent's successor takes its events not sent yet, through the tick's own store.
     moveEvents: (from: string, to: string) =>

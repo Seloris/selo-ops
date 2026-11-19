@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { agentModelSchema } from "../settings/settings.models.js";
 import type { ExportRun } from "./sessions.export.js";
 
@@ -277,31 +278,7 @@ export const agentSchema = z
     model: agentModelSchema,
   })
   .meta({ id: "Agent" });
-// `task-queue` BR-01: who asked for a task: the person, the project's dev agent, or another orchestrator.
-export const launcherSchema = z.enum(["person", "dev-agent", "orchestrator"]).meta({ id: "Launcher" });
-// `session` BR-51: a task « En file » of a project's task queue, listed beside the sessions until it starts.
-export const queuedSessionRowSchema = z
-  .object({
-    taskId: z.string(),
-    // The project as `/v1/projects` and the queue routes name it.
-    targetId: z.string(),
-    // The project as the sessions name it; null while no session of it is listed.
-    projectId: z.string().nullable(),
-    folder: z.string(),
-    request: z.string(),
-    name: z.string(),
-    launcher: launcherSchema,
-    // The orchestrator's name, null for the person or a session with none.
-    launcherName: z.string().nullable(),
-    // The session its launch names as its parent (BR-38), null when none.
-    parentId: z.string().nullable(),
-    // Its place among the project's tasks « En file », from 1.
-    position: z.number().int().min(1),
-    createdAt: z.iso.datetime(),
-  })
-  .meta({ id: "QueuedSessionRow" });
-export type QueuedSessionRow = z.infer<typeof queuedSessionRowSchema>;
-export const sessionsListSchema = sessionsResponseSchema.extend({ agents: z.array(agentSchema), queued: z.array(queuedSessionRowSchema) });
+export const sessionsListSchema = sessionsResponseSchema.extend({ agents: z.array(agentSchema) });
 export type Agent = z.infer<typeof agentSchema>;
 export type AgentKind = z.infer<typeof agentKindSchema>;
 export const agentParamsSchema = z.object({ id: z.string().min(1), kind: agentKindSchema });
@@ -495,7 +472,7 @@ registry.registerPath({
   path: "/v1/sessions",
   summary: "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
   responses: {
-    200: { description: "The sessions, projects, each project's agents and the tasks « En file » of the task queues", content: { "application/json": { schema: sessionsListSchema } } },
+    200: { description: "The sessions, projects and each project's agents", content: { "application/json": { schema: sessionsListSchema } } },
   },
 });
 
@@ -586,6 +563,38 @@ registry.registerPath({
     409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
     502: problem("Claude Code was not found (claude_not_found), failed to start the session (launch_failed), its own words as the detail, or started it without naming its session (dev_agent_unnamed)"),
     504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
+  },
+});
+
+// `dev-agent` BR-10: a request bounded so that, the title before it, it reaches the dev agent whole (an event's work is
+// cut past 10 000 characters).
+export const devAgentWorkBodySchema = z
+  .strictObject({
+    title: z.string().trim().max(NAME_MAX).optional(),
+    request: z.string().trim().min(1).max(9_900),
+    // `workbench` FR-16, `bugs` FR-05: the idea or the bug it was made from.
+    origin: z
+      .discriminatedUnion("kind", [
+        z.strictObject({ kind: z.literal("idea"), key: z.string().regex(/^[A-Za-z0-9-]{1,100}$/) }),
+        z.strictObject({ kind: z.literal("bug"), key: z.string().regex(BUG_ID_PATTERN) }),
+      ])
+      .optional(),
+  })
+  .meta({ id: "DevAgentWork" });
+export type DevAgentWork = z.infer<typeof devAgentWorkBodySchema>;
+export const handedWorkSchema = z.object({ devAgentId: z.string() }).meta({ id: "HandedWork" });
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/dev-agent/work",
+  summary: "Hand a work to the project's dev agent (an idea, a bug's fix, any request) as an event: it starts it as its child",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: devAgentWorkBodySchema } } } },
+  responses: {
+    202: { description: "The work handed to the dev agent", content: { "application/json": { schema: handedWorkSchema } } },
+    400: problem("An empty or too long request, a too long title, or an invalid origin"),
+    404: problem("No such project, or no such bug"),
+    409: problem("The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent (already_queued), or the bug is not open (bug_not_open)"),
+    422: problem("A bug's fix handed in another project than Selo Ops' own (bug_fix_elsewhere)"),
   },
 });
 

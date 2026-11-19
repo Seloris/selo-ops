@@ -1,18 +1,18 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
-import { AppError } from "../../shared/errors.js";
+import { AppError, ConflictError } from "../../shared/errors.js";
+import type { BugService } from "../bugs/bugs.service.js";
 import { DEV_AGENT_REQUEST, DEV_AGENT_ROLE, devAgentNameOf } from "../launches/launches.prompt.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { PushService } from "../push/push.service.js";
-import type { QueueRepository } from "../queue/queue.repository.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { disabledAgentsOf, isAgentDisabled } from "./sessions.agents.js";
 import { keptSessionIdOf, legacyNameFixer, presenceOf, successorMover } from "./sessions.bugmonitor.js";
 import { messageOf, storeOf, type OrchestratorEvents } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionOrchestratorRepository, SessionParentRepository } from "./sessions.repository.js";
-import type { SessionsResponse } from "./sessions.schema.js";
+import type { DevAgentWork, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 // `dev-agent` BR-01 to BR-05: one « dev » orchestrator per project, started on the person's « Agent dev », kept for good.
@@ -47,7 +47,7 @@ export function createDevAgents({
   parents,
   orchestrators,
   orchestratorEvents,
-  tasks,
+  bugs,
   notify,
   sessions,
   clock,
@@ -60,9 +60,8 @@ export function createDevAgents({
   names: Pick<SessionNameRepository, "list" | "save" | "remove">;
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
-  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents">;
-  // Its children waiting « En file » (`task-queue` BR-04).
-  tasks: Pick<QueueRepository, "moveLauncher">;
+  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork">;
+  bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
   sessions: Pick<SessionService, "runlessRootOf">;
@@ -107,6 +106,19 @@ export function createDevAgents({
       return { sessionId: await startOnce(projectId) };
     },
 
+    // BR-10, `workbench` FR-16, `bugs` FR-05: an idea or a bug's fix handed to the project's dev agent, which starts it as
+    // its child; a bug's fix once while its event waits unsent.
+    async handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> {
+      projects.rootOf(projectId);
+      const devAgentId = (await devAgentsByProjectOf(appSettings))[projectId];
+      if (devAgentId === undefined) throw new ConflictError("no_dev_agent", "The project has no dev agent to hand the work to");
+      const bugId = input.origin?.kind === "bug" ? input.origin.key : null;
+      if (bugId !== null) bugs.assertFixable(bugId, projectId);
+      const title = input.title?.trim() ?? "";
+      await orchestratorEvents.queueWork(devAgentId, { request: title === "" ? input.request : `${title}: ${input.request}`, bugId });
+      return { devAgentId };
+    },
+
     // sessions-live FR-103: each project's recorded dev agent.
     recorded: async (): Promise<Record<string, string>> => Object.fromEntries(Object.entries(await update((state) => state)).map(([projectId, a]) => [projectId, a.sessionId])),
 
@@ -117,7 +129,6 @@ export function createDevAgents({
       if (old === null) return;
       await parents.moveChildren(old, next);
       await orchestratorEvents.moveEvents(old, next);
-      await tasks.moveLauncher(old, next);
       await notify.moveNotify(old, next);
     },
 
@@ -134,7 +145,6 @@ export function createDevAgents({
         if (next === null) return;
         await orchestrators.save({ sessionId: next, request: DEV_AGENT_REQUEST, launchedAt: clock.now() });
         await orchestratorEvents.moveEvents(current, next);
-        await tasks.moveLauncher(current, next);
         await notify.moveNotify(current, next);
         await update((state) => {
           const agent = state[projectId];

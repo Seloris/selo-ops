@@ -22,9 +22,6 @@ import { pushRoutes } from "./features/push/push.routes.js";
 import { createPushService } from "./features/push/push.service.js";
 import { landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
 import { createProjectService } from "./features/projects/projects.service.js";
-import { createQueueRepository } from "./features/queue/queue.repository.js";
-import { queueRoutes } from "./features/queue/queue.routes.js";
-import { createQueueService } from "./features/queue/queue.service.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { questionsRoutes } from "./features/questions/questions.routes.js";
 import type { QuestionRunner } from "./features/questions/questions.runner.js";
@@ -201,15 +198,12 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `dev-agent` BR-07, `workbench` FR-04, FR-11: the queue is reached at call time, once built.
   const land = createLandService({ appSettings, projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l), launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: () => sessionLandings.list(), isLandingRunning: launches.isLandingRunning });
   app.use(landRoutes({ land }));
-  const queueTasks = createQueueRepository(db);
-  const queue = createQueueService({ tasks: queueTasks, projects, sessions, launches, bugs, appSettings, nextLaunches: sessionNextLaunches, devAgents: { byProject: () => devAgentsByProjectOf(appSettings), handOff: (devAgentId, work) => orchestratorEvents.queueWork(devAgentId, work), isBugWaiting: (bugId) => orchestratorEvents.isBugWaiting(bugId) }, clock });
-  app.use(queueRoutes({ queue }));
-  app.use(launchesRoutes({ queue }));
+  app.use(launchesRoutes({ launches }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: () => land.pending() }, clock });
-  const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, tasks: queueTasks, notify: push, sessions, clock });
+  const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents });
-  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents, queue }));
+  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents }));
   app.use(bugsRoutes({ bugs }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
@@ -221,7 +215,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     const events = orchestratorEvents.watch();
     const monitor = bugMonitors.watch();
     const agents = devAgents.watch();
-    const tasks = queue.watch();
     return {
       async tick(): Promise<void> {
         const list = await sessions.list();
@@ -231,8 +224,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         await events.tick(list, changed);
         await monitor.tick(list, changed);
         await sessions.archiveDoneChildren(changed, list.sessions);
-        // `task-queue` BR-03: after the children archived, so that a place they held reads as it is now.
-        await tasks.tick(list);
       },
     };
   };

@@ -1,18 +1,18 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
-import { queueParallelism, queueTasks } from "../../src/features/queue/queue.table.js";
+import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
-import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+import { buildBug, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `dev-agent` BR-01 to BR-05: one « dev » orchestrator per project, started on « Agent dev », kept for good, sent its
 // children's events while closed too (a fake launcher here, never `claude`).
@@ -299,38 +299,6 @@ describe("dev agent", () => {
       expect(ctx.resumes[0]!.prompt.startsWith(EVENTS_TITLE)).toBe(true);
       expect(ctx.resumes[0]!.prompt).toContain(CHILD_ID);
     });
-
-    it("moves its children waiting « En file » to the successor, never a task already started nor another's", async () => {
-      // Arrange: no place, so that the tick starts none of them (`task-queue` BR-04); the child `start` launched holds one.
-      const { watch, dev } = await start("working");
-      await ctx.db.insert(queueParallelism).values({ projectId, parallelism: 0 });
-      const task = (id: string, launcher: string, startedAt: Date | null = null) => ({
-        id,
-        projectId,
-        position: Number(id),
-        title: "Ajoute un tag",
-        request: "Ajoute un tag",
-        origin: "launch" as const,
-        launch: { folder: root, command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: true, parentSessionId: launcher },
-        launcher,
-        startedAt,
-        createdAt: ctx.clock.now(),
-      });
-      await ctx.db.insert(queueTasks).values([task("1", DEV_ID), task("2", DEV_ID, ctx.clock.now()), task("3", ORCHESTRATOR_ID)]);
-      clear();
-      move(dev, "turn-ended", { status: "ended" });
-
-      // Act
-      await watch.tick();
-
-      // Assert
-      const rows = (await ctx.db.select().from(queueTasks).orderBy(queueTasks.position)).filter((r) => r.origin === "launch" && r.id.length === 1);
-      expect(rows.map((r) => [r.id, r.launcher, r.launch?.parentSessionId])).toEqual([
-        ["1", SUCCESSOR_ID, SUCCESSOR_ID],
-        ["2", DEV_ID, DEV_ID],
-        ["3", ORCHESTRATOR_ID, ORCHESTRATOR_ID],
-      ]);
-    });
   });
 
   describe("its events", () => {
@@ -384,6 +352,115 @@ describe("dev agent", () => {
       // Assert
       expect(await queued()).toEqual({});
       expect(ctx.resumes).toEqual([]);
+    });
+  });
+
+  // `dev-agent` BR-10, `workbench` FR-16, `bugs` FR-05: a work handed to the project's dev agent as an event.
+  describe("POST /v1/projects/:id/dev-agent/work", () => {
+    const handOff = (body: object, id = projectId) => request(ctx.app).post(`/v1/projects/${id}/dev-agent/work`).send(body);
+    const recordDevAgent = (id = projectId) => ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: DEV_ID, predecessors: [] } } });
+    // `bug-monitor` BR-09: a bug's fix runs in Selo Ops' own project.
+    const seloOps = () => {
+      const seloRoot = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloRoot, manifest: { name: "selo-ops" } }));
+      return rootKeyOf(seloRoot);
+    };
+
+    it("hands an idea or any request to the project's dev agent as an event, 202, starting nothing", async () => {
+      // Arrange
+      await recordDevAgent();
+
+      // Act
+      const typed = await handOff({ request: "Ajoute un filtre", title: "Filtre" });
+      const idea = await handOff({ request: "Une idée", origin: { kind: "idea", key: "2026-01-01-abc" } });
+
+      // Assert
+      expect(typed.status).toBe(202);
+      expect(typed.body).toEqual({ devAgentId: DEV_ID });
+      expect(idea.status).toBe(202);
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre: Ajoute un filtre", bugId: null } }, { work: { request: "Une idée", bugId: null } }] });
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("refuses a project with no dev agent with 409 no_dev_agent, an empty request with 400, no such project with 404", async () => {
+      // Act
+      const none = await handOff({ request: "Ajoute un filtre" });
+      await recordDevAgent();
+      const empty = await handOff({ request: "  " });
+      const nowhere = await handOff({ request: "x" }, "nope");
+
+      // Assert
+      expect(none.status).toBe(409);
+      expect(none.body.code).toBe("no_dev_agent");
+      expect(empty.status).toBe(400);
+      expect(nowhere.status).toBe(404);
+    });
+
+    it("hands an open bug's fix once while its event waits unsent, refuses one not open, and one handed in another project", async () => {
+      // Arrange
+      const seloOpsId = seloOps();
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [seloOpsId]: { sessionId: DEV_ID, predecessors: [] }, [projectId]: { sessionId: NEXT_DEV_ID, predecessors: [] } } });
+      const open = buildBug();
+      const fixed = buildBug({ id: "20261117-090000-2", status: "fixed" });
+      for (const b of [open, fixed]) ctx.bugs.write(`${b.id}.json`, b);
+
+      // Act
+      const [ok, twice] = await Promise.all([handOff({ request: "Corrige", origin: { kind: "bug", key: open.id } }, seloOpsId), handOff({ request: "Corrige", origin: { kind: "bug", key: open.id } }, seloOpsId)]);
+      const notOpen = await handOff({ request: "Corrige", origin: { kind: "bug", key: fixed.id } }, seloOpsId);
+      const elsewhere = await handOff({ request: "Corrige", origin: { kind: "bug", key: open.id } });
+
+      // Assert
+      expect([ok.status, twice.status].sort()).toEqual([202, 409]);
+      expect([ok, twice].find((r) => r.status === 409)!.body.code).toBe("already_queued");
+      expect((await queued())[DEV_ID]).toEqual([{ work: { request: "Corrige", bugId: open.id } }]);
+      expect(notOpen.body.code).toBe("bug_not_open");
+      expect(elsewhere.status).toBe(422);
+    });
+
+    it("takes the body the bug monitor's instructions give, for a bug the person sent it (`bug-monitor` BR-07)", async () => {
+      // Arrange: the monitor fills the body its first prompt gives; the send left the bug open.
+      const seloOpsId = seloOps();
+      await recordDevAgent(seloOpsId);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: true } }).expect(200);
+      const bug = buildBug();
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      await request(ctx.app).post(`/v1/bugs/${bug.id}/send`).expect(200);
+      const prompt = bugMonitorInstructionsOf({ bugsDir: ctx.bugs.dir, apiUrl: "http://127.0.0.1:3000", root: slash(ctx.code.repo(BUG_MONITOR_ROOT)) });
+      const [, url, template] = /POST http:\/\/127\.0\.0\.1:3000(\/v1\/projects\/\{project id\}\/dev-agent\/work), Content-Type: application\/json, body (\{"request".*?\}\}) \(with curl/.exec(prompt)!;
+      const body = template!.replace("{fixPrompt}", "Corrige le tri.").replace("{sessionId}", "4f0d").replace("{bug id}", bug.id);
+
+      // Act
+      const res = await request(ctx.app).post(url!.replace("{project id}", seloOpsId)).send(JSON.parse(body) as object);
+
+      // Assert
+      expect(res.status).toBe(202);
+      expect((await queued())[DEV_ID]).toEqual([{ work: { request: expect.stringContaining("Corrige le tri. Read the session 4f0d") as unknown, bugId: bug.id } }]);
+    });
+
+    it("starts each child the dev agent launches at once, 201, whatever runs", async () => {
+      // Arrange
+      await open().expect(200);
+
+      // Act
+      await launchChild(DEV_ID, CHILD_ID);
+      await launchChild(DEV_ID, SUCCESSOR_ID);
+      await launchChild(DEV_ID, ORCHESTRATOR_ID);
+
+      // Assert: the dev agent's own launch, then its three children.
+      expect(ctx.launches).toHaveLength(4);
+    });
+
+    // The task queue retired: no route under `/queue`, no `queued` in the sessions list, both tables dropped by the migration.
+    it("leaves no task queue: no route, no queued sessions, no tables", async () => {
+      // Act
+      const route = await request(ctx.app).get(`/v1/projects/${projectId}/queue`);
+      const body = (await request(ctx.app).get("/v1/sessions").expect(200)).body as Record<string, unknown>;
+      const tables = await ctx.db.execute(sql`SELECT table_name FROM information_schema.tables WHERE table_name IN ('queue_tasks', 'queue_parallelism')`);
+
+      // Assert
+      expect(route.status).toBe(404);
+      expect(body).not.toHaveProperty("queued");
+      expect(tables.rows).toHaveLength(0);
     });
   });
 
@@ -774,6 +851,31 @@ describe("dev agent", () => {
           expect(res.status).toBe(409);
           expect(res.body.code).toBe(code);
           expect(ctx.launches).toEqual([]);
+        });
+
+        // `session` BR-49: one landing at a time per project, whoever launches it.
+        it("refuses a landing while another landing session of the project runs, and takes it once that one is done", async () => {
+          // Arrange
+          const other = { worktree: "size-guide", path: `${root}/.claude/worktrees/size-guide`, branch: "size-guide", sha: "e5f6a7b" };
+          seedWorktree();
+          seedWorktree(other.worktree);
+          entry();
+          entry(other);
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+          await launchLanding().expect(201);
+
+          // Act
+          const refused = await launchLanding(other.worktree);
+          const running = (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { isLandingRunning: boolean };
+          file(LANDING_ID, "job-done");
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7a1c", sessionId: FREE_ID }));
+          const taken = await launchLanding(other.worktree);
+
+          // Assert
+          expect(refused.status).toBe(409);
+          expect(refused.body.code).toBe("landing_running");
+          expect(running.isLandingRunning).toBe(true);
+          expect(taken.status).toBe(201);
         });
 
         it("answers 409 cli_launch_off while the CLI launch is off, 404 for no entry", async () => {

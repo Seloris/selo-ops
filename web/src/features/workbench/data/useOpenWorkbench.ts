@@ -10,9 +10,8 @@ export function useOpenWorkbench() {
     setParams((p) => {
       const next = new URLSearchParams(p);
       for (const [key, value] of Object.entries(workbenchParams(projectId, tab, entry))) next.set(key, value);
-      if (entry === undefined || tab === "queue") next.delete("entry");
+      if (entry === undefined) next.delete("entry");
       next.delete("idea");
-      if (entry === undefined || tab !== "queue") next.delete("task");
       return next;
     });
 }
@@ -22,7 +21,7 @@ export function useCloseWorkbench() {
   return () =>
     setParams((p) => {
       const next = new URLSearchParams(p);
-      for (const key of ["atelier", "tab", "entry", "idea", "task"]) next.delete(key);
+      for (const key of ["atelier", "tab", "entry", "idea"]) next.delete(key);
       return next;
     });
 }

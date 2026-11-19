@@ -61,16 +61,6 @@
   font-family: var(--font-mono);
 }
 
-/* workbench FR-13: a task's request's first line, under its title, cut on one line. */
-.request {
-  grid-column: 2;
-  overflow: hidden;
-  font-size: 0.87em;
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .age {
   font-variant-numeric: tabular-nums;
 }

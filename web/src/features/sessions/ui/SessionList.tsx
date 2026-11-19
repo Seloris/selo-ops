@@ -1,13 +1,13 @@
-import { Fragment, useState, type CSSProperties, type MouseEvent } from "react";
+import { useState, type CSSProperties, type MouseEvent } from "react";
 import type { SessionFlags } from "../data/useSessionFlags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, queuedAfter, treeGuides, worktreeOf, type Agent, type QueuedSession, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
+import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, type AgentActions } from "./AgentControls.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, QueuedLabel, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
@@ -45,9 +45,6 @@ export interface SessionActions {
   onOpenBugs: () => void;
   // sessions-live FR-103: the agents' switch and reset, on their rows.
   agents: AgentActions;
-  // sessions-live FR-113: the tasks « En file », under their parent; a click opens the Atelier at the task.
-  queued: QueuedSession[];
-  onOpenQueued: (task: QueuedSession) => void;
 }
 
 // sessions-live FR-91: the list's trees — each row's depth and children —, the parents folded, and their fold.
@@ -101,7 +98,6 @@ export function SessionList({
   pickedIds,
   tree,
   agentRows = [],
-  queuedRoots = [],
 }: {
   sessions: Session[];
   projectName: (projectId: string) => string;
@@ -117,12 +113,9 @@ export function SessionList({
   tree?: TreeView;
   // sessions-live FR-103: the block's agents with no session among its rows, first.
   agentRows?: Agent[];
-  // sessions-live FR-113: the block's tasks « En file » whose parent no list shows, last.
-  queuedRoots?: QueuedSession[];
 }) {
   const projectOf = new Map(sessions.map((p) => [p.id, p.projectId]));
   const guides = guidesOf(sessions, tree);
-  const queuedOf = queuedRowsOf(sessions, tree, actions.queued);
   return (
     <ul className={styles.rows} style={{ "--meta-ch": metaChars } as CSSProperties}>
       {agentRows.map((a) => (
@@ -159,8 +152,7 @@ export function SessionList({
         // FR-91: a child's project shows when it differs from its parent's.
         const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
         return (
-          <Fragment key={s.id}>
-          <li style={style} className={`${styles.row} ${tint} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
+          <li key={s.id} style={style} className={`${styles.row} ${tint} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
             <TreeLines depth={depth} guide={guides.get(s.id)} />
             <button
               type="button"
@@ -221,11 +213,8 @@ export function SessionList({
               />
             )}
           </li>
-          {queuedOf.get(s.id)?.map(({ task, depth: at }) => <QueuedRow key={task.taskId} task={task} depth={at} isCompact={false} onOpen={actions.onOpenQueued} />)}
-          </Fragment>
         );
       })}
-      {queuedRoots.map((task) => <QueuedRow key={task.taskId} task={task} depth={0} isCompact={false} onOpen={actions.onOpenQueued} />)}
     </ul>
   );
 }
@@ -265,7 +254,6 @@ export function CompactSessionList({
   pickedIds,
   tree,
   agentRows = [],
-  queuedRoots = [],
 }: {
   sessions: Session[];
   now: number;
@@ -275,11 +263,8 @@ export function CompactSessionList({
   pickedIds: ReadonlySet<string> | null;
   tree?: TreeView;
   agentRows?: Agent[];
-  // sessions-live FR-113: the block's tasks « En file » whose parent no list shows, last.
-  queuedRoots?: QueuedSession[];
 }) {
   const guides = guidesOf(sessions, tree);
-  const queuedOf = queuedRowsOf(sessions, tree, actions.queued);
   return (
     <ul className={styles.compact}>
       {agentRows.map((a) => (
@@ -309,8 +294,7 @@ export function CompactSessionList({
         const isPicked = isPickable && pickedIds.has(s.id);
         const { depth, childCount, archivedCount, style } = treeOf(s, tree);
         return (
-          <Fragment key={s.id}>
-          <li style={style} className={`${styles.crow} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
+          <li key={s.id} style={style} className={`${styles.crow} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
             <TreeLines depth={depth} guide={guides.get(s.id)} />
             <button type="button" className={styles.cmain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
               {isPickable ? (
@@ -366,59 +350,9 @@ export function CompactSessionList({
               />
             )}
           </li>
-          {queuedOf.get(s.id)?.map(({ task, depth: at }) => <QueuedRow key={task.taskId} task={task} depth={at} isCompact onOpen={actions.onOpenQueued} />)}
-          </Fragment>
         );
       })}
-      {queuedRoots.map((task) => <QueuedRow key={task.taskId} task={task} depth={0} isCompact onOpen={actions.onOpenQueued} />)}
     </ul>
-  );
-}
-
-// sessions-live FR-113: the tasks « En file » after the rows of their parent's subtree.
-const queuedRowsOf = (sessions: Session[], tree: TreeView | undefined, queued: QueuedSession[]) => queuedAfter(sessions, (id) => tree?.nodes.get(id)?.depth ?? 0, tree?.foldedIds ?? new Set(), queued);
-
-// sessions-live FR-113: a task « En file »'s row, under its parent: its badge (a dot when compact), its name, « position
-// {n} » in its age's place, and its request; a click opens its project's Atelier at that task.
-function QueuedRow({ task, depth, isCompact, onOpen }: { task: QueuedSession; depth: number; isCompact: boolean; onOpen: (task: QueuedSession) => void }) {
-  const style = { "--depth": Math.min(depth, 3) } as CSSProperties;
-  const position = t("sessions.queued.position", { position: task.position });
-  if (isCompact)
-    return (
-      <li style={style} className={`${styles.crow} ${styles.dim} ${depth > 0 ? styles.child : ""}`}>
-        <button type="button" className={styles.cmain} title={t("sessions.queued.hint")} onClick={() => onOpen(task)}>
-          <span className={styles.cdot} role="img" aria-label={t("sessions.queued.state")} title={t("sessions.queued.state")}>
-            <StatusDot tone="off" />
-          </span>
-          <span className={styles.crequest} title={task.request}>
-            {task.name}
-          </span>
-          <span className={styles.cmeta}>
-            <span className={styles.clane}>{t("sessions.queued.state")}</span>
-          </span>
-        </button>
-        <span className={styles.cage}>{position}</span>
-      </li>
-    );
-  return (
-    <li style={style} className={`${styles.row} ${styles.dim} ${depth > 0 ? styles.child : ""}`}>
-      <button type="button" className={styles.main} title={t("sessions.queued.hint")} onClick={() => onOpen(task)}>
-        <span className={styles.badge}>
-          <QueuedLabel />
-        </span>
-        <span className={styles.request} title={task.request}>
-          {task.name}
-        </span>
-        <span className={styles.age}>{position}</span>
-        <span className={styles.meta}>
-          <span className={styles.metaText}>{task.launcher === "person" ? t("sessions.queued.byPerson") : task.launcher === "dev-agent" ? t("sessions.queued.byDevAgent") : (task.launcherName ?? t("sessions.queued.byOrchestrator"))}</span>
-        </span>
-        <span className={`${styles.context} ${styles.calm}`}>
-          <span className={styles.text}>{task.request}</span>
-        </span>
-        <span className={styles.counts} />
-      </button>
-    </li>
   );
 }
 

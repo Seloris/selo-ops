@@ -15,11 +15,6 @@ export const argLengthOf = (text: string) => text.length + (text.match(/["\\]/g)
 const OPTION = String.raw` (?:— |--)(?:mockup(?: \S+)?|fastlane|blueprint|until[ -]blueprint|iterate|stage \d+|no[ -]browser|worktree(?: \S+)?|questions (?:none|unforeseen|business|all)|autonomous)`;
 const WITH_OPTIONS = new RegExp(String.raw`^(/selo-flow:\S+[\s\S]*?)((?:${OPTION})+)$`);
 
-// `task-queue` BR-03: a queued task always runs in a new worktree of its own, an autonomous pilot, whatever options its
-// request ends with.
-const TRAILING_OPTIONS = new RegExp(String.raw`(?:${OPTION})+$`);
-export const queueCommandOf = (request: string): string => `/selo-flow:pilot ${request.trim().replace(TRAILING_OPTIONS, "").trim()} --worktree --questions none`;
-
 // `session` BR-43: a selo command's request and its trailing options apart, so that the exchange goes between them and
 // the skill still finds its options at the end of its prompt; any other command is all request.
 export function optionsApart(command: string): { request: string; options: string | null } {
@@ -126,8 +121,7 @@ export const landingCommandOf = (worktree: string): string =>
 // prompt (BR-04), so that a dev agent whose context was compacted still follows them.
 const DEV_AGENT_RULES = `- Each new subject starts as /selo-flow:pilot {work} [--fastlane|--blueprint] [--no-browser] --worktree --questions none, the options in that order, in place of step 1's command (a follow-up: --worktree {name} in place of --worktree, as step 1 says): --fastlane for a fix or a change on one page that adds no page, entity nor business rule; --blueprint for a new page, a new entity or a change across several pages; neither otherwise (pilot picks); --no-browser when the work touches no front component. {work} states the work with its decisions, so that the child's grill has nothing left open.
 - Landing: never answer a child's landing question and never land yourself: a session in a worktree cannot run git on the project's checkout. A Land line of Selo Ops' events gives you a worktree to land and what to do: start its landing child now, or ask the person first through your question tool and start it on their yes (that answer, or Selo Ops' event of their « Lander », whichever comes first: one landing either way). One landing child at a time for the project: the next only once the previous one ended. Start it through Selo Ops' launch as step 1 does, {folder} the project's checkout (its \`root\`), without --worktree, in auto mode, its title Land {worktree}, "landing":"{worktree}" added to its body, its command: ${landingCommandOf("{worktree}")} ({worktree}: the worktree the Land line names.) A launch refused with landing_launched: a landing session already started for that commit (the person's own, from the Atelier); start none. A launch refused with landing_running: another landing session of the project runs; start this one once that one ended. Then tell the person.
-- The project's task queue: each child you launch goes through it (\`task-queue\` BR-04). An answer {"taskId":…,"position":n} (HTTP 202) means Selo Ops put it there, its places full: tell the person it waits « En file » at position n and never launch it again; Selo Ops starts it once a place frees, and it is then listed as any child; until then GET /v1/sessions lists it among its \`queued\` entries with your session id as \`parentId\`: nothing to relay to it.
-- A work Selo Ops' events say the person handed you (a typed task, an idea, a bug's fix) is a new subject: start it as the first rule says, never doing it yourself.
+- A work Selo Ops' events say the person handed you (an idea, a bug's fix) is a new subject: start it as the first rule says, never doing it yourself.
 - You never do project work yourself: no file edited, no command run on the code, no commit; every piece of work goes to a child.`;
 
 // `dev-agent` BR-03: the orchestrator instructions (`session` BR-39), then the dev agent's rules, which come first.

@@ -205,9 +205,9 @@ export function IdeaList({ ideas, selected, onSelect }: { ideas: Idea[]; selecte
   );
 }
 
-// `workbench` FR-09, FR-16: one idea, « Lancer » and « Mettre en file », which hands it to the project's dev agent, disabled
+// `workbench` FR-09, FR-16: one idea, « Lancer » and « Confier au dev », which hands it to the project's dev agent, disabled
 // with its reason while the project has none.
-export function IdeaDetail({ idea, queueBlock, isQueuePending, onLaunch, onQueue, onBack }: { idea: Idea; queueBlock: string | null; isQueuePending: boolean; onLaunch(): void; onQueue(): void; onBack(): void }) {
+export function IdeaDetail({ idea, handOffBlock, isHandOffPending, onLaunch, onHandOff, onBack }: { idea: Idea; handOffBlock: string | null; isHandOffPending: boolean; onLaunch(): void; onHandOff(): void; onBack(): void }) {
   return (
     <article className={styles.detail}>
       <BackButton onBack={onBack} />
@@ -223,8 +223,8 @@ export function IdeaDetail({ idea, queueBlock, isQueuePending, onLaunch, onQueue
         <Button variant="primary" size="sm" onClick={onLaunch}>
           {t("workbench.idea.launch")}
         </Button>
-        <Button variant="quiet" size="sm" disabled={queueBlock !== null || isQueuePending} title={queueBlock ?? undefined} onClick={onQueue}>
-          {t("workbench.queue.put")}
+        <Button variant="quiet" size="sm" disabled={handOffBlock !== null || isHandOffPending} title={handOffBlock ?? undefined} onClick={onHandOff}>
+          {t("workbench.handOff.button")}
         </Button>
       </div>
     </article>

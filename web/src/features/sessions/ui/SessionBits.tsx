@@ -21,16 +21,6 @@ export function StateLabel({ session }: { session: Session }) {
   );
 }
 
-// sessions-live FR-113: a task « En file »'s badge, neutral (`session` BR-51: never « à traiter »).
-export function QueuedLabel() {
-  return (
-    <span className={`${styles.state} ${styles["tone-off"]}`}>
-      <StatusDot tone="off" />
-      <span className={styles.stateText}>{t("sessions.queued.state")}</span>
-    </span>
-  );
-}
-
 // sessions-live FR-63: a small neutral tag « CLI » or « App » after the type of work; nothing when the origin is unknown.
 export function OriginTag({ session }: { session: Session }) {
   const label = originLabel(session);

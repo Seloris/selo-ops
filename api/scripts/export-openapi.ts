@@ -7,7 +7,6 @@ import "../src/features/launches/launches.schema.js";
 import "../src/features/projects/projects.schema.js";
 import "../src/features/push/push.schema.js";
 import "../src/features/questions/questions.schema.js";
-import "../src/features/queue/queue.schema.js";
 import "../src/features/remote/remote.schema.js";
 import "../src/features/sessions/sessions.schema.js";
 import "../src/features/settings/settings.schema.js";

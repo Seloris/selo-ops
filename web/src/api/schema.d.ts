@@ -456,7 +456,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The sessions, projects, each project's agents and the tasks « En file » of the task queues */
+                /** @description The sessions, projects and each project's agents */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -467,7 +467,6 @@ export interface paths {
                             projects: components["schemas"]["Project"][];
                             plugins: components["schemas"]["InstalledPlugin"][];
                             agents: components["schemas"]["Agent"][];
-                            queued: components["schemas"]["QueuedSessionRow"][];
                         };
                     };
                 };
@@ -949,6 +948,84 @@ export interface paths {
                 };
                 /** @description Claude Code did not start the session within 30 s (launch_timeout) */
                 504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/dev-agent/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand a work to the project's dev agent (an idea, a bug's fix, any request) as an event: it starts it as its child */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DevAgentWork"];
+                };
+            };
+            responses: {
+                /** @description The work handed to the dev agent */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HandedWork"];
+                    };
+                };
+                /** @description An empty or too long request, a too long title, or an invalid origin */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no such bug */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent (already_queued), or the bug is not open (bug_not_open) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A bug's fix handed in another project than Selo Ops' own (bug_fix_elsewhere) */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1628,7 +1705,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a Claude Code session in the background, Remote Control on, the command as its first prompt, or put it in its project's task queue while its places are full (never a landing nor an orchestrator) */
+        /** Start a Claude Code session in the background, Remote Control on, the command as its first prompt */
         post: {
             parameters: {
                 query?: never;
@@ -1653,15 +1730,6 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
-                /** @description The session waits « En file » in the project's task queue */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["QueuedSession"];
-                    };
-                };
                 /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange */
                 400: {
                     headers: {
@@ -1680,7 +1748,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running), or a fix of that bug already waits in the task queue (already_queued) */
+                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2488,408 +2556,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{id}/queue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The project's task queue: its tasks with their state, the places held and « Tâches en parallèle » */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The queue */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["QueueResponse"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/queue/parallelism": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Set the project's « Tâches en parallèle », 0 for « En pause »; a lower value stops no task */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        parallelism: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description Saved */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Not an integer from 0 to 5 */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/queue/tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Hand a work to the project's dev agent, typed or made from an idea or a bug, as a prompt: it starts it as its child, through the queue (`dev-agent` BR-10) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["AddQueueTask"];
-                };
-            };
-            responses: {
-                /** @description The work handed to the dev agent */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["HandedWork"];
-                    };
-                };
-                /** @description An empty or too long request, a too long title, or an invalid origin */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, or no such bug */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent or in the queue (already_queued), or the bug is not open (bug_not_open) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A bug put in another project's queue than Selo Ops' own (bug_fix_elsewhere) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/queue/tasks/{task}/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Move a task « En file » one place up or down among the tasks « En file » */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    task: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        direction: "up" | "down";
-                    };
-                };
-            };
-            responses: {
-                /** @description Moved, or already first or last (nothing changed) */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Not up nor down */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, or no such task in its queue */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The task is started (task_started) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/queue/tasks/{task}/requeue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Put a task « À voir » back at the end of the queue, its next start a new session */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    task: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Back in the queue */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description No such project, or no such task in its queue */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The task is not « À voir » (task_not_to_check) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/queue/tasks/{task}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove a task from the queue; a started one's session and worktree stay, its place frees */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    task: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Removed */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description No such project, or no such task in its queue */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/queue/landed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove every « Mergée » task of the queue */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Removed */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/remote": {
         parameters: {
             query?: never;
@@ -3506,24 +3172,24 @@ export interface components {
         AgentKind: "bugMonitor" | "devAgent";
         /** @enum {string|null} */
         AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
-        QueuedSessionRow: {
-            taskId: string;
-            targetId: string;
-            projectId: string | null;
-            folder: string;
-            request: string;
-            name: string;
-            launcher: components["schemas"]["Launcher"];
-            launcherName: string | null;
-            parentId: string | null;
-            position: number;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        /** @enum {string} */
-        Launcher: "person" | "dev-agent" | "orchestrator";
         DevAgent: {
             sessionId: string;
+        };
+        HandedWork: {
+            devAgentId: string;
+        };
+        DevAgentWork: {
+            title?: string;
+            request: string;
+            origin?: {
+                /** @enum {string} */
+                kind: "idea";
+                key: string;
+            } | {
+                /** @enum {string} */
+                kind: "bug";
+                key: string;
+            };
         };
         FileSummary: {
             isAvailable: boolean;
@@ -3611,10 +3277,6 @@ export interface components {
             name: string;
             folder: string;
         };
-        QueuedSession: {
-            taskId: string;
-            position: number;
-        };
         LaunchSession: {
             folder: string;
             command: string;
@@ -3631,7 +3293,6 @@ export interface components {
             bugId?: string;
             landing?: string;
             model?: components["schemas"]["LaunchModel"];
-            isFromPerson?: boolean;
         };
         /** @enum {string|null} */
         LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
@@ -3827,51 +3488,6 @@ export interface components {
             kind?: "specs";
             preset?: components["schemas"]["QuestionPreset"];
             text?: string;
-        };
-        QueueResponse: {
-            tasks: components["schemas"]["QueueTask"][];
-            places: number;
-            parallelism: number;
-            isCliLaunch: boolean;
-            devAgentId: string | null;
-        };
-        QueueTask: {
-            id: string;
-            title: string;
-            request: string;
-            /** @enum {string} */
-            origin: "typed" | "idea" | "bug" | "launch";
-            originKey: string | null;
-            /** @enum {string} */
-            state: "queued" | "running" | "to-land" | "landed" | "to-check";
-            /** @enum {string|null} */
-            reason: "failed" | "unknown-session" | "done" | "turn-ended" | "stopped" | "archived" | "gone" | null;
-            error: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            startedAt: string | null;
-            sessionId: string | null;
-            sessionState: components["schemas"]["SessionState"] & (string | null);
-            launcher: components["schemas"]["Launcher"];
-            launcherName: string | null;
-            position: number | null;
-        };
-        HandedWork: {
-            devAgentId: string;
-        };
-        AddQueueTask: {
-            title?: string;
-            request: string;
-            origin?: {
-                /** @enum {string} */
-                kind: "idea";
-                key: string;
-            } | {
-                /** @enum {string} */
-                kind: "bug";
-                key: string;
-            };
         };
         Remote: {
             phone: boolean;

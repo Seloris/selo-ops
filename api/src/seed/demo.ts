@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -14,7 +13,6 @@ import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
-import { createQueueRepository } from "../features/queue/queue.repository.js";
 import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
@@ -564,34 +562,9 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   await appSettings.setBugMonitor(true);
   await appSettings.write("bugMonitorState", { sessionId: BUG_MONITOR, events: [] });
   const bugIds = seedBugs(folders.bugsDir, ROOT, at);
-  // `workbench` FR-13: atelier-web's queue, one task per state shown: one « En cours », size-guide's session « À merger »,
-  // two « En file » and one whose start failed, « À voir ».
-  const queue = createQueueRepository(db);
-  const queued = [
-    // originKey: the web's `ideaKey` of atelier-web's « Wishlist » idea (demo.planning.ts), so the Atelier shows it queued.
-    { title: "Wishlist", request: "Wishlist: keep products for later.", origin: "idea", originKey: "2026-10-20-1k3vf9l", sessionId: "e4b7c1d2-8a3f-4e60-b95d-2c1f0a7e6d34", error: null },
-    { title: "Guide des tailles", request: "Guide des tailles sur la fiche produit", origin: "typed", originKey: null, sessionId: "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845", error: null },
-    { title: "Filtre par couleur", request: "Ajouter un filtre par couleur sur le catalogue", origin: "typed", originKey: null, sessionId: null, error: null },
-    { title: "Avis clients", request: "Afficher les avis clients sous la fiche produit", origin: "typed", originKey: null, sessionId: null, error: null },
-    { title: "Export des commandes", request: "Exporter les commandes du mois en CSV", origin: "typed", originKey: null, sessionId: null, error: "launch_failed" },
-  ] as const;
-  for (const [i, t] of queued.entries()) {
-    const task = await queue.add({ id: randomUUID(), projectId: keyOf(`${ROOT}/atelier-web`), title: t.title, request: t.request, origin: t.origin, originKey: t.originKey, createdAt: new Date(now - (3600 - i * 60) * 1000) });
-    if (t.sessionId === null && t.error === null) continue;
-    await queue.claim(task.id, new Date(now - (1800 - i * 60) * 1000));
-    await queue.started(task.id, { sessionId: t.sessionId, error: t.error });
-  }
-  // `dev-agent` BR-10, `task-queue` BR-04, `session` BR-51: harbor-mobile's orchestrator is its dev agent, so that its
-  // « File » takes a typed task; a child it asked for waits in its queue « En pause » (no tick runs in the demo). Selo Ops'
-  // own project has none: its bugs' « Lancer la correction » shows disabled.
+  // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Atelier's ideas offer « Confier au dev ».
+  // Selo Ops' own project has none: its bugs' « Lancer la correction » shows disabled.
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
-  await queue.setParallelism(keyOf(`${ROOT}/harbor-mobile`), 0);
-  const command = "/selo-flow:pilot Synchroniser les photos de tournée en Wi-Fi seulement --worktree --questions none";
-  const title = "Synchro des photos en Wi-Fi seul";
-  await queue.add({
-    id: randomUUID(), projectId: keyOf(`${ROOT}/harbor-mobile`), title, request: command, origin: "launch", originKey: null, launcher: ORCHESTRATOR,
-    launch: { folder: `${ROOT}/harbor-mobile`, command, title, isAutoMode: true, name: title, parentSessionId: ORCHESTRATOR }, createdAt: new Date(now - 120 * 1000),
-  });
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);

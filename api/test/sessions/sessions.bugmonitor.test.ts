@@ -92,7 +92,7 @@ describe("the fix requests of a sent bug", () => {
     const prompt = bugMonitorInstructionsOf(place);
 
     // Assert
-    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/queue/tasks`);
+    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/dev-agent/work`);
     expect(prompt).toContain('{"request":"{fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.","origin":{"kind":"bug","key":"{bug id}"}}');
     expect(prompt).not.toContain("/sessions,");
     expect(prompt).toContain("whose `root` is C:/code/selo-ops");
@@ -172,7 +172,7 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
     expect(prompt).toContain("through the AskUserQuestion tool, never in your text alone");
     expect(prompt).toContain("A bug not simple gets no question");
     expect(prompt).toContain("« Confier la correction de « {title} » à l'agent dev ? »");
-    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/queue/tasks`);
+    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/dev-agent/work`);
     expect(prompt).toContain('"origin":{"kind":"bug","key":"{bug id}"}');
     expect(prompt).toContain("An answer no_dev_agent: tell the person to start Selo Ops' dev agent");
     expect(prompt).not.toContain("parentSessionId");

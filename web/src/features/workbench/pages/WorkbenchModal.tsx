@@ -24,11 +24,9 @@ import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/new
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { launchModelsOf } from "../../settings/ui/launchModels.ts";
-import { useIdeasQuery, useLandingsQuery, useLandMutation, useLaunchLandingMutation, useOpenWorktreeMutation, useQueueMutation, useQueueQuery, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
-import { AddTaskForm } from "../ui/AddTaskForm.tsx";
-import { QueueHeader, TaskDetail, TaskList } from "../ui/QueueParts.tsx";
+import { useHandOffMutation, useIdeasQuery, useLandingsQuery, useLandMutation, useLaunchLandingMutation, useOpenWorktreeMutation, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isStarted, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type QueueTask, type Tab } from "../ui/workbenchView.ts";
+import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -49,8 +47,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
   const tab = tabOf(params.get("tab"));
   const landings = useLandingsQuery(projectId);
   const ideas = useIdeasQuery(projectId);
-  const queue = useQueueQuery(projectId);
-  const queueChange = useQueueMutation(projectId);
+  const handOff = useHandOffMutation(projectId);
   const projects = useProjectsQuery();
   const [isJournalFolded, setJournalFolded] = useState(() => readStored(JOURNAL_KEY) === true);
   const journalId = useId();
@@ -69,9 +66,6 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
   const now = useNow(30_000);
   const [removing, setRemoving] = useState<LandingEntry | null>(null);
   const [launching, setLaunching] = useState<Idea | null>(null);
-  // `workbench` FR-14, FR-15: the add form open, and the task whose removal the confirmation asks.
-  const [isAdding, setAdding] = useState(false);
-  const [removingTask, setRemovingTask] = useState<QueueTask | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const shownQuestions = useShownProjectQuestions(launching !== null);
   const showToast = (title: string, tone: ToastTone) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, title, tone }));
@@ -85,11 +79,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
   const ideaParam = params.get("idea");
   const selectedEntry = entries.find((e) => e.worktree === entryParam) ?? null;
   const selectedIdea = ideaList.find((idea) => ideaKey(idea) === ideaParam) ?? null;
-  const tasks = queue.data?.tasks ?? [];
-  const taskParam = params.get("task");
-  const selectedTask = tasks.find((task) => task.id === taskParam) ?? null;
-  const queuedTasks = tasks.filter((task) => !isStarted(task));
-  const isSelected = tab === "landings" ? entryParam !== null : tab === "ideas" ? ideaParam !== null : taskParam !== null || isAdding;
+  const isSelected = tab === "landings" ? entryParam !== null : tab === "ideas" && ideaParam !== null;
 
   const setParam = (changes: Record<string, string | null>) =>
     setParams((p) => {
@@ -100,10 +90,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
       }
       return next;
     });
-  const back = () => {
-    setAdding(false);
-    setParam({ entry: null, idea: null, task: null });
-  };
+  const back = () => setParam({ entry: null, idea: null });
   const toggleJournal = () => {
     writeStored(JOURNAL_KEY, !isJournalFolded);
     setJournalFolded(!isJournalFolded);
@@ -132,6 +119,15 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
         showToast(t("workbench.remove.toast"), "done");
       },
     });
+  // `workbench` FR-16: the idea handed to the project's dev agent says so; a refusal is worded by its code.
+  const handIdea = (idea: Idea) =>
+    handOff.mutate(
+      { title: ideaTitle(idea).slice(0, 80), request: ideaRequest(idea), origin: { kind: "idea", key: ideaKey(idea) } },
+      {
+        onSuccess: () => showToast(t("workbench.handOff.toast"), "done"),
+        onError: (error) => showToast(t("workbench.handOff.failed", { reason: errorText(codeOf(error)) }), "danger"),
+      },
+    );
   // `workbench` FR-09: the session started closes the window; a failed start keeps it open.
   const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, name, model }: LaunchRequest) =>
     launch.mutate(
@@ -144,69 +140,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
       },
     );
 
-  // `workbench` FR-10, FR-13 to FR-16: a change of the file; a refused or failed one says why in a toast.
-  const changeQueue = (action: Parameters<typeof queueChange.mutate>[0], toast?: string) =>
-    queueChange.mutate(action, {
-      onSuccess: () => {
-        if (toast !== undefined) showToast(toast, "done");
-      },
-      onError: (error) => showToast(t("workbench.queue.failed", { reason: errorText(codeOf(error)) }), "danger"),
-    });
-  const addTask = (task: { title?: string; request: string }) =>
-    queueChange.mutate(
-      { kind: "add", task },
-      {
-        onSuccess: () => {
-          setAdding(false);
-          showToast(t("workbench.add.toast"), "done");
-        },
-      },
-    );
-  const removeTask = (task: QueueTask) =>
-    queueChange.mutate(
-      { kind: "remove", task: task.id },
-      {
-        onSuccess: () => {
-          setRemovingTask(null);
-          back();
-        },
-      },
-    );
-
   const listOf = (current: Tab) => {
-    if (current === "queue") {
-      if (queue.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
-      if (!queue.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(queue.error)) })}</ErrorMessage>;
-      return (
-        <>
-          {queue.isError && <ErrorMessage>{t("workbench.page.stale", { message: errorText(codeOf(queue.error)) })}</ErrorMessage>}
-          <QueueHeader
-            queue={queue.data}
-            isPending={queueChange.isPending}
-            onParallelism={(parallelism) => changeQueue({ kind: "parallelism", parallelism })}
-            onAdd={() => {
-              queueChange.reset();
-              setParam({ task: null });
-              setAdding(true);
-            }}
-            onClearLanded={() => changeQueue({ kind: "clearLanded" })}
-          />
-          {tasks.length === 0 ? (
-            <EmptyState>{t("workbench.queue.empty")}</EmptyState>
-          ) : (
-            <TaskList
-              tasks={tasks}
-              selected={taskParam}
-              now={now}
-              onSelect={(id) => {
-                setAdding(false);
-                setParam({ task: id });
-              }}
-            />
-          )}
-        </>
-      );
-    }
     if (current === "ideas") {
       if (ideas.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
       if (!ideas.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(ideas.error)) })}</ErrorMessage>;
@@ -226,41 +160,18 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
   };
 
   const detailOf = (current: Tab) => {
-    if (current === "queue") {
-      if (isAdding) return <AddTaskForm isPending={queueChange.isPending} errorText={queueChange.isError ? errorText(codeOf(queueChange.error)) : null} onAdd={addTask} onCancel={back} />;
-      if (selectedTask !== null) {
-        const at = queuedTasks.findIndex((task) => task.id === selectedTask.id);
-        return (
-          <TaskDetail
-            task={selectedTask}
-            canMoveUp={at > 0}
-            canMoveDown={at >= 0 && at < queuedTasks.length - 1}
-            isPending={queueChange.isPending}
-            onMove={(direction) => changeQueue({ kind: "move", task: selectedTask.id, direction })}
-            onRequeue={() => changeQueue({ kind: "requeue", task: selectedTask.id })}
-            onRemove={() => {
-              queueChange.reset();
-              setRemovingTask(selectedTask);
-            }}
-            onBack={back}
-          />
-        );
-      }
-      if (taskParam !== null && queue.data) return <Gone text={t("workbench.task.gone")} onBack={back} />;
-      return tasks.length > 0 && <EmptyState>{t("workbench.task.choose")}</EmptyState>;
-    }
     if (current === "ideas") {
       if (selectedIdea !== null)
         return (
           <IdeaDetail
             idea={selectedIdea}
-            queueBlock={handOffBlock(queue.data)}
-            isQueuePending={queueChange.isPending}
+            handOffBlock={handOffBlock(sessions.data === undefined ? undefined : (agent?.sessionId ?? null))}
+            isHandOffPending={handOff.isPending}
             onLaunch={() => {
               launch.reset();
               setLaunching(selectedIdea);
             }}
-            onQueue={() => changeQueue({ kind: "add", task: { title: ideaTitle(selectedIdea).slice(0, 80), request: ideaRequest(selectedIdea), origin: { kind: "idea", key: ideaKey(selectedIdea) } } }, t("workbench.queue.ideaToast"))}
+            onHandOff={() => handIdea(selectedIdea)}
             onBack={back}
           />
         );
@@ -303,15 +214,11 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
             <Segmented
               label={t("workbench.page.tabs")}
               options={[
-                { value: "queue" as const, label: t("workbench.tab.queue", { count: tasks.length }) },
                 { value: "landings" as const, label: t("workbench.tab.landings", { count: entries.length }) },
                 { value: "ideas" as const, label: t("workbench.tab.ideas", { count: ideaList.length }) },
               ]}
               value={tab}
-              onChange={(next) => {
-                setAdding(false);
-                setParam({ tab: next, entry: null, idea: null, task: null });
-              }}
+              onChange={(next) => setParam({ tab: next, entry: null, idea: null })}
             />
           </div>
           <main className={styles.content}>
@@ -382,19 +289,6 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
           if (removing) removeEntry(removing);
         }}
         onCancel={() => setRemoving(null)}
-      />
-      <ConfirmDialog
-        isOpen={removingTask !== null}
-        title={t("workbench.task.removeTitle")}
-        message={removingTask !== null && isStarted(removingTask) ? t("workbench.task.removeStarted", { title: removingTask.title }) : t("workbench.task.removeQueued", { title: removingTask?.title ?? "" })}
-        confirmLabel={t("workbench.task.remove")}
-        cancelLabel={t("workbench.remove.cancel")}
-        isPending={queueChange.isPending}
-        error={queueChange.isError ? errorText(codeOf(queueChange.error)) : null}
-        onConfirm={() => {
-          if (removingTask) removeTask(removingTask);
-        }}
-        onCancel={() => setRemovingTask(null)}
       />
       {toast && <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)} />}
     </Modal>
