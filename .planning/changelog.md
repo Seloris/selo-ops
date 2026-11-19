@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.33 — 2026-11-19
+
+- Fixed — An orchestrator started by another one, such as the dev agent, is no longer archived when it reaches « Job done » after you read it: it stays listed, still receives its children's news and carries on with its plan; a child that launched sessions of its own leaves the list only once they have.
+
 ## 0.32 — 2026-11-19
 
 - Fixed — A bug analysis started from « Faire un retour » « Bug » now explains each new bug (its id, what goes wrong, its cause, its consequences) before asking whether to hand its fix to the dev agent, and does not repeat that explanation after the answer.

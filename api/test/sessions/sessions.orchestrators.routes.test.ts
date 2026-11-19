@@ -281,6 +281,59 @@ describe("orchestrator events", () => {
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: CHILD_ID, runId: child.current!.id, archivedAt: ctx.clock.now() }]);
     });
 
+    it("never archives an orchestrator its parent named on its consulted « Job done », and sends it its child's event (`session` BR-40)", async () => {
+      // Arrange: a parent orchestrator, an orchestrator it named (OTHER_ID), and that one's child working.
+      await launchOrchestrator().expect(201);
+      await launchAs(OTHER_ID, { command: "Prépare la version 2.5", title: "Prépare la version 2.5", isOrchestrator: true, parentSessionId: ORCHESTRATOR_ID });
+      await launchAs(CHILD_ID, { parentSessionId: OTHER_ID });
+      file(ORCHESTRATOR_ID, "working");
+      const orchestrator = file(OTHER_ID, "job-done");
+      const child = file(CHILD_ID, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+      await request(ctx.app).put(`/v1/sessions/${OTHER_ID}/consulted`).send({ runId: orchestrator.current!.id }).expect(204);
+
+      // Act
+      const done = move(child, "job-done");
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes.some((r) => r.sessionId === OTHER_ID)).toBe(true));
+      const whileChildOpen = await ctx.db.select().from(sessionArchives);
+      // Its child consulted and archived: nothing holds the orchestrator but being one.
+      await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/consulted`).send({ runId: done.current!.id }).expect(204);
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect(whileChildOpen).toEqual([]);
+      expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([CHILD_ID]);
+      expect(ctx.resumes.find((r) => r.sessionId === OTHER_ID)!.prompt).toContain(`1. Child ${CHILD_ID} · state job-done`);
+    });
+
+    it("archives a child done and consulted only once its own children are archived (`session` BR-40)", async () => {
+      // Arrange: a child of the orchestrator (OTHER_ID) that launched a child of its own.
+      await launchOrchestrator().expect(201);
+      await launchAs(OTHER_ID, { parentSessionId: ORCHESTRATOR_ID });
+      await launchAs(CHILD_ID, { parentSessionId: OTHER_ID });
+      file(ORCHESTRATOR_ID, "working");
+      const middle = file(OTHER_ID, "job-done");
+      const child = file(CHILD_ID, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+      await request(ctx.app).put(`/v1/sessions/${OTHER_ID}/consulted`).send({ runId: middle.current!.id }).expect(204);
+
+      // Act
+      const done = move(child, "job-done");
+      await watch.tick();
+      const whileChildOpen = await ctx.db.select().from(sessionArchives);
+      await request(ctx.app).put(`/v1/sessions/${CHILD_ID}/consulted`).send({ runId: done.current!.id }).expect(204);
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect(whileChildOpen).toEqual([]);
+      expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId).sort()).toEqual([CHILD_ID, OTHER_ID].sort());
+    });
+
     it("sends the events kept across a restart, from the new watch's first tick", async () => {
       // Arrange
       const { orchestrator, child, watch } = await start("working");

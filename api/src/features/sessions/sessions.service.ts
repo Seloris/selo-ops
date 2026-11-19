@@ -961,17 +961,23 @@ export function createSessionService({
     // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » waits until the person consulted
     // that run (sessions-live FR-111) and, in a worktree, until its landing entry goes, then is archived as « Archiver »
     // does, stopped first; once per run, so that a child the person unarchived waits for a new run. A failed stop archives
-    // nothing and is logged, the tick going on with the other children.
+    // nothing and is logged, the tick going on with the other children. An orchestrator, the only session with events
+    // queued (BR-41, BR-42), waits on its children: never archived here, so that its queue is kept and sent; a child with
+    // named children not archived waits for them (an « Action suivante » or embedded one, never archived here, holds none).
     async archiveDoneChildren(changed: Session[], list: Session[]): Promise<void> {
       const key = (s: Session) => `${s.id} ${s.runId}`;
-      const entered = changed.filter((s) => s.state === "job-done" && !s.isArchived && s.parentId !== null && !autoArchived.has(key(s)));
+      const entered = changed.filter((s) => s.state === "job-done" && !s.isArchived && s.parentId !== null && !s.isOrchestrator && !autoArchived.has(key(s)));
       if (entered.length > 0) {
         const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
         for (const s of entered) if (named.has(s.id)) awaitingArchive.add(key(s));
       }
       // A waiting child the person archived leaves the wait: unarchived, it waits for a new run, as any child unarchived.
       for (const s of list) if (s.isArchived) awaitingArchive.delete(key(s));
-      const ready = list.filter((l) => awaitingArchive.has(key(l)) && l.state === "job-done" && l.landingEntry === null);
+      const waiting = list.filter((l) => awaitingArchive.has(key(l)) && l.state === "job-done" && l.landingEntry === null);
+      if (waiting.length === 0) return;
+      const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
+      const openParents = new Set(list.filter((c) => !c.isArchived && named.has(c.id)).map((c) => c.parentId));
+      const ready = waiting.filter((l) => !openParents.has(l.id));
       if (ready.length === 0) return;
       const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
       for (const s of ready) {
