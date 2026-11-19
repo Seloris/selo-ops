@@ -26,6 +26,8 @@ import { createQuestionRepository } from "./features/questions/questions.reposit
 import { questionsRoutes } from "./features/questions/questions.routes.js";
 import type { QuestionRunner } from "./features/questions/questions.runner.js";
 import { createQuestionService } from "./features/questions/questions.service.js";
+import { todosRoutes } from "./features/todos/todos.routes.js";
+import { createTodoService } from "./features/todos/todos.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
 import { createOpsExportReader } from "./features/sessions/sessions.export.js";
 import { createConversationReader } from "./features/sessions/sessions.conversation.js";
@@ -75,6 +77,10 @@ export interface AppContext {
   claudeSettingsFile: string;
   // Answers the questions (`question` BR-01): Claude Code in the server, a fake in the tests and the demo.
   questionRunner: QuestionRunner;
+  // Estimates a to-do item's size (`todo` BR-02): Claude Code on Haiku with no tool in the server, a fake in the tests and the demo.
+  todoEstimator: QuestionRunner;
+  // `todo` BR-02: 60 s unless a test says otherwise.
+  todoEstimateTimeoutMs?: number;
   // Starts a session in the background (`session` BR-24): Claude Code in the server, a fake in the tests and the demo.
   sessionLauncher: SessionLauncher;
   // Stops a CLI session (`session` BR-26): Claude Code in the server, a fake in the tests and the demo.
@@ -110,7 +116,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, eventDebounce, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, eventDebounce, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -127,6 +133,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const sessionOrchestrators = createSessionOrchestratorRepository(db);
   const sessionStops = createSessionStopRepository(db);
   const slots = createSlotReader();
+  // `todo` BR-02: the estimates' runs, hidden from the sessions outside selo as the questions' are.
+  const estimateRuns = new Set<string>();
   const landingReader = createLandingReader();
   const sessionLandings = createSessionLandingRepository(db);
   // Claude Code's user settings: the settings window's file (`settings` BR-01), and each model's auto-compact threshold (`session` BR-52).
@@ -151,7 +159,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     claudeSettings,
     git: createGitDiffReader(),
     conversations: createConversationReader(),
-    questionRuns: questionRepository,
+    questionRuns: { runSessionIds: async () => new Set([...(await questionRepository.runSessionIds()), ...estimateRuns]) },
     launcher: sessionLauncher,
     appSettings,
     waitFiles: createWaitFiles(opsDir),
@@ -209,6 +217,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents });
   app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents }));
+  app.use(todosRoutes({ todos: createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) }) }));
   app.use(bugsRoutes({ bugs }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);

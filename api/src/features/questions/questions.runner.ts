@@ -45,15 +45,23 @@ export interface QuestionRunner {
   run(input: RunInput): Promise<RunResult>;
 }
 
-export function claudeArgsOf(sessionId: string): string[] {
+// `todo` BR-02: the size estimate runs on Haiku with no tool at all (`tools: ""`).
+export interface RunOptions {
+  model?: string;
+  tools?: string;
+}
+
+export function claudeArgsOf(sessionId: string, { model = QUESTION_MODEL, tools = READ_TOOLS }: RunOptions = {}): string[] {
   return [
     "-p",
-    ...["--model", QUESTION_MODEL],
+    ...["--model", model],
     ...["--output-format", "json"],
     ...["--session-id", sessionId],
     // The only tools it has, all of them approved: nothing writes, nothing runs a command, no subagent.
-    ...["--tools", READ_TOOLS],
-    ...["--allowedTools", READ_TOOLS],
+    ...["--tools", tools],
+    ...(tools === "" ? [] : ["--allowedTools", tools]),
+    // `todo` BR-02: an estimate leaves no transcript behind.
+    ...(tools === "" ? ["--no-session-persistence"] : []),
     ...["--permission-mode", "dontAsk"],
     // No hook, the plugins' included; no skill nor slash command; no MCP server.
     ...["--settings", JSON.stringify({ disableAllHooks: true })],
@@ -137,14 +145,14 @@ function resultError(stdout: string): RunError | null {
 
 // `bin`: `claude` on the PATH, else CLAUDE_BIN. No shell: the prompt goes on stdin, the arguments as they are. On Windows
 // a `claude.cmd` cannot start without a shell: CLAUDE_BIN then names the executable.
-export function createClaudeRunner({ bin, spawn = nodeSpawn, env = process.env }: { bin: string; spawn?: Spawn; env?: NodeJS.ProcessEnv }): QuestionRunner {
+export function createClaudeRunner({ bin, spawn = nodeSpawn, env = process.env, options = {} }: { bin: string; spawn?: Spawn; env?: NodeJS.ProcessEnv; options?: RunOptions }): QuestionRunner {
   return {
     run: ({ cwd, prompt, sessionId, signal }) =>
       new Promise<RunResult>((resolve, reject) => {
         const startedAt = performance.now();
         let child: ChildProcessWithoutNullStreams;
         try {
-          child = spawn(bin, claudeArgsOf(sessionId), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
+          child = spawn(bin, claudeArgsOf(sessionId, options), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
         } catch (error) {
           reject(new RunError("missing-binary", error instanceof Error ? error.message : String(error)));
           return;

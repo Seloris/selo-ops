@@ -65,6 +65,20 @@ describe("claudeArgsOf", () => {
     expect(args).toContain("--strict-mcp-config");
     expect(args.join(" ")).not.toMatch(/Bash|Edit|Write|dangerously/);
   });
+
+  it("starts a run with no tool at all on the model given (`todo` BR-02)", () => {
+    // Act
+    const args = claudeArgsOf(SESSION, { model: "haiku", tools: "" });
+
+    // Assert
+    const after = (flag: string) => args[args.indexOf(flag) + 1];
+    expect(after("--model")).toBe("haiku");
+    expect(after("--tools")).toBe("");
+    expect(args).not.toContain("--allowedTools");
+    expect(args).toContain("--no-session-persistence");
+    expect(JSON.parse(after("--settings") ?? "{}")).toEqual({ disableAllHooks: true });
+    expect(args).toContain("--strict-mcp-config");
+  });
 });
 
 describe("runEnvOf", () => {

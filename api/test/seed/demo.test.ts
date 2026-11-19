@@ -11,9 +11,11 @@ import { questionsResponseSchema } from "../../src/features/questions/questions.
 import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
+import { todosResponseSchema } from "../../src/features/todos/todos.schema.js";
 import { usageQuotasSchema } from "../../src/features/usage/usage.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoQuestionRunner } from "../../src/seed/demo.questions.js";
+import { createDemoEstimator } from "../../src/seed/demo.todos.js";
 import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber, createDemoUsageReader, DEMO_TRANSCRIPTION, demoFolderOpener } from "../../src/seed/demo.launcher.js";
 import { createTestClock } from "../setup.js";
 
@@ -33,7 +35,7 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
+  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -240,6 +242,8 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(projects.map((p) => p.name)).not.toContain("weather-cli");
     expect(projects.some((p) => p.ideaCount > 0 && p.debtCount > 0)).toBe(true);
     for (const p of projects) {
+      // `workbench` FR-19: « À faire · {n} » on any project of the demo.
+      expect(todosResponseSchema.parse((await request(app).get(`/v1/projects/${p.id}/todos`).expect(200)).body).items.length, p.name).toBeGreaterThan(0);
       for (const file of [...p.sheets.map((s) => s.file), ...p.blueprints.map((b) => b.file), ".planning/ideas.md"]) {
         const read = await request(app).get(`/v1/projects/${p.id}/file`).query({ path: file });
         expect(read.status, `${p.name} ${file}`).toBe(200);

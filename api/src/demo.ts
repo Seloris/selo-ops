@@ -7,6 +7,7 @@ import { migrateDatabase, openDatabase } from "./db/client.js";
 import { seedDemo } from "./seed/demo.js";
 import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber, createDemoUsageReader, demoFolderOpener } from "./seed/demo.launcher.js";
 import { createDemoQuestionRunner } from "./seed/demo.questions.js";
+import { createDemoEstimator } from "./seed/demo.todos.js";
 import { systemClock } from "./shared/clock.js";
 
 // The demo the browser tests run on: an in-memory database, migrated and seeded at each start, on its
@@ -30,6 +31,6 @@ const db = openDatabase();
 await migrateDatabase(db);
 await seedDemo(db, systemClock, folders);
 const { opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile } = folders;
-createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } }).listen(port, "127.0.0.1", () => {
+createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner: createDemoQuestionRunner(), todoEstimator: createDemoEstimator(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } }).listen(port, "127.0.0.1", () => {
   console.log(`api demo listening on http://127.0.0.1:${port}, reading ${demoDir}`);
 });

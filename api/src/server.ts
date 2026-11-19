@@ -8,6 +8,7 @@ import { createSystemFolderOpener } from "./features/bugs/bugs.opener.js";
 import { createWhisperTranscriber } from "./features/dictation/dictation.transcriber.js";
 import { createWebPusher } from "./features/push/push.pusher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
+import { ESTIMATE_MODEL } from "./features/todos/todos.estimate.js";
 import { createClaudeScreenReader } from "./features/sessions/sessions.screen.js";
 import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
@@ -37,6 +38,7 @@ const app = createApp({
   claudePluginsFile: config.claudePluginsFile,
   claudeSettingsFile: config.claudeSettingsFile,
   questionRunner: createClaudeRunner({ bin: config.CLAUDE_BIN }),
+  todoEstimator: createClaudeRunner({ bin: config.CLAUDE_BIN, options: { model: ESTIMATE_MODEL, tools: "" } }),
   sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN, jobsDir: config.claudeJobsDir }),
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),
   sessionScreenReader: createClaudeScreenReader({ bin: config.CLAUDE_BIN }),

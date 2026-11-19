@@ -3,13 +3,13 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 
 export type LandingEntry = components["schemas"]["LandingEntry"];
 export type Idea = components["schemas"]["Idea"];
-export type Tab = "landings" | "ideas" | "bugs";
+export type Tab = "landings" | "todos" | "ideas" | "bugs";
 export type EntryStatus = "ready" | "landing" | "failed" | "orphan";
 export type SeloMode = "manual" | "supervised" | "auto";
 
 // `workbench` FR-01: « PR » on opening, and for an address naming no known segment (a former `?tab=queue` or
 // `?tab=changelog` too), or « Bugs » outside Selo Ops' own project (`hasBugs`, FR-17).
-export const tabOf = (value: string | null, hasBugs: boolean): Tab => (value === "ideas" || (value === "bugs" && hasBugs) ? value : "landings");
+export const tabOf = (value: string | null, hasBugs: boolean): Tab => (value === "todos" || value === "ideas" || (value === "bugs" && hasBugs) ? value : "landings");
 
 // `workbench` FR-16: an idea goes to the project's dev agent (its session id, undefined while the sessions are not read
 // yet, which blocks nothing): none recorded, the button waits for one.
@@ -91,6 +91,10 @@ const REFUSALS: Record<string, MessageKey> = {
   already_queued: "workbench.error.alreadyQueued",
   bug_not_open: "workbench.error.bugNotOpen",
   bug_fix_elsewhere: "workbench.error.bugElsewhere",
+  already_launched: "workbench.error.alreadyLaunched",
+  todos_unreadable: "workbench.error.todosUnreadable",
+  todo_write_failed: "workbench.error.todoWriteFailed",
+  idea_remove_failed: "workbench.error.ideaRemoveFailed",
 };
 
 export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");

@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { launchBlock, sizeBadge, TITLE_MAX, todoCheck } from "./todoView.ts";
+
+const item = { size: null, duration: null, isEstimating: false, launchedOn: null };
+
+describe("sizeBadge (workbench FR-19, todo BR-02, BR-03)", () => {
+  it("shows the size and its duration", () => {
+    expect(sizeBadge({ ...item, size: "M", duration: "1–4 h" })).toBe("M · 1–4 h");
+  });
+
+  it("reads « Estimation… » while estimated, « Taille ? » when none", () => {
+    expect(sizeBadge({ ...item, isEstimating: true })).toBe("Estimation…");
+    expect(sizeBadge(item)).toBe("Taille ?");
+  });
+
+  it("shows a size chosen while its estimate still runs, never « Estimation… »", () => {
+    expect(sizeBadge({ ...item, size: "L", duration: "~1 j", isEstimating: true })).toBe("L · ~1 j");
+  });
+});
+
+describe("launchBlock (workbench FR-22)", () => {
+  it("blocks while the project has no dev agent, with its own hover text", () => {
+    expect(launchBlock(item, null)).toBe("Démarre l'agent dev du projet (« Agent dev » dans Sessions live) pour lui confier des à-faire");
+  });
+
+  it("blocks once launched, naming the day, whatever the dev agent", () => {
+    expect(launchBlock({ ...item, launchedOn: "2026-11-19" }, "dev-1")).toBe("Déjà confié à l'agent dev le 2026-11-19");
+    expect(launchBlock({ ...item, launchedOn: "2026-11-19" }, null)).toBe("Déjà confié à l'agent dev le 2026-11-19");
+  });
+
+  it("lets it go with a dev agent, or while the sessions are not read yet", () => {
+    expect(launchBlock(item, "dev-1")).toBeNull();
+    expect(launchBlock(item, undefined)).toBeNull();
+  });
+});
+
+describe("todoCheck (workbench FR-20)", () => {
+  it("requires a title", () => {
+    expect(todoCheck({ title: "  ", description: "" })).toEqual({ title: "Le titre est obligatoire", description: null, isValid: false });
+  });
+
+  it("caps the title at 200 characters and the description at 4000", () => {
+    expect(todoCheck({ title: "a".repeat(TITLE_MAX + 1), description: "" }).title).toBe("200 caractères au plus");
+    expect(todoCheck({ title: "ok", description: "d".repeat(4001) })).toEqual({ title: null, description: "4000 caractères au plus", isValid: false });
+    expect(todoCheck({ title: "a".repeat(TITLE_MAX), description: "d".repeat(4000) }).isValid).toBe(true);
+  });
+});

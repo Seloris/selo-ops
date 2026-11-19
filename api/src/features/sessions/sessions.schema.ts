@@ -3,6 +3,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { agentModelSchema } from "../settings/settings.models.js";
+import { TODO_ID } from "../todos/todos.file.js";
 import type { ExportRun } from "./sessions.export.js";
 
 type Phase = ExportRun["phase"];
@@ -574,11 +575,12 @@ export const devAgentWorkBodySchema = z
   .strictObject({
     title: z.string().trim().max(NAME_MAX).optional(),
     request: z.string().trim().min(1).max(9_900),
-    // `workbench` FR-16, `bugs` FR-05: the idea or the bug it was made from.
+    // `workbench` FR-16, `bugs` FR-05, `todo` BR-04: the idea, the bug or the to-do item it was made from.
     origin: z
       .discriminatedUnion("kind", [
         z.strictObject({ kind: z.literal("idea"), key: z.string().regex(/^[A-Za-z0-9-]{1,100}$/) }),
         z.strictObject({ kind: z.literal("bug"), key: z.string().regex(BUG_ID_PATTERN) }),
+        z.strictObject({ kind: z.literal("todo"), key: z.string().regex(TODO_ID) }),
       ])
       .optional(),
   })

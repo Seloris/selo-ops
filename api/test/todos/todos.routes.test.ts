@@ -1,0 +1,195 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { eq } from "drizzle-orm";
+import request from "supertest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { appSettings } from "../../src/features/settings/settings.table.js";
+import { todoItemSchema } from "../../src/features/todos/todos.schema.js";
+import { buildProjectFile, rootKeyOf } from "../factories.js";
+import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+
+// `todo` BR-01 to BR-05, `workbench` FR-19 to FR-23: the project's to-do list, its launch and the idea conversion.
+
+const slash = (path: string) => path.replace(/\\/g, "/");
+const DEV_ID = LAUNCHED_SESSION_ID;
+
+describe("todos", () => {
+  let ctx: Awaited<ReturnType<typeof createTestContext>>;
+  let root: string;
+  let id: string;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  beforeEach(async () => {
+    await ctx.reset();
+    root = slash(ctx.code.repo("ledger-api"));
+    id = rootKeyOf(root);
+    ctx.seed.project(buildProjectFile({ root }));
+  });
+
+  const writeFile = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const readFile = (path: string) => readFileSync(join(root, path), "utf8");
+  const add = (body: object) => request(ctx.app).post(`/v1/projects/${id}/todos`).send(body);
+  const list = async () => (await request(ctx.app).get(`/v1/projects/${id}/todos`).expect(200)).body as { items: unknown[] };
+  const recordDevAgent = () => ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: DEV_ID, predecessors: [] } } });
+  const queued = async () => {
+    const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
+    return (row?.value ?? {}) as Record<string, unknown[]>;
+  };
+
+  describe("list, add, edit, delete", () => {
+    it("reads an absent file as no item, adds one at the end, 201, its size estimated", async () => {
+      // Act
+      const empty = await list();
+      const res = await add({ title: "Filtre par branche", description: "Dans la liste" });
+      ctx.todoRuns[0]?.resolve({ answer: '{"size":"M","duration":"3 h"}', model: "haiku", durationMs: 5, tokens: null });
+
+      // Assert
+      expect(empty).toEqual({ items: [] });
+      expect(res.status).toBe(201);
+      expect(todoItemSchema.parse(res.body)).toMatchObject({ title: "Filtre par branche", description: "Dans la liste", size: null, isEstimating: true, launchedOn: null });
+      expect(ctx.todoRuns).toHaveLength(1);
+      expect(readFile(".planning/todo.md")).toContain("## Filtre par branche");
+    });
+
+    it("refuses an empty, multi-line or too long title, and a too long description, with 400; no such project with 404", async () => {
+      // Act
+      const results = await Promise.all([
+        add({ title: " " }),
+        add({ title: "a\nb" }),
+        add({ title: "a".repeat(201) }),
+        add({ title: "ok", description: "a".repeat(4001) }),
+        request(ctx.app).post("/v1/projects/nope/todos").send({ title: "ok" }),
+      ]);
+
+      // Assert
+      expect(results.map((r) => r.status)).toEqual([400, 400, 400, 400, 404]);
+      expect(existsSync(join(root, ".planning/todo.md"))).toBe(false);
+    });
+
+    it("edits the title and description, sets a size by hand as chosen, and deletes; a gone item is 404", async () => {
+      // Arrange
+      const { body: item } = await add({ title: "Filtre" });
+      const path = `/v1/projects/${id}/todos/${String(item.id)}`;
+
+      // Act
+      const edited = await request(ctx.app).patch(path).send({ title: "Filtre par branche", description: "Détail" });
+      const sized = await request(ctx.app).patch(path).send({ size: "XL" });
+      const written = readFile(".planning/todo.md");
+      const empty = await request(ctx.app).patch(path).send({});
+      const removed = await request(ctx.app).delete(path);
+      const gone = await Promise.all([request(ctx.app).patch(path).send({ size: "S" }), request(ctx.app).delete(path), request(ctx.app).post(`${path}/launch`)]);
+
+      // Assert
+      expect(edited.status).toBe(200);
+      expect(edited.body).toMatchObject({ title: "Filtre par branche", description: "Détail" });
+      expect(sized.body).toMatchObject({ size: "XL", duration: "2–5 j", isSizeChosen: true });
+      expect(written).toContain("## Filtre par branche");
+      expect(written).toContain("- Size: XL · 2–5 j · chosen");
+      expect(written).toContain("Détail");
+      expect(empty.status).toBe(400);
+      expect(removed.status).toBe(204);
+      expect(await list()).toEqual({ items: [] });
+      expect(gone.map((r) => r.status)).toEqual([404, 404, 404]);
+    });
+  });
+
+  describe("launch", () => {
+    it("hands the item to the dev agent, records the day, and refuses a second launch with 409 already_launched", async () => {
+      // Arrange
+      await recordDevAgent();
+      ctx.clock.set("2026-11-19T10:00:00.000Z");
+      const { body: item } = await add({ title: "Filtre", description: "Par branche" });
+      const path = `/v1/projects/${id}/todos/${String(item.id)}/launch`;
+
+      // Act
+      const launched = await request(ctx.app).post(path);
+      const again = await request(ctx.app).post(path);
+
+      // Assert
+      expect(launched.status).toBe(200);
+      expect(launched.body).toMatchObject({ id: item.id, launchedOn: "2026-11-19" });
+      expect(readFile(".planning/todo.md")).toContain("- Launched: 2026-11-19");
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre: Par branche", bugId: null } }] });
+      expect([again.status, again.body.code]).toEqual([409, "already_launched"]);
+    });
+
+    it("counts a launch in flight as launched: two clicks at once hand the item once", async () => {
+      // Arrange
+      await recordDevAgent();
+      const { body: item } = await add({ title: "Filtre" });
+      const path = `/v1/projects/${id}/todos/${String(item.id)}/launch`;
+
+      // Act
+      const results = await Promise.all([request(ctx.app).post(path), request(ctx.app).post(path)]);
+
+      // Assert
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(results.find((r) => r.status === 409)?.body.code).toBe("already_launched");
+      expect(Object.values(await queued()).flat()).toHaveLength(1);
+    });
+
+    it("hands the title alone when the item has no description", async () => {
+      // Arrange
+      await recordDevAgent();
+      const { body: item } = await add({ title: "Filtre" });
+
+      // Act
+      await request(ctx.app).post(`/v1/projects/${id}/todos/${String(item.id)}/launch`).expect(200);
+
+      // Assert
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre", bugId: null } }] });
+    });
+
+    it("refuses with 409 no_dev_agent while the project has none, the item left unlaunched", async () => {
+      // Arrange
+      const { body: item } = await add({ title: "Filtre" });
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/projects/${id}/todos/${String(item.id)}/launch`);
+
+      // Assert
+      expect([res.status, res.body.code]).toEqual([409, "no_dev_agent"]);
+      expect(readFile(".planning/todo.md")).not.toMatch(/^- Launched:/m);
+    });
+  });
+
+  describe("idea conversion", () => {
+    const IDEAS = "# Ideas\r\n\r\n## app\r\n\r\n- 2026-10-20 — **Dark theme:** a dark theme.\r\n- 2026-10-21 — just a sentence with no title at all, long enough to be cut somewhere before its end for sure.\r\n\r\n## web\r\n\r\n- 2026-10-22 — **Other:** kept.\r\n";
+    const convert = (body: object) => request(ctx.app).post(`/v1/projects/${id}/ideas/convert`).send(body);
+
+    it("adds an item from the idea, 201, then removes the idea's line alone", async () => {
+      // Arrange
+      writeFile(".planning/ideas.md", IDEAS);
+
+      // Act
+      const titled = await convert({ scope: "app", date: "2026-10-20", title: "Dark theme", text: "a dark theme." });
+      const untitled = await convert({ scope: "app", date: "2026-10-21", title: null, text: "just a sentence with no title at all, long enough to be cut somewhere before its end for sure." });
+
+      // Assert
+      expect(titled.status).toBe(201);
+      expect(titled.body).toMatchObject({ title: "Dark theme", description: "a dark theme.", isEstimating: true });
+      expect(untitled.body.title).toBe("just a sentence with no title at all, long enough to be cut somewhere before…");
+      expect(readFile(".planning/ideas.md")).toBe("# Ideas\r\n\r\n## app\r\n\r\n\r\n## web\r\n\r\n- 2026-10-22 — **Other:** kept.\r\n");
+      expect((await list()).items).toHaveLength(2);
+    });
+
+    it("refuses an idea no longer in the file with 404, writing nothing", async () => {
+      // Arrange
+      writeFile(".planning/ideas.md", IDEAS);
+
+      // Act
+      const res = await convert({ scope: "web", date: "2026-10-20", title: "Dark theme", text: "a dark theme." });
+
+      // Assert
+      expect(res.status).toBe(404);
+      expect(readFile(".planning/ideas.md")).toBe(IDEAS);
+      expect(existsSync(join(root, ".planning/todo.md"))).toBe(false);
+    });
+  });
+});

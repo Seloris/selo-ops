@@ -389,6 +389,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
   const buildState = createBuildStateFile();
   const bugs = createBugsDir();
   const questions = createFakeRunner();
+  const estimates = createFakeRunner();
   const launcher = createFakeLauncher();
   const stopper = createFakeStopper();
   const screen = createFakeScreenReader();
@@ -406,6 +407,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     claudePluginsFile: plugins.file,
     claudeSettingsFile: settings.file,
     questionRunner: questions.runner,
+    todoEstimator: estimates.runner,
     sessionLauncher: launcher.launcher,
     sessionStopper: stopper.stopper,
     sessionScreenReader: screen.reader,
@@ -434,6 +436,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
   };
   const reset = async () => {
     await questions.clear();
+    await estimates.clear();
     launcher.clear();
     stopper.clear();
     screen.clear();
@@ -458,5 +461,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     bugs.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

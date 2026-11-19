@@ -338,7 +338,7 @@ export function createProjectService({
         throw new AppError(502, "worktree_open_failed", error instanceof Error ? error.message : String(error));
       }
     },
-    // `project` BR-08: read, never written.
+    // `project` BR-08: read here; written only by the conversion of an idea (`todo` BR-05).
     ideas: (id: string): Idea[] => parseIdeas(planning.read(groupOf(id).group.base.root, IDEAS_FILE) ?? ""),
     // `dev-agent` BR-01: the project's own checkout.
     rootOf: (id: string): string => {

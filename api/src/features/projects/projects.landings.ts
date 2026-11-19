@@ -183,25 +183,29 @@ const BOLD = /^\*\*(.+?)(?::\*\*|\*\*:)\s*(.*)$/;
 const PLAIN = /^([^:]+):\s*(.*)$/;
 
 // `project` BR-08: one scope per `## {scope}` section, one idea per `- {date} — **{title}:** {text}` line, read too with
-// `-` in place of `—` and with no bold.
-export function parseIdeas(markdown: string): Idea[] {
+// `-` in place of `—` and with no bold; each with its line's index, for the conversion that removes it (`todo` BR-05).
+export function ideaLinesOf(markdown: string): { idea: Idea; index: number }[] {
   let scope: string | null = null;
-  const ideas: Idea[] = [];
-  for (const line of markdown.split(/\r?\n/)) {
+  const ideas: { idea: Idea; index: number }[] = [];
+  markdown.split(/\r?\n/).forEach((line, index) => {
     const section = SECTION.exec(line);
     if (section?.[1] !== undefined) {
       scope = section[1];
-      continue;
+      return;
     }
     const item = ITEM.exec(line);
-    if (item?.[1] === undefined || item[2] === undefined) continue;
+    if (item?.[1] === undefined || item[2] === undefined) return;
     const rest = item[2].trim();
     const titled = BOLD.exec(rest) ?? PLAIN.exec(rest);
-    ideas.push(
-      titled?.[1] !== undefined && titled[2] !== undefined
-        ? { scope, date: item[1], title: titled[1].trim(), text: titled[2].trim() }
-        : { scope, date: item[1], title: null, text: rest },
-    );
-  }
+    ideas.push({
+      index,
+      idea:
+        titled?.[1] !== undefined && titled[2] !== undefined
+          ? { scope, date: item[1], title: titled[1].trim(), text: titled[2].trim() }
+          : { scope, date: item[1], title: null, text: rest },
+    });
+  });
   return ideas;
 }
+
+export const parseIdeas = (markdown: string): Idea[] => ideaLinesOf(markdown).map((l) => l.idea);

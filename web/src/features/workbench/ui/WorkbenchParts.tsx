@@ -164,22 +164,22 @@ export function EntryDetail({
   );
 }
 
-// `workbench` FR-03: below 1100 px the detail takes the list's place, « Tout le Dashboard Projet » going back to it.
-function BackButton({ onBack }: { onBack(): void }) {
+// `workbench` FR-03, FR-21: below 1100 px the detail takes the list's place, « Tout le Dashboard Projet » (or `label`) going back to it.
+export function BackButton({ label = t("workbench.detail.back"), onBack }: { label?: string; onBack(): void }) {
   return (
     <span className={styles.back}>
       <Button size="sm" variant="ghost" onClick={onBack}>
-        ← {t("workbench.detail.back")}
+        ← {label}
       </Button>
     </span>
   );
 }
 
-// `workbench` FR-03: an address naming an entry, or an idea, the list no longer holds.
-export function Gone({ text, onBack }: { text: string; onBack(): void }) {
+// `workbench` FR-03, FR-21: an address naming an entry, an idea or a to-do item the list no longer holds.
+export function Gone({ text, backLabel, onBack }: { text: string; backLabel?: string; onBack(): void }) {
   return (
     <article className={styles.detail}>
-      <BackButton onBack={onBack} />
+      <BackButton label={backLabel} onBack={onBack} />
       <EmptyState>{text}</EmptyState>
     </article>
   );
@@ -205,9 +205,27 @@ export function IdeaList({ ideas, selected, onSelect }: { ideas: Idea[]; selecte
   );
 }
 
-// `workbench` FR-09, FR-16: one idea, « Lancer » and « Confier au dev », which hands it to the project's dev agent, disabled
-// with its reason while the project has none.
-export function IdeaDetail({ idea, handOffBlock, isHandOffPending, onLaunch, onHandOff, onBack }: { idea: Idea; handOffBlock: string | null; isHandOffPending: boolean; onLaunch(): void; onHandOff(): void; onBack(): void }) {
+// `workbench` FR-09, FR-16, FR-23: one idea, « Lancer », « Confier au dev », which hands it to the project's dev agent, disabled
+// with its reason while the project has none, and « Convertir en à-faire ».
+export function IdeaDetail({
+  idea,
+  handOffBlock,
+  isHandOffPending,
+  isConvertPending,
+  onLaunch,
+  onHandOff,
+  onConvert,
+  onBack,
+}: {
+  idea: Idea;
+  handOffBlock: string | null;
+  isHandOffPending: boolean;
+  isConvertPending: boolean;
+  onLaunch(): void;
+  onHandOff(): void;
+  onConvert(): void;
+  onBack(): void;
+}) {
   return (
     <article className={styles.detail}>
       <BackButton onBack={onBack} />
@@ -225,6 +243,9 @@ export function IdeaDetail({ idea, handOffBlock, isHandOffPending, onLaunch, onH
         </Button>
         <Button variant="quiet" size="sm" disabled={handOffBlock !== null || isHandOffPending} title={handOffBlock ?? undefined} onClick={onHandOff}>
           {t("workbench.handOff.button")}
+        </Button>
+        <Button variant="quiet" size="sm" disabled={isConvertPending} onClick={onConvert}>
+          {t("workbench.idea.convert")}
         </Button>
       </div>
     </article>

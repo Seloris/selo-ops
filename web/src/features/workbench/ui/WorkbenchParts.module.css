@@ -198,3 +198,38 @@
 .idea {
   --entry-color: var(--hue-ideas);
 }
+
+/* workbench FR-19: a to-do item has no status: its dot neutral, the dev agent's cobalt once launched. */
+.todo {
+  --entry-color: var(--text-muted);
+}
+
+.todo[data-launched] {
+  --entry-color: var(--dev-agent);
+}
+
+/* workbench FR-22: « Lancer un dev » sits over the row's right edge, a sibling of its button. */
+.item {
+  position: relative;
+}
+
+.withAction {
+  padding-right: 136px;
+}
+
+.rowAction {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  translate: 0 -50%;
+}
+
+/* Said by assistive tech only: a blocked « Lancer un dev »'s reason. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

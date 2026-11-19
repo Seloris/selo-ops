@@ -13,6 +13,7 @@ export function useOpenWorkbench() {
       if (entry === undefined) next.delete("entry");
       next.delete("idea");
       next.delete("bug");
+      next.delete("todo");
       return next;
     });
 }
@@ -22,7 +23,7 @@ export function useCloseWorkbench() {
   return () =>
     setParams((p) => {
       const next = new URLSearchParams(p);
-      for (const key of ["atelier", "tab", "entry", "idea", "bug"]) next.delete(key);
+      for (const key of ["atelier", "tab", "entry", "todo", "idea", "bug"]) next.delete(key);
       return next;
     });
 }

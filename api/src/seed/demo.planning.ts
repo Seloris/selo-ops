@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { seedTodos } from "./demo.todos.js";
 import type { ExportBlueprint, ExportMockup, ExportSheet } from "../features/sessions/sessions.export.js";
 
 // The demo's `.planning` folders and the export's view of them (the projects page, `project` BR-01 to BR-04): every
@@ -287,6 +288,7 @@ export function seedPlanning(project: string, root: string, worktreeRoot: (name:
     ...[...new Set(planning.ideas.map(([scope]) => scope))].flatMap((scope) => [`## ${scope}`, "", ...planning.ideas.filter(([s]) => s === scope).map(([, text]) => `- 2026-10-20 — ${text}`), ""])].join("\n"));
   if (planning.changelog) write(root, ".planning/changelog.md", ["# Changelog", "", "What changed in the application, for someone who reads no spec.", "",
     ...planning.changelog.flatMap(([day, entries]) => [`## ${day}`, "", ...entries.map((e) => `- ${e}`), ""])].join("\n"));
+  seedTodos(root);
   write(root, ".planning/technical-debt.md", ["# Technical debt", "", "A flat list, new items at the bottom.", "", ...planning.debts.map((d) => `- ${d}`), ""].join("\n"));
   const toMockup = ([name, title, validated, committed]: [string, string, boolean, boolean, string?]): ExportMockup => ({ file: `.planning/mockups/${name}.html`, title, validated, committed });
   const allMockups = planning.mockups ?? [];

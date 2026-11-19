@@ -7,6 +7,7 @@ import { useNow } from "../../../shared/lib/useNow.ts";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { BackIcon, ChevronRightIcon, HistoryIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
@@ -29,7 +30,25 @@ import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { launchModelsOf } from "../../settings/ui/launchModels.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
-import { useHandOffMutation, useIdeasQuery, useLandingsQuery, useLandMutation, useLaunchLandingMutation, useOpenWorktreeMutation, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
+import {
+  useAddTodoMutation,
+  useConvertIdeaMutation,
+  useHandOffMutation,
+  useIdeasQuery,
+  useLandingsQuery,
+  useLandMutation,
+  useLaunchLandingMutation,
+  useLaunchTodoMutation,
+  useOpenWorktreeMutation,
+  useRemoveLandingMutation,
+  useRemoveTodoMutation,
+  useTodosQuery,
+  useUpdateTodoMutation,
+  WorkbenchFailure,
+} from "../data/useWorkbench.ts";
+import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
+import { TodoDetail, TodoList } from "../ui/TodoParts.tsx";
+import { launchBlock, type TodoItem, type TodoSize } from "../ui/todoView.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
 import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
@@ -46,9 +65,9 @@ const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? err
 // `workbench` FR-12: the journal folded or not, kept on this device.
 const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
 
-// `workbench` FR-01 to FR-12: a project's Dashboard Projet, in a window over the page it was opened from; its landing entries and
-// its ideas, in Selo Ops' own project its open bugs (FR-17, FR-18), the segment and the item picked kept in the address (`?tab=`,
-// `?entry=`, `?idea=`, `?bug=`, beside `?atelier=`), its journal on the right.
+// `workbench` FR-01 to FR-23: a project's Dashboard Projet, in a window over the page it was opened from; its landing entries, its
+// to-do items (FR-19 to FR-22) and its ideas, in Selo Ops' own project its open bugs (FR-17, FR-18), the segment and the item picked
+// kept in the address (`?tab=`, `?entry=`, `?todo=`, `?idea=`, `?bug=`, beside `?atelier=`), its journal on the right.
 // `isInline`: in Sessions live, in the zone of the session's detail, the list usable beside it.
 export function WorkbenchModal({ projectId, isInline = false, onClose }: { projectId: string; isInline?: boolean; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
@@ -58,6 +77,15 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const tab = tabOf(params.get("tab"), hasBugs);
   const landings = useLandingsQuery(projectId);
   const ideas = useIdeasQuery(projectId);
+  const todos = useTodosQuery(projectId);
+  const addTodo = useAddTodoMutation(projectId);
+  const updateTodo = useUpdateTodoMutation(projectId);
+  const removeTodo = useRemoveTodoMutation(projectId);
+  const launchTodo = useLaunchTodoMutation(projectId);
+  const convertIdea = useConvertIdeaMutation(projectId);
+  // `workbench` FR-20, FR-21: the form, to add an item or to edit one, in the detail's place.
+  const [todoForm, setTodoForm] = useState<{ item: TodoItem | null } | null>(null);
+  const [removingTodo, setRemovingTodo] = useState<TodoItem | null>(null);
   const handOff = useHandOffMutation(projectId);
   const projects = useProjectsQuery();
   const [isJournalFolded, setJournalFolded] = useState(() => readStored(JOURNAL_KEY) === true);
@@ -95,7 +123,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-18: the detail stays on its bug once it turns « lancé », out of the segment's list.
   const selectedBug = bugs.data?.bugs.find((b) => b.id === bugParam) ?? null;
   const fixBlock = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
-  const isSelected = { landings: entryParam, ideas: ideaParam, bugs: bugParam }[tab] !== null;
+  const todoList = todos.data?.items ?? [];
+  const todoParam = params.get("todo");
+  const selectedTodo = todoList.find((item) => item.id === todoParam) ?? null;
+  // `workbench` FR-16, FR-22: the dev agent's session id, undefined while the sessions are not read yet.
+  const devAgentId = sessions.data === undefined ? undefined : (agent?.sessionId ?? null);
+  const isSelected = { landings: entryParam, todos: todoForm !== null ? "" : todoParam, ideas: ideaParam, bugs: bugParam }[tab] !== null;
 
   const setParam = (changes: Record<string, string | null>) =>
     setParams((p) => {
@@ -106,7 +139,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       }
       return next;
     });
-  const back = () => setParam({ entry: null, idea: null, bug: null });
+  const back = () => {
+    setTodoForm(null);
+    setParam({ entry: null, todo: null, idea: null, bug: null });
+  };
   const toggleJournal = () => {
     writeStored(JOURNAL_KEY, !isJournalFolded);
     setJournalFolded(!isJournalFolded);
@@ -124,6 +160,54 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       onSuccess: () => showToast(t("workbench.launch.toast"), "done"),
       onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
     });
+  // `workbench` FR-20, FR-21: added at the end of the list, or edited; a refused write keeps the form with its reason.
+  const saveTodo = (fields: TodoFields) => {
+    const item = todoForm?.item ?? null;
+    if (item === null)
+      addTodo.mutate(fields, {
+        onSuccess: () => {
+          setTodoForm(null);
+          showToast(t("workbench.todo.added"), "done");
+        },
+      });
+    else updateTodo.mutate({ itemId: item.id, patch: fields }, { onSuccess: () => setTodoForm(null) });
+  };
+  const openTodoForm = (item: TodoItem | null) => {
+    addTodo.reset();
+    updateTodo.reset();
+    setTodoForm({ item });
+  };
+  // `workbench` FR-21, `todo` BR-03: a size chosen by hand.
+  const chooseSize = (item: TodoItem, size: TodoSize) =>
+    updateTodo.mutate({ itemId: item.id, patch: { size } }, { onError: (error) => showToast(t("workbench.todo.sizeFailed", { reason: errorText(codeOf(error)) }), "danger") });
+  // `workbench` FR-21: removed, the detail closes; a failed removal keeps the question with its error.
+  const deleteTodo = (item: TodoItem) =>
+    removeTodo.mutate(item.id, {
+      onSuccess: () => {
+        setRemovingTodo(null);
+        back();
+        showToast(t("workbench.todo.removed"), "done");
+      },
+    });
+  // `workbench` FR-22: the item handed to the project's dev agent says so; a refusal is worded by its code.
+  const startTodo = (item: TodoItem) =>
+    launchTodo.mutate(item.id, {
+      onSuccess: () => showToast(t("workbench.todo.launchToast"), "done"),
+      onError: (error) => showToast(t("workbench.todo.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
+    });
+  // `workbench` FR-23: the idea leaves « Idées », the new item opens in « À faire ».
+  const convert = (idea: Idea) =>
+    convertIdea.mutate(
+      { scope: idea.scope, date: idea.date, title: idea.title, text: idea.text },
+      {
+        onSuccess: (item) => {
+          setTodoForm(null);
+          setParam({ tab: "todos", todo: item.id, idea: null });
+          showToast(t("workbench.idea.converted"), "done");
+        },
+        onError: (error) => showToast(t("workbench.idea.convertFailed", { reason: errorText(codeOf(error)) }), "danger"),
+      },
+    );
   // `workbench` FR-06: a folder that cannot be opened says why in a toast.
   const openWorktree = (e: LandingEntry) => openFolder.mutate(e.worktree, { onError: (error) => showToast(t("workbench.detail.openFailed", { reason: errorText(codeOf(error)) }), "danger") });
   // `workbench` FR-07: removed, the detail closes; a failed removal keeps the question with its error.
@@ -183,6 +267,36 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       if (!ideas.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(ideas.error)) })}</ErrorMessage>;
       return ideaList.length === 0 ? <EmptyState>{t("workbench.ideas.empty")}</EmptyState> : <IdeaList ideas={ideaList} selected={ideaParam} onSelect={(key) => setParam({ idea: key })} />;
     }
+    // `workbench` FR-19, FR-20: a failed refresh keeps the list as last read, under a message saying so.
+    if (current === "todos") {
+      if (todos.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
+      if (!todos.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(todos.error)) })}</ErrorMessage>;
+      return (
+        <>
+          <div className={styles.toolbar}>
+            <Button size="sm" variant="primary" onClick={() => openTodoForm(null)}>
+              {t("workbench.todo.add")}
+            </Button>
+          </div>
+          {todos.isError && <ErrorMessage>{t("workbench.page.stale", { message: errorText(codeOf(todos.error)) })}</ErrorMessage>}
+          {todoList.length === 0 ? (
+            <EmptyState>{t("workbench.todos.empty")}</EmptyState>
+          ) : (
+            <TodoList
+              items={todoList}
+              selected={todoParam}
+              isLaunchPending={launchTodo.isPending}
+              blockOf={(item) => launchBlock(item, devAgentId)}
+              onSelect={(id) => {
+                setTodoForm(null);
+                setParam({ todo: id });
+              }}
+              onLaunch={startTodo}
+            />
+          )}
+        </>
+      );
+    }
     if (landings.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
     if (!landings.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(landings.error)) })}</ErrorMessage>;
     return (
@@ -213,18 +327,56 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       if (bugParam !== null) return <BugGone onBack={back} />;
       return openBugs.length > 0 && <EmptyState>{t("bugs.detail.choose")}</EmptyState>;
     }
+    if (current === "todos") {
+      if (todoForm !== null) {
+        const editing = todoForm.item;
+        const write = editing === null ? addTodo : updateTodo;
+        return (
+          <TodoForm
+            key={editing?.id ?? "new"}
+            heading={t(editing === null ? "workbench.todo.addTitle" : "workbench.todo.editTitle")}
+            initial={{ title: editing?.title ?? "", description: editing?.description ?? "" }}
+            isPending={write.isPending}
+            error={write.isError ? errorText(codeOf(write.error)) : null}
+            onSave={saveTodo}
+            onCancel={() => setTodoForm(null)}
+          />
+        );
+      }
+      if (selectedTodo !== null)
+        return (
+          <TodoDetail
+            item={selectedTodo}
+            launchBlock={launchBlock(selectedTodo, devAgentId)}
+            isLaunchPending={launchTodo.isPending}
+            isSizePending={updateTodo.isPending}
+            onLaunch={() => startTodo(selectedTodo)}
+            onSize={(size) => chooseSize(selectedTodo, size)}
+            onEdit={() => openTodoForm(selectedTodo)}
+            onRemove={() => {
+              removeTodo.reset();
+              setRemovingTodo(selectedTodo);
+            }}
+            onBack={back}
+          />
+        );
+      if (todoParam !== null && todos.data) return <Gone text={t("workbench.todo.gone")} backLabel={t("workbench.todo.back")} onBack={back} />;
+      return todoList.length > 0 && <EmptyState>{t("workbench.todo.choose")}</EmptyState>;
+    }
     if (current === "ideas") {
       if (selectedIdea !== null)
         return (
           <IdeaDetail
             idea={selectedIdea}
-            handOffBlock={handOffBlock(sessions.data === undefined ? undefined : (agent?.sessionId ?? null))}
+            handOffBlock={handOffBlock(devAgentId)}
             isHandOffPending={handOff.isPending}
+            isConvertPending={convertIdea.isPending}
             onLaunch={() => {
               launch.reset();
               setLaunching(selectedIdea);
             }}
             onHandOff={() => handIdea(selectedIdea)}
+            onConvert={() => convert(selectedIdea)}
             onBack={back}
           />
         );
@@ -269,11 +421,15 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               label={t("workbench.page.tabs")}
               options={[
                 { value: "landings" as const, label: t("workbench.tab.landings", { count: entries.length }) },
+                { value: "todos" as const, label: t("workbench.tab.todos", { count: todoList.length }) },
                 { value: "ideas" as const, label: t("workbench.tab.ideas", { count: ideaList.length }) },
                 ...(hasBugs ? [{ value: "bugs" as const, label: t("workbench.tab.bugs", { count: openBugs.length }) }] : []),
               ]}
               value={tab}
-              onChange={(next) => setParam({ tab: next, entry: null, idea: null, bug: null })}
+              onChange={(next) => {
+                setTodoForm(null);
+                setParam({ tab: next, entry: null, todo: null, idea: null, bug: null });
+              }}
             />
           </div>
           <main className={styles.content}>
@@ -344,6 +500,20 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           if (removing) removeEntry(removing);
         }}
         onCancel={() => setRemoving(null)}
+      />
+      {/* `workbench` FR-21: confirmed, the item goes; a failed removal keeps the question with its error. */}
+      <ConfirmDialog
+        isOpen={removingTodo !== null}
+        title={t("workbench.todo.removeTitle")}
+        message={t("workbench.todo.removeMessage", { title: removingTodo?.title ?? "" })}
+        confirmLabel={t("workbench.todo.remove")}
+        cancelLabel={t("workbench.todo.cancel")}
+        isPending={removeTodo.isPending}
+        error={removeTodo.isError ? errorText(codeOf(removeTodo.error)) : null}
+        onConfirm={() => {
+          if (removingTodo) deleteTodo(removingTodo);
+        }}
+        onCancel={() => setRemovingTodo(null)}
       />
       {toast && (
         <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.hint ? 6_000 : 3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)}>

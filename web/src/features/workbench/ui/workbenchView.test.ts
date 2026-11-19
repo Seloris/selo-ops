@@ -33,6 +33,11 @@ describe("workbenchView", () => {
     expect(tabOf(null, true)).toBe("landings");
   });
 
+  it("opens « À faire » when the address names it (workbench FR-19)", () => {
+    expect(tabOf("todos", false)).toBe("todos");
+    expect(tabOf("todos", true)).toBe("todos");
+  });
+
   it("reads an orphan entry « Orphelin » whatever its status", () => {
     expect(statusOf({ status: "ready", isOrphan: true })).toBe("orphan");
     expect(statusOf({ status: "failed", isOrphan: false })).toBe("failed");

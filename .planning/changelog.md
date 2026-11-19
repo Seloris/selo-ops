@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.36 — 2026-11-19
+
+- Added — Each project's Dashboard Projet now has an « À faire » list: add, edit and delete to-do items, each sized S to XL with an estimated duration by Claude (or by you), launch one through the project's dev agent with « Lancer un dev », and turn an idea into a to-do item with « Convertir en à-faire ». ([blueprint](blueprints/2026-11-19-todo-list.md))
+
 ## 0.35 — 2026-11-19
 
 - Changed — A merge session now shows in Sessions live under the session that developed the work it lands, when Selo Ops finds it; the dev agent that started the merge still follows it and is told of its progress.
