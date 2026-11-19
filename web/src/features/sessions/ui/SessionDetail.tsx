@@ -17,9 +17,9 @@ import { ConversationThread, type BugFixes } from "./ConversationThread.tsx";
 import { fileTotals } from "./fileTotals.ts";
 import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
-import { runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
+import { formatTokens, runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
-import { AwaitedIcon, BugCountChip, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AwaitedIcon, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { LaunchButton, LaunchedMark } from "./NextAction.tsx";
@@ -600,6 +600,7 @@ export function SessionDetail({
           </button>
         )}
         {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
+        {s.contextTokens !== null && <ContextGauge session={s} label={t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}
         <span>
           {createdText(s.createdAt, now)} · {t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}
         </span>

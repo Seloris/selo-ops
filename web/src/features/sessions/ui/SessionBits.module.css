@@ -125,6 +125,56 @@
   height: 13px;
 }
 
+/* sessions-live FR-114: the context gauge, a small ring neutral up to 70 %, amber beyond, rose beyond 90 %. */
+.context {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.93em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.ring {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  transform: rotate(-90deg);
+}
+
+.track,
+.arc {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.track {
+  stroke: var(--border);
+}
+
+.arc-neutral {
+  stroke: var(--text-muted);
+}
+
+.arc-warn {
+  stroke: var(--warn);
+}
+
+.arc-danger {
+  stroke: var(--danger);
+}
+
+.text-warn {
+  color: var(--warn);
+}
+
+.text-danger {
+  color: var(--danger);
+}
+
 .icon {
   flex: none;
   display: inline-grid;

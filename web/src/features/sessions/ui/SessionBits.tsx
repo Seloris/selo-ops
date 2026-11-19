@@ -6,6 +6,7 @@ import { Tag } from "../../../shared/ui/Tag.tsx";
 import { landedVersionOf, type Session } from "../data/sessionView.ts";
 import { ageDisplay, originLabel, stateLabel, toneOf, type AwaitedKind } from "./sessionText.ts";
 import { modelFamilyOf } from "../../settings/ui/launchModels.ts";
+import { contextGauge, exactTokens } from "./usage.ts";
 import styles from "./SessionBits.module.css";
 
 // The pieces a row, a card and the detail share.
@@ -64,6 +65,28 @@ export function FilesCount({ session }: { session: Session }) {
     <span className={styles.filesCount} title={text} role="img" aria-label={text}>
       <FileIcon />
       {count}
+    </span>
+  );
+}
+
+// sessions-live FR-114: how full the model's context window is (`session` BR-45, BR-52), a ring and its percent after
+// `label` (the context size, where the place shows it); the exact count and the window on hover; nothing while unknown.
+export function ContextGauge({ session, label }: { session: Session; label?: string }) {
+  const gauge = contextGauge(session.model, session.contextTokens);
+  if (gauge === null || session.contextTokens === null) return null;
+  const title = t("sessions.context.title", { count: exactTokens(session.contextTokens), window: exactTokens(gauge.window), percent: gauge.percent });
+  // One image named by its whole sentence: its parts are drawn for the eye only.
+  return (
+    <span className={styles.context} role="img" title={title} aria-label={title}>
+      {label && <span aria-hidden="true">{label}</span>}
+      <svg className={styles.ring} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+        <circle className={styles.track} cx="10" cy="10" r="8" />
+        {/* pathLength 100: the dash is the share in percent, drawn clockwise from the top. */}
+        <circle className={`${styles.arc} ${styles[`arc-${gauge.level}`]}`} cx="10" cy="10" r="8" pathLength="100" strokeDasharray={`${String(gauge.ratio * 100)} 100`} />
+      </svg>
+      <span className={styles[`text-${gauge.level}`]} aria-hidden="true">
+        {gauge.percent}
+      </span>
     </span>
   );
 }

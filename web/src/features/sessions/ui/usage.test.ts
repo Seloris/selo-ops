@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cacheReuse, exactTokens, formatTokens, hasDroppedPrompts, kindShares, listsRuns, percentText, runRequestText, runTimeText, sessionActivity, skillHowLabel, soleModel, topWithRest, totalTokens, usageSummary, widthPercent, type RunUsage, type SessionRun } from "./usage.ts";
+import { cacheReuse, contextGauge, exactTokens, formatTokens, hasDroppedPrompts, kindShares, listsRuns, percentText, runRequestText, runTimeText, sessionActivity, skillHowLabel, soleModel, topWithRest, totalTokens, usageSummary, widthPercent, type RunUsage, type SessionRun } from "./usage.ts";
 
 const NARROW = " ";
 
@@ -232,5 +232,29 @@ describe("usageSummary", () => {
   it("leaves out the model when several share the session and the cache when nothing was read", () => {
     const usage = { tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 5 }, calls: 1, byModel: [] } as Parameters<typeof usageSummary>[0];
     expect(usageSummary(usage)).toBe("5 tokens consommés · 1 appels · 5 en sortie");
+  });
+});
+
+describe("contextGauge", () => {
+  it("is null while the context is unknown", () => {
+    expect(contextGauge("claude-opus-5-5", null)).toBeNull();
+  });
+
+  it("takes a 1M window for a [1m] model, else 200 k", () => {
+    expect(contextGauge("claude-opus-5-5[1m]", 100_000)).toMatchObject({ window: 1_000_000, percent: `10${NARROW}%`, ratio: 0.1 });
+    expect(contextGauge("claude-opus-5-5", 100_000)).toMatchObject({ window: 200_000, percent: `50${NARROW}%`, ratio: 0.5 });
+    expect(contextGauge(null, 100_000)).toMatchObject({ window: 200_000 });
+  });
+
+  it("takes the 1M window once the context passes 200 k, which no smaller window holds", () => {
+    expect(contextGauge("claude-opus-5-5", 400_000)).toMatchObject({ window: 1_000_000, percent: `40${NARROW}%` });
+  });
+
+  it("stays neutral up to 70 %, amber beyond, rose beyond 90 %, on the share shown", () => {
+    expect(contextGauge(null, 140_000)?.level).toBe("neutral");
+    expect(contextGauge(null, 140_999)?.level).toBe("neutral");
+    expect(contextGauge(null, 141_000)?.level).toBe("warn");
+    expect(contextGauge(null, 180_999)?.level).toBe("warn");
+    expect(contextGauge(null, 181_000)?.level).toBe("danger");
   });
 });

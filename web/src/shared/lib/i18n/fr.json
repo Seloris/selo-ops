@@ -274,7 +274,7 @@
   "sessions.facts.unknown": "—",
   "sessions.facts.context": "Contexte",
   "sessions.context.short": "ctx {tokens}",
-  "sessions.context.title": "Contexte actuel : {count} tokens",
+  "sessions.context.title": "Contexte actuel : {count} tokens sur {window} ({percent})",
   "sessions.actions.open": "Ouvrir dans Claude Code",
   "sessions.actions.openShort": "Ouvrir",
   "sessions.actions.next": "Action suivante",

@@ -49,6 +49,28 @@ export function percentText(ratio: number): string {
   return `${Math.round(ratio * 100)}${NARROW}%`;
 }
 
+// `session` BR-52: the model's context window, 1M for a « [1m] » variant or a context beyond 200 k, else 200 k.
+const WINDOW = 200_000;
+const WINDOW_1M = 1_000_000;
+
+export interface ContextGauge {
+  window: number;
+  // The arc, 0 to 1.
+  ratio: number;
+  // « 71 % ».
+  percent: string;
+  // sessions-live FR-114: neutral up to 70 %, amber beyond, rose beyond 90 %, on the share shown.
+  level: "neutral" | "warn" | "danger";
+}
+
+// sessions-live FR-114: how full the context window is; null while the context is unknown (`session` BR-45).
+export function contextGauge(model: string | null, tokens: number | null): ContextGauge | null {
+  if (tokens === null) return null;
+  const window = model?.includes("[1m]") || tokens > WINDOW ? WINDOW_1M : WINDOW;
+  const shown = Math.round((tokens / window) * 100);
+  return { window, ratio: Math.min(tokens / window, 1), percent: percentText(tokens / window), level: shown > 90 ? "danger" : shown > 70 ? "warn" : "neutral" };
+}
+
 // sessions-live FR-31: what the folded « Consommation » heading keeps showing: the total, the sole model, the calls,
 // the cache reuse and the output (the figures of FR-32's summary card).
 export function usageSummary(usage: Pick<Usage, "tokens" | "calls" | "byModel">): string {

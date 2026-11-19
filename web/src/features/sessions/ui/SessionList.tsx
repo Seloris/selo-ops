@@ -7,13 +7,13 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, type AgentActions } from "./AgentControls.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
-import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
+import { formatTokens, totalTokens } from "./usage.ts";
 import { TokenCount } from "./UsageParts.tsx";
 import { countdownText, timeLeft } from "./waits.ts";
 import styles from "./SessionList.module.css";
@@ -192,11 +192,7 @@ export function SessionList({
               <span className={styles.counts}>
                 <FilesCount session={s} />
                 {s.usage && <span className={styles.tokens}><TokenCount count={totalTokens(s.usage.tokens)} /></span>}
-                {s.contextTokens !== null && (
-                  <span className={styles.tokens} title={t("sessions.context.title", { count: exactTokens(s.contextTokens) })}>
-                    {t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })}
-                  </span>
-                )}
+                {s.contextTokens !== null && <ContextGauge session={s} label={t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}
               </span>
             </button>
             {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
@@ -319,6 +315,7 @@ export function CompactSessionList({
                   <LandedVersion session={s} />
                   <ModelTag session={s} />
                 </span>
+                <ContextGauge session={s} />
                 <WorktreeMark session={s} />
                 <RowContext session={s} now={now} />
               </span>

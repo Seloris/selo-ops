@@ -7,7 +7,7 @@ import { AgentButtons } from "./AgentControls.tsx";
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
@@ -115,8 +115,8 @@ export function SessionCards({
                 {s.contextTokens !== null && (
                   <>
                     <span>{t("sessions.facts.context")}</span>
-                    <span className={styles.value} title={t("sessions.context.title", { count: exactTokens(s.contextTokens) })}>
-                      {formatTokens(s.contextTokens)}
+                    <span className={styles.value}>
+                      <ContextGauge session={s} label={formatTokens(s.contextTokens)} />
                     </span>
                   </>
                 )}
