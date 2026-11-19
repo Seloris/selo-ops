@@ -40,7 +40,7 @@ const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? err
 // `workbench` FR-12: the journal folded or not, kept on this device.
 const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
 
-// `workbench` FR-01 to FR-12: a project's Atelier, in a window over the page it was opened from; its landing entries and
+// `workbench` FR-01 to FR-12: a project's Dashboard Projet, in a window over the page it was opened from; its landing entries and
 // its ideas, the segment and the item picked kept in the address (`?tab=`, `?entry=`, `?idea=`, beside `?atelier=`), its journal on the right.
 export function WorkbenchModal({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
@@ -226,7 +226,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
             <div className={styles.detail}>{detailOf(tab)}</div>
           </main>
         </div>
-        {/* `workbench` FR-12: as the Projects page's journal, on the right, folded or not; « Blueprint » opens it there, the Atelier closed. */}
+        {/* `workbench` FR-12: as the Projects page's journal, on the right, folded or not; « Blueprint » opens it there, the Dashboard Projet closed. */}
         <aside className={styles.journal} aria-label={t("workbench.journal.title")}>
           <div className={styles.journalHead}>
             <IconButton

@@ -164,7 +164,7 @@ export function EntryDetail({
   );
 }
 
-// `workbench` FR-03: below 1100 px the detail takes the list's place, « Tout l'atelier » going back to it.
+// `workbench` FR-03: below 1100 px the detail takes the list's place, « Tout le Dashboard Projet » going back to it.
 function BackButton({ onBack }: { onBack(): void }) {
   return (
     <span className={styles.back}>

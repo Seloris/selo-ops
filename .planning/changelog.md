@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.27 — 2026-11-19
+
+- Changed — The Atelier is now called « Dashboard Projet » everywhere in the interface: its button in Sessions live, its window's title, its tooltips and its loading and error texts.
+
 ## 0.26 — 2026-11-19
 
 - Changed — The task queue is gone: every session the dev agent or you launch starts at once, with no parallel limit; the Atelier opens on « PR » again, an idea goes to the dev agent with « Confier au dev », and no session waits « En file » any more. ([blueprint](blueprints/2026-11-19-remove-task-queue.md))

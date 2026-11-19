@@ -120,7 +120,7 @@
   gap: 6px;
 }
 
-/* sessions-live FR-106: the Atelier's count of « Prêt » entries, on the button's corner. */
+/* sessions-live FR-106: the Dashboard Projet's count of « Prêt » entries, on the button's corner. */
 .badged {
   position: relative;
   display: inline-flex;

@@ -15,7 +15,7 @@ export const tabOf = (value: string | null): Tab => (value === "ideas" ? value :
 // yet, which blocks nothing): none recorded, the button waits for one.
 export const handOffBlock = (devAgentId: string | null | undefined): string | null => (devAgentId === null ? t("workbench.handOff.noDevAgent") : null);
 
-// `workbench` FR-01, FR-03: the address parameters that open a project's Atelier, on a segment or on an entry.
+// `workbench` FR-01, FR-03: the address parameters that open a project's Dashboard Projet, on a segment or on an entry.
 export const workbenchParams = (projectId: string, tab: Tab, entry?: string): Record<string, string> => ({ atelier: projectId, tab, ...(entry === undefined ? {} : { entry }) });
 
 // `project` BR-07: an orphan entry reads « Orphelin », whatever selo wrote.

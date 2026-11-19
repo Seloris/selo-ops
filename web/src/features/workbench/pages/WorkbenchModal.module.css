@@ -124,7 +124,7 @@
     display: none;
   }
 
-  /* workbench FR-12: the journal under the segments, the whole Atelier scrolling as one; folded, its title bar alone. */
+  /* workbench FR-12: the journal under the segments, the whole Dashboard Projet scrolling as one; folded, its title bar alone. */
   .page,
   .page[data-folded] {
     grid-template-columns: minmax(0, 1fr);

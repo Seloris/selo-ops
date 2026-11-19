@@ -241,7 +241,7 @@ export function createOrchestratorEvents({
   const inFlight = new Set<string>();
 
   return {
-    // `workbench` FR-04: the person's yes from the Atelier, an event of its own, kept while the dev agent is off.
+    // `workbench` FR-04: the person's yes from the Dashboard Projet, an event of its own, kept while the dev agent is off.
     queueLand: (devAgentId: string, land: LandEvent["land"]) => update((queue) => ({ ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { land }] })),
 
     // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off; a bug's fix refused while one waits unsent,

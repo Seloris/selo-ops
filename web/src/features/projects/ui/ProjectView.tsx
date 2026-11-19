@@ -72,7 +72,7 @@ export function ProjectView({
   // projects FR-25: opens the questions on all the specs in the panel.
   onAskSpecs: () => void;
   onCopy: (prompt: string) => void;
-  // projects FR-06, FR-10: opens the project's Atelier over the page, on a segment.
+  // projects FR-06, FR-10: opens the project's Dashboard Projet over the page, on a segment.
   onOpenWorkbench: (tab: "landings" | "ideas") => void;
   // projects FR-26: the project's own « Réglages selo », under its facts.
   seloSettings: ReactNode;

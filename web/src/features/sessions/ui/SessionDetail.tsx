@@ -118,7 +118,7 @@ export function SessionDetail({
   // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
   subSessions: Session[];
   parent: Session | null;
-  // sessions-live FR-105: the landing line, and what opens the project's Atelier on the entry (null while the
+  // sessions-live FR-105: the landing line, and what opens the project's Dashboard Projet on the entry (null while the
   // project is not known).
   landing: { line: LandingLine; entryTo: (() => void) | null };
   // sessions-live FR-60: why a new session cannot start, null when it can.

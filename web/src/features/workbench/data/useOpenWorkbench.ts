@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router";
 import { workbenchParams } from "../ui/workbenchView.ts";
 import type { Tab } from "../ui/workbenchView.ts";
 
-// `workbench` FR-01: the Atelier opens over the page where the person is, in the address's `?atelier=` (the other
+// `workbench` FR-01: the Dashboard Projet opens over the page where the person is, in the address's `?atelier=` (the other
 // parameters of the page kept); the app shell shows it, whatever the page.
 export function useOpenWorkbench() {
   const [, setParams] = useSearchParams();

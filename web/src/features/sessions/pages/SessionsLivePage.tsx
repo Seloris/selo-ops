@@ -252,7 +252,7 @@ export function SessionsLivePage() {
   const agentMutation = useAgentMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
-  // The Atelier's window (`workbench` FR-01) holds the keys while it is open.
+  // The Dashboard Projet's window (`workbench` FR-01) holds the keys while it is open.
   const isDialogOpen = params.has("atelier") || noteFor !== null || analysisFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
@@ -297,8 +297,8 @@ export function SessionsLivePage() {
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
   // sessions-live FR-45: « Questions » preset with the project the window shows.
   const shownQuestions = useShownProjectQuestions(newSession !== null);
-  // sessions-live FR-106: and for each project block's « Atelier », the list compact or not; FR-105: and for a
-  // session's landing entry, opened in its project's Atelier.
+  // sessions-live FR-106: and for each project block's « Dashboard Projet », the list compact or not; FR-105: and for a
+  // session's landing entry, opened in its project's Dashboard Projet.
   const projectsQuery = useProjectsQuery();
   const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
@@ -871,7 +871,7 @@ export function SessionsLivePage() {
     );
   };
 
-  // sessions-live FR-105: the session's landing entry in its project's Atelier.
+  // sessions-live FR-105: the session's landing entry in its project's Dashboard Projet.
   const workbenchEntryOf = (s: Session) => {
     const listed = s.landingEntry && projectsQuery.data ? projectOfFolder(s.folder, projectsQuery.data.projects) : null;
     const entry = s.landingEntry;

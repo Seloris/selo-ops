@@ -7,7 +7,7 @@ import type { LandingsResponse } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 // `dev-agent` BR-07: what the dev agent is told to do with a worktree to land: land it now (`auto`), ask the person first
-// (`manual`, `supervised`), or the person's yes from the Atelier's « Merger » (`workbench` FR-04).
+// (`manual`, `supervised`), or the person's yes from the Dashboard Projet's « Merger » (`workbench` FR-04).
 export type LandHow = "now" | "ask" | "yes";
 
 export interface Land {

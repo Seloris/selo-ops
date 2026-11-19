@@ -562,7 +562,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   await appSettings.setBugMonitor(true);
   await appSettings.write("bugMonitorState", { sessionId: BUG_MONITOR, events: [] });
   const bugIds = seedBugs(folders.bugsDir, ROOT, at);
-  // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Atelier's ideas offer « Confier au dev ».
+  // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Dashboard Projet's ideas offer « Confier au dev ».
   // Selo Ops' own project has none: its bugs' « Lancer la correction » shows disabled.
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
 

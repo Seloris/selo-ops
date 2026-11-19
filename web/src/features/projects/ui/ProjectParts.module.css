@@ -376,7 +376,7 @@
   color: var(--text-muted);
 }
 
-/* projects FR-06: a tile that opens the project's Atelier. */
+/* projects FR-06: a tile that opens the project's Dashboard Projet. */
 .tileLink {
   width: 100%;
   height: 100%;

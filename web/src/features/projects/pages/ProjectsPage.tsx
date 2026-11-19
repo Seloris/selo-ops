@@ -45,7 +45,7 @@ interface ToastState {
 }
 
 // What the panel shows for a path of the project: one of its blueprints or sheets, or its debt; the ideas open the
-// Atelier (projects FR-10).
+// Dashboard Projet (projects FR-10).
 function subjectOf(project: ProjectOverview, path: string): PanelSubject | null {
   const blueprint = project.blueprints.find((b) => b.file === path);
   if (blueprint) return { kind: "blueprint", blueprint };
@@ -163,7 +163,7 @@ export function ProjectsPage() {
   // projects FR-10: Échap leaves the full screen first, then closes the panel.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // The Atelier's window (`workbench` FR-01) holds Échap while it is open.
+      // The Dashboard Projet's window (`workbench` FR-01) holds Échap while it is open.
       if (e.key !== "Escape" || params.has("atelier")) return;
       if (isFullscreen) setFullscreen(false);
       else if (path !== null || isAsking) closePanel();

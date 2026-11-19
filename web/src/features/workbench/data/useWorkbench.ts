@@ -84,7 +84,7 @@ export function useLaunchLandingMutation(projectId: string) {
   });
 }
 
-// `workbench` FR-07: the entry's file deleted, the list read again, and the projects' counts (tiles, « Atelier » badge).
+// `workbench` FR-07: the entry's file deleted, the list read again, and the projects' counts (tiles, « Dashboard Projet » badge).
 export function useRemoveLandingMutation(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
