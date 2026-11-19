@@ -64,6 +64,35 @@ describe("splitShapes, a done heading that ends nothing", () => {
   });
 });
 
+describe("splitShapes, a commit block before the done footer", () => {
+  it("keeps the closing commit block of a message that ends with a done footer as an ordinary code block", () => {
+    const text = [
+      "Squashed.",
+      "",
+      "```",
+      "feat(session): a landing shown under its developing session",
+      "",
+      "Spec: session ~BR-24",
+      "```",
+      "",
+      "---",
+      "## ✅ JOB DONE",
+      "> Le merge s'affiche sous la session qui a développé le travail.",
+      "`d558f72` feat(session): a landing shown under its developing session · branch `w` · not merged",
+    ].join("\n");
+    const shapes = splitShapes(text);
+    expect(shapes.map((s) => s.kind)).toEqual(["markdown", "done"]);
+    expect(shapes[0]).toEqual({
+      kind: "markdown",
+      text: "Squashed.\n\n```\nfeat(session): a landing shown under its developing session\n\nSpec: session ~BR-24\n```",
+    });
+  });
+
+  it("keeps the amber commit block of a message that ends with it and has no footer", () => {
+    expect(splitShapes("Commit ?\n\n```\nfix(session): x\n```").map((s) => s.kind)).toEqual(["markdown", "commit"]);
+  });
+});
+
 describe("safeHref", () => {
   it("lets web and mail addresses through", () => {
     expect(safeHref("https://example.com/a")).toBe("https://example.com/a");

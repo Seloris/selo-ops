@@ -1,5 +1,5 @@
 // sessions-live FR-85: selo's shapes in a message of Claude, taken out before the rest renders as Markdown — the done
-// footer that ends it, a commit message proposed in the code block that ends it, and its `Status:` lines.
+// footer that ends it, a commit message proposed in the code block that ends it (none under a footer), and its `Status:` lines.
 
 export interface DoneCommit {
   hash: string;
@@ -75,7 +75,8 @@ export function splitShapes(text: string): Shape[] {
     lines = lines.slice(0, start);
   }
   let commit: Shape | null = null;
-  const proposed = commitAtEnd(lines);
+  // A message ending with a done footer committed already: its closing code block waits on nothing.
+  const proposed = done ? null : commitAtEnd(lines);
   if (proposed) {
     commit = { kind: "commit", message: proposed.message };
     lines = proposed.before;
