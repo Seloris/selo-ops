@@ -3048,6 +3048,7 @@ export interface components {
             usage: components["schemas"]["Usage"];
             runUsage: components["schemas"]["RunUsage"];
             contextTokens: number | null;
+            autoCompactWindow: number | null;
             runs: {
                 /** Format: date-time */
                 since: string;

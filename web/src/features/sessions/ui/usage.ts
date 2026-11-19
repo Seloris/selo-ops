@@ -49,7 +49,8 @@ export function percentText(ratio: number): string {
   return `${Math.round(ratio * 100)}${NARROW}%`;
 }
 
-// `session` BR-52: the model's context window, 1M for a « [1m] » variant or a context beyond 200 k, else 200 k.
+// `session` BR-52: the window deduced from the model when its settings give no auto-compact threshold, 1M for a « [1m] »
+// variant or a context beyond 200 k, else 200 k.
 const WINDOW = 200_000;
 const WINDOW_1M = 1_000_000;
 
@@ -64,9 +65,9 @@ export interface ContextGauge {
 }
 
 // sessions-live FR-114: how full the context window is; null while the context is unknown (`session` BR-45).
-export function contextGauge(model: string | null, tokens: number | null): ContextGauge | null {
+export function contextGauge(model: string | null, tokens: number | null, autoCompactWindow: number | null): ContextGauge | null {
   if (tokens === null) return null;
-  const window = model?.includes("[1m]") || tokens > WINDOW ? WINDOW_1M : WINDOW;
+  const window = autoCompactWindow ?? (model?.includes("[1m]") || tokens > WINDOW ? WINDOW_1M : WINDOW);
   const shown = Math.round((tokens / window) * 100);
   return { window, ratio: Math.min(tokens / window, 1), percent: percentText(tokens / window), level: shown > 90 ? "danger" : shown > 70 ? "warn" : "neutral" };
 }

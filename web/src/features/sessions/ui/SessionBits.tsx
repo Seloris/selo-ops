@@ -72,7 +72,7 @@ export function FilesCount({ session }: { session: Session }) {
 // sessions-live FR-114: how full the model's context window is (`session` BR-45, BR-52), a ring and its percent after
 // `label` (the context size, where the place shows it); the exact count and the window on hover; nothing while unknown.
 export function ContextGauge({ session, label }: { session: Session; label?: string }) {
-  const gauge = contextGauge(session.model, session.contextTokens);
+  const gauge = contextGauge(session.model, session.contextTokens, session.autoCompactWindow);
   if (gauge === null || session.contextTokens === null) return null;
   const title = t("sessions.context.title", { count: exactTokens(session.contextTokens), window: exactTokens(gauge.window), percent: gauge.percent });
   // One image named by its whole sentence: its parts are drawn for the eye only.

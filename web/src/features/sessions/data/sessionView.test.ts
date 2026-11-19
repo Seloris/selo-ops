@@ -84,6 +84,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     usage: null,
     runUsage: null,
     contextTokens: null,
+    autoCompactWindow: null,
     runs: [],
     isRunListCut: false,
     touchedFiles: [],

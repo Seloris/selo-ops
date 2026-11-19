@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.34 — 2026-11-19
+
+- Changed — A session's context gauge now measures its context against the auto-compact threshold you set for its model in Claude Code's settings (`modelSettings`), so an Opus session compacting at 400 k shows 75 % at 300 k instead of 30 %; a model with no threshold keeps the 200 k or 1 M window.
+
 ## 0.33 — 2026-11-19
 
 - Fixed — An orchestrator started by another one, such as the dev agent, is no longer archived when it reaches « Job done » after you read it: it stays listed, still receives its children's news and carries on with its plan; a child that launched sessions of its own leaves the list only once they have.
