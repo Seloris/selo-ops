@@ -7,7 +7,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { isBugMonitorOn } from "./sessions.agents.js";
-import { afterSent, AGENT_RESUME_TITLE, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type Recipient } from "./sessions.orchestrators.js";
+import { afterSent, AGENT_RESUME_TITLE, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -56,8 +56,23 @@ const stateSchema = z.object({
   analyses: z.array(z.string()).default([]),
   // BR-03: the runs whose « Job done » the monitor was sent (`runKeyOf`), the latest `DELIVERED_MAX`.
   delivered: z.array(z.string()).default([]),
+  // BR-14: when Selo Ops started the recorded monitor; null for one recorded before it was kept, never fresh-started daily.
+  startedAt: z.iso.datetime().nullable().default(null),
 });
 type BugMonitorState = z.infer<typeof stateSchema>;
+
+// `bug-monitor` BR-14: the context past which, or the local hour after which each day, an idle monitor starts fresh.
+export const FRESH_START_TOKENS = 150_000;
+export const FRESH_START_HOUR = 4;
+// Idle: its turn ended, no event pending (the caller checks the queue). Daily: started before the latest 04:00 local.
+export function isFreshStartDue(monitor: Pick<Session, "state" | "contextTokens">, startedAt: Date | null, now: Date): boolean {
+  if (monitor.state !== "turn-ended" && monitor.state !== "job-done") return false;
+  if (monitor.contextTokens !== null && monitor.contextTokens > FRESH_START_TOKENS) return true;
+  if (startedAt === null) return false;
+  const boundary = new Date(now.getFullYear(), now.getMonth(), now.getDate(), FRESH_START_HOUR);
+  if (boundary > now) boundary.setDate(boundary.getDate() - 1);
+  return startedAt < boundary;
+}
 // shortcut: only the latest 500 runs remembered (a re-entry comes right after a reply); raise if a late one is ever seen.
 const DELIVERED_MAX = 500;
 // `bug-monitor` BR-03: a session's run, the key an event is sent once by; none for a fix request or an event queued before.
@@ -248,6 +263,7 @@ export function createBugMonitor({
   config,
   apiUrl,
   clock,
+  debounce,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch" | "isBugMonitor">;
   stops: Pick<SessionStopRepository, "list">;
@@ -261,8 +277,9 @@ export function createBugMonitor({
   config: BugMonitorConfig;
   apiUrl: string;
   clock: Clock;
+  debounce?: EventDebounce | undefined;
 }) {
-  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], analyses: [], delivered: [] });
+  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], analyses: [], delivered: [], startedAt: null });
 
   const toSuccessor = successorMover({ links, launcher, names, parents });
   // `bug-monitor` BR-10, BR-11: the recorded monitor's job goes on in another session after a `/clear`: that successor
@@ -320,11 +337,27 @@ export function createBugMonitor({
     },
 
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline (BR-03).
-    watch() {
+    // `fresh`: the agents' reset of the monitor (BR-12), reached at call time (BR-14).
+    watch(fresh?: () => Promise<unknown>) {
       const presence = presenceOf(clock);
       let startAt = 0;
-      const sender = eventSender({ sessions, stops, clock, inFlight, label: "bug monitor" });
+      const sender = eventSender({ sessions, stops, clock, inFlight, label: "bug monitor", debounce });
       const fixLegacyName = legacyNameFixer(names, clock);
+      // BR-14: one reset at a time; a failed one tried again a minute later, never on every tick.
+      let isResetting = false;
+      let resetAt = 0;
+      const freshStart = async (reset: () => Promise<unknown>) => {
+        if (isResetting || clock.now().getTime() < resetAt) return;
+        isResetting = true;
+        try {
+          await reset();
+        } catch (error) {
+          resetAt = clock.now().getTime() + RETRY_MS;
+          console.error("bug monitor not started fresh:", messageOf(error));
+        } finally {
+          isResetting = false;
+        }
+      };
 
       // `bug-monitor` BR-01: through the launch, as any CLI session; not awaited by the tick.
       const start = async () => {
@@ -341,7 +374,7 @@ export function createBugMonitor({
             startAt = clock.now().getTime() + RETRY_MS;
             return;
           }
-          await update((state) => ({ ...state, sessionId }));
+          await update((state) => ({ ...state, sessionId, startedAt: clock.now().toISOString() }));
           presence.reset();
           // `session` BR-37: written to the store directly, the monitor not being listed yet; a failure leaves it unnamed.
           await names.save({ sessionId, name: BUG_MONITOR_NAME, updatedAt: clock.now() }).catch((error: unknown) => console.error("bug monitor not named:", messageOf(error)));
@@ -388,7 +421,13 @@ export function createBugMonitor({
               void start();
               return;
             }
-            if (monitor === undefined || state.events.length === 0 || !(await sender.readiness())(monitor)) return;
+            // BR-14: idle, nothing pending nor on its way, past its context or its day: started fresh through BR-12's reset.
+            const listed = list.sessions.find((s) => s.id === state.sessionId);
+            if (fresh !== undefined && listed !== undefined && state.events.length === 0 && !inFlight.has(listed.id) && isFreshStartDue(listed, state.startedAt === null ? null : new Date(state.startedAt), clock.now())) {
+              void freshStart(fresh);
+              return;
+            }
+            if (monitor === undefined || state.events.length === 0 || !(await sender.readiness())(monitor, state.events)) return;
             const { prompt, sent } = bugEventsPromptOf(place, state.events);
             const sentEvents = state.events.slice(0, sent);
             // BR-03: each event sent marked delivered by its run, in the write that takes it out of the queue.

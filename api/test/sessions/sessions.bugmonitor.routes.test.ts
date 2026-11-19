@@ -230,7 +230,7 @@ describe("bug monitor", () => {
       await watch.tick();
 
       // Assert
-      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], analyses: [], delivered: [] });
+      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], analyses: [], delivered: [], startedAt: ctx.clock.now().toISOString() });
       expect(ctx.stops).toEqual([]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
       expect(ctx.launches).toHaveLength(1);
@@ -430,6 +430,45 @@ describe("bug monitor", () => {
 
       // Assert
       expect(ctx.resumes[0]!.prompt).toContain(`1. Session ${OTHER_ID}`);
+      expect((await state()).sessionId).toBe(MONITOR_ID);
+    });
+  });
+
+  // `bug-monitor` BR-14: an idle monitor started fresh once a day, after 04:00 local time, through the reset (BR-12).
+  describe("its fresh start", () => {
+    // The day after the monitor's start, past 04:00 local time, whatever the machine's time zone.
+    const nextDay = () => ctx.clock.set(new Date(2026, 0, 2, 4, 0, 1).toISOString());
+
+    it("archives the idle monitor after 04:00 on the next day, and the watch starts a new one", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9999", sessionId: NEXT_MONITOR_ID }));
+
+      // Act
+      nextDay();
+      await watch.tick();
+      await vi.waitFor(async () => expect((await state()).sessionId).toBeNull());
+      await watch.tick();
+      await recorded(NEXT_MONITOR_ID);
+
+      // Assert
+      expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([MONITOR_ID]);
+      expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("keeps a monitor at work, or with an event pending, as it is", async () => {
+      // Arrange
+      const { monitor, other, watch } = await start("working");
+
+      // Act
+      nextDay();
+      await watch.tick();
+      move(other, "job-done");
+      move(monitor, "turn-ended", { id: "run-2" });
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
       expect((await state()).sessionId).toBe(MONITOR_ID);
     });
   });

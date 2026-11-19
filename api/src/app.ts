@@ -37,7 +37,7 @@ import { createSessionArchiveRepository, createSessionConsultationRepository, cr
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
-import { createOrchestratorEvents } from "./features/sessions/sessions.orchestrators.js";
+import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
@@ -93,6 +93,8 @@ export interface AppContext {
   questionTimeoutMs?: number;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
   replyStopPoll?: { intervalMs: number; attempts: number };
+  // `session` BR-42: the wait before a recipient's events go; 30 s quiet, 2 min at most, unless a test says otherwise.
+  eventDebounce?: EventDebounce;
   // `session` BR-29: whether a stopped session's process still exists; the system's unless a test says otherwise.
   isProcessAlive?: (pid: number) => boolean;
   // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
@@ -108,7 +110,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, eventDebounce, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -186,7 +188,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(pushRoutes({ push }));
   app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
   app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
-  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock });
+  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce });
   // `settings` BR-08: a project file that cannot be read lands on the person's yes, as `manual`.
   const modeOf = (projectId: string): SeloMode => {
     try {
@@ -199,7 +201,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const land = createLandService({ appSettings, projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l), launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: () => sessionLandings.list(), isLandingRunning: launches.isLandingRunning });
   app.use(landRoutes({ land }));
   app.use(launchesRoutes({ launches }));
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: () => land.pending() }, clock });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: () => land.pending() }, clock, debounce: eventDebounce });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents });
@@ -213,14 +215,18 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const watch = () => {
     const pushes = push.watch();
     const events = orchestratorEvents.watch();
-    const monitor = bugMonitors.watch();
-    const agents = devAgents.watch();
+    // `bug-monitor` BR-14: its fresh start is the person's reset (BR-12).
+    const monitor = bugMonitors.watch(async () => {
+      const projectId = projects.projectIdOf(bugMonitor.root);
+      if (projectId !== null) await agents.reset(projectId, "bugMonitor");
+    });
+    const devAgentWatch = devAgents.watch();
     return {
       async tick(): Promise<void> {
         const list = await sessions.list();
         const changed = await pushes.tick(list);
         // `dev-agent` BR-02, BR-05: its successor and its forgetting first, so that its events go to the right session.
-        await agents.tick(list);
+        await devAgentWatch.tick(list);
         await events.tick(list, changed);
         await monitor.tick(list, changed);
         await sessions.archiveDoneChildren(changed, list.sessions);

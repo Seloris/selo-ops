@@ -415,6 +415,8 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     folderOpener: bugs.folderOpener,
     ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
+    // `session` BR-42: no debounce, so that a tick sends at once; `eventSender`'s own tests cover it.
+    eventDebounce: { quietMs: 0, maxWaitMs: 0 },
     ...(webDir === undefined ? {} : { webDir }),
     isProcessAlive: (pid) => processAlive(pid),
     rebuildStateFile: buildState.file,

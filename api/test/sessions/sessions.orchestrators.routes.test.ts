@@ -127,18 +127,18 @@ describe("orchestrator events", () => {
   });
 
   describe("the watch", () => {
-    it.each<[string, ExportRun["phase"]]>([
-      ["« Job done »", "job-done"],
-      ["« Attend ta réponse »", "awaiting-answer"],
-      ["« Commit à valider »", "awaiting-commit"],
-      ["« Arrêtée » not by Selo Ops", "stopped"],
-      ["« Tour terminé »", "turn-ended"],
-    ])("sends a child entering %s to its orchestrator once, as one reply on the run it read", async (_, phase) => {
+    it.each<[string, ExportRun["phase"], string | null]>([
+      ["« Job done »", "job-done", null],
+      ["« Attend ta réponse »", "awaiting-answer", null],
+      ["« Commit à valider »", "awaiting-commit", null],
+      ["« Arrêtée » on an error, not by Selo Ops", "stopped", "API Error: overloaded"],
+      ["« Tour terminé »", "turn-ended", null],
+    ])("sends a child entering %s to its orchestrator once, as one reply on the run it read", async (_, phase, error) => {
       // Arrange
       const { child, watch } = await start("turn-ended");
 
       // Act
-      move(child, phase, { question: "Quel nom ?", recap: { text: "Où j'en suis" } });
+      move(child, phase, { question: "Quel nom ?", recap: { text: "Où j'en suis" }, error });
       await watch.tick();
       await resumed();
       await drained();
@@ -212,6 +212,19 @@ describe("orchestrator events", () => {
       expect(afterWorking).toEqual({});
       expect((await list()).find((s) => s.id === CHILD_ID)).toMatchObject({ state: "stopped", isStopped: true });
       expect(await queued()).toEqual({});
+    });
+
+    it("queues nothing for a child entering « Arrêtée » with no error, which asks nothing of the orchestrator", async () => {
+      // Arrange
+      const { child, watch } = await start("turn-ended");
+
+      // Act
+      move(child, "stopped", { error: null });
+      await watch.tick();
+
+      // Assert
+      expect(await queued()).toEqual({});
+      expect(ctx.resumes).toHaveLength(0);
     });
 
     it("queues nothing for the bug monitor, a child of the dev agent, so that its turns and the dev agent's « Job done » never loop", async () => {

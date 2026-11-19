@@ -42,9 +42,15 @@ export const RELAYED_STATES = new Set<Session["state"]>(["awaiting-answer", "awa
 export const relayedOf =(events: OrchestratorEvent[]) =>
   events.some((e) => "land" in e && e.land.how === "ask") ? [] : events.flatMap((e) => (!("sessionId" in e) || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
 
-// `session` BR-41: « Arrêtée » only when Selo Ops did not stop it (BR-26).
+// `session` BR-41: only the states that ask for an action; « Arrêtée » only on an error, never by Selo Ops' stop (BR-26).
 const EVENT_STATES = new Set<Session["state"]>(["job-done", "awaiting-answer", "awaiting-permission", "awaiting-commit", "turn-ended"]);
-const isEvent = (s: Session) => EVENT_STATES.has(s.state) || (s.state === "stopped" && !s.isStopped);
+export const isEvent = (s: Pick<Session, "state" | "isStopped" | "error">) => EVENT_STATES.has(s.state) || (s.state === "stopped" && !s.isStopped && s.error !== null);
+// `session` BR-42: a recipient's events go once none was queued for 30 s, at most 2 min after the first: one wake per burst.
+export interface EventDebounce {
+  quietMs: number;
+  maxWaitMs: number;
+}
+export const EVENT_DEBOUNCE: EventDebounce = { quietMs: 30_000, maxWaitMs: 120_000 };
 // A session missing from one read (a file locked for a moment) is still there: gone after two reads in a row.
 const MISSING_TICKS = 2;
 // A failed resume is tried again a minute later, never on every tick.
@@ -169,26 +175,43 @@ export function eventSender({
   clock,
   inFlight,
   label,
+  debounce = EVENT_DEBOUNCE,
 }: {
   sessions: Pick<SessionService, "reply">;
   stops: Pick<SessionStopRepository, "list">;
   clock: Clock;
   inFlight: Set<string>;
   label: string;
+  debounce?: EventDebounce | undefined;
 }) {
   const retryAt = new Map<string, number>();
+  // Each recipient's queue as last seen, and when it was first and last seen changing; a queue kept across a restart
+  // starts its wait on the first tick.
+  const seen = new Map<string, { signature: string; firstAt: number; lastAt: number }>();
   return {
-    // Whether a batch may go to a recipient now. `session` BR-42: a run the person stopped waits for their own resume;
-    // a reply's own stop (BR-29) does not.
-    async readiness(): Promise<(recipient: Recipient) => boolean> {
+    // Whether a batch of `queued` may go to a recipient now. `session` BR-42: a run the person stopped waits for their own
+    // resume; a reply's own stop (BR-29) does not. The debounce runs whatever the recipient does, so that events kept
+    // while it works go as soon as its turn ends.
+    async readiness(): Promise<(recipient: Recipient, queued: unknown[]) => boolean> {
       const now = clock.now().getTime();
       const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply).map((s) => [s.sessionId, s.runId]));
-      return (r) => r.canReply && personStops.get(r.id) !== r.runId && !inFlight.has(r.id) && now >= (retryAt.get(r.id) ?? 0);
+      return (r, queued) => {
+        // The batch on its way stays queued until its reply returns: never a wait of its own.
+        if (inFlight.has(r.id)) return false;
+        const signature = JSON.stringify(queued);
+        const before = seen.get(r.id);
+        const times = before === undefined ? { signature, firstAt: now, lastAt: now } : before.signature === signature ? before : { signature, firstAt: before.firstAt, lastAt: now };
+        seen.set(r.id, times);
+        const isDue = now >= Math.min(times.lastAt + debounce.quietMs, times.firstAt + debounce.maxWaitMs);
+        return isDue && r.canReply && personStops.get(r.id) !== r.runId && now >= (retryAt.get(r.id) ?? 0);
+      };
     },
     // Not awaited by the tick, so that no push waits on the recipient's stop; `remove` takes the sent events out of the
     // queue once the reply returns.
     async send(recipient: Recipient, prompt: string, remove: () => Promise<unknown>): Promise<void> {
       inFlight.add(recipient.id);
+      // Events queued from now on start a new wait.
+      seen.delete(recipient.id);
       try {
         await sessions.reply(recipient.id, { prompt, runId: recipient.runId });
       } catch (error) {
@@ -216,6 +239,7 @@ export function createOrchestratorEvents({
   sessions,
   devAgents,
   clock,
+  debounce,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
@@ -224,6 +248,7 @@ export function createOrchestratorEvents({
   sessions: Pick<SessionService, "reply" | "runlessRootOf">;
   devAgents: DevAgentEvents;
   clock: Clock;
+  debounce?: EventDebounce | undefined;
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
   const sent = storeOf(appSettings, LANDS_SENT, sentSchema, []);
@@ -264,7 +289,7 @@ export function createOrchestratorEvents({
     // state entered while Selo Ops was not running is no event; the queue is sent from the first tick on.
     watch() {
       const missing = new Map<string, number>();
-      const sender = eventSender({ sessions, stops, clock, inFlight, label: "orchestrator" });
+      const sender = eventSender({ sessions, stops, clock, inFlight, label: "orchestrator", debounce });
 
       return {
         async tick(list: SessionsResponse, changed: Session[]): Promise<void> {
@@ -313,7 +338,7 @@ export function createOrchestratorEvents({
               const isDevAgent = devAgentIds.has(id);
               // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
               const orchestrator: Recipient | undefined = byId.get(id) ?? (isDevAgent && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
-              if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator)) continue;
+              if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator, events)) continue;
               const { prompt, sent } = eventsPromptOf(events, isDevAgent ? devAgents.footer : "");
               const sentEvents = events.slice(0, sent);
               void sender.send(orchestrator, prompt, () =>

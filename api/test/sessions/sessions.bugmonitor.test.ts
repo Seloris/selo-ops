@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_PROMPT_MAX } from "../../src/features/launches/launches.prompt.js";
-import { BUG_EVENTS_TITLE, bugAnalysisPromptOf, bugAnalysisRequestOf, bugEventsPromptOf, bugMonitorInstructionsOf, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { BUG_EVENTS_TITLE, bugAnalysisPromptOf, bugAnalysisRequestOf, bugEventsPromptOf, bugMonitorInstructionsOf, FRESH_START_HOUR, FRESH_START_TOKENS, isFreshStartDue, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestrators.js";
 
 // `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events, both restating the bug
@@ -193,6 +193,35 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
   it("is no longer announced to the monitor", () => {
     // Act, Assert
     expect(bugMonitorInstructionsOf(place)).not.toContain("analysis requests");
+  });
+});
+
+// `bug-monitor` BR-14: an idle monitor starts fresh past 150 000 tokens of context, or once a day after 04:00 local time.
+describe("isFreshStartDue", () => {
+  // Local times, so that the 04:00 boundary holds whatever the machine's time zone.
+  const local = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute);
+  const idle = { state: "turn-ended" as const, contextTokens: 80_000 };
+
+  it("is due for an idle monitor past 150 000 tokens, whenever it started", () => {
+    expect(isFreshStartDue({ ...idle, contextTokens: 150_001 }, local(19, 9), local(19, 10))).toBe(true);
+    expect(isFreshStartDue({ state: "job-done", contextTokens: 320_000 }, null, local(19, 10))).toBe(true);
+    expect(isFreshStartDue({ ...idle, contextTokens: 150_000 }, local(19, 9), local(19, 10))).toBe(false);
+  });
+
+  it("is due on the first tick after 04:00 for a monitor started before it, once a day", () => {
+    expect(isFreshStartDue(idle, local(18, 22), local(19, 4, 1))).toBe(true);
+    expect(isFreshStartDue(idle, local(18, 22), local(19, 3, 59))).toBe(false);
+    expect(isFreshStartDue(idle, local(19, 4, 1), local(19, 23))).toBe(false);
+    expect(isFreshStartDue(idle, local(19, 4, 1), local(20, 4))).toBe(true);
+  });
+
+  it("is never due for a monitor not idle, nor daily for one whose start Selo Ops does not know", () => {
+    for (const state of ["working", "starting", "awaiting-answer", "awaiting-permission", "stopped"] as const) expect(isFreshStartDue({ state, contextTokens: 400_000 }, local(1, 0), local(19, 10))).toBe(false);
+    expect(isFreshStartDue({ ...idle, contextTokens: null }, null, local(19, 10))).toBe(false);
+  });
+
+  it("holds its constants in code", () => {
+    expect([FRESH_START_TOKENS, FRESH_START_HOUR]).toEqual([150_000, 4]);
   });
 });
 
