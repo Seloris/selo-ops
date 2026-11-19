@@ -17,6 +17,7 @@ import { isOpen } from "../../sessions/data/sessionView.ts";
 import { age, requestText, toneOf } from "../../sessions/ui/sessionText.ts";
 import { MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, clampPanelWidth, parsePanelWidth } from "../../sessions/ui/panelWidth.ts";
 import { blueprintsTouching, pageCounts, sortProjects, type ProjectOverview } from "../data/projectView.ts";
+import { useChangelogLinksQuery } from "../data/useChangelogLinksQuery.ts";
 import { useProjectChangelogQuery } from "../data/useProjectChangelogQuery.ts";
 import { useProjectFileQuery } from "../data/useProjectFileQuery.ts";
 import { useProjectsQuery } from "../data/useProjectsQuery.ts";
@@ -83,6 +84,7 @@ export function ProjectsPage() {
   const isPanelOpen = subject !== null;
   const isFilePanel = subject !== null && subject.kind !== "ask";
   const changelog = useProjectChangelogQuery(project?.id ?? null);
+  const changelogLinks = useChangelogLinksQuery(project?.id ?? null, changelog.data);
   const file = useProjectFileQuery(isFilePanel ? (project?.id ?? null) : null, isFilePanel ? path : null);
   // projects FR-19 to FR-22: a blueprint's or a sheet's questions, or the project's; the ideas and the debt have none.
   const hasQuestions = subject !== null && (subject.kind === "ask" || subject.kind === "blueprint" || subject.kind === "sheet");
@@ -274,7 +276,7 @@ export function ProjectsPage() {
                   <ProjectView
                     project={project}
                     openPath={isPanelOpen ? path : null}
-                    changelog={{ isPending: changelog.isPending, error: changelog.isError ? changelog.error.message : null, text: changelog.data ?? null }}
+                    changelog={{ isPending: changelog.isPending, error: changelog.isError ? changelog.error.message : null, text: changelog.data ?? null, links: changelogLinks.data ?? [] }}
                     today={localDay(now)}
                     liveOf={liveOf}
                     ageOf={ageOf}

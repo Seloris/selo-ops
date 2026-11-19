@@ -48,6 +48,15 @@ export interface GitDiffReader {
   uncommittedStats(root: string, files: readonly string[]): Promise<FileStat[]>;
   // The recorded commits no longer on HEAD's branch (a rebase rewrote them), old sha to the sha of the branch's commit of the same subject, each used once.
   followRewrite(root: string, commits: readonly { sha: string; subject: string }[]): Promise<Map<string, string>>;
+  // `projects` FR-18: each line of a file at HEAD with the commit that wrote it.
+  blame(root: string, file: string): Promise<BlameLine[]>;
+}
+
+export interface BlameLine {
+  text: string;
+  // null for a line no commit holds yet.
+  sha: string | null;
+  subject: string | null;
 }
 
 interface GitResult {
@@ -191,5 +200,30 @@ export function createGitDiffReader(): GitDiffReader {
       }
       return moved;
     },
+
+    async blame(root, file) {
+      const res = await git(root, ["blame", "--porcelain", "--", file]);
+      if (res.code !== 0) throw new GitFailedError();
+      return parseBlame(wholeLines(res));
+    },
   };
+}
+
+// `git blame --porcelain`: a `{sha} {orig} {final} [{count}]` header per line, the commit's `summary` the first time it
+// shows, then the line's text after a tab; an all-zero sha is a line not committed yet.
+export function parseBlame(stdout: string): BlameLine[] {
+  const subjects = new Map<string, string>();
+  const lines: BlameLine[] = [];
+  let sha = "";
+  for (const line of stdout.split(/\r?\n/)) {
+    if (line.startsWith("\t")) {
+      const isCommitted = !/^0+$/.test(sha);
+      lines.push({ text: line.slice(1), sha: isCommitted ? sha : null, subject: isCommitted ? (subjects.get(sha) ?? null) : null });
+      continue;
+    }
+    const header = /^([0-9a-f]{40}) \d+ \d+/.exec(line);
+    if (header?.[1]) sha = header[1];
+    else if (line.startsWith("summary ")) subjects.set(sha, line.slice("summary ".length));
+  }
+  return lines;
 }

@@ -1,9 +1,12 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router";
+import type { components } from "../../../api/schema.d.ts";
+import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
-import { BlueprintIcon, CheckIcon, NoteIcon, PlusIcon, RefreshIcon } from "../../../shared/ui/icons.tsx";
+import { BlueprintIcon, ChatIcon, CheckIcon, CommitIcon, NoteIcon, PlusIcon, RefreshIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { frenchDate, kindCounts, parseChangelog, relativeDay, type ChangeEntry, type ChangeKind } from "./changelog.ts";
@@ -26,7 +29,11 @@ export interface ChangelogState {
   error: string | null;
   // The file's text; null when the project has none.
   text: string | null;
+  // Each entry's landing commit and developing session, those found; none while read or when they cannot be.
+  links: ChangelogLink[];
 }
+
+type ChangelogLink = components["schemas"]["ChangelogLink"];
 
 // projects FR-18: the project's changelog as a vertical timeline, one node per day, its entries tagged by kind.
 export function ChangelogTimeline({
@@ -46,6 +53,18 @@ export function ChangelogTimeline({
 }) {
   const [isAll, setAll] = useState(false);
   const days = useMemo(() => (changelog.text === null ? [] : parseChangelog(changelog.text)), [changelog.text]);
+  const linkOf = useMemo(() => new Map(changelog.links.map((l) => [l.entry, l])), [changelog.links]);
+  // The hash copied last, with the browser's answer, for 2 s.
+  const [copied, setCopied] = useState<{ sha: string; isDone: boolean } | null>(null);
+  const timer = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const copy = (sha: string) => {
+    void copyText(sha).then((isDone) => {
+      setCopied({ sha, isDone });
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setCopied(null), 2000);
+    });
+  };
 
   if (changelog.isPending) return <LoadingState>{t("projects.changelog.loading")}</LoadingState>;
   if (changelog.error !== null) return <ErrorMessage>{t("projects.changelog.error", { message: changelog.error || t("projects.page.errorUnknown") })}</ErrorMessage>;
@@ -60,6 +79,10 @@ export function ChangelogTimeline({
     const kind = KIND_OF.get(e.kind) ?? KINDS[3];
     // An unknown kind keeps its word in front of its text: the tag stays « Note ».
     const text = e.label ? `${e.label} — ${e.text}` : e.text;
+    const link = linkOf.get(e.key);
+    const sha = link?.sha ?? null;
+    const sessionId = link?.sessionId ?? null;
+    const copyState = sha !== null && copied?.sha === sha ? (copied.isDone ? "copied" : "blocked") : null;
     return (
       <li key={i} className={styles.entry} style={{ "--kind": kind?.color } as CSSProperties}>
         <span className={styles.entryDot} aria-hidden="true" />
@@ -72,18 +95,40 @@ export function ChangelogTimeline({
           <p className={styles.text}>
             <InlineMarkdown text={text} />
           </p>
-          {e.blueprint !== null &&
-            (blueprintFiles.has(e.blueprint) ? (
-              <button type="button" className={styles.bpLink} onClick={() => onOpenFile(e.blueprint ?? "")} aria-current={openPath === e.blueprint || undefined} title={e.blueprint}>
-                <BlueprintIcon />
-                {t("projects.changelog.blueprint")}
-              </button>
-            ) : (
-              <span className={styles.bpGone} title={t("projects.changelog.blueprintGone")}>
-                <BlueprintIcon />
-                {t("projects.changelog.blueprint")}
-              </span>
-            ))}
+          {(e.blueprint !== null || sha !== null || sessionId !== null) && (
+            <span className={styles.links}>
+              {e.blueprint !== null &&
+                (blueprintFiles.has(e.blueprint) ? (
+                  <button type="button" className={styles.bpLink} onClick={() => onOpenFile(e.blueprint ?? "")} aria-current={openPath === e.blueprint || undefined} title={e.blueprint}>
+                    <BlueprintIcon />
+                    {t("projects.changelog.blueprint")}
+                  </button>
+                ) : (
+                  <span className={styles.bpGone} title={t("projects.changelog.blueprintGone")}>
+                    <BlueprintIcon />
+                    {t("projects.changelog.blueprint")}
+                  </span>
+                ))}
+              {sha !== null && (
+                <button
+                  type="button"
+                  className={styles.refLink}
+                  onClick={() => copy(sha)}
+                  title={t("projects.changelog.commitTitle", { subject: link?.subject ?? sha })}
+                  aria-label={t("projects.changelog.commitLabel", { sha: sha.slice(0, 7) })}
+                >
+                  <CommitIcon />
+                  {copyState === "copied" ? t("projects.changelog.copied") : copyState === "blocked" ? t("projects.changelog.copyBlocked") : <code className={styles.sha}>{sha.slice(0, 7)}</code>}
+                </button>
+              )}
+              {sessionId !== null && (
+                <Link className={styles.refLink} to={`/?session=${encodeURIComponent(sessionId)}`} title={t("projects.changelog.sessionTitle")}>
+                  <ChatIcon />
+                  {t("projects.changelog.session")}
+                </Link>
+              )}
+            </span>
+          )}
         </div>
       </li>
     );

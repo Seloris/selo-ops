@@ -1886,6 +1886,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/changelog/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Each entry of the project's changelog with the commit that wrote its line and the session that developed its work, read from git blame in the base checkout */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The entries with a commit or a session found; none when git cannot read the history */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChangelogLinksResponse"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/landings": {
         parameters: {
             query?: never;
@@ -3816,6 +3863,15 @@ export interface components {
         ProjectFile: {
             path: string;
             text: string;
+        };
+        ChangelogLinksResponse: {
+            links: components["schemas"]["ChangelogLink"][];
+        };
+        ChangelogLink: {
+            entry: string;
+            sha: string | null;
+            subject: string | null;
+            sessionId: string | null;
         };
         LandingsResponse: {
             entries: components["schemas"]["LandingEntry"][];

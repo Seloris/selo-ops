@@ -208,7 +208,7 @@ const SESSIONS: DemoSession[] = [
     earlier: ["Pourquoi cette session n’a qu’une demande ?", null, "fait un .bat stp"],
     request: "Ajouter un script npm run app:demo à la racine", model: null, effort: "low", perms: "acceptEdits", blockers: ["dirty-files"],
     recap: "Script app:demo ajouté : il lance l’API et le web en démo, sur le créneau du worktree.",
-    commits: [{ sha: "9b0e4d3", subject: "tools(tooling): add app:demo script" }], files: ["package.json", "selo-run.mjs"] },
+    commits: [{ sha: "9b0e4d3", subject: "tools(tooling): add app:demo script" }, { sha: "e5c3a9b", subject: "docs(app): changelog" }], files: ["package.json", "selo-run.mjs"] },
   { id: "48e0a6d1-7b2c-4f39-a5e8-0c9d3f7b2e16", project: "harbor-mobile", flow: "free", skill: "try", phase: "turn-ended", age: 2040,
     request: "Tester la connexion avec le compte livreur", model: SONNET, effort: "low", perms: "default", blockers: ["not-done", "background-tasks"],
     recap: "Connexion du compte livreur vérifiée ; la démo tourne encore sur le port 5191." },
@@ -489,6 +489,17 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `project` BR-01: each project's planning, its worktrees' own blueprints in their folder.
   const worktreeRootOf = (project: string, name: string) => `${ROOT}/${project}/.claude/worktrees/${name}`;
   const planning = new Map(Object.keys(PROJECTS).map((name) => [name, seedPlanning(name, `${ROOT}/${name}`, (w) => worktreeRootOf(name, w), at)]));
+  // projects FR-18: selo-ops' changelog committed, so that its Journal's entries show their commit and session.
+  if (realShas.size > 0) {
+    try {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: `${ROOT}/selo-ops`, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      git("add", "--", ".planning/changelog.md");
+      git("commit", "-q", "-m", "docs(app): changelog");
+      realShas.set("e5c3a9b", git("rev-parse", "--short", "HEAD"));
+    } catch {
+      // Without git the Journal shows no link, as for the other projects.
+    }
+  }
   const projectFiles: ProjectFileInput[] = [
     ...Object.entries(PROJECTS).map(([name, p], i) => ({
       schemaVersion: 1 as const, root: `${ROOT}/${name}`, repo: repoOf(name), branch: p.branch, changedCount: p.changed, manifest: { name },

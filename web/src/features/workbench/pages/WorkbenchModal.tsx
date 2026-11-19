@@ -18,6 +18,7 @@ import { BugsFailure, useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { BugDetail, BugGone } from "../../bugs/ui/BugDetail.tsx";
 import { BugList } from "../../bugs/ui/BugList.tsx";
 import { filterBugs, fixAvailability, fixTextOf, staleText, type Bug } from "../../bugs/ui/bugView.ts";
+import { useChangelogLinksQuery } from "../../projects/data/useChangelogLinksQuery.ts";
 import { useProjectChangelogQuery } from "../../projects/data/useProjectChangelogQuery.ts";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { ChangelogTimeline } from "../../projects/ui/ChangelogTimeline.tsx";
@@ -96,6 +97,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const journalId = useId();
   // `workbench` FR-12: the changelog, read while the journal is unfolded.
   const changelog = useProjectChangelogQuery(isJournalFolded ? null : projectId);
+  const changelogLinks = useChangelogLinksQuery(isJournalFolded ? null : projectId, changelog.data);
   const navigate = useNavigate();
   const sessions = useSessionsQuery();
   const settings = useProjectSettingsQuery(projectId);
@@ -481,7 +483,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           {!isJournalFolded && (
             <div id={journalId} className={styles.journalBody}>
               <ChangelogTimeline
-                changelog={{ isPending: changelog.isPending, error: changelog.isError ? changelog.error.message : null, text: changelog.data ?? null }}
+                changelog={{ isPending: changelog.isPending, error: changelog.isError ? changelog.error.message : null, text: changelog.data ?? null, links: changelogLinks.data ?? [] }}
                 today={localDay(now)}
                 blueprintFiles={new Set(project?.blueprints.map((b) => b.file))}
                 openPath={null}

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
+import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
 import { landingParamsSchema, projectFileQuerySchema, projectParamsSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
@@ -9,7 +10,7 @@ const project = { params: projectParamsSchema };
 const landing = { params: landingParamsSchema };
 
 // Public, like the whole application (see app.ts).
-export function projectsRoutes({ projects }: { projects: ProjectService }): Router {
+export function projectsRoutes({ projects, journal }: { projects: ProjectService; journal: JournalService }): Router {
   const router = Router();
   router.get("/v1/projects", (_req, res) => {
     res.json(projects.list());
@@ -17,6 +18,9 @@ export function projectsRoutes({ projects }: { projects: ProjectService }): Rout
   router.get("/v1/projects/:id/file", validate(file), (_req, res) => {
     const { params, query } = inputOf<typeof file>(res);
     res.json(projects.readFile(params.id, query.path));
+  });
+  router.get("/v1/projects/:id/changelog/links", validate(project), async (_req, res) => {
+    res.json({ links: await journal.changelogLinks(inputOf<typeof project>(res).params.id) });
   });
   router.delete("/v1/projects/:id/landings/:worktree", validate(landing), (_req, res) => {
     const { params } = inputOf<typeof landing>(res);

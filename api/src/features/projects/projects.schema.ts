@@ -117,6 +117,13 @@ export const projectParamsSchema = z.object({ id: z.string().min(1) });
 export const projectFileQuerySchema = z.object({ path: z.string().min(1) });
 export const projectFileResponseSchema = z.object({ path: z.string(), text: z.string() }).meta({ id: "ProjectFile" });
 
+// `projects` FR-18: one changelog entry (its bullet line, without the bullet) with its landing commit and the session that
+// developed its work, each null when not found.
+export const changelogLinkSchema = z
+  .object({ entry: z.string(), sha: z.string().nullable(), subject: z.string().nullable(), sessionId: z.string().nullable() })
+  .meta({ id: "ChangelogLink" });
+export const changelogLinksResponseSchema = z.object({ links: z.array(changelogLinkSchema) }).meta({ id: "ChangelogLinksResponse" });
+
 // `project` BR-07: a landing entry selo wrote for one of the project's worktrees.
 export const landingEntrySchema = z
   .object({
@@ -174,6 +181,7 @@ export type LandingEntry = z.infer<typeof landingEntrySchema>;
 export type LandingsResponse = z.infer<typeof landingsResponseSchema>;
 export type Idea = z.infer<typeof ideaSchema>;
 export type ProjectFileResponse = z.infer<typeof projectFileResponseSchema>;
+export type ChangelogLink = z.infer<typeof changelogLinkSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -198,6 +206,17 @@ registry.registerPath({
     200: { description: "The file's text", content: { "application/json": { schema: projectFileResponseSchema } } },
     400: problem("The path is missing"),
     404: problem("No such project, a path the export does not list, or a file that cannot be read"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/changelog/links",
+  summary: "Each entry of the project's changelog with the commit that wrote its line and the session that developed its work, read from git blame in the base checkout",
+  request: { params: projectParamsSchema },
+  responses: {
+    200: { description: "The entries with a commit or a session found; none when git cannot read the history", content: { "application/json": { schema: changelogLinksResponseSchema } } },
+    404: problem("No such project"),
   },
 });
 

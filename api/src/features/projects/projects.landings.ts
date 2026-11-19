@@ -128,12 +128,15 @@ export function landedSessionOf(files: SessionFile[], path: string, sha: string)
 // `session` BR-47: the session that developed a landing's work, read at its launch: one whose folder is the worktree (or
 // lies in it), else one whose commits, any run's, hold the entry's commit; the most recently written wins.
 export function developingSessionOf(files: SessionFile[], path: string, sha: string): string | null {
-  const newest = (found: SessionFile[]) => found.sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))[0]?.sessionId ?? null;
   const root = norm(path);
-  return (
-    newest(files.filter((f) => norm(f.root) === root || norm(f.root).startsWith(`${root}/`))) ??
-    newest(files.filter((f) => [...f.runs, ...(f.current ? [f.current] : [])].some((run) => (run.commits ?? []).some((c) => sameCommit(c.sha, sha)))))
-  );
+  return newestOf(files.filter((f) => norm(f.root) === root || norm(f.root).startsWith(`${root}/`))) ?? committingSessionOf(files, sha);
+}
+
+const newestOf = (found: SessionFile[]) => found.sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))[0]?.sessionId ?? null;
+
+// The session whose commits, any run's, hold the commit; the most recently written wins.
+export function committingSessionOf(files: SessionFile[], sha: string): string | null {
+  return newestOf(files.filter((f) => [...f.runs, ...(f.current ? [f.current] : [])].some((run) => (run.commits ?? []).some((c) => sameCommit(c.sha, sha)))));
 }
 
 // sessions-live FR-105: the version a landing gives, from the base checkout: the heading of the changelog that holds the

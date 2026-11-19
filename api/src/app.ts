@@ -15,6 +15,7 @@ import { launchesRoutes } from "./features/launches/launches.routes.js";
 import { createLaunchService } from "./features/launches/launches.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
 import { createLandService, type SeloMode } from "./features/projects/projects.land.js";
+import { createJournalService } from "./features/projects/projects.journal.js";
 import { createLandingReader } from "./features/projects/projects.landings.js";
 import type { Pusher } from "./features/push/push.pusher.js";
 import { createPushDeviceRepository } from "./features/push/push.repository.js";
@@ -173,7 +174,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const remote = createRemoteService({ opsDir, clock });
   app.use(remoteRoutes({ remote }));
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener });
-  app.use(projectsRoutes({ projects }));
+  app.use(projectsRoutes({ projects, journal: createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings }) }));
   app.use(
     questionsRoutes({
       questions: createQuestionService({ questions: questionRepository, projects, runner: questionRunner, clock, ...(questionTimeoutMs === undefined ? {} : { timeoutMs: questionTimeoutMs }) }),

@@ -2437,6 +2437,52 @@
           "text"
         ]
       },
+      "ChangelogLinksResponse": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangelogLink"
+            }
+          }
+        },
+        "required": [
+          "links"
+        ]
+      },
+      "ChangelogLink": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entry",
+          "sha",
+          "subject",
+          "sessionId"
+        ]
+      },
       "LandingsResponse": {
         "type": "object",
         "properties": {
@@ -5834,6 +5880,44 @@
           },
           "404": {
             "description": "No such project, a path the export does not list, or a file that cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/changelog/links": {
+      "get": {
+        "summary": "Each entry of the project's changelog with the commit that wrote its line and the session that developed its work, read from git blame in the base checkout",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries with a commit or a session found; none when git cannot read the history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangelogLinksResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
             "content": {
               "application/problem+json": {
                 "schema": {

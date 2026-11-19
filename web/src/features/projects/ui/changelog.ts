@@ -10,6 +10,8 @@ export interface ChangeEntry {
   text: string;
   // The blueprint's path from the project's root (`.planning/blueprints/{file}`), when the entry links one.
   blueprint: string | null;
+  // The entry's first line without its bullet, trimmed: how its landing commit and session are found.
+  key: string;
 }
 
 export interface ChangeDay {
@@ -62,7 +64,7 @@ function blueprintPath(target: string): string {
   return clean.startsWith(".planning/") ? clean : `.planning/${clean}`;
 }
 
-export function parseEntry(raw: string): ChangeEntry {
+export function parseEntry(raw: string): Omit<ChangeEntry, "key"> {
   let text = raw.trim();
   let blueprint: string | null = null;
   const link = BLUEPRINT_LINK.exec(text);
@@ -96,8 +98,9 @@ export function parseChangelog(source: string): ChangeDay[] {
   let version: string | null = null;
   // The raw text of the entry being read, its continuation lines appended.
   let pending: string | null = null;
+  let key = "";
   const flush = () => {
-    if (day && pending !== null && pending.trim() !== "") day.entries.push(parseEntry(pending));
+    if (day && pending !== null && pending.trim() !== "") day.entries.push({ ...parseEntry(pending), key });
     pending = null;
   };
   for (const line of source.replace(/\r\n?/g, "\n").split("\n")) {
@@ -125,6 +128,7 @@ export function parseChangelog(source: string): ChangeDay[] {
     if (bullet) {
       flush();
       pending = bullet[1] ?? "";
+      key = pending.trim();
     } else if (line.trim() === "") {
       flush();
     } else if (pending !== null) {
@@ -132,6 +136,7 @@ export function parseChangelog(source: string): ChangeDay[] {
     } else {
       // A loose line under a day: kept as an entry of its own.
       pending = line.trim();
+      key = pending;
     }
   }
   flush();

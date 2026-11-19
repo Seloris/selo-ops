@@ -144,6 +144,14 @@ describe("parseChangelog", () => {
     expect(days[0]?.entries[0]?.text).toBe("A long entry on two lines.");
   });
 
+  it("keys an entry by its first line without the bullet, as its landing commit and session are found", () => {
+    // Act
+    const days = parseChangelog("## 2026-10-27\n\n- Added — A long\n  entry. ([blueprint](blueprints/x.md))\n-   Fixed — Short.  \n");
+
+    // Assert
+    expect(days[0]?.entries.map((e) => e.key)).toEqual(["Added — A long", "Fixed — Short."]);
+  });
+
   it("keeps a heading that is not a date, and drops a day with no entry", () => {
     // Act
     const days = parseChangelog("## Unreleased\n\n- Added — A.\n\n## 2026-02-30\n\n- Fixed — B.\n\n## 2026-01-01\n");
@@ -160,7 +168,7 @@ describe("parseChangelog", () => {
     const days = parseChangelog("## 2026-10-27\n\nSomething happened.\n");
 
     // Assert
-    expect(days[0]?.entries).toEqual([{ kind: "other", label: null, text: "Something happened.", blueprint: null }]);
+    expect(days[0]?.entries).toEqual([{ kind: "other", label: null, text: "Something happened.", blueprint: null, key: "Something happened." }]);
   });
 
   it("reads nothing from an empty or headless file", () => {
