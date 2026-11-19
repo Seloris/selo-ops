@@ -146,7 +146,7 @@ const handOffOf = (apiUrl: string, folder: string) =>
 // `bug-monitor` BR-08: on the person's yes, a simple bug's fix handed to Selo Ops' dev agent (BR-07).
 function fixProposalOf({ apiUrl, root }: Place): string {
   const folder = root.replace(/\\/g, "/");
-  return `6. Once your bug files are written, for each new bug you judged simple: its fix on one page or one component, adding no page, entity nor business rule, ask the person through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer: the question « Confier la correction de « {title} » à l'agent dev ? », the options « Oui » first, then « Non ». A bug not simple gets no question. On « Oui », ${handOffOf(apiUrl, folder)}. On « Non », nothing more.`;
+  return `6. Once your bug files are written, first explain each new bug to the person in your text: its id, what goes wrong, its cause and its consequences; only then, for each new bug you judged simple: its fix on one page or one component, adding no page, entity nor business rule, ask the person through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer: the question « Confier la correction de « {title} » à l'agent dev ? », the options « Oui » first, then « Non ». A bug not simple gets no question. On « Oui », ${handOffOf(apiUrl, folder)}. On « Non », nothing more. After their answer, whichever it is, do not repeat that explanation: only say what you did.`;
 }
 
 // `bug-monitor` BR-08: its first prompt, the person's text right after the request, then the session as read now, the
