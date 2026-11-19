@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ComponentProps } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -46,6 +46,10 @@ import {
   useUpdateTodoMutation,
   WorkbenchFailure,
 } from "../data/useWorkbench.ts";
+import { useMultiAction } from "../data/useMultiAction.ts";
+import { replyOptions } from "../../sessions/ui/reply.ts";
+import { MultiActionInput } from "../ui/MultiActionInput.tsx";
+import { multiActionStates, multiErrorText } from "../ui/multiAction.ts";
 import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
 import { TodoDetail, TodoList } from "../ui/TodoParts.tsx";
 import { launchBlock, type TodoItem, type TodoSize } from "../ui/todoView.ts";
@@ -128,6 +132,16 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const selectedTodo = todoList.find((item) => item.id === todoParam) ?? null;
   // `workbench` FR-16, FR-22: the dev agent's session id, undefined while the sessions are not read yet.
   const devAgentId = sessions.data === undefined ? undefined : (agent?.sessionId ?? null);
+  // `workbench` FR-24: the multi-action input on the project, « Dev maintenant » replying to the dev agent's session.
+  const multi = useMultiAction(projectId);
+  const devSession = (agent?.sessionId && sessions.data?.sessions.find((s) => s.id === agent.sessionId)) || null;
+  const multiStates = multiActionStates({ where: "workbench", target: devSession, hasDevAgent: typeof devAgentId === "string", isCliOff: fixBlock !== null, isAgentOff: agent?.isEnabled === false });
+  const sendMulti: ComponentProps<typeof MultiActionInput>["onSend"] = (action, text, onSent) =>
+    multi.send(action, text, devSession, () => {
+      onSent();
+      if (action === "dev") showToast(t("sessions.toast.replied"), "done", t("sessions.toast.repliedHint"));
+      else showToast(t(`workbench.multi.toast.${action}`), "done");
+    });
   const isSelected = { landings: entryParam, todos: todoForm !== null ? "" : todoParam, ideas: ideaParam, bugs: bugParam }[tab] !== null;
 
   const setParam = (changes: Record<string, string | null>) =>
@@ -416,6 +430,15 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     >
       <div className={styles.page} data-selected={isSelected ? "" : undefined} data-folded={isJournalFolded ? "" : undefined}>
         <div className={styles.segments}>
+          <div className={styles.multi}>
+            <MultiActionInput
+              states={multiStates}
+              replyOptions={devSession ? replyOptions(devSession) : []}
+              isPending={multi.isPending}
+              error={multi.failure && { action: multi.failure.action, text: multiErrorText(multi.failure.action, multi.failure.code, multi.failure.message) }}
+              onSend={sendMulti}
+            />
+          </div>
           <div className={styles.tabs}>
             <Segmented
               label={t("workbench.page.tabs")}

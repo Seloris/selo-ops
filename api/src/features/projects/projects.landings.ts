@@ -209,3 +209,20 @@ export function ideaLinesOf(markdown: string): { idea: Idea; index: number }[] {
 }
 
 export const parseIdeas = (markdown: string): Idea[] => ideaLinesOf(markdown).map((l) => l.idea);
+
+// `project` BR-09: the line appended at the end of its scope's section, the section added at the bottom when absent, the
+// rest of the file and its line endings kept.
+export function withIdea(markdown: string, scope: string, line: string): string {
+  const eol = markdown.includes("\r\n") ? "\r\n" : "\n";
+  const lines = markdown === "" ? ["# Ideas", ""] : markdown.split(/\r?\n/);
+  const start = lines.findIndex((l) => SECTION.exec(l)?.[1] === scope);
+  if (start < 0) {
+    while (lines.length > 0 && lines[lines.length - 1]?.trim() === "") lines.pop();
+    return [...lines, "", `## ${scope}`, "", line, ""].join(eol);
+  }
+  const next = lines.findIndex((l, n) => n > start && SECTION.test(l));
+  let at = next < 0 ? lines.length : next;
+  while (at > start + 1 && lines[at - 1]?.trim() === "") at--;
+  lines.splice(at, 0, ...(at === start + 1 ? ["", line] : [line]));
+  return lines.join(eol);
+}

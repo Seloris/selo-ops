@@ -189,3 +189,16 @@ export function useConvertIdeaMutation(projectId: string) {
       ]),
   });
 }
+
+// `project` BR-09: an idea appended from the multi-action input; the ideas read again, and the projects' idea counts.
+export function useAddIdeaMutation(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (text: string) => {
+      const { data, error } = await api.POST("/v1/projects/{id}/ideas", { params: { path: { id: projectId ?? "" } }, body: { text } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: workbenchKeys.ideas(projectId ?? "") }), queryClient.invalidateQueries({ queryKey: projectsKeys.list() })]),
+  });
+}

@@ -3962,6 +3962,20 @@
         ],
         "additionalProperties": false
       },
+      "IdeaInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
       "UsageQuotas": {
         "type": "object",
         "properties": {
@@ -6182,6 +6196,81 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Append an idea to the app section of .planning/ideas.md, dated the day",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdeaInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The idea appended, as a read of the ideas gives it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Idea"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty or too long text",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The file could not be written (idea_write_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The ideas file exists but cannot be read (ideas_unreadable)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/push/key": {
@@ -7042,6 +7131,16 @@
           },
           "500": {
             "description": "A file could not be written (todo_write_failed, idea_remove_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A file exists but cannot be read (todos_unreadable, ideas_unreadable)",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -16,6 +16,11 @@
   overflow: auto;
 }
 
+/* `workbench` FR-24: the multi-action input, under the header, above the segments. */
+.multi {
+  padding: 16px 24px 0;
+}
+
 .tabs {
   min-width: 0;
   overflow-x: auto;
@@ -180,6 +185,7 @@
 }
 
 @media (max-width: 640px) {
+  .multi,
   .tabs,
   .content {
     padding-inline: 16px;

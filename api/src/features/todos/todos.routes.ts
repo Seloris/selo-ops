@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { ideaConvertBodySchema, todoBodySchema, todoParamsSchema, todoPatchSchema } from "./todos.schema.js";
+import { ideaBodySchema, ideaConvertBodySchema, todoBodySchema, todoParamsSchema, todoPatchSchema } from "./todos.schema.js";
 import type { TodoService } from "./todos.service.js";
 
 const project = { params: projectParamsSchema };
@@ -9,6 +9,7 @@ const add = { params: projectParamsSchema, body: todoBodySchema };
 const item = { params: todoParamsSchema };
 const patch = { params: todoParamsSchema, body: todoPatchSchema };
 const convert = { params: projectParamsSchema, body: ideaConvertBodySchema };
+const idea = { params: projectParamsSchema, body: ideaBodySchema };
 
 // Public, like the whole application (see app.ts).
 export function todosRoutes({ todos }: { todos: TodoService }): Router {
@@ -36,6 +37,10 @@ export function todosRoutes({ todos }: { todos: TodoService }): Router {
   router.post("/v1/projects/:id/ideas/convert", validate(convert), (_req, res) => {
     const { params, body } = inputOf<typeof convert>(res);
     res.status(201).json(todos.convertIdea(params.id, body));
+  });
+  router.post("/v1/projects/:id/ideas", validate(idea), (_req, res) => {
+    const { params, body } = inputOf<typeof idea>(res);
+    res.status(201).json(todos.appendIdea(params.id, body));
   });
   return router;
 }

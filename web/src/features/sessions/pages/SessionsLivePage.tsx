@@ -6,6 +6,8 @@ import { useCloseWorkbench, useOpenWorkbench } from "../../workbench/data/useOpe
 import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
 import { useHandOffMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
+import { useMultiAction } from "../../workbench/data/useMultiAction.ts";
+import { multiActionStates, multiErrorText, type MultiAction } from "../../workbench/ui/multiAction.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
@@ -305,6 +307,11 @@ export function SessionsLivePage() {
   // session's landing entry, opened in its project's Dashboard Projet.
   const projectsQuery = useProjectsQuery();
   const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
+  // sessions-live FR-115: the multi-action input of a dev agent or another orchestrator acts on its project, the agent
+  // routes' id (`targetId`), else the project holding its folder.
+  const selectedDevAgent = selected === null ? undefined : query.data?.agents.find((a) => a.kind === "devAgent" && a.projectId === selected.projectId);
+  const multiProjectId = selected === null ? null : (selectedDevAgent?.targetId ?? (projectsQuery.data ? projectOfFolder(selected.folder, projectsQuery.data.projects)?.id : undefined) ?? null);
+  const multi = useMultiAction(multiProjectId);
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
   const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected), hasScreen: selected.hasScreen }) : [];
@@ -463,6 +470,26 @@ export function SessionsLivePage() {
             },
           },
         ),
+    };
+  };
+
+  // sessions-live FR-115, `project` BR-09: in « Répondre »'s place for a dev agent or another orchestrator not archived,
+  // whatever its state; « Dev maintenant » replies as « Répondre » does, with its toast.
+  const multiActionOf = (s: Session) => {
+    if (!(s.isDevAgent || s.isOrchestrator) || s.isArchived || multiProjectId === null) return null;
+    // One input for the page, as `replyOf`'s `isOwn`: another session's pending send or refusal never shows here.
+    const isOwn = multi.targetId === s.id;
+    const failure = isOwn ? multi.failure : null;
+    return {
+      states: multiActionStates({ where: "detail", target: s, hasDevAgent: typeof selectedDevAgent?.sessionId === "string", isCliOff: isNewSessionOff, isAgentOff: s.isDevAgent && selectedDevAgent?.isEnabled === false }),
+      replyOptions: replyOptions(s),
+      isPending: multi.isPending && isOwn,
+      error: failure && { action: failure.action, text: multiErrorText(failure.action, failure.code, failure.message) },
+      onSend: (action: MultiAction, text: string, onSent: () => void) =>
+        multi.send(action, text, s, () => {
+          onSent();
+          showToast(action === "dev" ? { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") } : { title: t(`workbench.multi.toast.${action}`), tone: "done" });
+        }),
     };
   };
 
@@ -1087,6 +1114,7 @@ export function SessionsLivePage() {
             bugFixes={selected.isBugMonitor || selected.isBugAnalysis ? bugFixes : undefined}
             screen={{ text: screen.data?.text, isFailed: screen.isError }}
             reply={replyOf(selected)}
+            multiAction={multiActionOf(selected)}
             waitAnswers={waitAnswersOf(selected)}
             onOpenFiles={openFiles}
             // A failure stays until a new run shows.

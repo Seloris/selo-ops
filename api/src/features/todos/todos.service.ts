@@ -2,24 +2,31 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConflictError, NotFoundError } from "../../shared/errors.js";
+import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
-import { ideaLinesOf } from "../projects/projects.landings.js";
+import { ideaLinesOf, withIdea } from "../projects/projects.landings.js";
+import type { Idea } from "../projects/projects.schema.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { IDEAS_FILE } from "../projects/projects.service.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
 import type { DevAgentWork } from "../sessions/sessions.schema.js";
 import { appended, itemsOf, readTodos, withItem, withoutItem, writeAtomically, writeTodos, type TodoDoc, type TodoItem } from "./todos.file.js";
 import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate, SIZE_RANGES } from "./todos.estimate.js";
-import type { IdeaToConvert, TodoInput, TodoItemView, TodoPatch } from "./todos.schema.js";
+import type { IdeaInput, IdeaToConvert, TodoInput, TodoItemView, TodoPatch } from "./todos.schema.js";
 
 const TITLE_CUT = 80;
+// `project` BR-09: the ideas file's whole-app scope.
+const IDEA_SCOPE = "app";
 
 // BR-05: an idea with no title takes its text, cut at a word before 80 characters.
 function titleOfIdea(idea: IdeaToConvert): string {
   if (idea.title !== null && idea.title.trim() !== "") return idea.title.trim().slice(0, 200);
   const text = idea.text.trim();
-  if (text === "") return `Idée du ${idea.date}`;
+  return text === "" ? `Idée du ${idea.date}` : cutTitle(text);
+}
+
+// `project` BR-09, `todo` BR-05: a text of more than 80 characters cut at a word before them.
+function cutTitle(text: string): string {
   if (text.length <= TITLE_CUT) return text;
   const cut = text.slice(0, TITLE_CUT - 1);
   const space = cut.lastIndexOf(" ");
@@ -91,6 +98,16 @@ export function createTodoService({
     return view(root, item);
   };
 
+  // No file reads as empty: no idea to convert, a file to create. Any other failure refuses: an empty read would overwrite the ideas.
+  const ideasText = (file: string): string => {
+    try {
+      return readFileSync(file, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+      throw new AppError(503, "ideas_unreadable", `${IDEAS_FILE} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
   return {
     list: (projectId: string): { items: TodoItemView[] } => {
       const root = projects.rootOf(projectId);
@@ -150,12 +167,7 @@ export function createTodoService({
     convertIdea: (projectId: string, idea: IdeaToConvert): TodoItemView => {
       const root = projects.rootOf(projectId);
       const file = join(root, IDEAS_FILE);
-      let text = "";
-      try {
-        text = readFileSync(file, "utf8");
-      } catch {
-        // No file: no idea to convert.
-      }
+      const text = ideasText(file);
       const line = ideaLinesOf(text).find(({ idea: i }) => i.scope === idea.scope && i.date === idea.date && i.title === idea.title && i.text === idea.text);
       if (line === undefined) throw new NotFoundError("Idea", `${idea.date} ${idea.title ?? idea.text}`);
       const item = addTo(root, { title: titleOfIdea(idea), description: idea.text.trim() || null });
@@ -163,6 +175,17 @@ export function createTodoService({
       lines.splice(line.index, 1);
       writeAtomically(file, lines.join("\n"), "idea_remove_failed");
       return item;
+    },
+
+    // `project` BR-09: one line under `## app`, read and written in one synchronous step; given back as a read gives it.
+    appendIdea: (projectId: string, input: IdeaInput): Idea => {
+      const file = join(projects.rootOf(projectId), IDEAS_FILE);
+      const text = input.text.replace(/\s*[\r\n]+\s*/g, " ");
+      const date = clock.now().toISOString().slice(0, 10);
+      const line = text.length <= TITLE_CUT ? `- ${date} — ${text}` : `- ${date} — **${cutTitle(text)}:** ${text}`;
+      writeAtomically(file, withIdea(ideasText(file), IDEA_SCOPE, line), "idea_write_failed");
+      const parsed = ideaLinesOf(`## ${IDEA_SCOPE}\n${line}`)[0]?.idea;
+      return parsed ?? { scope: IDEA_SCOPE, date, title: null, text };
     },
   };
 }

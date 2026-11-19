@@ -28,6 +28,7 @@ import { launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
+import { MultiActionInput } from "../../workbench/ui/MultiActionInput.tsx";
 import { hasBugAnalysis } from "./bugAnalysis.ts";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
@@ -59,6 +60,7 @@ export function SessionDetail({
   bugFixes,
   screen,
   reply,
+  multiAction,
   waitAnswers,
   onClose,
   onToggleFullscreen,
@@ -104,6 +106,8 @@ export function SessionDetail({
   screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   reply: ComponentProps<typeof ReplyForm> | null;
+  // sessions-live FR-115: the multi-action input in « Répondre »'s place, for a dev agent or another orchestrator not archived.
+  multiAction: ComponentProps<typeof MultiActionInput> | null;
   // sessions-live FR-75: the answers to the session's waits « en attente ».
   waitAnswers: WaitAnswers;
   onClose: () => void;
@@ -154,7 +158,7 @@ export function SessionDetail({
   // An empty section says it all in its heading: it neither folds nor unfolds.
   const fold = (section: DetailSection, isEmpty = false) => ({ isEmpty, isFolded: foldedSections.includes(section), onToggle: () => onToggleSection(section) });
   const awaitedSection = (
-    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited && !reply)}>
+    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited && !reply && !multiAction)}>
       {awaited && (
         <div className={`${styles.ask} ${!isTodo(s) ? styles.neutral : awaited.kind === "error" ? styles.danger : styles.warn}`}>
           <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
@@ -164,7 +168,7 @@ export function SessionDetail({
           </div>
         </div>
       )}
-      {reply && <ReplyForm {...reply} />}
+      {multiAction ? <MultiActionInput {...multiAction} /> : reply && <ReplyForm {...reply} />}
     </Section>
   );
   // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer; FR-66: each with its launch
@@ -640,12 +644,6 @@ export function SessionDetail({
             {t("sessions.actions.orchestrateNext")}
           </Button>
         )}
-        {onAddSubSession && (
-          <Button size="sm" disabled={newSessionOff !== null} title={newSessionOff ?? undefined} onClick={() => onAddSubSession(s)}>
-            <PlusIcon />
-            {t("sessions.actions.addSubSession")}
-          </Button>
-        )}
         {s.canStop && (
           <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
             <StopIcon />
@@ -665,6 +663,8 @@ export function SessionDetail({
             closeLabel={t("sessions.more.close")}
             panelLabel={t("sessions.actions.more")}
           >
+            {/* sessions-live FR-88, FR-102: « Ajouter une sous-session » first, on an orchestrator not archived. */}
+            {onAddSubSession && <DropdownItem icon={<PlusIcon />} label={t("sessions.actions.addSubSession")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onAddSubSession(s))} />}
             <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />
             <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyId")} onSelect={more(() => actions.onCopyId(s))} />
             {s.hasScreen && <DropdownItem icon={<TerminalIcon />} label={t("sessions.more.showScreen")} onSelect={more(onShowScreen)} />}

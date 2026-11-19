@@ -93,8 +93,10 @@ const REFUSALS: Record<string, MessageKey> = {
   bug_fix_elsewhere: "workbench.error.bugElsewhere",
   already_launched: "workbench.error.alreadyLaunched",
   todos_unreadable: "workbench.error.todosUnreadable",
+  ideas_unreadable: "workbench.error.ideasUnreadable",
   todo_write_failed: "workbench.error.todoWriteFailed",
   idea_remove_failed: "workbench.error.ideaRemoveFailed",
+  idea_write_failed: "workbench.error.ideaWriteFailed",
 };
 
 export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");

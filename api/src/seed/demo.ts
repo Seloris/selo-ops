@@ -82,6 +82,7 @@ const OPUS = "claude-opus-5-5";
 const SONNET = "claude-sonnet-5-5";
 
 const ORCHESTRATOR = "4b2e8d10-7c3f-4a95-b6e1-0d9f2a7c5e38";
+const LEDGER_ORCHESTRATOR = "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49";
 const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18"];
 
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
@@ -190,7 +191,7 @@ const SESSIONS: DemoSession[] = [
     model: OPUS, effort: "high", perms: "default", blockers: [],
     commits: [{ sha: "a41c9e2", subject: "docs(session-archive): blueprint — manual archive" }],
     files: [".planning/blueprints/2026-10-22-session-archive.md"] },
-  { id: "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49", project: "ledger-api", flow: "free", skill: "grill", phase: "turn-ended", age: 1020, origin: "cli", stoppedAge: 1000,
+  { id: LEDGER_ORCHESTRATOR, project: "ledger-api", flow: "free", skill: "grill", phase: "turn-ended", age: 1020, origin: "cli", stoppedAge: 1000,
     request: "Export CSV des factures", model: SONNET, effort: "medium", perms: "default", blockers: ["not-done"] },
   // `workbench` FR-02, sessions-live FR-105: a worktree's work squashed, its landing entry « Prêt » (`project` BR-07).
   { id: "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845", project: "atelier-web", worktree: "size-guide", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 900, origin: "cli",
@@ -631,6 +632,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `session` BR-43: the free session listed under the orchestrator its exchange started, as a launch from it links it.
   await parents.save({ sessionId: FREE_EXCHANGE_SESSION, parentId: ORCHESTRATOR, how: "embedded", linkedAt: new Date(now - 3000 * 1000) });
   await createSessionOrchestratorRepository(db).save({ sessionId: ORCHESTRATOR, request: "Préparer la version 2.4 : le mode hors-ligne des tournées, puis la purge du cache des photos", launchedAt: new Date(now - 3000 * 1000) });
+  // sessions-live FR-115: an orchestrator that is no dev agent, in a project without one, for its multi-action input.
+  await createSessionOrchestratorRepository(db).save({ sessionId: LEDGER_ORCHESTRATOR, request: "Export CSV des factures", launchedAt: new Date(now - 1020 * 1000) });
   for (const h of historySessions({ now, rootOf: (project) => `${ROOT}/${project}`, repoOf, writtenBy: DEMO_SELO_FEED_VERSION })) {
     writeJson(join(opsDir, "sessions"), `${h.file.sessionId}.json`, h.file);
     await archives.save({ sessionId: h.file.sessionId, runId: h.runId, archivedAt: h.archivedAt });

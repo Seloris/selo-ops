@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.38 — 2026-11-19
+
+- Added — Under « Ce qui est attendu » of a dev agent or an orchestrator, and at the top of the Dashboard Projet, one text box now offers four actions: « Dev maintenant » replies to the session, « Idée » notes the text in the project's ideas, « Bug » hands its fix to the project's dev agent and « À faire » adds it to the to-do list; « Ajouter une sous-session » moves into the « … » menu. ([blueprint](blueprints/2026-11-19-multi-action-input.md))
+
 ## 0.37 — 2026-11-19
 
 - Fixed — In a session's conversation, a message that ends with « Job done » no longer shows the commit message before it as an amber « Commit à valider » block: the commit is already made, so it stays an ordinary code block with « Copier ».

@@ -27,7 +27,12 @@
   transition: background-color 0.12s, color 0.12s;
 }
 
-.option:hover {
+.option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.option:hover:not(:disabled) {
   color: var(--text);
   background: var(--surface-2);
 }
