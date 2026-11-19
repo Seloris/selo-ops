@@ -28,7 +28,7 @@ import { useIdeasQuery, useLandingsQuery, useLandMutation, useLaunchLandingMutat
 import { AddTaskForm } from "../ui/AddTaskForm.tsx";
 import { QueueHeader, TaskDetail, TaskList } from "../ui/QueueParts.tsx";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
-import { errorText, ideaKey, ideaRequest, ideaTitle, isQueuedFrom, isStarted, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type QueueTask, type Tab } from "../ui/workbenchView.ts";
+import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isStarted, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type QueueTask, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -254,7 +254,7 @@ export function WorkbenchModal({ projectId, onClose }: { projectId: string; onCl
         return (
           <IdeaDetail
             idea={selectedIdea}
-            isQueued={isQueuedFrom(tasks, "idea", ideaKey(selectedIdea))}
+            queueBlock={handOffBlock(queue.data)}
             isQueuePending={queueChange.isPending}
             onLaunch={() => {
               launch.reset();

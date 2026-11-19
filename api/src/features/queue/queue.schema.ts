@@ -2,18 +2,19 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
-import { NAME_MAX, sessionStateSchema } from "../sessions/sessions.schema.js";
+import { launcherSchema, NAME_MAX, sessionStateSchema } from "../sessions/sessions.schema.js";
 
 export const PARALLELISM_MAX = 5;
-// `task-queue` BR-01: a title as a session's name takes it; a request bounded as a launch's command, its options added.
+// `task-queue` BR-01: a title as a session's name takes it; a request bounded so that, the title before it, it reaches the dev
+// agent whole (`dev-agent` BR-10: an event's work is cut past 10 000 characters).
 export const TITLE_MAX = NAME_MAX;
-export const REQUEST_MAX = 19_900;
+export const REQUEST_MAX = 9_900;
 
 // `task-queue` BR-02: « En file », « En cours », « À merger », « Mergée », « À voir ».
 export const TASK_STATES = ["queued", "running", "to-land", "landed", "to-check"] as const;
 // Why a task reads « À voir »: its start failed (`error` gives the code), its session id never came, its session ended
 // with nothing to land.
-export const TO_CHECK_REASONS = ["failed", "unknown-session", "done", "stopped", "archived", "gone"] as const;
+export const TO_CHECK_REASONS = ["failed", "unknown-session", "done", "turn-ended", "stopped", "archived", "gone"] as const;
 
 export const queueParamsSchema = z.object({ id: z.string().min(1) });
 export const taskParamsSchema = z.object({ id: z.string().min(1), task: z.uuid() });
@@ -23,7 +24,8 @@ export const queueTaskSchema = z
     id: z.string(),
     title: z.string(),
     request: z.string(),
-    origin: z.enum(["typed", "idea", "bug"]),
+    // `task-queue` BR-04: "launch" for a session Selo Ops was asked to start.
+    origin: z.enum(["typed", "idea", "bug", "launch"]),
     // The idea's key in the Atelier's address, or the bug's id; null for a typed task.
     originKey: z.string().nullable(),
     state: z.enum(TASK_STATES),
@@ -35,6 +37,11 @@ export const queueTaskSchema = z
     sessionId: z.string().nullable(),
     // Its session's state as the sessions list gives it, null before its start or with its session not listed.
     sessionState: sessionStateSchema.nullable(),
+    // `workbench` FR-13: who asked for it, with the orchestrator's name (null for the person or a session with none).
+    launcher: launcherSchema,
+    launcherName: z.string().nullable(),
+    // Its place among the tasks « En file », from 1; null once started.
+    position: z.number().int().min(1).nullable(),
   })
   .meta({ id: "QueueTask" });
 
@@ -47,6 +54,8 @@ export const queueResponseSchema = z
     parallelism: z.number().int().min(0).max(PARALLELISM_MAX),
     // `settings` BR-05: the queue waits while « Lancer les sessions en CLI » is off.
     isCliLaunch: z.boolean(),
+    // `workbench` FR-14, FR-16: the project's dev agent, which a typed task or an idea is handed to; null when none.
+    devAgentId: z.string().nullable(),
   })
   .meta({ id: "QueueResponse" });
 
@@ -70,6 +79,8 @@ export const moveBodySchema = z.strictObject({ direction: z.enum(["up", "down"])
 
 export type QueueTaskView = z.infer<typeof queueTaskSchema>;
 export type QueueResponse = z.infer<typeof queueResponseSchema>;
+
+export const handedWorkSchema = z.object({ devAgentId: z.string() }).meta({ id: "HandedWork" });
 export type AddTask = z.infer<typeof addTaskBodySchema>;
 
 const problem = (description: string) => ({
@@ -103,13 +114,13 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/queue/tasks",
-  summary: "Add a task at the end of the project's queue, typed or made from an idea or a bug",
+  summary: "Hand a work to the project's dev agent, typed or made from an idea or a bug, as a prompt: it starts it as its child, through the queue (`dev-agent` BR-10)",
   request: { params: queueParamsSchema, body: { content: { "application/json": { schema: addTaskBodySchema } } } },
   responses: {
-    201: { description: "The task added", content: { "application/json": { schema: queueTaskSchema } } },
+    202: { description: "The work handed to the dev agent", content: { "application/json": { schema: handedWorkSchema } } },
     400: problem("An empty or too long request, a too long title, or an invalid origin"),
     404: problem("No such project, or no such bug"),
-    409: problem("A task made from that idea or bug is « En file », « En cours » or « À merger » (already_queued), or the bug is not open (bug_not_open)"),
+    409: problem("The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent or in the queue (already_queued), or the bug is not open (bug_not_open)"),
     422: problem("A bug put in another project's queue than Selo Ops' own (bug_fix_elsewhere)"),
   },
 });

@@ -9,8 +9,8 @@ export interface QueueRepository {
   list(projectId: string): Promise<QueueTask[]>;
   // The projects holding a task not started yet.
   projectsWithQueued(): Promise<string[]>;
-  // At the end of the project's order.
-  add(task: Omit<QueueTask, "position" | "startedAt" | "sessionId" | "error">): Promise<QueueTask>;
+  // At the end of the project's order; with `startedAt`, taken at once.
+  add(task: Omit<QueueTask, "position" | "startedAt" | "sessionId" | "error" | "launch" | "launcher"> & Partial<Pick<QueueTask, "startedAt" | "launch" | "launcher">>): Promise<QueueTask>;
   swap(a: QueueTask, b: QueueTask): Promise<void>;
   // True when this call took the task: a task already taken is never started twice.
   claim(id: string, at: Date): Promise<boolean>;
@@ -18,6 +18,8 @@ export interface QueueRepository {
   // At the end of the order, never started.
   requeue(task: QueueTask): Promise<void>;
   remove(ids: string[]): Promise<void>;
+  // `task-queue` BR-04: the tasks not started yet that `old` launched, or that go under it, now `next`'s.
+  moveLauncher(old: string, next: string): Promise<void>;
   parallelism(projectId: string): Promise<number>;
   setParallelism(projectId: string, parallelism: number): Promise<void>;
 }
@@ -55,6 +57,16 @@ export function createQueueRepository(db: Database): QueueRepository {
     },
     remove: async (ids) => {
       if (ids.length > 0) await db.delete(queueTasks).where(inArray(queueTasks.id, ids));
+    },
+    moveLauncher: async (old, next) => {
+      const waiting = await db.select().from(queueTasks).where(isNull(queueTasks.startedAt));
+      for (const task of waiting.filter((t) => t.launcher === old || t.launch?.parentSessionId === old)) {
+        const launch = task.launch?.parentSessionId === old ? { ...task.launch, parentSessionId: next } : task.launch;
+        await db
+          .update(queueTasks)
+          .set({ launch, launcher: task.launcher === old ? next : task.launcher })
+          .where(eq(queueTasks.id, task.id));
+      }
     },
     parallelism: async (projectId) => {
       const [row] = await db.select({ parallelism: queueParallelism.parallelism }).from(queueParallelism).where(eq(queueParallelism.projectId, projectId));

@@ -34,7 +34,8 @@ export const bugsResponseSchema = z
     skippedFiles: z.array(z.string()),
     isBugMonitorOn: z.boolean(),
     isCliLaunchOn: z.boolean(),
-    seloOpsProject: z.object({ id: z.string(), folder: z.string() }).nullable(),
+    // `bugs` FR-05: its dev agent (`dev-agent` BR-10), which every fix is handed to; null when none is recorded.
+    seloOpsProject: z.object({ id: z.string(), folder: z.string(), devAgentId: z.string().nullable() }).nullable(),
   })
   .meta({ id: "BugsResponse" });
 
@@ -96,10 +97,10 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/bugs/{id}/send",
-  summary: "Sends an open bug to the bug monitor: the bug turns launched and a fix request is queued with its events",
+  summary: "Sends an open bug to the bug monitor: a fix request is queued with its events, which the monitor hands to the dev agent; the bug stays open",
   request: { params: bugParamsSchema },
   responses: {
-    200: { description: "The bug, launched", content: { "application/json": { schema: bugSchema } } },
+    200: { description: "The bug, still open", content: { "application/json": { schema: bugSchema } } },
     400: problem("The id is not a bug id"),
     404: problem("No such bug in the list"),
     409: problem("The bug is not open (bug_not_open)"),

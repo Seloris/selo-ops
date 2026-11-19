@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { errorText, ideaKey, ideaRequest, ideaTitle, isAsked, isQueuedFrom, landAvailability, launchAvailability, originLabel, parallelismLabel, reasonText, statusOf, tabOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, firstLineOf, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, launcherText, originLabel, parallelismLabel, reasonText, statusOf, tabOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
     expect(workbenchParams("p", "ideas")).toEqual({ atelier: "p", tab: "ideas" });
     expect(workbenchParams("p", "landings", "size-guide")).toEqual({ atelier: "p", tab: "landings", entry: "size-guide" });
+    expect(workbenchParams("p", "queue", "t1")).toEqual({ atelier: "p", tab: "queue", task: "t1" });
+  });
+});
+
+describe("handOffBlock (workbench FR-14, FR-16)", () => {
+  it("blocks the hand-off only while the project has no dev agent", () => {
+    expect(handOffBlock({ devAgentId: null })).toBe("Démarre l'agent dev du projet (« Agent dev » dans Sessions live) pour lui confier des tâches");
+    expect(handOffBlock({ devAgentId: "dev-1" })).toBeNull();
+    expect(handOffBlock(undefined)).toBeNull();
   });
 });
 
@@ -17,22 +26,13 @@ describe("workbenchView", () => {
     expect(tabOf("changelog")).toBe("queue");
   });
 
-  it("holds an idea or a bug in the file while its task is « En file », « En cours » or « À merger » (workbench FR-16, bugs FR-10)", () => {
-    const task = (state: "queued" | "running" | "to-land" | "landed" | "to-check", origin: "typed" | "idea" | "bug" = "idea", originKey: string | null = "k") => ({ origin, originKey, state });
-    expect(isQueuedFrom([task("queued")], "idea", "k")).toBe(true);
-    expect(isQueuedFrom([task("running")], "idea", "k")).toBe(true);
-    expect(isQueuedFrom([task("to-land")], "idea", "k")).toBe(true);
-    expect(isQueuedFrom([task("to-check"), task("landed")], "idea", "k")).toBe(false);
-    expect(isQueuedFrom([task("queued", "bug")], "idea", "k")).toBe(false);
-    expect(isQueuedFrom([task("queued", "idea", "other")], "idea", "k")).toBe(false);
-  });
-
   it("words a task « À voir » by its reason, a failed start by its problem's code (workbench FR-13)", () => {
     expect(reasonText({ reason: null, error: null })).toBeNull();
     expect(reasonText({ reason: "failed", error: "launch_failed" })).toBe("Démarrage refusé : Claude Code n'a pas pu démarrer la session");
     expect(reasonText({ reason: "done", error: null })).toBe("Sa session a fini sans rien à merger");
     expect(originLabel("typed")).toBeNull();
     expect(originLabel("bug")).toBe("Bug");
+    expect(originLabel("launch")).toBeNull();
     expect(parallelismLabel(0)).toBe("En pause");
     expect(parallelismLabel(3)).toBe("3");
   });
@@ -103,5 +103,16 @@ describe("workbenchView", () => {
     expect(errorText("worktree_not_recorded")).not.toBe(errorText(null));
     for (const code of ["landing_launched", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout"]) expect(errorText(code)).not.toBe(errorText(null));
     expect(errorText("something")).toBe(errorText(null));
+  });
+});
+
+describe("a task's launcher and request (workbench FR-13)", () => {
+  it("names the person, the dev agent, else the orchestrator, and keeps the request's first line", () => {
+    // Assert
+    expect(launcherText({ launcher: "person", launcherName: null })).toBe("Toi");
+    expect(launcherText({ launcher: "dev-agent", launcherName: "selo-ops/dev" })).toBe("Agent dev");
+    expect(launcherText({ launcher: "orchestrator", launcherName: "Version 2.4" })).toBe("Version 2.4");
+    expect(launcherText({ launcher: "orchestrator", launcherName: null })).toBe("Orchestrateur");
+    expect(firstLineOf("  Ajoute un tri\nsur la date")).toBe("Ajoute un tri");
   });
 });

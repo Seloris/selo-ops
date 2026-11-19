@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
-import { launchCallOf } from "../launches/launches.prompt.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
@@ -104,24 +103,11 @@ const stepsOf = ({ bugsDir, apiUrl }: Omit<Place, "root">, starts: string) => `1
 // Restated in each prompt: the monitor's context may be compacted or cleared between two of them.
 function rulesOf({ bugsDir, apiUrl, root }: Place): string {
   const folder = root.replace(/\\/g, "/");
-  // A sent bug, `session` BR-38: the fix started as the monitor's child, in a new worktree of Selo Ops' checkout.
-  const call = launchCallOf({
-    apiUrl,
-    projectId: "{project id}",
-    body: {
-      folder,
-      command: "/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --worktree --questions none",
-      title: "{title}",
-      isAutoMode: true,
-    },
-  });
   return `You are Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} »). Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:
 
-${stepsOf({ bugsDir, apiUrl }, "start no session but the fixes Selo Ops sends you")}
+${stepsOf({ bugsDir, apiUrl }, "start no session: every fix goes to Selo Ops' dev agent")}
 
-Selo Ops also sends you fix requests: bugs the person sent you to fix, each already "launched". For each one, read the bug's file, then start one child session through Selo Ops' launch, in Selo Ops' checkout ${folder}:
-   ${call}.
-   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {fixPrompt}, {sessionId} and {title}: the bug's, JSON-escaped (\\" \\\\ and \\n). One session per fix request, never one the person did not send you.`;
+Selo Ops also sends you fix requests: bugs the person sent you to fix. For each one, read the bug's file, then ${handOffOf(apiUrl, folder)}. Never one the person did not send you.`;
 }
 
 // `bug-monitor` BR-01: its first prompt.
@@ -137,25 +123,15 @@ const fixLines = (e: BugFixRequest, index: number) => `${String(index + 1)}. Bug
 // `bug-monitor` BR-08: an analysis session's request, the analysed session named by its name, else its request.
 export const bugAnalysisRequestOf = (s: Pick<Session, "id" | "name" | "request">) => `Retour bug sur la session ${cut(s.id, ID_MAX)} (« ${cut(s.name ?? s.request, REQUEST_MAX)} ») :`;
 
-// `bug-monitor` BR-08: on the person's yes, a simple bug's fix started in fastlane as the monitor's child: the analysis'
-// own parent, read at that moment, which a `/clear` of the monitor meanwhile moved to its successor (BR-11), listed or not.
+// `bug-monitor` BR-07, `dev-agent` BR-10: a fix handed to Selo Ops' dev agent, which starts it as its child, through the
+// task queue; never a session the monitor or an analysis starts.
+const handOffOf = (apiUrl: string, folder: string) =>
+  `hand its fix to Selo Ops' dev agent: POST ${apiUrl}/v1/projects/{project id}/queue/tasks, Content-Type: application/json, body {"request":"{fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.","origin":{"kind":"bug","key":"{bug id}"}} (with curl in Bash, --data-binary @- <<'EOF', the body as plain JSON on the lines after it, then EOF, so that the shell expands nothing of it); {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {bug id}, {fixPrompt} and {sessionId}: the bug's, JSON-escaped (\\" \\\\ and \\n). An answer no_dev_agent: tell the person to start Selo Ops' dev agent (« Agent dev ») and to launch the fix from « Bugs »; already_queued: its fix already waits, nothing more`;
+
+// `bug-monitor` BR-08: on the person's yes, a simple bug's fix handed to Selo Ops' dev agent (BR-07).
 function fixProposalOf({ apiUrl, root }: Place): string {
   const folder = root.replace(/\\/g, "/");
-  const call = launchCallOf({
-    apiUrl,
-    projectId: "{project id}",
-    body: {
-      folder,
-      command: "/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --fastlane --worktree --questions none",
-      title: "{title}",
-      isAutoMode: true,
-      bugId: "{bug id}",
-    },
-    parent: "{monitor id}",
-  });
-  return `6. Once your bug files are written, for each new bug you judged simple: its fix on one page or one component, adding no page, entity nor business rule, ask the person through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer: the question « Corriger « {title} » directement en fastlane ? », the options « Oui » first, then « Non ». A bug not simple gets no question. On « Oui », start its fix as one child session of the bug monitor through Selo Ops' launch, in Selo Ops' checkout ${folder}:
-   ${call}.
-   {project id}: the \`id\` of the project of GET ${apiUrl}/v1/projects whose \`root\` is ${folder}; {monitor id}: the \`parentId\` of your own session's entry in GET ${apiUrl}/v1/sessions (its \`id\` is $CLAUDE_CODE_SESSION_ID), read just before; when it is null or your entry is missing, start nothing and tell the person to launch its fix from « Bugs » instead; {bug id}, {fixPrompt} and {title}: the bug's, {sessionId}: the analysed session's, JSON-escaped (\\" \\\\ and \\n). On « Non », nothing more.`;
+  return `6. Once your bug files are written, for each new bug you judged simple: its fix on one page or one component, adding no page, entity nor business rule, ask the person through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer: the question « Confier la correction de « {title} » à l'agent dev ? », the options « Oui » first, then « Non ». A bug not simple gets no question. On « Oui », ${handOffOf(apiUrl, folder)}. On « Non », nothing more.`;
 }
 
 // `bug-monitor` BR-08: its first prompt, the person's text right after the request, then the session as read now, the
@@ -164,7 +140,7 @@ export const bugAnalysisPromptOf = (place: Place, request: string, text: string,
   [
     text === "" ? request : `${request}\n${text}`,
     `You analyse this session for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} ») does: the person sent it as a bug report, whatever its state, even one analysed before; their text above, when there is one, is your lead: they saw something wrong there, but step 2's scope holds: when it points only to a defect of another project's own application, not of Selo Ops or selo, add no entry and tell them so. Talk to the person in French.\n\n${eventLines(e, 0)}`,
-    `${stepsOf(place, "start no session but the fixes the person accepts (step 6)")}\n${fixProposalOf(place)}`,
+    `${stepsOf(place, "start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6)")}\n${fixProposalOf(place)}`,
   ].join("\n\n");
 
 // `bug-monitor` BR-04: the oldest queued items that fit within the bound, in queue order (only a prefix is ever

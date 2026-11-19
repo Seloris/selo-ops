@@ -184,7 +184,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // launched: the monitor is reached at call time, once built.
   const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, folderOpener, clock });
   const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, apiUrl, clock });
-  app.use(launchesRoutes({ launches }));
+
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
   app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
@@ -201,13 +201,15 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `dev-agent` BR-07, `workbench` FR-04, FR-11: the queue is reached at call time, once built.
   const land = createLandService({ appSettings, projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l), launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: () => sessionLandings.list(), isLandingRunning: launches.isLandingRunning });
   app.use(landRoutes({ land }));
-  const queue = createQueueService({ tasks: createQueueRepository(db), projects, sessions, launches, bugs, appSettings, clock });
+  const queueTasks = createQueueRepository(db);
+  const queue = createQueueService({ tasks: queueTasks, projects, sessions, launches, bugs, appSettings, nextLaunches: sessionNextLaunches, devAgents: { byProject: () => devAgentsByProjectOf(appSettings), handOff: (devAgentId, work) => orchestratorEvents.queueWork(devAgentId, work), isBugWaiting: (bugId) => orchestratorEvents.isBugWaiting(bugId) }, clock });
   app.use(queueRoutes({ queue }));
+  app.use(launchesRoutes({ queue }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: () => land.pending() }, clock });
-  const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, notify: push, sessions, clock });
+  const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, tasks: queueTasks, notify: push, sessions, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents });
-  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents }));
+  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents, queue }));
   app.use(bugsRoutes({ bugs }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);

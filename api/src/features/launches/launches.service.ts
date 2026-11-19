@@ -13,7 +13,7 @@ import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchan
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 
 // `dev-agent` BR-08: a selo skill that does project work.
-// The command opens with the skill: the bug monitor's instructions only quote it in the launch call they give its fixes.
+// The command opens with the skill: a prompt only quoting one (an analysis' first prompt) is no work.
 const WORK_COMMAND = /^\s*\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
 
 export function createLaunchService({
@@ -43,7 +43,7 @@ export function createLaunchService({
   landings: Pick<SessionLandingRepository, "save" | "list">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   names: Pick<SessionNameRepository, "save">;
-  bugs: Pick<BugService, "assertFixable" | "fixLaunched" | "fixParent">;
+  bugs: Pick<BugService, "assertFixable" | "fixLaunched">;
   // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
   apiUrl: string;
   clock: Clock;
@@ -59,17 +59,24 @@ export function createLaunchService({
     return running.length > 0 && projects.projectIdsHolding(running.map((s) => s.folder)).includes(projectId);
   };
 
+  // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists; also checked when
+  // the task queue takes the launch (`task-queue` BR-04).
+  const assertLaunchable = async (projectId: string, input: Pick<LaunchSession, "folder" | "bugId">) => {
+    if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    const target = projects.launchTarget(projectId, input.folder);
+    if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
+    return target;
+  };
+
   return {
     isLandingRunning,
+    assertLaunchable,
 
-    // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
     // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
     // (`bug-monitor` BR-01), never a route's.
     async launch(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false }: { isDevAgent?: boolean; isBugMonitor?: boolean } = {}): Promise<LaunchedSession> {
-      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      const target = projects.launchTarget(projectId, input.folder);
+      const target = await assertLaunchable(projectId, input);
       const name = remoteControlNameOf(target.name, input.title);
-      if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
       // `session` BR-47: only a worktree the project's entries name.
       const landed = input.landing === undefined ? null : projects.landingEntry(projectId, input.landing);
       // `session` BR-49: one landing session per worktree and commit, whoever asks.
@@ -123,17 +130,16 @@ export function createLaunchService({
           console.error("next action launch not recorded:", error instanceof Error ? error.message : error);
         }
       }
-      // `session` BR-38: the parent the launch named, else the « Action suivante »'s session, else for a bug's fix the
-      // recorded monitor (`bug-monitor` BR-07); the session started whatever the record does.
-      const bugParent = !input.parentSessionId && input.source === undefined && input.bugId !== undefined ? await bugs.fixParent() : null;
+      // `session` BR-38: the parent the launch named, else the « Action suivante »'s session; the session started whatever
+      // the record does. A bug's fix included (`bug-monitor` BR-07: the monitor starts no session).
       // `dev-agent` BR-08: selo work of a project with a dev agent, started with no parent, goes under it, not free in its checkout.
       // shortcut: any command naming a work skill counts, the person's own « Nouvelle session » included; upgrade if seen.
-      const isFreeWork = !isDevAgent && !input.parentSessionId && input.source === undefined && !bugParent && input.landing === undefined && WORK_COMMAND.test(input.command);
+      const isFreeWork = !isDevAgent && !input.parentSessionId && input.source === undefined && input.landing === undefined && WORK_COMMAND.test(input.command);
       const devAgentParent = isFreeWork ? await devAgentOf(projectId) : null;
-      const parentId = input.parentSessionId || input.source?.sessionId || bugParent || devAgentParent || undefined;
+      const parentId = input.parentSessionId || input.source?.sessionId || devAgentParent || undefined;
       if (sessionId !== null && parentId !== undefined) {
         try {
-          await parents.save({ sessionId, parentId, how: input.parentSessionId || bugParent || devAgentParent ? "named" : "next", linkedAt: clock.now() });
+          await parents.save({ sessionId, parentId, how: input.parentSessionId || devAgentParent ? "named" : "next", linkedAt: clock.now() });
         } catch (error) {
           console.error("parent link not recorded:", error instanceof Error ? error.message : error);
         }

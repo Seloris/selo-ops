@@ -5,7 +5,7 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { isStarted, originLabel, PARALLELISM_CHOICES, parallelismLabel, reasonText, taskColor, taskStateLabel, type Queue, type QueueTask } from "./workbenchView.ts";
+import { firstLineOf, handOffBlock, isStarted, launcherText, originLabel, PARALLELISM_CHOICES, parallelismLabel, reasonText, taskColor, taskStateLabel, type Queue, type QueueTask } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 import queueStyles from "./QueueParts.module.css";
 
@@ -19,6 +19,7 @@ const sessionStateText = (task: QueueTask) => (task.sessionState === null ? null
 export function QueueHeader({ queue, isPending, onParallelism, onAdd, onClearLanded }: { queue: Queue; isPending: boolean; onParallelism(n: number): void; onAdd(): void; onClearLanded(): void }) {
   const selectId = useId();
   const hasLanded = queue.tasks.some((task) => task.state === "landed");
+  const addBlock = handOffBlock(queue);
   return (
     <div className={queueStyles.header}>
       <div className={queueStyles.controls}>
@@ -37,7 +38,7 @@ export function QueueHeader({ queue, isPending, onParallelism, onAdd, onClearLan
         </span>
       </div>
       <div className={queueStyles.controls}>
-        <Button variant="primary" size="sm" onClick={onAdd}>
+        <Button variant="primary" size="sm" disabled={addBlock !== null} title={addBlock ?? undefined} onClick={onAdd}>
           {t("workbench.queue.add")}
         </Button>
         {hasLanded && (
@@ -47,6 +48,8 @@ export function QueueHeader({ queue, isPending, onParallelism, onAdd, onClearLan
         )}
       </div>
       {!queue.isCliLaunch && <p className={styles.reason}>{t("workbench.queue.cliOff")}</p>}
+      {/* workbench FR-14: a typed task goes to the project's dev agent, which starts it through the queue. */}
+      {addBlock !== null && <p className={styles.reason}>{addBlock}</p>}
     </div>
   );
 }
@@ -60,10 +63,15 @@ export function TaskList({ tasks, selected, now, onSelect }: { tasks: QueueTask[
           <button type="button" className={task.id === selected ? `${styles.row} ${styles.selected}` : styles.row} aria-current={task.id === selected ? "true" : undefined} style={colorOf(task)} onClick={() => onSelect(task.id)}>
             <span className={styles.dot} aria-hidden="true" />
             <span className={styles.title}>{task.title}</span>
+            <span className={styles.request} title={task.request}>
+              {firstLineOf(task.request)}
+            </span>
             <span className={styles.meta}>
               <Tag size="sm" color={taskColor(task.state)}>
                 {taskStateLabel(task.state)}
               </Tag>
+              {task.position !== null && <span className={styles.age}>{t("workbench.task.position", { position: task.position })}</span>}
+              <span>{launcherText(task)}</span>
               {originLabel(task.origin) !== null && <Tag size="sm">{originLabel(task.origin)}</Tag>}
               {sessionStateText(task) !== null && <span className={styles.project}>{sessionStateText(task)}</span>}
               <span className={styles.age}>{t("workbench.age", { age: ageOf(task.startedAt ?? task.createdAt, now) })}</span>
@@ -112,7 +120,9 @@ export function TaskDetail({
           </Tag>
         </dd>
         <dt>{t("workbench.task.origin")}</dt>
-        <dd>{originLabel(task.origin) ?? t("workbench.task.origin.typed")}</dd>
+        <dd>{originLabel(task.origin) ?? t(task.origin === "launch" ? "workbench.task.origin.launch" : "workbench.task.origin.typed")}</dd>
+        <dt>{t("workbench.task.launcher")}</dt>
+        <dd>{launcherText(task)}</dd>
         {sessionStateText(task) !== null && (
           <>
             <dt>{t("workbench.task.session")}</dt>

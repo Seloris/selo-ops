@@ -20,10 +20,15 @@ const childEventSchema = z.object({
 const landEventSchema = z.object({
   land: z.object({ worktree: z.string(), sha: z.string(), branch: z.string(), subject: z.string(), how: z.enum(["now", "ask", "yes"]) }),
 });
+// `dev-agent` BR-10: a work the person handed it (a typed task, an idea, a bug's fix), to start as a new child.
+const workEventSchema = z.object({
+  work: z.object({ request: z.string(), bugId: z.string().nullable() }),
+});
 // A queue stored before the land events (a child's `landing` branch) still parses: that key is dropped.
-const eventSchema = z.union([landEventSchema, childEventSchema]);
+const eventSchema = z.union([landEventSchema, workEventSchema, childEventSchema]);
 export type ChildEvent = z.infer<typeof childEventSchema>;
 export type LandEvent = z.infer<typeof landEventSchema>;
+export type WorkEvent = z.infer<typeof workEventSchema>;
 export type OrchestratorEvent = z.infer<typeof eventSchema>;
 // Each orchestrator's events not sent yet, oldest first, kept across restarts.
 const queueSchema = z.record(z.string(), z.array(eventSchema));
@@ -35,7 +40,7 @@ export const relaysSchema = z.record(z.string(), z.array(z.string()));
 export const RELAYED_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission", "awaiting-commit"]);
 // A landing to ask about (`dev-agent` BR-07) is a question of the orchestrator's own: none recorded, so it stays.
 export const relayedOf =(events: OrchestratorEvent[]) =>
-  events.some((e) => "land" in e && e.land.how === "ask") ? [] : events.flatMap((e) => ("land" in e || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
+  events.some((e) => "land" in e && e.land.how === "ask") ? [] : events.flatMap((e) => (!("sessionId" in e) || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
 
 // `session` BR-41: « Arrêtée » only when Selo Ops did not stop it (BR-26).
 const EVENT_STATES = new Set<Session["state"]>(["job-done", "awaiting-answer", "awaiting-permission", "awaiting-commit", "turn-ended"]);
@@ -70,8 +75,16 @@ const LAND_HOW: Record<LandEvent["land"]["how"], string> = {
   ask: "ask the person first, through your question tool, whether to land it; start its landing child on their yes, or on Selo Ops' event of their « Lander », whichever comes first, one landing either way.",
   yes: "the person said yes from Selo Ops' « Lander »: start its landing child now, as your landing rule says (it answers your question about it, if you asked one), one landing either way.",
 };
+// The request is the whole work: cut only past what a launch's command takes.
+const WORK_MAX = 10_000;
 const eventLines = (e: OrchestratorEvent, index: number) =>
-  "land" in e
+  "work" in e
+    ? [
+        `${String(index + 1)}. Work the person handed you through Selo Ops${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
+        `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
+        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with already_queued or bug_not_open: its fix already waits or runs, start none`}; then tell the person.`,
+      ].join("\n")
+    : "land" in e
     ? [
         `${String(index + 1)}. Landing entry ${cut(e.land.worktree, ID_MAX)} · ready`,
         field("Subject", e.land.subject, REQUEST_MAX),
@@ -230,6 +243,11 @@ export function createOrchestratorEvents({
   return {
     // `workbench` FR-04: the person's yes from the Atelier, an event of its own, kept while the dev agent is off.
     queueLand: (devAgentId: string, land: LandEvent["land"]) => update((queue) => ({ ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { land }] })),
+
+    // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off.
+    queueWork: (devAgentId: string, work: WorkEvent["work"]) => update((queue) => ({ ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { work }] })),
+    // Whether a bug's fix handed to a dev agent waits there, not sent yet.
+    isBugWaiting: async (bugId: string) => Object.values(await update((queue) => queue)).some((events) => events.some((e) => "work" in e && e.work.bugId === bugId)),
 
     // `dev-agent` BR-05: a dev agent's successor takes its events not sent yet, through the tick's own store.
     moveEvents: (from: string, to: string) =>

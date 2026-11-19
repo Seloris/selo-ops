@@ -8,7 +8,7 @@ import styles from "./WorkbenchParts.module.css";
 
 // The API's bounds (`AddQueueTask`): kept here so a field never gets a 400 the form would have to map.
 const TITLE_MAX = 80;
-const REQUEST_MAX = 19_900;
+const REQUEST_MAX = 9_900;
 
 // `workbench` FR-14: « Titre » optional, « Demande » required; « Ajouter » puts the task at the end of the file.
 export function AddTaskForm({ isPending, errorText, onAdd, onCancel }: { isPending: boolean; errorText: string | null; onAdd(task: { title?: string; request: string }): void; onCancel(): void }) {

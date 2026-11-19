@@ -4,6 +4,7 @@ import type { Agents } from "./sessions.agents.js";
 import type { BugMonitor } from "./sessions.bugmonitor.js";
 import type { DevAgents } from "./sessions.devagents.js";
 import { agentParamsSchema, agentSwitchBodySchema, bugAnalysisBodySchema, consultBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import type { QueueService } from "../queue/queue.service.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -24,11 +25,13 @@ export function sessionsRoutes({
   bugMonitor,
   devAgents,
   agents,
+  queue,
 }: {
   sessions: SessionService;
   bugMonitor: Pick<BugMonitor, "analyse">;
   devAgents: Pick<DevAgents, "open">;
   agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset">;
+  queue: Pick<QueueService, "queuedFor">;
 }): Router {
   const router = Router();
   router.post("/v1/projects/:id/dev-agent", validate(byId), async (_req, res) => {
@@ -52,7 +55,7 @@ export function sessionsRoutes({
   });
   router.get("/v1/sessions", async (_req, res) => {
     const list = await sessions.list();
-    res.json({ ...list, agents: await agents.listFor(list) });
+    res.json({ ...list, agents: await agents.listFor(list), queued: await queue.queuedFor(list) });
   });
   router.put("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {
     await sessions.archive(inputOf<typeof byId>(res).params.id);

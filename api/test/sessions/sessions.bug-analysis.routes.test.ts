@@ -73,7 +73,7 @@ describe("POST /v1/sessions/{id}/bug-analysis", () => {
     expect(launch!.command.startsWith(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :\nLe bouton reste gris\n\n`)).toBe(true);
     expect(launch!.command).toContain(`Session ${SESSION_ID} · project ledger-api · folder ${ledger}`);
     expect(launch!.command).toContain("   Recap: Tag ajouté");
-    expect(launch!.command).toContain("start no session but the fixes the person accepts (step 6), commit nothing");
+    expect(launch!.command).toContain("start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6), commit nothing");
     expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId, p.how])).toEqual([[ANALYSIS_ID, MONITOR_ID, "named"]]);
     expect(await state()).toMatchObject({ sessionId: MONITOR_ID, events: [], analyses: [ANALYSIS_ID] });
     const listed = (await request(ctx.app).get("/v1/sessions").expect(200)).body as { sessions: { id: string; parentId: string | null; request: string }[] };

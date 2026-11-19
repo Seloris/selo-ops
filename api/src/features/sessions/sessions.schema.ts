@@ -277,7 +277,31 @@ export const agentSchema = z
     model: agentModelSchema,
   })
   .meta({ id: "Agent" });
-export const sessionsListSchema = sessionsResponseSchema.extend({ agents: z.array(agentSchema) });
+// `task-queue` BR-01: who asked for a task: the person, the project's dev agent, or another orchestrator.
+export const launcherSchema = z.enum(["person", "dev-agent", "orchestrator"]).meta({ id: "Launcher" });
+// `session` BR-51: a task « En file » of a project's task queue, listed beside the sessions until it starts.
+export const queuedSessionRowSchema = z
+  .object({
+    taskId: z.string(),
+    // The project as `/v1/projects` and the queue routes name it.
+    targetId: z.string(),
+    // The project as the sessions name it; null while no session of it is listed.
+    projectId: z.string().nullable(),
+    folder: z.string(),
+    request: z.string(),
+    name: z.string(),
+    launcher: launcherSchema,
+    // The orchestrator's name, null for the person or a session with none.
+    launcherName: z.string().nullable(),
+    // The session its launch names as its parent (BR-38), null when none.
+    parentId: z.string().nullable(),
+    // Its place among the project's tasks « En file », from 1.
+    position: z.number().int().min(1),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: "QueuedSessionRow" });
+export type QueuedSessionRow = z.infer<typeof queuedSessionRowSchema>;
+export const sessionsListSchema = sessionsResponseSchema.extend({ agents: z.array(agentSchema), queued: z.array(queuedSessionRowSchema) });
 export type Agent = z.infer<typeof agentSchema>;
 export type AgentKind = z.infer<typeof agentKindSchema>;
 export const agentParamsSchema = z.object({ id: z.string().min(1), kind: agentKindSchema });
@@ -471,7 +495,7 @@ registry.registerPath({
   path: "/v1/sessions",
   summary: "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
   responses: {
-    200: { description: "The sessions, projects and each project's agents", content: { "application/json": { schema: sessionsListSchema } } },
+    200: { description: "The sessions, projects, each project's agents and the tasks « En file » of the task queues", content: { "application/json": { schema: sessionsListSchema } } },
   },
 });
 

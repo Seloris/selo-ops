@@ -3,7 +3,6 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { ConversationMessage } from "../../sessions/data/conversation.ts";
-import type { NewSessionForm } from "../../sessions/ui/newSession.ts";
 
 export type Bug = components["schemas"]["BugEntry"];
 type BugStatus = Bug["status"];
@@ -63,56 +62,30 @@ export function monitorCount(data: Pick<BugsResponse, "bugs"> | undefined): Moni
 }
 
 // bugs FR-05: « Lancer la correction » on an open bug only; disabled with sessions-live FR-60's reason, else while the
-// export holds no project for Selo Ops' checkout.
-export type FixAvailability = "hidden" | "ready" | "cliOff" | "apiDown" | "noProject";
+// export holds no project for Selo Ops' checkout, else while that project has no dev agent to hand the fix to.
+export type FixAvailability = "hidden" | "ready" | "cliOff" | "apiDown" | "noProject" | "noDevAgent";
 
-export function fixAvailability(bug: Bug, seloOpsProject: BugsResponse["seloOpsProject"], newSessionBlock: "cliOff" | "apiDown" | null): FixAvailability {
+export function fixAvailability(bug: Pick<Bug, "status">, seloOpsProject: BugsResponse["seloOpsProject"], newSessionBlock: "cliOff" | "apiDown" | null): FixAvailability {
   if (bug.status !== "open") return "hidden";
-  if (newSessionBlock !== null) return newSessionBlock;
-  return seloOpsProject === null ? "noProject" : "ready";
+  return fixBlockOf(seloOpsProject, newSessionBlock) ?? "ready";
 }
 
-// bugs FR-10: « Mettre en file » on an open bug, disabled while a task made from it is not done, else as « Lancer la
-// correction » is.
-export type QueueAvailability = FixAvailability | "queued";
-export const queueAvailability = (fix: FixAvailability, isQueued: boolean): QueueAvailability => (fix === "hidden" ? "hidden" : isQueued ? "queued" : fix);
+// bugs FR-05, sessions-live FR-107: why no fix can be handed now, whatever the bug; null when one can.
+export function fixBlockOf(seloOpsProject: BugsResponse["seloOpsProject"], newSessionBlock: "cliOff" | "apiDown" | null): Exclude<FixAvailability, "hidden" | "ready"> | null {
+  if (newSessionBlock !== null) return newSessionBlock;
+  if (seloOpsProject === null) return "noProject";
+  return seloOpsProject.devAgentId === null ? "noDevAgent" : null;
+}
 
-export const fixBlockText = (block: Exclude<FixAvailability, "hidden" | "ready">) => (block === "noProject" ? t("bugs.fix.noProject") : t(`sessions.new.${block}`));
+export const fixBlockText = (block: Exclude<FixAvailability, "hidden" | "ready">) =>
+  block === "noProject" ? t("bugs.fix.noProject") : block === "noDevAgent" ? t("bugs.fix.noDevAgent") : t(`sessions.new.${block}`);
 
-// bugs FR-05: the request the window opens with; its « Confier à l'agent » choice adds `/selo-flow:pilot` itself.
+// bugs FR-05: the fix prompt without its leading `/selo-flow:pilot`, which the dev agent adds with its own options.
 export const fixRequestOf = (fixPrompt: string) => fixPrompt.trim().replace(/^\/selo-flow:pilot\s+/, "");
 
 // bugs FR-05, sessions-live FR-107: what the fix is asked, the session it was found in to read first.
 export const fixTextOf = (bug: Bug) =>
   `${fixRequestOf(bug.fixPrompt)} Read the session ${bug.sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.`;
-
-// bugs FR-05: the window opens on « Avancé », « Confier à l'agent » in a new worktree: pilot picks the lane, autonomously,
-// under the bug monitor, which « Agent » keeps (sessions-live FR-108).
-export const fixPresetOf = (bug: Bug): Partial<NewSessionForm> => ({
-  mode: "advanced",
-  skill: "autonomous",
-  lane: "agent",
-  fromBlueprint: false,
-  newWorktree: true,
-  request: fixTextOf(bug),
-  agent: "bugMonitor",
-  isAgentLocked: true,
-});
-
-// sessions-live FR-107: the conversation's « Lancer la correction » starts at once, as an analysis' « Oui » does
-// (`bug-monitor` BR-08): the pilot in fastlane, in a new worktree, with no question, in Selo Ops' checkout, auto mode on,
-// the bug named so that it turns « lancé » and its fix shows under the monitor (BR-07, BR-09). The same command as the
-// API's `fixProposalOf` (sessions.bugmonitor.ts): a change of one goes to the other.
-export const directFixOf = (bug: Bug, project: { id: string; folder: string }) => ({
-  projectId: project.id,
-  body: {
-    folder: project.folder,
-    command: `/selo-flow:pilot ${fixTextOf(bug)} --fastlane --worktree --questions none`,
-    title: bug.title,
-    isAutoMode: true,
-    bugId: bug.id,
-  },
-});
 
 const BUG_ID = /\b\d{8}-\d{6}-\d+\b/g;
 

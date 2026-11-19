@@ -6,6 +6,7 @@ import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { PushService } from "../push/push.service.js";
+import type { QueueRepository } from "../queue/queue.repository.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { disabledAgentsOf, isAgentDisabled } from "./sessions.agents.js";
 import { keptSessionIdOf, legacyNameFixer, presenceOf, successorMover } from "./sessions.bugmonitor.js";
@@ -46,6 +47,7 @@ export function createDevAgents({
   parents,
   orchestrators,
   orchestratorEvents,
+  tasks,
   notify,
   sessions,
   clock,
@@ -59,6 +61,8 @@ export function createDevAgents({
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   orchestratorEvents: Pick<OrchestratorEvents, "moveEvents">;
+  // Its children waiting « En file » (`task-queue` BR-04).
+  tasks: Pick<QueueRepository, "moveLauncher">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
   sessions: Pick<SessionService, "runlessRootOf">;
@@ -113,6 +117,7 @@ export function createDevAgents({
       if (old === null) return;
       await parents.moveChildren(old, next);
       await orchestratorEvents.moveEvents(old, next);
+      await tasks.moveLauncher(old, next);
       await notify.moveNotify(old, next);
     },
 
@@ -129,6 +134,7 @@ export function createDevAgents({
         if (next === null) return;
         await orchestrators.save({ sessionId: next, request: DEV_AGENT_REQUEST, launchedAt: clock.now() });
         await orchestratorEvents.moveEvents(current, next);
+        await tasks.moveLauncher(current, next);
         await notify.moveNotify(current, next);
         await update((state) => {
           const agent = state[projectId];

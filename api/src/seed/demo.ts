@@ -581,6 +581,17 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     await queue.claim(task.id, new Date(now - (1800 - i * 60) * 1000));
     await queue.started(task.id, { sessionId: t.sessionId, error: t.error });
   }
+  // `dev-agent` BR-10, `task-queue` BR-04, `session` BR-51: harbor-mobile's orchestrator is its dev agent, so that its
+  // « File » takes a typed task; a child it asked for waits in its queue « En pause » (no tick runs in the demo). Selo Ops'
+  // own project has none: its bugs' « Lancer la correction » shows disabled.
+  await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
+  await queue.setParallelism(keyOf(`${ROOT}/harbor-mobile`), 0);
+  const command = "/selo-flow:pilot Synchroniser les photos de tournée en Wi-Fi seulement --worktree --questions none";
+  const title = "Synchro des photos en Wi-Fi seul";
+  await queue.add({
+    id: randomUUID(), projectId: keyOf(`${ROOT}/harbor-mobile`), title, request: command, origin: "launch", originKey: null, launcher: ORCHESTRATOR,
+    launch: { folder: `${ROOT}/harbor-mobile`, command, title, isAutoMode: true, name: title, parentSessionId: ORCHESTRATOR }, createdAt: new Date(now - 120 * 1000),
+  });
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);

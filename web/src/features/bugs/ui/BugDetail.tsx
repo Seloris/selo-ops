@@ -10,7 +10,7 @@ import { CopyIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
-import { ageText, dateText, fixBlockText, STATUSES, statusColor, statusLabel, type Bug, type FixAvailability, type QueueAvailability } from "./bugView.ts";
+import { ageText, dateText, fixBlockText, STATUSES, statusColor, statusLabel, type Bug, type FixAvailability } from "./bugView.ts";
 import styles from "./BugDetail.module.css";
 
 const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
@@ -22,9 +22,7 @@ export function BugDetail({
   now,
   fixAvailability,
   onFix,
-  queue,
-  isQueuePending,
-  onQueue,
+  isFixPending,
   isStatusPending,
   statusErrorText,
   onStatus,
@@ -36,9 +34,7 @@ export function BugDetail({
   now: number;
   fixAvailability: FixAvailability;
   onFix(): void;
-  queue: QueueAvailability;
-  isQueuePending: boolean;
-  onQueue(): void;
+  isFixPending: boolean;
   isStatusPending: boolean;
   statusErrorText: string | null;
   onStatus(status: Bug["status"]): void;
@@ -100,19 +96,8 @@ export function BugDetail({
       )}
       <div className={styles.actions}>
         {fixAvailability !== "hidden" && (
-          <Button variant="primary" size="sm" disabled={fixAvailability !== "ready"} onClick={onFix} title={fixAvailability !== "ready" ? fixBlockText(fixAvailability) : undefined} aria-describedby={fixAvailability !== "ready" ? fixReasonId : undefined}>
+          <Button variant="primary" size="sm" disabled={fixAvailability !== "ready" || isFixPending} onClick={onFix} title={fixAvailability !== "ready" ? fixBlockText(fixAvailability) : undefined} aria-describedby={fixAvailability !== "ready" ? fixReasonId : undefined}>
             {t("bugs.fix.button")}
-          </Button>
-        )}
-        {queue !== "hidden" && (
-          <Button
-            variant="quiet"
-            size="sm"
-            disabled={queue !== "ready" || isQueuePending}
-            onClick={onQueue}
-            title={queue === "queued" ? t("bugs.queue.already") : queue !== "ready" ? fixBlockText(queue) : undefined}
-          >
-            {t("bugs.queue.put")}
           </Button>
         )}
         <Dropdown

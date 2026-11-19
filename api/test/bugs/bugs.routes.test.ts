@@ -78,7 +78,7 @@ describe("bugs", () => {
         skippedFiles: [],
         isBugMonitorOn: true,
         isCliLaunchOn: false,
-        seloOpsProject: { id: rootKeyOf(seloOps), folder: expect.any(String) as unknown },
+        seloOpsProject: { id: rootKeyOf(seloOps), folder: expect.any(String) as unknown, devAgentId: null },
       });
       expect(slash(body.seloOpsProject!.folder)).toBe(seloOps);
     });
@@ -241,26 +241,12 @@ describe("bugs", () => {
       expect(listed!.fixSession).toEqual({ sessionId: LAUNCHED_SESSION_ID, title: "Corrige le bug", launchedAt: "2026-11-17T12:00:00.000Z" });
     });
 
-    it("starts the fix under the recorded bug monitor when the launch names no parent (`bug-monitor` BR-07)", async () => {
+    it("never starts the fix under the recorded bug monitor when the launch names no parent (`bug-monitor` BR-07)", async () => {
       // Arrange
       await switches(false, true);
       const bug = buildBug();
       seed(bug);
-      const monitorId = "0b6c2f1e-7d4a-4c39-9a5e-3f8d1c2b4e70";
-      await createAppSettingsRepository(ctx.db).write("bugMonitorState", { sessionId: monitorId, events: [] });
-
-      // Act
-      await launchFix(bug.id).expect(201);
-
-      // Assert
-      expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId, p.how])).toEqual([[LAUNCHED_SESSION_ID, monitorId, "named"]]);
-    });
-
-    it("starts the fix with no parent while no bug monitor is recorded", async () => {
-      // Arrange
-      await switches(false, true);
-      const bug = buildBug();
-      seed(bug);
+      await createAppSettingsRepository(ctx.db).write("bugMonitorState", { sessionId: "0b6c2f1e-7d4a-4c39-9a5e-3f8d1c2b4e70", events: [] });
 
       // Act
       await launchFix(bug.id).expect(201);
@@ -391,7 +377,7 @@ describe("bugs", () => {
       const res = await send(bug.id).expect(200);
 
       // Assert
-      expect(bugSchema.parse(res.body).status).toBe("launched");
+      expect(bugSchema.parse(res.body).status).toBe("open");
       expect((await state()).events).toEqual([expect.objectContaining({ kind: "fix", bugId: bug.id })]);
     });
 
@@ -413,30 +399,27 @@ describe("bugs", () => {
       expect((await state()).events).toEqual([]);
     });
 
-    it("rewrites the file with its status and date only, keeping unknown keys, and queues the fix request", async () => {
+    it("queues the fix request and leaves the bug open, for the monitor's hand-off to pass its check", async () => {
       // Arrange
       await switches(true, true);
       const bug = buildBug();
       seed(bug, { severity: "high" });
-      ctx.clock.set(new Date("2026-11-17T12:00:00.000Z"));
 
       // Act
       const res = await send(bug.id).expect(200);
 
       // Assert
-      const launched = { ...bug, status: "launched", updatedAt: "2026-11-17T12:00:00.000Z" };
-      expect(bugSchema.parse(res.body)).toEqual(launched);
-      expect(ctx.bugs.read(`${bug.id}.json`)).toEqual({ ...launched, severity: "high" });
-      expect(ctx.bugs.names()).toEqual([`${bug.id}.json`]);
+      expect(bugSchema.parse(res.body)).toEqual(bug);
+      expect(ctx.bugs.read(`${bug.id}.json`)).toEqual({ ...bug, severity: "high" });
       expect((await state()).events).toEqual([{ kind: "fix", bugId: bug.id, file: expect.stringContaining(`${bug.id}.json`) as unknown }]);
-      expect((await send(bug.id).expect(409)).body.code).toBe("bug_not_open");
     });
 
-    it("restores the file byte for byte and queues nothing when the queue's write fails", async () => {
+    it("leaves the file untouched when the queue's write fails", async () => {
       // Arrange: the database refuses any write of the monitor's state.
       await switches(true, true);
       const bug = buildBug();
-      const text = `${JSON.stringify({ ...bug, severity: "high" }, null, 4)}\n`;
+      const text = `${JSON.stringify({ ...bug, severity: "high" }, null, 4)}
+`;
       ctx.bugs.write(`${bug.id}.json`, text);
       await ctx.db.execute(sql`create function refuse_bug_state() returns trigger language plpgsql as $$ begin raise exception 'refused'; end $$`);
       await ctx.db.execute(sql`create trigger refuse_bug_state before insert or update on app_settings for each row when (new.key = 'bugMonitorState') execute function refuse_bug_state()`);
@@ -449,7 +432,6 @@ describe("bugs", () => {
         // Assert
         expect(res.status).toBe(500);
         expect(readFileSync(join(ctx.bugs.dir, `${bug.id}.json`), "utf8")).toBe(text);
-        expect(ctx.bugs.names()).toEqual([`${bug.id}.json`]);
         expect((await state()).events).toEqual([]);
       } finally {
         error.mockRestore();

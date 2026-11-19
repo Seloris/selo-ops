@@ -27,6 +27,16 @@ describe("eventsPromptOf", () => {
     expect(prompt).toContain(`2. Child ${CHILD_ID} · state job-done\n   Request: Ajoute un tag\n   Question: (none)\n   Recap: Tag ajouté`);
   });
 
+  it("gives a work handed to the dev agent as a new subject, a bug's with its id for the child's body", () => {
+    // Act
+    const { prompt } = eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }, { work: { request: "Corrige le bouton", bugId: "20261117-101500-1" } }]);
+
+    // Assert
+    expect(prompt).toContain("1. Work the person handed you through Selo Ops\n   Work: Ajoute un filtre\n   Start it as a new subject, as your first rule says; then tell the person.");
+    expect(prompt).toContain('2. Work the person handed you through Selo Ops · bug 20261117-101500-1\n   Work: Corrige le bouton\n   Start it as a new subject, as your first rule says, "bugId":"20261117-101500-1" added to its body');
+    expect(relayedOf([event(), { work: { request: "x", bugId: null } }])).toEqual([CHILD_ID]);
+  });
+
   it("cuts each text, so that the worst event still fits alone", () => {
     // Act
     const { prompt, sent } = eventsPromptOf([event({ request: huge("r"), question: huge("q"), recap: huge("c") })]);

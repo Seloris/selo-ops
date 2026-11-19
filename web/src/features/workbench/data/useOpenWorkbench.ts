@@ -10,9 +10,9 @@ export function useOpenWorkbench() {
     setParams((p) => {
       const next = new URLSearchParams(p);
       for (const [key, value] of Object.entries(workbenchParams(projectId, tab, entry))) next.set(key, value);
-      if (entry === undefined) next.delete("entry");
+      if (entry === undefined || tab === "queue") next.delete("entry");
       next.delete("idea");
-      next.delete("task");
+      if (entry === undefined || tab !== "queue") next.delete("task");
       return next;
     });
 }

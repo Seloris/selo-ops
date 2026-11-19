@@ -192,7 +192,7 @@ export function NewSessionDialog({
   const model = pickedOrPreset(pickedModel, presetModel);
   const target = project ? folderOf(project, form) : null;
   // FR-108: the project's agents, the session started under the one chosen.
-  const agentChoices = project && agents ? agentChoicesOf(project, agents.list, form.isAgentLocked) : [];
+  const agentChoices = project && agents ? agentChoicesOf(project, agents.list) : [];
   const parent = parentOf(form, agentChoices);
   // The greyed agent whose activation is asked, then the one activated, chosen once its session is known.
   const [asking, setAsking] = useState<AgentChoice | null>(null);
@@ -348,10 +348,9 @@ export function NewSessionDialog({
     <div className={styles.field}>
       <span className={styles.label}>
         {t("sessions.new.agent")}
-        {form.isAgentLocked && <span className={styles.labelNote}> · {t("sessions.new.agentLocked")}</span>}
       </span>
       <div className={styles.chips} role="group" aria-label={t("sessions.new.agent")}>
-        <button type="button" className={styles.chip} data-skill="free" aria-pressed={form.agent === null} disabled={form.isAgentLocked} onClick={() => pickAgent(null)}>
+        <button type="button" className={styles.chip} data-skill="free" aria-pressed={form.agent === null} onClick={() => pickAgent(null)}>
           {t("sessions.new.agentNone")}
         </button>
         {agentChoices.map((c) => {
@@ -366,7 +365,7 @@ export function NewSessionDialog({
               data-skill="orchestrate"
               data-off={!c.isReady || undefined}
               aria-pressed={form.agent === kind}
-              disabled={(form.isAgentLocked && form.agent !== kind) || off !== null || isAwaited}
+              disabled={off !== null || isAwaited}
               title={off ?? (c.isReady ? undefined : t(isAwaited ? "sessions.new.agentStarting" : "sessions.new.agentOffHint"))}
               onClick={() => pickAgent(c)}
             >
@@ -750,8 +749,6 @@ export function NewSessionDialog({
                     <Select
                       aria-label={t("sessions.new.project")}
                       value={project.id}
-                      // FR-108: a bug's fix starts in Selo Ops' own project, under its bug monitor.
-                      disabled={form.isAgentLocked}
                       onChange={(event) => {
                         setProjectId(event.target.value);
                         setAwaited(null);

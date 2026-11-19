@@ -10,8 +10,8 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 
 ## File
 
-- **FR-13** — « File » lists the project's tasks (`task-queue` BR-02) read again every 5 s: those « En cours » and « À merger » first, then « En file » in their order, then « À voir » and « Mergée », each with its title, state, origin (« Idée », « Bug », none when typed), age and, once started, its session's state; none says « File vide »; above them « {n} / {N} places » and « Tâches en parallèle », « En pause » or 1 to 5 (`task-queue` BR-01), saved on change; while « Lancer les sessions en CLI » is off, « File en attente : active le mode CLI dans Réglages ».
-- **FR-14** — « Ajouter une tâche » opens a form in the Atelier, « Titre » optional and « Demande » required; « Ajouter » puts the task at the end of the file with the toast « Tâche ajoutée ».
+- **FR-13** — « File » lists the project's tasks (`task-queue` BR-02) read again every 5 s: those « En cours » and « À merger » first, then « En file » in their order, then « À voir » and « Mergée », each with its title, its request's first line, state, launcher (« Toi », « Agent dev » or the orchestrator's name, `task-queue` BR-01), origin (« Idée », « Bug », none otherwise), age, its position while « En file » and, once started, its session's state; none says « File vide »; above them « {n} / {N} places » and « Tâches en parallèle », « En pause » or 1 to 5 (`task-queue` BR-01), saved on change; while « Lancer les sessions en CLI » is off, « File en attente : active le mode CLI dans Réglages ».
+- **FR-14** — « Ajouter une tâche » opens a form in the Atelier, « Titre » optional and « Demande » required; « Ajouter » hands it to the project's dev agent (`dev-agent` BR-10), which starts it through the file, with the toast « Tâche confiée à l'agent dev : il la lance dans la file »; « Ajouter une tâche » is disabled while the project has no dev agent, « Démarre l'agent dev du projet (« Agent dev » dans Sessions live) pour lui confier des tâches » under the file's head.
 - **FR-15** — A task « En file » offers « Monter » and « Descendre », one place in the order; a started one « Voir la session », which opens its session in Sessions live; one « À voir » « Remettre en file », at the end, its next start a new session; every one « Retirer de la file », asking « Retirer cette tâche ? » and saying for a started one that its session and worktree stay and its place frees; « Retirer les mergées » removes every « Mergée » one.
 
 ## Pull requests
@@ -28,7 +28,7 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 
 - **FR-08** — « Idées » lists the project's ideas (`project` BR-08) in the file's order, each with its title (its text cut when it has none), scope and date; none says « Aucune idée notée ».
 - **FR-09** — A click on an idea opens its detail (title, scope, date, text) with « Lancer », which opens the « Nouvelle session » window (`sessions-live` FR-44) on this project with the idea's title and text as its request, not sent, every choice open to change.
-- **FR-16** — An idea's detail (FR-09) also offers « Mettre en file », which puts at the end of the file a task with the idea's title and text as « Lancer » fills them, its origin the idea, with the toast « Idée mise en file »; disabled with « Déjà dans la file » on hover while a task made from that idea is « En file », « En cours » or « À merger ».
+- **FR-16** — An idea's detail (FR-09) also offers « Mettre en file », which hands the idea's title and text, as « Lancer » fills them, to the project's dev agent (`dev-agent` BR-10), with the toast « Idée confiée à l'agent dev : il la lance dans la file »; disabled as « Ajouter une tâche » is (FR-14), its reason on hover.
 
 ## Journal
 

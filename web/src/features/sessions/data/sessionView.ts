@@ -318,6 +318,26 @@ export const closedSessions = (
 export const archivedSessions = (sessions: Session[], filters: Filters, projects: Map<string, Project>, shownIds: Set<string> = new Set()) =>
   sessions.filter((s) => s.isArchived && !shownIds.has(s.id) && matches(s, filters, projects)).sort(byArchive);
 
+// `session` BR-51: a task « En file » of a project's task queue, listed beside the sessions until it starts.
+export type QueuedSession = components["schemas"]["QueuedSessionRow"];
+
+// sessions-live FR-113: each task « En file » whose parent is a row of `rows`, placed after the last row of its parent's
+// subtree (its children first: it comes last in the order of urgency), one level deeper; a folded parent hides it, an
+// archived one places none (its task is a root of its project's block).
+export function queuedAfter(rows: readonly Pick<Session, "id" | "isArchived">[], depthOf: (id: string) => number, foldedIds: ReadonlySet<string>, queued: readonly QueuedSession[]): Map<string, { task: QueuedSession; depth: number }[]> {
+  const after = new Map<string, { task: QueuedSession; depth: number }[]>();
+  for (const task of [...queued].sort((a, b) => a.position - b.position)) {
+    const i = task.parentId === null || foldedIds.has(task.parentId) ? -1 : rows.findIndex((r) => r.id === task.parentId);
+    if (i === -1 || rows[i]!.isArchived) continue;
+    const depth = depthOf(rows[i]!.id);
+    let j = i + 1;
+    while (j < rows.length && depthOf(rows[j]!.id) > depth) j += 1;
+    const anchor = rows[j - 1]!.id;
+    after.set(anchor, [...(after.get(anchor) ?? []), { task, depth: depth + 1 }]);
+  }
+  return after;
+}
+
 // sessions-live FR-103: a project's agent, its session recorded (null: never launched) and its switch.
 export type Agent = components["schemas"]["Agent"];
 

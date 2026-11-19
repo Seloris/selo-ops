@@ -25,7 +25,7 @@ const restatesTheRules = (prompt: string) => {
   for (const status of ['"open"', '"launched"', '"fixed"', '"dismissed"']) expect(prompt).toContain(status);
   expect(prompt).toContain("{YYYYMMDD-HHmmss}-{n}");
   expect(prompt).toContain("is not added again");
-  expect(prompt).toContain("fix nothing yourself, start no session but the fixes Selo Ops sends you, commit nothing");
+  expect(prompt).toContain("fix nothing yourself, start no session: every fix goes to Selo Ops' dev agent, commit nothing");
   expect(prompt).toContain("\"open\" or \"launched\" is not added again");
   // `bug-monitor` BR-05: Selo Ops' and selo's bugs only, the analysed session's id kept for the fix.
   expect(prompt).toContain("Look for functional bugs of Selo Ops or selo only, whatever the session's project");
@@ -87,16 +87,14 @@ describe("bugEventsPromptOf", () => {
 describe("the fix requests of a sent bug", () => {
   const fix = (bugId: string) => ({ kind: "fix" as const, bugId, file: `${place.bugsDir}/${bugId}.json` });
 
-  it("gives the monitor the launch call naming itself as the parent, in Selo Ops' checkout, with the session to read", () => {
+  it("hands each fix to Selo Ops' dev agent, with the bug and the session to read, starting no session", () => {
     // Act
     const prompt = bugMonitorInstructionsOf(place);
 
     // Assert
-    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/sessions`);
-    expect(prompt).toContain('"parentSessionId":"$CLAUDE_CODE_SESSION_ID"');
-    expect(prompt).toContain("/selo-flow:pilot {fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --worktree --questions none");
-    expect(prompt).toContain('"isAutoMode":true');
-    expect(prompt).toContain('"folder":"C:/code/selo-ops"');
+    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/queue/tasks`);
+    expect(prompt).toContain('{"request":"{fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.","origin":{"kind":"bug","key":"{bug id}"}}');
+    expect(prompt).not.toContain("/sessions,");
     expect(prompt).toContain("whose `root` is C:/code/selo-ops");
     expect(prompt).not.toContain("project.folder");
   });
@@ -156,7 +154,7 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
     expect(prompt.startsWith(`${request}\nLe bouton reste gris\n\n`)).toBe(true);
     expect(prompt).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
     expect(prompt).toContain("their text above, when there is one, is your lead");
-    expect(prompt).toContain("fix nothing yourself, start no session but the fixes the person accepts (step 6), commit nothing");
+    expect(prompt).toContain("fix nothing yourself, start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6), commit nothing");
     expect(prompt).not.toContain("fix requests");
     expect(prompt).toContain("Look for functional bugs of Selo Ops or selo only, whatever the session's project");
     expect(prompt).toContain("Never a defect of another project's own application");
@@ -165,7 +163,7 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
     expect(prompt).toContain(`${place.bugsDir}/{id}.json`);
   });
 
-  it("proposes a fastlane fix of each simple bug through the question tool, started on yes under the monitor", () => {
+  it("proposes each simple bug's fix through the question tool, handed on yes to Selo Ops' dev agent", () => {
     // Act
     const prompt = bugAnalysisPromptOf(place, request, "", event());
 
@@ -173,15 +171,14 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
     expect(prompt).toContain("judged simple: its fix on one page or one component, adding no page, entity nor business rule");
     expect(prompt).toContain("through the AskUserQuestion tool, never in your text alone");
     expect(prompt).toContain("A bug not simple gets no question");
-    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/sessions`);
-    expect(prompt).toContain('"folder":"C:/code/selo-ops"');
-    expect(prompt).toContain("--fastlane --worktree --questions none");
-    expect(prompt).toContain('"isAutoMode":true,"bugId":"{bug id}","parentSessionId":"{monitor id}"');
-    expect(prompt).toContain("{monitor id}: the `parentId` of your own session's entry");
-    expect(prompt).toContain("when it is null or your entry is missing, start nothing");
+    expect(prompt).toContain("« Confier la correction de « {title} » à l'agent dev ? »");
+    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/queue/tasks`);
+    expect(prompt).toContain('"origin":{"kind":"bug","key":"{bug id}"}');
+    expect(prompt).toContain("An answer no_dev_agent: tell the person to start Selo Ops' dev agent");
+    expect(prompt).not.toContain("parentSessionId");
     // A fix prompt keeps code as it is: its backticks never reach a shell's double quotes.
     expect(prompt).toContain("--data-binary @- <<'EOF', the body as plain JSON");
-    expect(prompt).toContain("so that the shell expands nothing of it and Selo Ops lists the session under {monitor id}");
+    expect(prompt).toContain("so that the shell expands nothing of it");
     expect(prompt).not.toContain("never type that id yourself");
   });
 

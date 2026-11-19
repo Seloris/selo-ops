@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
@@ -6,7 +7,10 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LaunchError, type BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { titleOf } from "../../src/features/queue/queue.service.js";
+import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { queueTasks } from "../../src/features/queue/queue.table.js";
+import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildBug, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
@@ -16,6 +20,7 @@ import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../set
 const slash = (path: string) => path.replace(/\\/g, "/");
 const WORKTREE = "tag-filter";
 const SECOND_ID = "7b2e4c19-8f3a-4d50-a6e1-c9d8b0f3a274";
+const DEV_ID = "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 
 describe("task queue", () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
@@ -28,6 +33,7 @@ describe("task queue", () => {
 
   beforeEach(async () => {
     await ctx.reset();
+    position = 0;
     root = slash(ctx.code.repo(BUG_MONITOR_ROOT));
     projectId = rootKeyOf(root);
     ctx.seed.project(buildProjectFile({ root, manifest: { name: "selo-ops" } }));
@@ -35,9 +41,17 @@ describe("task queue", () => {
   });
 
   const base = (id = projectId) => `/v1/projects/${id}/queue`;
-  const queue = async () => (await request(ctx.app).get(base()).expect(200)).body as { tasks: { id: string; title: string; state: string; reason: string | null; error: string | null; origin: string; sessionId: string | null }[]; places: number; parallelism: number; isCliLaunch: boolean };
+  const queue = async () => (await request(ctx.app).get(base()).expect(200)).body as { tasks: { id: string; title: string; state: string; reason: string | null; error: string | null; origin: string; sessionId: string | null }[]; places: number; parallelism: number; isCliLaunch: boolean; devAgentId: string | null };
   const add = (body: object) => request(ctx.app).post(`${base()}/tasks`).send(body);
-  const added = async (request_: string, extra: object = {}) => (await add({ request: request_, ...extra }).expect(201)).body as { id: string };
+  // A typed task, an idea's or a bug's as 0.23 added them (`task-queue` BR-03): their launch derived at their start.
+  let position = 0;
+  const added = async (request_: string, extra: { title?: string; origin?: { kind: "idea" | "bug"; key: string } } = {}) => {
+    const [row] = await ctx.db
+      .insert(queueTasks)
+      .values({ id: randomUUID(), projectId, position: ++position, title: titleOf(extra.title, request_), request: request_, origin: extra.origin?.kind ?? "typed", originKey: extra.origin?.key ?? null, createdAt: ctx.clock.now() })
+      .returning();
+    return row!;
+  };
   const parallelism = (value: number) => request(ctx.app).put(`${base()}/parallelism`).send({ parallelism: value });
   const tick = () => ctx.watch().tick();
   const worktree = (name = WORKTREE) => `${root}/.claude/worktrees/${name}`;
@@ -60,75 +74,92 @@ describe("task queue", () => {
       const body = await queue();
 
       // Assert
-      expect(body).toEqual({ tasks: [], places: 0, parallelism: 2, isCliLaunch: true });
+      expect(body).toEqual({ tasks: [], places: 0, parallelism: 2, isCliLaunch: true, devAgentId: null });
       await request(ctx.app).get(base("nope")).expect(404);
     });
   });
 
   describe("POST /v1/projects/:id/queue/tasks", () => {
-    it("adds typed tasks at the end, titled by their request cut at 80 characters when they have none", async () => {
+    const events = async () => ((await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents")))[0]?.value ?? {}) as Record<string, unknown[]>;
+    const recordDevAgent = () => ctx.db.insert(appSettings).values({ key: "devAgents", value: { [projectId]: { sessionId: DEV_ID, predecessors: [] } } });
+
+    it("hands a typed task or an idea to the project's dev agent as an event, 202, adding no task", async () => {
       // Arrange
-      const long = "a".repeat(120);
+      await recordDevAgent();
 
       // Act
-      await added("Ajoute un filtre", { title: "Filtre" });
-      await added(long);
-      const rows = await ctx.db.select().from(queueTasks);
+      const typed = await add({ request: "Ajoute un filtre", title: "Filtre" });
+      const idea = await add({ request: "Une idée", origin: { kind: "idea", key: "2026-01-01-abc" } });
 
       // Assert
-      const { tasks } = await queue();
-      expect(tasks.map((t) => [t.title, t.state, t.origin])).toEqual([
-        ["Filtre", "queued", "typed"],
-        [`${"a".repeat(79)}…`, "queued", "typed"],
-      ]);
-      expect(rows).toHaveLength(2);
+      expect(typed.status).toBe(202);
+      expect(typed.body).toEqual({ devAgentId: DEV_ID });
+      expect(idea.status).toBe(202);
+      expect(await events()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre: Ajoute un filtre", bugId: null } }, { work: { request: "Une idée", bugId: null } }] });
+      expect(await ctx.db.select().from(queueTasks)).toEqual([]);
+      expect((await queue()).devAgentId).toBe(DEV_ID);
     });
 
-    it("refuses an empty request with 400 and a project that does not exist with 404", async () => {
+    it("refuses a project with no dev agent with 409 no_dev_agent, an empty request with 400, no such project with 404", async () => {
       // Act
+      const none = await add({ request: "Ajoute un filtre" });
+      await recordDevAgent();
       const empty = await add({ request: "  " });
       const nowhere = await request(ctx.app).post(`${base("nope")}/tasks`).send({ request: "x" });
 
       // Assert
+      expect(none.status).toBe(409);
+      expect(none.body.code).toBe("no_dev_agent");
       expect(empty.status).toBe(400);
       expect(nowhere.status).toBe(404);
     });
 
-    it("refuses an idea already in the queue with 409 already_queued, and takes it again once its task is « À voir »", async () => {
+    it("hands an open bug's fix with its id, once while it waits for the dev agent or in the queue; checks the project Selo Ops' own", async () => {
       // Arrange
-      const origin = { kind: "idea", key: "2026-01-01-abc" };
-      await added("Une idée", { origin });
-
-      // Act
-      const again = await add({ request: "Une idée", origin });
-      ctx.answerLaunch(() => Promise.reject(new LaunchError("launch-failed", "boom")));
-      await tick();
-      const afterFailure = await add({ request: "Une idée", origin });
-
-      // Assert
-      expect(again.status).toBe(409);
-      expect(again.body.code).toBe("already_queued");
-      expect(afterFailure.status).toBe(201);
-    });
-
-    it("checks a bug is open and the project Selo Ops' own", async () => {
-      // Arrange
+      await recordDevAgent();
       const open = buildBug();
       const fixed = buildBug({ id: "20261117-090000-2", status: "fixed" });
-      ctx.bugs.write(`${open.id}.json`, open);
-      ctx.bugs.write(`${fixed.id}.json`, fixed);
+      const queued = buildBug({ id: "20261117-090000-3" });
+      for (const b of [open, fixed, queued]) ctx.bugs.write(`${b.id}.json`, b);
       const other = slash(ctx.code.repo("ledger-api"));
       ctx.seed.project(buildProjectFile({ root: other }));
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [projectId]: { sessionId: DEV_ID, predecessors: [] }, [rootKeyOf(other)]: { sessionId: SECOND_ID, predecessors: [] } } }).onConflictDoUpdate({ target: appSettings.key, set: { value: { [projectId]: { sessionId: DEV_ID, predecessors: [] }, [rootKeyOf(other)]: { sessionId: SECOND_ID, predecessors: [] } } } });
+      await ctx.db.insert(queueTasks).values({ id: "5d0c8a3e-2f1b-4c7d-9e6a-0b4f3c2d1e01", projectId, position: 1, title: "Fix", request: "Corrige", origin: "launch", launch: { folder: root, command: "Corrige", title: "Fix", isAutoMode: true, bugId: queued.id }, launcher: DEV_ID, createdAt: new Date("2026-01-01T00:00:00.000Z") });
+      await parallelism(0).expect(204);
 
       // Act
       const ok = await add({ request: "Corrige", origin: { kind: "bug", key: open.id } });
+      const twice = await add({ request: "Corrige", origin: { kind: "bug", key: open.id } });
+      const inQueue = await add({ request: "Corrige", origin: { kind: "bug", key: queued.id } });
       const notOpen = await add({ request: "Corrige", origin: { kind: "bug", key: fixed.id } });
       const elsewhere = await request(ctx.app).post(`${base(rootKeyOf(other))}/tasks`).send({ request: "Corrige", origin: { kind: "bug", key: open.id } });
 
       // Assert
-      expect(ok.status).toBe(201);
+      expect(ok.status).toBe(202);
+      expect((await events())[DEV_ID]).toEqual([{ work: { request: "Corrige", bugId: open.id } }]);
+      expect(twice.body.code).toBe("already_queued");
+      expect(inQueue.body.code).toBe("already_queued");
       expect(notOpen.body.code).toBe("bug_not_open");
       expect(elsewhere.status).toBe(422);
+    });
+
+    it("takes the body the bug monitor's instructions give, for a bug the person sent it (`bug-monitor` BR-07)", async () => {
+      // Arrange: the monitor fills the body its first prompt gives; the send left the bug open.
+      await recordDevAgent();
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: true } }).expect(200);
+      const bug = buildBug();
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      await request(ctx.app).post(`/v1/bugs/${bug.id}/send`).expect(200);
+      const prompt = bugMonitorInstructionsOf({ bugsDir: ctx.bugs.dir, apiUrl: "http://127.0.0.1:3000", root });
+      const template = /body (\{"request".*?\}\}) \(with curl/.exec(prompt)![1]!;
+      const body = template.replace("{fixPrompt}", "Corrige le tri.").replace("{sessionId}", "4f0d").replace("{bug id}", bug.id);
+
+      // Act
+      const res = await request(ctx.app).post(`${base()}/tasks`).send(JSON.parse(body) as object);
+
+      // Assert
+      expect(res.status).toBe(202);
+      expect((await events())[DEV_ID]).toEqual([{ work: { request: expect.stringContaining("Corrige le tri. Read the session 4f0d") as unknown, bugId: bug.id } }]);
     });
   });
 
@@ -148,8 +179,10 @@ describe("task queue", () => {
   describe("the dequeue on the watch's tick", () => {
     it("starts the first task « En file », one per tick, in the project's checkout with --worktree, in auto mode, named after its title", async () => {
       // Arrange
+      await parallelism(0).expect(204);
       await added("Ajoute un filtre", { title: "Filtre" });
       await added("Ajoute un tri");
+      await parallelism(2).expect(204);
 
       // Act
       await tick();
@@ -181,6 +214,7 @@ describe("task queue", () => {
 
     it("respects « Tâches en parallèle », starts none « En pause » nor while the CLI mode is off", async () => {
       // Arrange
+      await parallelism(0).expect(204);
       await added("Un");
       await added("Deux");
       await parallelism(1).expect(204);
@@ -207,7 +241,7 @@ describe("task queue", () => {
       expect(cliOff.tasks.map((t) => t.state)).toEqual(["queued"]);
     });
 
-    it("names a bug's task's bug, which turns « lancé » under the monitor", async () => {
+    it("names a bug's task's bug, which turns « lancé »", async () => {
       // Arrange
       const bug = buildBug();
       ctx.bugs.write(`${bug.id}.json`, bug);
@@ -255,8 +289,10 @@ describe("task queue", () => {
 
     it("puts a refused or failed start « À voir » with its reason, freeing its place", async () => {
       // Arrange
-      await added("Un");
       ctx.answerLaunch(() => Promise.reject(new LaunchError("launch-failed", "boom")));
+      await parallelism(0).expect(204);
+      await added("Un");
+      await parallelism(2).expect(204);
 
       // Act
       await tick();
@@ -269,8 +305,8 @@ describe("task queue", () => {
 
     it("never starts a task twice when its session id stays unknown, « À voir » after an hour", async () => {
       // Arrange
-      await added("Un");
       ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: null, sessionId: null }));
+      await added("Un");
 
       // Act
       await tick();
@@ -357,6 +393,7 @@ describe("task queue", () => {
   describe("move, requeue, remove", () => {
     it("moves a task « En file » one place, refuses a started one", async () => {
       // Arrange
+      await parallelism(0).expect(204);
       await added("Un");
       const two = await added("Deux");
       const three = await added("Trois");
@@ -364,6 +401,7 @@ describe("task queue", () => {
       // Act
       await request(ctx.app).post(`${base()}/tasks/${three.id}/move`).send({ direction: "up" }).expect(204);
       await request(ctx.app).post(`${base()}/tasks/${two.id}/move`).send({ direction: "down" }).expect(204);
+      await parallelism(1).expect(204);
       await tick();
       const order = (await queue()).tasks.map((t) => [t.title, t.state]);
       const startedId = (await queue()).tasks[0]!.id;
@@ -380,9 +418,10 @@ describe("task queue", () => {
 
     it("puts a task « À voir » back at the end, its next start a new session; refuses one not « À voir »", async () => {
       // Arrange
-      const one = await added("Un");
       ctx.answerLaunch(() => Promise.reject(new LaunchError("launch-failed", "boom")));
+      const one = await added("Un");
       await tick();
+      await parallelism(0).expect(204);
       const two = await added("Deux");
 
       // Act
@@ -403,6 +442,7 @@ describe("task queue", () => {
       const one = await added("Un");
       await tick();
       session(LAUNCHED_SESSION_ID, "job-done", worktree());
+      await parallelism(0).expect(204);
       const two = await added("Deux");
       const other = slash(ctx.code.repo("ledger-api"));
       ctx.seed.project(buildProjectFile({ root: other }));

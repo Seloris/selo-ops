@@ -211,7 +211,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends an open bug to the bug monitor: the bug turns launched and a fix request is queued with its events */
+        /** Sends an open bug to the bug monitor: a fix request is queued with its events, which the monitor hands to the dev agent; the bug stays open */
         post: {
             parameters: {
                 query?: never;
@@ -223,7 +223,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The bug, launched */
+                /** @description The bug, still open */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -456,7 +456,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The sessions, projects and each project's agents */
+                /** @description The sessions, projects, each project's agents and the tasks « En file » of the task queues */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -467,6 +467,7 @@ export interface paths {
                             projects: components["schemas"]["Project"][];
                             plugins: components["schemas"]["InstalledPlugin"][];
                             agents: components["schemas"]["Agent"][];
+                            queued: components["schemas"]["QueuedSessionRow"][];
                         };
                     };
                 };
@@ -1627,7 +1628,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a Claude Code session in the background, Remote Control on, the command as its first prompt */
+        /** Start a Claude Code session in the background, Remote Control on, the command as its first prompt, or put it in its project's task queue while its places are full (never a landing nor an orchestrator) */
         post: {
             parameters: {
                 query?: never;
@@ -1652,6 +1653,15 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
+                /** @description The session waits « En file » in the project's task queue */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QueuedSession"];
+                    };
+                };
                 /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange */
                 400: {
                     headers: {
@@ -1670,7 +1680,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running) */
+                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running), or a fix of that bug already waits in the task queue (already_queued) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2594,7 +2604,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a task at the end of the project's queue, typed or made from an idea or a bug */
+        /** Hand a work to the project's dev agent, typed or made from an idea or a bug, as a prompt: it starts it as its child, through the queue (`dev-agent` BR-10) */
         post: {
             parameters: {
                 query?: never;
@@ -2610,13 +2620,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The task added */
-                201: {
+                /** @description The work handed to the dev agent */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["QueueTask"];
+                        "application/json": components["schemas"]["HandedWork"];
                     };
                 };
                 /** @description An empty or too long request, a too long title, or an invalid origin */
@@ -2637,7 +2647,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description A task made from that idea or bug is « En file », « En cours » or « À merger » (already_queued), or the bug is not open (bug_not_open) */
+                /** @description The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent or in the queue (already_queued), or the bug is not open (bug_not_open) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3218,6 +3228,7 @@ export interface components {
             seloOpsProject: {
                 id: string;
                 folder: string;
+                devAgentId: string | null;
             } | null;
         };
         BugEntry: {
@@ -3495,6 +3506,22 @@ export interface components {
         AgentKind: "bugMonitor" | "devAgent";
         /** @enum {string|null} */
         AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
+        QueuedSessionRow: {
+            taskId: string;
+            targetId: string;
+            projectId: string | null;
+            folder: string;
+            request: string;
+            name: string;
+            launcher: components["schemas"]["Launcher"];
+            launcherName: string | null;
+            parentId: string | null;
+            position: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        Launcher: "person" | "dev-agent" | "orchestrator";
         DevAgent: {
             sessionId: string;
         };
@@ -3584,6 +3611,10 @@ export interface components {
             name: string;
             folder: string;
         };
+        QueuedSession: {
+            taskId: string;
+            position: number;
+        };
         LaunchSession: {
             folder: string;
             command: string;
@@ -3600,6 +3631,7 @@ export interface components {
             bugId?: string;
             landing?: string;
             model?: components["schemas"]["LaunchModel"];
+            isFromPerson?: boolean;
         };
         /** @enum {string|null} */
         LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
@@ -3801,18 +3833,19 @@ export interface components {
             places: number;
             parallelism: number;
             isCliLaunch: boolean;
+            devAgentId: string | null;
         };
         QueueTask: {
             id: string;
             title: string;
             request: string;
             /** @enum {string} */
-            origin: "typed" | "idea" | "bug";
+            origin: "typed" | "idea" | "bug" | "launch";
             originKey: string | null;
             /** @enum {string} */
             state: "queued" | "running" | "to-land" | "landed" | "to-check";
             /** @enum {string|null} */
-            reason: "failed" | "unknown-session" | "done" | "stopped" | "archived" | "gone" | null;
+            reason: "failed" | "unknown-session" | "done" | "turn-ended" | "stopped" | "archived" | "gone" | null;
             error: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -3820,6 +3853,12 @@ export interface components {
             startedAt: string | null;
             sessionId: string | null;
             sessionState: components["schemas"]["SessionState"] & (string | null);
+            launcher: components["schemas"]["Launcher"];
+            launcherName: string | null;
+            position: number | null;
+        };
+        HandedWork: {
+            devAgentId: string;
         };
         AddQueueTask: {
             title?: string;

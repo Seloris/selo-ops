@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { commandOf, EMPTY_FORM } from "../../sessions/ui/newSession.ts";
 import type { ConversationMessage } from "../../sessions/data/conversation.ts";
-import { bugsNotedIn, deleteErrorText, directFixOf, folderErrorText, filterBugs, filterCounts, fixAvailability, fixPresetOf, fixRequestOf, monitorCount, queueAvailability, openCount, readErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
+import { bugsNotedIn, deleteErrorText, folderErrorText, filterBugs, filterCounts, fixAvailability, fixRequestOf, fixTextOf, monitorCount, openCount, readErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
 
 const bug = (overrides: Partial<Bug> = {}): Bug => ({
   id: "20261117-101500-1",
@@ -18,9 +17,9 @@ const bug = (overrides: Partial<Bug> = {}): Bug => ({
   ...overrides,
 });
 describe("fixAvailability", () => {
-  const project = { id: "C--code-selo-ops", folder: "C:/code/selo-ops" };
+  const project = { id: "C--code-selo-ops", folder: "C:/code/selo-ops", devAgentId: "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" };
 
-  it("is ready for an open bug while new sessions can start and Selo Ops' project is found", () => {
+  it("is ready for an open bug while new sessions can start and Selo Ops' project has a dev agent", () => {
     expect(fixAvailability(bug(), project, null)).toBe("ready");
   });
 
@@ -32,6 +31,7 @@ describe("fixAvailability", () => {
     expect(fixAvailability(bug(), null, "cliOff")).toBe("cliOff");
     expect(fixAvailability(bug(), null, "apiDown")).toBe("apiDown");
     expect(fixAvailability(bug(), null, null)).toBe("noProject");
+    expect(fixAvailability(bug(), { ...project, devAgentId: null }, null)).toBe("noDevAgent");
   });
 });
 
@@ -40,19 +40,6 @@ describe("fixRequestOf", () => {
     expect(fixRequestOf("/selo-flow:pilot  Garde le filtre au retour")).toBe("Garde le filtre au retour");
     expect(fixRequestOf("Garde le filtre au retour")).toBe("Garde le filtre au retour");
     expect(fixRequestOf("  /selo-flow:pilot\nGarde le filtre")).toBe("Garde le filtre");
-  });
-});
-
-describe("fixPresetOf", () => {
-  it("opens on the pilot choosing the lane, in a new worktree, with no question, whatever the remembered choices", () => {
-    const remembered = { ...EMPTY_FORM, mode: "simple" as const, card: "quick" as const, newWorktree: false, questions: "all" as const };
-    expect(commandOf({ ...remembered, ...fixPresetOf(bug({ fixPrompt: "/selo-flow:pilot Garde le filtre" })) })).toBe(
-      "/selo-flow:pilot Garde le filtre Read the session 5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214 it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. — worktree --questions none",
-    );
-  });
-
-  it("locks the agent on the bug monitor", () => {
-    expect(fixPresetOf(bug())).toMatchObject({ agent: "bugMonitor", isAgentLocked: true });
   });
 });
 
@@ -160,28 +147,10 @@ describe("bugsNotedIn", () => {
   });
 });
 
-describe("directFixOf", () => {
-  it("starts the pilot in fastlane, in a new worktree, with no question, in Selo Ops' checkout, the bug named", () => {
-    const fix = directFixOf(bug({ fixPrompt: "/selo-flow:pilot Le solde ignore les avoirs" }), { id: "C--code-selo-ops", folder: "C:/code/selo-ops" });
-    expect(fix).toEqual({
-      projectId: "C--code-selo-ops",
-      body: {
-        folder: "C:/code/selo-ops",
-        command:
-          "/selo-flow:pilot Le solde ignore les avoirs Read the session 5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214 it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it. --fastlane --worktree --questions none",
-        title: "Le solde ignore les avoirs",
-        isAutoMode: true,
-        bugId: "20261117-101500-1",
-      },
-    });
-  });
-});
-
-describe("queueAvailability (bugs FR-10)", () => {
-  it("disables « Mettre en file » while the bug's task is in the file, else follows « Lancer la correction »", () => {
-    expect(queueAvailability("ready", false)).toBe("ready");
-    expect(queueAvailability("ready", true)).toBe("queued");
-    expect(queueAvailability("cliOff", false)).toBe("cliOff");
-    expect(queueAvailability("hidden", true)).toBe("hidden");
+describe("fixTextOf", () => {
+  it("asks the fix with the session it was found in to read first, without the pilot command", () => {
+    expect(fixTextOf(bug({ fixPrompt: "/selo-flow:pilot Le solde ignore les avoirs" }))).toBe(
+      "Le solde ignore les avoirs Read the session 5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214 it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.",
+    );
   });
 });

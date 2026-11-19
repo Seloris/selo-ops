@@ -17,25 +17,31 @@ const TASK_COLORS: Record<QueueTask["state"], string> = { queued: "--land-orphan
 export const taskColor = (state: QueueTask["state"]) => `var(${TASK_COLORS[state]})`;
 export const taskStateLabel = (state: QueueTask["state"]) => t(`workbench.task.state.${state}` as MessageKey);
 // « Idée », « Bug », none when typed.
-export const originLabel = (origin: QueueTask["origin"]) => (origin === "typed" ? null : t(`workbench.task.origin.${origin}` as MessageKey));
+export const originLabel = (origin: QueueTask["origin"]) => (origin === "typed" || origin === "launch" ? null : t(`workbench.task.origin.${origin}` as MessageKey));
+// `workbench` FR-13: who asked for the task: « Toi », « Agent dev », else the orchestrator's name.
+export const launcherText = (task: Pick<QueueTask, "launcher" | "launcherName">) =>
+  task.launcher === "person" ? t("workbench.task.launcher.person") : task.launcher === "dev-agent" ? t("workbench.task.launcher.devAgent") : (task.launcherName ?? t("workbench.task.launcher.orchestrator"));
+// `workbench` FR-13: a request's first line, trimmed.
+export const firstLineOf = (request: string) => request.trim().split(/\r?\n/)[0] ?? "";
 // `task-queue` BR-02: why a task reads « À voir », a failed start by its problem's code.
 export const reasonText = (task: Pick<QueueTask, "reason" | "error">) =>
   task.reason === null ? null : task.reason === "failed" ? t("workbench.task.reason.failed", { reason: errorText(task.error) }) : t(`workbench.task.reason.${task.reason}` as MessageKey);
 
 // `workbench` FR-13: « En cours » and « À merger » first, then « En file » in their order, then « À voir » and « Mergée »;
 // the API gives them in that order already.
-export const isStarted = (task: Pick<QueueTask, "state">) => task.state !== "queued";
+// workbench FR-14, FR-16: a task or an idea goes to the project's dev agent: none recorded, both buttons wait for one
+// (a queue not read yet blocks nothing).
+export const handOffBlock = (queue: Pick<Queue, "devAgentId"> | undefined): string | null => (queue?.devAgentId === null ? t("workbench.queue.noDevAgent") : null);
 
-// `workbench` FR-16, `bugs` FR-10: an idea or a bug once in the file while its task is not done.
-export const isQueuedFrom = (tasks: readonly Pick<QueueTask, "origin" | "originKey" | "state">[], origin: "idea" | "bug", key: string) =>
-  tasks.some((task) => task.origin === origin && task.originKey === key && (task.state === "queued" || task.state === "running" || task.state === "to-land"));
+export const isStarted = (task: Pick<QueueTask, "state">) => task.state !== "queued";
 
 // `workbench` FR-13: « En pause », then 1 to 5.
 export const PARALLELISM_CHOICES = [0, 1, 2, 3, 4, 5] as const;
 export const parallelismLabel = (n: number) => (n === 0 ? t("workbench.queue.paused") : String(n));
 
 // `workbench` FR-01, FR-03: the address parameters that open a project's Atelier, on a segment or on an entry.
-export const workbenchParams = (projectId: string, tab: Tab, entry?: string): Record<string, string> => ({ atelier: projectId, tab, ...(entry === undefined ? {} : { entry }) });
+// sessions-live FR-113: on « File », `entry` is the task picked.
+export const workbenchParams = (projectId: string, tab: Tab, entry?: string): Record<string, string> => ({ atelier: projectId, tab, ...(entry === undefined ? {} : tab === "queue" ? { task: entry } : { entry }) });
 
 // `project` BR-07: an orphan entry reads « Orphelin », whatever selo wrote.
 export const statusOf = (e: Pick<LandingEntry, "status" | "isOrphan">): EntryStatus => (e.isOrphan ? "orphan" : e.status);

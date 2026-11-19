@@ -38,11 +38,18 @@
               },
               "folder": {
                 "type": "string"
+              },
+              "devAgentId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
-              "folder"
+              "folder",
+              "devAgentId"
             ]
           }
         },
@@ -1317,6 +1324,76 @@
           null
         ]
       },
+      "QueuedSessionRow": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folder": {
+            "type": "string"
+          },
+          "request": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "launcher": {
+            "$ref": "#/components/schemas/Launcher"
+          },
+          "launcherName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "taskId",
+          "targetId",
+          "projectId",
+          "folder",
+          "request",
+          "name",
+          "launcher",
+          "launcherName",
+          "parentId",
+          "position",
+          "createdAt"
+        ]
+      },
+      "Launcher": {
+        "type": "string",
+        "enum": [
+          "person",
+          "dev-agent",
+          "orchestrator"
+        ]
+      },
       "DevAgent": {
         "type": "object",
         "properties": {
@@ -1726,6 +1803,22 @@
           "folder"
         ]
       },
+      "QueuedSession": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "taskId",
+          "position"
+        ]
+      },
       "LaunchSession": {
         "type": "object",
         "properties": {
@@ -1802,6 +1895,9 @@
           },
           "model": {
             "$ref": "#/components/schemas/LaunchModel"
+          },
+          "isFromPerson": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2796,13 +2892,20 @@
           },
           "isCliLaunch": {
             "type": "boolean"
+          },
+          "devAgentId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "tasks",
           "places",
           "parallelism",
-          "isCliLaunch"
+          "isCliLaunch",
+          "devAgentId"
         ]
       },
       "QueueTask": {
@@ -2822,7 +2925,8 @@
             "enum": [
               "typed",
               "idea",
-              "bug"
+              "bug",
+              "launch"
             ]
           },
           "originKey": {
@@ -2850,6 +2954,7 @@
               "failed",
               "unknown-session",
               "done",
+              "turn-ended",
               "stopped",
               "archived",
               "gone",
@@ -2891,6 +2996,22 @@
                 ]
               }
             ]
+          },
+          "launcher": {
+            "$ref": "#/components/schemas/Launcher"
+          },
+          "launcherName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
           }
         },
         "required": [
@@ -2905,7 +3026,21 @@
           "createdAt",
           "startedAt",
           "sessionId",
-          "sessionState"
+          "sessionState",
+          "launcher",
+          "launcherName",
+          "position"
+        ]
+      },
+      "HandedWork": {
+        "type": "object",
+        "properties": {
+          "devAgentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "devAgentId"
         ]
       },
       "AddQueueTask": {
@@ -2918,7 +3053,7 @@
           "request": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 19900
+            "maxLength": 9900
           },
           "origin": {
             "oneOf": [
@@ -4115,7 +4250,7 @@
     },
     "/v1/bugs/{id}/send": {
       "post": {
-        "summary": "Sends an open bug to the bug monitor: the bug turns launched and a fix request is queued with its events",
+        "summary": "Sends an open bug to the bug monitor: a fix request is queued with its events, which the monitor hands to the dev agent; the bug stays open",
         "parameters": [
           {
             "schema": {
@@ -4129,7 +4264,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The bug, launched",
+            "description": "The bug, still open",
             "content": {
               "application/json": {
                 "schema": {
@@ -4320,7 +4455,7 @@
         "summary": "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
         "responses": {
           "200": {
-            "description": "The sessions, projects and each project's agents",
+            "description": "The sessions, projects, each project's agents and the tasks « En file » of the task queues",
             "content": {
               "application/json": {
                 "schema": {
@@ -4349,13 +4484,20 @@
                       "items": {
                         "$ref": "#/components/schemas/Agent"
                       }
+                    },
+                    "queued": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QueuedSessionRow"
+                      }
                     }
                   },
                   "required": [
                     "sessions",
                     "projects",
                     "plugins",
-                    "agents"
+                    "agents",
+                    "queued"
                   ]
                 }
               }
@@ -5526,7 +5668,7 @@
     },
     "/v1/projects/{id}/sessions": {
       "post": {
-        "summary": "Start a Claude Code session in the background, Remote Control on, the command as its first prompt",
+        "summary": "Start a Claude Code session in the background, Remote Control on, the command as its first prompt, or put it in its project's task queue while its places are full (never a landing nor an orchestrator)",
         "parameters": [
           {
             "schema": {
@@ -5558,6 +5700,16 @@
               }
             }
           },
+          "202": {
+            "description": "The session waits « En file » in the project's task queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedSession"
+                }
+              }
+            }
+          },
           "400": {
             "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange",
             "content": {
@@ -5579,7 +5731,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running)",
+            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running), or a fix of that bug already waits in the task queue (already_queued)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6390,7 +6542,7 @@
     },
     "/v1/projects/{id}/queue/tasks": {
       "post": {
-        "summary": "Add a task at the end of the project's queue, typed or made from an idea or a bug",
+        "summary": "Hand a work to the project's dev agent, typed or made from an idea or a bug, as a prompt: it starts it as its child, through the queue (`dev-agent` BR-10)",
         "parameters": [
           {
             "schema": {
@@ -6412,12 +6564,12 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "The task added",
+          "202": {
+            "description": "The work handed to the dev agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QueueTask"
+                  "$ref": "#/components/schemas/HandedWork"
                 }
               }
             }
@@ -6443,7 +6595,7 @@
             }
           },
           "409": {
-            "description": "A task made from that idea or bug is « En file », « En cours » or « À merger » (already_queued), or the bug is not open (bug_not_open)",
+            "description": "The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent or in the queue (already_queued), or the bug is not open (bug_not_open)",
             "content": {
               "application/problem+json": {
                 "schema": {

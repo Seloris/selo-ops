@@ -203,10 +203,12 @@ export function SessionDetail({
       </ul>
     </Section>
   );
-  // sessions-live FR-92: « Sous-sessions », each child's badge, title and age, a click opening it.
-  const childrenSection = subSessions.length > 0 && (
-    <Section icon={<RobotIcon />} hue="muted" count={subSessions.length} title={t("sessions.detail.subSessions")} {...fold("children")}>
-      <SubSessionList sessions={subSessions} now={now} isBadge onOpen={actions.onOpen} />
+  // sessions-live FR-92: « Sous-sessions », each child's badge, title and age, a click opening it; FR-113: then its children
+  // « En file ».
+  const queuedChildren = actions.queued.filter((q) => q.parentId === s.id);
+  const childrenSection = subSessions.length + queuedChildren.length > 0 && (
+    <Section icon={<RobotIcon />} hue="muted" count={subSessions.length + queuedChildren.length} title={t("sessions.detail.subSessions")} {...fold("children")}>
+      <SubSessionList sessions={subSessions} now={now} isBadge onOpen={actions.onOpen} queued={queuedChildren} onOpenQueued={actions.onOpenQueued} />
     </Section>
   );
   const closeSection = (

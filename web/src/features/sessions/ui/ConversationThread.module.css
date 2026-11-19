@@ -90,22 +90,6 @@
   font-weight: 600;
 }
 
-.split {
-  display: inline-flex;
-}
-
-.split > button {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-/* The Dropdown's trigger, its first button (the second is its backdrop while open). */
-.split > div > button:first-child {
-  margin-left: -1px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
 .bugReason {
   flex-basis: 100%;
   font-size: 0.86em;

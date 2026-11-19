@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
-import { bugMonitorIdOf, type BugMonitor } from "../sessions/sessions.bugmonitor.js";
+import type { BugMonitor } from "../sessions/sessions.bugmonitor.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { isBugMonitorOn } from "../sessions/sessions.agents.js";
 import type { FolderOpener } from "./bugs.opener.js";
@@ -128,7 +129,7 @@ export function createBugService({
         skippedFiles: skippedFiles.sort(),
         isBugMonitorOn: await isBugMonitorOn(appSettings, projectId),
         isCliLaunchOn: await appSettings.isCliLaunch(),
-        seloOpsProject: projectId === null ? null : { id: projectId, folder: root },
+        seloOpsProject: projectId === null ? null : { id: projectId, folder: root, devAgentId: (await devAgentsByProjectOf(appSettings))[projectId] ?? null },
       };
     },
 
@@ -164,9 +165,6 @@ export function createBugService({
       if (projects.projectIdOf(root) !== projectId) throw new BusinessRuleError("bug_fix_elsewhere", "A bug's fix runs in Selo Ops' own project");
     },
 
-    // `bug-monitor` BR-07: a fix launched from « Bugs » shows under the recorded monitor; none recorded, under nothing.
-    fixParent: (): Promise<string | null> => bugMonitorIdOf(appSettings),
-
     // `bug-monitor` BR-09: once its fix session started, the bug turns « lancé » and that session is kept; a status the
     // person set during the launch stays.
     async fixLaunched(id: string, session: { sessionId: string | null; title: string }): Promise<void> {
@@ -177,28 +175,17 @@ export function createBugService({
       await appSettings.write(FIX_SESSIONS, { ...(await fixSessions()), [id]: fix });
     },
 
+    // `bug-monitor` BR-07: the bug stays open, so that the monitor's hand-off to the dev agent passes `bugs` FR-05's check;
+    // it turns « lancé » when its fix session starts (BR-09).
     async send(id: string): Promise<Bug> {
       const isMonitorOn = await isBugMonitorOn(appSettings, projects.projectIdOf(root));
       const isCliLaunchOn = await appSettings.isCliLaunch();
-      // From the read to the write, nothing awaited: two sends of one bug never both see it open.
       const entry = entryById(id);
       if (entry.bug.status !== "open") throw new ConflictError("bug_not_open", `Bug ${id} is ${entry.bug.status}, not open`);
       if (!isMonitorOn) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
       if (!isCliLaunchOn) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      const launched = setStatusOf(entry, "launched");
-      try {
-        await monitor.queueFix({ bugId: id, file: entry.file });
-      } catch (error) {
-        // The queue's failure is the one answered; a failed restore is logged, the bug then reading « lancé ».
-        try {
-          write(entry.file, entry.text);
-        } catch (restoreError) {
-          console.error(`bug ${id} not restored:`, restoreError instanceof Error ? restoreError.message : restoreError);
-        }
-        throw error;
-      }
-      await dropFixSession(id);
-      return launched;
+      await monitor.queueFix({ bugId: id, file: entry.file });
+      return entry.bug;
     },
   };
 }

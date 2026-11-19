@@ -22,7 +22,7 @@ export function queueRoutes({ queue }: { queue: QueueService }): Router {
   });
   router.post("/v1/projects/:id/queue/tasks", validate(add), async (_req, res) => {
     const { params, body } = inputOf<typeof add>(res);
-    res.status(201).json(await queue.add(params.id, body));
+    res.status(202).json(await queue.add(params.id, body));
   });
   router.post("/v1/projects/:id/queue/tasks/:task/move", validate(move), async (_req, res) => {
     const { params, body } = inputOf<typeof move>(res);

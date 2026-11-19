@@ -5,6 +5,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
+import { queueParallelism, queueTasks } from "../../src/features/queue/queue.table.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
@@ -297,6 +298,38 @@ describe("dev agent", () => {
       await vi.waitFor(() => expect(ctx.resumes.map((r) => r.sessionId)).toEqual([SUCCESSOR_ID]));
       expect(ctx.resumes[0]!.prompt.startsWith(EVENTS_TITLE)).toBe(true);
       expect(ctx.resumes[0]!.prompt).toContain(CHILD_ID);
+    });
+
+    it("moves its children waiting « En file » to the successor, never a task already started nor another's", async () => {
+      // Arrange: no place, so that the tick starts none of them (`task-queue` BR-04); the child `start` launched holds one.
+      const { watch, dev } = await start("working");
+      await ctx.db.insert(queueParallelism).values({ projectId, parallelism: 0 });
+      const task = (id: string, launcher: string, startedAt: Date | null = null) => ({
+        id,
+        projectId,
+        position: Number(id),
+        title: "Ajoute un tag",
+        request: "Ajoute un tag",
+        origin: "launch" as const,
+        launch: { folder: root, command: "Ajoute un tag", title: "Ajoute un tag", isAutoMode: true, parentSessionId: launcher },
+        launcher,
+        startedAt,
+        createdAt: ctx.clock.now(),
+      });
+      await ctx.db.insert(queueTasks).values([task("1", DEV_ID), task("2", DEV_ID, ctx.clock.now()), task("3", ORCHESTRATOR_ID)]);
+      clear();
+      move(dev, "turn-ended", { status: "ended" });
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      const rows = (await ctx.db.select().from(queueTasks).orderBy(queueTasks.position)).filter((r) => r.origin === "launch" && r.id.length === 1);
+      expect(rows.map((r) => [r.id, r.launcher, r.launch?.parentSessionId])).toEqual([
+        ["1", SUCCESSOR_ID, SUCCESSOR_ID],
+        ["2", DEV_ID, DEV_ID],
+        ["3", ORCHESTRATOR_ID, ORCHESTRATOR_ID],
+      ]);
     });
   });
 

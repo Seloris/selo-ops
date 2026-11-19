@@ -81,8 +81,6 @@ export interface NewSessionForm {
   parent: Exchange | null;
   // FR-108: « Agent », the project's agent the session starts under; null for « Aucun ».
   agent: AgentKind | null;
-  // FR-108: a bug's fix, its agent kept on the bug monitor and its project on Selo Ops' own.
-  isAgentLocked: boolean;
 }
 
 export const EMPTY_FORM: NewSessionForm = {
@@ -106,7 +104,6 @@ export const EMPTY_FORM: NewSessionForm = {
   questions: "all",
   parent: null,
   agent: null,
-  isAgentLocked: false,
 };
 
 // sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last,
@@ -234,11 +231,11 @@ export interface AgentChoice {
 }
 const AGENT_ROLES: Record<AgentKind, string> = { devAgent: "dev", bugMonitor: "bug-monitor" };
 
-// FR-108: the project's dev agent, then its bug monitor when it has one (or a bug's fix is locked on it); an agent the
-// list does not hold yet (a project with no session listed) is offered never launched, so that it can be activated.
-export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[], withMonitor: boolean): AgentChoice[] {
+// FR-108: the project's dev agent, then its bug monitor when it has one; an agent the list does not hold yet (a project
+// with no session listed) is offered never launched, so that it can be activated.
+export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[]): AgentChoice[] {
   const own = (kind: AgentKind): Agent => agents.find((a) => a.targetId === project.id && a.kind === kind) ?? { projectId: "", targetId: project.id, kind, sessionId: null, isEnabled: true, model: "default" };
-  const hasMonitor = withMonitor || agents.some((a) => a.targetId === project.id && a.kind === "bugMonitor");
+  const hasMonitor = agents.some((a) => a.targetId === project.id && a.kind === "bugMonitor");
   return [own("devAgent"), ...(hasMonitor ? [own("bugMonitor")] : [])].map((agent) => ({
     label: `${project.name}/${AGENT_ROLES[agent.kind]}`,
     agent,
@@ -247,7 +244,7 @@ export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[
 }
 
 // FR-102, FR-108: the session it starts under: the chosen agent's while it is ready, else the orchestrator named, else none.
-// A chosen agent not ready yet starts nothing (`canStartUnder`), a bug's fix aside: the API names the monitor itself.
+// A chosen agent not ready yet starts nothing (`canStartUnder`).
 export function parentOf(f: NewSessionForm, choices: readonly AgentChoice[]): Exchange | null {
   if (f.agent === null) return f.parent;
   const choice = choices.find((c) => c.agent.kind === f.agent);
@@ -255,7 +252,7 @@ export function parentOf(f: NewSessionForm, choices: readonly AgentChoice[]): Ex
 }
 
 // FR-108: a sub-session asked of an agent waits for its session, so that it never starts as a session of its own.
-export const canStartUnder = (f: NewSessionForm, choices: readonly AgentChoice[]) => f.agent === null || f.isAgentLocked || parentOf(f, choices) !== null;
+export const canStartUnder = (f: NewSessionForm, choices: readonly AgentChoice[]) => f.agent === null || parentOf(f, choices) !== null;
 
 export function commandOf(f: NewSessionForm): string {
   if (f.mode === "simple") return simpleCommand(f);
