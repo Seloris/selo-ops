@@ -113,6 +113,14 @@
   overflow-wrap: anywhere;
 }
 
+/* workbench FR-18: the fix toast's hint, as on the Bugs page. */
+.hint {
+  margin: 0;
+  font-size: 0.93em;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 /* workbench FR-03: below 1100 px one column, the detail in the list's place while an item is open. */
 @media (max-width: 1099px) {
   .content {

@@ -13,6 +13,10 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Toast, type ToastTone } from "../../../shared/ui/Toast.tsx";
+import { BugsFailure, useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
+import { BugDetail, BugGone } from "../../bugs/ui/BugDetail.tsx";
+import { BugList } from "../../bugs/ui/BugList.tsx";
+import { filterBugs, fixAvailability, fixTextOf, staleText, type Bug } from "../../bugs/ui/bugView.ts";
 import { useProjectChangelogQuery } from "../../projects/data/useProjectChangelogQuery.ts";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { ChangelogTimeline } from "../../projects/ui/ChangelogTimeline.tsx";
@@ -24,6 +28,7 @@ import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/new
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { launchModelsOf } from "../../settings/ui/launchModels.ts";
+import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { useHandOffMutation, useIdeasQuery, useLandingsQuery, useLandMutation, useLaunchLandingMutation, useOpenWorktreeMutation, useRemoveLandingMutation, WorkbenchFailure } from "../data/useWorkbench.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
 import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
@@ -32,6 +37,7 @@ import styles from "./WorkbenchModal.module.css";
 interface ToastState {
   id: number;
   title: string;
+  hint?: string;
   tone: ToastTone;
 }
 
@@ -41,11 +47,15 @@ const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? err
 const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
 
 // `workbench` FR-01 to FR-12: a project's Dashboard Projet, in a window over the page it was opened from; its landing entries and
-// its ideas, the segment and the item picked kept in the address (`?tab=`, `?entry=`, `?idea=`, beside `?atelier=`), its journal on the right.
+// its ideas, in Selo Ops' own project its open bugs (FR-17, FR-18), the segment and the item picked kept in the address (`?tab=`,
+// `?entry=`, `?idea=`, `?bug=`, beside `?atelier=`), its journal on the right.
 // `isInline`: in Sessions live, in the zone of the session's detail, the list usable beside it.
 export function WorkbenchModal({ projectId, isInline = false, onClose }: { projectId: string; isInline?: boolean; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
-  const tab = tabOf(params.get("tab"));
+  // `workbench` FR-01, FR-17: « Bugs » once the bug list is read and names this project as Selo Ops' own (`bugs` FR-05).
+  const bugs = useBugsQuery();
+  const hasBugs = bugs.data !== undefined && bugs.data.seloOpsProject?.id === projectId;
+  const tab = tabOf(params.get("tab"), hasBugs);
   const landings = useLandingsQuery(projectId);
   const ideas = useIdeasQuery(projectId);
   const handOff = useHandOffMutation(projectId);
@@ -69,7 +79,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const [launching, setLaunching] = useState<Idea | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const shownQuestions = useShownProjectQuestions(launching !== null);
-  const showToast = (title: string, tone: ToastTone) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, title, tone }));
+  const showToast = (title: string, tone: ToastTone, hint?: string) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, title, tone, ...(hint === undefined ? {} : { hint }) }));
 
   const project = projects.data?.projects.find((p) => p.id === projectId) ?? null;
   const mode = settings.data?.effective.mode ?? null;
@@ -80,7 +90,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const ideaParam = params.get("idea");
   const selectedEntry = entries.find((e) => e.worktree === entryParam) ?? null;
   const selectedIdea = ideaList.find((idea) => ideaKey(idea) === ideaParam) ?? null;
-  const isSelected = tab === "landings" ? entryParam !== null : tab === "ideas" && ideaParam !== null;
+  const bugParam = params.get("bug");
+  const openBugs = filterBugs(bugs.data?.bugs ?? [], "open", "");
+  // `workbench` FR-18: the detail stays on its bug once it turns « lancé », out of the segment's list.
+  const selectedBug = bugs.data?.bugs.find((b) => b.id === bugParam) ?? null;
+  const fixBlock = newSessionBlock(cliLaunch.data, cliLaunch.isError || cliLaunch.failureCount > 0);
+  const isSelected = { landings: entryParam, ideas: ideaParam, bugs: bugParam }[tab] !== null;
 
   const setParam = (changes: Record<string, string | null>) =>
     setParams((p) => {
@@ -91,7 +106,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       }
       return next;
     });
-  const back = () => setParam({ entry: null, idea: null });
+  const back = () => setParam({ entry: null, idea: null, bug: null });
   const toggleJournal = () => {
     writeStored(JOURNAL_KEY, !isJournalFolded);
     setJournalFolded(!isJournalFolded);
@@ -129,6 +144,19 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         onError: (error) => showToast(t("workbench.handOff.failed", { reason: errorText(codeOf(error)) }), "danger"),
       },
     );
+  // `workbench` FR-18: a bug's fix handed to Selo Ops' dev agent, as `bugs` FR-05 does.
+  const handFix = (bug: Bug) =>
+    handOff.mutate(
+      { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id } },
+      {
+        onSuccess: () => showToast(t("bugs.fix.toast"), "done", t("bugs.fix.toastHint")),
+        onError: (error) => showToast(t("bugs.fix.failed", { reason: errorText(codeOf(error)) }), "danger"),
+      },
+    );
+  const copyId = async (id: string) => {
+    const isCopied = await copyText(id);
+    showToast(t(isCopied ? "bugs.toast.copiedId" : "bugs.toast.copyFailed"), isCopied ? "done" : "danger");
+  };
   // `workbench` FR-09: the session started closes the window; a failed start keeps it open.
   const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, name, model }: LaunchRequest) =>
     launch.mutate(
@@ -142,6 +170,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     );
 
   const listOf = (current: Tab) => {
+    // `workbench` FR-17: shown only once read, so a failed refresh keeps the list as last read.
+    if (current === "bugs")
+      return (
+        <>
+          {bugs.isError && <ErrorMessage>{staleText(bugs.error instanceof BugsFailure ? bugs.error.code : null)}</ErrorMessage>}
+          {openBugs.length === 0 ? <EmptyState>{t("workbench.bugs.empty")}</EmptyState> : <BugList bugs={openBugs} selectedId={bugParam} now={now} hasProject={false} onSelect={(id) => setParam({ bug: id })} />}
+        </>
+      );
     if (current === "ideas") {
       if (ideas.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
       if (!ideas.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(ideas.error)) })}</ErrorMessage>;
@@ -161,6 +197,22 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   };
 
   const detailOf = (current: Tab) => {
+    if (current === "bugs") {
+      if (selectedBug !== null)
+        return (
+          <BugDetail
+            bug={selectedBug}
+            now={now}
+            fixAvailability={fixAvailability(selectedBug, bugs.data?.seloOpsProject ?? null, fixBlock)}
+            onFix={() => handFix(selectedBug)}
+            isFixPending={handOff.isPending}
+            onCopyId={() => void copyId(selectedBug.sessionId)}
+            onBack={back}
+          />
+        );
+      if (bugParam !== null) return <BugGone onBack={back} />;
+      return openBugs.length > 0 && <EmptyState>{t("bugs.detail.choose")}</EmptyState>;
+    }
     if (current === "ideas") {
       if (selectedIdea !== null)
         return (
@@ -218,9 +270,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               options={[
                 { value: "landings" as const, label: t("workbench.tab.landings", { count: entries.length }) },
                 { value: "ideas" as const, label: t("workbench.tab.ideas", { count: ideaList.length }) },
+                ...(hasBugs ? [{ value: "bugs" as const, label: t("workbench.tab.bugs", { count: openBugs.length }) }] : []),
               ]}
               value={tab}
-              onChange={(next) => setParam({ tab: next, entry: null, idea: null })}
+              onChange={(next) => setParam({ tab: next, entry: null, idea: null, bug: null })}
             />
           </div>
           <main className={styles.content}>
@@ -292,7 +345,11 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         }}
         onCancel={() => setRemoving(null)}
       />
-      {toast && <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)} />}
+      {toast && (
+        <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.hint ? 6_000 : 3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)}>
+          {toast.hint && <span className={styles.hint}>{toast.hint}</span>}
+        </Toast>
+      )}
     </Modal>
   );
 }

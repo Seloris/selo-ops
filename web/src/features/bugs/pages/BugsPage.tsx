@@ -54,7 +54,7 @@ export function BugsPage() {
       else next.set("bug", id);
       return next;
     });
-  const showToast = (next: Omit<ToastState, "id">) => setToast({ id: Date.now(), ...next });
+  const showToast = (next: Omit<ToastState, "id">) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, ...next }));
 
   const data = query.data;
   // bugs FR-05: every fix handed to Selo Ops' own project's dev agent (`dev-agent` BR-10).
@@ -151,7 +151,13 @@ export function BugsPage() {
                     </Button>
                   </div>
                 ) : (
-                  <BugList bugs={shown} selectedId={selectedId} now={now} onSelect={select} />
+                  <BugList
+                    bugs={shown}
+                    selectedId={selectedId}
+                    now={now}
+                    fix={{ availabilityOf: (bug) => fixAvailability(bug, data.seloOpsProject, block), isPending: handOff.isPending, onFix: handFix }}
+                    onSelect={select}
+                  />
                 )}
               </>
             )}
@@ -164,14 +170,16 @@ export function BugsPage() {
                 fixAvailability={fixAvailability(selected, data.seloOpsProject, block)}
                 onFix={() => handFix(selected)}
                 isFixPending={handOff.isPending}
-                isStatusPending={setStatus.isPending}
-                statusErrorText={isStatusForSelected && setStatus.isError ? statusErrorText(failureCode(setStatus.error)) : null}
-                onStatus={(status) => setStatus.mutate({ id: selected.id, status })}
-                onCopyId={() => void copyId(selected.sessionId)}
-                onDelete={() => {
-                  remove.reset();
-                  setDeleting(selected);
+                manage={{
+                  isStatusPending: setStatus.isPending,
+                  statusErrorText: isStatusForSelected && setStatus.isError ? statusErrorText(failureCode(setStatus.error)) : null,
+                  onStatus: (status) => setStatus.mutate({ id: selected.id, status }),
+                  onDelete: () => {
+                    remove.reset();
+                    setDeleting(selected);
+                  },
                 }}
+                onCopyId={() => void copyId(selected.sessionId)}
                 onBack={() => select(null)}
               />
             ) : selectedId !== null ? (

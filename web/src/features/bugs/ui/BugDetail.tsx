@@ -15,19 +15,24 @@ import styles from "./BugDetail.module.css";
 
 const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
 
+// bugs FR-06, FR-09: « Statut » and « Supprimer », on the Bugs page only.
+export interface BugManagement {
+  isStatusPending: boolean;
+  statusErrorText: string | null;
+  onStatus(status: Bug["status"]): void;
+  onDelete(): void;
+}
+
 // bugs FR-02, FR-05, FR-06, FR-09: one bug's facts, its texts as Claude's Markdown, « Lancer la correction » on an open
-// one, « Statut » and « Supprimer ».
+// one, « Statut » and « Supprimer »; without `manage` (`workbench` FR-18), « Ouvrir dans Bugs » in their place.
 export function BugDetail({
   bug,
   now,
   fixAvailability,
   onFix,
   isFixPending,
-  isStatusPending,
-  statusErrorText,
-  onStatus,
+  manage,
   onCopyId,
-  onDelete,
   onBack,
 }: {
   bug: Bug;
@@ -35,11 +40,8 @@ export function BugDetail({
   fixAvailability: FixAvailability;
   onFix(): void;
   isFixPending: boolean;
-  isStatusPending: boolean;
-  statusErrorText: string | null;
-  onStatus(status: Bug["status"]): void;
+  manage?: BugManagement;
   onCopyId(): void;
-  onDelete(): void;
   onBack(): void;
 }) {
   const fixReasonId = useId();
@@ -100,39 +102,47 @@ export function BugDetail({
             {t("bugs.fix.button")}
           </Button>
         )}
-        <Dropdown
-          size="sm"
-          trigger={t("bugs.status.button", { status: statusLabel(bug.status) })}
-          isOpen={isStatusOpen}
-          onToggle={() => setStatusOpen((open) => !open)}
-          onClose={() => setStatusOpen(false)}
-          closeLabel={t("app.toast.close")}
-          panelLabel={t("bugs.status.panel")}
-        >
-          {STATUSES.map((status) => (
-            <DropdownItem
-              key={status}
-              icon={<span className={styles.menuDot} style={{ "--bug-color": statusColor(status) } as CSSProperties} aria-hidden="true" />}
-              label={statusLabel(status)}
-              tag={status === bug.status ? t("bugs.status.current") : undefined}
-              disabled={status === bug.status || isStatusPending}
-              onSelect={() => {
-                setStatusOpen(false);
-                onStatus(status);
-              }}
-            />
-          ))}
-        </Dropdown>
-        <Button variant="danger" size="sm" onClick={onDelete}>
-          {t("bugs.delete.button")}
-        </Button>
+        {manage === undefined ? (
+          <Link className={styles.link} to={`/bugs?${new URLSearchParams({ bug: bug.id }).toString()}`}>
+            {t("bugs.detail.openInBugs")}
+          </Link>
+        ) : (
+          <>
+            <Dropdown
+              size="sm"
+              trigger={t("bugs.status.button", { status: statusLabel(bug.status) })}
+              isOpen={isStatusOpen}
+              onToggle={() => setStatusOpen((open) => !open)}
+              onClose={() => setStatusOpen(false)}
+              closeLabel={t("app.toast.close")}
+              panelLabel={t("bugs.status.panel")}
+            >
+              {STATUSES.map((status) => (
+                <DropdownItem
+                  key={status}
+                  icon={<span className={styles.menuDot} style={{ "--bug-color": statusColor(status) } as CSSProperties} aria-hidden="true" />}
+                  label={statusLabel(status)}
+                  tag={status === bug.status ? t("bugs.status.current") : undefined}
+                  disabled={status === bug.status || manage.isStatusPending}
+                  onSelect={() => {
+                    setStatusOpen(false);
+                    manage.onStatus(status);
+                  }}
+                />
+              ))}
+            </Dropdown>
+            <Button variant="danger" size="sm" onClick={manage.onDelete}>
+              {t("bugs.delete.button")}
+            </Button>
+          </>
+        )}
       </div>
       {fixAvailability !== "hidden" && fixAvailability !== "ready" && (
         <p id={fixReasonId} className={styles.reason}>
           {fixBlockText(fixAvailability)}
         </p>
       )}
-      {statusErrorText !== null && <ErrorMessage>{statusErrorText}</ErrorMessage>}
+      {manage !== undefined && manage.statusErrorText !== null && <ErrorMessage>{manage.statusErrorText}</ErrorMessage>}
       <Section title={t("bugs.detail.description")} text={bug.description} />
       <Section title={t("bugs.detail.evidence")} text={bug.evidence} />
       <Section title={t("bugs.detail.fixPrompt")} text={bug.fixPrompt} />

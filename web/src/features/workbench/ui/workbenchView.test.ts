@@ -18,12 +18,19 @@ describe("handOffBlock (workbench FR-16)", () => {
 
 describe("workbenchView", () => {
   it("opens on « PR » unless the address names the ideas, the former « File » and journal being no segment", () => {
-    expect(tabOf(null)).toBe("landings");
-    expect(tabOf("nope")).toBe("landings");
-    expect(tabOf("ideas")).toBe("ideas");
-    expect(tabOf("landings")).toBe("landings");
-    expect(tabOf("queue")).toBe("landings");
-    expect(tabOf("changelog")).toBe("landings");
+    expect(tabOf(null, false)).toBe("landings");
+    expect(tabOf("nope", false)).toBe("landings");
+    expect(tabOf("ideas", false)).toBe("ideas");
+    expect(tabOf("landings", false)).toBe("landings");
+    expect(tabOf("queue", false)).toBe("landings");
+    expect(tabOf("changelog", false)).toBe("landings");
+  });
+
+  it("keeps « Bugs » only in Selo Ops' own project's Dashboard Projet, else opens « PR » (workbench FR-01, FR-17)", () => {
+    expect(tabOf("bugs", true)).toBe("bugs");
+    expect(tabOf("bugs", false)).toBe("landings");
+    expect(tabOf("ideas", true)).toBe("ideas");
+    expect(tabOf(null, true)).toBe("landings");
   });
 
   it("reads an orphan entry « Orphelin » whatever its status", () => {

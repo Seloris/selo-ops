@@ -6,7 +6,7 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 
 ## Header
 
-- **FR-01** — The Dashboard Projet is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind: on Projects, over the whole page, a click outside closing it; on Sessions live, in the zone of a session's detail, over the open session or in its place when none is open, the list compact on its left and usable (`sessions-live` FR-82; in the full screen of `sessions-live` FR-37, over the centre and the panel), so that the person keeps the sessions in sight (below 1024 px, over the whole page as on Projects); « Fermer » or Échap close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « PR · {n} » and « Idées · {n} », the one chosen kept in the address, « PR » on opening (an address naming another segment opens « PR »), the project's « Journal » beside them on the right (FR-12).
+- **FR-01** — The Dashboard Projet is a project's window, opened over the page where the person is (Projects, Sessions live) without leaving it, so that the page stays as it was behind: on Projects, over the whole page, a click outside closing it; on Sessions live, in the zone of a session's detail, over the open session or in its place when none is open, the list compact on its left and usable (`sessions-live` FR-82; in the full screen of `sessions-live` FR-37, over the centre and the panel), so that the person keeps the sessions in sight (below 1024 px, over the whole page as on Projects); « Fermer » or Échap close it, and the address keeps it open (back closes it): its header names the project and its effective mode (« Mode : Manuel », `settings` BR-08), then two segments « PR · {n} » and « Idées · {n} », and in Selo Ops' own project's Dashboard Projet only (the export's project for Selo Ops' checkout, as `bugs` FR-05 finds it) a third, « Bugs · {n} » (FR-17), the one chosen kept in the address, « PR » on opening (an address naming another segment, or « Bugs » in another project's Dashboard Projet, opens « PR »), the project's « Journal » beside them on the right (FR-12).
 
 ## Pull requests
 
@@ -23,6 +23,11 @@ A project's workbench: the worktrees whose work waits to land and the ideas note
 - **FR-08** — « Idées » lists the project's ideas (`project` BR-08) in the file's order, each with its title (its text cut when it has none), scope and date; none says « Aucune idée notée ».
 - **FR-09** — A click on an idea opens its detail (title, scope, date, text) with « Lancer », which opens the « Nouvelle session » window (`sessions-live` FR-44) on this project with the idea's title and text as its request, not sent, every choice open to change.
 - **FR-16** — An idea's detail (FR-09) also offers « Confier au dev », which hands the idea's title and text, as « Lancer » fills them, to the project's dev agent (`dev-agent` BR-10), with the toast « Idée confiée à l'agent dev : il la lance aussitôt », a refusal said in the toast « Idée non confiée : {raison} »; disabled while the project has no dev agent, « Démarre l'agent dev du projet (« Agent dev » dans Sessions live) pour lui confier des idées » on hover.
+
+## Bugs
+
+- **FR-17** — « Bugs » lists the bug list's « ouvert » bugs (`bug-monitor` BR-06), {n} counting them, newest first, each with its title, status and age, read again every 5 s; none says « Aucun bug ouvert », and a failed read keeps the list as last read under a message saying so, worded as `bugs` FR-07 words it.
+- **FR-18** — A click on a bug opens its detail beside the list (in its place below 1100 px, with « Tous les bugs » to go back), the address keeping it: its facts and texts as `bugs` FR-02 shows them, and « Lancer la correction » with its toasts, its disabled reasons and its « Correction lancée … Ouvrir » line, as `bugs` FR-05 does; the detail stays on its bug once it turns « lancé », and a bug no longer in the bug list says so; « Statut » and « Supprimer » stay on the Bugs page, reached by « Ouvrir dans Bugs ».
 
 ## Journal
 
