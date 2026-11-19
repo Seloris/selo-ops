@@ -9,7 +9,7 @@ import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.b
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildBug, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -97,6 +97,8 @@ describe("dev agent", () => {
       expect(launched!.command.startsWith(`${DEV_AGENT_REQUEST}\n\n`)).toBe(true);
       expect(launched!.command).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
       expect(launched!.command).toContain("landing question");
+      // `session` BR-47: its landing child shows under the session that developed the work, still its own child.
+      expect(launched!.command).toContain("still your own child");
       expect(await recorded()).toEqual({ [projectId]: { sessionId: DEV_ID, predecessors: [] } });
       expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: DEV_ID, request: DEV_AGENT_REQUEST, launchedAt: ctx.clock.now() }]);
       expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: DEV_ID, name: DEV_NAME, updatedAt: ctx.clock.now() }]);
@@ -731,6 +733,126 @@ describe("dev agent", () => {
         expect(before.find((s) => s.id === LANDING_ID)).toMatchObject({ isLanding: true, landingOf: null });
         expect(after.find((s) => s.id === LANDING_ID)).toMatchObject({ isLanding: true, landingOf: FREE_ID });
         expect(after.find((s) => s.id === FREE_ID)).toMatchObject({ landedBy: LANDING_ID, landingEntry: { worktree: WORKTREE, status: "ready" } });
+      });
+
+      // `session` BR-47: the session that developed the work, found at the launch, is the landing's parent on the list.
+      const developing = (extra: Partial<SessionFile> = {}) =>
+        ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done" }), ...extra }));
+      const launchAsDevAgent = () =>
+        request(ctx.app)
+          .post(`/v1/projects/${projectId}/sessions`)
+          .send({ folder: root, command: "Land the worktree tag-filter", title: "Land tag-filter", isAutoMode: true, landing: WORKTREE, parentSessionId: DEV_ID })
+          .expect(201);
+
+      it("shows a landing the dev agent launched under the session that developed the work, its events still going to the dev agent", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        developing();
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+        await launchAsDevAgent();
+        const landing = file(LANDING_ID, "working");
+        const watch = ctx.watch();
+        await watch.tick();
+
+        // Act
+        const during = await list();
+        move(landing, "job-done");
+        await watch.tick();
+
+        // Assert
+        expect(during.find((s) => s.id === LANDING_ID)?.parentId).toBe(FREE_ID);
+        expect(await ctx.db.select({ developingSessionId: sessionLandings.developingSessionId }).from(sessionLandings)).toEqual([{ developingSessionId: FREE_ID }]);
+        expect(await ctx.db.select({ parentId: sessionParents.parentId }).from(sessionParents).where(eq(sessionParents.sessionId, LANDING_ID))).toEqual([{ parentId: DEV_ID }]);
+        // `session` BR-44: the developing session keeps its own state while its landing works.
+        expect(during.find((s) => s.id === FREE_ID)?.state).toBe("job-done");
+        const events = await queued();
+        expect(events[DEV_ID]?.filter((e) => e.sessionId === LANDING_ID)).toEqual([expect.objectContaining({ sessionId: LANDING_ID, state: "job-done" })]);
+        expect(events[FREE_ID]).toBeUndefined();
+      });
+
+      it("leaves a landing the dev agent launched under the dev agent when no session developed the work", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: `${root}/.claude/worktrees/other`, current: buildRun({ phase: "job-done", commits: [{ sha: "e5f6a7b", subject: "feat: other" }] }) }));
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+
+        // Act
+        await launchAsDevAgent();
+        file(LANDING_ID, "working");
+        const sessions = await list();
+
+        // Assert
+        expect(sessions.find((s) => s.id === LANDING_ID)?.parentId).toBe(DEV_ID);
+        expect(await ctx.db.select({ developingSessionId: sessionLandings.developingSessionId }).from(sessionLandings)).toEqual([{ developingSessionId: null }]);
+      });
+
+      // `session` BR-40: the developing session, a named child of the dev agent, stays listed while its landing runs.
+      it("archives a consulted developing session in « Job done » only once the landing shown under it is done", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        await launchChild(DEV_ID, FREE_ID);
+        const dev = file(FREE_ID, "working", { current: buildRun({ phase: "working", commits: [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] }) });
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+        await launchAsDevAgent();
+        const landing = file(LANDING_ID, "working");
+        const watch = ctx.watch();
+        await watch.tick();
+
+        // Act
+        move(dev, "job-done");
+        await watch.tick();
+        await request(ctx.app).put(`/v1/sessions/${FREE_ID}/consulted`).send({ runId: dev.current!.id }).expect(204);
+        await watch.tick();
+        const whileLanding = await ctx.db.select().from(sessionArchives);
+        move(landing, "job-done");
+        await watch.tick();
+
+        // Assert
+        expect((await list()).find((s) => s.id === LANDING_ID)?.parentId).toBe(FREE_ID);
+        expect(whileLanding).toEqual([]);
+        expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([FREE_ID]);
+      });
+
+      it("shows a landing launched from the Dashboard Projet under the session that developed the work, its events waking no one", async () => {
+        // Arrange
+        seedWorktree();
+        entry();
+        // Found by its commit, from another folder; an orchestrator, so that only the landing's launcher could be sent its events.
+        developing({ root, current: buildRun({ phase: "job-done", commits: [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] }) });
+        await ctx.db.insert(sessionOrchestrators).values({ sessionId: FREE_ID, request: "Ajoute un tag", launchedAt: ctx.clock.now() });
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+        await request(ctx.app).post(`/v1/projects/${projectId}/landings/${WORKTREE}/launch`).expect(201);
+        const landing = file(LANDING_ID, "working");
+        const watch = ctx.watch();
+        await watch.tick();
+
+        // Act
+        const during = await list();
+        move(landing, "job-done");
+        await watch.tick();
+
+        // Assert
+        expect(during.find((s) => s.id === LANDING_ID)?.parentId).toBe(FREE_ID);
+        expect(await queued()).toEqual({});
+      });
+
+      it("leaves a landing launched from the Dashboard Projet with no parent when no session developed the work", async () => {
+        // Arrange
+        seedWorktree();
+        entry();
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+
+        // Act
+        await request(ctx.app).post(`/v1/projects/${projectId}/landings/${WORKTREE}/launch`).expect(201);
+        file(LANDING_ID, "working");
+        const sessions = await list();
+
+        // Assert
+        expect(sessions.find((s) => s.id === LANDING_ID)?.parentId).toBeNull();
+        expect(await ctx.db.select({ developingSessionId: sessionLandings.developingSessionId }).from(sessionLandings)).toEqual([{ developingSessionId: null }]);
       });
 
       it("gives the landing and the session it lands the version the landing gives, planned until its changelog heading is written", async () => {

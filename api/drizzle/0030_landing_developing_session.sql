@@ -1,0 +1,1 @@
+ALTER TABLE "session_landings" ADD COLUMN "developing_session_id" text;

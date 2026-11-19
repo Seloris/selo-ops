@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { landingVersionOf, parseIdeas } from "../../src/features/projects/projects.landings.js";
+import { developingSessionOf, landingVersionOf, parseIdeas } from "../../src/features/projects/projects.landings.js";
+import { buildRun, buildSessionFile } from "../factories.js";
 
 // `project` BR-08: the ideas of `.planning/ideas.md`, read in the file's order.
 
@@ -57,5 +58,52 @@ describe("landingVersionOf", () => {
     expect(landingVersionOf(base(["## 1.0 — 2026-11-18", `- ${line}`]), null, true)).toBeNull();
     expect(landingVersionOf(base([...intro, "## 1.0 — 2026-11-18", `- ${line} More.`]), line, false)).toBeNull();
     expect(landingVersionOf(base([`- ${line}`, "## 1.0 — 2026-11-18"]), line, false)).toBeNull();
+  });
+});
+
+// `session` BR-47: the session that developed a landing's work, found at its launch.
+describe("developingSessionOf", () => {
+  const worktree = "C:/code/ledger-api/.claude/worktrees/tag-filter";
+  const committed = (sha: string) => buildRun({ commits: [{ sha, subject: "feat(home): tag filter" }] });
+
+  it("takes the session whose folder is the entry's worktree or lies in it, however spelled, the most recently written of several", () => {
+    // Arrange
+    const older = buildSessionFile({ root: `${worktree}/api`, writtenAt: "2026-01-01T10:00:00.000Z" });
+    const newer = buildSessionFile({ root: "C:\\code\\ledger-api\\.claude\\worktrees\\tag-filter\\", writtenAt: "2026-01-01T11:00:00.000Z" });
+    const elsewhere = buildSessionFile({ root: "C:/code/ledger-api", current: committed("a1b2c3d"), writtenAt: "2026-01-01T12:00:00.000Z" });
+
+    // Act
+    const found = developingSessionOf([older, newer, elsewhere], worktree, "a1b2c3d");
+    const inSubfolder = developingSessionOf([older, elsewhere], worktree, "a1b2c3d");
+
+    // Assert
+    expect(found).toBe(newer.sessionId);
+    expect(inSubfolder).toBe(older.sessionId);
+  });
+
+  it("else takes the session whose commits, any run's, hold the entry's commit, a prefix either way, the most recently written", () => {
+    // Arrange
+    const longer = buildSessionFile({ root: "C:/code/ledger-api", current: null, runs: [committed("a1b2c3d4e5f6")], writtenAt: "2026-01-01T10:00:00.000Z" });
+    const shorter = buildSessionFile({ root: "C:/code/other", current: committed("a1b2c3d"), writtenAt: "2026-01-01T11:00:00.000Z" });
+    const unrelated = buildSessionFile({ root: "C:/code/ledger-api", current: committed("e5f6a7b"), writtenAt: "2026-01-01T12:00:00.000Z" });
+
+    // Act
+    const byShortSha = developingSessionOf([longer, unrelated], worktree, "a1b2c3d");
+    const byLongSha = developingSessionOf([shorter, longer, unrelated], worktree, "a1b2c3d4e5f6a7b8");
+
+    // Assert
+    expect(byShortSha).toBe(longer.sessionId);
+    expect(byLongSha).toBe(shorter.sessionId);
+  });
+
+  it("finds none when no session is in the worktree nor holds the commit", () => {
+    // Arrange
+    const other = buildSessionFile({ root: "C:/code/ledger-api/.claude/worktrees/tag-filter-2", current: committed("e5f6a7b") });
+
+    // Act
+    const found = developingSessionOf([other], worktree, "a1b2c3d");
+
+    // Assert
+    expect(found).toBeNull();
   });
 });

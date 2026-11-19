@@ -32,7 +32,7 @@ export function createLaunchService({
   apiUrl,
   clock,
 }: {
-  projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry" | "projectIdsHolding">;
+  projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry" | "projectIdsHolding" | "developingSession">;
   sessions: Pick<SessionService, "lastExchange" | "list">;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "sessionModel">;
   launcher: SessionLauncher;
@@ -154,11 +154,13 @@ export function createLaunchService({
           console.error("orchestrator not recorded:", error instanceof Error ? error.message : error);
         }
       }
-      // `session` BR-47: the landing and the session it lands, that one looked up at later reads while the export does not
-      // show it; the session started whatever the record does.
+      // `session` BR-47: the landing, the session it lands, that one looked up at later reads while the export does not
+      // show it, and the session that developed the work, its parent on the list, the launcher's link above kept for its
+      // events (BR-41); the session started whatever the record does.
       if (sessionId !== null && landed !== null) {
         try {
-          await landings.save({ sessionId, worktree: landed.worktree, worktreePath: landed.path, sha: landed.sha, landedSessionId: landed.sessionId, changelog: landed.changelog, linkedAt: clock.now() });
+          const developingSessionId = projects.developingSession(landed);
+          await landings.save({ sessionId, worktree: landed.worktree, worktreePath: landed.path, sha: landed.sha, landedSessionId: landed.sessionId, developingSessionId, changelog: landed.changelog, linkedAt: clock.now() });
         } catch (error) {
           console.error("landing link not recorded:", error instanceof Error ? error.message : error);
         }

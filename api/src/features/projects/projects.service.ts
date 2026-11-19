@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { FolderOpener } from "../bugs/bugs.opener.js";
-import { landedSessionOf, parseIdeas, pathKey, type LandingReader } from "./projects.landings.js";
+import { developingSessionOf, landedSessionOf, parseIdeas, pathKey, type LandingReader } from "./projects.landings.js";
 import type { ExportBlueprint, ExportSheet, OpsExportReader, ProjectFile, SessionFile } from "../sessions/sessions.export.js";
 import type { PlanningReader } from "./projects.planning.js";
 import type { SlotReader } from "./projects.slots.js";
@@ -300,6 +300,8 @@ export function createProjectService({
     },
     // `session` BR-47, `dev-agent` BR-07: one entry, by the worktree it names.
     landingEntry: (id: string, worktree: string): ReadEntry => entryOf(id, worktree).entry,
+    // `session` BR-47: the session that developed an entry's work, whatever its project, at the landing's launch.
+    developingSession: (entry: { path: string; sha: string }): string | null => developingSessionOf(checkoutsOf().sessions, entry.path, entry.sha),
     // `dev-agent` BR-07: the « Prêt » entries, not orphan, of the projects named, the export read once, their sessions not
     // looked up.
     readyLandings: (ids: ReadonlySet<string>): { projectId: string; entries: ReadEntry[] }[] =>

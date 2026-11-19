@@ -112,6 +112,9 @@ export const sessionLandings = pgTable("session_landings", {
   worktreePath: text().notNull(),
   sha: text().notNull(),
   landedSessionId: text(),
+  // The session that developed the work, found at the launch: the landing's parent on the list, its launcher's link
+  // (`session_parents`) still routing its events (BR-41); null when none was found or recorded before.
+  developingSessionId: text(),
   // The entry's changelog entry, as landing.mjs wrote it, to find the version the landing gave (sessions-live FR-105).
   changelog: text(),
   linkedAt: timestamp({ withTimezone: true }).notNull(),

@@ -770,6 +770,8 @@ export function createSessionService({
         }),
       );
       const landingOfId = new Map(landingLinksNow.map((l) => [l.sessionId, l.landedSessionId]));
+      // `session` BR-47: a landing shows under the session that developed its work, found at its launch.
+      const developingOf = new Map(landingLinksNow.flatMap((l) => (l.developingSessionId === null ? [] : [[l.sessionId, l.developingSessionId] as const])));
       const landedById = new Map<string, string>();
       for (const l of [...landingLinksNow].sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime())) if (l.landedSessionId !== null) landedById.set(l.landedSessionId, l.sessionId);
       const entriesByRepo = new Map<string, LandingEntryFile[]>();
@@ -798,7 +800,7 @@ export function createSessionService({
         note: noteOf.get(session.id) ?? null,
         name: nameOf.get(session.id) ?? null,
         // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
-        parentId: monitorIds.has(session.id) ? null : (parentOf.get(session.id) ?? null),
+        parentId: monitorIds.has(session.id) ? null : (developingOf.get(session.id) ?? parentOf.get(session.id) ?? null),
         isOrchestrator: orchestratorRequestOf.has(session.id),
         isBugMonitor: session.id === bugMonitorId,
         isBugAnalysis: bugAnalysisIds.has(session.id),
@@ -859,7 +861,8 @@ export function createSessionService({
       // `session` BR-44: a parent whose named child still works reads « En cours »; only its state, `canReply` keeps its
       // own run's (BR-28) so that its children's events still reach it.
       const namedChildren = new Set(parentLinks.filter((p) => p.how === "named").map((p) => p.sessionId));
-      const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (s.state === "working" || s.state === "starting")).map((s) => s.parentId));
+      // A landing holds the session whose launch named it, not the one it shows under (BR-47).
+      const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (s.state === "working" || s.state === "starting")).map((s) => (monitorIds.has(s.id) ? null : parentOf.get(s.id))));
       const isCarried = (s: Session) => !s.isClosed && (s.state === "turn-ended" || s.state === "job-done") && heldBy.has(s.id);
       const carried = listed.map((s) => (isCarried(s) ? { ...s, state: "working" as const } : s));
       const followedSessions: Session[] = [];
@@ -981,8 +984,14 @@ export function createSessionService({
       for (const s of list) if (s.isArchived) awaitingArchive.delete(key(s));
       const waiting = list.filter((l) => awaitingArchive.has(key(l)) && l.state === "job-done" && l.landingEntry === null);
       if (waiting.length === 0) return;
-      const named = new Set((await parents.list()).filter((p) => p.how === "named").map((p) => p.sessionId));
-      const openParents = new Set(list.filter((c) => !c.isArchived && named.has(c.id)).map((c) => c.parentId));
+      // A named child holds the session whose launch named it (`session_parents`), not the one it shows under; a landing still
+      // running also holds the session it shows under (BR-47), so that the merge never loses its parent on the list.
+      const notArchived = new Set(list.filter((c) => !c.isArchived).map((c) => c.id));
+      const isLandingRunning = (c: Session) => c.isLanding && !c.isArchived && !c.isClosed && c.state !== "job-done" && c.state !== "stopped";
+      const openParents = new Set([
+        ...(await parents.list()).filter((p) => p.how === "named" && notArchived.has(p.sessionId)).map((p) => p.parentId),
+        ...list.filter(isLandingRunning).map((c) => c.parentId),
+      ]);
       const ready = waiting.filter((l) => !openParents.has(l.id));
       if (ready.length === 0) return;
       const consulted = new Map((await consultations.list()).map((c) => [c.sessionId, c.runId]));
