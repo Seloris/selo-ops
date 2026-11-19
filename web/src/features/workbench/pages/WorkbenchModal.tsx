@@ -54,8 +54,8 @@ import { multiActionStates, multiErrorText } from "../ui/multiAction.ts";
 import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
 import { TodoDetail, TodoList } from "../ui/TodoParts.tsx";
 import { launchBlock, type TodoItem, type TodoSize } from "../ui/todoView.ts";
-import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList } from "../ui/WorkbenchParts.tsx";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, tabOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
+import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList, LandButtons, LandingQueue } from "../ui/WorkbenchParts.tsx";
+import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, tabOf, waitingOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -321,6 +321,22 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         {landings.data.skippedFiles.length > 0 && (
           <p className={styles.skipped}>{tn("workbench.landings.skipped", landings.data.skippedFiles.length, { files: landings.data.skippedFiles.join(", ") })}</p>
         )}
+        <LandingQueue
+          running={landings.data.runningLanding}
+          waiting={waitingOf(entries)}
+          isAuto={mode === "auto"}
+          actionsOf={(e) => (
+            <LandButtons
+              entry={e}
+              land={landAvailability(e, mode, agent)}
+              isLandPending={land.isPending}
+              onLand={() => sendLand(e)}
+              launch={launchAvailability(e, landings.data?.isLandingRunning)}
+              isLaunchPending={launchLanding.isPending}
+              onLaunch={() => startLanding(e)}
+            />
+          )}
+        />
         {entries.length === 0 ? <EmptyState>{t("workbench.landings.empty")}</EmptyState> : <EntryList entries={entries} selected={entryParam} now={now} onSelect={(w) => setParam({ entry: w })} />}
       </>
     );

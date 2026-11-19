@@ -484,7 +484,7 @@ describe("projects", () => {
       const { root } = seedRepoWithWorktree();
 
       // Act, Assert
-      expect((await landings(rootKeyOf(root)).expect(200)).body).toEqual({ entries: [], skippedFiles: [], isLandingRunning: false });
+      expect((await landings(rootKeyOf(root)).expect(200)).body).toEqual({ entries: [], skippedFiles: [], isLandingRunning: false, runningLanding: null });
       await landings("nope").expect(404);
     });
 

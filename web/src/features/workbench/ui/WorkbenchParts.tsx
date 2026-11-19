@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -6,7 +6,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
-import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry, type LaunchAvailability } from "./workbenchView.ts";
+import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry, type LaunchAvailability, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 const ageOf = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
@@ -94,29 +94,7 @@ export function EntryDetail({
         </p>
       )}
       <div className={styles.actions}>
-        {land !== "hidden" && (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={land === "noAgent" || land === "requested" || isAsked(entry) || isLandPending}
-            title={land === "noAgent" ? t("workbench.land.noAgent") : undefined}
-            aria-describedby={land === "noAgent" || land === "agentOff" ? reasonId : undefined}
-            onClick={onLand}
-          >
-            {t("workbench.land.button")}
-          </Button>
-        )}
-        {launch !== "hidden" && (
-          <Button
-            variant={land === "hidden" || land === "noAgent" ? "primary" : "quiet"}
-            size="sm"
-            disabled={launch === "launched" || launch === "running" || isLaunchPending}
-            title={launch === "launched" ? t("workbench.launch.launched") : launch === "running" ? t("workbench.launch.running") : undefined}
-            onClick={onLaunch}
-          >
-            {t("workbench.launch.button")}
-          </Button>
-        )}
+        <LandButtons entry={entry} land={land} isLandPending={isLandPending} onLand={onLand} launch={launch} isLaunchPending={isLaunchPending} onLaunch={onLaunch} reasonId={reasonId} />
         {entry.sessionId !== null ? (
           <Link className={styles.link} to={sessionLink(entry.sessionId)}>
             {t("workbench.detail.session")}
@@ -161,6 +139,101 @@ export function EntryDetail({
         </section>
       )}
     </article>
+  );
+}
+
+// `workbench` FR-04, FR-11: « Merger » and « Lancer le merge », in an entry's detail and on its row of the landing queue (FR-25);
+// `reasonId`: the detail's note of a missing or switched-off dev agent, said on hover where there is none.
+export function LandButtons({
+  entry,
+  land,
+  isLandPending,
+  onLand,
+  launch,
+  isLaunchPending,
+  onLaunch,
+  reasonId,
+}: {
+  entry: LandingEntry;
+  land: LandAvailability;
+  isLandPending: boolean;
+  onLand(): void;
+  launch: LaunchAvailability;
+  isLaunchPending: boolean;
+  onLaunch(): void;
+  reasonId?: string;
+}) {
+  const hasReason = land === "noAgent" || land === "agentOff";
+  return (
+    <>
+      {land !== "hidden" && (
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={land === "noAgent" || land === "requested" || isAsked(entry) || isLandPending}
+          title={land === "noAgent" ? t("workbench.land.noAgent") : land === "agentOff" && reasonId === undefined ? t("workbench.land.agentOff") : undefined}
+          aria-describedby={hasReason ? reasonId : undefined}
+          onClick={onLand}
+        >
+          {t("workbench.land.button")}
+        </Button>
+      )}
+      {launch !== "hidden" && (
+        <Button
+          variant={land === "hidden" || land === "noAgent" ? "primary" : "quiet"}
+          size="sm"
+          disabled={launch === "launched" || launch === "running" || isLaunchPending}
+          title={launch === "launched" ? t("workbench.launch.launched") : launch === "running" ? t("workbench.launch.running") : undefined}
+          onClick={onLaunch}
+        >
+          {t("workbench.launch.button")}
+        </Button>
+      )}
+    </>
+  );
+}
+
+// `workbench` FR-25: the landing running now, then the entries waiting, oldest first; « en attente » in mode « Auto », their
+// land buttons otherwise; nothing when there is neither.
+export function LandingQueue({
+  running,
+  waiting,
+  isAuto,
+  actionsOf,
+}: {
+  running: RunningLanding;
+  waiting: LandingEntry[];
+  isAuto: boolean;
+  actionsOf(entry: LandingEntry): ReactNode;
+}) {
+  const titleId = useId();
+  if (running === null && waiting.length === 0) return null;
+  return (
+    <section className={styles.queue} aria-labelledby={titleId}>
+      <h3 id={titleId} className={styles.heading}>
+        {t("workbench.queue.title")}
+      </h3>
+      <ol className={styles.queueList}>
+        {running !== null && (
+          <li className={styles.queueItem}>
+            <Tag size="sm" color={statusColor("landing")}>
+              {t("workbench.queue.running")}
+            </Tag>
+            <span className={styles.project}>{running.worktree}</span>
+            <Link className={styles.link} to={sessionLink(running.sessionId)}>
+              {t("workbench.detail.session")}
+            </Link>
+          </li>
+        )}
+        {waiting.map((e) => (
+          <li key={e.worktree} className={styles.queueItem}>
+            <span className={styles.project}>{e.worktree}</span>
+            <span className={styles.queueSubject}>{e.subject}</span>
+            {isAuto ? <Tag size="sm">{t("workbench.queue.waiting")}</Tag> : <span className={styles.actions}>{actionsOf(e)}</span>}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

@@ -233,3 +233,36 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* `workbench` FR-25: the landing queue, above the entries. */
+.queue {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+}
+
+.queueList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queueItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.93em;
+}
+
+.queueSubject {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

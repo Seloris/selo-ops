@@ -2500,12 +2500,31 @@
           },
           "isLandingRunning": {
             "type": "boolean"
+          },
+          "runningLanding": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "worktree": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId",
+              "worktree"
+            ]
           }
         },
         "required": [
           "entries",
           "skippedFiles",
-          "isLandingRunning"
+          "isLandingRunning",
+          "runningLanding"
         ]
       },
       "LandingEntry": {

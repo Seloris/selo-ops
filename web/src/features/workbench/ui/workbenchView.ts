@@ -3,6 +3,7 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 
 export type LandingEntry = components["schemas"]["LandingEntry"];
 export type Idea = components["schemas"]["Idea"];
+export type RunningLanding = components["schemas"]["LandingsResponse"]["runningLanding"];
 export type Tab = "landings" | "todos" | "ideas" | "bugs";
 export type EntryStatus = "ready" | "landing" | "failed" | "orphan";
 export type SeloMode = "manual" | "supervised" | "auto";
@@ -49,6 +50,10 @@ export type LaunchAvailability = "hidden" | "launched" | "running" | "ready";
 
 export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "isLaunched">, isLandingRunning = false): LaunchAvailability =>
   statusOf(e) !== "ready" ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
+
+// `workbench` FR-25: the « Prêt » entries not orphan whose landing session was not launched, oldest first.
+export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
+  entries.filter((e) => statusOf(e) === "ready" && !e.isLaunched).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
 
 // `workbench` FR-04: « Demandé à l'agent dev » on a « Prêt » entry whose « Merger » was sent.
 export const isAsked = (e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested">) => e.isRequested && statusOf(e) === "ready";

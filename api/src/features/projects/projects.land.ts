@@ -33,7 +33,8 @@ export function createLandService({
   queueLand,
   launch,
   launchedLandings,
-  isLandingRunning,
+  isLandingStarting,
+  runningLandingSession,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write">;
   projects: Pick<ProjectService, "readyLandings" | "landingEntry" | "landings" | "rootOf">;
@@ -43,8 +44,11 @@ export function createLandService({
   queueLand: (devAgentId: string, land: Land) => Promise<unknown>;
   // `workbench` FR-11: Selo Ops' launch (`session` BR-24), and the landing sessions it launched (`session` BR-47, BR-49).
   launch: (projectId: string, input: LaunchSession) => Promise<LaunchedSession>;
-  launchedLandings: () => Promise<{ worktreePath: string; sha: string }[]>;
-  isLandingRunning: (projectId: string) => Promise<boolean>;
+  launchedLandings: () => Promise<{ sessionId: string; worktree: string; worktreePath: string; sha: string }[]>;
+  // `workbench` FR-11: a landing launch of the project under way, its session not known yet.
+  isLandingStarting: (projectId: string) => boolean;
+  // `workbench` FR-11, FR-25: the landing session of the project running now, if any.
+  runningLandingSession: (projectId: string) => Promise<string | null>;
 }) {
   const landOf = (e: { worktree: string; sha: string; branch: string; subject: string }, how: LandHow): Land => ({ worktree: e.worktree, sha: e.sha, branch: e.branch, subject: e.subject, how });
 
@@ -53,18 +57,23 @@ export function createLandService({
   const sentKeys = async () => sentKeysOf(sentSchema.safeParse(await appSettings.read(LANDS_SENT)).data ?? []);
 
   return {
-    // `workbench` FR-02, FR-04: the entries, each with its « Merger » sent and the last event sent for its commit.
+    // `workbench` FR-02, FR-04, FR-25: the entries, each with its « Merger » sent and the last event sent for its commit, and
+    // the landing running now.
     async landings(projectId: string): Promise<LandingsResponse> {
       const { entries, skippedFiles } = projects.landings(projectId);
       const sent = await sentKeys();
-      const launched = new Set((await launchedLandings()).map((l) => `${l.worktreePath}@${l.sha}`));
+      const launchedList = await launchedLandings();
+      const launched = new Set(launchedList.map((l) => `${l.worktreePath}@${l.sha}`));
+      const runningId = await runningLandingSession(projectId);
+      const running = launchedList.find((l) => l.sessionId === runningId);
       const listed = new Set(entries.map((e) => keyOf(projectId, e)));
       // A yes is forgotten once its entry goes or its commit changes.
       const asked = new Set(await requested((keys) => keys.filter((k) => !k.startsWith(`${projectId}:`) || listed.has(k))));
       return {
         entries: entries.map((e) => ({ ...e, isRequested: asked.has(keyOf(projectId, e)), lastSent: lastSentOf(sent, keyOf(projectId, e)), isLaunched: launched.has(`${e.path}@${e.sha}`) })),
         skippedFiles,
-        isLandingRunning: await isLandingRunning(projectId),
+        isLandingRunning: runningId !== null || isLandingStarting(projectId),
+        runningLanding: running === undefined ? null : { sessionId: running.sessionId, worktree: running.worktree },
       };
     },
 

@@ -210,7 +210,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     }
   };
   // `dev-agent` BR-07, `workbench` FR-04, FR-11: the queue is reached at call time, once built.
-  const land = createLandService({ appSettings, projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l), launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: () => sessionLandings.list(), isLandingRunning: launches.isLandingRunning });
+  const land = createLandService({ appSettings, projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l), launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: () => sessionLandings.list(), isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession });
   app.use(landRoutes({ land }));
   app.use(launchesRoutes({ launches }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: () => land.pending() }, clock, debounce: eventDebounce });

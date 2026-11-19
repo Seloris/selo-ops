@@ -16,6 +16,11 @@ import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 // The command opens with the skill: a prompt only quoting one (an analysis' first prompt) is no work.
 const WORK_COMMAND = /^\s*\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
 
+interface LaunchFlags {
+  isDevAgent?: boolean;
+  isBugMonitor?: boolean;
+}
+
 export function createLaunchService({
   projects,
   sessions,
@@ -52,136 +57,153 @@ export function createLaunchService({
   const devAgentOf = async (projectId: string): Promise<string | null> =>
     (await isAgentDisabled(appSettings, projectId, "devAgent")) ? null : ((await devAgentsByProjectOf(appSettings))[projectId] ?? null);
 
-  // `session` BR-49: a landing session of the project open, not archived, neither « Job done » nor « Arrêtée »; one
-  // launched and not yet seen by the export counts (BR-35).
-  const isLandingRunning = async (projectId: string): Promise<boolean> => {
-    const running = (await sessions.list()).sessions.filter((s) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped");
-    return running.length > 0 && projects.projectIdsHolding(running.map((s) => s.folder)).includes(projectId);
-  };
+  // `session` BR-49: the id of a landing session of the project open, not archived, neither « Job done » nor « Arrêtée »;
+  // one launched and not yet seen by the export counts (BR-35).
+  const runningLandingSession = async (projectId: string): Promise<string | null> =>
+    (await sessions.list()).sessions.find(
+      (s) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && projects.projectIdsHolding([s.folder]).includes(projectId),
+    )?.id ?? null;
+
+  // `session` BR-49: the projects whose landing launch is under way, marked before its first await, so that two launches
+  // racing past launchSession's checks (the person's and the dev agent's) never both start.
+  const startingLandings = new Set<string>();
+
+  // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
+  // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
+  // (`bug-monitor` BR-01), never a route's.
+  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false }: LaunchFlags = {}): Promise<LaunchedSession> {
+    if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    const target = projects.launchTarget(projectId, input.folder);
+    const name = remoteControlNameOf(target.name, input.title);
+    if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
+    // `session` BR-47: only a worktree the project's entries name.
+    const landed = input.landing === undefined ? null : projects.landingEntry(projectId, input.landing);
+    // `session` BR-49: one landing session per worktree and commit, whoever asks.
+    // shortcut: one that ended before landing keeps its commit refused until a re-squash, and one launched with no session id
+    // known is not recorded, so not refused; upgrade if seen.
+    if (landed !== null && (await landings.list()).some((l) => l.worktreePath === landed.path && l.sha === landed.sha))
+      throw new ConflictError("landing_launched", "A landing session was already launched for this commit");
+    // So that two landings never write the project's checkout at once.
+    if (landed !== null && (await runningLandingSession(projectId)) !== null) throw new ConflictError("landing_running", "Another landing session of this project is running");
+    const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
+    const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
+    // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
+    // orchestrator's instructions when there are any, within the first prompt's size; whatever the session started.
+    let exchange: string | null = null;
+    if (input.freeSessionId !== undefined) {
+      const { folder, page } = await sessions.lastExchange(input.freeSessionId);
+      if (!projects.holdsCheckout(projectId, folder)) throw new AppError(400, "exchange_other_project", "The free session belongs to another project");
+      if (page === null) throw new AppError(400, "exchange_unreadable", "The free session's exchange cannot be read");
+      const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(input.command) - argLengthOf(instructions ?? "") - 6);
+      // Below this, no text of the exchange would fit beside its header.
+      if (budget < EXCHANGE_MIN) throw new AppError(400, "exchange_no_room", "The request leaves no room for the free session's exchange");
+      exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget });
+    }
+    // `session` BR-50: the model named, else the agent's own, else « Modèle des sessions ».
+    const agent = isDevAgent ? "devAgent" : isBugMonitor ? "bugMonitor" : null;
+    const agentModel = agent === null ? "default" : await agentModelOf(appSettings, projectId, agent);
+    const model = input.model !== undefined ? input.model : agentModel !== "default" ? agentModel : await appSettings.sessionModel();
+    let id: string | null;
+    let sessionId: string | null;
+    try {
+      const { request, options } = exchange === null ? { request: input.command, options: null } : optionsApart(input.command);
+      const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
+      ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, model }));
+    } catch (error) {
+      // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
+      if (error instanceof LaunchError && error.code === "missing-binary") throw new AppError(502, "claude_not_found", error.detail ?? "");
+      if (error instanceof LaunchError && error.code === "timeout") throw new AppError(504, "launch_timeout", "");
+      throw new AppError(502, "launch_failed", error instanceof LaunchError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
+    }
+    // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once
+    // seen, and gives it all when Claude Code's session id was not known yet.
+    const jobId = jobIdOf(id);
+    if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
+    // `session` BR-35: listed from now until the export sees it; with no job id it could be neither stopped nor read.
+    if (sessionId !== null && jobId !== null) await launches.save({ sessionId, jobId, folder: target.root, request: input.title, launchedAt: clock.now() });
+    // sessions-live FR-89: the source's « Action suivante » launched; the session started whatever the record does.
+    if (input.source !== undefined) {
+      try {
+        await nextLaunches.save({ ...input.source, command: input.command, place: "new", launchedAt: clock.now() });
+      } catch (error) {
+        console.error("next action launch not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // `session` BR-38: the parent the launch named, else the « Action suivante »'s session; the session started whatever
+    // the record does. A bug's fix included (`bug-monitor` BR-07: the monitor starts no session).
+    // `dev-agent` BR-08: selo work of a project with a dev agent, started with no parent, goes under it, not free in its checkout.
+    // shortcut: any command naming a work skill counts, the person's own « Nouvelle session » included; upgrade if seen.
+    const isFreeWork = !isDevAgent && !input.parentSessionId && input.source === undefined && input.landing === undefined && WORK_COMMAND.test(input.command);
+    const devAgentParent = isFreeWork ? await devAgentOf(projectId) : null;
+    const parentId = input.parentSessionId || input.source?.sessionId || devAgentParent || undefined;
+    if (sessionId !== null && parentId !== undefined) {
+      try {
+        await parents.save({ sessionId, parentId, how: input.parentSessionId || devAgentParent ? "named" : "next", linkedAt: clock.now() });
+      } catch (error) {
+        console.error("parent link not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // `session` BR-43: the free session listed under the session it handed its exchange to, unless it has a parent
+    // already or is that session's own parent; the session started whatever the record does.
+    if (sessionId !== null && exchange !== null && input.freeSessionId !== undefined && input.freeSessionId !== parentId) {
+      try {
+        await parents.save({ sessionId: input.freeSessionId, parentId: sessionId, how: "embedded", linkedAt: clock.now() });
+      } catch (error) {
+        console.error("free session link not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // `session` BR-41: an orchestrator is sent its children's states (BR-42); the session started whatever the record does.
+    if (sessionId !== null && input.isOrchestrator === true) {
+      try {
+        await orchestrators.save({ sessionId, request: input.title, launchedAt: clock.now() });
+      } catch (error) {
+        console.error("orchestrator not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // `session` BR-47: the landing, the session it lands, that one looked up at later reads while the export does not
+    // show it, and the session that developed the work, its parent on the list, the launcher's link above kept for its
+    // events (BR-41); the session started whatever the record does.
+    if (sessionId !== null && landed !== null) {
+      try {
+        const developingSessionId = projects.developingSession(landed);
+        await landings.save({ sessionId, worktree: landed.worktree, worktreePath: landed.path, sha: landed.sha, landedSessionId: landed.sessionId, developingSessionId, changelog: landed.changelog, linkedAt: clock.now() });
+      } catch (error) {
+        console.error("landing link not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // `session` BR-37: written to the store directly, the session not being listed yet; a failure leaves it unnamed.
+    if (sessionId !== null && input.name) {
+      try {
+        await names.save({ sessionId, name: input.name, updatedAt: clock.now() });
+      } catch (error) {
+        console.error("session name not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // bugs FR-05: the bug turns « lancé » with its fix session; the session started whatever the record does.
+    if (input.bugId !== undefined) {
+      try {
+        await bugs.fixLaunched(input.bugId, { sessionId, title: input.title });
+      } catch (error) {
+        console.error("bug fix launch not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    return { id, sessionId, name, folder: target.root };
+  }
 
   return {
-    isLandingRunning,
+    // `workbench` FR-11: a landing starting counts as running, its session not known yet.
+    isLandingStarting: (projectId: string) => startingLandings.has(projectId),
+    runningLandingSession,
 
-    // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
-    // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
-    // (`bug-monitor` BR-01), never a route's.
-    async launch(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false }: { isDevAgent?: boolean; isBugMonitor?: boolean } = {}): Promise<LaunchedSession> {
-      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      const target = projects.launchTarget(projectId, input.folder);
-      const name = remoteControlNameOf(target.name, input.title);
-      if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
-      // `session` BR-47: only a worktree the project's entries name.
-      const landed = input.landing === undefined ? null : projects.landingEntry(projectId, input.landing);
-      // `session` BR-49: one landing session per worktree and commit, whoever asks.
-      // shortcut: one that ended before landing keeps its commit refused until a re-squash, and one launched with no session id
-      // known is not recorded, so not refused; upgrade if seen.
-      if (landed !== null && (await landings.list()).some((l) => l.worktreePath === landed.path && l.sha === landed.sha))
-        throw new ConflictError("landing_launched", "A landing session was already launched for this commit");
-      // So that two landings never write the project's checkout at once.
-      if (landed !== null && (await isLandingRunning(projectId))) throw new ConflictError("landing_running", "Another landing session of this project is running");
-      const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
-      const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
-      // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
-      // orchestrator's instructions when there are any, within the first prompt's size; whatever the session started.
-      let exchange: string | null = null;
-      if (input.freeSessionId !== undefined) {
-        const { folder, page } = await sessions.lastExchange(input.freeSessionId);
-        if (!projects.holdsCheckout(projectId, folder)) throw new AppError(400, "exchange_other_project", "The free session belongs to another project");
-        if (page === null) throw new AppError(400, "exchange_unreadable", "The free session's exchange cannot be read");
-        const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(input.command) - argLengthOf(instructions ?? "") - 6);
-        // Below this, no text of the exchange would fit beside its header.
-        if (budget < EXCHANGE_MIN) throw new AppError(400, "exchange_no_room", "The request leaves no room for the free session's exchange");
-        exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget });
-      }
-      // `session` BR-50: the model named, else the agent's own, else « Modèle des sessions ».
-      const agent = isDevAgent ? "devAgent" : isBugMonitor ? "bugMonitor" : null;
-      const agentModel = agent === null ? "default" : await agentModelOf(appSettings, projectId, agent);
-      const model = input.model !== undefined ? input.model : agentModel !== "default" ? agentModel : await appSettings.sessionModel();
-      let id: string | null;
-      let sessionId: string | null;
+    async launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {
+      if (input.landing === undefined) return launchSession(projectId, input, flags);
+      if (startingLandings.has(projectId)) throw new ConflictError("landing_running", "Another landing session of this project is starting");
+      startingLandings.add(projectId);
       try {
-        const { request, options } = exchange === null ? { request: input.command, options: null } : optionsApart(input.command);
-        const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
-        ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, model }));
-      } catch (error) {
-        // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
-        if (error instanceof LaunchError && error.code === "missing-binary") throw new AppError(502, "claude_not_found", error.detail ?? "");
-        if (error instanceof LaunchError && error.code === "timeout") throw new AppError(504, "launch_timeout", "");
-        throw new AppError(502, "launch_failed", error instanceof LaunchError ? (error.detail ?? "") : error instanceof Error ? error.message : String(error));
+        return await launchSession(projectId, input, flags);
+      } finally {
+        startingLandings.delete(projectId);
       }
-      // `session` BR-25: a session Selo Ops launched is a CLI one from its launch; its status file completes the rest once
-      // seen, and gives it all when Claude Code's session id was not known yet.
-      const jobId = jobIdOf(id);
-      if (sessionId !== null) await links.saveMany([{ sessionId, origin: "cli", jobId, bridgeSessionId: null, desktopSessionId: null }]);
-      // `session` BR-35: listed from now until the export sees it; with no job id it could be neither stopped nor read.
-      if (sessionId !== null && jobId !== null) await launches.save({ sessionId, jobId, folder: target.root, request: input.title, launchedAt: clock.now() });
-      // sessions-live FR-89: the source's « Action suivante » launched; the session started whatever the record does.
-      if (input.source !== undefined) {
-        try {
-          await nextLaunches.save({ ...input.source, command: input.command, place: "new", launchedAt: clock.now() });
-        } catch (error) {
-          console.error("next action launch not recorded:", error instanceof Error ? error.message : error);
-        }
-      }
-      // `session` BR-38: the parent the launch named, else the « Action suivante »'s session; the session started whatever
-      // the record does. A bug's fix included (`bug-monitor` BR-07: the monitor starts no session).
-      // `dev-agent` BR-08: selo work of a project with a dev agent, started with no parent, goes under it, not free in its checkout.
-      // shortcut: any command naming a work skill counts, the person's own « Nouvelle session » included; upgrade if seen.
-      const isFreeWork = !isDevAgent && !input.parentSessionId && input.source === undefined && input.landing === undefined && WORK_COMMAND.test(input.command);
-      const devAgentParent = isFreeWork ? await devAgentOf(projectId) : null;
-      const parentId = input.parentSessionId || input.source?.sessionId || devAgentParent || undefined;
-      if (sessionId !== null && parentId !== undefined) {
-        try {
-          await parents.save({ sessionId, parentId, how: input.parentSessionId || devAgentParent ? "named" : "next", linkedAt: clock.now() });
-        } catch (error) {
-          console.error("parent link not recorded:", error instanceof Error ? error.message : error);
-        }
-      }
-      // `session` BR-43: the free session listed under the session it handed its exchange to, unless it has a parent
-      // already or is that session's own parent; the session started whatever the record does.
-      if (sessionId !== null && exchange !== null && input.freeSessionId !== undefined && input.freeSessionId !== parentId) {
-        try {
-          await parents.save({ sessionId: input.freeSessionId, parentId: sessionId, how: "embedded", linkedAt: clock.now() });
-        } catch (error) {
-          console.error("free session link not recorded:", error instanceof Error ? error.message : error);
-        }
-      }
-      // `session` BR-41: an orchestrator is sent its children's states (BR-42); the session started whatever the record does.
-      if (sessionId !== null && input.isOrchestrator === true) {
-        try {
-          await orchestrators.save({ sessionId, request: input.title, launchedAt: clock.now() });
-        } catch (error) {
-          console.error("orchestrator not recorded:", error instanceof Error ? error.message : error);
-        }
-      }
-      // `session` BR-47: the landing, the session it lands, that one looked up at later reads while the export does not
-      // show it, and the session that developed the work, its parent on the list, the launcher's link above kept for its
-      // events (BR-41); the session started whatever the record does.
-      if (sessionId !== null && landed !== null) {
-        try {
-          const developingSessionId = projects.developingSession(landed);
-          await landings.save({ sessionId, worktree: landed.worktree, worktreePath: landed.path, sha: landed.sha, landedSessionId: landed.sessionId, developingSessionId, changelog: landed.changelog, linkedAt: clock.now() });
-        } catch (error) {
-          console.error("landing link not recorded:", error instanceof Error ? error.message : error);
-        }
-      }
-      // `session` BR-37: written to the store directly, the session not being listed yet; a failure leaves it unnamed.
-      if (sessionId !== null && input.name) {
-        try {
-          await names.save({ sessionId, name: input.name, updatedAt: clock.now() });
-        } catch (error) {
-          console.error("session name not recorded:", error instanceof Error ? error.message : error);
-        }
-      }
-      // bugs FR-05: the bug turns « lancé » with its fix session; the session started whatever the record does.
-      if (input.bugId !== undefined) {
-        try {
-          await bugs.fixLaunched(input.bugId, { sessionId, title: input.title });
-        } catch (error) {
-          console.error("bug fix launch not recorded:", error instanceof Error ? error.message : error);
-        }
-      }
-      return { id, sessionId, name, folder: target.root };
     },
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, statusOf, tabOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, statusOf, tabOf, waitingOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -104,5 +104,21 @@ describe("workbenchView", () => {
     expect(errorText("worktree_not_recorded")).not.toBe(errorText(null));
     for (const code of ["landing_launched", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout"]) expect(errorText(code)).not.toBe(errorText(null));
     expect(errorText("something")).toBe(errorText(null));
+  });
+});
+
+describe("waitingOf (workbench FR-25)", () => {
+  it("keeps the « Prêt » entries not orphan and not launched, oldest first", () => {
+    const at = (w: string, readyAt: string, rest: Partial<{ status: "ready" | "landing" | "failed"; isOrphan: boolean; isLaunched: boolean }> = {}) => ({ worktree: w, readyAt, status: "ready" as const, isOrphan: false, isLaunched: false, ...rest });
+    const entries = [
+      at("newest", "2026-11-19T10:00:00.000Z"),
+      at("oldest", "2026-11-18T10:00:00.000Z"),
+      at("launched", "2026-11-17T10:00:00.000Z", { isLaunched: true }),
+      at("orphan", "2026-11-17T10:00:00.000Z", { isOrphan: true }),
+      at("merging", "2026-11-17T10:00:00.000Z", { status: "landing" }),
+      at("failed", "2026-11-17T10:00:00.000Z", { status: "failed" }),
+    ];
+    expect(waitingOf(entries).map((e) => e.worktree)).toEqual(["oldest", "newest"]);
+    expect(waitingOf([])).toEqual([]);
   });
 });

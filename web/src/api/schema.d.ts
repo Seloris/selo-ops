@@ -3877,6 +3877,10 @@ export interface components {
             entries: components["schemas"]["LandingEntry"][];
             skippedFiles: string[];
             isLandingRunning: boolean;
+            runningLanding: {
+                sessionId: string;
+                worktree: string;
+            } | null;
         };
         LandingEntry: {
             worktree: string;

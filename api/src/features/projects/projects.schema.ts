@@ -160,6 +160,8 @@ export const landingsResponseSchema = z
     skippedFiles: z.array(z.string()),
     // `workbench` FR-11, `session` BR-49: another landing session of the project runs, so none starts now.
     isLandingRunning: z.boolean(),
+    // `workbench` FR-25: the landing session running now and the worktree it lands, null when none.
+    runningLanding: z.object({ sessionId: z.string(), worktree: z.string() }).nullable(),
   })
   .meta({ id: "LandingsResponse" });
 

@@ -988,7 +988,7 @@ describe("dev agent", () => {
 
           // Act
           const refused = await launchLanding(other.worktree);
-          const running = (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { isLandingRunning: boolean };
+          const running = (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { isLandingRunning: boolean; runningLanding: unknown };
           file(LANDING_ID, "job-done");
           ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7a1c", sessionId: FREE_ID }));
           const taken = await launchLanding(other.worktree);
@@ -997,7 +997,38 @@ describe("dev agent", () => {
           expect(refused.status).toBe(409);
           expect(refused.body.code).toBe("landing_running");
           expect(running.isLandingRunning).toBe(true);
+          expect(running.runningLanding).toEqual({ sessionId: LANDING_ID, worktree: WORKTREE });
           expect(taken.status).toBe(201);
+        });
+
+        // `session` BR-49: two launches racing, from the person and the dev agent, never both start.
+        it("refuses a second landing launched while the first one is still starting, and frees the project once a start fails", async () => {
+          // Arrange
+          const other = { worktree: "size-guide", path: `${root}/.claude/worktrees/size-guide`, branch: "size-guide", sha: "e5f6a7b" };
+          seedWorktree();
+          seedWorktree(other.worktree);
+          entry();
+          entry(other);
+          let fail: (error: Error) => void = () => undefined;
+          ctx.answerLaunch(() => new Promise<BackgroundJob>((_resolve, reject) => { fail = reject; }));
+          const first = launchLanding().then((res) => res);
+          await vi.waitFor(() => expect(ctx.launches).toHaveLength(1));
+
+          // Act
+          const refused = await launchLanding(other.worktree);
+          const starting = (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { isLandingRunning: boolean };
+          fail(new Error("spawn failed"));
+          const failed = await first;
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7a1c", sessionId: FREE_ID }));
+          const taken = await launchLanding(other.worktree);
+
+          // Assert
+          expect(refused.status).toBe(409);
+          expect(refused.body.code).toBe("landing_running");
+          expect(starting.isLandingRunning).toBe(true);
+          expect(failed.status).toBe(502);
+          expect(taken.status).toBe(201);
+          expect(ctx.launches).toHaveLength(2);
         });
 
         it("answers 409 cli_launch_off while the CLI launch is off, 404 for no entry", async () => {
