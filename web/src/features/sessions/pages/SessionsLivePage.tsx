@@ -88,13 +88,13 @@ import { RenameDialog } from "../ui/RenameDialog.tsx";
 import { useSaveNameMutation } from "../data/useSaveNameMutation.ts";
 import { NoteText } from "../ui/SessionBits.tsx";
 import { ArchivedToggle, ClosedHeader, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
-import { CompactSessionList, SessionList, type SessionActions } from "../ui/SessionList.tsx";
+import { SessionList, type SessionActions } from "../ui/SessionList.tsx";
 import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { actionErrorText, archiveConfirmOf, bulkArchiveConfirmOf, metaWidth, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { actionErrorText, archiveConfirmOf, bulkArchiveConfirmOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import { buildFileTree, orderedFiles } from "../ui/fileTree.ts";
 import styles from "./SessionsLivePage.module.css";
@@ -788,13 +788,11 @@ export function SessionsLivePage() {
   const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));
   const archived = archivedSessions(sessions, filters, projectsById, shownIds);
   const hasArchives = sessions.some((s) => s.isArchived);
-  const shownLists = [...blocks.map((b) => ({ list: b.sessions, showProject: b.kind !== "project" })), { list: closed.sessions, showProject: true }, { list: archived, showProject: true }];
   // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight;
   // FR-91: the rows a fold leaves, and in Cards the cards alone, a sub-session being a line of its parent's card.
   const shownOf = (nested: Nested) => (isCards ? nested.sessions.filter((s) => (nested.nodes.get(s.id)?.depth ?? 0) === 0) : unfoldedSessions(nested, foldedIds));
   const pickable = [...blocks.flatMap(shownOf), ...(showClosed ? shownOf(closed) : [])].filter((s) => s.canArchive);
   const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
-  const metaChars = Math.max(0, ...shownLists.flatMap(({ list, showProject }) => list.map((s) => metaWidth(s, showProject ? projectName(s.projectId) : null))));
 
   // sessions-live FR-91: a parent's fold, its sub-sessions hidden or shown again, and its archived children shown or hidden.
   const toggled = (ids: ReadonlySet<string>, id: string) => {
@@ -813,18 +811,16 @@ export function SessionsLivePage() {
       setArchivedShownIds((ids) => toggled(ids, id));
     },
   });
-  // sessions-live FR-82: compact while a session is open, in either view; FR-91: the cards list the sub-sessions in their
-  // parent's card.
+  // sessions-live FR-82: the list beside an open session, in either view, its rows laid out by its width; FR-91: the cards
+  // list the sub-sessions in their parent's card.
   // sessions-live FR-103: `agentRows`, the block's agents with no session among its rows, first, as list rows in Cards too.
   const renderSessions = (nested: Nested, showProject: boolean, agentRows: Agent[] = []) =>
-    isPanelOpen ? (
-      <CompactSessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
-    ) : isList ? (
-      <SessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} showProject={showProject} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
+    isPanelOpen || isList ? (
+      <SessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
     ) : (
       <>
         {agentRows.length > 0 && (
-          <SessionList sessions={[]} showProject={false} metaChars={metaChars} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
+          <SessionList sessions={[]} showProject={false} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
         )}
         <SessionCards sessions={nested.sessions} nodes={nested.nodes} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
       </>
@@ -929,7 +925,6 @@ export function SessionsLivePage() {
           project={project}
           count={b.count}
           todoCount={b.todoCount}
-          isCompact={isPanelOpen}
           newSessionOff={newSessionOffText}
           onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
           onDevAgent={selo ? () => openDevAgent(selo.folder) : undefined}

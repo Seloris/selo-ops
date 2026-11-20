@@ -7,6 +7,7 @@ import {
   landingLineOf,
   landedVersionOf,
   treeGuides,
+  treeCards,
   isAlwaysPinned,
   isPinned,
   archivedSessions,
@@ -834,6 +835,18 @@ describe("landedVersionOf (sessions-live FR-110)", () => {
     expect(landedVersionOf(buildSession({ isLanding: true, landingVersion: { version: "0.3", isPlanned: true } }))).toBeNull();
     expect(landedVersionOf(buildSession({ isLanding: true, landingVersion: null }))).toBeNull();
     expect(landedVersionOf(buildSession({ isLanding: false, landingVersion: { version: "0.3", isPlanned: false } }))).toBeNull();
+  });
+});
+
+describe("treeCards (sessions-live FR-91)", () => {
+  it("puts each top-level row and the rows under it in one card", () => {
+    const depth: Record<string, number> = { root: 0, a: 1, a1: 2, b: 1, other: 0, orphan: 0 };
+    const rows = ["root", "a", "a1", "b", "other", "orphan"].map((id) => ({ id }));
+    expect(treeCards(rows, (id) => depth[id] ?? 0).map((card) => card.map((r) => r.id))).toEqual([["root", "a", "a1", "b"], ["other"], ["orphan"]]);
+  });
+
+  it("gives no card to an empty list", () => {
+    expect(treeCards([], () => 0)).toEqual([]);
   });
 });
 

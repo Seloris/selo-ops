@@ -21,7 +21,7 @@ export function SessionGroup({ header, isFlat = false, children }: { header: Rea
 // FR-60: `newSessionOff`, worded, while « Lancer les sessions en CLI » is off or the API cannot be reached; it disables
 // « Agent dev » too.
 // FR-106: `workbench` for a project Selo Ops lists, its « Prêt » entries counted.
-// FR-82: `isCompact` beside an open session, its name, branch and counts on one line, then its buttons.
+// FR-82: whatever the list's width, its counts and buttons going under its name when the list lacks room.
 export function ProjectHeader({
   project,
   count,
@@ -30,7 +30,6 @@ export function ProjectHeader({
   onNewSession,
   onDevAgent,
   workbench,
-  isCompact = false,
 }: {
   project: Project;
   count: number;
@@ -40,11 +39,10 @@ export function ProjectHeader({
   // FR-101: given with `onNewSession`, for a project the export holds.
   onDevAgent?: () => void;
   workbench?: { readyCount: number; onOpen: () => void };
-  isCompact?: boolean;
 }) {
-  const changed = isCompact ? null : changedText(project);
+  const changed = changedText(project);
   return (
-    <div className={`${styles.head} ${isCompact ? styles.compactHead : ""}`}>
+    <div className={styles.head}>
       <span className={styles.name}>{project.name}</span>
       <span className={styles.meta}>
         <BranchIcon />

@@ -1,10 +1,10 @@
-import { useState, type CSSProperties, type MouseEvent } from "react";
+import { Fragment, useState, type CSSProperties, type MouseEvent } from "react";
 import type { SessionFlags } from "../data/useSessionFlags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
+import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, type AgentActions } from "./AgentControls.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
@@ -64,9 +64,6 @@ function treeOf(s: Session, tree: TreeView | undefined) {
   return { depth, childCount: node?.childCount ?? 0, archivedCount: node?.archivedCount ?? 0, style: { "--depth": Math.min(depth, 3) } as CSSProperties };
 }
 
-// sessions-live FR-91: the rows' guide lines, over the rows shown.
-const guidesOf = (sessions: Session[], tree: TreeView | undefined) => treeGuides(sessions, (id) => tree?.nodes.get(id)?.depth ?? 0);
-
 // sessions-live FR-98: the bug monitor's stripe and tint; FR-109: a dev agent's.
 const agentClass = (s: Pick<Session, "isBugMonitor" | "isDevAgent">) => (s.isBugMonitor ? styles.monitor : s.isDevAgent ? styles.devAgent : "");
 const agentRowClass = (a: Agent) => (a.kind === "bugMonitor" ? styles.monitor : styles.devAgent);
@@ -85,7 +82,7 @@ function TreeLines({ depth, guide }: { depth: number; guide: TreeGuide | undefin
   );
 }
 
-// sessions-live FR-11: two lines per session — state, request and age, then type and project, the context and the counts.
+// sessions-live FR-11: a row per session, each tree (FR-91) on one card; FR-82: the row laid out by the list's width.
 export function SessionList({
   sessions,
   projectName,
@@ -94,7 +91,6 @@ export function SessionList({
   outdatedIds,
   actions,
   showProject,
-  metaChars,
   pickedIds,
   tree,
   agentRows = [],
@@ -106,8 +102,6 @@ export function SessionList({
   outdatedIds: ReadonlySet<string>;
   actions: SessionActions;
   showProject: boolean;
-  // The longest second line of every list on the page, so all their columns line up (FR-11).
-  metaChars: number;
   // sessions-live FR-78: in selection mode, the picked sessions; a row that can be archived then toggles on a click.
   pickedIds: ReadonlySet<string> | null;
   tree?: TreeView;
@@ -115,111 +109,145 @@ export function SessionList({
   agentRows?: Agent[];
 }) {
   const projectOf = new Map(sessions.map((p) => [p.id, p.projectId]));
-  const guides = guidesOf(sessions, tree);
-  return (
-    <ul className={styles.rows} style={{ "--meta-ch": metaChars } as CSSProperties}>
-      {agentRows.map((a) => (
-        <li key={`${a.targetId} ${a.kind}`} className={`${styles.row} ${agentRowClass(a)} ${styles.dim}`}>
-          <button type="button" className={styles.main} disabled={!canOpen(a)} onClick={() => actions.agents.onOpen(a)}>
-            <span className={styles.badge}>
-              <AgentStateLabel label={agentStateText(a)} />
-            </span>
-            <span className={styles.request}>
-              <span className={styles.agentIcon}>
-                <AgentIcon agent={a} />
+  const depthOf = (id: string) => tree?.nodes.get(id)?.depth ?? 0;
+  const guides = treeGuides(sessions, depthOf);
+  const row = (s: Session) => {
+    const tint = !isTodo(s) ? "" : s.state === "stopped" ? styles.danger : styles.warn;
+    const isPickable = pickedIds !== null && s.canArchive;
+    const isPicked = isPickable && pickedIds.has(s.id);
+    const { depth, childCount, archivedCount, style } = treeOf(s, tree);
+    // FR-91: a child's project shows when it differs from its parent's.
+    const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
+    return (
+      <Fragment key={s.id}>
+        <div style={style} className={`${styles.row} ${tint} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
+          <TreeLines depth={depth} guide={guides.get(s.id)} />
+          <button
+            type="button"
+            className={styles.main}
+            onClick={() => actions.onOpen(s.id)}
+            aria-current={s.id === selectedId || undefined}
+            aria-pressed={isPickable ? isPicked : undefined}
+          >
+            {isPickable ? (
+              <span className={styles.dot}>
+                <PickMark isPicked={isPicked} />
               </span>
-              {t(`sessions.agent.${a.kind}`)}
+            ) : (
+              <CompactDot session={s} />
+            )}
+            <span className={styles.badge}>
+              {isPickable && <PickMark isPicked={isPicked} />}
+              <StateLabel session={s} />
             </span>
-            <span className={styles.age} />
+            <span className={styles.request} title={requestText(s)}>
+              <AgentMark session={s} />
+              {titleText(s)}
+            </span>
+            <RowContext session={s} now={now} />
             <span className={styles.meta}>
-              <span className={styles.metaText}>{t("sessions.agent.lane")}</span>
-            </span>
-            <span className={`${styles.context} ${styles.calm}`}>
-              <span className={styles.text}>{agentHint(a)}</span>
-            </span>
-            <span className={styles.counts} />
-          </button>
-          <span className={styles.actions}>
-            <AgentButtons agent={a} actions={actions.agents} />
-          </span>
-        </li>
-      ))}
-      {sessions.map((s) => {
-        const tint = !isTodo(s) ? "" : s.state === "stopped" ? styles.danger : styles.warn;
-        const isPickable = pickedIds !== null && s.canArchive;
-        const isPicked = isPickable && pickedIds.has(s.id);
-        const { depth, childCount, archivedCount, style } = treeOf(s, tree);
-        // FR-91: a child's project shows when it differs from its parent's.
-        const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
-        return (
-          <li key={s.id} style={style} className={`${styles.row} ${tint} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
-            <TreeLines depth={depth} guide={guides.get(s.id)} />
-            <button
-              type="button"
-              className={styles.main}
-              onClick={() => actions.onOpen(s.id)}
-              aria-current={s.id === selectedId || undefined}
-              aria-pressed={isPickable ? isPicked : undefined}
-            >
-              <span className={styles.badge}>
-                {isPickable && <PickMark isPicked={isPicked} />}
-                <StateLabel session={s} />
-                <span className={styles.narrowOrigin}>
+              <span className={styles.lane} style={{ color: laneColor(s) }}>
+                {workLabel(s)}
+                <LandedVersion session={s} />
+                {isProjectShown && ` · ${projectName(s.projectId)}`}
+              </span>
+              <span className={styles.tags}>
+                <ModelTag session={s} />
+                <span className={styles.origin}>
                   <OriginTag session={s} />
                 </span>
-                <WorktreeMark session={s} isNarrowOnly />
               </span>
-              <span className={styles.request} title={requestText(s)}>
-                <AgentMark session={s} />
-                {titleText(s)}
+              <WorktreeMark session={s} />
+            </span>
+            <span className={styles.counts}>
+              <span className={styles.gauge}>{s.contextTokens !== null && <ContextGauge session={s} label={t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}</span>
+              <span className={styles.files}>
+                <FilesCount session={s} />
               </span>
-              <span className={styles.age}>
-                <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
-                <AgeLabel session={s} now={now} />
-                <span className={styles.warningSlot}>{outdatedIds.has(s.id) && <PluginWarning session={s} />}</span>
+              <span className={styles.tokens}>{s.usage && <TokenCount count={totalTokens(s.usage.tokens)} />}</span>
+            </span>
+            <span className={styles.age}>
+              <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
+              {s.note && (
+                <span className={styles.noteMark} title={s.note}>
+                  <NoteIcon />
+                </span>
+              )}
+              {actions.flags.isPinned(s) && (
+                <span className={styles.pinMark} title={t(isAlwaysPinned(s) ? "sessions.row.alwaysPinned" : "sessions.row.pinned")}>
+                  <PinIcon isFilled />
+                </span>
+              )}
+              <AgeLabel session={s} now={now} />
+              {outdatedIds.has(s.id) && <PluginWarning session={s} />}
+            </span>
+          </button>
+          {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
+          {!isLaunch(s) && <RowActions session={s} actions={actions} />}
+        </div>
+        {tree && (childCount > 0 || archivedCount > 0) && (
+          <div className={styles.foldRow}>
+            <FoldButton
+              count={childCount}
+              depth={depth}
+              isFolded={tree.foldedIds.has(s.id)}
+              onToggle={() => tree.onFold(s.id)}
+              archivedCount={archivedCount}
+              isArchivedShown={tree.archivedShownIds.has(s.id)}
+              onToggleArchived={() => tree.onShowArchived(s.id)}
+            />
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+  return (
+    <ul className={`${styles.rows} ${agentRows.length > 0 || sessions.some((s) => agentOf(s, actions.agents.agents)) ? styles.withAgents : ""}`}>
+      {agentRows.map((a) => (
+        <li key={`${a.targetId} ${a.kind}`} className={styles.card}>
+          <div className={`${styles.row} ${styles.agentRow} ${agentRowClass(a)} ${styles.dim}`}>
+            <button type="button" className={styles.main} disabled={!canOpen(a)} onClick={() => actions.agents.onOpen(a)}>
+              <span className={styles.dot} role="img" aria-label={agentStateText(a)} title={agentStateText(a)}>
+                <StatusDot tone="off" />
+              </span>
+              <span className={styles.badge}>
+                <AgentStateLabel label={agentStateText(a)} />
+              </span>
+              <span className={styles.request}>
+                <span className={styles.agentIcon}>
+                  <AgentIcon agent={a} />
+                </span>
+                {t(`sessions.agent.${a.kind}`)}
+              </span>
+              <span className={`${styles.context} ${styles.calm}`}>
+                <span className={styles.text}>{agentHint(a)}</span>
               </span>
               <span className={styles.meta}>
-                <span className={styles.metaText}>
-                  <span style={{ color: laneColor(s) }}>{workLabel(s)}</span>
-                  <LandedVersion session={s} />
-                  <ModelTag session={s} />
-                  <OriginTag session={s} />
-                  {isProjectShown && ` · ${projectName(s.projectId)}`}
-                </span>
-                <WorktreeMark session={s} />
+                <span className={styles.lane}>{t("sessions.agent.lane")}</span>
               </span>
-              <RowContext session={s} now={now} />
-              <span className={styles.counts}>
-                <FilesCount session={s} />
-                {s.usage && <span className={styles.tokens}><TokenCount count={totalTokens(s.usage.tokens)} /></span>}
-                {s.contextTokens !== null && <ContextGauge session={s} label={t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}
-              </span>
+              <span className={styles.counts} />
+              <span className={styles.age} />
             </button>
-            {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
-            {!isLaunch(s) && <RowActions session={s} actions={actions} className={styles.actions} />}
-            {tree && (childCount > 0 || archivedCount > 0) && (
-              <FoldButton
-                count={childCount}
-                depth={depth}
-                isFolded={tree.foldedIds.has(s.id)}
-                onToggle={() => tree.onFold(s.id)}
-                archivedCount={archivedCount}
-                isArchivedShown={tree.archivedShownIds.has(s.id)}
-                onToggleArchived={() => tree.onShowArchived(s.id)}
-              />
-            )}
-          </li>
-        );
-      })}
+            <span className={styles.actions}>
+              <AgentButtons agent={a} actions={actions.agents} />
+            </span>
+          </div>
+        </li>
+      ))}
+      {treeCards(sessions, depthOf).map((card) => (
+        <li key={card[0]!.id} className={styles.card}>
+          {card.map(row)}
+        </li>
+      ))}
     </ul>
   );
 }
 
-// sessions-live FR-11: the buttons that close a row, across both lines; FR-82: in a compact row, shown on hover.
-function RowActions({ session: s, actions, className }: { session: Session; actions: SessionActions; className: string | undefined }) {
+// sessions-live FR-11: the buttons that close a row; FR-82: below 900 px of list, shown over the age on hover or focus.
+function RowActions({ session: s, actions }: { session: Session; actions: SessionActions }) {
   const agent = agentOf(s, actions.agents.agents);
   return (
-    <span className={className}>
+    <span className={styles.actions}>
       {agent && <AgentButtons agent={agent} actions={actions.agents} />}
       <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
       <PinButton session={s} flags={actions.flags} />
@@ -238,129 +266,14 @@ function RowActions({ session: s, actions, className }: { session: Session; acti
   );
 }
 
-// sessions-live FR-82: while a session is open, one compact row per session — the state's dot, the request and the age
-// with the note's and the pin's marks, then the type of work, the worktree's tree and the context; the buttons of FR-11
-// in the age's place while the row is hovered or focused.
-export function CompactSessionList({
-  sessions,
-  now,
-  selectedId,
-  outdatedIds,
-  actions,
-  pickedIds,
-  tree,
-  agentRows = [],
-}: {
-  sessions: Session[];
-  now: number;
-  selectedId: string | null;
-  outdatedIds: ReadonlySet<string>;
-  actions: SessionActions;
-  pickedIds: ReadonlySet<string> | null;
-  tree?: TreeView;
-  agentRows?: Agent[];
-}) {
-  const guides = guidesOf(sessions, tree);
-  return (
-    <ul className={styles.compact}>
-      {agentRows.map((a) => (
-        <li key={`${a.targetId} ${a.kind}`} className={`${styles.crow} ${agentRowClass(a)} ${styles.dim}`}>
-          <button type="button" className={styles.cmain} disabled={!canOpen(a)} onClick={() => actions.agents.onOpen(a)}>
-            <span className={styles.cdot} role="img" aria-label={agentStateText(a)} title={agentStateText(a)}>
-              <StatusDot tone="off" />
-            </span>
-            <span className={styles.crequest}>
-              <span className={styles.agentIcon}>
-                <AgentIcon agent={a} />
-              </span>
-              {t(`sessions.agent.${a.kind}`)}
-            </span>
-            <span className={styles.cmeta}>
-              <span className={styles.clane}>{agentStateText(a)}</span>
-            </span>
-          </button>
-          <span className={styles.cage} />
-          <span className={styles.cactions}>
-            <AgentButtons agent={a} actions={actions.agents} />
-          </span>
-        </li>
-      ))}
-      {sessions.map((s) => {
-        const isPickable = pickedIds !== null && s.canArchive;
-        const isPicked = isPickable && pickedIds.has(s.id);
-        const { depth, childCount, archivedCount, style } = treeOf(s, tree);
-        return (
-          <li key={s.id} style={style} className={`${styles.crow} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
-            <TreeLines depth={depth} guide={guides.get(s.id)} />
-            <button type="button" className={styles.cmain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
-              {isPickable ? (
-                <span className={styles.cdot}>
-                  <PickMark isPicked={isPicked} />
-                </span>
-              ) : (
-                <CompactDot session={s} />
-              )}
-              {outdatedIds.has(s.id) && (
-                <span className={styles.cwarn}>
-                  <PluginWarning session={s} />
-                </span>
-              )}
-              <span className={styles.crequest} title={requestText(s)}>
-                <AgentMark session={s} />
-                {titleText(s)}
-              </span>
-              <span className={styles.cmeta}>
-                <span className={styles.clane} style={{ color: laneColor(s) }}>
-                  {workLabel(s)}
-                  <LandedVersion session={s} />
-                  <ModelTag session={s} />
-                </span>
-                <ContextGauge session={s} />
-                <WorktreeMark session={s} />
-                <RowContext session={s} now={now} />
-              </span>
-            </button>
-            <span className={styles.cage}>
-              <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
-              {s.note && (
-                <span className={styles.cnote} title={s.note}>
-                  <NoteIcon />
-                </span>
-              )}
-              {actions.flags.isPinned(s) && (
-                <span className={styles.cflag} title={t(isAlwaysPinned(s) ? "sessions.row.alwaysPinned" : "sessions.row.pinned")}>
-                  <PinIcon isFilled />
-                </span>
-              )}
-              <AgeLabel session={s} now={now} />
-            </span>
-            {!isLaunch(s) && <RowActions session={s} actions={actions} className={styles.cactions} />}
-            {tree && (childCount > 0 || archivedCount > 0) && (
-              <FoldButton
-                count={childCount}
-                depth={depth}
-                isFolded={tree.foldedIds.has(s.id)}
-                onToggle={() => tree.onFold(s.id)}
-                archivedCount={archivedCount}
-                isArchivedShown={tree.archivedShownIds.has(s.id)}
-                onToggleArchived={() => tree.onShowArchived(s.id)}
-              />
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 // sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (FR-101).
 const canOpen = (a: Agent) => a.sessionId !== null || (a.kind === "devAgent" && a.isEnabled);
 
-// sessions-live FR-82: the state's dot.
+// sessions-live FR-82: the state's dot, in its badge's place below 480 px of list.
 function CompactDot({ session: s }: { session: Session }) {
   const label = stateLabel(s);
   return (
-    <span className={styles.cdot} role="img" aria-label={label} title={label}>
+    <span className={styles.dot} role="img" aria-label={label} title={label}>
       <StatusDot tone={toneOf(s)} />
     </span>
   );
@@ -409,9 +322,8 @@ function NoteTip({ note }: { note: string }) {
 }
 
 // sessions-live FR-52: a fir tree for a worktree's session, its card (name, branch, folder) shown on hover, on the
-// row's keyboard focus, or on a tap of the tree, which then does not open the detail. `isNarrowOnly`: the copy after
-// the badge, shown below 900 px only, where the second line is hidden.
-function WorktreeMark({ session, isNarrowOnly = false }: { session: Session; isNarrowOnly?: boolean }) {
+// row's keyboard focus, or on a tap of the tree, which then does not open the detail.
+function WorktreeMark({ session }: { session: Session }) {
   const [isShown, setShown] = useState(false);
   const name = worktreeOf(session.folder);
   if (name === null) return null;
@@ -419,14 +331,9 @@ function WorktreeMark({ session, isNarrowOnly = false }: { session: Session; isN
     e.stopPropagation();
     setShown((shown) => !shown);
   };
-  const where = isNarrowOnly ? styles.narrowTree : styles.wideTree;
   return (
     <>
-      <span
-        className={`${styles.tree} ${where} ${isShown ? styles.treeShown : ""}`}
-        onClick={toggle}
-        onMouseLeave={() => setShown(false)}
-      >
+      <span className={`${styles.tree} ${isShown ? styles.treeShown : ""}`} onClick={toggle} onMouseLeave={() => setShown(false)}>
         <span
           role="img"
           aria-label={session.branch ? t("sessions.worktree.label", { name, branch: session.branch }) : t("sessions.worktree.name", { name })}
@@ -446,7 +353,7 @@ function WorktreeMark({ session, isNarrowOnly = false }: { session: Session; isN
       </span>
       {/* sessions-live FR-97: the slot of the worktree's live run. */}
       {session.slot !== null && (
-        <span role="img" className={`${styles.slot} ${where}`} title={t("sessions.slot.label", { number: session.slot })} aria-label={t("sessions.slot.label", { number: session.slot })}>
+        <span role="img" className={styles.slot} title={t("sessions.slot.label", { number: session.slot })} aria-label={t("sessions.slot.label", { number: session.slot })}>
           {session.slot}
         </span>
       )}

@@ -339,6 +339,18 @@ export const agentsMissingFrom = (block: Pick<Block, "key" | "kind">, agents: Ag
 export const landedVersionOf = (s: Pick<Session, "isLanding" | "landingVersion">): string | null =>
   s.isLanding && s.landingVersion !== null && !s.landingVersion.isPlanned ? s.landingVersion.version : null;
 
+// sessions-live FR-91: the rows shown as cards, one per tree: each top-level row (a child shown on its own is one) with
+// the rows under it.
+export function treeCards<T extends Pick<Session, "id">>(rows: readonly T[], depthOf: (id: string) => number): T[][] {
+  const cards: T[][] = [];
+  for (const r of rows) {
+    const last = cards.at(-1);
+    if (last === undefined || depthOf(r.id) === 0) cards.push([r]);
+    else last.push(r);
+  }
+  return cards;
+}
+
 // sessions-live FR-91: a row's guide lines — whether it is its parent's last child shown, which of its ancestors' lines
 // go on past it (`openLevels[k - 1]` for the level k line, k from 1 to its depth less one), and whether a child of it
 // shows right under it (its request then in bold).

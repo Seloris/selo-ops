@@ -1,27 +1,52 @@
-/* sessions-live FR-11: two lines on three columns — the badge column as wide as its widest type of work, never cut,
-   the request and the context flexible, the age and the counts at the end; the buttons after them, across both lines.
-   The rows share the list's columns (subgrid), so the first column fits every row of the list. */
+/* sessions-live FR-11, FR-82: the list laid out by its own width (container queries), not by the viewport: under 480 px
+   the compact row, from 480 px three lines on fixed columns, from 900 px the facts in aligned columns at the right.
+   FR-91: each tree on one card of the skin's list recipe, a hairline between its rows. */
 .rows {
-  --badge-col: 150px;
+  container-type: inline-size;
   /* sessions-live FR-91: the indent's step, where its guide lines start, and the elbow's height (the first line's middle). */
   --guide-step: 16px;
-  --guide-x: 16px;
-  --elbow-y: 13px;
-  display: grid;
-  grid-template-columns: minmax(var(--badge-col), max-content) minmax(0, 1fr) auto auto;
-  row-gap: 1px;
+  --guide-x: 17px;
+  --elbow-y: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* No overflow clip: the tips and menus of a row reach beyond its card. */
+.card {
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+
 .row {
   position: relative;
-  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: subgrid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  border-radius: calc(var(--radius-control) - 2px);
+}
+
+.row:first-child {
+  border-top-left-radius: var(--item-radius);
+  border-top-right-radius: var(--item-radius);
+}
+
+.row:last-child {
+  border-bottom-left-radius: var(--item-radius);
+  border-bottom-right-radius: var(--item-radius);
+}
+
+.row + .row,
+.foldRow + .row {
+  border-top: var(--item-rule);
+}
+
+.row:hover {
+  background: var(--surface-2);
 }
 
 /* sessions-live FR-91: a sub-session's row on a lighter tint than a top-level row; any other tint wins over it. */
@@ -29,7 +54,7 @@
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
 }
 
-.row:hover {
+.child:hover {
   background: var(--surface-2);
 }
 
@@ -73,16 +98,20 @@
   opacity: 0.66;
 }
 
+/* Under 480 px: the dot, the title and the age; then the type of work, the model, the tree and the gauge; then the
+   context. */
 .main {
-  grid-column: 1 / 4;
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: subgrid;
-  grid-template-areas: "badge request age" "meta context counts";
-  column-gap: 12px;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  grid-template-areas: "dot request request age" ". meta counts counts" ". context context context";
+  column-gap: 10px;
   row-gap: 1px;
   align-items: center;
-  padding: 3px 8px 3px 10px;
+  padding: 5px 12px;
+  padding-left: calc(12px + var(--depth, 0) * var(--guide-step));
   font: inherit;
   font-size: 0.9em;
   text-align: left;
@@ -93,41 +122,39 @@
   cursor: pointer;
 }
 
+.main:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.dot {
+  grid-area: dot;
+  display: grid;
+  place-items: center;
+}
+
 .badge {
   grid-area: badge;
   min-width: 0;
-  display: flex;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
 }
 
 .request {
   grid-area: request;
-  font-size: 1.04em;
-  font-weight: 500;
-}
-
-.meta {
-  grid-area: meta;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  padding-left: 2px;
-  font-family: var(--font-mono);
-  font-size: 0.84em;
-  color: var(--text-muted);
-}
-
-.request,
-.metaText,
-.text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 1.04em;
+  font-weight: 600;
 }
 
-/* As wide as the page's longest second line, in its monospace ch, so every list's columns line up. */
-.meta {
-  min-width: calc(var(--meta-ch, 0) * 1ch + 2px);
+/* A parent's request bolder while its children show. */
+.parentOpen .request {
+  font-weight: 650;
 }
 
 .context {
@@ -138,6 +165,13 @@
   gap: 7px;
   overflow: hidden;
   font-size: 0.93em;
+}
+
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* sessions-live FR-74: the time left stays in sight when the text is cut. */
@@ -161,27 +195,6 @@
   color: var(--text-muted);
 }
 
-/* sessions-live FR-102: the agent's icon before its name, in a row with no session. */
-.agentIcon {
-  display: inline-flex;
-  vertical-align: -0.15em;
-  margin-right: 6px;
-  color: var(--text-muted);
-}
-
-.monitor .agentIcon {
-  color: var(--monitor);
-}
-
-.devAgent .agentIcon {
-  color: var(--dev-agent);
-}
-
-.agentIcon > svg {
-  width: 14px;
-  height: 14px;
-}
-
 /* The next action: a violet chip with the command in mono (its button, at the end, copies it: FR-21). */
 .chip {
   min-width: 0;
@@ -203,21 +216,33 @@
   height: 13px;
 }
 
-.age {
-  grid-area: age;
-  justify-self: end;
+/* The type of work, the model and origin tags, the worktree's tree. No overflow clip: the tree's card reaches out. */
+.meta {
+  grid-area: meta;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
-/* Fixed slot at the far right, so the ages stay aligned whether or not a warning shows. */
-.warningSlot {
+.lane {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  color: var(--text-muted);
+}
+
+.tags {
   flex: none;
-  width: 14px;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.origin {
+  display: none;
 }
 
 .counts {
@@ -226,21 +251,106 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-right: 24px;
+  font-size: 0.93em;
 }
 
+.gauge {
+  display: inline-flex;
+}
+
+.files,
 .tokens {
+  display: none;
   white-space: nowrap;
-  font-size: 0.93em;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
-.actions {
-  grid-column: 4;
+.age {
+  grid-area: age;
+  justify-self: end;
   display: flex;
   align-items: center;
-  margin-right: 4px;
+  gap: 6px;
+  font-size: 0.9em;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.noteMark,
+.pinMark {
+  display: grid;
+}
+
+.noteMark svg,
+.pinMark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.noteMark {
+  color: var(--mark);
+}
+
+.pinMark {
+  color: var(--flag);
+}
+
+/* sessions-live FR-102: the agent's icon before its name, in a row with no session. */
+.agentIcon {
+  display: inline-flex;
+  vertical-align: -0.15em;
+  margin-right: 6px;
+  color: var(--text-muted);
+}
+
+.monitor .agentIcon {
+  color: var(--monitor);
+}
+
+.devAgent .agentIcon {
+  color: var(--dev-agent);
+}
+
+.agentIcon > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Below 900 px: the buttons over the age while the row is hovered or focused; transparent rather than not displayed,
+   so that the keyboard still reaches them. An agent row with nothing to open (FR-103) keeps them shown, its age empty. */
+.actions {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.row:hover .actions,
+.row:focus-within .actions,
+.agentRow .actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.row:hover .age,
+.row:focus-within .age {
+  visibility: hidden;
+}
+
+/* sessions-live FR-91: the parent's fold, inside its card, between it and its children. */
+.foldRow {
+  display: flex;
+  padding-left: 4px;
 }
 
 .tip {
@@ -248,7 +358,14 @@
   gap: 2px;
 }
 
-/* sessions-live FR-52: the fir tree of a worktree's session, after the type of work (below 900 px, after the badge). */
+.tipTitle {
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--mark);
+}
+
+/* sessions-live FR-52: the fir tree of a worktree's session, after the tags. */
 .tree {
   position: relative;
   flex: none;
@@ -256,7 +373,6 @@
   place-items: center;
   width: 20px;
   height: 20px;
-  margin-left: 6px;
   color: var(--text);
   border-radius: calc(var(--radius-control) - 3px);
 }
@@ -274,14 +390,10 @@
   height: 14px;
 }
 
-.narrowTree {
-  display: none;
-}
-
 /* sessions-live FR-97: the slot number of the worktree's live run, a small neutral pill right after the tree. */
 .slot {
   flex: none;
-  margin-left: 2px;
+  margin-left: -4px;
   padding: 0 5px;
   font-family: var(--font-mono);
   font-size: 0.72em;
@@ -290,11 +402,6 @@
   color: var(--text-muted);
   background: var(--surface-2);
   border-radius: var(--radius-pill);
-}
-
-/* The origin tag's copy after the badge (sessions-live FR-63), shown below 900 px only, where the second line is hidden. */
-.narrowOrigin {
-  display: none;
 }
 
 /* A card under the tree, like IconButton's: after a short pause on hover, at once on the row's focus or a tap. */
@@ -327,6 +434,21 @@
   transform: translateY(-4px) scale(0.98);
   transform-origin: top left;
   transition: opacity 0.14s ease-out, transform 0.14s ease-out, visibility 0s linear 0.14s;
+}
+
+/* Below 900 px of list: the card spans the row under it, so it never widens the list. */
+@container (max-width: 899.98px) {
+  .tree {
+    position: static;
+  }
+
+  .treeTip {
+    top: calc(100% + 4px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+  }
 }
 
 .treeTip b {
@@ -366,217 +488,7 @@
   }
 }
 
-.tipTitle {
-  font-size: 0.8em;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--mark);
-}
-
-/* Narrow screens: the badge and the age, the request on its own line, then only the context. */
-@media (max-width: 900px) {
-  .main {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "badge age" "request request" "context context";
-    column-gap: 10px;
-  }
-
-  .meta,
-  .counts,
-  .wideTree {
-    display: none;
-  }
-
-  /* The card spans the row under the badge's line, so it never leaves the screen. */
-  .row {
-    position: relative;
-  }
-
-  .narrowTree {
-    position: static;
-    display: inline-grid;
-  }
-
-  .narrowOrigin {
-    display: inline-flex;
-  }
-
-  .narrowTree > .treeTip {
-    top: 36px;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-width: none;
-  }
-}
-
-/* sessions-live FR-82: the compact list while a session is open — the state's dot, the request and the age, then the
-   type of work, the tree and the context; the buttons take the age's place on hover or focus. */
-.compact {
-  --guide-step: 14px;
-  --guide-x: 12px;
-  --elbow-y: 12px;
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.crow {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  border-radius: calc(var(--radius-control) - 2px);
-}
-
-.crow:hover {
-  background: var(--surface-2);
-}
-
-.crow.monitor:hover {
-  background: var(--monitor-soft);
-}
-
-.crow.devAgent:hover {
-  background: var(--dev-agent-soft);
-}
-
-.cmain {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr);
-  grid-template-areas: "dot request" "warn meta";
-  gap: 1px 8px;
-  align-items: center;
-  padding: 3px 8px;
-  font: inherit;
-  font-size: 0.88em;
-  text-align: left;
-  color: var(--text);
-  background: transparent;
-  border: 0;
-  border-radius: inherit;
-  cursor: pointer;
-}
-
-.cmain:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus);
-}
-
-.cdot {
-  grid-area: dot;
-  display: grid;
-  place-items: center;
-}
-
-/* FR-82: the warning of FR-39 under the dot, kept in sight when the buttons show. */
-.cwarn {
-  grid-area: warn;
-  display: grid;
-  place-items: center;
-}
-
-.crequest {
-  grid-area: request;
-  min-width: 0;
-  padding-right: 92px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
-
-.cmeta {
-  grid-area: meta;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  font-size: 0.92em;
-}
-
-.clane {
-  flex: none;
-  margin-right: 6px;
-  font-family: var(--font-mono);
-  font-size: 0.92em;
-}
-
-.cmeta .context {
-  flex: 1;
-  margin-left: 6px;
-}
-
-.cmeta .tree {
-  margin-left: 0;
-}
-
-/* The age, with the note's and the pin's marks, at the end of the request's line. */
-.cage {
-  grid-column: 2;
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px 0 0;
-  font-size: 0.8em;
-  white-space: nowrap;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.cnote,
-.cflag {
-  display: grid;
-}
-
-.cnote svg,
-.cflag svg {
-  width: 12px;
-  height: 12px;
-}
-
-.cnote {
-  color: var(--mark);
-}
-
-.cflag {
-  color: var(--flag);
-}
-
-.cactions {
-  grid-column: 2;
-  grid-row: 1;
-  display: none;
-  align-items: center;
-  padding: 0 4px 0 0;
-}
-
-.crow:hover .cage,
-.crow:focus-within .cage {
-  display: none;
-}
-
-.crow:hover .cactions,
-.crow:focus-within .cactions {
-  display: flex;
-}
-
-/* sessions-live FR-91: a sub-session's row indented one step per level (three at most). */
-.child .main {
-  padding-left: calc(10px + var(--depth) * var(--guide-step));
-}
-
-.child .cmain {
-  padding-left: calc(8px + var(--depth) * var(--guide-step));
-}
-
-/* The guide lines in the indent: a vertical line per level, the elbow to the row, drawn over the row gap. */
+/* The guide lines in the indent: a vertical line per level, the elbow to the row, drawn over the hairlines. */
 .guides {
   position: absolute;
   inset: 0;
@@ -598,34 +510,99 @@
 .elbow {
   top: -1px;
   height: var(--elbow-y);
-  width: var(--elbow-w, calc(var(--guide-step) - 6px));
+  width: calc(var(--guide-step) - 6px);
   border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 50%, transparent);
   border-bottom-left-radius: calc(var(--radius-control) - 3px);
 }
 
-/* A parent's request in bold while its children show. */
-.parentOpen .request,
-.parentOpen .crequest {
-  font-weight: 650;
+/* From 480 px: the title and the age; the state's badge and the context; the type of work, the tags and the tree, then
+   the gauge, the files and the tokens. */
+@container (min-width: 480px) {
+  .main {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "request request request age" "badge context context context" "meta meta counts counts";
+  }
+
+  .dot {
+    display: none;
+  }
+
+  .badge,
+  .origin {
+    display: inline-flex;
+  }
+
+  .files,
+  .tokens {
+    display: inline-block;
+  }
 }
 
-/* A thin separator between top-level trees, none inside a tree. */
-.row + .row:not(.child)::before,
-.crow + .crow:not(.child)::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 8px;
-  right: 8px;
-  border-top: var(--border-width) solid var(--border);
-  pointer-events: none;
-}
-
-/* Narrow screens: a smaller step, so that the badge keeps its room. */
-@media (max-width: 900px) {
+/* From 900 px: the title over the badge and the context, then the facts in fixed columns, aligned from row to row,
+   centred on both lines; the buttons always shown at the row's end. */
+@container (min-width: 900px) {
   .rows {
-    --guide-step: 8px;
-    --guide-x: 12px;
-    --elbow-w: 5px;
+    --elbow-y: 17px;
+  }
+
+  .main {
+    /* The type of work's column narrows with the list below 1300 px (one width for every row: cqw), so that the context
+       keeps room near 900 px. */
+    grid-template-columns: auto minmax(0, 1fr) clamp(120px, 20cqw, 260px) 220px 110px;
+    grid-template-areas: "request request meta counts age" "badge context meta counts age";
+    column-gap: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .lane {
+    flex: 0 1 150px;
+  }
+
+  .tags {
+    width: 70px;
+  }
+
+  .counts {
+    justify-self: start;
+  }
+
+  .gauge {
+    width: 108px;
+  }
+
+  .files {
+    width: 34px;
+  }
+
+  .tokens {
+    width: 46px;
+    text-align: right;
+  }
+
+  .actions {
+    grid-column: 2;
+    grid-row: 1;
+    position: static;
+    display: flex;
+    justify-content: flex-end;
+    /* One width for every row of the list, so that its facts' columns line up: four buttons, seven where an agent's
+       three come first (FR-103). */
+    width: calc(4 * (var(--control-h) - 8px) + 4px);
+    padding: 0 4px 0 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .withAgents .actions {
+    width: calc(7 * (var(--control-h) - 8px) + 4px);
+  }
+
+  .row:hover .age,
+  .row:focus-within .age {
+    visibility: visible;
   }
 }

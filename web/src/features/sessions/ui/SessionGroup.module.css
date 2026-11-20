@@ -102,24 +102,6 @@
   transform: rotate(90deg);
 }
 
-/* sessions-live FR-82: beside an open session, one line, nothing wraps. */
-.compactHead {
-  min-height: 28px;
-  font-size: 0.88em;
-  white-space: nowrap;
-}
-
-/* sessions-live FR-82: the counts and the buttons go under the name and the branch when the narrow list lacks room. */
-.compactHead .name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.compactHead .count {
-  gap: 6px;
-}
-
 /* sessions-live FR-106: the Dashboard Projet's count of « Prêt » entries, on the button's corner. */
 .badged {
   position: relative;
