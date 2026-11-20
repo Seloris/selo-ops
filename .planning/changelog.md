@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.48 — 2026-11-20
+
+- Fixed — A session « Commit à valider », a dev agent's child among them, now wears a « Oui, commit » button in the session list, on its card and in its parent's « Sous-sessions »: one click validates the commit without opening the session nor Claude.
+
 ## 0.47 — 2026-11-20
 
 - Added — The Dashboard Projet gets a « Recette » segment: launch a free 30-minute recette or, from the multi-action input, a targeted one; each recette tests the app in a browser on its own and reports its checks OK, KO or Bloqué, and a KO check can be handed to the dev agent for a fix. ([blueprint](blueprints/2026-11-20-qa-tester.md))

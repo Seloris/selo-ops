@@ -1,4 +1,5 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { Button } from "../../../shared/ui/Button.tsx";
 import { BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, RobotIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
@@ -19,6 +20,17 @@ export function StateLabel({ session }: { session: Session }) {
       <StatusDot tone={tone} />
       <span className={styles.stateText}>{stateLabel(session)}</span>
     </span>
+  );
+}
+
+// sessions-live FR-117: « Oui, commit » in one click where a session « Commit à valider » that takes a reply shows;
+// `onYes` absent while the CLI mode is off; `busyId`: the session whose reply is on its way.
+export function CommitYesButton({ session, onYes, busyId }: { session: Session; onYes: ((session: Session) => void) | undefined; busyId: string | null }) {
+  if (onYes === undefined || session.state !== "awaiting-commit" || !session.canReply) return null;
+  return (
+    <Button size="sm" disabled={busyId !== null} onClick={() => onYes(session)}>
+      {busyId === session.id ? t("sessions.reply.sending") : t("sessions.reply.yesCommit")}
+    </Button>
   );
 }
 

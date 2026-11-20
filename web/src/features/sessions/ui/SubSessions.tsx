@@ -3,29 +3,33 @@ import { tn } from "../../../shared/lib/i18n/index.ts";
 import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isOpen, type Session } from "../data/sessionView.ts";
-import { AgeLabel, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, CommitYesButton, StateLabel } from "./SessionBits.tsx";
 import { requestText, stateLabel, titleText, toneOf } from "./sessionText.ts";
 import styles from "./SubSessions.module.css";
 
 // sessions-live FR-91, FR-92: sub-sessions one line each — the state (its dot, or its badge with `isBadge`), the title and
-// the age; a click opens one. `depths`: how far each sits under the first parent (a card lists its grandchildren too).
+// the age; a click opens one; FR-117: « Oui, commit » beside a child « Commit à valider » that takes a reply. `depths`: how far each sits under the first parent (a card lists its grandchildren too).
 export function SubSessionList({
   sessions,
   now,
   isBadge = false,
   depths,
   onOpen,
+  onYes,
+  busyId = null,
 }: {
   sessions: Session[];
   now: number;
   isBadge?: boolean;
   depths?: ReadonlyMap<string, number>;
   onOpen: (id: string) => void;
+  onYes?: (session: Session) => void;
+  busyId?: string | null;
 }) {
   return (
     <ul className={styles.list}>
       {sessions.map((s) => (
-        <li key={s.id} className={isOpen(s) ? "" : styles.dim} style={{ "--depth": Math.min(depths?.get(s.id) ?? 0, 3) } as CSSProperties}>
+        <li key={s.id} className={`${styles.item} ${isOpen(s) ? "" : styles.dim}`} style={{ "--depth": Math.min(depths?.get(s.id) ?? 0, 3) } as CSSProperties}>
           <button type="button" className={styles.line} onClick={() => onOpen(s.id)}>
             {isBadge ? (
               <StateLabel session={s} />
@@ -41,6 +45,7 @@ export function SubSessionList({
               <AgeLabel session={s} now={now} />
             </span>
           </button>
+          <CommitYesButton session={s} onYes={onYes} busyId={busyId} />
         </li>
       ))}
     </ul>

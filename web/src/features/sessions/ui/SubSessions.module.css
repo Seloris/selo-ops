@@ -96,3 +96,10 @@
   width: 12px;
   height: 12px;
 }
+
+/* sessions-live FR-117: the line, then « Oui, commit » beside it when the child takes one. */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

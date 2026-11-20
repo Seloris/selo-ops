@@ -213,7 +213,7 @@ export function SessionDetail({
   // sessions-live FR-92: « Sous-sessions », each child's badge, title and age, a click opening it.
   const childrenSection = subSessions.length > 0 && (
     <Section icon={<RobotIcon />} hue="muted" count={subSessions.length} title={t("sessions.detail.subSessions")} {...fold("children")}>
-      <SubSessionList sessions={subSessions} now={now} isBadge onOpen={actions.onOpen} />
+      <SubSessionList sessions={subSessions} now={now} isBadge onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} />
     </Section>
   );
   const closeSection = (

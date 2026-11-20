@@ -7,7 +7,7 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, type AgentActions } from "./AgentControls.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
-import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
@@ -27,6 +27,10 @@ export interface SessionActions {
   // sessions-live FR-66: launches an « Action suivante », the same `command`, in `place` (else the default choice);
   // absent while the CLI mode is off.
   onStartNext?: (session: Session, command?: string, place?: LaunchPlace) => void;
+  // sessions-live FR-117: « Oui, commit » sent as the session's reply, absent while the CLI mode is off; `replyingId`: the
+  // session whose reply is on its way, one at a time on the page.
+  onYesCommit?: (session: Session) => void;
+  replyingId: string | null;
   // sessions-live FR-64: « Arrêter », on a CLI session.
   onStop: (session: Session) => void;
   onArchive: (session: Session) => void;
@@ -184,6 +188,12 @@ export function SessionList({
           </button>
           {/* sessions-live FR-77: a launch the export has not seen yet is only stopped and watched, from its card or detail. */}
           {!isLaunch(s) && <RowActions session={s} actions={actions} />}
+          {/* sessions-live FR-117: « Oui, commit » on a line under the row, shown whatever the hover and the list's width. */}
+          {s.state === "awaiting-commit" && (
+            <span className={styles.yes}>
+              <CommitYesButton session={s} onYes={actions.onYesCommit} busyId={actions.replyingId} />
+            </span>
+          )}
         </div>
         {tree && (childCount > 0 || archivedCount > 0) && (
           <div className={styles.foldRow}>

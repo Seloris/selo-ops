@@ -731,6 +731,18 @@ export function SessionsLivePage() {
           if (launched === null) launchNext(s, step, where);
           else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, Date.now()), step, place: where });
         },
+    // sessions-live FR-117: « Oui, commit » in one click, sent as « Répondre » sends it (FR-71, FR-72), one reply at a time.
+    onYesCommit: isNewSessionOff
+      ? undefined
+      : (s) =>
+          reply.mutate(
+            { id: s.id, prompt: t("sessions.reply.yesCommit"), runId: s.runId },
+            {
+              onSuccess: () => showToast({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") }),
+              onError: (error) => showToast({ title: t("sessions.toast.replyFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
+            },
+          ),
+    replyingId: reply.isPending ? (reply.variables?.id ?? null) : null,
     onStop: (s) => {
       // sessions-live FR-64: a session that works or waits on the person asks first.
       const confirm = stopConfirmOf(s);

@@ -606,3 +606,16 @@
     visibility: visible;
   }
 }
+
+/* sessions-live FR-117: « Oui, commit » on a line under the row, shown whatever the hover and the list's width, on a row « Commit à valider ». */
+.yes {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: end;
+  padding: 0 4px 4px 0;
+}
+
+/* No line of its own when the session takes no reply (the CLI mode off, or `canReply` false). */
+.yes:empty {
+  display: none;
+}

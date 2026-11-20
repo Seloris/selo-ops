@@ -11,7 +11,7 @@ import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
-import { buildBug, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildBug, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `dev-agent` BR-01 to BR-05: one « dev » orchestrator per project, started on « Agent dev », kept for good, sent its
@@ -221,6 +221,20 @@ describe("dev agent", () => {
       // Assert
       expect(sessions.find((s) => s.id === DEV_ID)).toMatchObject({ isDevAgent: true, isOrchestrator: true, name: DEV_NAME, isClosed: true, canReply: true });
       expect(sessions.find((s) => s.id === CHILD_ID)).toMatchObject({ isDevAgent: false, parentId: DEV_ID });
+    });
+
+    it("offers a reply to its child in « Commit à valider » while the child's background process and the dev agent's events wait", async () => {
+      // Arrange
+      const { watch, child } = await start("working");
+      move(child, "awaiting-commit");
+      ctx.seed.running(buildRunningStatusFile({ sessionId: CHILD_ID, kind: "bg", jobId: "bg-5e1b", status: "idle" }));
+
+      // Act
+      await watch.tick();
+      const sessions = await list();
+
+      // Assert
+      expect(sessions.find((s) => s.id === CHILD_ID)).toMatchObject({ state: "awaiting-commit", origin: "cli", canReply: true });
     });
   });
 
