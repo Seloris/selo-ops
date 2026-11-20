@@ -45,6 +45,7 @@ import { createAgents } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
+import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
 import { createSessionService } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
@@ -222,7 +223,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents });
-  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents }));
+  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos: createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) }) }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa: createQaService({ projects, sessions, launches, runs: createQaRunRepository(db), handoffs: createQaHandoffRepository(db), devAgents, clock }) }));

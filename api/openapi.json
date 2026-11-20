@@ -1805,6 +1805,71 @@
           "text"
         ]
       },
+      "ProjectLogos": {
+        "type": "object",
+        "properties": {
+          "logos": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProjectLogo"
+            }
+          }
+        },
+        "required": [
+          "logos"
+        ]
+      },
+      "ProjectLogo": {
+        "type": "object",
+        "properties": {
+          "initials": {
+            "type": "string",
+            "pattern": "^[\\p{L}\\p{N}]{1,2}$/u"
+          },
+          "background": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "foreground": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        },
+        "required": [
+          "initials",
+          "background",
+          "foreground"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectLogoChange": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectLogo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "logo"
+        ],
+        "additionalProperties": false
+      },
       "LaunchedSession": {
         "type": "object",
         "properties": {
@@ -6164,6 +6229,57 @@
           },
           "502": {
             "description": "Claude Code was not found, failed, exited non-zero or did not answer within 5 s (screen_failed): its own words as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/project-logos": {
+      "get": {
+        "summary": "The projects' logos the person customised, by the sessions list's project id",
+        "responses": {
+          "200": {
+            "description": "Every logo saved, by project id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectLogos"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save a project's logo, or remove it (null) so that the page draws its default one",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectLogoChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Every logo saved, by project id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectLogos"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Initials, a colour or a key not allowed",
             "content": {
               "application/problem+json": {
                 "schema": {

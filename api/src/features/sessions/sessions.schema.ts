@@ -739,3 +739,29 @@ registry.registerPath({
     502: problem("Claude Code was not found, failed, exited non-zero or did not answer within 5 s (screen_failed): its own words as the detail"),
   },
 });
+
+// sessions-live FR-118, FR-119: a project's logo the person customised, by the sessions list's project id.
+// Strict: the colours go into a style attribute.
+const hexSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "A #rrggbb colour");
+export const projectLogoSchema = z
+  .strictObject({
+    initials: z.string().regex(/^[\p{L}\p{N}]{1,2}$/u, "One or two letters or digits"),
+    background: hexSchema,
+    // Null: « Auto », white or black, whichever contrasts more with the background.
+    foreground: hexSchema.nullable(),
+  })
+  .meta({ id: "ProjectLogo" });
+export const projectLogosSchema = z.object({ logos: z.record(z.string(), projectLogoSchema) }).meta({ id: "ProjectLogos" });
+// Null removes the project's logo (« Réinitialiser »); a union, since `.nullable()` on a component makes OpenAPI an allOf.
+export const projectLogoChangeSchema = z.strictObject({ projectId: z.string().min(1).max(1000), logo: z.union([projectLogoSchema, z.null()]) }).meta({ id: "ProjectLogoChange" });
+export type ProjectLogos = z.infer<typeof projectLogosSchema>["logos"];
+
+const logosResponse = { description: "Every logo saved, by project id", content: { "application/json": { schema: projectLogosSchema } } };
+registry.registerPath({ method: "get", path: "/v1/project-logos", summary: "The projects' logos the person customised, by the sessions list's project id", responses: { 200: logosResponse } });
+registry.registerPath({
+  method: "put",
+  path: "/v1/project-logos",
+  summary: "Save a project's logo, or remove it (null) so that the page draws its default one",
+  request: { body: { content: { "application/json": { schema: projectLogoChangeSchema } } } },
+  responses: { 200: logosResponse, 400: problem("Initials, a colour or a key not allowed") },
+});

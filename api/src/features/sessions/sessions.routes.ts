@@ -3,7 +3,8 @@ import { inputOf, validate } from "../../shared/validate.js";
 import type { Agents } from "./sessions.agents.js";
 import type { BugMonitor } from "./sessions.bugmonitor.js";
 import type { DevAgents } from "./sessions.devagents.js";
-import { agentParamsSchema, agentSwitchBodySchema, bugAnalysisBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import type { ProjectLogoService } from "./sessions.logos.js";
+import { agentParamsSchema, agentSwitchBodySchema, bugAnalysisBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -18,6 +19,7 @@ const reply = { params: sessionParamsSchema, body: replyBodySchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
+const logo = { body: projectLogoChangeSchema };
 
 // Public, like the whole application (see app.ts).
 export function sessionsRoutes({
@@ -25,13 +27,22 @@ export function sessionsRoutes({
   bugMonitor,
   devAgents,
   agents,
+  logos,
 }: {
   sessions: SessionService;
   bugMonitor: Pick<BugMonitor, "analyse">;
   devAgents: Pick<DevAgents, "open" | "handOff">;
   agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset">;
+  logos: ProjectLogoService;
 }): Router {
   const router = Router();
+  router.get("/v1/project-logos", async (_req, res) => {
+    res.json({ logos: await logos.list() });
+  });
+  router.put("/v1/project-logos", validate(logo), async (_req, res) => {
+    const { body } = inputOf<typeof logo>(res);
+    res.json({ logos: await logos.save(body.projectId, body.logo) });
+  });
   router.post("/v1/projects/:id/dev-agent", validate(byId), async (_req, res) => {
     res.json(await devAgents.open(inputOf<typeof byId>(res).params.id));
   });
