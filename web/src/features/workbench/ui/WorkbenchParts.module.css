@@ -252,8 +252,10 @@
   font-size: 0.93em;
 }
 
+/* Own line below the worktree and its tag, so a narrow column never splits them unevenly. */
 .queueSubject {
-  flex: 1 1 12em;
+  flex: 1 1 100%;
+  order: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
