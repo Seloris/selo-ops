@@ -249,7 +249,8 @@ const SESSIONS: DemoSession[] = [
     recap: "Liste « Validées » ajoutée au Dashboard Projet, travail squashé et prêt à merger.",
     commits: [{ sha: OPEN_PR_SHA, subject: "feat(landed-prs): « Validées » list" }],
     files: ["web/src/features/workbench/ui/LandedList.tsx", "package.json"] },
-  { id: "c06f9b3e-2d7a-4e18-95c4-a8e1d3b70f52", project: "ledger-api", flow: "blueprint", skill: "blueprint", phase: "stopped", age: 20000, isClosed: true,
+  // sessions-live FR-125: a closed CLI session « Arrêtée » in a folder that exists, « Reprendre » while the CLI mode is on.
+  { id: "c06f9b3e-2d7a-4e18-95c4-a8e1d3b70f52", project: "ledger-api", flow: "blueprint", skill: "blueprint", phase: "stopped", age: 20000, isClosed: true, origin: "cli",
     request: "Multi-devises sur les factures", model: OPUS, effort: "high", perms: "default", blockers: ["not-done"] },
   { id: "93b5e7a2-0c4f-4d16-8b9e-2a7d1f6c5e08", project: "selo-ops", flow: "blueprint", skill: "build", phase: "job-done", age: 93000, archivedAge: 90000,
     request: ".planning/blueprints/2026-10-20-ops-export.md", blueprint: "2026-10-20-ops-export",

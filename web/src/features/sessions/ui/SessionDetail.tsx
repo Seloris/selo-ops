@@ -4,7 +4,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, isLaunch, isTodo, worktreeOf, type LandingLine, type Session } from "../data/sessionView.ts";
@@ -149,6 +149,13 @@ export function SessionDetail({
   const toggleRun = (id: string, isOpen: boolean) => setRunChoices((choices) => new Map(choices).set(id, !isOpen));
   // sessions-live FR-54: the text the files are filtered on.
   const [fileFilter, setFileFilter] = useState("");
+  // sessions-live FR-125: « Répondre » of a session « Arrêtée » shows once « Reprendre » opened it on its current run,
+  // its section unfolded meanwhile without changing the person's folds.
+  const [resumedRun, setResumedRun] = useState<string | null>(null);
+  const isResuming = resumedRun === s.runId;
+  const canResume = s.state === "stopped" && reply !== null;
+  const shownReply = canResume && !isResuming ? null : reply;
+  const resume = () => setResumedRun(s.runId);
   const panelId = useId();
   const more = (action: () => void) => () => {
     setMoreOpen(false);
@@ -161,7 +168,7 @@ export function SessionDetail({
   // An empty section says it all in its heading: it neither folds nor unfolds.
   const fold = (section: DetailSection, isEmpty = false) => ({ isEmpty, isFolded: foldedSections.includes(section), onToggle: () => onToggleSection(section) });
   const awaitedSection = (
-    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited && !reply && !multiAction)}>
+    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited && !shownReply && !multiAction)} {...(isResuming ? { isFolded: false } : {})}>
       {awaited && (
         <div className={`${styles.ask} ${!isTodo(s) ? styles.neutral : awaited.kind === "error" ? styles.danger : styles.warn}`}>
           <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
@@ -171,7 +178,7 @@ export function SessionDetail({
           </div>
         </div>
       )}
-      {multiAction ? <MultiActionInput {...multiAction} /> : reply && <ReplyForm {...reply} />}
+      {multiAction ? <MultiActionInput {...multiAction} /> : shownReply && <ReplyForm {...shownReply} initialText={isResuming ? t("sessions.reply.resumeText") : ""} />}
     </Section>
   );
   // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer; FR-66: each with its launch
@@ -655,6 +662,12 @@ export function SessionDetail({
             {t("sessions.actions.orchestrateNext")}
           </Button>
         )}
+        {canResume && !multiAction && (
+          <Button size="sm" disabled={isResuming} onClick={resume}>
+            <PlayIcon />
+            {t("sessions.actions.resume")}
+          </Button>
+        )}
         {s.canStop && (
           <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
             <StopIcon />
@@ -676,6 +689,7 @@ export function SessionDetail({
           >
             {/* sessions-live FR-88, FR-102: « Ajouter une sous-session » first, on an orchestrator not archived. */}
             {onAddSubSession && <DropdownItem icon={<PlusIcon />} label={t("sessions.actions.addSubSession")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onAddSubSession(s))} />}
+            {canResume && !multiAction && <DropdownItem icon={<PlayIcon />} label={t("sessions.actions.resume")} disabled={isResuming} onSelect={more(resume)} />}
             <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />
             <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyId")} onSelect={more(() => actions.onCopyId(s))} />
             {s.hasScreen && <DropdownItem icon={<TerminalIcon />} label={t("sessions.more.showScreen")} onSelect={more(onShowScreen)} />}

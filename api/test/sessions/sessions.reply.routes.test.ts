@@ -81,6 +81,22 @@ describe("POST /v1/sessions/:id/reply", () => {
       expect((await only()).canReply).toBe(false);
     });
 
+    it("offers a reply to a closed CLI session « Arrêtée » whose folder is there", async () => {
+      // Arrange
+      const { run } = await seedIdle("stopped", { status: "ended", root: ctx.code.folder("ledger-api") });
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ state: "stopped", isClosed: true, canReply: true, runId: run.id });
+    });
+
+    it("offers none to a closed CLI session « Arrêtée » whose folder is gone", async () => {
+      // Arrange
+      await seedIdle("stopped", { status: "ended", root: `${ctx.code.dir}/gone-worktree` });
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ state: "stopped", isClosed: true, canReply: false });
+    });
+
     it("offers none to a session a live process holds outside the background (a terminal)", async () => {
       // Arrange
       const { file } = await seedIdle();
@@ -112,6 +128,38 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(ctx.stops).toEqual([]);
     expect(ctx.resumes).toEqual([{ cwd: file.root, sessionId: file.sessionId, prompt: "Oui, commit" }]);
     expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: NEW_JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
+  });
+
+  it("resumes a closed CLI session Selo Ops stopped, in its folder, with nothing left to stop, and offers no second reply", async () => {
+    // Arrange: Selo Ops' « Arrêter » ended its process, so the export closed it.
+    await turnCliOn();
+    const { file, run } = await seedIdle("turn-ended", { status: "ended", root: ctx.code.folder("ledger-api") });
+    await ctx.db.insert(sessionStops).values({ sessionId: file.sessionId, runId: run.id, stoppedAt: new Date(), isBeforeReply: false });
+    expect(await only()).toMatchObject({ state: "stopped", isClosed: true, canReply: true });
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue.", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.stops).toEqual([]);
+    expect(ctx.resumes).toEqual([{ cwd: file.root, sessionId: file.sessionId, prompt: "Continue." }]);
+    expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: NEW_JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
+    expect((await only()).canReply).toBe(false);
+  });
+
+  it("returns 409 not_resumable for a closed session « Arrêtée » whose folder is gone, and resumes nothing", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle("stopped", { status: "ended", root: `${ctx.code.dir}/gone-worktree` });
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue.", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(409);
+    expect(codeOf(res)).toBe("not_resumable");
+    expect(ctx.resumes).toEqual([]);
   });
 
   it("stops the background process first while it runs, and resumes only once it is gone", async () => {

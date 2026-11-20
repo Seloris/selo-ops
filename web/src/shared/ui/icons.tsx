@@ -225,6 +225,15 @@ export function StopIcon() {
   );
 }
 
+export function PlayIcon() {
+  return (
+    <svg {...iconProps}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M10 8.5v7l5.5-3.5z" />
+    </svg>
+  );
+}
+
 export function MicIcon() {
   return (
     <svg {...iconProps}>

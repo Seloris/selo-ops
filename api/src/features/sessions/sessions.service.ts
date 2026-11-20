@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
 import { LaunchError, type SessionLauncher } from "../launches/launches.launcher.js";
@@ -248,6 +249,8 @@ function toSession(
   isClosedResumable: boolean,
   // `session` BR-48: every child its events turn asked the person about has had its answer.
   isRelayAnswered = false,
+  // `session` BR-28: the folder of a closed session « Arrêtée » exists.
+  isFolderPresent = false,
 ): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -355,7 +358,8 @@ function toSession(
     canStop,
     hasScreen: canStop && isInBackground,
     runId: current.id,
-    canReply: (!isClosed || isClosedResumable) && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
+    // `session` BR-28: a closed session « Arrêtée » is resumed too, while its folder is there.
+    canReply: (!isClosed || isClosedResumable || (state === "stopped" && isFolderPresent)) && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
     createdAt: new Date(createdAt).toISOString(),
@@ -858,6 +862,8 @@ export function createSessionService({
             launchedNextOf.get(file.sessionId) ?? [],
             file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
             isRelayAnswered,
+            // `session` BR-28: the folder read only for a closed session « Arrêtée », by Selo Ops' stop or its run's.
+            file.status === "ended" && (isStoppedOn(stopOf.get(file.sessionId), current.id) || current.phase === "stopped") && existsSync(file.root),
           ));
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),

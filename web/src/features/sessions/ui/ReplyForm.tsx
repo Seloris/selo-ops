@@ -13,6 +13,7 @@ export function ReplyForm({
   isPending,
   error,
   onSend,
+  initialText = "",
 }: {
   options: readonly string[];
   isPending: boolean;
@@ -20,8 +21,10 @@ export function ReplyForm({
   error: string | null;
   // `onSent`: called once the reply is sent, to clear the text.
   onSend: (prompt: string, onSent: () => void) => void;
+  // sessions-live FR-125: the text « Reprendre » opens it with, focused.
+  initialText?: string;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const isSendable = canSendReply(text) && !isPending;
   const send = () => {
     if (isSendable) onSend(text.trim(), () => setText(""));
@@ -49,6 +52,7 @@ export function ReplyForm({
               {...control}
               rows={3}
               value={text}
+              autoFocus={initialText !== ""}
               maxLength={REPLY_MAX}
               disabled={isPending}
               onChange={(event) => setText(event.target.value)}
