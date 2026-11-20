@@ -35,6 +35,7 @@ import {
   useAddTodoMutation,
   useConvertIdeaMutation,
   useHandOffMutation,
+  useHandOffQaCheckMutation,
   useIdeasQuery,
   useEntryFilesQuery,
   useLandedPrQuery,
@@ -42,8 +43,11 @@ import {
   useLandingsQuery,
   useLandMutation,
   useLaunchLandingMutation,
+  useLaunchQaMutation,
   useLaunchTodoMutation,
   useOpenWorktreeMutation,
+  useQaRunQuery,
+  useQaRunsQuery,
   useRemoveLandingMutation,
   useRemoveTodoMutation,
   useTodosQuery,
@@ -54,6 +58,8 @@ import { useMultiAction } from "../data/useMultiAction.ts";
 import { replyOptions } from "../../sessions/ui/reply.ts";
 import { MultiActionInput } from "../ui/MultiActionInput.tsx";
 import { multiActionStates, multiErrorText } from "../ui/multiAction.ts";
+import { QaDetail, QaList } from "../ui/QaParts.tsx";
+import { freeQaBlock } from "../ui/qaView.ts";
 import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
 import { TodoDetail, TodoList } from "../ui/TodoParts.tsx";
 import { launchBlock, type TodoItem, type TodoSize } from "../ui/todoView.ts";
@@ -75,9 +81,10 @@ const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? err
 // `workbench` FR-12: the journal folded or not, kept on this device.
 const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
 
-// `workbench` FR-01 to FR-23: a project's Dashboard Projet, in a window over the page it was opened from; its landing entries, its
-// to-do items (FR-19 to FR-22) and its ideas, in Selo Ops' own project its open bugs (FR-17, FR-18), the segment and the item picked
-// kept in the address (`?tab=`, `?entry=`, `?pr=` for a landed PR (FR-27), `?todo=`, `?idea=`, `?bug=`, beside `?atelier=`), its journal on the right.
+// `workbench` FR-01 to FR-32: a project's Dashboard Projet, in a window over the page it was opened from; its landing entries, its
+// to-do items (FR-19 to FR-22), its ideas and its recettes (FR-29 to FR-32), in Selo Ops' own project its open bugs (FR-17, FR-18), the
+// segment and the item picked kept in the address (`?tab=`, `?entry=`, `?pr=` for a landed PR (FR-27), `?todo=`, `?idea=`, `?qa=`,
+// `?bug=`, beside `?atelier=`), its journal on the right.
 // `isInline`: in Sessions live, in the zone of the session's detail, the list usable beside it.
 export function WorkbenchModal({ projectId, isInline = false, onClose }: { projectId: string; isInline?: boolean; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
@@ -93,6 +100,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const removeTodo = useRemoveTodoMutation(projectId);
   const launchTodo = useLaunchTodoMutation(projectId);
   const convertIdea = useConvertIdeaMutation(projectId);
+  // `workbench` FR-29 to FR-32: the recettes, the one picked with its report.
+  const qaRuns = useQaRunsQuery(projectId);
+  const qaParam = params.get("qa");
+  const qaRun = useQaRunQuery(projectId, tab === "qa" ? qaParam : null);
+  const launchQa = useLaunchQaMutation(projectId);
+  const handQa = useHandOffQaCheckMutation(projectId);
   // `workbench` FR-20, FR-21: the form, to add an item or to edit one, in the detail's place.
   const [todoForm, setTodoForm] = useState<{ item: TodoItem | null } | null>(null);
   const [removingTodo, setRemovingTodo] = useState<TodoItem | null>(null);
@@ -173,7 +186,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       if (action === "dev") showToast(t("sessions.toast.replied"), "done", t("sessions.toast.repliedHint"));
       else showToast(t(`workbench.multi.toast.${action}`), "done");
     });
-  const isSelected = { landings: entryParam ?? prParam, todos: todoForm !== null ? "" : todoParam, ideas: ideaParam, bugs: bugParam }[tab] !== null;
+  const runList = qaRuns.data?.runs ?? [];
+  const isSelected = { landings: entryParam ?? prParam, todos: todoForm !== null ? "" : todoParam, ideas: ideaParam, qa: qaParam, bugs: bugParam }[tab] !== null;
 
   const setParam = (changes: Record<string, string | null>) =>
     setParams((p) => {
@@ -186,12 +200,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     });
   const back = () => {
     setTodoForm(null);
-    setParam({ entry: null, pr: null, todo: null, idea: null, bug: null });
+    setParam({ entry: null, pr: null, todo: null, idea: null, qa: null, bug: null });
   };
   // `workbench` FR-27, `projects` FR-18: a landed PR's detail, from « Validées » or from the journal's hash.
   const openPr = (sha: string) => {
     setTodoForm(null);
-    setParam({ tab: "landings", pr: sha, entry: null, todo: null, idea: null, bug: null });
+    setParam({ tab: "landings", pr: sha, entry: null, todo: null, idea: null, qa: null, bug: null });
   };
   const toggleJournal = () => {
     writeStored(JOURNAL_KEY, !isJournalFolded);
@@ -287,6 +301,24 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         onError: (error) => showToast(t("bugs.fix.failed", { reason: errorText(codeOf(error)) }), "danger"),
       },
     );
+  // `workbench` FR-30: a free recette started says so; a refusal is worded by its code.
+  const startFreeQa = () =>
+    launchQa.mutate(
+      { mode: "free" },
+      {
+        onSuccess: () => showToast(t("workbench.qa.launched"), "done"),
+        onError: (error) => showToast(t("workbench.qa.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
+      },
+    );
+  // `workbench` FR-32: a « KO » check handed to the project's dev agent says so; a refusal is worded by its code.
+  const handCheck = (sessionId: string, index: number) =>
+    handQa.mutate(
+      { sessionId, index },
+      {
+        onSuccess: () => showToast(t("workbench.qa.handToast"), "done"),
+        onError: (error) => showToast(t("workbench.qa.handFailed", { reason: errorText(codeOf(error)) }), "danger"),
+      },
+    );
   const copyId = async (id: string) => {
     const isCopied = await copyText(id);
     showToast(t(isCopied ? "bugs.toast.copiedId" : "bugs.toast.copyFailed"), isCopied ? "done" : "danger");
@@ -312,6 +344,29 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           {openBugs.length === 0 ? <EmptyState>{t("workbench.bugs.empty")}</EmptyState> : <BugList bugs={openBugs} selectedId={bugParam} now={now} hasProject={false} onSelect={(id) => setParam({ bug: id })} />}
         </>
       );
+    // `workbench` FR-29, FR-30: a failed refresh keeps the list as last read, under a message saying so.
+    if (current === "qa") {
+      const block = freeQaBlock(fixBlock);
+      return (
+        <>
+          <div className={styles.toolbar}>
+            <Button size="sm" variant="primary" disabled={block !== null || launchQa.isPending} title={block ?? undefined} onClick={startFreeQa}>
+              {t("workbench.qa.free")}
+            </Button>
+          </div>
+          {qaRuns.isPending ? (
+            <LoadingState>{t("workbench.page.loading")}</LoadingState>
+          ) : !qaRuns.data ? (
+            <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(qaRuns.error)) })}</ErrorMessage>
+          ) : (
+            <>
+              {qaRuns.isError && <ErrorMessage>{t("workbench.page.stale", { message: errorText(codeOf(qaRuns.error)) })}</ErrorMessage>}
+              {runList.length === 0 ? <EmptyState>{t("workbench.qa.empty")}</EmptyState> : <QaList runs={runList} selected={qaParam} now={now} onSelect={(id) => setParam({ qa: id })} />}
+            </>
+          )}
+        </>
+      );
+    }
     if (current === "ideas") {
       if (ideas.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
       if (!ideas.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(ideas.error)) })}</ErrorMessage>;
@@ -439,6 +494,24 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       if (todoParam !== null && todos.data) return <Gone text={t("workbench.todo.gone")} backLabel={t("workbench.todo.back")} onBack={back} />;
       return todoList.length > 0 && <EmptyState>{t("workbench.todo.choose")}</EmptyState>;
     }
+    if (current === "qa") {
+      if (qaParam !== null) {
+        if (qaRun.data)
+          return (
+            <QaDetail
+              run={qaRun.data}
+              devAgentId={devAgentId}
+              pendingIndex={handQa.isPending ? (handQa.variables?.index ?? null) : null}
+              onHandOff={(index) => handCheck(qaRun.data.sessionId, index)}
+              onBack={back}
+            />
+          );
+        if (qaRun.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
+        if (codeOf(qaRun.error) === "not_found") return <Gone text={t("workbench.qa.gone")} backLabel={t("workbench.qa.back")} onBack={back} />;
+        return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(qaRun.error)) })}</ErrorMessage>;
+      }
+      return runList.length > 0 && <EmptyState>{t("workbench.qa.choose")}</EmptyState>;
+    }
     if (current === "ideas") {
       if (selectedIdea !== null)
         return (
@@ -520,12 +593,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
                 { value: "landings" as const, label: t("workbench.tab.landings", { count: entries.length }) },
                 { value: "todos" as const, label: t("workbench.tab.todos", { count: todoList.length }) },
                 { value: "ideas" as const, label: t("workbench.tab.ideas", { count: ideaList.length }) },
+                { value: "qa" as const, label: t("workbench.tab.qa", { count: runList.length }) },
                 ...(hasBugs ? [{ value: "bugs" as const, label: t("workbench.tab.bugs", { count: openBugs.length }) }] : []),
               ]}
               value={tab}
               onChange={(next) => {
                 setTodoForm(null);
-                setParam({ tab: next, entry: null, pr: null, todo: null, idea: null, bug: null });
+                setParam({ tab: next, entry: null, pr: null, todo: null, idea: null, qa: null, bug: null });
               }}
             />
           </div>

@@ -17,7 +17,7 @@ import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type I
 import styles from "./WorkbenchParts.module.css";
 
 const ageOf = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
-const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
+export const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
 const colorOf = (e: LandingEntry) => ({ "--entry-color": statusColor(statusOf(e)) }) as CSSProperties;
 
 // `workbench` FR-02: the entries newest first, each with its status, subject, worktree and age.

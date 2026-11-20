@@ -1,4 +1,5 @@
 import type { Bug } from "../src/features/bugs/bugs.schema.js";
+import type { QaRun } from "../src/features/qa/qa.table.js";
 import type { Question } from "../src/features/questions/questions.table.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
 import type { ExportBlueprint, ExportMockup, ExportRun, ExportRunUsage, ExportSheet, ExportUsage, PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
@@ -261,6 +262,19 @@ export function buildBug(overrides: Partial<Bug> = {}): Bug {
     fixPrompt: "Count credit notes in the monthly balance.",
     createdAt: EPOCH,
     updatedAt: EPOCH,
+    ...overrides,
+  };
+}
+
+// `qa` BR-01: a recette Selo Ops recorded at its launch.
+export function buildQaRun(overrides: Partial<QaRun> = {}): QaRun {
+  counter += 1;
+  return {
+    sessionId: `00000000-0000-4000-9000-${String(counter).padStart(12, "0")}`,
+    projectId: keyOf("C:/code/ledger-api"),
+    mode: "targeted",
+    request: "Le panier garde le code promo",
+    launchedAt: new Date(EPOCH),
     ...overrides,
   };
 }

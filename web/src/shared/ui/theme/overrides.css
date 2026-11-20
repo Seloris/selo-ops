@@ -346,3 +346,11 @@
   --land-failed: var(--bug-open);
   --land-orphan: var(--bug-dismissed);
 }
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}

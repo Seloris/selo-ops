@@ -41,7 +41,7 @@ describe("todoOfText and bugRequestOf (project BR-09)", () => {
 describe("multiActionStates (project BR-09, sessions-live FR-115, workbench FR-24)", () => {
   it("opens every action on a session that takes a reply", () => {
     const states = multiActionStates(base);
-    for (const action of ["dev", "idea", "bug", "todo"] as const) expect(states[action]).toEqual({ isOff: false, reason: null });
+    for (const action of ["dev", "idea", "bug", "todo", "qa"] as const) expect(states[action]).toEqual({ isOff: false, reason: null });
     expect(openingAction(states)).toBe("dev");
   });
 
@@ -57,6 +57,11 @@ describe("multiActionStates (project BR-09, sessions-live FR-115, workbench FR-2
     expect(multiActionStates({ ...base, isCliOff: true, isAgentOff: true }).dev.reason).toBe("Mode CLI désactivé dans Réglages");
     expect(multiActionStates({ ...base, isAgentOff: true }).dev.reason).toBe("Agent dev désactivé : active-le depuis sa ligne");
     expect(multiActionStates({ ...base, isAgentOff: true }).bug.reason).toBeNull();
+  });
+
+  it("refuses « Recette » while the CLI mode is off, its reason above « Envoyer », whatever the dev agent (project BR-09)", () => {
+    expect(multiActionStates({ ...base, isCliOff: true }).qa).toEqual({ isOff: false, reason: "Mode CLI désactivé dans Réglages" });
+    expect(multiActionStates({ ...base, where: "workbench", target: null, hasDevAgent: false }).qa).toEqual({ isOff: false, reason: null });
   });
 
   it("greys « Bug » in an orchestrator whose project has no dev agent", () => {

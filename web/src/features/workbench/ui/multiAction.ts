@@ -4,9 +4,9 @@ import { launchChoiceOf } from "../../sessions/ui/launchChoice.ts";
 import { replyErrorText } from "../../sessions/ui/reply.ts";
 import { errorText } from "./workbenchView.ts";
 
-// `project` BR-09: the four actions of the multi-action input, « Dev maintenant » first.
-export type MultiAction = "dev" | "idea" | "bug" | "todo";
-export const MULTI_ACTIONS: readonly MultiAction[] = ["dev", "idea", "bug", "todo"];
+// `project` BR-09: the five actions of the multi-action input, « Dev maintenant » first.
+export type MultiAction = "dev" | "idea" | "bug" | "todo" | "qa";
+export const MULTI_ACTIONS: readonly MultiAction[] = ["dev", "idea", "bug", "todo", "qa"];
 export const MULTI_MAX = 2000;
 const TITLE_CUT = 80;
 
@@ -60,6 +60,8 @@ export function multiActionStates({
     idea: open,
     bug: hasDevAgent ? open : noAgent,
     todo: open,
+    // `project` BR-09: « Recette » refused while the CLI mode is off, said above « Envoyer ».
+    qa: isCliOff ? { isOff: false, reason: t("sessions.launch.off") } : open,
   };
 }
 

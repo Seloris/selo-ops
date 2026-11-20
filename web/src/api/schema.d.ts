@@ -2725,6 +2725,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/qa-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The project's recettes, newest first, each with its state and its verdicts' counts once reported */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The recettes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QaRuns"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Start a recette of the project: a session in auto mode running selo's browser test, read-only, on the worktree « qa » */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LaunchQa"];
+                };
+            };
+            responses: {
+                /** @description The recette started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
+                /** @description An unknown mode, or a targeted recette with an empty or too long text */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « Lancer les sessions en CLI » is off (cli_launch_off) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found, failed to start the session, or started it without naming its session or its job (qa_unrecorded) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/qa-runs/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One recette with its report read from its session's last message, each check with its hand-off */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    sessionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The recette */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QaRunDetail"];
+                    };
+                };
+                /** @description No such project, or no such recette of the project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/qa-runs/{sessionId}/checks/{index}/hand-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand a « KO » check of a recette to the project's dev agent, asked to reproduce it first, then fix it; once per check */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    sessionId: string;
+                    index: number | null;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The fix handed to the dev agent */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HandedWork"];
+                    };
+                };
+                /** @description No such project, no such recette of the project, or no such check in its report */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The check is no « KO » (qa_check_not_failed), it was handed already (already_handed), or the project has no dev agent (no_dev_agent) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/questions": {
         parameters: {
             query?: never;
@@ -4162,6 +4386,65 @@ export interface components {
             states: components["schemas"]["SessionState"][];
             flagged: string[];
             notify: string[];
+        };
+        LaunchQa: {
+            /** @enum {string} */
+            mode: "targeted";
+            request: string;
+        } | {
+            /** @enum {string} */
+            mode: "free";
+        };
+        QaRuns: {
+            runs: components["schemas"]["QaRun"][];
+        };
+        QaRun: {
+            sessionId: string;
+            /** @enum {string} */
+            mode: "targeted" | "free";
+            request: string | null;
+            /** Format: date-time */
+            launchedAt: string;
+            state: components["schemas"]["QaState"];
+            isMalformed: boolean;
+            counts: {
+                passed: number;
+                failed: number;
+                blocked: number;
+            } | null;
+        };
+        /** @enum {string} */
+        QaState: "running" | "reported" | "no-report";
+        QaRunDetail: {
+            sessionId: string;
+            /** @enum {string} */
+            mode: "targeted" | "free";
+            request: string | null;
+            /** Format: date-time */
+            launchedAt: string;
+            state: components["schemas"]["QaState"];
+            isMalformed: boolean;
+            counts: {
+                passed: number;
+                failed: number;
+                blocked: number;
+            } | null;
+            report: {
+                summary: string;
+                checks: {
+                    title: string;
+                    /** @enum {string} */
+                    verdict: "passed" | "failed" | "blocked";
+                    steps: string[];
+                    expected: string;
+                    observed: string;
+                    evidence: string;
+                    /** @enum {string|null} */
+                    severity: "blocker" | "major" | "minor" | null;
+                    /** Format: date-time */
+                    handedAt: string | null;
+                }[];
+            } | null;
         };
         QuestionsResponse: {
             questions: components["schemas"]["Question"][];

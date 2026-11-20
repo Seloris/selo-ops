@@ -258,6 +258,30 @@
   overflow-wrap: anywhere;
 }
 
+/* workbench FR-29: a recette's dot neutral, as a to-do item's. */
+.qa {
+  --entry-color: var(--text-muted);
+}
+
+/* workbench FR-31: one check of a recette's report, its verdict's token at its left edge. */
+.check {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 0 0 12px;
+  border-left: 3px solid var(--entry-color);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.checkTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 1em;
+}
+
 /* workbench FR-26: a landed PR comes from the changelog: its dot and outline take the journal's hue. */
 .landed {
   --entry-color: var(--hue-changelog);

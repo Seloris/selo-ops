@@ -9,6 +9,8 @@ export const workbenchKeys = {
   landings: (projectId: string) => [...workbenchKeys.all, "landings", projectId] as const,
   ideas: (projectId: string) => [...workbenchKeys.all, "ideas", projectId] as const,
   todos: (projectId: string) => [...workbenchKeys.all, "todos", projectId] as const,
+  qaRuns: (projectId: string) => [...workbenchKeys.all, "qa", projectId] as const,
+  qaRun: (projectId: string, sessionId: string) => [...workbenchKeys.qaRuns(projectId), sessionId] as const,
   landed: (projectId: string) => [...workbenchKeys.all, "landed", projectId] as const,
   landedPr: (projectId: string, sha: string) => [...workbenchKeys.all, "landedPr", projectId, sha] as const,
   entryFiles: (projectId: string, worktree: string, sha: string) => [...workbenchKeys.all, "entryFiles", projectId, worktree, sha] as const,
@@ -261,5 +263,56 @@ export function useAddIdeaMutation(projectId: string | null) {
       return data;
     },
     onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: workbenchKeys.ideas(projectId ?? "") }), queryClient.invalidateQueries({ queryKey: projectsKeys.list() })]),
+  });
+}
+
+// `workbench` FR-29: the project's recettes, read again every 5 s.
+export function useQaRunsQuery(projectId: string) {
+  return useQuery({
+    queryKey: workbenchKeys.qaRuns(projectId),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/projects/{id}/qa-runs", { params: { path: { id: projectId } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    refetchInterval: 5_000,
+  });
+}
+
+// `workbench` FR-31: one recette with its report, read again with the list; none while no recette is picked.
+export function useQaRunQuery(projectId: string, sessionId: string | null) {
+  return useQuery({
+    queryKey: workbenchKeys.qaRun(projectId, sessionId ?? ""),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/projects/{id}/qa-runs/{sessionId}", { params: { path: { id: projectId, sessionId: sessionId ?? "" } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    enabled: sessionId !== null,
+    refetchInterval: 5_000,
+  });
+}
+
+// `project` BR-09, `workbench` FR-30, `qa` BR-01: a recette started, the list read again so that it shows at once.
+export function useLaunchQaMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: components["schemas"]["LaunchQa"]) => {
+      const { error } = await api.POST("/v1/projects/{id}/qa-runs", { params: { path: { id: projectId } }, body });
+      if (error !== undefined) throw failureOf(error);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRuns(projectId) }),
+  });
+}
+
+// `workbench` FR-32: a « KO » check handed to the project's dev agent, the recette read again so that it reads handed.
+export function useHandOffQaCheckMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ sessionId, index }: { sessionId: string; index: number }) => {
+      const { error } = await api.POST("/v1/projects/{id}/qa-runs/{sessionId}/checks/{index}/hand-off", { params: { path: { id: projectId, sessionId, index } } });
+      if (error !== undefined) throw failureOf(error);
+    },
+    onSettled: (_data, _error, { sessionId }) => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRun(projectId, sessionId) }),
   });
 }

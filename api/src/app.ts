@@ -13,6 +13,9 @@ import { healthRoutes } from "./features/health/health.routes.js";
 import type { SessionLauncher } from "./features/launches/launches.launcher.js";
 import { launchesRoutes } from "./features/launches/launches.routes.js";
 import { createLaunchService } from "./features/launches/launches.service.js";
+import { createQaHandoffRepository, createQaRunRepository } from "./features/qa/qa.repository.js";
+import { qaRoutes } from "./features/qa/qa.routes.js";
+import { createQaService } from "./features/qa/qa.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
 import { createLandService, type SeloMode } from "./features/projects/projects.land.js";
 import { createJournalService } from "./features/projects/projects.journal.js";
@@ -222,6 +225,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents }));
   app.use(todosRoutes({ todos: createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) }) }));
   app.use(bugsRoutes({ bugs }));
+  app.use(qaRoutes({ qa: createQaService({ projects, sessions, launches, runs: createQaRunRepository(db), handoffs: createQaHandoffRepository(db), devAgents, clock }) }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the

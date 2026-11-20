@@ -4,8 +4,16 @@
 }
 
 .choice {
+  container-type: inline-size;
   max-width: 100%;
   overflow-x: auto;
+}
+
+/* The five actions fit a 390 px screen: tighter options in a narrow input, the scroll kept below that. */
+@container (max-width: 380px) {
+  .choice button {
+    padding: 0 8px;
+  }
 }
 
 .options {

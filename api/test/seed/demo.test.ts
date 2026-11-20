@@ -7,6 +7,7 @@ import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
 import { landedPrDetailSchema, landedPrsResponseSchema, prFilesResponseSchema, projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
+import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/qa.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
 import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
@@ -204,6 +205,24 @@ describe("demo", { timeout: 30_000 }, () => {
     const monitors = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.isBugMonitor);
     expect(monitors).toHaveLength(1);
     expect(monitors[0]).toMatchObject({ name: "selo-ops/bug-monitor", isArchived: false });
+  });
+
+  it("lists harbor-mobile's recettes, one per state, a report with each verdict and one « KO » handed", async () => {
+    // Arrange
+    const app = await demoApp();
+    const projects = projectsResponseSchema.parse((await request(app).get("/v1/projects").expect(200)).body).projects;
+    const harbor = projects.find((p) => p.name === "harbor-mobile");
+
+    // Act
+    const { runs } = qaRunsResponseSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/qa-runs`).expect(200)).body);
+    const reported = runs.find((r) => r.state === "reported");
+    const detail = qaRunDetailSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/qa-runs/${reported?.sessionId ?? ""}`).expect(200)).body);
+
+    // Assert
+    expect(runs.map((r) => [r.state, r.isMalformed])).toEqual([["running", false], ["reported", false], ["no-report", true], ["no-report", false]]);
+    expect(reported?.counts).toEqual({ passed: 1, failed: 3, blocked: 1 });
+    expect(detail.report?.checks.map((c) => c.severity)).toEqual([null, "blocker", "major", "minor", null]);
+    expect(detail.report?.checks.filter((c) => c.handedAt !== null)).toHaveLength(1);
   });
 
   it("holds the three « Worker Vérificateur » sessions as ordinary ones, two of them archived", async () => {

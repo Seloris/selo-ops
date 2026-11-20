@@ -1,0 +1,143 @@
+import type { CSSProperties } from "react";
+import { Link } from "react-router";
+import { formatAge } from "../../../shared/lib/formatAge.ts";
+import { t } from "../../../shared/lib/i18n/index.ts";
+import { Button } from "../../../shared/ui/Button.tsx";
+import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
+import { Tag } from "../../../shared/ui/Tag.tsx";
+import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
+import { BackButton, sessionLink } from "./WorkbenchParts.tsx";
+import { countsText, qaHandOff, qaModeLabel, qaRunTitle, qaStateLabel, severityLabel, sortedChecks, verdictColor, verdictLabel, type QaCheck, type QaRun, type QaRunDetail } from "./qaView.ts";
+import styles from "./WorkbenchParts.module.css";
+
+const ageOf = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
+
+// `workbench` FR-29: the recettes newest first, each with its mode, its request cut, its age, its state and its counts once reported.
+export function QaList({ runs, selected, now, onSelect }: { runs: QaRun[]; selected: string | null; now: number; onSelect(sessionId: string): void }) {
+  return (
+    <ul className={styles.list} aria-label={t("workbench.qa.label")}>
+      {runs.map((run) => (
+        <li key={run.sessionId}>
+          <button
+            type="button"
+            className={run.sessionId === selected ? `${styles.row} ${styles.selected} ${styles.qa}` : `${styles.row} ${styles.qa}`}
+            aria-current={run.sessionId === selected ? "true" : undefined}
+            onClick={() => onSelect(run.sessionId)}
+          >
+            <span className={styles.dot} aria-hidden="true" />
+            <span className={styles.title}>{qaRunTitle(run)}</span>
+            <span className={styles.meta}>
+              <Tag size="sm">{qaStateLabel(run.state)}</Tag>
+              <span>{qaModeLabel(run.mode)}</span>
+              {run.counts !== null && <span>{countsText(run.counts)}</span>}
+              {run.isMalformed && <span>{t("workbench.qa.malformedShort")}</span>}
+              <span className={styles.age}>{t("workbench.age", { age: ageOf(run.launchedAt, now) })}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const steps = (check: QaCheck) => check.steps.map((step, i) => `${String(i + 1)}. ${step}`).join("\n");
+
+// `workbench` FR-31, FR-32: one recette's facts, its summary, then its checks « KO » first by severity, each « KO » with
+// « Confier la correction ».
+export function QaDetail({
+  run,
+  devAgentId,
+  pendingIndex,
+  onHandOff,
+  onBack,
+}: {
+  run: QaRunDetail;
+  devAgentId: string | null | undefined;
+  // The check whose hand-off is being sent, if any.
+  pendingIndex: number | null;
+  onHandOff(index: number): void;
+  onBack(): void;
+}) {
+  return (
+    <article className={styles.detail}>
+      <BackButton label={t("workbench.qa.back")} onBack={onBack} />
+      <h2 className={styles.detailTitle}>{qaRunTitle(run)}</h2>
+      <dl className={styles.facts}>
+        <dt>{t("workbench.qa.modeLabel")}</dt>
+        <dd>{qaModeLabel(run.mode)}</dd>
+        <dt>{t("workbench.qa.stateLabel")}</dt>
+        <dd>
+          <Tag size="sm">{qaStateLabel(run.state)}</Tag>
+        </dd>
+        <dt>{t("workbench.qa.startLabel")}</dt>
+        <dd>{new Date(run.launchedAt).toLocaleString("fr-FR")}</dd>
+        {run.counts !== null && (
+          <>
+            <dt>{t("workbench.qa.countsLabel")}</dt>
+            <dd>{countsText(run.counts)}</dd>
+          </>
+        )}
+      </dl>
+      {run.request !== null && <p className={styles.text}>{run.request}</p>}
+      <div className={styles.actions}>
+        <Link className={styles.link} to={sessionLink(run.sessionId)}>
+          {t("workbench.detail.session")}
+        </Link>
+      </div>
+      {run.report === null ? (
+        <EmptyState>{t(run.isMalformed ? "workbench.qa.malformed" : run.state === "running" ? "workbench.qa.noReportYet" : "workbench.qa.noReport")}</EmptyState>
+      ) : (
+        <>
+          <section className={styles.section}>
+            <h3 className={styles.heading}>{t("workbench.qa.summary")}</h3>
+            <MessageMarkdown text={run.report.summary} />
+          </section>
+          {sortedChecks(run.report.checks).map(({ check, index }) => (
+            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} isPending={pendingIndex === index} onHandOff={() => onHandOff(index)} />
+          ))}
+        </>
+      )}
+    </article>
+  );
+}
+
+function QaCheckCard({ check, handOff, isPending, onHandOff }: { check: QaCheck; handOff: ReturnType<typeof qaHandOff>; isPending: boolean; onHandOff(): void }) {
+  return (
+    <section className={styles.check} style={{ "--entry-color": verdictColor(check.verdict) } as CSSProperties}>
+      <h3 className={styles.checkTitle}>
+        <Tag size="sm" color={verdictColor(check.verdict)}>
+          {verdictLabel(check.verdict)}
+        </Tag>
+        {check.severity !== null && <Tag size="sm">{severityLabel(check.severity)}</Tag>}
+        <span>{check.title}</span>
+      </h3>
+      {check.steps.length > 0 && <QaText label={t("workbench.qa.steps")} text={steps(check)} />}
+      <QaText label={t("workbench.qa.expected")} text={check.expected} />
+      <QaText label={t("workbench.qa.observed")} text={check.observed} />
+      <QaText label={t("workbench.qa.evidence")} text={check.evidence} />
+      {handOff.kind !== "hidden" && (
+        <div className={styles.actions}>
+          <Button
+            size="sm"
+            variant="quiet"
+            disabled={handOff.kind !== "ready" || isPending}
+            title={handOff.kind === "noAgent" ? t("workbench.qa.noDevAgent") : undefined}
+            onClick={onHandOff}
+          >
+            {handOff.kind === "handed" ? t("workbench.qa.handedOn", { date: handOff.date }) : t("workbench.qa.handOff")}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function QaText({ label, text }: { label: string; text: string }) {
+  if (text.trim() === "") return null;
+  return (
+    <div className={styles.section}>
+      <h4 className={styles.heading}>{label}</h4>
+      <MessageMarkdown text={text} />
+    </div>
+  );
+}

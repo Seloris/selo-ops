@@ -218,6 +218,13 @@
       "when": 1795082168492,
       "tag": "0030_landing_developing_session",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795179393803,
+      "tag": "0031_qa_recettes",
+      "breakpoints": true
     }
   ]
 }

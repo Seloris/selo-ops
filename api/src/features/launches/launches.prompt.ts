@@ -135,3 +135,41 @@ export const DEV_AGENT_REMINDER = `
 
 Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, and:
 ${DEV_AGENT_RULES}`;
+
+// `qa` BR-01: a recette's name « {project}/qa » (`session` BR-37).
+export const QA_ROLE = "qa";
+export const qaNameOf = (project: string): string => `${project}/${QA_ROLE}`;
+export const QA_WORKTREE = "qa";
+// `qa` BR-04: the fenced block of the report, read by Selo Ops from the recette's last message.
+export const QA_REPORT_FENCE = "qa-report";
+
+// `qa` BR-01 to BR-04: a recette's first prompt, selo's browser test, ` --worktree qa` last since `try` reads it at the end.
+export function qaCommandOf({ mode, request }: { mode: "targeted" | "free"; request: string | null }): string {
+  const what =
+    mode === "targeted"
+      ? `Recette « Ciblée »: test what the person's text below names, and nothing else.\nThe person's text:\n${request ?? ""}`
+      : `Recette « Libre »: test the whole app, page by page, from its page specs (.planning/pages/*.md) and its domain sheets, to find bugs. Read the clock (\`date\`) before anything else; start no new check 30 minutes after that time, then write your report.`;
+  return `/selo-flow:try ${what}
+
+The recette's rules, which come before the skill's own:
+- You run alone to the end: ask the person nothing (no question tool), edit no file of the project, commit nothing, start no session.
+- You test the base branch as committed (base_branch of selo.yaml), in the project's worktree « ${QA_WORKTREE} » (the option below), on its slot, never in the base checkout. Once in it, bring it to the base branch: git merge --ff-only refs/heads/{base branch}. If the person's text names another worktree of the project, that worktree wins over the option below: test it instead, as it is, entered in place of « ${QA_WORKTREE} ».
+- A check you cannot run (the app not starting, no test account, the slot busy past selo's wait, no browser, the worktree not brought up to date) is « Bloqué », its reason in « observed ».
+- Your last message ends with your report, right before the done footer: a summary in French, then one fenced block \`\`\`${QA_REPORT_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
+  {"summary": "…", "checks": [{"title": "…", "verdict": "passed" | "failed" | "blocked", "steps": ["…"], "expected": "…", "observed": "…", "evidence": "Markdown: screenshots' paths, console errors, text read", "severity": "blocker" | "major" | "minor" | null}]}
+  One check per thing tested; "severity" for a "failed" check only, null otherwise. Selo Ops reads that block: a missing key or another shape is a report it cannot read.
+ --worktree ${QA_WORKTREE}`;
+}
+
+// `workbench` FR-32: what a « KO » check hands the dev agent, within its work's 9 900 characters (`dev-agent` BR-10).
+export const QA_FIX_MAX = 9_900;
+export function qaFixRequestOf({ sessionId, check }: { sessionId: string; check: { title: string; steps: string[]; expected: string; observed: string; evidence: string; severity: string | null } }): string {
+  const text = [
+    `Fix a « KO » check of the recette ${sessionId} (its session holds the full report): « ${check.title} »${check.severity === null ? "" : ` (${check.severity})`}. Reproduce it first, then fix it.`,
+    `Steps:\n${check.steps.map((s, i) => `${String(i + 1)}. ${s}`).join("\n")}`,
+    `Expected: ${check.expected}`,
+    `Observed: ${check.observed}`,
+    `Evidence:\n${check.evidence}`,
+  ].join("\n\n");
+  return text.length <= QA_FIX_MAX ? text : `${text.slice(0, QA_FIX_MAX - 1)}…`;
+}

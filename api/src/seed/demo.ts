@@ -9,6 +9,7 @@ import { BUG_MONITOR_NAME } from "../features/sessions/sessions.bugmonitor.js";
 import { seedBugs } from "./demo.bugs.js";
 import { seedConversation, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
+import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
 import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
@@ -269,6 +270,15 @@ const SESSIONS: DemoSession[] = [
   { id: PAST_WORKER_SESSIONS[2]!, project: "selo-ops", flow: "free", phase: "turn-ended", age: 30000, archivedAge: 7300, origin: "cli", name: "Worker Vérificateur",
     request: "Tu es le « Vérificateur » de Selo Ops : vérifie les sessions de ce lot.",
     recap: "Une correction proposée dans le journal des propositions.", model: OPUS, effort: "high", perms: "auto", blockers: [] },
+  // `workbench` FR-29: harbor-mobile's recettes, one per state (`qa` BR-05), their last messages seeded by `seedQaTranscript`.
+  { id: QA_RUNNING, project: "harbor-mobile", flow: "free", skill: "try", phase: "working", age: 30, origin: "cli", name: "harbor-mobile/qa",
+    request: "/selo-flow:try Recette « Libre »", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"] },
+  { id: QA_REPORTED, project: "harbor-mobile", flow: "free", skill: "try", phase: "job-done", age: 3600, origin: "cli", name: "harbor-mobile/qa",
+    request: "/selo-flow:try Recette « Libre »", recap: "Recette libre de harbor-mobile terminée, rapport prêt.", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
+  { id: QA_MALFORMED, project: "harbor-mobile", flow: "free", skill: "try", phase: "job-done", age: 8400, origin: "cli", name: "harbor-mobile/qa",
+    request: "/selo-flow:try Recette « Ciblée »", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
+  { id: QA_NO_REPORT, project: "harbor-mobile", flow: "free", skill: "try", phase: "stopped", age: 13800, origin: "cli", name: "harbor-mobile/qa",
+    request: "/selo-flow:try Recette « Ciblée »", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"] },
 ];
 
 // What some sessions consumed (`session` BR-18 to BR-20); the others' files have no `usage` key, as a run before its
@@ -603,6 +613,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Dashboard Projet's ideas offer « Confier au dev ».
   // Selo Ops' own project has none: its bugs' « Lancer la correction » shows disabled.
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
+  await seedQaRuns(db, keyOf(`${ROOT}/harbor-mobile`), now);
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);
@@ -653,12 +664,14 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     file.writtenBy = DEMO_SELO_FEED_VERSION;
     // `session` BR-45: the context size reads the transcript the export names.
     if (s.id === CONVERSATION_SESSION) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
+    if (QA_SESSIONS.has(s.id)) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
     if (usage) file.usage = sumUsage([current, ...subagents, ...earlier].flatMap((r) => (r.usage ? [r.usage] : [])));
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
     if (s.id === CONVERSATION_SESSION) seedConversation(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === FREE_EXCHANGE_SESSION) seedFreeExchange(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
+    if (QA_SESSIONS.has(s.id)) seedQaTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
     if (s.stoppedAge !== undefined) await stops.save({ sessionId: s.id, runId: current.id, stoppedAt: new Date(now - s.stoppedAge * 1000), isBeforeReply: false });
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
@@ -695,6 +708,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
 }
 
 const DEMO_SELO_FEED_VERSION = "2.8.0";
+const QA_SESSIONS = new Set([QA_RUNNING, QA_REPORTED, QA_MALFORMED, QA_NO_REPORT]);
 // The session whose « Conversation » holds over 200 messages (sessions-live FR-68).
 const CONVERSATION_SESSION = "3f9c2a71-5b0e-4d8a-9c1f-a2e7b6d40c13";
 // sessions-live FR-96: a free session with a short exchange to orchestrate from.

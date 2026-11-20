@@ -21,6 +21,7 @@ describe("workbenchView", () => {
     expect(tabOf(null, false)).toBe("landings");
     expect(tabOf("nope", false)).toBe("landings");
     expect(tabOf("ideas", false)).toBe("ideas");
+    expect(tabOf("qa", false)).toBe("qa");
     expect(tabOf("landings", false)).toBe("landings");
     expect(tabOf("queue", false)).toBe("landings");
     expect(tabOf("changelog", false)).toBe("landings");
