@@ -2,12 +2,14 @@ import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
-import { landingParamsSchema, projectFileQuerySchema, projectParamsSchema } from "./projects.schema.js";
+import { landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, projectFileQuerySchema, projectParamsSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
 const project = { params: projectParamsSchema };
 const landing = { params: landingParamsSchema };
+const landed = { params: projectParamsSchema, query: landedPrsQuerySchema };
+const landedPr = { params: landedPrParamsSchema };
 
 // Public, like the whole application (see app.ts).
 export function projectsRoutes({ projects, journal }: { projects: ProjectService; journal: JournalService }): Router {
@@ -21,6 +23,18 @@ export function projectsRoutes({ projects, journal }: { projects: ProjectService
   });
   router.get("/v1/projects/:id/changelog/links", validate(project), async (_req, res) => {
     res.json({ links: await journal.changelogLinks(inputOf<typeof project>(res).params.id) });
+  });
+  router.get("/v1/projects/:id/landed", validate(landed), async (_req, res) => {
+    const { params, query } = inputOf<typeof landed>(res);
+    res.json(await journal.landedPrs(params.id, query.skip ?? 0));
+  });
+  router.get("/v1/projects/:id/landed/:sha", validate(landedPr), async (_req, res) => {
+    const { params } = inputOf<typeof landedPr>(res);
+    res.json(await journal.landedPr(params.id, params.sha));
+  });
+  router.get("/v1/projects/:id/landings/:worktree/files", validate(landing), async (_req, res) => {
+    const { params } = inputOf<typeof landing>(res);
+    res.json(await journal.entryFiles(params.id, params.worktree));
   });
   router.delete("/v1/projects/:id/landings/:worktree", validate(landing), (_req, res) => {
     const { params } = inputOf<typeof landing>(res);

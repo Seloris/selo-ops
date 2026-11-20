@@ -346,6 +346,11 @@ export function createProjectService({
       if (group === undefined) throw new NotFoundError("Project", id);
       return group.base.root;
     },
+    // `workbench` FR-26: the base checkout and its base branch as the export gives them, null when it gives none.
+    baseOf: (id: string): { root: string; baseBranch: string | null } => {
+      const { base } = groupOf(id).group;
+      return { root: base.root, baseBranch: base.baseBranch ?? null };
+    },
     // `bug-monitor` BR-01: the project one of whose checkouts is this folder, null when the export lists none.
     projectIdOf: (folder: string): string | null => {
       const group = checkoutsOf().groups.find((g) => [g.base, ...g.worktrees].some((c) => norm(c.root) === norm(folder)));

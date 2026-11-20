@@ -287,7 +287,7 @@ export function ProjectsPage() {
                     onAsk={() => setAddress({ file: null, ask: "project" })}
                     onAskSpecs={() => setAddress({ file: null, ask: "specs" })}
                     onCopy={(prompt) => void copy(prompt)}
-                    onOpenWorkbench={(tab) => openWorkbench(project.id, tab)}
+                    onOpenWorkbench={(tab, pr) => openWorkbench(project.id, tab, undefined, pr)}
                     seloSettings={
                       <ProjectSeloSettings
                         settings={projectSettings.data}

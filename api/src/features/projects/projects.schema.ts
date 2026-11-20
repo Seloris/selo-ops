@@ -173,6 +173,61 @@ export const ideasResponseSchema = z.object({ ideas: z.array(ideaSchema) }).meta
 
 export const landingParamsSchema = z.object({ id: z.string().min(1), worktree: z.string().regex(WORKTREE_NAME) });
 
+// `workbench` FR-26: a commit of the base branch's first-parent line adding an entry to its changelog.
+export const landedPrSchema = z
+  .object({
+    sha: z.string(),
+    subject: z.string(),
+    // From the commit's `Version:` line, else the `## {version} — ` heading its first entry sits under; null when none.
+    version: z.string().nullable(),
+    // ISO 8601, the committer's date.
+    date: z.string(),
+  })
+  .meta({ id: "LandedPr" });
+// `nextSkip`: the `skip` of the next page (git commits read so far), null once none remain.
+export const landedPrsResponseSchema = z
+  .object({ prs: z.array(landedPrSchema), nextSkip: z.number().int().nullable() })
+  .meta({ id: "LandedPrsResponse" });
+export const landedPrsQuerySchema = z.object({
+  skip: z
+    .string()
+    .regex(/^\d{1,6}$/, "Expected a non-negative integer")
+    .transform(Number)
+    .optional(),
+});
+
+// `workbench` FR-28: one file a PR changes, its lines null for a binary file, its patch cut at 200 000 characters.
+export const prFileSchema = z
+  .object({
+    file: z.string(),
+    status: z.enum(["A", "M", "D"]),
+    added: z.number().int().nullable(),
+    removed: z.number().int().nullable(),
+    diff: z.string(),
+    isCut: z.boolean(),
+  })
+  .meta({ id: "PrFile" });
+// `files` null: git no longer has the branch.
+export const prFilesResponseSchema = z.object({ files: z.array(prFileSchema).nullable() }).meta({ id: "PrFilesResponse" });
+
+// `workbench` FR-27: `pr` and `files` null when git no longer has the commit.
+export const landedPrDetailSchema = z
+  .object({
+    pr: landedPrSchema
+      .extend({
+        body: z.string(),
+        // The entries it adds to the changelog, each its bullet line without the bullet.
+        entries: z.array(z.string()),
+        // The session that developed it, as the Journal finds it (`projects` FR-18); null when none is found.
+        sessionId: z.string().nullable(),
+      })
+      .nullable(),
+    files: z.array(prFileSchema).nullable(),
+  })
+  .meta({ id: "LandedPrDetail" });
+// A sha as git prints it, so that nothing else reaches git.
+export const landedPrParamsSchema = z.object({ id: z.string().min(1), sha: z.string().regex(/^[0-9a-f]{4,40}$/i) });
+
 export type Project = z.infer<typeof projectSchema>;
 export type Blueprint = z.infer<typeof blueprintSchema>;
 export type Mockup = z.infer<typeof mockupSchema>;
@@ -184,6 +239,10 @@ export type LandingsResponse = z.infer<typeof landingsResponseSchema>;
 export type Idea = z.infer<typeof ideaSchema>;
 export type ProjectFileResponse = z.infer<typeof projectFileResponseSchema>;
 export type ChangelogLink = z.infer<typeof changelogLinkSchema>;
+export type LandedPr = z.infer<typeof landedPrSchema>;
+export type LandedPrsResponse = z.infer<typeof landedPrsResponseSchema>;
+export type LandedPrDetail = z.infer<typeof landedPrDetailSchema>;
+export type PrFilesResponse = z.infer<typeof prFilesResponseSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -219,6 +278,45 @@ registry.registerPath({
   responses: {
     200: { description: "The entries with a commit or a session found; none when git cannot read the history", content: { "application/json": { schema: changelogLinksResponseSchema } } },
     404: problem("No such project"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/landed",
+  summary: "The project's landed PRs: the first-parent commits of its base branch adding a changelog entry, newest first, 30 git commits per page",
+  request: { params: projectParamsSchema, query: landedPrsQuerySchema },
+  responses: {
+    200: { description: "One page of landed PRs", content: { "application/json": { schema: landedPrsResponseSchema } } },
+    400: problem("A skip that is not a non-negative integer"),
+    404: problem("No such project"),
+    502: problem("git could not read the history (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/landed/{sha}",
+  summary: "One landed PR: its changelog entries, body, version, session, and the files its commit changes against its parent with their diff",
+  request: { params: landedPrParamsSchema },
+  responses: {
+    200: { description: "The PR; pr and files null when git no longer has the commit", content: { "application/json": { schema: landedPrDetailSchema } } },
+    400: problem("A sha that is not hex"),
+    404: problem("No such project"),
+    502: problem("git could not read the commit (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/landings/{worktree}/files",
+  summary: "The files an entry's branch changes against its merge base with the base branch, with their diff",
+  request: { params: landingParamsSchema },
+  responses: {
+    200: { description: "The files; null when git no longer has the branch", content: { "application/json": { schema: prFilesResponseSchema } } },
+    400: problem("Not a worktree name"),
+    404: problem("No such project, or no entry for that worktree"),
+    502: problem("git could not read the diff (git_failed)"),
   },
 });
 

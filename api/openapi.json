@@ -2483,6 +2483,177 @@
           "sessionId"
         ]
       },
+      "LandedPrsResponse": {
+        "type": "object",
+        "properties": {
+          "prs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandedPr"
+            }
+          },
+          "nextSkip": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "prs",
+          "nextSkip"
+        ]
+      },
+      "LandedPr": {
+        "type": "object",
+        "properties": {
+          "sha": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha",
+          "subject",
+          "version",
+          "date"
+        ]
+      },
+      "LandedPrDetail": {
+        "type": "object",
+        "properties": {
+          "pr": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sha": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "entries": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sessionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sha",
+              "subject",
+              "version",
+              "date",
+              "body",
+              "entries",
+              "sessionId"
+            ]
+          },
+          "files": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PrFile"
+            }
+          }
+        },
+        "required": [
+          "pr",
+          "files"
+        ]
+      },
+      "PrFile": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "A",
+              "M",
+              "D"
+            ]
+          },
+          "added": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "removed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "diff": {
+            "type": "string"
+          },
+          "isCut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file",
+          "status",
+          "added",
+          "removed",
+          "diff",
+          "isCut"
+        ]
+      },
+      "PrFilesResponse": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PrFile"
+            }
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
       "LandingsResponse": {
         "type": "object",
         "properties": {
@@ -5937,6 +6108,207 @@
           },
           "404": {
             "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landed": {
+      "get": {
+        "summary": "The project's landed PRs: the first-parent commits of its base branch adding a changelog entry, newest first, 30 git commits per page",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "required": false,
+            "name": "skip",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of landed PRs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandedPrsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A skip that is not a non-negative integer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "git could not read the history (git_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landed/{sha}": {
+      "get": {
+        "summary": "One landed PR: its changelog entries, body, version, session, and the files its commit changes against its parent with their diff",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{4,40}$/i"
+            },
+            "required": true,
+            "name": "sha",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PR; pr and files null when git no longer has the commit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandedPrDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A sha that is not hex",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "git could not read the commit (git_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/{worktree}/files": {
+      "get": {
+        "summary": "The files an entry's branch changes against its merge base with the base branch, with their diff",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "required": true,
+            "name": "worktree",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The files; null when git no longer has the branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrFilesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a worktree name",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or no entry for that worktree",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "git could not read the diff (git_failed)",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
-import { projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
+import { landedPrDetailSchema, landedPrsResponseSchema, prFilesResponseSchema, projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
 import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
@@ -270,6 +270,27 @@ describe("demo", { timeout: 30_000 }, () => {
     const changelogs = await Promise.all(projects.map((p) => request(app).get(`/v1/projects/${p.id}/file`).query({ path: ".planning/changelog.md" })));
     expect(changelogs.some((r) => r.status === 200 && /^## \d{4}-\d{2}-\d{2}$/m.test(projectFileResponseSchema.parse(r.body).text))).toBe(true);
     expect(changelogs.some((r) => r.status === 404)).toBe(true);
+  });
+
+  it("gives selo-ops landed PRs past one page, a folded-at-start file among them, and an open PR with its diff (workbench FR-26 to FR-28)", async () => {
+    // Arrange
+    const app = await demoApp();
+    const project = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "selo-ops");
+    const id = project?.id ?? "";
+
+    // Act
+    const landed = landedPrsResponseSchema.parse((await request(app).get(`/v1/projects/${id}/landed`).expect(200)).body);
+    const more = landedPrsResponseSchema.parse((await request(app).get(`/v1/projects/${id}/landed`).query({ skip: landed.nextSkip }).expect(200)).body);
+    const stats = more.prs.find((p) => p.subject === "feat(stats): statistics page");
+    const detail = landedPrDetailSchema.parse((await request(app).get(`/v1/projects/${id}/landed/${stats?.sha ?? "0000"}`).expect(200)).body);
+    const open = prFilesResponseSchema.parse((await request(app).get(`/v1/projects/${id}/landings/landed-prs/files`).expect(200)).body);
+
+    // Assert
+    expect(landed.prs).toHaveLength(30);
+    expect(stats?.version).toBe("0.5");
+    expect(detail.files?.map((f) => f.file)).toContain("package-lock.json");
+    expect(detail.files?.find((f) => f.file === "api/src/features/stats/stats.fixtures.ts")?.added).toBe(600);
+    expect(open.files?.map((f) => f.file)).toEqual(["package.json", "web/src/features/workbench/ui/LandedList.tsx"]);
   });
 
   it("shows a file's committed and uncommitted diff", async () => {

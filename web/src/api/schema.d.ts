@@ -1933,6 +1933,205 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/landed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The project's landed PRs: the first-parent commits of its base branch adding a changelog entry, newest first, 30 git commits per page */
+        get: {
+            parameters: {
+                query?: {
+                    skip?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of landed PRs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LandedPrsResponse"];
+                    };
+                };
+                /** @description A skip that is not a non-negative integer */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description git could not read the history (git_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landed/{sha}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One landed PR: its changelog entries, body, version, session, and the files its commit changes against its parent with their diff */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    sha: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The PR; pr and files null when git no longer has the commit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LandedPrDetail"];
+                    };
+                };
+                /** @description A sha that is not hex */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description git could not read the commit (git_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/{worktree}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The files an entry's branch changes against its merge base with the base branch, with their diff */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    worktree: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The files; null when git no longer has the branch */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PrFilesResponse"];
+                    };
+                };
+                /** @description Not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for that worktree */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description git could not read the diff (git_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/landings": {
         parameters: {
             query?: never;
@@ -3872,6 +4071,40 @@ export interface components {
             sha: string | null;
             subject: string | null;
             sessionId: string | null;
+        };
+        LandedPrsResponse: {
+            prs: components["schemas"]["LandedPr"][];
+            nextSkip: number | null;
+        };
+        LandedPr: {
+            sha: string;
+            subject: string;
+            version: string | null;
+            date: string;
+        };
+        LandedPrDetail: {
+            pr: {
+                sha: string;
+                subject: string;
+                version: string | null;
+                date: string;
+                body: string;
+                entries: string[];
+                sessionId: string | null;
+            } | null;
+            files: components["schemas"]["PrFile"][] | null;
+        };
+        PrFile: {
+            file: string;
+            /** @enum {string} */
+            status: "A" | "M" | "D";
+            added: number | null;
+            removed: number | null;
+            diff: string;
+            isCut: boolean;
+        };
+        PrFilesResponse: {
+            files: components["schemas"]["PrFile"][] | null;
         };
         LandingsResponse: {
             entries: components["schemas"]["LandingEntry"][];

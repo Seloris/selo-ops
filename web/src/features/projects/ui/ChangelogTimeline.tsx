@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { components } from "../../../api/schema.d.ts";
-import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
@@ -42,6 +41,7 @@ export function ChangelogTimeline({
   blueprintFiles,
   openPath,
   onOpenFile,
+  onOpenCommit,
 }: {
   changelog: ChangelogState;
   // The local day, `YYYY-MM-DD`, for « aujourd'hui » and « hier ».
@@ -50,21 +50,12 @@ export function ChangelogTimeline({
   blueprintFiles: Set<string>;
   openPath: string | null;
   onOpenFile: (path: string) => void;
+  // A landing commit's hash opens its detail in the project's Dashboard Projet (`workbench` FR-27).
+  onOpenCommit: (sha: string) => void;
 }) {
   const [isAll, setAll] = useState(false);
   const days = useMemo(() => (changelog.text === null ? [] : parseChangelog(changelog.text)), [changelog.text]);
   const linkOf = useMemo(() => new Map(changelog.links.map((l) => [l.entry, l])), [changelog.links]);
-  // The hash copied last, with the browser's answer, for 2 s.
-  const [copied, setCopied] = useState<{ sha: string; isDone: boolean } | null>(null);
-  const timer = useRef<number>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const copy = (sha: string) => {
-    void copyText(sha).then((isDone) => {
-      setCopied({ sha, isDone });
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(null), 2000);
-    });
-  };
 
   if (changelog.isPending) return <LoadingState>{t("projects.changelog.loading")}</LoadingState>;
   if (changelog.error !== null) return <ErrorMessage>{t("projects.changelog.error", { message: changelog.error || t("projects.page.errorUnknown") })}</ErrorMessage>;
@@ -82,7 +73,6 @@ export function ChangelogTimeline({
     const link = linkOf.get(e.key);
     const sha = link?.sha ?? null;
     const sessionId = link?.sessionId ?? null;
-    const copyState = sha !== null && copied?.sha === sha ? (copied.isDone ? "copied" : "blocked") : null;
     return (
       <li key={i} className={styles.entry} style={{ "--kind": kind?.color } as CSSProperties}>
         <span className={styles.entryDot} aria-hidden="true" />
@@ -113,12 +103,12 @@ export function ChangelogTimeline({
                 <button
                   type="button"
                   className={styles.refLink}
-                  onClick={() => copy(sha)}
+                  onClick={() => onOpenCommit(sha)}
                   title={t("projects.changelog.commitTitle", { subject: link?.subject ?? sha })}
                   aria-label={t("projects.changelog.commitLabel", { sha: sha.slice(0, 7) })}
                 >
                   <CommitIcon />
-                  {copyState === "copied" ? t("projects.changelog.copied") : copyState === "blocked" ? t("projects.changelog.copyBlocked") : <code className={styles.sha}>{sha.slice(0, 7)}</code>}
+                  <code className={styles.sha}>{sha.slice(0, 7)}</code>
                 </button>
               )}
               {sessionId !== null && (

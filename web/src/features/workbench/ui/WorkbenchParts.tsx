@@ -1,11 +1,18 @@
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
+import type { components } from "../../../api/schema.d.ts";
+import { diffRows } from "../../../shared/lib/diffRows.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { DiffTable } from "../../../shared/ui/DiffTable.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
+import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
+import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
+import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
+import { startsFolded, type PrFile } from "./prFiles.ts";
 import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry, type LaunchAvailability, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
@@ -55,8 +62,11 @@ export function EntryDetail({
   onOpenFolder,
   onRemove,
   onBack,
+  files,
 }: {
   entry: LandingEntry;
+  // The files its branch changes against its merge base; `data` null when git no longer has the branch.
+  files: { data: PrFile[] | null | undefined; isPending: boolean; error: string | null };
   land: LandAvailability;
   isLandPending: boolean;
   onLand(): void;
@@ -72,6 +82,12 @@ export function EntryDetail({
   return (
     <article className={styles.detail}>
       <BackButton onBack={onBack} />
+      {entry.changelog !== null && (
+        <section className={styles.section}>
+          <h3 className={styles.heading}>{t("workbench.detail.changelog")}</h3>
+          <p className={styles.text}>{entry.changelog}</p>
+        </section>
+      )}
       <h2 className={styles.detailTitle}>{entry.subject}</h2>
       <dl className={styles.facts}>
         <dt>{t("workbench.detail.status")}</dt>
@@ -88,22 +104,15 @@ export function EntryDetail({
         <dt>{t("workbench.detail.worktree")}</dt>
         <dd className={styles.detailMono}>{entry.path}</dd>
       </dl>
-      {entry.status === "failed" && entry.reason !== null && (
-        <p className={styles.launched}>
-          <span className={styles.launchedText}>{t("workbench.detail.reason", { reason: entry.reason })}</span>
-        </p>
+      {entry.body.trim() !== "" && (
+        <section className={styles.section}>
+          <h3 className={styles.heading}>{t("workbench.detail.body")}</h3>
+          <MessageMarkdown text={entry.body} />
+        </section>
       )}
       <div className={styles.actions}>
         <LandButtons entry={entry} land={land} isLandPending={isLandPending} onLand={onLand} launch={launch} isLaunchPending={isLaunchPending} onLaunch={onLaunch} reasonId={reasonId} />
-        {entry.sessionId !== null ? (
-          <Link className={styles.link} to={sessionLink(entry.sessionId)}>
-            {t("workbench.detail.session")}
-          </Link>
-        ) : (
-          <Button size="sm" variant="quiet" disabled title={t("workbench.detail.noSession")}>
-            {t("workbench.detail.session")}
-          </Button>
-        )}
+        <SessionLink sessionId={entry.sessionId} />
         <Button size="sm" variant="quiet" onClick={onOpenFolder}>
           {t("workbench.detail.openFolder")}
         </Button>
@@ -116,29 +125,186 @@ export function EntryDetail({
           {t(land === "noAgent" ? "workbench.land.noAgent" : "workbench.land.agentOff")}
         </p>
       )}
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{tn("workbench.detail.files", entry.files.length)}</h3>
-        <ul className={styles.files}>
-          {entry.files.map((f) => (
-            <li key={f} className={styles.detailMono}>
-              {f}
+      {entry.status === "failed" && entry.reason !== null && (
+        <p className={styles.launched}>
+          <span className={styles.launchedText}>{t("workbench.detail.reason", { reason: entry.reason })}</span>
+        </p>
+      )}
+      {files.isPending ? (
+        <LoadingState>{t("workbench.files.loading")}</LoadingState>
+      ) : files.error !== null ? (
+        <ErrorMessage>{t("workbench.files.error", { message: files.error })}</ErrorMessage>
+      ) : (
+        <PrFiles files={files.data ?? null} goneText={t("workbench.files.branchGone")} />
+      )}
+    </article>
+  );
+}
+
+export type LandedPr = components["schemas"]["LandedPr"];
+export type LandedPrDetail = components["schemas"]["LandedPrDetail"];
+
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+
+// `workbench` FR-26: « Validées », the landed PRs newest first, each with its subject, version, date and short hash; « Voir plus »
+// while older ones remain; a history git cannot read said above the rows already read, without hiding the rest of « PR ».
+export function LandedList({
+  prs,
+  selected,
+  isPending,
+  isFailed,
+  hasMore,
+  isMorePending,
+  onMore,
+  onSelect,
+}: {
+  prs: LandedPr[];
+  selected: string | null;
+  isPending: boolean;
+  isFailed: boolean;
+  hasMore: boolean;
+  isMorePending: boolean;
+  onMore(): void;
+  onSelect(sha: string): void;
+}) {
+  const titleId = useId();
+  return (
+    <section className={styles.section} aria-labelledby={titleId}>
+      <h3 id={titleId} className={styles.heading}>
+        {t("workbench.landed.title")}
+      </h3>
+      {isFailed && <ErrorMessage>{t("workbench.landed.error")}</ErrorMessage>}
+      {isPending && !isFailed && <LoadingState>{t("workbench.landed.loading")}</LoadingState>}
+      {!isPending && !isFailed && prs.length === 0 && <p className={styles.reason}>{t("workbench.landed.empty")}</p>}
+      {prs.length > 0 && (
+        <ul className={styles.list} aria-label={t("workbench.landed.title")}>
+          {prs.map((pr) => (
+            <li key={pr.sha}>
+              <button
+                type="button"
+                className={pr.sha === selected ? `${styles.row} ${styles.selected} ${styles.landed}` : `${styles.row} ${styles.landed}`}
+                aria-current={pr.sha === selected ? "true" : undefined}
+                onClick={() => onSelect(pr.sha)}
+              >
+                <span className={styles.dot} aria-hidden="true" />
+                <span className={styles.title}>{pr.subject}</span>
+                <span className={styles.meta}>
+                  {pr.version !== null && <Tag size="sm">{t("workbench.landed.version", { version: pr.version })}</Tag>}
+                  <span className={styles.age}>{dayOf(pr.date)}</span>
+                  <span className={styles.project}>{pr.sha.slice(0, 7)}</span>
+                </span>
+              </button>
             </li>
           ))}
         </ul>
-      </section>
-      {entry.changelog !== null && (
-        <section className={styles.section}>
-          <h3 className={styles.heading}>{t("workbench.detail.changelog")}</h3>
-          <p className={styles.text}>{entry.changelog}</p>
-        </section>
       )}
-      {entry.body.trim() !== "" && (
-        <section className={styles.section}>
-          <h3 className={styles.heading}>{t("workbench.detail.body")}</h3>
-          <MessageMarkdown text={entry.body} />
-        </section>
+      {hasMore && (
+        <span>
+          <Button size="sm" variant="ghost" disabled={isMorePending} onClick={onMore}>
+            {t("workbench.landed.more")}
+          </Button>
+        </span>
+      )}
+    </section>
+  );
+}
+
+// `workbench` FR-27: a landed PR's changelog entries, subject, body, version, date, « Voir la session », then its files.
+export function LandedDetail({ detail, isPending, error, onBack }: { detail: LandedPrDetail | undefined; isPending: boolean; error: string | null; onBack(): void }) {
+  const pr = detail?.pr ?? null;
+  return (
+    <article className={styles.detail}>
+      <BackButton onBack={onBack} />
+      {isPending ? (
+        <LoadingState>{t("workbench.page.loading")}</LoadingState>
+      ) : error !== null ? (
+        <ErrorMessage>{t("workbench.page.error", { message: error })}</ErrorMessage>
+      ) : pr === null ? (
+        <EmptyState>{t("workbench.landed.commitGone")}</EmptyState>
+      ) : (
+        <>
+          {pr.entries.length > 0 && (
+            <section className={styles.section}>
+              <h3 className={styles.heading}>{t("workbench.detail.changelog")}</h3>
+              {pr.entries.map((entry) => (
+                <p key={entry} className={styles.text}>
+                  {entry}
+                </p>
+              ))}
+            </section>
+          )}
+          <h2 className={styles.detailTitle}>{pr.subject}</h2>
+          <dl className={styles.facts}>
+            <dt>{t("workbench.landed.versionLabel")}</dt>
+            <dd>{pr.version === null ? t("workbench.landed.noVersion") : t("workbench.landed.version", { version: pr.version })}</dd>
+            <dt>{t("workbench.landed.date")}</dt>
+            <dd>{dayOf(pr.date)}</dd>
+            <dt>{t("workbench.detail.commit")}</dt>
+            <dd className={styles.detailMono}>{pr.sha}</dd>
+          </dl>
+          {pr.body.trim() !== "" && <MessageMarkdown text={pr.body} />}
+          <div className={styles.actions}>
+            <SessionLink sessionId={pr.sessionId} />
+          </div>
+          <PrFiles files={detail?.files ?? null} goneText={t("workbench.landed.commitGone")} />
+        </>
       )}
     </article>
+  );
+}
+
+// `workbench` FR-05, FR-27: the session that produced the work, disabled while none is found.
+function SessionLink({ sessionId }: { sessionId: string | null }) {
+  return sessionId !== null ? (
+    <Link className={styles.link} to={sessionLink(sessionId)}>
+      {t("workbench.detail.session")}
+    </Link>
+  ) : (
+    <Button size="sm" variant="quiet" disabled title={t("workbench.detail.noSession")}>
+      {t("workbench.detail.session")}
+    </Button>
+  );
+}
+
+// `workbench` FR-28: the PR's files, their count, each a block folding or unfolding on a click on its header; `files` null:
+// git no longer has the commit or the branch (`goneText`).
+export function PrFiles({ files, goneText }: { files: PrFile[] | null; goneText: string }) {
+  if (files === null) return <p className={styles.reason}>{goneText}</p>;
+  return (
+    <section className={styles.section}>
+      <h3 className={styles.heading}>{tn("workbench.detail.files", files.length)}</h3>
+      {files.map((f) => (
+        <PrFileBlock key={f.file} file={f} />
+      ))}
+    </section>
+  );
+}
+
+function PrFileBlock({ file }: { file: PrFile }) {
+  const [isOpen, setOpen] = useState(() => !startsFolded(file));
+  const bodyId = useId();
+  const rows = useMemo(() => (isOpen ? diffRows(file.diff) : []), [isOpen, file.diff]);
+  return (
+    <div className={styles.fileBlock}>
+      <button type="button" className={styles.fileHead} aria-expanded={isOpen} aria-controls={isOpen ? bodyId : undefined} onClick={() => setOpen(!isOpen)}>
+        {isOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
+        <span className={styles.filePath}>{file.file}</span>
+        {file.added === null || file.removed === null ? (
+          <span className={styles.binary}>{t("workbench.files.binary")}</span>
+        ) : (
+          <span className={styles.counts}>
+            <span className={styles.added}>+{file.added}</span>
+            <span className={styles.removed}>−{file.removed}</span>
+          </span>
+        )}
+      </button>
+      {isOpen && (
+        <div id={bodyId} className={styles.fileBody}>
+          <DiffTable rows={rows} gapLabel={(count) => tn("workbench.files.gap", count)} />
+          {file.isCut && <p className={styles.reason}>{t("workbench.files.cut")}</p>}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { api, problemMessage } from "../../../api/client.ts";
 import type { components } from "../../../api/schema.d.ts";
 import { projectsKeys } from "../../projects/data/projectsKeys.ts";
@@ -8,6 +9,9 @@ export const workbenchKeys = {
   landings: (projectId: string) => [...workbenchKeys.all, "landings", projectId] as const,
   ideas: (projectId: string) => [...workbenchKeys.all, "ideas", projectId] as const,
   todos: (projectId: string) => [...workbenchKeys.all, "todos", projectId] as const,
+  landed: (projectId: string) => [...workbenchKeys.all, "landed", projectId] as const,
+  landedPr: (projectId: string, sha: string) => [...workbenchKeys.all, "landedPr", projectId, sha] as const,
+  entryFiles: (projectId: string, worktree: string, sha: string) => [...workbenchKeys.all, "entryFiles", projectId, worktree, sha] as const,
 };
 
 // `workbench` FR-10: a failed call keeps the problem's code, which the page words; the message is never shown.
@@ -33,6 +37,61 @@ export function useLandingsQuery(projectId: string) {
       return data;
     },
     refetchInterval: 5_000,
+  });
+}
+
+// `workbench` FR-26: the landed PRs, 30 a page. Git runs behind it (`session` BR-01), so never on the 5 s refresh: read on
+// opening « PR », again when the changelog's text changes (`changelog`, while the journal reads it) and once a minute.
+export function useLandedPrsQuery(projectId: string, isEnabled: boolean, changelog: string | null | undefined) {
+  const queryClient = useQueryClient();
+  // The text last seen for this project: its first value is the one the list was read with; a folded journal reads none.
+  const seen = useRef<{ projectId: string; changelog: string | null } | null>(null);
+  useEffect(() => {
+    if (changelog === undefined) return;
+    const last = seen.current;
+    seen.current = { projectId, changelog };
+    if (last?.projectId === projectId && last.changelog !== changelog) void queryClient.invalidateQueries({ queryKey: workbenchKeys.landed(projectId) });
+  }, [projectId, changelog, queryClient]);
+  return useInfiniteQuery({
+    queryKey: workbenchKeys.landed(projectId),
+    queryFn: async ({ pageParam }) => {
+      const { data, error } = await api.GET("/v1/projects/{id}/landed", { params: { path: { id: projectId }, query: { skip: String(pageParam) } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.nextSkip ?? undefined,
+    enabled: isEnabled,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+// `workbench` FR-27: one landed PR and its files with their diff, read once (a commit does not change).
+export function useLandedPrQuery(projectId: string, sha: string | null) {
+  return useQuery({
+    queryKey: workbenchKeys.landedPr(projectId, sha ?? ""),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/projects/{id}/landed/{sha}", { params: { path: { id: projectId, sha: sha ?? "" } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    enabled: sha !== null,
+    staleTime: Infinity,
+  });
+}
+
+// `workbench` FR-03: the files an entry's branch changes against its merge base, read once per commit of the entry.
+export function useEntryFilesQuery(projectId: string, entry: { worktree: string; sha: string } | null) {
+  return useQuery({
+    queryKey: workbenchKeys.entryFiles(projectId, entry?.worktree ?? "", entry?.sha ?? ""),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/projects/{id}/landings/{worktree}/files", path(projectId, entry?.worktree ?? ""));
+      if (error !== undefined) throw failureOf(error);
+      return data.files;
+    },
+    enabled: entry !== null,
+    staleTime: Infinity,
   });
 }
 

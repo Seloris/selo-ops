@@ -8,7 +8,8 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import type { FileDiff } from "../data/useFileDiffQuery.ts";
 import type { FileStat } from "../data/useFileSummaryQuery.ts";
-import { diffRows, diffStats, isCode, sideBySide, type CodeRow, type DiffRow } from "./diffRows.ts";
+import { diffRows, diffStats, sideBySide, type CodeRow, type DiffRow } from "../../../shared/lib/diffRows.ts";
+import { DiffTable } from "../../../shared/ui/DiffTable.tsx";
 import { FileKindIcon, LineCounts } from "./FileTree.tsx";
 import styles from "./FileViewer.module.css";
 
@@ -269,7 +270,7 @@ function PartCode({ text, mode }: { text: string; mode: DiffMode }) {
         <tbody>
           {pairs.map((pair, i) =>
             pair.kind === "full" ? (
-              <FullRow key={i} row={pair.row} span={6} />
+              <FullRow key={i} row={pair.row} />
             ) : (
               <tr key={i}>
                 <SideCells row={pair.left} line={pair.left?.old ?? null} />
@@ -281,24 +282,7 @@ function PartCode({ text, mode }: { text: string; mode: DiffMode }) {
       </table>
     );
   }
-  return (
-    <table className={styles.table}>
-      <tbody>
-        {rows.map((row, i) =>
-          isCode(row) ? (
-            <tr key={i} className={styles[row.kind]}>
-              <td className={styles.ln}>{row.old ?? ""}</td>
-              <td className={styles.ln}>{row.new ?? ""}</td>
-              <td className={styles.sign}>{SIGN[row.kind]}</td>
-              <td className={styles.text}>{row.text || " "}</td>
-            </tr>
-          ) : (
-            <FullRow key={i} row={row} span={4} />
-          ),
-        )}
-      </tbody>
-    </table>
-  );
+  return <DiffTable rows={rows} gapLabel={(count) => tn("sessions.files.gap", count)} />;
 }
 
 function SideCells({ row, line }: { row: CodeRow | null; line: number | null }) {
@@ -312,19 +296,20 @@ function SideCells({ row, line }: { row: CodeRow | null; line: number | null }) 
   );
 }
 
-function FullRow({ row, span }: { row: Exclude<DiffRow, CodeRow>; span: number }) {
+// « Côte à côte »'s hunk, gap or note, across both sides (the unified diff is DiffTable's).
+function FullRow({ row }: { row: Exclude<DiffRow, CodeRow> }) {
   if (row.kind === "gap") {
     return (
       <tr className={styles.gap}>
         <td className={styles.ln}>⋯</td>
-        <td className={styles.ln}>{span === 4 ? "⋯" : ""}</td>
-        <td colSpan={span - 2}>{tn("sessions.files.gap", row.count)}</td>
+        <td className={styles.ln} />
+        <td colSpan={4}>{tn("sessions.files.gap", row.count)}</td>
       </tr>
     );
   }
   return (
     <tr className={styles[row.kind]}>
-      <td colSpan={span} className={styles.text}>
+      <td colSpan={6} className={styles.text}>
         {row.text}
       </td>
     </tr>

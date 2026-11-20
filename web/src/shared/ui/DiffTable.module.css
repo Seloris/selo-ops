@@ -1,0 +1,56 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  line-height: 1.55;
+}
+
+.table td {
+  padding: 0 8px;
+  vertical-align: top;
+  white-space: pre;
+}
+
+.ln {
+  width: 1%;
+  min-width: 3ch;
+  color: var(--text-muted);
+  text-align: right;
+  user-select: none;
+  opacity: 0.75;
+}
+
+.sign {
+  width: 1%;
+  user-select: none;
+}
+
+.add {
+  background: color-mix(in srgb, var(--delta-add) 14%, transparent);
+  color: var(--delta-add);
+}
+
+.remove {
+  background: color-mix(in srgb, var(--delta-remove) 14%, transparent);
+  color: var(--delta-remove);
+}
+
+.context {
+  color: var(--text);
+}
+
+.hunk {
+  color: var(--hue-files);
+  background: color-mix(in srgb, var(--hue-files) 8%, transparent);
+}
+
+.meta {
+  color: var(--text-muted);
+}
+
+.gap td {
+  color: var(--text-muted);
+  background: var(--surface-2);
+  font-style: italic;
+}

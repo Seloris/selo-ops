@@ -3,14 +3,16 @@ import { workbenchParams } from "../ui/workbenchView.ts";
 import type { Tab } from "../ui/workbenchView.ts";
 
 // `workbench` FR-01: the Dashboard Projet opens over the page where the person is, in the address's `?atelier=` (the other
-// parameters of the page kept); the app shell shows it, whatever the page.
+// parameters of the page kept); the app shell shows it, whatever the page. `pr`: a landed PR's detail (FR-27).
 export function useOpenWorkbench() {
   const [, setParams] = useSearchParams();
-  return (projectId: string, tab: Tab, entry?: string) =>
+  return (projectId: string, tab: Tab, entry?: string, pr?: string) =>
     setParams((p) => {
       const next = new URLSearchParams(p);
       for (const [key, value] of Object.entries(workbenchParams(projectId, tab, entry))) next.set(key, value);
       if (entry === undefined) next.delete("entry");
+      if (pr === undefined) next.delete("pr");
+      else next.set("pr", pr);
       next.delete("idea");
       next.delete("bug");
       next.delete("todo");
@@ -23,7 +25,7 @@ export function useCloseWorkbench() {
   return () =>
     setParams((p) => {
       const next = new URLSearchParams(p);
-      for (const key of ["atelier", "tab", "entry", "todo", "idea", "bug"]) next.delete(key);
+      for (const key of ["atelier", "tab", "entry", "pr", "todo", "idea", "bug"]) next.delete(key);
       return next;
     });
 }

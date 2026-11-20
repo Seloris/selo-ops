@@ -180,15 +180,6 @@
   min-width: 0;
 }
 
-.files {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-wrap: anywhere;
-}
-
 .text {
   margin: 0;
   white-space: pre-wrap;
@@ -265,4 +256,79 @@
   flex: 1 1 12em;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* workbench FR-26: a landed PR comes from the changelog: its dot and outline take the journal's hue. */
+.landed {
+  --entry-color: var(--hue-changelog);
+}
+
+/* workbench FR-28: one block per file of a PR, its header folding or unfolding its diff. */
+.fileBlock {
+  min-width: 0;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.fileHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.87em;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 0;
+  cursor: pointer;
+}
+
+.fileHead:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.fileHead svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.filePath {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.counts {
+  display: flex;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.added {
+  color: var(--delta-add);
+}
+
+.removed {
+  color: var(--delta-remove);
+}
+
+.binary {
+  color: var(--text-muted);
+}
+
+/* Long lines scroll inside the block, never the detail. */
+.fileBody {
+  overflow-x: auto;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.fileBody > .reason {
+  padding: 6px 10px;
 }

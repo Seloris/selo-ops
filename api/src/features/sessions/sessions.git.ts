@@ -50,7 +50,30 @@ export interface GitDiffReader {
   followRewrite(root: string, commits: readonly { sha: string; subject: string }[]): Promise<Map<string, string>>;
   // `projects` FR-18: each line of a file at HEAD with the commit that wrote it.
   blame(root: string, file: string): Promise<BlameLine[]>;
+  // `workbench` FR-26: `count` first-parent commits of `ref` changing `file`, newest first, after `skip` of them, each with
+  // the lines it adds to the file.
+  fileLog(root: string, ref: string, file: string, skip: number, count: number): Promise<FileCommit[]>;
+  // `workbench` FR-27: one commit with the lines it adds to `file`; null when git does not have the commit.
+  fileCommit(root: string, sha: string, file: string): Promise<FileCommit | null>;
+  // The file as the commit left it; null when the commit or the file is not there.
+  fileAt(root: string, sha: string, file: string): Promise<string | null>;
+  // `workbench` FR-28: the files a commit changes against its first parent, each with its patch; null when git does not have it.
+  commitFiles(root: string, sha: string): Promise<PatchedFile[] | null>;
+  // `workbench` FR-03: the files `branch` changes against its merge base with `base` (both full refs); null when git lacks one.
+  branchFiles(root: string, base: string, branch: string): Promise<PatchedFile[] | null>;
 }
+
+export interface FileCommit {
+  sha: string;
+  // ISO 8601, the committer's date.
+  date: string;
+  subject: string;
+  body: string;
+  // Each line the commit adds to the file, with its number in the new file.
+  added: { line: number; text: string }[];
+}
+
+export interface PatchedFile extends FileStat, DiffText {}
 
 export interface BlameLine {
   text: string;
@@ -108,6 +131,59 @@ function parseStats(stdout: string): FileStat[] {
     stats.push({ file, status: "M", added: added === "-" ? null : Number(added), removed: removed === "-" ? null : Number(removed) });
   }
   return stats.map((s) => ({ ...s, status: statuses.get(s.file) ?? "M" }));
+}
+
+// The same files and renames as STAT_FLAGS, so that each patch matches its counts.
+const PATCH_FLAGS = ["--patch", "--no-renames", "--relative", ...DIFF_FLAGS];
+
+// The patch split on each file's `diff --git a/{p} b/{p}` header (no rename, so both paths are the same, spaces and all),
+// each part cut at DIFF_MAX; a file with no part (past a cut output, a path git still quotes) reads as cut.
+function patchedFiles(stats: FileStat[], patch: GitResult): PatchedFile[] {
+  const headers = new Map(stats.map((s) => [`diff --git a/${s.file} b/${s.file}`, s.file]));
+  const parts = new Map<string, string[]>();
+  let current: string[] | null = null;
+  let last = "";
+  for (const line of wholeLines(patch).split("\n")) {
+    const file = line.startsWith("diff --git ") ? headers.get(line) : undefined;
+    if (file !== undefined) {
+      current = [];
+      parts.set(file, current);
+      last = file;
+    }
+    current?.push(line);
+  }
+  return stats.map((s) => {
+    const part = parts.get(s.file);
+    // Past a cut output, or a path git C-quotes (a tab, a quote, a non-ASCII byte) that no header spells as is.
+    if (part === undefined) return { ...s, diff: "", isCut: true };
+    const text = toText({ stdout: `${part.join("\n").replace(/\n+$/, "")}\n`, isCut: patch.isCut && s.file === last, code: 0 });
+    return { ...s, ...text };
+  });
+}
+
+// One record per commit: `\x1e` then its fields separated by `\x1f`, then its patch with no context line.
+const COMMIT_FORMAT = "--format=%x1e%H%x1f%cI%x1f%s%x1f%b%x1f";
+
+function parseFileCommits(stdout: string): FileCommit[] {
+  return stdout
+    .split("\x1e")
+    .filter((record) => record.includes("\x1f"))
+    .map((record) => {
+      const [sha = "", date = "", subject = "", body = "", patch = ""] = record.split("\x1f");
+      const added: FileCommit["added"] = [];
+      let next = 0;
+      let inHunk = false;
+      for (const line of patch.split(/\r?\n/)) {
+        const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(line);
+        if (hunk?.[1] !== undefined) {
+          next = Number(hunk[1]);
+          inHunk = true;
+        } else if (line.startsWith("diff --git ")) inHunk = false;
+        else if (inHunk && line.startsWith("+")) added.push({ line: next++, text: line.slice(1) });
+        else if (inHunk && line.startsWith(" ")) next++;
+      }
+      return { sha: sha.trim(), date, subject, body: body.trim(), added };
+    });
 }
 
 // The touched files as pathspec, so a large commit or a busy shared checkout prints only them; past what a command
@@ -205,6 +281,49 @@ export function createGitDiffReader(): GitDiffReader {
       const res = await git(root, ["blame", "--porcelain", "--", file]);
       if (res.code !== 0) throw new GitFailedError();
       return parseBlame(wholeLines(res));
+    },
+
+    async fileLog(root, ref, file, skip, count) {
+      const res = await git(root, ["log", "--first-parent", "--diff-merges=first-parent", `-n${count}`, `--skip=${skip}`, COMMIT_FORMAT, "--patch", "-U0", "--no-renames", ...DIFF_FLAGS, ref, "--", file]);
+      if (res.code !== 0) throw new GitFailedError();
+      const commits = parseFileCommits(wholeLines(res));
+      // A cut log's last record is partial: its added lines are never all there.
+      return res.isCut ? commits.slice(0, -1) : commits;
+    },
+
+    async fileCommit(root, sha, file) {
+      // Peeled, so that a tree's or a blob's sha never reads as a commit.
+      const res = await git(root, ["show", "--diff-merges=first-parent", COMMIT_FORMAT, "--patch", "-U0", "--no-renames", ...DIFF_FLAGS, `${sha}^{commit}`, "--", file]);
+      if (res.code === UNKNOWN_REVISION) return null;
+      if (res.code !== 0) throw new GitFailedError();
+      return parseFileCommits(wholeLines(res))[0] ?? null;
+    },
+
+    async fileAt(root, sha, file) {
+      const res = await git(root, ["show", `${sha}:${file}`]);
+      if (res.code === UNKNOWN_REVISION) return null;
+      if (res.code !== 0 || res.isCut) throw new GitFailedError();
+      return res.stdout;
+    },
+
+    async commitFiles(root, sha) {
+      const range = ["--format=", "--diff-merges=first-parent", `${sha}^{commit}`];
+      const stats = await git(root, ["show", ...STAT_FLAGS, ...range]);
+      if (stats.code === UNKNOWN_REVISION) return null;
+      if (stats.code !== 0) throw new GitFailedError();
+      const patch = await git(root, ["show", ...PATCH_FLAGS, ...range]);
+      if (patch.code !== 0) throw new GitFailedError();
+      return patchedFiles(parseStats(wholeLines(stats)), patch);
+    },
+
+    async branchFiles(root, base, branch) {
+      const range = `${base}...${branch}`;
+      const stats = await git(root, ["diff", ...STAT_FLAGS, range]);
+      if (stats.code === UNKNOWN_REVISION) return null;
+      if (stats.code !== 0) throw new GitFailedError();
+      const patch = await git(root, ["diff", ...PATCH_FLAGS, range]);
+      if (patch.code !== 0) throw new GitFailedError();
+      return patchedFiles(parseStats(wholeLines(stats)), patch);
     },
   };
 }

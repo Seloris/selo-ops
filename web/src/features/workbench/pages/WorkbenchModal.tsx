@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentProps } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -36,6 +36,9 @@ import {
   useConvertIdeaMutation,
   useHandOffMutation,
   useIdeasQuery,
+  useEntryFilesQuery,
+  useLandedPrQuery,
+  useLandedPrsQuery,
   useLandingsQuery,
   useLandMutation,
   useLaunchLandingMutation,
@@ -54,7 +57,7 @@ import { multiActionStates, multiErrorText } from "../ui/multiAction.ts";
 import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
 import { TodoDetail, TodoList } from "../ui/TodoParts.tsx";
 import { launchBlock, type TodoItem, type TodoSize } from "../ui/todoView.ts";
-import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList, LandButtons, LandingQueue } from "../ui/WorkbenchParts.tsx";
+import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList, LandButtons, LandedDetail, LandedList, LandingQueue } from "../ui/WorkbenchParts.tsx";
 import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, tabOf, waitingOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
 
@@ -72,7 +75,7 @@ const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
 
 // `workbench` FR-01 to FR-23: a project's Dashboard Projet, in a window over the page it was opened from; its landing entries, its
 // to-do items (FR-19 to FR-22) and its ideas, in Selo Ops' own project its open bugs (FR-17, FR-18), the segment and the item picked
-// kept in the address (`?tab=`, `?entry=`, `?todo=`, `?idea=`, `?bug=`, beside `?atelier=`), its journal on the right.
+// kept in the address (`?tab=`, `?entry=`, `?pr=` for a landed PR (FR-27), `?todo=`, `?idea=`, `?bug=`, beside `?atelier=`), its journal on the right.
 // `isInline`: in Sessions live, in the zone of the session's detail, the list usable beside it.
 export function WorkbenchModal({ projectId, isInline = false, onClose }: { projectId: string; isInline?: boolean; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
@@ -123,6 +126,20 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const entryParam = params.get("entry");
   const ideaParam = params.get("idea");
   const selectedEntry = entries.find((e) => e.worktree === entryParam) ?? null;
+  // `workbench` FR-03, FR-26 to FR-28: the open entry's files, the landed PRs and the one opened, whether or not its row is loaded.
+  const prParam = params.get("pr");
+  const entryFiles = useEntryFilesQuery(projectId, tab === "landings" ? selectedEntry : null);
+  const landed = useLandedPrsQuery(projectId, tab === "landings", changelog.data);
+  const landedPrs = landed.data?.pages.flatMap((page) => page.prs) ?? [];
+  const landedPr = useLandedPrQuery(projectId, tab === "landings" ? prParam : null);
+  // FR-27: a row picked far down « Validées » brings its detail, which sits at the top of the content, into sight.
+  const detailRef = useRef<HTMLDivElement>(null);
+  const segmentsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const detail = detailRef.current;
+    const segments = segmentsRef.current;
+    if (prParam !== null && detail && segments && detail.getBoundingClientRect().top < segments.getBoundingClientRect().top) detail.scrollIntoView({ block: "start" });
+  }, [prParam]);
   const selectedIdea = ideaList.find((idea) => ideaKey(idea) === ideaParam) ?? null;
   const bugParam = params.get("bug");
   const openBugs = filterBugs(bugs.data?.bugs ?? [], "open", "");
@@ -144,7 +161,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       if (action === "dev") showToast(t("sessions.toast.replied"), "done", t("sessions.toast.repliedHint"));
       else showToast(t(`workbench.multi.toast.${action}`), "done");
     });
-  const isSelected = { landings: entryParam, todos: todoForm !== null ? "" : todoParam, ideas: ideaParam, bugs: bugParam }[tab] !== null;
+  const isSelected = { landings: entryParam ?? prParam, todos: todoForm !== null ? "" : todoParam, ideas: ideaParam, bugs: bugParam }[tab] !== null;
 
   const setParam = (changes: Record<string, string | null>) =>
     setParams((p) => {
@@ -157,7 +174,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     });
   const back = () => {
     setTodoForm(null);
-    setParam({ entry: null, todo: null, idea: null, bug: null });
+    setParam({ entry: null, pr: null, todo: null, idea: null, bug: null });
+  };
+  // `workbench` FR-27, `projects` FR-18: a landed PR's detail, from « Validées » or from the journal's hash.
+  const openPr = (sha: string) => {
+    setTodoForm(null);
+    setParam({ tab: "landings", pr: sha, entry: null, todo: null, idea: null, bug: null });
   };
   const toggleJournal = () => {
     writeStored(JOURNAL_KEY, !isJournalFolded);
@@ -337,7 +359,17 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             />
           )}
         />
-        {entries.length === 0 ? <EmptyState>{t("workbench.landings.empty")}</EmptyState> : <EntryList entries={entries} selected={entryParam} now={now} onSelect={(w) => setParam({ entry: w })} />}
+        {entries.length === 0 ? <EmptyState>{t("workbench.landings.empty")}</EmptyState> : <EntryList entries={entries} selected={entryParam} now={now} onSelect={(w) => setParam({ entry: w, pr: null })} />}
+        <LandedList
+          prs={landedPrs}
+          selected={prParam}
+          isPending={landed.isPending}
+          isFailed={landed.isError}
+          hasMore={landed.hasNextPage}
+          isMorePending={landed.isFetchingNextPage}
+          onMore={() => void landed.fetchNextPage()}
+          onSelect={openPr}
+        />
       </>
     );
   };
@@ -431,10 +463,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             setRemoving(selectedEntry);
           }}
           onBack={back}
+          files={{ data: entryFiles.data, isPending: entryFiles.isPending, error: entryFiles.isError ? errorText(codeOf(entryFiles.error)) : null }}
         />
       );
     if (entryParam !== null && landings.data) return <Gone text={t("workbench.detail.gone")} onBack={back} />;
-    return entries.length > 0 && <EmptyState>{t("workbench.detail.choose")}</EmptyState>;
+    if (prParam !== null)
+      return <LandedDetail detail={landedPr.data} isPending={landedPr.isPending} error={landedPr.isError ? errorText(codeOf(landedPr.error)) : null} onBack={back} />;
+    return (entries.length > 0 || landedPrs.length > 0) && <EmptyState>{t("workbench.detail.choose")}</EmptyState>;
   };
 
   return (
@@ -447,7 +482,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       onClose={onClose}
     >
       <div className={styles.page} data-selected={isSelected ? "" : undefined} data-folded={isJournalFolded ? "" : undefined}>
-        <div className={styles.segments}>
+        <div ref={segmentsRef} className={styles.segments}>
           <div className={styles.multi}>
             <MultiActionInput
               states={multiStates}
@@ -469,13 +504,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               value={tab}
               onChange={(next) => {
                 setTodoForm(null);
-                setParam({ tab: next, entry: null, todo: null, idea: null, bug: null });
+                setParam({ tab: next, entry: null, pr: null, todo: null, idea: null, bug: null });
               }}
             />
           </div>
           <main className={styles.content}>
             <div className={styles.list}>{listOf(tab)}</div>
-            <div className={styles.detail}>{detailOf(tab)}</div>
+            <div ref={detailRef} className={styles.detail}>{detailOf(tab)}</div>
           </main>
         </div>
         {/* `workbench` FR-12: as the Projects page's journal, on the right, folded or not; « Blueprint » opens it there, the Dashboard Projet closed. */}
@@ -504,6 +539,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
                 blueprintFiles={new Set(project?.blueprints.map((b) => b.file))}
                 openPath={null}
                 onOpenFile={(file) => void navigate(`/projects?${new URLSearchParams({ project: projectId, file }).toString()}`)}
+                onOpenCommit={openPr}
               />
             </div>
           )}

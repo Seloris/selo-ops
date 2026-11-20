@@ -73,7 +73,8 @@ export function ProjectView({
   onAskSpecs: () => void;
   onCopy: (prompt: string) => void;
   // projects FR-06, FR-10: opens the project's Dashboard Projet over the page, on a segment.
-  onOpenWorkbench: (tab: "landings" | "ideas") => void;
+  // `pr`: a landing commit's hash, opening its detail on « PR » (`workbench` FR-27).
+  onOpenWorkbench: (tab: "landings" | "ideas", pr?: string) => void;
   // projects FR-26: the project's own « Réglages selo », under its facts.
   seloSettings: ReactNode;
 }) {
@@ -422,6 +423,7 @@ export function ProjectView({
           blueprintFiles={new Set(p.blueprints.map((b) => b.file))}
           openPath={openPath}
           onOpenFile={onOpenFile}
+          onOpenCommit={(sha) => onOpenWorkbench("landings", sha)}
         />
       </section>
 
