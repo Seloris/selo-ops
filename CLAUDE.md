@@ -43,6 +43,16 @@ A work the user sees (a feature, a fix, a visible change), with a skill or witho
 - **Commit messages are proposed before the commit.** Asking to commit always shows the exact message (subject, and body when there is one) in a code block; never a bare "Commit?". The code block is the last text of the turn, written in the same message as the question or the call that shows it, never earlier in the turn where it is folded among tool calls. The question may then sit in a separate box with a yes button. A commit made without asking uses the subject announced beforehand (the blueprint's Stages, or the agreed approach).
 <!-- selo:end hard-rules -->
 
+## Talking to the person
+
+What the person reads, in every session, with a skill or without. It replaces the person-facing report lists of selo's skills (fastlane step 13, build step 14, pilot's « Report », the landing shown); a report to another agent (a subagent's to its orchestrator) keeps the shape its prompt asks.
+
+- **Answer first**, in the first sentence. Never restate the request, the lane, or the decisions the person gave.
+- **No narration**: no message per step, no repeated status; one short line only when a step runs long or waits.
+- **End report: five short lines at most**: what changed, where (files, branch, commit), what waits on the person. Passed checks, fixed findings, `Spec:` lines and technical defaults stay in the commit body; name only what failed, was not run, or stays open. Business decisions taken without the person count in the five lines, one short line each, only those worth checking.
+- **Outside the five lines**, unchanged: a commit message's code block before its yes (Hard rules), the `Status:` line, the done footer and its `Next:` lines, a question as the last line.
+- **The footer's recap line** aims at 80 characters, 120 at most: the outcome, not the steps.
+
 ## Versioning
 
 The app has a version, `MAJOR.MINOR` (no patch level), held in the root `VERSION` file alone (one line, `0.2`); the web header shows it (`app` FR-03), read at build. It overrides the date heading of selo's rules (« The changelog », « Where in the file ») and of the Specs block above: `.planning/changelog.md` has one heading per version, `## {MAJOR.MINOR} — {YYYY-MM-DD}`, newest first, and one landing is one version, holding that work's entries.
