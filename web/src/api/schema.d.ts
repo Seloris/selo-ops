@@ -4627,6 +4627,7 @@ export interface components {
             whisperModel: string | null;
             sessionModel: components["schemas"]["LaunchModel"];
             orchestratorModel: components["schemas"]["AgentModel"];
+            switchShortcut: string | null;
         };
         ProjectSeloSettings: {
             path: string;
@@ -4691,6 +4692,7 @@ export interface components {
                 whisperModel?: string | null;
                 sessionModel?: components["schemas"]["LaunchModel"];
                 orchestratorModel?: components["schemas"]["AgentModel"];
+                switchShortcut?: string | null;
             };
         };
         StatsResponse: {

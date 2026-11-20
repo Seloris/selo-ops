@@ -16,6 +16,8 @@ export function useOpenWorkbench() {
       next.delete("idea");
       next.delete("bug");
       next.delete("todo");
+      // sessions-live FR-123: opened beside a session, the Dashboard Projet comes to the front.
+      next.delete("front");
       return next;
     });
 }
@@ -25,7 +27,7 @@ export function useCloseWorkbench() {
   return () =>
     setParams((p) => {
       const next = new URLSearchParams(p);
-      for (const key of ["atelier", "tab", "entry", "pr", "todo", "idea", "bug"]) next.delete(key);
+      for (const key of ["atelier", "tab", "entry", "pr", "todo", "idea", "bug", "front"]) next.delete(key);
       return next;
     });
 }

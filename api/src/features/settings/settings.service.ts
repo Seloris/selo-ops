@@ -90,6 +90,7 @@ export function createSettingsService({
       ...(await appSettings.whisperPaths()),
       sessionModel: await appSettings.sessionModel(),
       orchestratorModel: await appSettings.orchestratorModel(),
+      switchShortcut: await appSettings.switchShortcut(),
     };
     // `settings` BR-11: read only, never written.
     const model = read.state === "ok" ? read.root.model : undefined;
@@ -170,6 +171,7 @@ export function createSettingsService({
       for (const { which, path } of paths) await appSettings.setWhisperPath(which, path);
       if (seloOps?.sessionModel !== undefined) await appSettings.setSessionModel(seloOps.sessionModel);
       if (seloOps?.orchestratorModel !== undefined) await appSettings.setOrchestratorModel(seloOps.orchestratorModel);
+      if (seloOps?.switchShortcut !== undefined) await appSettings.setSwitchShortcut(seloOps.switchShortcut);
       return toSettings(read);
     },
   };

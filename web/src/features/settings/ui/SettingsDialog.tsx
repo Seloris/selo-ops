@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
@@ -32,6 +32,8 @@ import {
   type WhisperPath,
 } from "./settingsForm.ts";
 import { agentModelOf, launchModelOf, modelOptions, optionOf } from "./launchModels.ts";
+import { comboOf, DEFAULT_SHORTCUT, refusalOf, shortcutParts } from "./shortcut.ts";
+import { KeyCombo } from "../../../shared/ui/KeyCombo.tsx";
 import styles from "./SettingsDialog.module.css";
 
 // The agent each role runs, as selo names it.
@@ -254,6 +256,10 @@ export function SettingsDialog({
             <span className={styles.dictationDesc}>{t("settings.whisper.desc")}</span>
           </div>
         </fieldset>
+        <fieldset className={styles.section}>
+          <SectionHead label={t("settings.shortcuts.label")} when="now" />
+          <ShortcutField combo={choices.switchShortcut} onChange={(switchShortcut) => setChoices((c) => ({ ...c, switchShortcut }))} />
+        </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.work.label")} when="next" />
           <div className={styles.option}>
@@ -343,6 +349,78 @@ export function SettingsDialog({
         </fieldset>
       </div>
     </Modal>
+  );
+}
+
+// app FR-26: the swap's combination, captured from the keys typed in its field once « Modifier » is pressed; a refused one
+// said under the field (`settings` BR-13). Échap and Tab are taken here, so the window stays open and the focus stays.
+function ShortcutField({ combo, onChange }: { combo: string; onChange(combo: string): void }) {
+  const [isCapturing, setCapturing] = useState(false);
+  const [refusal, setRefusal] = useState<"bare" | "taken" | null>(null);
+  const fieldRef = useRef<HTMLSpanElement>(null);
+  const refusalId = useId();
+  const capture = () => {
+    setRefusal(null);
+    setCapturing(true);
+    fieldRef.current?.focus();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
+    if (!isCapturing) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        capture();
+      }
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) return setCapturing(false);
+    const next = comboOf(e);
+    if (next === null) return;
+    const reason = refusalOf(next);
+    setRefusal(reason);
+    if (reason !== null) return;
+    onChange(next);
+    setCapturing(false);
+  };
+  return (
+    <div className={styles.shortcut}>
+      <div className={styles.shortcutRow}>
+        <span className={styles.name}>{t("settings.shortcut.switch")}</span>
+        <span
+          ref={fieldRef}
+          className={isCapturing ? `${styles.keycap} ${styles.capturing}` : styles.keycap}
+          tabIndex={0}
+          role="button"
+          aria-label={t("settings.shortcut.field", { combo: shortcutParts(combo).join(" + ") })}
+          aria-describedby={refusal !== null ? refusalId : undefined}
+          onKeyDown={onKeyDown}
+          onBlur={() => setCapturing(false)}
+        >
+          {isCapturing ? <span className={styles.hint}>{t("settings.shortcut.capturing")}</span> : <KeyCombo parts={shortcutParts(combo)} />}
+        </span>
+        {isCapturing ? (
+          <Button size="sm" variant="quiet" onMouseDown={(e) => e.preventDefault()} onClick={() => setCapturing(false)}>
+            {t("settings.shortcut.cancel")}
+          </Button>
+        ) : (
+          <>
+            <Button size="sm" variant="quiet" onClick={capture}>
+              {t("settings.shortcut.change")}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={combo === DEFAULT_SHORTCUT} onClick={() => onChange(DEFAULT_SHORTCUT)}>
+              {t("settings.shortcut.default")}
+            </Button>
+          </>
+        )}
+      </div>
+      {refusal !== null && (
+        <span id={refusalId} className={styles.refusal} role="alert">
+          {t(`settings.shortcut.${refusal}`)}
+        </span>
+      )}
+      <span className={styles.dictationDesc}>{isCapturing ? t("settings.shortcut.captureDesc") : t("settings.shortcut.desc")}</span>
+    </div>
   );
 }
 

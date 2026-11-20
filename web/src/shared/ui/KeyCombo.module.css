@@ -1,0 +1,21 @@
+.combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 0.74em;
+  font-weight: 600;
+  color: var(--text-muted);
+  border: var(--border-width) solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-control);
+}

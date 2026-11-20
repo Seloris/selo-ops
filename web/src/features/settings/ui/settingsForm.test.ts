@@ -24,7 +24,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -119,6 +119,15 @@ describe("changesOf", () => {
     expect(initial).toMatchObject({ sessionModel: "opus", orchestratorModel: "default" });
     expect(changesOf(initial, { ...initial, sessionModel: null, orchestratorModel: "haiku" }, catalog)).toEqual({ seloOps: { sessionModel: null, orchestratorModel: "haiku" } });
     expect(changesOf(initial, { ...initial }, catalog)).toEqual({});
+  });
+
+  it("saves the swap's combination, its default Ctrl+Tab as null (app FR-26, `settings` BR-13)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial.switchShortcut).toBe("Ctrl+Tab");
+    expect(changesOf(initial, { ...initial, switchShortcut: "Alt+S" }, catalog)).toEqual({ seloOps: { switchShortcut: "Alt+S" } });
+    const set = choicesOf(empty, catalog, { ...off, switchShortcut: "Alt+S" });
+    expect(set.switchShortcut).toBe("Alt+S");
+    expect(changesOf(set, { ...set, switchShortcut: "Ctrl+Tab" }, catalog)).toEqual({ seloOps: { switchShortcut: null } });
   });
 
   it("lets « Moniteur de bugs » be chosen only while « Lancer les sessions en CLI » is on (app FR-13)", () => {

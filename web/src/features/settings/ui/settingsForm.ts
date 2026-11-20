@@ -1,5 +1,6 @@
 import type { components } from "../../../api/schema.d.ts";
 import type { AgentModel, LaunchModel } from "./launchModels.ts";
+import { DEFAULT_SHORTCUT, shortcutOf } from "./shortcut.ts";
 
 export type SeloSettings = components["schemas"]["SeloSettings"];
 export type SettingValues = SeloSettings["values"];
@@ -38,6 +39,8 @@ export interface SettingsChoices {
   // app FR-21: the program and the model of « Dictée » as typed, "" while not set (`settings` BR-07).
   whisperProgram: string;
   whisperModel: string;
+  // app FR-26: the swap's combination (`settings` BR-13).
+  switchShortcut: string;
 }
 
 export const WHISPER_PATHS = ["whisperProgram", "whisperModel"] as const;
@@ -95,6 +98,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     waitOther: String(seloOps.waitSeconds),
     whisperProgram: seloOps.whisperProgram ?? "",
     whisperModel: seloOps.whisperModel ?? "",
+    switchShortcut: shortcutOf(seloOps.switchShortcut),
   };
 }
 
@@ -148,6 +152,8 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
     const path = current[which].trim();
     if (path !== initial[which].trim()) seloOps[which] = path === "" ? null : path;
   }
+  // `settings` BR-13: the default is never written.
+  if (current.switchShortcut !== initial.switchShortcut) seloOps.switchShortcut = current.switchShortcut === DEFAULT_SHORTCUT ? null : current.switchShortcut;
   if (Object.keys(seloOps).length > 0) changes.seloOps = seloOps;
   return changes as SettingChanges;
 }

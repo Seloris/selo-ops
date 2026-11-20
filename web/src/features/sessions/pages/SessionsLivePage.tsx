@@ -100,7 +100,10 @@ import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { actionErrorText, archiveConfirmOf, bulkArchiveConfirmOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { actionErrorText, archiveConfirmOf, bulkArchiveConfirmOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { DetailSwitch } from "../ui/DetailSwitch.tsx";
+import { frontOf, type Front } from "../ui/detailSwitch.ts";
+import { comboOf, shortcutOf, shortcutParts } from "../../settings/ui/shortcut.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import { buildFileTree, orderedFiles } from "../ui/fileTree.ts";
 import styles from "./SessionsLivePage.module.css";
@@ -264,8 +267,6 @@ export function SessionsLivePage() {
   const agentMutation = useAgentMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
-  // The Dashboard Projet's window (`workbench` FR-01) holds the keys while it is open.
-  const isDialogOpen = params.has("atelier") || noteFor !== null || analysisFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
 
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
   // screen when it allows it; not remembered.
@@ -310,6 +311,12 @@ export function SessionsLivePage() {
   const logos = logosQuery.data;
   const projectLogo = useCallback((id: string) => <LogoTile logo={logoOf(projectName(id), logos?.[id])} size="xs" name={projectName(id)} />, [logos, projectName]);
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
+  // sessions-live FR-123: a session and the Dashboard Projet both open share the zone, one shown at a time.
+  const front = frontOf(selected !== null, workbenchId !== null, params.get("front"));
+  const isSwitching = selected !== null && workbenchId !== null;
+  const isWorkbenchShown = front === "workbench";
+  // The Dashboard Projet's window (`workbench` FR-01) holds the keys while it shows.
+  const isDialogOpen = isWorkbenchShown || noteFor !== null || analysisFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
   useConsultOnLeave(selectedId, selected);
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
   // sessions-live FR-45: « Questions » preset with the project the window shows.
@@ -361,9 +368,36 @@ export function SessionsLivePage() {
     setParams((p) => {
       const next = new URLSearchParams(p);
       next.delete("session");
+      next.delete("front");
       return next;
     });
   }, [setParams]);
+
+  // sessions-live FR-123: the other one of the two brought to the front, in the address with no history entry.
+  const showFront = (shown: Front) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (shown === "session") next.set("front", "session");
+        else next.delete("front");
+        return next;
+      },
+      { replace: true },
+    );
+  // sessions-live FR-124: the swap's combination, anywhere on the page, text fields included, but under a window.
+  const switchShortcut = shortcutOf(cliLaunch.data?.seloOps.switchShortcut);
+  const onSwitchKey = useEffectEvent(() => showFront(isWorkbenchShown ? "session" : "workbench"));
+  useEffect(() => {
+    if (!isSwitching) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || comboOf(e) !== switchShortcut || document.querySelector("dialog:modal")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onSwitchKey();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [isSwitching, switchShortcut]);
 
   // The browser's own Échap leaves its full screen: the page follows. And the other way round.
   useEffect(() => {
@@ -392,7 +426,7 @@ export function SessionsLivePage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (workbenchId !== null) return onWorkbenchEscape();
+      if (isWorkbenchShown) return onWorkbenchEscape();
       if (isDialogOpen) return;
       if (isFiltersOpen) setFiltersOpen(false);
       else if (isFullscreen) setFullscreen(false);
@@ -401,7 +435,7 @@ export function SessionsLivePage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isFiltersOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending, workbenchId]);
+  }, [isFiltersOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending, isWorkbenchShown]);
 
   // sessions-live FR-58: Z switches the zen mode; FR-07: « / » focuses the search, while the list shows.
   const onZenKey = useEffectEvent(toggleZen);
@@ -640,6 +674,8 @@ export function SessionsLivePage() {
     setParams((p) => {
       const next = new URLSearchParams(p);
       next.set("session", sessionId);
+      // sessions-live FR-123: a session opened beside the Dashboard Projet comes to the front.
+      next.set("front", "session");
       return next;
     });
   const launchFailed = (error: Error) =>
@@ -703,6 +739,7 @@ export function SessionsLivePage() {
       setParams((p) => {
         const next = new URLSearchParams(p);
         next.set("session", id);
+        next.set("front", "session");
         return next;
       });
     },
@@ -958,7 +995,10 @@ export function SessionsLivePage() {
       const selo = b.sessions.find((s) => !s.isOutsideSelo);
       // sessions-live FR-106: the project as the projects list names it, from a session's folder.
       const listed = selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
-      const workbench = listed ? { readyCount: listed.landingReadyCount, onOpen: () => openWorkbench(listed.id, "landings") } : undefined;
+      // sessions-live FR-123: the Dashboard Projet already open behind the session comes back as it was left.
+      const workbench = listed
+        ? { readyCount: listed.landingReadyCount, onOpen: () => (isSwitching && listed.id === workbenchId ? showFront("workbench") : openWorkbench(listed.id, "landings")) }
+        : undefined;
       return (
         <ProjectHeader
           project={project}
@@ -993,6 +1033,8 @@ export function SessionsLivePage() {
         : t("sessions.empty.none");
 
   const isOnlyDetail = selected !== null && isFullscreen;
+  // sessions-live FR-123: the project of the Dashboard Projet's tab.
+  const workbenchProject = projectsQuery.data?.projects.find((p) => p.id === workbenchId);
   // sessions-live FR-81: the settings not at their default, and putting them all back.
   const changedCount = changedSettingsCount({ view: settings.view, grouping: settings.grouping, hiddenProjectCount: projects.filter((p) => hidden.has(p.id)).length, showClosed });
   const resetSettings = () => {
@@ -1038,7 +1080,7 @@ export function SessionsLivePage() {
   return (
     <div
       ref={appRef}
-      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${isOnlyDetail ? styles.fullscreen : ""}`}
+      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${isOnlyDetail ? styles.fullscreen : ""} ${isSwitching ? styles.switching : ""}`}
       style={{ "--list-w": `${listWidth}px`, "--side-w": `${sideWidth}px` } as CSSProperties}
     >
       {/* sessions-live FR-01, FR-02, FR-43 and FR-58: the page's part of the header's line. */}
@@ -1140,7 +1182,24 @@ export function SessionsLivePage() {
           </div>
         </section>
         {selected && !isNarrow && !isFullscreen && listGrip}
-        {selected && (
+        {selected && workbenchId !== null && front !== null && (
+          <div className={styles.switch}>
+            <DetailSwitch
+              project={workbenchProject?.name ?? workbenchId}
+              readyCount={workbenchProject?.landingReadyCount ?? 0}
+              sessionTitle={titleText(selected)}
+              sessionTone={toneOf(selected)}
+              front={front}
+              comboParts={shortcutParts(switchShortcut)}
+              onShow={showFront}
+              onCloseWorkbench={closeWorkbench}
+              onCloseSession={closeDetail}
+            />
+          </div>
+        )}
+        {/* sessions-live FR-123: the session stays mounted under the Dashboard Projet, out of reach while hidden. */}
+        <div className={styles.detail} inert={isSwitching && isWorkbenchShown}>
+          {selected && (
           <SessionDetail
             key={selected.id}
             layout={isNarrow ? "tabs" : "columns"}
@@ -1194,16 +1253,18 @@ export function SessionsLivePage() {
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
           />
-        )}
-        {workbenchId !== null && !isNarrow && (
-          <div className={styles.workbench}>
+          )}
+        </div>
+        {/* sessions-live FR-123: hidden behind the session, kept mounted with its state (scroll, segment, draft). */}
+        {workbenchId !== null && (!isNarrow || isSwitching) && (
+          <div className={`${styles.workbench} ${isWorkbenchShown ? "" : styles.behind}`} inert={!isWorkbenchShown}>
             <Suspense fallback={null}>
               <WorkbenchModal key={workbenchId} projectId={workbenchId} isInline onClose={closeWorkbench} />
             </Suspense>
           </div>
         )}
       </div>
-      {workbenchId !== null && isNarrow && (
+      {workbenchId !== null && isNarrow && !isSwitching && (
         <Suspense fallback={null}>
           <WorkbenchModal key={workbenchId} projectId={workbenchId} onClose={closeWorkbench} />
         </Suspense>

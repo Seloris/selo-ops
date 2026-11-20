@@ -59,7 +59,18 @@ export const settingValuesSchema = z
 const waitSecondsSchema = z.number().int().min(WAIT_SECONDS_MIN).max(WAIT_SECONDS_MAX);
 // « Modèle des sessions » and « Modèle des orchestrateurs » in its database (`settings` BR-11, BR-12).
 export const seloOpsSettingsSchema = z
-  .object({ cliLaunch: z.boolean(), bugMonitor: z.boolean(), phone: z.boolean(), waitSeconds: waitSecondsSchema, whisperProgram: z.string().nullable(), whisperModel: z.string().nullable(), sessionModel: launchModelSchema, orchestratorModel: agentModelSchema })
+  .object({
+    cliLaunch: z.boolean(),
+    bugMonitor: z.boolean(),
+    phone: z.boolean(),
+    waitSeconds: waitSecondsSchema,
+    whisperProgram: z.string().nullable(),
+    whisperModel: z.string().nullable(),
+    sessionModel: launchModelSchema,
+    orchestratorModel: agentModelSchema,
+    // `settings` BR-13: null while never set, which is Ctrl+Tab.
+    switchShortcut: z.string().nullable(),
+  })
   .meta({ id: "SeloOpsSettings" });
 
 export const settingsSchema = z
@@ -88,6 +99,15 @@ const change = <T extends z.ZodType>(schema: T) => schema.nullable().optional();
 // `settings` BR-07: the full path of a file on this machine; that it exists is checked when saved.
 const NOT_FOUND = "File not found";
 const pathChange = change(z.string().trim().min(1, NOT_FOUND).max(500).refine(isAbsolute, NOT_FOUND));
+// `settings` BR-13: `{Ctrl+}{Alt+}{Shift+}{Meta+}{key}` in that order, Ctrl, Alt or Meta among them, the key one character
+// or a key's name, never a modifier nor a key Selo Ops already takes; the default, Ctrl+Tab, is never written.
+const SHORTCUT = /^(Ctrl\+)?(Alt\+)?(Shift\+)?(Meta\+)?([^+\sa-z]|[A-Z][A-Za-z0-9]+|Plus)$/u;
+const TAKEN_KEYS = ["/", "Z", "Escape", "Enter", "Control", "Alt", "Shift", "Meta", "AltGraph"];
+const isSwitchShortcut = (combo: string) => {
+  const match = SHORTCUT.exec(combo);
+  return match !== null && (match[1] ?? match[2] ?? match[4]) !== undefined && !TAKEN_KEYS.includes(match[5] ?? "") && combo !== "Ctrl+Tab";
+};
+const shortcutChange = change(z.string().max(40).refine(isSwitchShortcut, "Not a free combination with Ctrl, Alt or Meta"));
 export const settingChangesSchema = z
   .strictObject({
     SELO_MODELS: change(z.enum(["standard", "lean"]).exclude([DEFAULT_PRESET])),
@@ -99,7 +119,7 @@ export const settingChangesSchema = z
     SELO_ROUTING: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

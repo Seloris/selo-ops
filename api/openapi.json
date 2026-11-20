@@ -3748,6 +3748,12 @@
           },
           "orchestratorModel": {
             "$ref": "#/components/schemas/AgentModel"
+          },
+          "switchShortcut": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3758,7 +3764,8 @@
           "whisperProgram",
           "whisperModel",
           "sessionModel",
-          "orchestratorModel"
+          "orchestratorModel",
+          "switchShortcut"
         ]
       },
       "ProjectSeloSettings": {
@@ -4085,6 +4092,13 @@
               },
               "orchestratorModel": {
                 "$ref": "#/components/schemas/AgentModel"
+              },
+              "switchShortcut": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 40
               }
             },
             "additionalProperties": false

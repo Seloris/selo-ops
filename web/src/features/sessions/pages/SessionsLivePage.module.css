@@ -91,6 +91,44 @@ grid area: it takes no cell, so the auto-placed columns of the session keep thei
   grid-column: 1 / -1;
 }
 
+/* sessions-live FR-123: the session's sections take the page's grid as if this wrapper were not there. */
+.detail {
+  display: contents;
+}
+
+/* FR-123: with a session and the Dashboard Projet both open, a row of two tabs above the zone; the list keeps its height. */
+.switching .work {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.switching .work > *,
+.switching .detail > * {
+  grid-row: 2;
+}
+
+.switching .work > .list {
+  grid-row: 1 / -1;
+}
+
+.switching .work > .switch {
+  grid-row: 1;
+  grid-column: 3 / -1;
+  min-width: 0;
+}
+
+.switching .work > .workbench {
+  grid-row: 2 / 3;
+}
+
+.fullscreen.switching .work > .switch {
+  grid-column: 1 / -1;
+}
+
+/* The one behind: kept laid out, so that its scroll and its state stay, but neither seen nor reached. */
+.behind {
+  visibility: hidden;
+}
+
 .error {
   display: flex;
   flex-direction: column;
@@ -120,5 +158,11 @@ grid area: it takes no cell, so the auto-placed columns of the session keep thei
 
   .open .list {
     display: none;
+  }
+
+  /* FR-123: on a phone, the Dashboard Projet a full page under the two tabs, in the session's place. */
+  .switching .work > .switch,
+  .switching .work > .workbench {
+    grid-column: 1 / -1;
   }
 }

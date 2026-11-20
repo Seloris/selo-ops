@@ -26,6 +26,8 @@ What holds for the person's selo settings, whatever the page: its terms and its 
 - **BR-11** — « Modèle des sessions » is a setting of Selo Ops itself, kept in its own data, never in Claude Code's settings file (BR-01), the same for every browser: « Opus » (the default while never set), « Sonnet », « Haiku », « Fable », or « Selon Claude Code », which gives no model so that Claude Code's own `model` setting, else its own default, applies; « Selon Claude Code » names the `model` of the user file when it holds one (« Selon Claude Code (sonnet) »).
 - **BR-12** — « Modèle des orchestrateurs », « Modèle du moniteur de bugs » and each project's « Modèle de l'agent dev » are settings of Selo Ops itself, kept as BR-11, each a value of BR-11 or « Par défaut » (the default while never set), which follows « Modèle des sessions » and reads « Par défaut ({modèle}) »; a dev agent, though an orchestrator, takes its project's « Modèle de l'agent dev », never « Modèle des orchestrateurs ».
 
+- **BR-13** — The combination of « Basculer entre le Dashboard Projet et la session » (`sessions-live` FR-124) is a setting of Selo Ops itself, kept in its own data, never in Claude Code's settings file (BR-01), the same for every browser: Ctrl + Tab by default and while never set; any other holds Ctrl, Alt or Méta and one more key, which is none of « / », Z, Échap and Entrée (Selo Ops' own keys, `sessions-live` FR-07, FR-58), so that a key typed in a text field never swaps; a combination outside that is refused and nothing is written.
+
 ## Non-goals
 
 - Claude Code's versioned project settings file, and every key of a project's local file but `SELO_MODE` and `SELO_QUESTIONS` (BR-08): never shown nor written.

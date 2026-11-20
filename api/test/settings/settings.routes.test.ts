@@ -366,7 +366,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default" });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null });
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {
@@ -576,6 +576,38 @@ describe("settings routes", () => {
 
       // Assert
       expect(await stored("openaiKey")).toBeUndefined();
+    });
+  });
+
+  // `settings` BR-13: the combination that swaps the Dashboard Projet and the session, in Selo Ops' database.
+  describe("seloOps.switchShortcut", () => {
+    const stored = async () => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, "switchShortcut")))[0]?.value;
+
+    it("is saved, read back and removed by null, the file left untouched", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+
+      // Act
+      const saved = await save({ seloOps: { switchShortcut: "Alt+Shift+S" } });
+      const shown = await read();
+      const removed = await save({ seloOps: { switchShortcut: null } });
+
+      // Assert
+      expect(saved.status).toBe(200);
+      expect(shown.seloOps.switchShortcut).toBe("Alt+Shift+S");
+      expect(removed.status).toBe(200);
+      expect((await read()).seloOps.switchShortcut).toBeNull();
+      expect(await stored()).toBeUndefined();
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    it.each(["Tab", "Shift+Tab", "Ctrl+Z", "Alt+/", "Ctrl+Escape", "Ctrl+Enter", "Ctrl+Control", "Ctrl+", "Shift+Ctrl+S", "Ctrl+Tab", "Ctrl+z"])("refuses %s, nothing saved", async (combo) => {
+      // Act
+      const res = await save({ seloOps: { switchShortcut: combo } });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(await stored()).toBeUndefined();
     });
   });
 
