@@ -57,6 +57,8 @@ import { multiActionStates, multiErrorText } from "../ui/multiAction.ts";
 import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
 import { TodoDetail, TodoList } from "../ui/TodoParts.tsx";
 import { launchBlock, type TodoItem, type TodoSize } from "../ui/todoView.ts";
+import { RecapCard } from "../ui/RecapCard.tsx";
+import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList, LandButtons, LandedDetail, LandedList, LandingQueue } from "../ui/WorkbenchParts.tsx";
 import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, tabOf, waitingOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
@@ -98,9 +100,11 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const projects = useProjectsQuery();
   const [isJournalFolded, setJournalFolded] = useState(() => readStored(JOURNAL_KEY) === true);
   const journalId = useId();
-  // `workbench` FR-12: the changelog, read while the journal is unfolded.
-  const changelog = useProjectChangelogQuery(isJournalFolded ? null : projectId);
-  const changelogLinks = useChangelogLinksQuery(isJournalFolded ? null : projectId, changelog.data);
+  // `workbench` FR-12: the changelog, read while the journal is unfolded, and its links while a landed PR's detail shows
+  // (`project` BR-11: is it its developer's newest work).
+  const isChangelogRead = !isJournalFolded || (tab === "landings" && params.get("pr") !== null);
+  const changelog = useProjectChangelogQuery(isChangelogRead ? projectId : null);
+  const changelogLinks = useChangelogLinksQuery(isChangelogRead ? projectId : null, changelog.data);
   const navigate = useNavigate();
   const sessions = useSessionsQuery();
   const settings = useProjectSettingsQuery(projectId);
@@ -154,6 +158,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-24: the multi-action input on the project, « Dev maintenant » replying to the dev agent's session.
   const multi = useMultiAction(projectId);
   const devSession = (agent?.sessionId && sessions.data?.sessions.find((s) => s.id === agent.sessionId)) || null;
+  // `project` BR-11, `workbench` FR-03, FR-27: the PR detail's « Récap » card, its developer's recap (when the work is its
+  // newest) and landing session from the sessions read; no « Voir la PR » where it sits.
+  const recapOf = (work: Work, files: RecapFacts["files"]) => {
+    const developer = sessions.data?.sessions.find((s) => s.id === work.devId);
+    const newest = work.devId === null ? null : workOfSession({ id: work.devId, isLanding: false, landingOf: null }, entries, changelogLinks.data ?? []);
+    const card = recapCardOf(factsOfWork(work, newest, developer, files), "pr");
+    return card && <RecapCard card={card} onOpenSession={(id) => void navigate(`/?session=${encodeURIComponent(id)}`)} />;
+  };
   const multiStates = multiActionStates({ where: "workbench", target: devSession, hasDevAgent: typeof devAgentId === "string", isCliOff: fixBlock !== null, isAgentOff: agent?.isEnabled === false });
   const sendMulti: ComponentProps<typeof MultiActionInput>["onSend"] = (action, text, onSent) =>
     multi.send(action, text, devSession, () => {
@@ -464,11 +476,20 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           }}
           onBack={back}
           files={{ data: entryFiles.data, isPending: entryFiles.isPending, error: entryFiles.isError ? errorText(codeOf(entryFiles.error)) : null }}
+          recap={recapOf({ kind: "open", entry: selectedEntry, devId: selectedEntry.sessionId }, entryFiles.data)}
         />
       );
     if (entryParam !== null && landings.data) return <Gone text={t("workbench.detail.gone")} onBack={back} />;
     if (prParam !== null)
-      return <LandedDetail detail={landedPr.data} isPending={landedPr.isPending} error={landedPr.isError ? errorText(codeOf(landedPr.error)) : null} onBack={back} />;
+      return (
+        <LandedDetail
+          detail={landedPr.data}
+          isPending={landedPr.isPending}
+          error={landedPr.isError ? errorText(codeOf(landedPr.error)) : null}
+          recap={landedPr.data?.pr ? recapOf({ kind: "landed", sha: landedPr.data.pr.sha, entries: landedPr.data.pr.entries, devId: landedPr.data.pr.sessionId }, landedPr.data.files) : null}
+          onBack={back}
+        />
+      );
     return (entries.length > 0 || landedPrs.length > 0) && <EmptyState>{t("workbench.detail.choose")}</EmptyState>;
   };
 

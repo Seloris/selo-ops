@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.46 — 2026-11-20
+
+- Added — A PR's detail in the Dashboard Projet, and the detail of the session that developed it or merged it, now open on a « Récap » card: the work's changelog entry, its developer session's final recap, its files and lines changed, and links to the PR, the dev session and the merge session. ([blueprint](blueprints/2026-11-20-recap-card.md))
+
 ## 0.45 — 2026-11-20
 
 - Changed — The Sessions live list shows each session tree as one compact card, a thin line between its rows, and lays its rows out by the list column's own width: widen the list beside an open session or the Dashboard Projet to see every detail in aligned columns, its buttons always shown from 900 px.

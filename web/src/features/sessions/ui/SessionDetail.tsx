@@ -71,6 +71,7 @@ export function SessionDetail({
   subSessions,
   parent,
   landing,
+  recapCard,
   newSessionOff,
   onOrchestrateFrom,
   onAddSubSession,
@@ -125,6 +126,8 @@ export function SessionDetail({
   // sessions-live FR-105: the landing line, and what opens the project's Dashboard Projet on the entry (null while the
   // project is not known).
   landing: { line: LandingLine; entryTo: (() => void) | null };
+  // sessions-live FR-116: the « Récap » card of the work it developed or lands, at the top of the centre; null when none.
+  recapCard: ReactNode;
   // sessions-live FR-60: why a new session cannot start, null when it can.
   newSessionOff: string | null;
   // sessions-live FR-96: « Orchestrer la suite », only for a free session of a project the export holds.
@@ -550,8 +553,25 @@ export function SessionDetail({
     </Section>
   );
   const isColumns = layout === "columns";
+  const headButtons = isColumns && (
+    <span className={styles.headButtons}>
+      <IconButton label={isFullscreen ? t("sessions.detail.exitFullscreenHint") : t("sessions.detail.fullscreenHint")} aria-pressed={isFullscreen} onClick={onToggleFullscreen}>
+        {isFullscreen ? <CollapseIcon /> : <ExpandIcon />}
+      </IconButton>
+      <IconButton label={t("sessions.detail.closeHint")} onClick={onClose}>
+        <CloseIcon />
+      </IconButton>
+    </span>
+  );
   const head = (
     <div className={styles.head}>
+      {/* FR-116: the « Récap » card above the state's badge, the fullscreen and close buttons kept in the top corner. */}
+      {recapCard ? (
+        <div className={styles.row}>
+          <div className={styles.recap}>{recapCard}</div>
+          {headButtons}
+        </div>
+      ) : null}
       <div className={styles.row}>
         <span className={styles.state}>
           <StateLabel session={s} />
@@ -562,16 +582,7 @@ export function SessionDetail({
           {tag.isTag && <Tag>{tag.text}</Tag>}
           <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
         </span>
-        {isColumns && (
-          <span className={styles.headButtons}>
-            <IconButton label={isFullscreen ? t("sessions.detail.exitFullscreenHint") : t("sessions.detail.fullscreenHint")} aria-pressed={isFullscreen} onClick={onToggleFullscreen}>
-              {isFullscreen ? <CollapseIcon /> : <ExpandIcon />}
-            </IconButton>
-            <IconButton label={t("sessions.detail.closeHint")} onClick={onClose}>
-              <CloseIcon />
-            </IconButton>
-          </span>
-        )}
+        {!recapCard && headButtons}
       </div>
       <h2 className={styles.title}>{titleText(s)}</h2>
       {s.name !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestText(s) })}</p>}

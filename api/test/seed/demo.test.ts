@@ -170,7 +170,8 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Assert
     const { sessions } = sessionsResponseSchema.parse(res.body);
-    const children = sessions.filter((s) => s.parentId !== null);
+    // A landing session's parent is the session that developed its work (BR-47), no orchestrator.
+    const children = sessions.filter((s) => s.parentId !== null && !s.isLanding);
     expect(children).toHaveLength(3);
     expect(children.find((c) => c.id === "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36")?.request).toBe("Pourquoi le build du front casse depuis ce matin ?");
     expect(new Set(children.map((c) => c.parentId)).size).toBe(1);

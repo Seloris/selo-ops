@@ -12,6 +12,11 @@
   gap: 8px;
 }
 
+.recap {
+  flex: 1;
+  min-width: 0;
+}
+
 .headButtons {
   display: flex;
   gap: 8px;

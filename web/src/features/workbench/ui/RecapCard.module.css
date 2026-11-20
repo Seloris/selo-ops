@@ -1,0 +1,31 @@
+.heading {
+  margin: 0;
+  font-size: 0.93em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.counts {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.added {
+  color: var(--delta-add);
+}
+
+.removed {
+  color: var(--delta-remove);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

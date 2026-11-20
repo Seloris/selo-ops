@@ -7,6 +7,8 @@ import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../
 import { useHandOffMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { useMultiAction } from "../../workbench/data/useMultiAction.ts";
+import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
+import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
 import { multiActionStates, multiErrorText, type MultiAction } from "../../workbench/ui/multiAction.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
@@ -312,6 +314,9 @@ export function SessionsLivePage() {
   const selectedDevAgent = selected === null ? undefined : query.data?.agents.find((a) => a.kind === "devAgent" && a.projectId === selected.projectId);
   const multiProjectId = selected === null ? null : (selectedDevAgent?.targetId ?? (projectsQuery.data ? projectOfFolder(selected.folder, projectsQuery.data.projects)?.id : undefined) ?? null);
   const multi = useMultiAction(multiProjectId);
+  // sessions-live FR-116: the « Récap » card of the work the session developed or lands, on the project holding its folder.
+  const recapProjectId = selected !== null && projectsQuery.data ? (projectOfFolder(selected.folder, projectsQuery.data.projects)?.id ?? null) : null;
+  const recap = useSessionRecap(selected, sessions, recapProjectId);
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
   const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected), hasScreen: selected.hasScreen }) : [];
@@ -1126,6 +1131,16 @@ export function SessionsLivePage() {
             subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
             landing={{ line: landingLineOf(selected, sessions), entryTo: workbenchEntryOf(selected) }}
+            recapCard={
+              recap !== null &&
+              recapProjectId !== null && (
+                <RecapCard
+                  card={recap}
+                  onOpenPr={(pr) => ("entry" in pr ? openWorkbench(recapProjectId, "landings", pr.entry) : openWorkbench(recapProjectId, "landings", undefined, pr.sha))}
+                  onOpenSession={actions.onOpen}
+                />
+              )
+            }
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}

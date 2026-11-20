@@ -4,10 +4,14 @@ import { dirname, join } from "node:path";
 
 // `workbench` FR-26 to FR-28: selo-ops' demo repository, once its changelog is committed, gets landed PRs past one page of
 // « Validées » (one with a lockfile and a file beyond 500 lines changed) and a worktree whose « Prêt » entry shows its
-// branch's diff. Without git, nothing: « Validées » then reads its history as unreadable.
+// branch's diff. Without git, nothing: « Validées » then reads its history as unreadable. Gives the real sha of the
+// statistics PR's commit and of the open PR's, by the demo shas its sessions hold (`project` BR-11).
 const LANDED = 32;
+export const STATS_PR_SHA = "5e7a0c2";
+export const OPEN_PR_SHA = "b3d9f41";
+export const STATS_ENTRY = "Added — « Statistiques » shows the sessions of the week.";
 
-export function seedPrs(root: string, readyAt: string): void {
+export function seedPrs(root: string, readyAt: string): Map<string, string> {
   try {
     const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     const write = (base: string, file: string, content: string) => {
@@ -27,9 +31,10 @@ export function seedPrs(root: string, readyAt: string): void {
     write(root, "package-lock.json", `${lock}\n`);
     write(root, "api/src/features/stats/stats.fixtures.ts", `${fixtures}\n`);
     write(root, "web/src/features/stats/ui/StatsPage.tsx", 'export function StatsPage() {\n  return <h1>Statistiques</h1>;\n}\n');
-    writeFileSync(changelog, withEntry("0.5 — 2026-11-02", "Added — « Statistiques » shows the sessions of the week."));
+    writeFileSync(changelog, withEntry("0.5 — 2026-11-02", STATS_ENTRY));
     git(root, "add", "--", "package-lock.json", "api/src/features/stats/stats.fixtures.ts", "web/src/features/stats/ui/StatsPage.tsx", ".planning/changelog.md");
     git(root, "commit", "-q", "-m", "feat(stats): statistics page", "-m", "Stages:\n- **api** — the week's sessions\n- **web** — « Statistiques »\n\nSpec: stats +FR-01\nVersion: 0.5");
+    const statsSha = git(root, "rev-parse", "--short", "HEAD");
 
     for (let n = 1; n <= LANDED; n++) {
       const version = `0.${n + 5}`;
@@ -48,12 +53,15 @@ export function seedPrs(root: string, readyAt: string): void {
     const subject = "feat(landed-prs): « Validées » list";
     const body = "Stages:\n- **web** — the « Validées » list\n\nSpec: workbench +FR-26";
     git(path, "commit", "-q", "-m", subject, "-m", body);
+    const openSha = git(path, "rev-parse", "--short", "HEAD");
     write(root, `.git/selo/landings/${worktree}.json`, JSON.stringify({
-      worktree, path, branch: `claude/${worktree}`, baseBranch: "main", sha: git(path, "rev-parse", "--short", "HEAD"), subject, body,
+      worktree, path, branch: `claude/${worktree}`, baseBranch: "main", sha: openSha, subject, body,
       files: ["web/src/features/workbench/ui/LandedList.tsx", "package.json"], changelog: "- Added — « Validées » lists the landed PRs.", blueprint: null,
       readyAt, status: "ready", reason: null,
     }, null, 2));
+    return new Map([[STATS_PR_SHA, statsSha], [OPEN_PR_SHA, openSha]]);
   } catch {
     // Without git the demo goes on: no landed PR, no open one.
+    return new Map();
   }
 }

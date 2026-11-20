@@ -63,8 +63,11 @@ export function EntryDetail({
   onRemove,
   onBack,
   files,
+  recap,
 }: {
   entry: LandingEntry;
+  // `project` BR-11: its « Récap » card, null when none.
+  recap: ReactNode;
   // The files its branch changes against its merge base; `data` null when git no longer has the branch.
   files: { data: PrFile[] | null | undefined; isPending: boolean; error: string | null };
   land: LandAvailability;
@@ -82,12 +85,7 @@ export function EntryDetail({
   return (
     <article className={styles.detail}>
       <BackButton onBack={onBack} />
-      {entry.changelog !== null && (
-        <section className={styles.section}>
-          <h3 className={styles.heading}>{t("workbench.detail.changelog")}</h3>
-          <p className={styles.text}>{entry.changelog}</p>
-        </section>
-      )}
+      {recap}
       <h2 className={styles.detailTitle}>{entry.subject}</h2>
       <dl className={styles.facts}>
         <dt>{t("workbench.detail.status")}</dt>
@@ -209,8 +207,8 @@ export function LandedList({
   );
 }
 
-// `workbench` FR-27: a landed PR's changelog entries, subject, body, version, date, « Voir la session », then its files.
-export function LandedDetail({ detail, isPending, error, onBack }: { detail: LandedPrDetail | undefined; isPending: boolean; error: string | null; onBack(): void }) {
+// `workbench` FR-27: a landed PR's « Récap » card (`project` BR-11), subject, body, version, date, « Voir la session », then its files.
+export function LandedDetail({ detail, isPending, error, recap, onBack }: { detail: LandedPrDetail | undefined; isPending: boolean; error: string | null; recap: ReactNode; onBack(): void }) {
   const pr = detail?.pr ?? null;
   return (
     <article className={styles.detail}>
@@ -223,16 +221,7 @@ export function LandedDetail({ detail, isPending, error, onBack }: { detail: Lan
         <EmptyState>{t("workbench.landed.commitGone")}</EmptyState>
       ) : (
         <>
-          {pr.entries.length > 0 && (
-            <section className={styles.section}>
-              <h3 className={styles.heading}>{t("workbench.detail.changelog")}</h3>
-              {pr.entries.map((entry) => (
-                <p key={entry} className={styles.text}>
-                  {entry}
-                </p>
-              ))}
-            </section>
-          )}
+          {recap}
           <h2 className={styles.detailTitle}>{pr.subject}</h2>
           <dl className={styles.facts}>
             <dt>{t("workbench.landed.versionLabel")}</dt>

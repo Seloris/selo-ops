@@ -13,11 +13,11 @@ import { seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
-import { createSessionArchiveRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
+import { createSessionArchiveRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
 import { DEMO_STUCK_JOB_ID } from "./demo.launcher.js";
-import { seedPrs } from "./demo.prs.js";
+import { OPEN_PR_SHA, seedPrs, STATS_ENTRY, STATS_PR_SHA } from "./demo.prs.js";
 
 // The demo's data, inserted at each start of `npm run demo`: each feature adds the rows its browser
 // tests need, through its repository, so the demo shows every screen with something on it.
@@ -29,6 +29,8 @@ interface DemoSession {
   id: string;
   project: string;
   worktree?: string;
+  // A worktree removed by its landing: no project file of its own.
+  isWorktreeGone?: boolean;
   // The run's flow, skill and mode: `iterate` for a fastlane's iterate mode, `autonomous` for an autonomous pilot (`session` BR-22).
   flow: string;
   skill?: string;
@@ -91,6 +93,10 @@ const PAST_WORKER_SESSIONS = ["5c8a2e47-1f9d-4b36-a0e5-7d3b9c1f6a82", "9e3f7b21-
 
 // `bug-monitor` BR-01: the recorded bug monitor, always pinned at the top of Sessions live (sessions-live FR-42, FR-98).
 const BUG_MONITOR = "f1c8a3e5-6d29-4b70-9e14-2a7b5c0d8f63";
+
+// `project` BR-11: the session that developed selo-ops' statistics PR, in a worktree its landing removed, and its landing session.
+const STATS_DEVELOPER = "2b7e94d1-6c3a-4f08-9e15-a4d0c8f37b62";
+const STATS_LANDING = "f60c3a85-1e9d-4b27-8c46-d3a7e2b05f19";
 
 const SESSIONS: DemoSession[] = [
   { id: BUG_MONITOR, project: "selo-ops", flow: "free", phase: "turn-ended", age: 1800, origin: "cli", name: BUG_MONITOR_NAME,
@@ -228,6 +234,20 @@ const SESSIONS: DemoSession[] = [
   { id: "8a4d0f62-c9e1-4b37-a2d5-6f3b8e0c7a94", project: "atelier-web", flow: "free", phase: "stopped", age: 14400, isClosed: true,
     request: "Essayer Vite 6 sur le front", error: "npm ci : ERESOLVE, impossible de résoudre la dépendance @vitejs/plugin-react",
     model: SONNET, effort: "low", perms: "default", blockers: ["not-done", "dirty-files"], files: ["web/package.json"] },
+  { id: STATS_DEVELOPER, project: "selo-ops", worktree: "stats", isWorktreeGone: true, flow: "blueprint", skill: "build", phase: "job-done", age: 260000, isClosed: true,
+    request: ".planning/blueprints/2026-11-01-stats.md", blueprint: "2026-11-01-stats", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "Page « Statistiques » livrée : les sessions de la semaine, api puis web, prête à merger.",
+    commits: [{ sha: STATS_PR_SHA, subject: "feat(stats): statistics page" }] },
+  { id: STATS_LANDING, project: "selo-ops", flow: "free", phase: "job-done", age: 259000, isClosed: true, origin: "cli",
+    request: "Merger le worktree stats", model: SONNET, effort: "medium", perms: "auto", blockers: [],
+    recap: "Worktree stats mergé sur main en v0.5, worktree et branche supprimés.",
+    commits: [{ sha: STATS_PR_SHA, subject: "feat(stats): statistics page" }] },
+  // `project` BR-11: the session that developed the open « landed-prs » PR (its landing entry « Prêt »).
+  { id: "7d4f1b26-a83e-4c50-b9d7-1e6a2c8f0b35", project: "selo-ops", worktree: "landed-prs", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 1300, origin: "cli",
+    request: "Lister les PR validées dans le Dashboard Projet", model: OPUS, effort: "high", perms: "auto", blockers: [],
+    recap: "Liste « Validées » ajoutée au Dashboard Projet, travail squashé et prêt à merger.",
+    commits: [{ sha: OPEN_PR_SHA, subject: "feat(landed-prs): « Validées » list" }],
+    files: ["web/src/features/workbench/ui/LandedList.tsx", "package.json"] },
   { id: "c06f9b3e-2d7a-4e18-95c4-a8e1d3b70f52", project: "ledger-api", flow: "blueprint", skill: "blueprint", phase: "stopped", age: 20000, isClosed: true,
     request: "Multi-devises sur les factures", model: OPUS, effort: "high", perms: "default", blockers: ["not-done"] },
   { id: "93b5e7a2-0c4f-4d16-8b9e-2a7d1f6c5e08", project: "selo-ops", flow: "blueprint", skill: "build", phase: "job-done", age: 93000, archivedAge: 90000,
@@ -497,7 +517,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       git("add", "--", ".planning/changelog.md");
       git("commit", "-q", "-m", "docs(app): changelog");
       realShas.set("e5c3a9b", git("rev-parse", "--short", "HEAD"));
-      seedPrs(`${ROOT}/selo-ops`, at(1200));
+      for (const [demo, real] of seedPrs(`${ROOT}/selo-ops`, at(1200))) realShas.set(demo, real);
     } catch {
       // Without git the Journal shows no link, as for the other projects.
     }
@@ -508,7 +528,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       selo: i === 1 ? "2.3.0" : "2.4.0", baseBranch: p.branch, aheadCount: null, unpushedCount: i, error: null,
       sheets: planning.get(name)?.sheets ?? [], blueprints: planning.get(name)?.blueprints ?? [], mockups: planning.get(name)?.mockups ?? [],
     })),
-    ...SESSIONS.filter((s) => s.worktree).map((s) => ({
+    ...SESSIONS.filter((s) => s.worktree && !s.isWorktreeGone).map((s) => ({
       schemaVersion: 1 as const, root: rootOf(s), repo: repoOf(s.project), branch: `claude/${s.worktree}`, changedCount: 2, manifest: { name: s.project },
       selo: "2.4.0", baseBranch: PROJECTS[s.project]?.branch ?? "main", aheadCount: 3, unpushedCount: null, error: null,
       blueprints: planning.get(s.project)?.worktrees.get(s.worktree ?? "") ?? [], mockups: planning.get(s.project)?.worktreeMockups(s.worktree ?? "") ?? [],
@@ -644,6 +664,11 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
     if (s.name !== undefined) await names.save({ sessionId: s.id, name: s.name, updatedAt: new Date(now - s.age * 1000) });
   }
+  // `session` BR-47: the statistics PR's landing, recorded at its launch with the session that developed it.
+  await createSessionLandingRepository(db).save({
+    sessionId: STATS_LANDING, worktree: "stats", worktreePath: worktreeRootOf("selo-ops", "stats"), sha: realShas.get(STATS_PR_SHA) ?? STATS_PR_SHA,
+    landedSessionId: STATS_DEVELOPER, developingSessionId: STATS_DEVELOPER, changelog: `- ${STATS_ENTRY}`, linkedAt: new Date(now - 259000 * 1000),
+  });
   const parents = createSessionParentRepository(db);
   for (const id of ORCHESTRATOR_CHILDREN) await parents.save({ sessionId: id, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 900 * 1000) });
   // `session` BR-43: the free session listed under the orchestrator its exchange started, as a launch from it links it.

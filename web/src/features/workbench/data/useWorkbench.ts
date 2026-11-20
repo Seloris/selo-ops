@@ -27,15 +27,17 @@ export class WorkbenchFailure extends Error {
 
 const failureOf = (error: { code?: string }) => new WorkbenchFailure(error.code ?? null, problemMessage(error));
 
-// `workbench` FR-02: the entries read again every 5 s; a failed refresh keeps the last ones read.
-export function useLandingsQuery(projectId: string) {
+// `workbench` FR-02: the entries read again every 5 s; a failed refresh keeps the last ones read. None read while no
+// project is known (`sessions-live` FR-116).
+export function useLandingsQuery(projectId: string | null) {
   return useQuery({
-    queryKey: workbenchKeys.landings(projectId),
+    queryKey: workbenchKeys.landings(projectId ?? ""),
     queryFn: async () => {
-      const { data, error } = await api.GET("/v1/projects/{id}/landings", { params: { path: { id: projectId } } });
+      const { data, error } = await api.GET("/v1/projects/{id}/landings", { params: { path: { id: projectId ?? "" } } });
       if (error !== undefined) throw failureOf(error);
       return data;
     },
+    enabled: projectId !== null,
     refetchInterval: 5_000,
   });
 }
