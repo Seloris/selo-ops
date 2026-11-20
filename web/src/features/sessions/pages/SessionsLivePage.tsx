@@ -49,6 +49,8 @@ import { useArchiveSessionMutation } from "../data/useArchiveSessionMutation.ts"
 import { useConsultOnLeave } from "../data/useConsultOnLeave.ts";
 import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
 import { useArchiveSessionsMutation } from "../data/useArchiveSessionsMutation.ts";
+import { useProjectLogosQuery } from "../data/useProjectLogosQuery.ts";
+import { useSaveProjectLogoMutation } from "../data/useSaveProjectLogoMutation.ts";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
 import { useConversationQuery } from "../data/useConversationQuery.ts";
@@ -89,6 +91,8 @@ import { NoteDialog } from "../ui/NoteDialog.tsx";
 import { RenameDialog } from "../ui/RenameDialog.tsx";
 import { useSaveNameMutation } from "../data/useSaveNameMutation.ts";
 import { NoteText } from "../ui/SessionBits.tsx";
+import { LogoEditor, LogoTile } from "../ui/ProjectLogo.tsx";
+import { logoOf } from "../ui/projectLogo.ts";
 import { ArchivedToggle, ClosedHeader, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
 import { SessionList, type SessionActions } from "../ui/SessionList.tsx";
 import { SelectionBar } from "../ui/SelectionBar.tsx";
@@ -300,6 +304,11 @@ export function SessionsLivePage() {
   const projects = useMemo(() => query.data?.projects ?? [], [query.data]);
   const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
+  // sessions-live FR-118 to FR-120: each project's logo, the saved one else its default.
+  const logosQuery = useProjectLogosQuery();
+  const saveLogo = useSaveProjectLogoMutation();
+  const logos = logosQuery.data;
+  const projectLogo = useCallback((id: string) => <LogoTile logo={logoOf(projectName(id), logos?.[id])} size="xs" name={projectName(id)} />, [logos, projectName]);
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
   useConsultOnLeave(selectedId, selected);
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
@@ -831,15 +840,28 @@ export function SessionsLivePage() {
   // sessions-live FR-82: the list beside an open session, in either view, its rows laid out by its width; FR-91: the cards
   // list the sub-sessions in their parent's card.
   // sessions-live FR-103: `agentRows`, the block's agents with no session among its rows, first, as list rows in Cards too.
-  const renderSessions = (nested: Nested, showProject: boolean, agentRows: Agent[] = []) =>
+  // FR-120: `withLogo`, the project's small logo before its name (« Fermées », « Archivées »).
+  const renderSessions = (nested: Nested, showProject: boolean, agentRows: Agent[] = [], withLogo = false) =>
     isPanelOpen || isList ? (
-      <SessionList sessions={unfoldedSessions(nested, foldedIds)} tree={tree(nested)} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
+      <SessionList
+        sessions={unfoldedSessions(nested, foldedIds)}
+        tree={tree(nested)}
+        showProject={showProject}
+        projectName={projectName}
+        projectLogo={withLogo ? projectLogo : undefined}
+        now={now}
+        selectedId={selectedId}
+        outdatedIds={outdatedIds}
+        actions={actions}
+        pickedIds={picked}
+        agentRows={agentRows}
+      />
     ) : (
       <>
         {agentRows.length > 0 && (
           <SessionList sessions={[]} showProject={false} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
         )}
-        <SessionCards sessions={nested.sessions} nodes={nested.nodes} showProject={showProject} projectName={projectName} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+        <SessionCards sessions={nested.sessions} nodes={nested.nodes} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
       </>
     );
 
@@ -946,6 +968,16 @@ export function SessionsLivePage() {
           onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
           onDevAgent={selo ? () => openDevAgent(selo.folder) : undefined}
           workbench={workbench}
+          logo={
+            <LogoEditor
+              name={project.name}
+              saved={logos?.[project.id]}
+              isSaving={saveLogo.isPending}
+              onSave={async (logo) => {
+                await saveLogo.mutateAsync({ projectId: project.id, logo });
+              }}
+            />
+          }
         />
       );
     }
@@ -1085,17 +1117,22 @@ export function SessionsLivePage() {
                 )}
                 {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
                 {blocks.map((b) => (
-                  <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))}>
+                  <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))} tint={b.kind === "project" ? logoOf(projectName(b.key), logos?.[b.key]).background : undefined}>
                     {renderSessions(b, b.kind !== "project", agentsMissingFrom(b, agentList, sessions))}
                   </SessionGroup>
                 ))}
-                {showClosed && closed.sessions.length > 0 && <SessionGroup header={<ClosedHeader count={closed.sessions.filter((s) => !s.isArchived).length} />}>{renderSessions(closed, true)}</SessionGroup>}
+                {showClosed && closed.sessions.length > 0 && (
+                  <SessionGroup isMuted header={<ClosedHeader count={closed.sessions.filter((s) => !s.isArchived).length} />}>
+                    {renderSessions(closed, true, [], true)}
+                  </SessionGroup>
+                )}
                 {hasArchives && (
                   <SessionGroup
+                    isMuted
                     isFlat={!isArchivedOpen || archived.length === 0}
                     header={<ArchivedToggle count={archived.length} isOpen={isArchivedOpen} onToggle={() => setArchivedOpen((o) => !o)} />}
                   >
-                    {isArchivedOpen && archived.length > 0 && renderSessions({ sessions: archived, nodes: new Map() }, true)}
+                    {isArchivedOpen && archived.length > 0 && renderSessions({ sessions: archived, nodes: new Map() }, true, [], true)}
                   </SessionGroup>
                 )}
               </>

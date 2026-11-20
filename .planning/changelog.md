@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.52 — 2026-11-20
+
+- Changed — On Sessions live, each project's block now has a header band in the colour of its new logo (its initials on a colour of its own), the sessions sit on lighter cards, and « Fermées » and « Archivées » take the same look in grey, each row showing the project's small logo. A click on a project's logo lets you change its initials, background and text colour, the same on every device.
+
 ## 0.51 — 2026-11-20
 
 - Added — A PR's detail in the Dashboard Projet opens its changes in the diff explorer, with « Ouvrir dans l'explorateur » or a click on a file's path, and Échap brings you back to the detail as you left it.

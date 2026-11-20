@@ -1,6 +1,8 @@
 export const sessionsKeys = {
   all: ["sessions"] as const,
   list: () => [...sessionsKeys.all, "list"] as const,
+  // sessions-live FR-118: the projects' logos, the same on every device.
+  logos: () => [...sessionsKeys.all, "logos"] as const,
   usage: () => [...sessionsKeys.all, "usage"] as const,
   trails: (id: string, latestRun: string) => [...sessionsKeys.all, "trails", id, latestRun] as const,
   files: (id: string) => [...sessionsKeys.all, "files", id] as const,

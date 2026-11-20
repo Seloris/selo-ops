@@ -29,6 +29,8 @@
    --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
    --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
    --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
    The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
    of that scheme, so the choice wins over the system's prefers-color-scheme. */
 :root {
@@ -349,4 +351,23 @@
   --qa-passed: var(--bug-fixed);
   --qa-failed: var(--bug-open);
   --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
 }

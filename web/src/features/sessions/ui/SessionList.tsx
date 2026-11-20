@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties, type MouseEvent } from "react";
+import { Fragment, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { SessionFlags } from "../data/useSessionFlags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
@@ -98,9 +98,12 @@ export function SessionList({
   pickedIds,
   tree,
   agentRows = [],
+  projectLogo,
 }: {
   sessions: Session[];
   projectName: (projectId: string) => string;
+  // sessions-live FR-17, FR-120: the project's small logo before its name, on the rows of « Fermées » and « Archivées ».
+  projectLogo?: (projectId: string) => ReactNode;
   now: number;
   selectedId: string | null;
   outdatedIds: ReadonlySet<string>;
@@ -153,7 +156,12 @@ export function SessionList({
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
                 <LandedVersion session={s} />
-                {isProjectShown && ` · ${projectName(s.projectId)}`}
+                {isProjectShown && (
+                  <>
+                    {" · "}
+                    {projectLogo?.(s.projectId)} {projectName(s.projectId)}
+                  </>
+                )}
               </span>
               <span className={styles.tags}>
                 <ModelTag session={s} />

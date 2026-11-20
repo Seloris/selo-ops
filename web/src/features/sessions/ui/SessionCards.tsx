@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
@@ -27,10 +28,13 @@ export function SessionCards({
   actions,
   pickedIds,
   nodes,
+  projectLogo,
 }: {
   sessions: Session[];
   showProject: boolean;
   projectName: (projectId: string) => string;
+  // sessions-live FR-17, FR-120: the project's small logo before its name, on the cards of « Fermées » and « Archivées ».
+  projectLogo?: (projectId: string) => ReactNode;
   now: number;
   selectedId: string | null;
   nextShown: Set<string>;
@@ -72,7 +76,7 @@ export function SessionCards({
               <span className={styles.head}>
                 {isPickable && <PickMark isPicked={isPicked} />}
                 <StateLabel session={s} />
-                {showProject && <span className={styles.meta}>· {projectName(s.projectId)}</span>}
+                {showProject && <span className={styles.meta}>· {projectLogo?.(s.projectId)} {projectName(s.projectId)}</span>}
                 <span className={`${styles.meta} ${styles.mono}`}>· <span style={{ color: laneColor(s) }}>{workLabel(s)}</span><LandedVersion session={s} /><ModelTag session={s} /></span>
                 <OriginTag session={s} />
                 <span className={styles.end}>

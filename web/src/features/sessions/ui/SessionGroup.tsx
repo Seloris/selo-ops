@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { BranchIcon, ChevronRightIcon, PlusIcon, RobotIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
@@ -7,10 +7,13 @@ import type { Bucket, Project } from "../data/sessionView.ts";
 import { changedText } from "./sessionText.ts";
 import styles from "./SessionGroup.module.css";
 
-// A block of sessions on its glass surface; `isFlat` drops the surface (a folded section).
-export function SessionGroup({ header, isFlat = false, children }: { header: ReactNode; isFlat?: boolean; children?: ReactNode }) {
+// A block of sessions on its glass surface, its header a band; `isFlat` drops the surface (a folded section).
+// sessions-live FR-118: `tint`, the project's logo colour, tints the band and the border; `isMuted` greys the band's
+// name and lightens the cards (« Fermées », « Archivées »).
+export function SessionGroup({ header, isFlat = false, tint, isMuted = false, children }: { header: ReactNode; isFlat?: boolean; tint?: string; isMuted?: boolean; children?: ReactNode }) {
+  const style = tint === undefined ? undefined : ({ "--group-tint": tint } as CSSProperties);
   return (
-    <section className={`${styles.group} ${isFlat ? styles.flat : ""}`}>
+    <section className={`${styles.group} ${isFlat ? styles.flat : ""} ${tint === undefined ? "" : styles.tinted} ${isMuted ? styles.muted : ""}`} style={style}>
       {header}
       {children}
     </section>
@@ -30,6 +33,7 @@ export function ProjectHeader({
   onNewSession,
   onDevAgent,
   workbench,
+  logo,
 }: {
   project: Project;
   count: number;
@@ -39,10 +43,13 @@ export function ProjectHeader({
   // FR-101: given with `onNewSession`, for a project the export holds.
   onDevAgent?: () => void;
   workbench?: { readyCount: number; onOpen: () => void };
+  // sessions-live FR-118: the project's logo tile, its editor behind a click.
+  logo: ReactNode;
 }) {
   const changed = changedText(project);
   return (
     <div className={styles.head}>
+      {logo}
       <span className={styles.name}>{project.name}</span>
       <span className={styles.meta}>
         <BranchIcon />

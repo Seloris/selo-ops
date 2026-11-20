@@ -1,5 +1,5 @@
 .group {
-  padding: 2px 4px 4px;
+  padding: 0 6px 6px;
   background: var(--surface);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-control);
@@ -14,7 +14,8 @@
 }
 
 .group:hover,
-.group:focus-within {
+.group:focus-within,
+.group:has([aria-expanded="true"]) {
   z-index: 1;
 }
 
@@ -25,6 +26,41 @@
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+/* sessions-live FR-118: the header as a band across the top of its group, neutral unless tinted by the project's logo. */
+.group:not(.flat) > .head,
+.group:not(.flat) > .toggle {
+  min-height: 42px;
+  margin: 0 -6px 6px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  border-bottom: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+
+.group:not(.flat) > .head > .name {
+  font-size: 1.05em;
+}
+
+.tinted {
+  border-color: color-mix(in srgb, var(--group-tint) 30%, var(--border));
+}
+
+.tinted > .head {
+  background: color-mix(in srgb, var(--group-tint) 16%, var(--surface-2));
+  border-bottom-color: color-mix(in srgb, var(--group-tint) 28%, var(--border));
+}
+
+/* « Fermées », « Archivées »: the band's name greyed, the cards lighter and flat (read by SessionList's cards). */
+.muted {
+  --card-bg: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  --card-shadow: none;
+}
+
+.muted > .head > .name,
+.muted > .toggle > .name {
+  color: var(--text-muted);
 }
 
 .head {

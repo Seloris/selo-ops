@@ -1696,6 +1696,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/project-logos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The projects' logos the person customised, by the sessions list's project id */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every logo saved, by project id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectLogos"];
+                    };
+                };
+            };
+        };
+        /** Save a project's logo, or remove it (null) so that the page draws its default one */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ProjectLogoChange"];
+                };
+            };
+            responses: {
+                /** @description Every logo saved, by project id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectLogos"];
+                    };
+                };
+                /** @description Initials, a colour or a key not allowed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/sessions": {
         parameters: {
             query?: never;
@@ -4160,6 +4229,20 @@ export interface components {
         };
         SessionScreen: {
             text: string;
+        };
+        ProjectLogos: {
+            logos: {
+                [key: string]: components["schemas"]["ProjectLogo"];
+            };
+        };
+        ProjectLogo: {
+            initials: string;
+            background: string;
+            foreground: string | null;
+        };
+        ProjectLogoChange: {
+            projectId: string;
+            logo: components["schemas"]["ProjectLogo"] | null;
         };
         LaunchedSession: {
             id: string | null;

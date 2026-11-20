@@ -9,18 +9,19 @@
   --elbow-y: 15px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* No overflow clip: the tips and menus of a row reach beyond its card. */
+/* No overflow clip: the tips and menus of a row reach beyond its card. Lighter than its group's surface, lifted off it;
+   « Fermées » and « Archivées » set their own (SessionGroup's `isMuted`). */
 .card {
-  background: var(--item-bg);
+  background: var(--card-bg, var(--surface-2));
   border: var(--item-border);
   border-radius: var(--item-radius);
-  box-shadow: var(--item-shadow);
+  box-shadow: var(--card-shadow, var(--shadow-raised));
 }
 
 .row {
@@ -46,7 +47,7 @@
 }
 
 .row:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 /* sessions-live FR-91: a sub-session's row on a lighter tint than a top-level row; any other tint wins over it. */
@@ -55,7 +56,7 @@
 }
 
 .child:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 /* sessions-live FR-98: the bug monitor's row, a stripe at its left edge over a light tint; a waiting state's tint wins. */
