@@ -159,6 +159,8 @@ const toSubagent = (r: ExportRun) => ({
 const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== undefined && stop.runId === runId;
 
 // `session` BR-28: the states whose turn ended, or that Selo Ops or an interruption stopped.
+// `session` BR-40, BR-49: a landing session open, not archived, neither « Job done » nor « Arrêtée ».
+const isLandingRunning = (s: Session) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped";
 const REPLY_STATES = new Set<Session["state"]>(["awaiting-commit", "turn-ended", "job-done", "stopped"]);
 
 // `session` BR-30: « en attente » while its hook waits and its deadline, by the API's clock, is still ahead.
@@ -723,6 +725,16 @@ export function createSessionService({
     return running && { path: running.transcriptPath, folder: running.folder };
   };
 
+  // sessions-live FR-65: an open CLI session not stopped yet is stopped first; a failed stop archives nothing.
+  const archiveOne = async (id: string, archivedWith: string | null): Promise<void> => {
+    const session = await findSession(id);
+    // `session` BR-36: nothing to archive until the export holds the session.
+    if (session.isLaunch === true) throw new ConflictError("launch_not_seen", "The export has not seen the launched session yet");
+    const jobId = session.link?.jobId;
+    if (stopRefusalOf(session, await stops.find(id)) === null && jobId != null) await stopNow(id, session.runId, jobId);
+    await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now(), archivedWith });
+  };
+
   const service = {
     async list(): Promise<SessionsResponse> {
       const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
@@ -878,14 +890,20 @@ export function createSessionService({
       };
     },
 
-    // sessions-live FR-65: an open CLI session not stopped yet is stopped first; a failed stop archives nothing.
+    // sessions-live FR-121: its landing children not running archived with it, one failing logged, the others archived.
     async archive(id: string): Promise<void> {
-      const session = await findSession(id);
-      // `session` BR-36: nothing to archive until the export holds the session.
-      if (session.isLaunch === true) throw new ConflictError("launch_not_seen", "The export has not seen the launched session yet");
-      const jobId = session.link?.jobId;
-      if (stopRefusalOf(session, await stops.find(id)) === null && jobId != null) await stopNow(id, session.runId, jobId);
-      await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now() });
+      await archiveOne(id, null);
+      // The whole list only when a landing may show under it (BR-47: its developing session, else its launch's parent).
+      const parentOf = new Map((await parents.list()).map((p) => [p.sessionId, p.parentId]));
+      if (!(await landingLinks.list()).some((l) => (l.developingSessionId ?? parentOf.get(l.sessionId)) === id)) return;
+      const landings = (await service.list()).sessions.filter((s) => s.isLanding && s.parentId === id && !s.isArchived && !isLandingRunning(s));
+      for (const s of landings) {
+        try {
+          await archiveOne(s.id, id);
+        } catch (error) {
+          console.error(`landing ${s.id} not archived with ${id}:`, error instanceof AppError ? `${error.code} ${error.message}` : error);
+        }
+      }
     },
 
     // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée » until the resume goes.
@@ -967,6 +985,8 @@ export function createSessionService({
     async unarchive(id: string): Promise<void> {
       await findSession(id);
       await archives.remove(id);
+      // sessions-live FR-121: the landing children archived with it come back with it.
+      await archives.removeArchivedWith(id);
     },
 
     // `session` BR-40: on the watch's tick, a child its parent named that enters « Job done » waits until the person consulted
@@ -989,7 +1009,6 @@ export function createSessionService({
       // A named child holds the session whose launch named it (`session_parents`), not the one it shows under; a landing still
       // running also holds the session it shows under (BR-47), so that the merge never loses its parent on the list.
       const notArchived = new Set(list.filter((c) => !c.isArchived).map((c) => c.id));
-      const isLandingRunning = (c: Session) => c.isLanding && !c.isArchived && !c.isClosed && c.state !== "job-done" && c.state !== "stopped";
       const openParents = new Set([
         ...(await parents.list()).filter((p) => p.how === "named" && notArchived.has(p.sessionId)).map((p) => p.parentId),
         ...list.filter(isLandingRunning).map((c) => c.parentId),

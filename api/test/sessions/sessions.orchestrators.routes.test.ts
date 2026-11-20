@@ -278,7 +278,7 @@ describe("orchestrator events", () => {
       // Assert
       expect(await queued()).toEqual({ [ORCHESTRATOR_ID]: [expect.objectContaining({ sessionId: CHILD_ID, state: "job-done" })] });
       expect(before).toEqual([]);
-      expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: CHILD_ID, runId: child.current!.id, archivedAt: ctx.clock.now() }]);
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: CHILD_ID, runId: child.current!.id, archivedAt: ctx.clock.now(), archivedWith: null }]);
     });
 
     it("never archives an orchestrator its parent named on its consulted « Job done », and sends it its child's event (`session` BR-40)", async () => {

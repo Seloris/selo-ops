@@ -5,6 +5,8 @@ export const sessionArchives = pgTable("session_archives", {
   sessionId: text().primaryKey(),
   runId: text().notNull(),
   archivedAt: timestamp({ withTimezone: true }).notNull(),
+  // sessions-live FR-121: the parent whose archive archived this landing session, so that its unarchive brings it back.
+  archivedWith: text(),
 });
 
 export type SessionArchive = typeof sessionArchives.$inferSelect;

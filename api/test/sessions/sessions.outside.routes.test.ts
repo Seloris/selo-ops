@@ -427,7 +427,7 @@ describe("sessions outside selo", () => {
       // Assert
       expect(res.status).toBe(204);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([
-        { sessionId: "s1", runId: "prompt-1", archivedAt: new Date("2026-03-01T08:00:00.000Z") },
+        { sessionId: "s1", runId: "prompt-1", archivedAt: new Date("2026-03-01T08:00:00.000Z"), archivedWith: null },
       ]);
       expect(await only()).toMatchObject({ isArchived: true, canArchive: false, archivedAt: "2026-03-01T08:00:00.000Z" });
     });
@@ -443,7 +443,7 @@ describe("sessions outside selo", () => {
       // Assert
       expect(res.status).toBe(204);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([
-        { sessionId: "s1", runId: "prompt-1", archivedAt: new Date("2026-03-01T08:00:00.000Z") },
+        { sessionId: "s1", runId: "prompt-1", archivedAt: new Date("2026-03-01T08:00:00.000Z"), archivedWith: null },
       ]);
     });
 

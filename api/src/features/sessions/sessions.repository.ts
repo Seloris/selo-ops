@@ -4,8 +4,9 @@ import { sessionArchives, sessionConsultations, sessionLandings, sessionLaunches
 
 export interface SessionArchiveRepository {
   list(): Promise<SessionArchive[]>;
-  save(archive: SessionArchive): Promise<void>;
+  save(archive: typeof sessionArchives.$inferInsert): Promise<void>;
   remove(sessionId: string): Promise<void>;
+  removeArchivedWith(parentId: string): Promise<void>;
 }
 
 export function createSessionArchiveRepository(db: Database): SessionArchiveRepository {
@@ -15,10 +16,13 @@ export function createSessionArchiveRepository(db: Database): SessionArchiveRepo
       await db
         .insert(sessionArchives)
         .values(archive)
-        .onConflictDoUpdate({ target: sessionArchives.sessionId, set: { runId: archive.runId, archivedAt: archive.archivedAt } });
+        .onConflictDoUpdate({ target: sessionArchives.sessionId, set: { runId: archive.runId, archivedAt: archive.archivedAt, archivedWith: archive.archivedWith ?? null } });
     },
     remove: async (sessionId) => {
       await db.delete(sessionArchives).where(eq(sessionArchives.sessionId, sessionId));
+    },
+    removeArchivedWith: async (parentId) => {
+      await db.delete(sessionArchives).where(eq(sessionArchives.archivedWith, parentId));
     },
   };
 }

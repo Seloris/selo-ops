@@ -730,7 +730,7 @@ Selo Ops' events`;
       // Assert
       expect(res.status).toBe(204);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([
-        { sessionId: "s1", runId: run.id, archivedAt: new Date("2026-03-01T08:00:00.000Z") },
+        { sessionId: "s1", runId: run.id, archivedAt: new Date("2026-03-01T08:00:00.000Z"), archivedWith: null },
       ]);
       expect(await only()).toMatchObject({ isArchived: true, canArchive: false });
     });
@@ -747,7 +747,7 @@ Selo Ops' events`;
       // Assert
       expect(res.status).toBe(204);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([
-        { sessionId: "s-closed", runId: run.id, archivedAt: new Date("2026-03-01T08:00:00.000Z") },
+        { sessionId: "s-closed", runId: run.id, archivedAt: new Date("2026-03-01T08:00:00.000Z"), archivedWith: null },
       ]);
       expect(await only()).toMatchObject({ isArchived: true, archivedAt: "2026-03-01T08:00:00.000Z", canArchive: false });
     });
@@ -766,7 +766,7 @@ Selo Ops' events`;
         // Assert
         expect(res.status).toBe(204);
         expect(await ctx.db.select().from(sessionArchives)).toEqual([
-          { sessionId: "s1", runId: run.id, archivedAt: new Date("2026-03-01T08:00:00.000Z") },
+          { sessionId: "s1", runId: run.id, archivedAt: new Date("2026-03-01T08:00:00.000Z"), archivedWith: null },
         ]);
       },
     );

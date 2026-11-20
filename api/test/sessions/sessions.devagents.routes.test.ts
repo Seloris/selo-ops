@@ -827,7 +827,8 @@ describe("dev agent", () => {
         // Assert
         expect((await list()).find((s) => s.id === LANDING_ID)?.parentId).toBe(FREE_ID);
         expect(whileLanding).toEqual([]);
-        expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([FREE_ID]);
+        // sessions-live FR-121: the landing done is archived with it.
+        expect((await ctx.db.select().from(sessionArchives)).map((a) => [a.sessionId, a.archivedWith]).sort()).toEqual([[FREE_ID, null], [LANDING_ID, FREE_ID]].sort());
       });
 
       it("shows a landing launched from the Dashboard Projet under the session that developed the work, its events waking no one", async () => {
