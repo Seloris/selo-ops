@@ -274,6 +274,52 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(await only()).toMatchObject({ state: "stopped", canReply: true, runId: run.id });
   });
 
+  it("keeps resumable a session its reply's own stop closed, then resumes it on the next reply", async () => {
+    // Arrange: Claude Code's stop ends the session, then the resume fails.
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    seedRunning(file.sessionId);
+    ctx.answerStop(() => {
+      ctx.clearStatus();
+      ctx.seed.session({ ...file, status: "ended" });
+      return Promise.resolve();
+    });
+    ctx.answerResume(() => Promise.reject(new LaunchError("launch-failed", "Not logged in")));
+    await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id }).expect(502);
+    const closed = await only();
+    ctx.answerResume((input) => Promise.resolve({ id: "bg-5678", sessionId: input.sessionId }));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
+
+    // Assert
+    expect(closed).toMatchObject({ isClosed: true, state: "stopped", canReply: true });
+    expect(res.status).toBe(204);
+    expect(ctx.resumes).toHaveLength(2);
+    expect(await ctx.db.select().from(sessionStops)).toEqual([]);
+  });
+
+  it("drops its own stop when Claude Code started a copy, so a closed session is never resumed into copies again", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    seedRunning(file.sessionId);
+    ctx.answerStop(() => {
+      ctx.clearStatus();
+      ctx.seed.session({ ...file, status: "ended" });
+      return Promise.resolve();
+    });
+    ctx.answerResume(() => Promise.resolve({ id: "copy0001", sessionId: "9e8d7c6b-1a2b-4c3d-8e9f-0a1b2c3d4e5f" }));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(codeOf(res)).toBe("reply_copy");
+    expect(await ctx.db.select().from(sessionStops)).toEqual([]);
+    expect(await only()).toMatchObject({ isClosed: true, canReply: false });
+  });
+
   it("drops its own stop once the resume went, so a run the export goes on with reads its own phase, never « Arrêtée »", async () => {
     // Arrange
     await turnCliOn();

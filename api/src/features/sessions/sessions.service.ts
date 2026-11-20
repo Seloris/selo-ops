@@ -358,8 +358,9 @@ function toSession(
     canStop,
     hasScreen: canStop && isInBackground,
     runId: current.id,
-    // `session` BR-28: a closed session « Arrêtée » is resumed too, while its folder is there.
-    canReply: (!isClosed || isClosedResumable || (state === "stopped" && isFolderPresent)) && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
+    // `session` BR-28: a closed session « Arrêtée » is resumed too, while its folder is there, and so is one its reply's own
+    // stop closed (BR-29) while that stop holds its run.
+    canReply: (!isClosed || isClosedResumable || (state === "stopped" && isFolderPresent) || (isStopped && stop?.isBeforeReply === true)) && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
     createdAt: new Date(createdAt).toISOString(),
@@ -953,7 +954,11 @@ export function createSessionService({
           throw toReplyAppError(error);
         }
         // An unknown session id (its job's state file unread) is no copy: the status file gives the new job id once seen.
-        if (resumed.sessionId !== null && resumed.sessionId !== id) throw new AppError(502, "reply_copy", resumed.sessionId);
+        // The reply's stop goes with a copy, so that a closed session is never resumed into a copy again and again (BR-28).
+        if (resumed.sessionId !== null && resumed.sessionId !== id) {
+          await stops.removeBeforeReply(id);
+          throw new AppError(502, "reply_copy", resumed.sessionId);
+        }
         repliedRun.set(id, runId);
         // `session` BR-26: the resume went, so a reply's stop, this one's or a failed one's, no longer holds the session
         // « Arrêtée », even when the export goes on with the same run.

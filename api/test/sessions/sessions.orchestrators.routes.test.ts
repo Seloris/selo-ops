@@ -5,7 +5,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { AGENT_RESUME_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildPendingFile, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -473,6 +473,64 @@ describe("orchestrator events", () => {
       // Assert
       expect(ctx.stops).toEqual(["bg-1234"]);
       expect(stopped).toMatchObject({ state: "stopped", isStopped: true });
+      logged.mockRestore();
+    });
+
+    it("keeps resumable an orchestrator its reply's own stop closed, whose resume failed, and tries again a minute later", async () => {
+      // Arrange: Claude Code's stop ends the session, an artifact's monitor still running at that stop.
+      const { orchestrator, child, watch } = await start("turn-ended");
+      ctx.seed.running(buildRunningStatusFile({ sessionId: ORCHESTRATOR_ID, kind: "bg", jobId: "bg-1234", status: "idle" }));
+      ctx.answerStop(() => {
+        ctx.clearStatus();
+        ctx.seed.session({ ...orchestrator, status: "ended", backgroundTasks: [{ id: "sutwzw5wj", type: "monitor", status: "running", description: "live updates for artifact" }] });
+        return Promise.resolve();
+      });
+      ctx.answerResume(() => Promise.reject(new Error("claude exploded")));
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      // Act
+      move(child, "awaiting-answer");
+      await watch.tick();
+      await vi.waitFor(() => expect(logged).toHaveBeenCalledWith(`orchestrator ${ORCHESTRATOR_ID} not sent its events:`, "reply_failed claude exploded"));
+      await watch.tick();
+      const closed = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+      const queuedWhileClosed = await queued();
+      ctx.clock.set("2026-01-01T00:01:00.000Z");
+      ctx.answerResume((input) => Promise.resolve<BackgroundJob>({ id: "bg-5678", sessionId: input.sessionId }));
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(2));
+      await drained();
+
+      // Assert
+      expect(closed).toMatchObject({ isClosed: true, state: "stopped", isStopped: true, canReply: true });
+      expect(queuedWhileClosed[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(ctx.stops).toEqual(["bg-1234"]);
+      expect(ctx.resumes[1]!.prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer`);
+      expect(logged).toHaveBeenCalledTimes(1);
+      logged.mockRestore();
+    });
+
+    it("sends its events from a restarted watch to an orchestrator a reply that died with Selo Ops left stopped and closed", async () => {
+      // Arrange: the reply's own stop recorded, Selo Ops gone before its resume.
+      const { orchestrator, child, watch } = await start("working");
+      move(child, "awaiting-answer");
+      await watch.tick();
+      const closed = { ...orchestrator, status: "ended" as const, current: { ...orchestrator.current!, phase: "turn-ended" as const } };
+      ctx.seed.session(closed);
+      await ctx.db.insert(sessionStops).values({ sessionId: ORCHESTRATOR_ID, runId: closed.current.id, stoppedAt: new Date(ctx.clock.now().getTime() - 60_000), isBeforeReply: true });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      // Act
+      const restarted = ctx.watch();
+      await restarted.tick();
+      await resumed();
+      await drained();
+      await restarted.tick();
+
+      // Assert
+      expect(ctx.resumes).toHaveLength(1);
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(logged).toHaveBeenCalledWith(`orchestrator ${ORCHESTRATOR_ID} closed by a reply's own stop with no resume: its events are tried again`);
       logged.mockRestore();
     });
 

@@ -289,6 +289,9 @@ export function createOrchestratorEvents({
     // state entered while Selo Ops was not running is no event; the queue is sent from the first tick on.
     watch() {
       const missing = new Map<string, number>();
+      // The runs whose interrupted reply was logged, once each.
+      const interrupted = new Set<string>();
+      const startedAt = clock.now().getTime();
       const sender = eventSender({ sessions, stops, clock, inFlight, label: "orchestrator", debounce });
 
       return {
@@ -301,6 +304,8 @@ export function createOrchestratorEvents({
             const byId = new Map(list.sessions.map((s) => [s.id, s]));
             // `session` BR-41: the free session embedded in an orchestrator (BR-43) is the person's conversation, no event.
             const links = await parents.list();
+            // `session` BR-42: a reply's own stop (BR-29) on the listed run keeps a closed orchestrator's events, tried again.
+            const replyStops = new Map((await stops.list()).filter((s) => s.isBeforeReply).map((s) => [`${s.sessionId}:${s.runId}`, s.stoppedAt.getTime()]));
             const embedded = new Set(links.filter((p) => p.how === "embedded").map((p) => p.sessionId));
             // `dev-agent` BR-05: the parent as recorded now, so that a child of a dev agent followed on this tick, after the
             // list was read, queues under its successor.
@@ -326,7 +331,14 @@ export function createOrchestratorEvents({
                 const orchestrator = byId.get(id);
                 missing.set(id, orchestrator === undefined ? (missing.get(id) ?? 0) + 1 : 0);
                 // `session` BR-42: an orchestrator archived, closed or gone loses its events.
-                if (orchestrator === undefined ? missing.get(id)! >= MISSING_TICKS : orchestrator.isArchived || orchestrator.isClosed) delete next[id];
+                const isHeldByReply = orchestrator !== undefined && orchestrator.isClosed && replyStops.has(`${id}:${orchestrator.runId}`);
+                // A reply that died with Selo Ops (a restart between its stop and its resume) leaves no failure of its own: a
+                // stop older than this watch tells it.
+                if (isHeldByReply && replyStops.get(`${id}:${orchestrator.runId}`)! < startedAt && !interrupted.has(`${id}:${orchestrator.runId}`)) {
+                  interrupted.add(`${id}:${orchestrator.runId}`);
+                  console.error(`orchestrator ${id} closed by a reply's own stop with no resume: its events are tried again`);
+                }
+                if (orchestrator === undefined ? missing.get(id)! >= MISSING_TICKS : orchestrator.isArchived || (orchestrator.isClosed && !isHeldByReply)) delete next[id];
               }
               return next;
             });
