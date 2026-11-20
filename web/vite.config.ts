@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => ({
     allowedHosts: [hostname(), ...(process.env.SELO_OPS_ALLOWED_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean)],
     proxy: {
       "/api": {
-        target: process.env.API_URL ?? (mode === "demo" ? "http://localhost:3101" : "http://localhost:3000"),
+        target: process.env.API_URL ?? (mode === "demo" ? "http://127.0.0.1:3101" : "http://127.0.0.1:3000"), // not localhost: Node may resolve it to ::1, where another app can hold the port
         rewrite: (path) => path.replace(/^\/api/, ""),
       },
     },
