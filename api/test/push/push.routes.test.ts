@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { pushDevices } from "../../src/features/push/push.table.js";
 import { notifyChoiceSchema, pushKeySchema } from "../../src/features/push/push.schema.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
+import { createSessionLandingRepository } from "../../src/features/sessions/sessions.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildSessionFile } from "../factories.js";
@@ -140,6 +141,27 @@ describe("web push", () => {
       // Assert
       expect(ctx.pushes.map((p) => p.endpoint).sort()).toEqual([LAPTOP, PHONE]);
       expect(ctx.pushes[0].payload).toEqual({ title: "Attend ta réponse · ledger-api", body: "Add the due date", tag: file.sessionId, url: `/?session=${file.sessionId}` });
+    });
+
+    it("names a landing session « Merge {worktree} » in its body (`session` BR-53)", async () => {
+      // Arrange
+      await register(PHONE);
+      await choose({ states: ["awaiting-answer"] });
+      ctx.seed.project(buildProjectFile());
+      const file = buildSessionFile({ current: buildRun({ phase: "working", request: "Land the worktree due-date on the base branch, following the sections" }) });
+      ctx.seed.session(file);
+      await createSessionLandingRepository(ctx.db).save({
+        sessionId: file.sessionId, worktree: "due-date", worktreePath: "/w/due-date", sha: "abc1234", landedSessionId: null, developingSessionId: null, changelog: null, linkedAt: new Date(),
+      });
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(file, "awaiting-answer");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes.map((p) => p.payload.body)).toEqual(["Merge due-date"]);
     });
 
     it("pushes again when a session moves from a checked state to another", async () => {

@@ -265,6 +265,7 @@
   "sessions.age.archived": "Archivée · {age}",
   "sessions.request.empty": "Demande non lisible dans l’export",
   "sessions.request.image": "Image seule, sans texte",
+  "sessions.landing.title": "Merge {worktree}",
   "sessions.blocker.not-done": "Travail pas terminé",
   "sessions.calm.waiting": "Rien : l’agent attend une demande ou un événement.",
   "sessions.calm.paused": "Rien : l’agent est en pause.",

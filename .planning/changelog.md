@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.56 — 2026-11-20
+
+- Changed — A landing session now reads « Merge {worktree} » wherever a session title shows, notifications included, and when it is a session's only sub-session it sits right under that session's row on its card, as one compact line with no fold.
+
 ## 0.55 — 2026-11-20
 
 - Added — The multi-action input of the dev agent, an orchestrator and the Dashboard Projet offers « Libre »: the text goes to the agent as a plain conversation, which answers it without starting any work.

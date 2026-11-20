@@ -17,6 +17,7 @@ import {
   isPluginOutdated,
   modelText,
   pluginsText,
+  mergeTitleOf,
   requestText,
   titleText,
   rowContext,
@@ -292,6 +293,31 @@ describe("requestText", () => {
     expect(requestText(buildSession({ request: "Refais le header", isRequestCut: true }))).toBe("Refais le header…");
     expect(requestText(buildSession({ request: "" }))).toBe("Demande non lisible dans l’export");
     expect(requestText(buildSession({ request: "", isRequestImage: true }))).toBe("Image seule, sans texte");
+  });
+});
+
+describe("a landing session's title (`session` BR-53)", () => {
+  const command = "Land the worktree landing-merge-title on the base branch, following the sections « Who lands »";
+
+  it("reads « Merge {worktree} » for a landing session, from its command or its launch title", () => {
+    // Act, Assert
+    expect(requestText(buildSession({ isLanding: true, request: command, isRequestCut: true }))).toBe("Merge landing-merge-title");
+    expect(requestText(buildSession({ isLanding: true, request: "Land stats" }))).toBe("Merge stats");
+    expect(titleText(buildSession({ isLanding: true, request: "Land stats", name: "Mon merge" }))).toBe("Mon merge");
+  });
+
+  it("keeps the request of a session that is no landing, or of a landing whose request names no worktree", () => {
+    // Act, Assert
+    expect(requestText(buildSession({ isLanding: false, request: command }))).toBe(command);
+    expect(requestText(buildSession({ isLanding: true, request: "Merger le worktree stats" }))).toBe("Merger le worktree stats");
+  });
+
+  it("reads the title alone where the landing is unknown", () => {
+    // Act, Assert
+    expect(mergeTitleOf(command)).toBe("Merge landing-merge-title");
+    expect(mergeTitleOf("Land stats")).toBe("Merge stats");
+    expect(mergeTitleOf("Land the header on mobile")).toBeNull();
+    expect(mergeTitleOf(null)).toBeNull();
   });
 });
 

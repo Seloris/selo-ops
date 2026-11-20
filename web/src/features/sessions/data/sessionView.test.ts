@@ -198,6 +198,15 @@ describe("openCountByProject", () => {
 });
 
 describe("matches", () => {
+  it("finds a landing session by the title it shows, « Merge {worktree} » (`session` BR-53)", () => {
+    // Arrange
+    const landing = buildSession({ isLanding: true, request: "Land the worktree stats on the base branch" });
+
+    // Act, Assert
+    expect(matches(landing, { projectIds: null, search: "merge stats" }, byId)).toBe(true);
+    expect(matches(landing, { projectIds: null, search: "merge" }, byId)).toBe(true);
+  });
+
   it.each([
     ["the request", "promo"],
     ["the blueprint", "monthly-balance"],
@@ -754,6 +763,46 @@ describe("sub-sessions (sessions-live FR-91)", () => {
 
     // Assert
     expect(ids(shown)).toEqual(["p1", "p2", "c2"]);
+  });
+
+  it("attaches a landing session that is its parent's only child, no fold on the parent, shown even when the parent was folded", () => {
+    // Arrange
+    const nested = nestSessions([buildSession({ id: "dev" }), buildSession({ id: "land", parentId: "dev", isLanding: true })]);
+
+    // Act
+    const shown = unfoldedSessions(nested, new Set(["dev"]));
+
+    // Assert
+    expect(nested.nodes.get("land")).toMatchObject({ depth: 1, isAttached: true });
+    expect(nested.nodes.get("dev")).toMatchObject({ childCount: 0, archivedCount: 0, isAttached: false });
+    expect(ids(shown)).toEqual(["dev", "land"]);
+  });
+
+  it("keeps a landing session nested under an orchestrator, a dev agent, or a parent with other children", () => {
+    // Arrange
+    const under = (parent: Partial<Session>, ...others: Session[]) =>
+      nestSessions([buildSession({ id: "p", ...parent }), buildSession({ id: "land", parentId: "p", isLanding: true }), ...others]);
+
+    // Act
+    const nesteds = [under({ isOrchestrator: true }), under({ isDevAgent: true }), under({}, buildSession({ id: "other", parentId: "p" }))];
+
+    // Assert
+    for (const nested of nesteds) {
+      expect(nested.nodes.get("land")?.isAttached).toBe(false);
+      expect(nested.nodes.get("p")?.childCount).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps an archived landing under its parent's « archivées », not attached", () => {
+    // Arrange
+    const dev = buildSession({ id: "dev" });
+    const land = buildSession({ id: "land", parentId: "dev", isLanding: true, isArchived: true, archivedAt: ago(1) });
+
+    // Act
+    const nested = nestSessions([dev], [land]);
+
+    // Assert
+    expect(nested.nodes.get("dev")).toMatchObject({ childCount: 0, archivedCount: 1 });
   });
 });
 

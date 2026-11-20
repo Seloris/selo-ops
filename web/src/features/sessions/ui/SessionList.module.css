@@ -528,6 +528,11 @@
     display: none;
   }
 
+  /* FR-122: the attached line has no badge, it keeps its dot. */
+  .subMain .dot {
+    display: grid;
+  }
+
   .badge,
   .origin {
     display: inline-flex;
@@ -619,4 +624,68 @@
 /* No line of its own when the session takes no reply (the CLI mode off, or `canReply` false). */
 .yes:empty {
   display: none;
+}
+
+/* sessions-live FR-122: a landing attached under its parent's row, one compact line on the same card, no hairline, no
+   indent of its own: it starts under its parent's request. */
+.subLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0 4px 4px 0;
+}
+
+.subLine:last-child {
+  border-bottom-left-radius: var(--item-radius);
+  border-bottom-right-radius: var(--item-radius);
+}
+
+.subLine:hover {
+  background: var(--surface-2);
+}
+
+.subMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px 2px calc(32px + var(--depth, 0) * var(--guide-step));
+  font: inherit;
+  font-size: 0.84em;
+  text-align: left;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.subMain:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.subTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 550;
+}
+
+.subContext {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subMain .lane {
+  flex: 0 0 auto;
+  font-size: inherit;
+  margin-left: auto;
 }

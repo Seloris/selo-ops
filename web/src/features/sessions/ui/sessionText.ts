@@ -2,7 +2,7 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
-import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isTodo, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isTodo, landingWorktreeOf, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 
 // The words and tones a session shows, shared by its row, its card and its detail.
@@ -227,8 +227,16 @@ export function ageDisplay(s: Session, now: number): AgeDisplay {
   return { text, isTag: false };
 }
 
-// `session` BR-10: « … » when the export cut the request; an image with no text says so.
+// `session` BR-53: « Merge {worktree} » for a landing's request, else null; alone where the landing is unknown (stats FR-09).
+export function mergeTitleOf(request: string | null): string | null {
+  const worktree = landingWorktreeOf(request);
+  return worktree === null ? null : t("sessions.landing.title", { worktree });
+}
+
+// `session` BR-10: « … » when the export cut the request; an image with no text says so; BR-53: a landing's title.
 export function requestText(s: Session): string {
+  const merge = s.isLanding ? mergeTitleOf(s.request) : null;
+  if (merge !== null) return merge;
   if (!s.request) return t(s.isRequestImage ? "sessions.request.image" : "sessions.request.empty");
   return s.isRequestCut ? `${s.request}…` : s.request;
 }

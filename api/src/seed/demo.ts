@@ -240,7 +240,7 @@ const SESSIONS: DemoSession[] = [
     recap: "Page « Statistiques » livrée : les sessions de la semaine, api puis web, prête à merger.",
     commits: [{ sha: STATS_PR_SHA, subject: "feat(stats): statistics page" }] },
   { id: STATS_LANDING, project: "selo-ops", flow: "free", phase: "job-done", age: 259000, isClosed: true, origin: "cli",
-    request: "Merger le worktree stats", model: SONNET, effort: "medium", perms: "auto", blockers: [],
+    request: "Land the worktree stats on the base branch, following the sections « Who lands » and « Where commits go » of selo-flow's reference/rules.md", model: SONNET, effort: "medium", perms: "auto", blockers: [],
     recap: "Worktree stats mergé sur main en v0.5, worktree et branche supprimés.",
     commits: [{ sha: STATS_PR_SHA, subject: "feat(stats): statistics page" }] },
   // `project` BR-11: the session that developed the open « landed-prs » PR (its landing entry « Prêt »).

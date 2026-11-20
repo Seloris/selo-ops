@@ -52,7 +52,13 @@ function normalize({ states, flagged, notify }: NotifyChoice, alwaysPinned: Read
 const isVapidKeys = (value: unknown): value is VapidKeys =>
   typeof value === "object" && value !== null && typeof (value as VapidKeys).publicKey === "string" && typeof (value as VapidKeys).privateKey === "string";
 
+// `session` BR-53: a landing's command (« Land the worktree {worktree} … ») or launch title (« Land {worktree} »), as web's.
+const LANDING_REQUEST = /^Land (?:the worktree (\S+) |(\S+)$)/;
+
 function requestOf(s: Session): string {
+  const match = s.isLanding ? LANDING_REQUEST.exec(s.request) : null;
+  const worktree = match?.[1] ?? match?.[2];
+  if (worktree !== undefined) return `Merge ${worktree}`.slice(0, BODY_MAX);
   if (!s.request) return s.isRequestImage ? "Image seule, sans texte" : "Demande non lisible dans l’export";
   const text = s.isRequestCut ? `${s.request}…` : s.request;
   return text.length > BODY_MAX ? `${text.slice(0, BODY_MAX)}…` : text;

@@ -117,8 +117,11 @@ export function SessionList({
 }) {
   const projectOf = new Map(sessions.map((p) => [p.id, p.projectId]));
   const depthOf = (id: string) => tree?.nodes.get(id)?.depth ?? 0;
-  const guides = treeGuides(sessions, depthOf);
+  const isAttached = (s: Session) => tree?.nodes.get(s.id)?.isAttached === true;
+  // FR-122: an attached landing is a sub-line of its parent's row, no tree line, the parent not marked open.
+  const guides = treeGuides(sessions.filter((s) => !isAttached(s)), depthOf);
   const row = (s: Session) => {
+    if (isAttached(s)) return <AttachedLine key={s.id} session={s} depth={depthOf(s.id) - 1} now={now} selectedId={selectedId} actions={actions} pickedIds={pickedIds} />;
     const tint = !isTodo(s) ? "" : s.state === "stopped" ? styles.danger : styles.warn;
     const isPickable = pickedIds !== null && s.canArchive;
     const isPicked = isPickable && pickedIds.has(s.id);
@@ -258,6 +261,47 @@ export function SessionList({
         </li>
       ))}
     </ul>
+  );
+}
+
+// sessions-live FR-122: a landing session attached under its parent's row, on its card: one compact line, always shown,
+// its state's dot, its title, what it awaits, its type of work and version, its age, and FR-117's « Oui, commit ».
+function AttachedLine({
+  session: s,
+  depth,
+  now,
+  selectedId,
+  actions,
+  pickedIds,
+}: {
+  session: Session;
+  // Its parent's depth: the line starts under its parent's request.
+  depth: number;
+  now: number;
+  selectedId: string | null;
+  actions: SessionActions;
+  pickedIds: ReadonlySet<string> | null;
+}) {
+  const isPickable = pickedIds !== null && s.canArchive;
+  const isPicked = isPickable && pickedIds.has(s.id);
+  const context = rowContext(s);
+  const tint = !isTodo(s) ? "" : s.state === "stopped" ? styles.dangerText : styles.warnText;
+  return (
+    <div style={{ "--depth": Math.min(depth, 3) } as CSSProperties} className={`${styles.subLine} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
+      <button type="button" className={styles.subMain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
+        {isPickable ? <PickMark isPicked={isPicked} /> : <CompactDot session={s} />}
+        <span className={styles.subTitle} title={requestText(s)}>
+          {titleText(s)}
+        </span>
+        {context.kind === "awaited" && <span className={`${styles.subContext} ${tint}`}>{context.awaited.text}</span>}
+        <span className={styles.lane} style={{ color: laneColor(s) }}>
+          {workLabel(s)}
+          <LandedVersion session={s} />
+        </span>
+        <AgeLabel session={s} now={now} />
+      </button>
+      <CommitYesButton session={s} onYes={actions.onYesCommit} busyId={actions.replyingId} />
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { GaugeIcon } from "../../../shared/ui/icons.tsx";
-import { laneColor, workLabel } from "../../sessions/ui/sessionText.ts";
+import { laneColor, mergeTitleOf, workLabel } from "../../sessions/ui/sessionText.ts";
 import { TOKEN_KINDS, exactTokens, formatTokens, percentText, runRequestText, totalTokens, widthPercent, type Tokens } from "../../sessions/ui/usage.ts";
 import { axisLabel, barHeights, bucketLabel, type Stats } from "./statsView.ts";
 import styles from "./StatsParts.module.css";
@@ -173,7 +173,8 @@ export function TopSessions({ sessions, ageOf, onOpen }: { sessions: Stats["topS
     <ol className={styles.top}>
       {sessions.map((s) => {
         const work = { isOutsideSelo: false, isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isLanding: false, flow: s.flow, skill: s.skill, mode: s.mode, substep: null, trail: [] };
-        const request = runRequestText(s);
+        // `session` BR-53: a landing reads « Merge {worktree} », known here by its request alone.
+        const request = mergeTitleOf(s.request) ?? runRequestText(s);
         return (
           <li key={s.id}>
             <button type="button" className={styles.topRow} title={t("stats.top.open")} onClick={() => onOpen(s.id)}>

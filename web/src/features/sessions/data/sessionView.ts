@@ -79,11 +79,22 @@ export interface Filters {
   search: string;
 }
 
+// `session` BR-53: a landing's command (« Land the worktree {worktree} … ») or launch title (« Land {worktree} »).
+const LANDING_REQUEST = /^Land (?:the worktree (\S+) |(\S+)$)/;
+
+// `session` BR-53: the worktree a landing's request names, else null.
+export function landingWorktreeOf(request: string | null): string | null {
+  const match = request === null ? null : LANDING_REQUEST.exec(request);
+  return match?.[1] ?? match?.[2] ?? null;
+}
+
 export function matches(s: Session, filters: Filters, projects: Map<string, Project>): boolean {
   if (filters.projectIds && !filters.projectIds.has(s.projectId)) return false;
   const q = filters.search.trim().toLowerCase();
   if (!q) return true;
-  const hay = [s.name ?? "", s.request, s.blueprint ?? "", s.branch ?? "", worktreeOf(s.folder) ?? "", projects.get(s.projectId)?.name ?? ""].join(" ").toLowerCase();
+  // `session` BR-53: a landing found by the title it shows.
+  const landed = s.isLanding ? landingWorktreeOf(s.request) : null;
+  const hay = [s.name ?? "", s.request, landed === null ? "" : `merge ${landed}`, s.blueprint ?? "", s.branch ?? "", worktreeOf(s.folder) ?? "", projects.get(s.projectId)?.name ?? ""].join(" ").toLowerCase();
   return hay.includes(q);
 }
 
@@ -138,7 +149,13 @@ export interface TreeNode {
   depth: number;
   childCount: number;
   archivedCount: number;
+  // sessions-live FR-122: a landing session shown as its parent's sub-line, no fold, its parent's `childCount` 0.
+  isAttached: boolean;
 }
+
+// sessions-live FR-122: a landing session not archived, the only child of a session that is neither a dev agent nor an orchestrator.
+const isAttachedTo = (s: Session, own: TreeNode, parent: Session, node: TreeNode) =>
+  s.isLanding && !s.isArchived && own.childCount === 0 && own.archivedCount === 0 && !parent.isDevAgent && !parent.isOrchestrator && node.childCount === 1 && node.archivedCount === 0;
 
 // A list as trees, depth-first: each session followed by its children (`nodes` gives the depths).
 export interface Nested {
@@ -228,11 +245,23 @@ function nestedOf(trees: Tree[], archivedCountOf: Map<string, number>): Nested {
     for (const [i, s] of rows.entries()) {
       // A tree's rows after its root have their parent earlier in it.
       const parent = i === 0 || s.parentId === null ? undefined : nodes.get(s.parentId);
-      nodes.set(s.id, { depth: parent === undefined ? 0 : parent.depth + 1, childCount: 0, archivedCount: archivedCountOf.get(s.id) ?? 0 });
+      nodes.set(s.id, { depth: parent === undefined ? 0 : parent.depth + 1, childCount: 0, archivedCount: archivedCountOf.get(s.id) ?? 0, isAttached: false });
       if (parent !== undefined && !s.isArchived) parent.childCount += 1;
     }
   }
-  return { sessions: trees.flatMap((t) => t.rows), nodes };
+  const sessions = trees.flatMap((t) => t.rows);
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  for (const s of sessions) {
+    const node = nodes.get(s.id)!;
+    const parent = node.depth === 0 || s.parentId === null ? undefined : byId.get(s.parentId);
+    if (parent === undefined) continue;
+    const parentNode = nodes.get(parent.id)!;
+    if (isAttachedTo(s, node, parent, parentNode)) {
+      node.isAttached = true;
+      parentNode.childCount = 0;
+    }
+  }
+  return { sessions, nodes };
 }
 
 export const nestSessions = (
@@ -250,7 +279,13 @@ export function unfoldedSessions({ sessions, nodes }: Nested, foldedIds: Readonl
   const shown: Session[] = [];
   let hideBelow = Infinity;
   for (const s of sessions) {
-    const depth = nodes.get(s.id)?.depth ?? 0;
+    const node = nodes.get(s.id);
+    // FR-122: an attached landing follows its parent, the only row before it, whatever fold the parent once had.
+    if (node?.isAttached) {
+      if (shown.at(-1)?.id === s.parentId) shown.push(s);
+      continue;
+    }
+    const depth = node?.depth ?? 0;
     if (depth > hideBelow) continue;
     hideBelow = foldedIds.has(s.id) ? depth : Infinity;
     shown.push(s);
