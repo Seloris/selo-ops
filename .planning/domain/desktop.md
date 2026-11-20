@@ -19,7 +19,7 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 - **FR-02** — At start, the app opens Selo Ops in the mode it remembers, « Build » by default: the API serving the built interface on a single address; « Dev »: the project's dev servers; a mode whose address already serves Selo Ops is reused, nothing started.
 - **FR-03** — A click on the tray icon shows the window, or hides it when it is in front; the window's close button hides it, and the app and what it started keep running.
 - **FR-04** — The tray menu offers « Ouvrir », « Mode » with « Build » and « Dev » (a switch stops what the app started and starts the other mode), « Redémarrer l'API » (restarts what the app started), « Lancer au démarrage de Windows » (a check, on after the first launch) and « Quitter », which stops what the app started, never a server it found running.
-- **FR-05** — The taskbar button carries the count of sessions « à traiter » (`session` BR-04) as a badge, and the tray icon a dot with the tooltip « {n} sessions à traiter »; at zero, neither.
+- **FR-05** — The tray icon and the taskbar button show the look of `app` FR-24; the taskbar button carries the count of sessions « à traiter » (`session` BR-04) as a badge over it, and the tray icon the tooltip « {n} sessions à traiter »; at zero, neither, so that the sessions' state reads without opening the window.
 - **FR-06** — While the window is hidden or not in front, a session that enters a state the bell checks, or a pinned session with « Me notifier » on (`app` FR-05, FR-07), raises a Windows notification naming its state and its project, with its request; a click shows the window on the session's detail.
 - **FR-07** — A second launch of the app, without a command (FR-09), brings its window to the front instead of starting another; a `selo://{path}` link opens `{path}` of Selo Ops in the window.
 - **FR-08** — A start that fails (Node missing, the build missing, a port held by another program) shows its reason in the window with « Réessayer », nothing left running.
@@ -28,5 +28,6 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 ## Non-goals
 
 - Installers built anywhere but on the host (CI, packages, a download page): the host builds its own.
+- A state icon in the Start menu, on a shortcut or in the installer: they keep the icon at rest.
 
 Retired:

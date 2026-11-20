@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager, Url, Webview};
 use tauri_winrt_notification::Toast;
 
 use crate::process::{self, Mode, Runner};
-use crate::tray;
+use crate::tray::{self, Look};
 
 // `desktop` BR-01: Selo Ops' own local addresses, the capability's too.
 const ORIGINS: [&str; 3] = ["http://127.0.0.1:3000", "http://localhost:3000", "http://localhost:5173"];
@@ -39,11 +39,12 @@ fn cut(text: &str, max: usize) -> String {
     }
 }
 
-// `desktop` FR-05.
+// `desktop` FR-05: the count and the look the page computed (app FR-24); an unknown look is refused while parsing, an
+// absent one (a page built before the looks, app FR-22) keeps the icons as they are.
 #[tauri::command]
-pub fn set_badge(app: AppHandle, webview: Webview, count: u32) -> Result<(), String> {
+pub fn set_badge(app: AppHandle, webview: Webview, count: u32, look: Option<Look>) -> Result<(), String> {
     caller_origin(&webview)?;
-    tray::set_count(&app, count);
+    tray::set_state(&app, count, look);
     Ok(())
 }
 
@@ -129,6 +130,31 @@ mod tests {
         assert_eq!(cli(&["selo-ops.exe"]), None);
         assert_eq!(cli(&["selo-ops.exe", "--mode", "prod"]), None);
         assert_eq!(cli(&["selo-ops.exe", "selo://projects"]), None);
+    }
+
+    #[test]
+    fn the_look_reads_the_four_looks_of_the_page_only() {
+        let look = |text: &str| serde_json::from_str::<Look>(text).ok();
+        assert_eq!(look("\"question\""), Some(Look::Question));
+        assert_eq!(look("\"working\""), Some(Look::Working));
+        assert_eq!(look("\"done\""), Some(Look::Done));
+        assert_eq!(look("\"idle\""), Some(Look::Idle));
+        assert_eq!(look("\"busy\""), None);
+        assert_eq!(look("\"Idle\""), None);
+    }
+
+    #[test]
+    fn a_page_without_the_look_still_sets_the_badge_and_an_unknown_look_is_refused() {
+        #[derive(serde::Deserialize)]
+        struct Args {
+            #[allow(dead_code)]
+            count: u32,
+            look: Option<Look>,
+        }
+        let args = |text: &str| serde_json::from_str::<Args>(text).map(|args| args.look);
+        assert_eq!(args(r#"{"count":1}"#).ok(), Some(None));
+        assert_eq!(args(r#"{"count":1,"look":"done"}"#).ok(), Some(Some(Look::Done)));
+        assert!(args(r#"{"count":1,"look":"busy"}"#).is_err());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import type { NotifyChoice } from "../../../shared/lib/flags.ts";
-import { isOpen, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
+import { isAlwaysPinned, isOpen, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
 
 // `desktop` FR-05, FR-06: what the page sends the Windows app, through the bridge its window alone exposes. Pure: no React.
 
@@ -17,6 +17,31 @@ export const desktopInvoke = (): Invoke | null => (typeof window === "undefined"
 
 // `desktop` FR-05: the badge's count, the sessions « à traiter » (`session` BR-04).
 export const todoCount = (sessions: Session[]) => sessions.filter(isTodo).length;
+
+// app FR-24: the app icon's look, the browser tab's (app FR-25) and the tray's (`desktop` FR-05).
+export type Look = "question" | "working" | "done" | "idle";
+
+// app FR-24: « terminé » shows this long after the session's own last update.
+export const DONE_MS = 10 * 60_000;
+
+// app FR-24: the most urgent look of the open sessions; the bug monitor and the dev agents count for « question » only.
+export function lookOf(sessions: Session[], now: number): Look {
+  const open = sessions.filter(isOpen);
+  if (open.some(isTodo)) return "question";
+  const own = open.filter((s) => !isAlwaysPinned(s));
+  if (own.some((s) => s.state === "working" || s.state === "starting")) return "working";
+  if (doneEndsAt(sessions, now) !== null) return "done";
+  return "idle";
+}
+
+// app FR-24: when « terminé » ends with no new read, the last of its sessions' ends; null when none shows it.
+export function doneEndsAt(sessions: Session[], now: number): number | null {
+  const ends = sessions
+    .filter((s) => isOpen(s) && !isAlwaysPinned(s) && (s.state === "job-done" || s.state === "turn-ended"))
+    .map((s) => Date.parse(s.updatedAt) + DONE_MS)
+    .filter((end) => end > now);
+  return ends.length === 0 ? null : Math.max(...ends);
+}
 
 // app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job; never the bug monitor,
 // which has no switch (sessions-live FR-42); a dev agent's turn end reads « En attente » (`dev-agent` BR-09).

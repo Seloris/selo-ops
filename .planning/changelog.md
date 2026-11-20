@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.50 — 2026-11-20
+
+- Added — Selo Ops' logo is now a robot chip, and the browser tab's icon, the tray icon and the taskbar button show the sessions' state at a glance: a question waiting, agents at work, a job just finished (for 10 minutes), or at rest. ([blueprint](blueprints/2026-11-20-logo-states.md))
+
 ## 0.49 — 2026-11-20
 
 - Changed — The « Récap » card at the top of a PR's detail and of its developer and landing sessions is now a green box.

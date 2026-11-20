@@ -5,11 +5,10 @@ import { sessionsKeys } from "./sessionsKeys.ts";
 // sessions-live FR-02: the export is read again every 5 s.
 export const REFRESH_MS = 5000;
 
-// `enabled`: the app shell reads the list only for the desktop app; `inBackground`: it reads on while its window is
-// hidden, which drives the badge and the notifications (`desktop` FR-05, FR-06).
-export function useSessionsQuery({ enabled = true, inBackground = false }: { enabled?: boolean; inBackground?: boolean } = {}) {
+// `inBackground`: the app shell reads the list on every page and on while its window is hidden, for the icon's look
+// (app FR-24, FR-25) and the desktop bridge's badge and notifications (`desktop` FR-05, FR-06).
+export function useSessionsQuery({ inBackground = false }: { inBackground?: boolean } = {}) {
   return useQuery({
-    enabled,
     refetchIntervalInBackground: inBackground,
     queryKey: sessionsKeys.list(),
     queryFn: async () => {

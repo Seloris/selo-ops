@@ -27,8 +27,7 @@
    --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
    --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
    --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
-   --brand-tile, --brand-ring, --brand-dot   the Selo Ops mark in the header (app FR-03), the colours of public/icon.svg: night tile, teal ring, lime dot; the same in both themes, so set once here
-   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the night tile meets the night page
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
    --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
    The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
    of that scheme, so the choice wins over the system's prefers-color-scheme. */
@@ -41,9 +40,6 @@
   --flag-soft: rgba(202,138,4,.16);
   --working: #0284c7;
   --mark: #2563eb;
-  --brand-tile: #070b14;
-  --brand-ring: #5eead4;
-  --brand-dot: #84cc16;
   --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
   --brand-suffix: #0b6b62;
   --lane-fastlane: #4d7c0f;

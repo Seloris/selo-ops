@@ -14,6 +14,7 @@ import { refusedPaths } from "../../settings/ui/settingsForm.ts";
 import { shownVersions } from "../data/appVersion.ts";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
 import { useHealthQuery } from "../data/useHealth.ts";
+import { useLook } from "../data/useLook.ts";
 import { usePendingBuildsQuery } from "../data/usePendingBuilds.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
@@ -51,8 +52,10 @@ export function AppLayout() {
   // (the home address) shows it itself, in the zone of a session's detail.
   const atelierId = useSearchParams()[0].get("atelier");
   const closeWorkbench = useCloseWorkbench();
+  // app FR-24, FR-25: the app icon's look, in the browser tab and, through the bridge, the tray and the taskbar.
+  const look = useLook();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
-  useDesktopBridge(choice);
+  useDesktopBridge(choice, look);
   // The page the popup was opened on: on another page (back, forward), it is closed, never left over the new page.
   const [helpOpenOn, setHelpOpenOn] = useState<string | null>(null);
   const isHelpOpen = helpOpenOn === pathname;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_CHOICE, type NotifyChoice } from "../../../shared/lib/flags.ts";
 import type { Session, SessionState } from "../../sessions/data/sessionView.ts";
-import { desktopInvoke, noticesOf, todoCount } from "./desktop.ts";
+import { DONE_MS, desktopInvoke, doneEndsAt, lookOf, noticesOf, todoCount } from "./desktop.ts";
 
 // Only what these rules read; the rest of a session does not matter here.
 const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => ({ id, state, isClosed: false, isArchived: false, ...extra }) as Session;
@@ -120,5 +120,84 @@ describe("noticesOf", () => {
     // Assert
     expect(paused.raised).toEqual([]);
     expect(waiting.raised.map((s) => s.id)).toEqual(["d"]);
+  });
+});
+
+describe("lookOf", () => {
+  const now = Date.parse("2026-11-20T12:00:00Z");
+  const at = (msAgo: number) => ({ updatedAt: new Date(now - msAgo).toISOString() });
+
+  it("takes the most urgent look: question, then au travail, then terminé, then au repos", () => {
+    // Arrange
+    const done = session("d", "job-done", at(0));
+    const working = session("w", "working", at(0));
+    const asking = session("q", "awaiting-commit", at(0));
+
+    // Act / Assert
+    expect(lookOf([done, working, asking], now)).toBe("question");
+    expect(lookOf([done, working], now)).toBe("working");
+    expect(lookOf([done, session("s", "starting", at(0))], now)).toBe("working");
+    expect(lookOf([done, session("t", "turn-ended", at(DONE_MS + 1))], now)).toBe("done");
+    expect(lookOf([], now)).toBe("idle");
+  });
+
+  it("shows terminé for 10 minutes after the session's own last update, for « Job done » and « Tour terminé »", () => {
+    // Act / Assert
+    expect(lookOf([session("t", "turn-ended", at(DONE_MS - 1))], now)).toBe("done");
+    expect(lookOf([session("d", "job-done", at(DONE_MS))], now)).toBe("idle");
+  });
+
+  it("counts the bug monitor and the dev agents for question only", () => {
+    // Arrange
+    const monitor = { isBugMonitor: true };
+    const agent = { isDevAgent: true };
+
+    // Act / Assert
+    expect(lookOf([session("m", "working", { ...monitor, ...at(0) }), session("a", "starting", { ...agent, ...at(0) })], now)).toBe("idle");
+    expect(lookOf([session("a", "job-done", { ...agent, ...at(0) })], now)).toBe("idle");
+    expect(lookOf([session("m", "awaiting-answer", { ...monitor, ...at(0) })], now)).toBe("question");
+    // `dev-agent` BR-09: an agent « En pause » is never « à traiter ».
+    expect(lookOf([session("a", "stopped", { ...agent, isStopped: true, ...at(0) })], now)).toBe("idle");
+  });
+
+  it("ignores closed and archived sessions", () => {
+    // Act / Assert
+    expect(lookOf([session("q", "awaiting-answer", { isClosed: true, ...at(0) }), session("w", "working", { isArchived: true, ...at(0) })], now)).toBe("idle");
+  });
+});
+
+describe("doneEndsAt", () => {
+  const now = Date.parse("2026-11-20T12:00:00Z");
+  const at = (msAgo: number) => ({ updatedAt: new Date(now - msAgo).toISOString() });
+
+  it("gives the instant terminé ends, the latest of its sessions, when au repos follows with no new read", () => {
+    // Arrange
+    const sessions = [session("d", "job-done", at(60_000)), session("t", "turn-ended", at(0))];
+
+    // Act
+    const end = doneEndsAt(sessions, now);
+
+    // Assert
+    expect(end).toBe(now + DONE_MS);
+    expect(lookOf(sessions, end! - 1)).toBe("done");
+    expect(lookOf(sessions, end!)).toBe("idle");
+    expect(doneEndsAt(sessions, end!)).toBeNull();
+  });
+
+  it("ignores what never shows terminé: closed, archived, the bug monitor and the dev agents (« En attente », « En pause »)", () => {
+    // Act / Assert
+    expect(
+      doneEndsAt(
+        [
+          session("w", "working", at(0)),
+          session("c", "job-done", { isClosed: true, ...at(0) }),
+          session("r", "job-done", { isArchived: true, ...at(0) }),
+          session("m", "turn-ended", { isBugMonitor: true, ...at(0) }),
+          session("a", "turn-ended", { isDevAgent: true, ...at(0) }),
+          session("p", "job-done", { isDevAgent: true, isStopped: true, ...at(0) }),
+        ],
+        now,
+      ),
+    ).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use serde::Deserialize;
 use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_autostart::ManagerExt;
 
@@ -50,8 +51,25 @@ fn toggle_window(app: &AppHandle) {
     }
 }
 
-fn app_icon(app: &AppHandle) -> Image<'static> {
-    app.default_window_icon().cloned().expect("the bundle's icon").to_owned()
+// app FR-24: the app icon's look, computed by the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Look {
+    Question,
+    Working,
+    Done,
+    Idle,
+}
+
+// app FR-24: the look's simplified drawing, at 32 px, for the tray and the taskbar button.
+fn look_icon(look: Look) -> Image<'static> {
+    let bytes: &[u8] = match look {
+        Look::Question => include_bytes!("../icons/tray-question.png"),
+        Look::Working => include_bytes!("../icons/tray-working.png"),
+        Look::Done => include_bytes!("../icons/tray-done.png"),
+        Look::Idle => include_bytes!("../icons/tray-idle.png"),
+    };
+    Image::from_bytes(bytes).expect("an embedded icon")
 }
 
 // The mode's two checks, set again by the menu and by the command line (FR-04, FR-09).
@@ -93,7 +111,7 @@ pub fn create(app: &AppHandle, mode: Mode) -> tauri::Result<()> {
     )?;
     app.manage(ModeChecks { build, dev });
     TrayIconBuilder::with_id(TRAY)
-        .icon(app_icon(app))
+        .icon(look_icon(Look::Idle))
         .tooltip("Selo Ops")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -124,14 +142,19 @@ pub fn create(app: &AppHandle, mode: Mode) -> tauri::Result<()> {
     Ok(())
 }
 
-// `desktop` FR-05: the count on the taskbar button and on the tray icon; at zero, neither.
-pub fn set_count(app: &AppHandle, count: u32) {
+// `desktop` FR-05: the look on the tray icon and the window's icon (Tauri sets its small icon: the title bar), the count
+// on the taskbar button's badge and the tooltip; no look, the icons stay as they are.
+pub fn set_state(app: &AppHandle, count: u32, look: Option<Look>) {
     if let Some(tray) = app.tray_by_id(TRAY) {
-        let icon = app_icon(app);
-        let _ = tray.set_icon(Some(if count == 0 { icon } else { with_dot(&icon) }));
+        if let Some(look) = look {
+            let _ = tray.set_icon(Some(look_icon(look)));
+        }
         let _ = tray.set_tooltip(Some(tooltip_text(count)));
     }
     if let Some(window) = app.get_webview_window("main") {
+        if let Some(look) = look {
+            let _ = window.set_icon(look_icon(look));
+        }
         let _ = window.set_overlay_icon(badge_text(count).map(|text| badge_icon(&text)));
     }
 }
@@ -151,16 +174,6 @@ pub fn badge_text(count: u32) -> Option<String> {
         1..=9 => Some(count.to_string()),
         _ => Some("9+".into()),
     }
-}
-
-// The app's icon with a red dot in its lower right corner.
-fn with_dot(icon: &Image<'_>) -> Image<'static> {
-    let (width, height) = (icon.width(), icon.height());
-    let mut rgba = icon.rgba().to_vec();
-    let radius = width.min(height) as f32 / 4.0;
-    let (cx, cy) = (width as f32 - radius - 1.0, height as f32 - radius - 1.0);
-    paint_circle(&mut rgba, width, cx, cy, radius);
-    Image::new_owned(rgba, width, height)
 }
 
 fn paint_circle(rgba: &mut [u8], width: u32, cx: f32, cy: f32, radius: f32) {
@@ -241,11 +254,18 @@ mod tests {
     }
 
     #[test]
+    fn each_look_has_its_embedded_icon() {
+        for look in [Look::Question, Look::Working, Look::Done, Look::Idle] {
+            assert_eq!(look_icon(look).width(), 32);
+        }
+    }
+
+    #[test]
     fn the_badge_icon_is_drawn_inside_its_square() {
         for text in ["1", "9+"] {
             let icon = badge_icon(text);
             assert_eq!((icon.width(), icon.height(), icon.rgba().len()), (32, 32, 32 * 32 * 4));
-            assert!(icon.rgba().chunks_exact(4).any(|p| p == WHITE));
+            assert!(icon.rgba().as_chunks::<4>().0.contains(&WHITE));
         }
     }
 }
