@@ -40,8 +40,17 @@ impl Mode {
         }
     }
 
+    // The API listens on 127.0.0.1 alone, Vite on `localhost` (::1 first): `localhost` in « Build » would reach whatever
+    // holds [::1]:3000, another project's dev server.
+    fn host(self) -> &'static str {
+        match self {
+            Mode::Build => "127.0.0.1",
+            Mode::Dev => "localhost",
+        }
+    }
+
     pub fn url(self) -> String {
-        format!("http://localhost:{}", self.port())
+        format!("http://{}:{}", self.host(), self.port())
     }
 }
 
@@ -105,8 +114,8 @@ pub fn launch_of(mode: Mode, checkout: &Path) -> Launch {
     }
 }
 
-fn connect(port: u16) -> Option<TcpStream> {
-    ("localhost", port).to_socket_addrs().ok()?.find_map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(1)).ok())
+fn connect(mode: Mode) -> Option<TcpStream> {
+    (mode.host(), mode.port()).to_socket_addrs().ok()?.find_map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(1)).ok())
 }
 
 // Selo Ops' own page, not any server on the port: a dev API without the interface, another project's.
@@ -115,8 +124,9 @@ pub fn is_selo_ops_page(response: &[u8]) -> bool {
     (text.starts_with("HTTP/1.1 200") || text.starts_with("HTTP/1.0 200")) && text.contains("<title>Selo Ops</title>")
 }
 
-fn is_selo_ops(port: u16) -> bool {
-    let Some(mut stream) = connect(port) else { return false };
+fn is_selo_ops(mode: Mode) -> bool {
+    let port = mode.port();
+    let Some(mut stream) = connect(mode) else { return false };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let request = format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\nAccept: text/html\r\nConnection: close\r\n\r\n");
     if stream.write_all(request.as_bytes()).is_err() {
@@ -164,13 +174,13 @@ fn kill_tree(child: &mut Child) {
 
 fn start_mode(mode: Mode, checkout: &Path) -> Result<Option<Child>, String> {
     // A mode whose address already serves Selo Ops is reused, nothing started (FR-02).
-    if is_selo_ops(mode.port()) {
+    if is_selo_ops(mode) {
         return Ok(None);
     }
     if mode == Mode::Build && (!checkout.join("api/dist/server.js").exists() || !checkout.join("web/dist/index.html").exists()) {
         return Err(format!("L'interface n'est pas construite : lance « npm run build » dans api/ et dans web/ ({}), puis réessaie.", checkout.display()));
     }
-    if connect(mode.port()).is_some() {
+    if connect(mode).is_some() {
         return Err(format!("Le port {} est pris par un autre programme : libère-le, puis réessaie.", mode.port()));
     }
     let launch = launch_of(mode, checkout);
@@ -185,7 +195,7 @@ fn start_mode(mode: Mode, checkout: &Path) -> Result<Option<Child>, String> {
     let run_line = child.stdout.take().map(read_run_line);
     let until = Instant::now() + READY_TIMEOUT;
     loop {
-        if is_selo_ops(mode.port()) {
+        if is_selo_ops(mode) {
             return Ok(Some(child));
         }
         // The run reuses the slot this checkout had last: its servers then sit on other ports than the bridge's (BR-01).
@@ -340,7 +350,7 @@ mod tests {
         assert!(build.env.contains(&("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())));
         let dev = launch_of(Mode::Dev, checkout);
         assert_eq!((dev.args, dev.cwd), (vec!["selo-run.mjs".to_string(), "web".to_string()], checkout.to_path_buf()));
-        assert_eq!((Mode::Build.url(), Mode::Dev.url()), ("http://localhost:3000".to_string(), "http://localhost:5173".to_string()));
+        assert_eq!((Mode::Build.url(), Mode::Dev.url()), ("http://127.0.0.1:3000".to_string(), "http://localhost:5173".to_string()));
     }
 
     #[test]

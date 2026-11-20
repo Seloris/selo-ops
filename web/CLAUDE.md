@@ -46,7 +46,7 @@ src/
 | Script | Does |
 |---|---|
 | `build` | `tsc -b && vite build`: type-checks, then bundles |
-| `dev` | `vite` on `PORT` (else 5173), with the `/api` proxy to `API_URL` (else http://localhost:3000) |
+| `dev` | `vite` on `PORT` (else 5173), with the `/api` proxy to `API_URL` (else http://127.0.0.1:3000) |
 
 ## Conventions
 
