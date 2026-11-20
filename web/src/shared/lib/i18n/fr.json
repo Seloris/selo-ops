@@ -1527,6 +1527,7 @@
   "workbench.tab.bugs": "Bugs · {count}",
   "workbench.multi.choice": "Que faire du texte",
   "workbench.multi.dev": "Dev maintenant",
+  "workbench.multi.free": "Libre",
   "workbench.multi.idea": "Idée",
   "workbench.multi.bug": "Bug",
   "workbench.multi.todo": "À faire",

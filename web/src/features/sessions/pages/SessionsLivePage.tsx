@@ -9,7 +9,7 @@ import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.
 import { useMultiAction } from "../../workbench/data/useMultiAction.ts";
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
-import { multiActionStates, multiErrorText, type MultiAction } from "../../workbench/ui/multiAction.ts";
+import { isReply, multiActionStates, multiErrorText, type MultiAction } from "../../workbench/ui/multiAction.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
@@ -502,7 +502,7 @@ export function SessionsLivePage() {
       onSend: (action: MultiAction, text: string, onSent: () => void) =>
         multi.send(action, text, s, () => {
           onSent();
-          showToast(action === "dev" ? { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") } : { title: t(`workbench.multi.toast.${action}`), tone: "done" });
+          showToast(isReply(action) ? { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") } : { title: t(`workbench.multi.toast.${action}`), tone: "done" });
         }),
     };
   };

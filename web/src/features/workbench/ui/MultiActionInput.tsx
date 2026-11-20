@@ -4,11 +4,11 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
-import { actionOf, chosenAfter, MULTI_ACTIONS, MULTI_MAX, type ActionState, type MultiAction } from "./multiAction.ts";
+import { actionOf, chosenAfter, maxOf, MULTI_ACTIONS, type ActionState, type MultiAction } from "./multiAction.ts";
 import styles from "./MultiActionInput.module.css";
 
-// `project` BR-09, `sessions-live` FR-115, `workbench` FR-24: the four actions above one text; « Dev maintenant » with the
-// usual replies (sessions-live FR-71); a non-Dev success clears the text and goes back to the opening choice, a refusal
+// `project` BR-09, `sessions-live` FR-115, `workbench` FR-24: the six actions above one text; « Dev maintenant » with the
+// usual replies (sessions-live FR-71); a success clears the text, a reply (« Dev maintenant », « Libre ») keeps its choice, the rest go back to the opening one, a refusal
 // keeps both with its reason above « Envoyer ».
 export function MultiActionInput({
   states,
@@ -31,7 +31,8 @@ export function MultiActionInput({
   const [text, setText] = useState("");
   const action = actionOf(chosen, states);
   const reason = states[action].reason;
-  const isSendable = text.trim() !== "" && text.length <= MULTI_MAX && reason === null && !isPending;
+  const max = maxOf(action);
+  const isSendable = text.trim() !== "" && text.length <= max && reason === null && !isPending;
   const send = () => {
     if (!isSendable) return;
     onSend(action, text.trim(), () => {
@@ -71,7 +72,7 @@ export function MultiActionInput({
               {...control}
               rows={3}
               value={text}
-              maxLength={MULTI_MAX}
+              maxLength={max}
               disabled={isPending}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
@@ -85,7 +86,7 @@ export function MultiActionInput({
         </Field>
         <div className={styles.foot}>
           {reason !== null && <span className={styles.reason}>{reason}</span>}
-          <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: MULTI_MAX })}</span>
+          <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max })}</span>
           <Button type="submit" size="sm" variant="primary" disabled={!isSendable} title={reason ?? t("sessions.reply.shortcut")}>
             {isPending ? t("sessions.reply.sending") : t("sessions.reply.send")}
           </Button>

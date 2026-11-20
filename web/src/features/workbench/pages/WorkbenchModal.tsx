@@ -59,7 +59,7 @@ import {
 import { useMultiAction } from "../data/useMultiAction.ts";
 import { replyOptions } from "../../sessions/ui/reply.ts";
 import { MultiActionInput } from "../ui/MultiActionInput.tsx";
-import { multiActionStates, multiErrorText } from "../ui/multiAction.ts";
+import { isReply, multiActionStates, multiErrorText } from "../ui/multiAction.ts";
 import { QaDetail, QaList } from "../ui/QaParts.tsx";
 import { freeQaBlock } from "../ui/qaView.ts";
 import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
@@ -205,7 +205,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const sendMulti: ComponentProps<typeof MultiActionInput>["onSend"] = (action, text, onSent) =>
     multi.send(action, text, devSession, () => {
       onSent();
-      if (action === "dev") showToast(t("sessions.toast.replied"), "done", t("sessions.toast.repliedHint"));
+      if (isReply(action)) showToast(t("sessions.toast.replied"), "done", t("sessions.toast.repliedHint"));
       else showToast(t(`workbench.multi.toast.${action}`), "done");
     });
   const runList = qaRuns.data?.runs ?? [];

@@ -4,9 +4,9 @@ import { launchChoiceOf } from "../../sessions/ui/launchChoice.ts";
 import { replyErrorText } from "../../sessions/ui/reply.ts";
 import { errorText } from "./workbenchView.ts";
 
-// `project` BR-09: the five actions of the multi-action input, « Dev maintenant » first.
-export type MultiAction = "dev" | "idea" | "bug" | "todo" | "qa";
-export const MULTI_ACTIONS: readonly MultiAction[] = ["dev", "idea", "bug", "todo", "qa"];
+// `project` BR-09: the six actions of the multi-action input, « Dev maintenant » first, « Libre » beside it.
+export type MultiAction = "dev" | "free" | "idea" | "bug" | "todo" | "qa";
+export const MULTI_ACTIONS: readonly MultiAction[] = ["dev", "free", "idea", "bug", "todo", "qa"];
 export const MULTI_MAX = 2000;
 const TITLE_CUT = 80;
 
@@ -26,6 +26,13 @@ export const todoOfText = (text: string): { title: string; description?: string 
 
 // `project` BR-09, `dev-agent` BR-10: « Bug » hands the dev agent a work fixing the bug described.
 export const bugRequestOf = (text: string) => `Fix this bug: ${text}`;
+
+// `project` BR-09: « Libre » talks to the agent: it answers itself, its rule of a child per new subject set aside.
+const FREE_PREFIX = "Just talk with me about this, as a conversation: answer it yourself, start no child session and launch no work, unless I ask you to in a later message. ";
+export const freeRequestOf = (text: string) => `${FREE_PREFIX}${text}`;
+
+// `project` BR-09: the text's limit; « Libre » leaves room for its prefix, the reply staying within its 2000 characters.
+export const maxOf = (action: MultiAction) => (action === "free" ? MULTI_MAX - FREE_PREFIX.length : MULTI_MAX);
 
 // `isOff`: the action cannot be chosen, `reason` on hover; else `reason` disables « Envoyer » and shows why.
 export interface ActionState {
@@ -55,8 +62,10 @@ export function multiActionStates({
   const noTarget: ActionState = hasDevAgent ? { isOff: true, reason: t("workbench.multi.noDevSession") } : noAgent;
   const devReason =
     target === null ? null : isCliOff ? t("sessions.launch.off") : isAgentOff ? t("workbench.multi.agentOff") : target.canReply ? null : (launchChoiceOf(target, true)?.hereReason ?? null);
+  const dev: ActionState = target === null ? noTarget : { isOff: false, reason: devReason };
   return {
-    dev: target === null ? noTarget : { isOff: false, reason: devReason },
+    dev,
+    free: dev,
     idea: open,
     bug: hasDevAgent ? open : noAgent,
     todo: open,
@@ -72,9 +81,10 @@ export const openingAction = (states: Record<MultiAction, ActionState>): MultiAc
 export const actionOf = (chosen: MultiAction | null, states: Record<MultiAction, ActionState>): MultiAction =>
   chosen === null || states[chosen].isOff ? openingAction(states) : chosen;
 
-// `project` BR-09: the choice after a success: kept on « Dev maintenant », back to the opening one (null) otherwise.
-export const chosenAfter = (action: MultiAction): MultiAction | null => (action === "dev" ? "dev" : null);
+// `project` BR-09: the choice after a success: kept on a reply (« Dev maintenant », « Libre »), back to the opening one (null) otherwise.
+export const isReply = (action: MultiAction) => action === "dev" || action === "free";
+export const chosenAfter = (action: MultiAction): MultiAction | null => (isReply(action) ? action : null);
 
 // `project` BR-09: why an action was refused or failed, a reply worded as « Répondre » does (sessions-live FR-72), the
 // rest by its code (`workbench` FR-10).
-export const multiErrorText = (action: MultiAction, code: string | null, message: string) => (action === "dev" ? replyErrorText(code, message) : errorText(code));
+export const multiErrorText = (action: MultiAction, code: string | null, message: string) => (isReply(action) ? replyErrorText(code, message) : errorText(code));
