@@ -100,6 +100,7 @@ export function AppLayout() {
           <AppHeader
             theme={theme}
             onTheme={setTheme}
+            look={look}
             notify={notify}
             isPhoneOn={remote.data?.phone ?? true}
             version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}

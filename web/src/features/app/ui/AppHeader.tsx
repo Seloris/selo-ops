@@ -1,6 +1,7 @@
 import type { ComponentProps, Ref } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import type { Theme } from "../../../shared/lib/theme.ts";
+import type { Look } from "../data/desktop.ts";
 import { GearIcon, MoonIcon, QuestionIcon, SunIcon } from "../../../shared/ui/icons.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { NavTabs } from "../../../shared/ui/NavTabs.tsx";
@@ -12,6 +13,7 @@ import { PhoneIndicator } from "./PhoneIndicator.tsx";
 export function AppHeader({
   theme,
   onTheme,
+  look,
   notify,
   isPhoneOn,
   version,
@@ -24,6 +26,8 @@ export function AppHeader({
 }: {
   theme: Theme;
   onTheme: (theme: Theme) => void;
+  // app FR-03, FR-24: the sessions' look the header's icon shows, the browser tab's own.
+  look: Look;
   notify: ComponentProps<typeof NotifyMenu>;
   // app FR-17: the phone mode as read; off, its indicator shows.
   isPhoneOn: boolean;
@@ -42,8 +46,8 @@ export function AppHeader({
   return (
     <header className={styles.bar}>
       <span className={styles.brand}>
-        {/* app FR-03, FR-25: the app's icon at rest, static whatever the sessions' state. */}
-        <img className={styles.mark} src="/icon.svg" alt="" />
+        {/* app FR-03: the app's icon in the sessions' look, its full drawing; « au repos » is the app's own icon.svg. */}
+        <img className={styles.mark} src={look === "idle" ? "/icon.svg" : `/icon-${look}.svg`} alt={t(`app.brand.look.${look}`)} />
         <span className={styles.wordmark}>
           {t("app.brand.name")} <span className={styles.suffix}>{t("app.brand.suffix")}</span>
         </span>
