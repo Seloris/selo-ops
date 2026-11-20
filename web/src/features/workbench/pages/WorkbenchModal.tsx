@@ -25,6 +25,8 @@ import { ChangelogTimeline } from "../../projects/ui/ChangelogTimeline.tsx";
 import { localDay } from "../../projects/ui/changelog.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/useLaunchSessionMutation.ts";
+import { FilesWindow } from "../../sessions/ui/FilesWindow.tsx";
+import { buildFileTree, orderedFiles } from "../../sessions/ui/fileTree.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
@@ -63,6 +65,7 @@ import { freeQaBlock } from "../ui/qaView.ts";
 import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
 import { TodoDetail, TodoList } from "../ui/TodoParts.tsx";
 import { launchBlock, type TodoItem, type TodoSize } from "../ui/todoView.ts";
+import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
 import { RecapCard } from "../ui/RecapCard.tsx";
 import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList, LandButtons, LandedDetail, LandedList, LandingQueue } from "../ui/WorkbenchParts.tsx";
@@ -157,6 +160,25 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     const segments = segmentsRef.current;
     if (prParam !== null && detail && segments && detail.getBoundingClientRect().top < segments.getBoundingClientRect().top) detail.scrollIntoView({ block: "start" });
   }, [prParam]);
+  // `workbench` FR-33: the diff explorer over the open PR's changes (its branch against its merge base) or the landed one's
+  // (its commit against its parent), from the files its detail already read; local state, so that closing it leaves the
+  // detail as it was.
+  const prChanges =
+    tab !== "landings"
+      ? null
+      : selectedEntry !== null
+        ? entryFiles.data && { key: `entry:${selectedEntry.worktree}:${selectedEntry.sha}`, files: entryFiles.data, sha: selectedEntry.sha, subject: selectedEntry.subject, branch: selectedEntry.branch }
+        : prParam !== null && landedPr.data?.pr && landedPr.data.files
+          ? { key: `pr:${landedPr.data.pr.sha}`, files: landedPr.data.files, sha: landedPr.data.pr.sha.slice(0, 7), subject: landedPr.data.pr.subject, branch: null }
+          : null;
+  const [explorer, setExplorer] = useState<{ key: string; file: string | null; isFromExplorer: boolean } | null>(null);
+  // Another PR shown, or none: the explorer goes.
+  if (explorer !== null && explorer.key !== prChanges?.key) setExplorer(null);
+  const explore = (file: string | null) => {
+    if (!prChanges) return;
+    const first = orderedFiles(buildFileTree(prChanges.files.map((f) => f.file)))[0] ?? null;
+    setExplorer({ key: prChanges.key, file: file ?? first, isFromExplorer: file === null });
+  };
   const selectedIdea = ideaList.find((idea) => ideaKey(idea) === ideaParam) ?? null;
   const bugParam = params.get("bug");
   const openBugs = filterBugs(bugs.data?.bugs ?? [], "open", "");
@@ -548,6 +570,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             setRemoving(selectedEntry);
           }}
           onBack={back}
+          onExplore={explore}
           files={{ data: entryFiles.data, isPending: entryFiles.isPending, error: entryFiles.isError ? errorText(codeOf(entryFiles.error)) : null }}
           recap={recapOf({ kind: "open", entry: selectedEntry, devId: selectedEntry.sessionId }, entryFiles.data)}
         />
@@ -561,6 +584,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           error={landedPr.isError ? errorText(codeOf(landedPr.error)) : null}
           recap={landedPr.data?.pr ? recapOf({ kind: "landed", sha: landedPr.data.pr.sha, entries: landedPr.data.pr.entries, devId: landedPr.data.pr.sessionId }, landedPr.data.files) : null}
           onBack={back}
+          onExplore={explore}
         />
       );
     return (entries.length > 0 || landedPrs.length > 0) && <EmptyState>{t("workbench.detail.choose")}</EmptyState>;
@@ -658,6 +682,22 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           onClose={() => {
             if (!launch.isPending) setLaunching(null);
           }}
+        />
+      )}
+      {explorer !== null && prChanges && (
+        <FilesWindow
+          key={prChanges.key}
+          request={prChanges.subject}
+          branch={prChanges.branch}
+          projectName={project?.name ?? ""}
+          paths={prChanges.files.map((f) => f.file)}
+          summary={explorerSummary(prChanges.files)}
+          isSummaryFailed={false}
+          shown={explorer.file}
+          isFromExplorer={explorer.isFromExplorer}
+          diff={explorer.file === null ? null : { file: explorer.file, diff: explorerDiff(prChanges.files, explorer.file, prChanges), isLoading: false, error: null }}
+          onShow={(file) => setExplorer({ ...explorer, file })}
+          onClose={() => setExplorer(null)}
         />
       )}
       <ConfirmDialog

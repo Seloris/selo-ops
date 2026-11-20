@@ -62,6 +62,7 @@ export function EntryDetail({
   onOpenFolder,
   onRemove,
   onBack,
+  onExplore,
   files,
   recap,
 }: {
@@ -79,6 +80,8 @@ export function EntryDetail({
   onOpenFolder(): void;
   onRemove(): void;
   onBack(): void;
+  // FR-33: the diff explorer on the PR's changes, on that file, or on the first one when null.
+  onExplore(file: string | null): void;
 }) {
   const reasonId = useId();
   const status = statusOf(entry);
@@ -133,7 +136,7 @@ export function EntryDetail({
       ) : files.error !== null ? (
         <ErrorMessage>{t("workbench.files.error", { message: files.error })}</ErrorMessage>
       ) : (
-        <PrFiles files={files.data ?? null} goneText={t("workbench.files.branchGone")} />
+        <PrFiles files={files.data ?? null} goneText={t("workbench.files.branchGone")} onExplore={onExplore} />
       )}
     </article>
   );
@@ -208,7 +211,21 @@ export function LandedList({
 }
 
 // `workbench` FR-27: a landed PR's « Récap » card (`project` BR-11), subject, body, version, date, « Voir la session », then its files.
-export function LandedDetail({ detail, isPending, error, recap, onBack }: { detail: LandedPrDetail | undefined; isPending: boolean; error: string | null; recap: ReactNode; onBack(): void }) {
+export function LandedDetail({
+  detail,
+  isPending,
+  error,
+  recap,
+  onBack,
+  onExplore,
+}: {
+  detail: LandedPrDetail | undefined;
+  isPending: boolean;
+  error: string | null;
+  recap: ReactNode;
+  onBack(): void;
+  onExplore(file: string | null): void;
+}) {
   const pr = detail?.pr ?? null;
   return (
     <article className={styles.detail}>
@@ -235,7 +252,7 @@ export function LandedDetail({ detail, isPending, error, recap, onBack }: { deta
           <div className={styles.actions}>
             <SessionLink sessionId={pr.sessionId} />
           </div>
-          <PrFiles files={detail?.files ?? null} goneText={t("workbench.landed.commitGone")} />
+          <PrFiles files={detail?.files ?? null} goneText={t("workbench.landed.commitGone")} onExplore={onExplore} />
         </>
       )}
     </article>
@@ -256,28 +273,47 @@ function SessionLink({ sessionId }: { sessionId: string | null }) {
 }
 
 // `workbench` FR-28: the PR's files, their count, each a block folding or unfolding on a click on its header; `files` null:
-// git no longer has the commit or the branch (`goneText`).
-export function PrFiles({ files, goneText }: { files: PrFile[] | null; goneText: string }) {
+// git no longer has the commit or the branch (`goneText`); FR-33: « Ouvrir dans l'explorateur » and a click on a file's path
+// open the diff explorer.
+export function PrFiles({ files, goneText, onExplore }: { files: PrFile[] | null; goneText: string; onExplore(file: string | null): void }) {
   if (files === null) return <p className={styles.reason}>{goneText}</p>;
   return (
     <section className={styles.section}>
-      <h3 className={styles.heading}>{tn("workbench.detail.files", files.length)}</h3>
+      <div className={styles.filesHead}>
+        <h3 className={styles.heading}>{tn("workbench.detail.files", files.length)}</h3>
+        {files.length > 0 && (
+          <Button size="sm" variant="quiet" onClick={() => onExplore(null)}>
+            {t("workbench.files.explore")}
+          </Button>
+        )}
+      </div>
       {files.map((f) => (
-        <PrFileBlock key={f.file} file={f} />
+        <PrFileBlock key={f.file} file={f} onExplore={() => onExplore(f.file)} />
       ))}
     </section>
   );
 }
 
-function PrFileBlock({ file }: { file: PrFile }) {
+function PrFileBlock({ file, onExplore }: { file: PrFile; onExplore(): void }) {
   const [isOpen, setOpen] = useState(() => !startsFolded(file));
   const bodyId = useId();
   const rows = useMemo(() => (isOpen ? diffRows(file.diff) : []), [isOpen, file.diff]);
   return (
     <div className={styles.fileBlock}>
-      <button type="button" className={styles.fileHead} aria-expanded={isOpen} aria-controls={isOpen ? bodyId : undefined} onClick={() => setOpen(!isOpen)}>
-        {isOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
-        <span className={styles.filePath}>{file.file}</span>
+      <div className={styles.fileHead}>
+        <button
+          type="button"
+          className={styles.fold}
+          aria-label={t(isOpen ? "workbench.files.fold" : "workbench.files.unfold")}
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? bodyId : undefined}
+          onClick={() => setOpen(!isOpen)}
+        >
+          {isOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
+        </button>
+        <button type="button" className={styles.filePath} title={t("workbench.files.explore")} onClick={onExplore}>
+          {file.file}
+        </button>
         {file.added === null || file.removed === null ? (
           <span className={styles.binary}>{t("workbench.files.binary")}</span>
         ) : (
@@ -286,7 +322,7 @@ function PrFileBlock({ file }: { file: PrFile }) {
             <span className={styles.removed}>−{file.removed}</span>
           </span>
         )}
-      </button>
+      </div>
       {isOpen && (
         <div id={bodyId} className={styles.fileBody}>
           <DiffTable rows={rows} gapLabel={(count) => tn("workbench.files.gap", count)} />

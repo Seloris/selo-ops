@@ -287,7 +287,15 @@
   --entry-color: var(--hue-changelog);
 }
 
-/* workbench FR-28: one block per file of a PR, its header folding or unfolding its diff. */
+/* workbench FR-33: the files' heading and « Ouvrir dans l'explorateur » on one line. */
+.filesHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* workbench FR-28: one block per file of a PR, its chevron folding or unfolding its diff, its path opening the explorer (FR-33). */
 .fileBlock {
   min-width: 0;
   border: var(--border-width) solid var(--border);
@@ -301,22 +309,34 @@
   gap: 8px;
   width: 100%;
   padding: 6px 10px;
-  font: inherit;
   font-size: 0.87em;
-  text-align: left;
   color: var(--text);
   background: var(--surface-2);
+}
+
+.fold,
+.filePath {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
   border: 0;
   cursor: pointer;
 }
 
-.fileHead:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+.fold {
+  display: flex;
+  flex: none;
 }
 
-.fileHead svg {
-  flex: none;
+.fold:focus-visible,
+.filePath:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.fold svg {
   width: 14px;
   height: 14px;
 }
@@ -326,6 +346,10 @@
   min-width: 0;
   font-family: var(--font-mono);
   overflow-wrap: anywhere;
+}
+
+.filePath:hover {
+  text-decoration: underline;
 }
 
 .counts {
