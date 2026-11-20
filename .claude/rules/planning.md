@@ -48,10 +48,10 @@ What changed in the application, for someone who reads no spec. One entry per pi
 
 ```
 ## {MAJOR.MINOR} — {YYYY-MM-DD}
-- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}. ([blueprint](blueprints/{file}))
+- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}. ([blueprint](blueprints/{file}))
 ```
 
-The blueprint link only for a blueprint's work. Never an endpoint, a table or a component. An entry is never rewritten: a later fix is a new entry. A conflict on this file at a landing (a work branched before fragments) keeps both entries, this work's first.
+Entries are written in French, kinds included (root `CLAUDE.md`, « Versioning »); older entries with `Added`, `Changed` or `Fixed` still read. The blueprint link only for a blueprint's work. Never an endpoint, a table or a component. An entry is never rewritten: a later fix is a new entry. A conflict on this file at a landing (a work branched before fragments) keeps both entries, this work's first.
 
 ## Images
 

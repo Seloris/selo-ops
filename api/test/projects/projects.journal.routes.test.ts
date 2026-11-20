@@ -92,6 +92,78 @@ describe("changelog links", () => {
     expect(links).toEqual([{ entry: "Added — Tags on a todo.", sha, subject: "feat(home): tags", sessionId: null }]);
   });
 
+  // `project` BR-12, BR-13: a commit rewriting entry lines (a translation) keeps each rewritten line's commit and session.
+  it("keeps, for each line a rewrite commit rewrote, the commit and session of the line it replaced, its own entry linking to it", async () => {
+    // Arrange
+    const root = slash(ctx.code.folder("ledger"));
+    const repo = createRepository(root);
+    const v1 = "## 0.1 — 2026-01-01\n\n";
+    const v2 = "## 0.2 — 2026-01-02\n\n";
+    const tags = repo.commit("feat(home): tags", { ".planning/changelog.md": `# Changelog\n\n${v1}- Added — Tags on a todo.\n` });
+    const due = repo.commit("feat(home): due dates", { ".planning/changelog.md": `# Changelog\n\n${v2}- Fixed — A due date on a todo.\n\n${v1}- Added — Tags on a todo.\n` });
+    const french = repo.commit("feat(french): French changelog", {
+      ".planning/changelog.md": `# Changelog\n\n## 0.3 — 2026-01-03\n\n- Ajouté — Le changelog en français.\n\n${v2}- Corrigé — Une échéance sur un to-do.\n\n${v1}- Ajouté — Des tags sur un to-do.\n`,
+    });
+    // A second rewrite, adding no entry of its own: the line still goes back to the work that wrote it.
+    repo.commit("docs(app): changelog wording", {
+      ".planning/changelog.md": `# Changelog\n\n## 0.3 — 2026-01-03\n\n- Ajouté — Le changelog en français.\n\n${v2}- Corrigé — Une échéance sur un to-do.\n\n${v1}- Ajouté — Des étiquettes sur un to-do.\n`,
+    });
+    seedProject(root);
+    ctx.seed.session(buildSessionFile({ sessionId: "dev-due", root, current: buildRun({ commits: [{ sha: due.slice(0, 7), subject: "feat(home): due dates" }] }) }));
+    ctx.seed.session(buildSessionFile({ sessionId: "dev-french", root, current: buildRun({ commits: [{ sha: french.slice(0, 7), subject: "feat(french): French changelog" }] }) }));
+    // The landing recorded the English text: its developer still wins once the line reads French.
+    ctx.seed.session(buildSessionFile({ sessionId: "land-tags", root, current: buildRun({ commits: [{ sha: tags.slice(0, 7), subject: "feat(home): tags" }] }) }));
+    await ctx.db.insert(sessionLandings).values({ sessionId: "land-tags", worktree: "tags", worktreePath: `${root}/.claude/worktrees/tags`, sha: "abc1234", developingSessionId: "dev-tags", changelog: "- Added — Tags on a todo.", linkedAt: new Date("2026-01-02T10:00:00Z") });
+
+    // Act
+    const links = await getLinks(rootKeyOf(root));
+
+    // Assert
+    expect(links).toEqual([
+      { entry: "Ajouté — Le changelog en français.", sha: french, subject: "feat(french): French changelog", sessionId: "dev-french" },
+      { entry: "Corrigé — Une échéance sur un to-do.", sha: due, subject: "feat(home): due dates", sessionId: "dev-due" },
+      { entry: "Ajouté — Des étiquettes sur un to-do.", sha: tags, subject: "feat(home): tags", sessionId: "dev-tags" },
+    ]);
+  });
+
+  it("keeps the commit of a line a rewrite only moved, dropping a conflict's markers", async () => {
+    // Arrange
+    const root = slash(ctx.code.folder("ledger"));
+    const repo = createRepository(root);
+    const screen = repo.commit("feat(home): screen tab", { ".planning/changelog.md": `${HEAD}<<<<<<< HEAD\n- Changed — A screen tab.\n=======\n` });
+    const tint = repo.commit("fix(home): tint", { ".planning/changelog.md": `${HEAD}<<<<<<< HEAD\n- Changed — A screen tab.\n=======\n- Fixed — A tinted row.\n>>>>>>> side\n` });
+    repo.commit("docs(home): changelog — drop the conflict markers", { ".planning/changelog.md": `${HEAD}- Fixed — A tinted row.\n- Changed — A screen tab.\n` });
+    seedProject(root);
+
+    // Act
+    const links = await getLinks(rootKeyOf(root));
+
+    // Assert
+    expect(links.map(({ entry, sha }) => ({ entry, sha }))).toEqual([
+      { entry: "Fixed — A tinted row.", sha: tint },
+      { entry: "Changed — A screen tab.", sha: screen },
+    ]);
+  });
+
+  it("keeps apart two rewritten lines under two equal version headings", async () => {
+    // Arrange
+    const root = slash(ctx.code.folder("ledger"));
+    const repo = createRepository(root);
+    const one = repo.commit("feat(home): one", { ".planning/changelog.md": `# Changelog\n\n## 0.1 — 2026-01-01\n\n- Added — One.\n` });
+    const two = repo.commit("feat(home): two", { ".planning/changelog.md": `# Changelog\n\n## 0.1 — 2026-01-02\n\n- Added — Two.\n\n## 0.1 — 2026-01-01\n\n- Added — One.\n` });
+    repo.commit("docs(app): changelog in French", { ".planning/changelog.md": `# Changelog\n\n## 0.1 — 2026-01-02\n\n- Ajouté — Deux.\n\n## 0.1 — 2026-01-01\n\n- Ajouté — Un.\n` });
+    seedProject(root);
+
+    // Act
+    const links = await getLinks(rootKeyOf(root));
+
+    // Assert
+    expect(links.map(({ entry, sha }) => ({ entry, sha }))).toEqual([
+      { entry: "Ajouté — Deux.", sha: two },
+      { entry: "Ajouté — Un.", sha: one },
+    ]);
+  });
+
   it("gives no link, never an error, when the checkout is no git repository", async () => {
     // Arrange
     const root = slash(ctx.code.folder("plain"));

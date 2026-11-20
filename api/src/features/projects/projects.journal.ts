@@ -7,6 +7,8 @@ import type { ChangelogLink, LandedPrDetail, LandedPrsResponse, PrFilesResponse 
 import { CHANGELOG_FILE, type ProjectService } from "./projects.service.js";
 
 const BULLET = /^[-*+]\s+/;
+// A changelog line with the commit that wrote it, and, for one a rewrite rewrote (`project` BR-13), the text it replaced.
+type JournalLine = BlameLine & { was?: string };
 // An entry as the Journal and landing.mjs both write it: its bullet line, without the bullet, trimmed.
 export const entryKeyOf = (line: string) => line.trim().replace(BULLET, "").trim();
 
@@ -15,7 +17,7 @@ export const entryKeyOf = (line: string) => line.trim().replace(BULLET, "").trim
 // the landing commit, or, when that one is a recorded landing, the developer it recorded.
 // shortcut: a landing the person ran by hand in their own session, never recorded, shows that session as the developer;
 // upgrade if the export ever flags landing sessions.
-export function changelogLinksOf(lines: BlameLine[], rows: SessionLanding[], files: SessionFile[]): ChangelogLink[] {
+export function changelogLinksOf(lines: JournalLine[], rows: SessionLanding[], files: SessionFile[]): ChangelogLink[] {
   const byEntry = new Map<string, SessionLanding>();
   for (const r of [...rows].sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime())) if (r.changelog) byEntry.set(entryKeyOf(r.changelog), r);
   const byLanding = new Map(rows.map((r) => [r.sessionId, r]));
@@ -26,7 +28,7 @@ export function changelogLinksOf(lines: BlameLine[], rows: SessionLanding[], fil
     const entry = entryKeyOf(line.text);
     if (entry === "" || seen.has(entry)) continue;
     seen.add(entry);
-    const row = byEntry.get(entry);
+    const row = byEntry.get(line.was === undefined ? entry : entryKeyOf(line.was));
     let sessionId: string | null = null;
     if (row !== undefined) sessionId = row.developingSessionId ?? developingSessionOf(files, row.worktreePath, row.sha);
     else if (line.sha !== null) {
@@ -46,8 +48,47 @@ const BRANCH = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]+$/;
 const VERSION_LINE = /^Version:\s*(\d+\.\d+)\s*$/m;
 const VERSION_HEADING = /^## (\d+\.\d+) — /;
 
-// The entries a commit adds: its top-level bullet lines, without the bullet.
-const entriesOf = (c: FileCommit) => c.added.filter((a) => BULLET.test(a.text)).map((a) => entryKeyOf(a.text)).filter((e) => e !== "");
+// `project` BR-13: a commit removing entry lines rewrites the changelog (a translation; selo rewrites none otherwise).
+const isRewrite = (c: FileCommit) => c.removed.some((r) => BULLET.test(r));
+
+// The entry lines a commit adds as its own: all of them, but a rewrite's: those under a version heading it adds too, walking
+// up its contiguous added lines (a landing's new version).
+function ownEntryLines(c: FileCommit): FileCommit["added"] {
+  const bullets = c.added.filter((a) => BULLET.test(a.text));
+  if (!isRewrite(c)) return bullets;
+  const added = new Map(c.added.map((a) => [a.line, a.text]));
+  return bullets.filter((b) => {
+    for (let n = b.line - 1; added.has(n); n--) if ((added.get(n) ?? "").startsWith("## ")) return true;
+    return false;
+  });
+}
+
+// The entries a commit adds: its own top-level bullet lines, without the bullet.
+const entriesOf = (c: FileCommit) => ownEntryLines(c).map((a) => entryKeyOf(a.text)).filter((e) => e !== "");
+
+// Each entry line's place in a changelog, its version heading (with its occurrence, so that two equal headings never
+// collide) and its rank under it, to its line index.
+function placesOf(texts: string[]): Map<string, number> {
+  const places = new Map<string, number>();
+  const seen = new Map<string, number>();
+  let heading = "";
+  let rank = 0;
+  texts.forEach((text, i) => {
+    if (text.startsWith("## ")) {
+      const name = VERSION_HEADING.exec(text)?.[1] ?? text.trim();
+      const n = (seen.get(name) ?? 0) + 1;
+      seen.set(name, n);
+      heading = `${name}#${n}`;
+      rank = 0;
+    } else if (BULLET.test(text)) places.set(`${heading}\n${rank++}`, i);
+  });
+  return places;
+}
+
+// shortcut: the rewrites are looked for among the newest 1000 first-parent commits of the changelog, fewer when their -U0
+// log passes git()'s 1 MB output cap (MAX_BUFFER, sessions.git.ts: the log is cut, older rewrites then unseen); upgrade
+// past that history.
+const REWRITE_SCAN = 1000;
 
 export function createJournalService({
   projects,
@@ -86,6 +127,60 @@ export function createJournalService({
     return VERSION_HEADING.exec(heading ?? "")?.[1] ?? null;
   };
 
+  // `project` BR-13: the changelog's lines with their commit, each line a rewrite wrote (its own entries aside) taking the
+  // commit of the line at the same place (the same version heading, the same rank) in the file before it, itself followed
+  // back the same way; a rewrite git cannot read back keeps its lines. git failing on the blame throws.
+  // shortcut: a rewrite merging two entries of one heading into one pairs the next lines with their neighbours' commits; a
+  // translation never does.
+  const linesOf = async (root: string): Promise<JournalLine[]> => {
+    const head = await git.blame(root, CHANGELOG_FILE);
+    let log: FileCommit[];
+    try {
+      log = await git.fileLog(root, "HEAD", CHANGELOG_FILE, 0, REWRITE_SCAN);
+    } catch {
+      return head;
+    }
+    const rewrites = new Map(log.filter(isRewrite).map((c) => [c.sha, c]));
+    const replaced = new Map<string, Promise<Map<number, JournalLine>>>();
+    const follow = (lines: BlameLine[]): Promise<JournalLine[]> =>
+      Promise.all(
+        lines.map(async (l) => {
+          const c = l.sha === null ? undefined : rewrites.get(l.sha);
+          if (c === undefined || !BULLET.test(l.text)) return l;
+          let byLine = replaced.get(c.sha);
+          if (byLine === undefined) replaced.set(c.sha, (byLine = replacedBy(c)));
+          const was = (await byLine).get(l.line);
+          return was === undefined ? l : { ...l, sha: was.sha, subject: was.subject, was: was.was ?? was.text };
+        }),
+      );
+    // A rewrite's lines, by their number in the file it left, to the line each replaced.
+    const replacedBy = async (c: FileCommit): Promise<Map<number, JournalLine>> => {
+      let after: string | null;
+      let before: JournalLine[];
+      try {
+        after = await git.fileAt(root, c.sha, CHANGELOG_FILE);
+        before = await follow(await git.blame(root, CHANGELOG_FILE, `${c.sha}^`));
+      } catch {
+        return new Map();
+      }
+      const own = new Set(ownEntryLines(c).map((a) => a.line));
+      const beforePlaces = placesOf(before.map((l) => l.text));
+      // A line it only moved (a conflict's markers dropped) keeps its own text: found by it first.
+      const byText = new Map(before.filter((l) => BULLET.test(l.text)).map((l) => [entryKeyOf(l.text), l]));
+      const afterLines = (after ?? "").split(/\r?\n/);
+      const byLine = new Map<number, JournalLine>();
+      for (const [place, i] of placesOf(afterLines)) {
+        const j = beforePlaces.get(place);
+        const was = byText.get(entryKeyOf(afterLines[i] ?? "")) ?? (j === undefined ? undefined : before[j]);
+        if (was !== undefined && !own.has(i + 1)) byLine.set(i + 1, was);
+      }
+      return byLine;
+    };
+    return rewrites.size === 0 ? head : follow(head);
+  };
+
+  const linksOf = async (root: string) => changelogLinksOf(await linesOf(root), await landingsIn(root), opsExport.read().sessions);
+
   return {
     // `workbench` FR-26: git failing (no repository, no base branch, a timeout) is a 502, the page then saying so.
     async landedPrs(id: string, skip: number): Promise<LandedPrsResponse> {
@@ -108,14 +203,24 @@ export function createJournalService({
       }
     },
 
-    // `workbench` FR-27: the session found as the Journal finds each entry's (`changelogLinksOf`), on this one commit.
+    // `workbench` FR-27, `project` BR-11: its entries and session as the Journal links them to this commit, else its own
+    // added lines, their session found the same way.
     async landedPr(id: string, sha: string): Promise<LandedPrDetail> {
       const { root } = projects.baseOf(id);
       const c = await git.fileCommit(root, sha, CHANGELOG_FILE);
       if (c === null) return { pr: null, files: null };
-      const entries = entriesOf(c);
-      const lines = entries.map((e) => ({ text: `- ${e}`, sha: c.sha, subject: c.subject }));
-      const links = changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions);
+      let links: ChangelogLink[] = [];
+      try {
+        links = (await linksOf(root)).filter((l) => l.sha === c.sha);
+      } catch {
+        // git failing on the blame: the commit's own lines below.
+      }
+      let entries = links.map((l) => l.entry);
+      if (links.length === 0) {
+        entries = entriesOf(c);
+        const lines = entries.map((e) => ({ text: `- ${e}`, sha: c.sha, subject: c.subject, line: 0 }));
+        links = changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions);
+      }
       const files = await git.commitFiles(root, c.sha);
       return {
         pr: { sha: c.sha, subject: c.subject, version: await versionOf(root, c), date: c.date, body: c.body, entries, sessionId: links.find((l) => l.sessionId !== null)?.sessionId ?? null },
@@ -134,13 +239,11 @@ export function createJournalService({
     // Only the project's base checkout and its changelog reach git; git failing (no repository, a timeout) gives no link.
     async changelogLinks(id: string): Promise<ChangelogLink[]> {
       const root = projects.rootOf(id);
-      let lines: BlameLine[];
       try {
-        lines = await git.blame(root, CHANGELOG_FILE);
+        return await linksOf(root);
       } catch {
         return [];
       }
-      return changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions);
     },
   };
 }

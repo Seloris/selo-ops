@@ -92,7 +92,7 @@ export const DEMO_PLANNING: Record<string, DemoPlanning> = {
     ideas: [["invoices", "**Bulk reminder:** send a reminder to every late customer at once."], ["app", "**Dark theme:** a dark theme for late evenings."]],
     debts: ["**VAT rates hard-coded (api):** the VAT rates live in the code, not in a table. See [vat.ts](../api/src/invoices/vat.ts)."],
     changelog: [
-      ["2026-10-24", ["Added — The invoices list has an « Exporter » button: it downloads the filtered list as a CSV file."]],
+      ["2026-10-24", ["Ajouté — La liste des factures a un bouton « Exporter » : il télécharge la liste filtrée en fichier CSV."]],
       ["2026-10-19", ["Added — A late invoice wears a rose « En retard » tag, and its customer gets a reminder by email every Monday. ([blueprint](blueprints/2026-10-19-payment-reminders.md))",
         "Fixed — VAT is now rounded per line, so an invoice's total matches the sum of its lines to the cent."]],
     ],
@@ -160,7 +160,7 @@ export const DEMO_PLANNING: Record<string, DemoPlanning> = {
     ideas: [["sessions-live", "**Session token count:** see the number of tokens a session used."], ["sessions-live", "**Session duration:** see when a session was created and how long it ran."], ["app", "**Terminal mode:** drive sessions from a terminal in the app."]],
     debts: ["**Export read on each poll (api):** the whole export is read again every 5 s. See [sessions.export.ts](../api/src/features/sessions/sessions.export.ts).", "**Panel width in local storage (web):** the detail's width is kept per browser only. See [panelWidth.ts](../web/src/features/sessions/ui/panelWidth.ts)."],
     changelog: [
-      ["2026-10-27", ["Changed — A session's « Fichiers modifiés » opens the files in a window of their own, like an editor, with the diff of each.",
+      ["2026-10-27", ["Modifié — Les « Fichiers modifiés » d'une session s'ouvrent dans une fenêtre à part, comme un éditeur, avec le diff de chacun.",
         "Fixed — In the files window's explorer, the selected file reads as a softly tinted row."]],
       ["2026-10-26", ["Added — In the sessions list, a session working in a worktree shows a small fir tree; hovering it gives the worktree's name and branch.",
         "Changed — The same step repeated in a row of « Déroulé du tour » reads as one line, with a pip per pass.",

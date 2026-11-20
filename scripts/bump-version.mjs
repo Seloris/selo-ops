@@ -14,11 +14,12 @@ export function nextVersion(current, kind) {
   throw new Error('kind must be minor or major')
 }
 
-const ENTRY = /^- (Added|Changed|Fixed) — \S/
+// French kinds since the changelog turned French; English ones still read (project BR-12).
+const ENTRY = /^- (Ajouté|Modifié|Corrigé|Added|Changed|Fixed) — \S/
 
 export function parseFragment(name, text) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim())
-  const bad = lines.find((l) => !ENTRY.test(l))
+  const bad = lines.find((l) => !ENTRY.test(l.normalize('NFC')))
   if (bad !== undefined) throw new Error(`fragment ${name}: not an entry line: "${bad}"`)
   if (!lines.length) throw new Error(`fragment ${name}: no entry line`)
   return lines

@@ -32,6 +32,17 @@ test('malformed fragment refused', () => {
   assert.throws(() => parseFragment('w.md', '- Added — ok.\nnot an entry\n'), /w\.md/)
   assert.throws(() => parseFragment('w.md', '\n\n'), /no entry/)
   assert.throws(() => parseFragment('w.md', '- Removed — x.\n'), /w\.md/)
+  assert.throws(() => parseFragment('w.md', '- Supprimé — x.\n'), /w\.md/)
+  assert.throws(() => parseFragment('w.md', '- Ajoute — x.\n'), /w\.md/)
+})
+
+test('fragment kinds in French and in English', () => {
+  const text = '- Ajouté — un.\n- Modifié — deux.\n- Corrigé — trois.\n- Added — four.\n- Changed — five.\n- Fixed — six.\n'
+  assert.equal(parseFragment('w.md', text).length, 6)
+})
+
+test('a decomposed accent reads like a precomposed one', () => {
+  assert.equal(parseFragment('w.md', '- Corrigé — un.\n'.normalize('NFD')).length, 1)
 })
 
 test('no fragment and no heading: no bump', () => {

@@ -148,6 +148,24 @@ ${changelog([["0.1 — 2026-01-01", entries]])}` });
       expect(page2.nextSkip).toBeNull();
     });
 
+    // `project` BR-13: a rewrite commit (a translation) is a PR for the entries under its own version's heading only.
+    it("lists a rewrite commit for its own entries only, and leaves out one adding none", async () => {
+      // Arrange
+      const { id, repo } = newRepo();
+      const tags = repo.commit("feat(home): tags", { [CHANGELOG]: changelog([["0.1 — 2026-01-01", ["Added — Tags."]]]) });
+      const french = repo.commit("feat(french): French changelog", { [CHANGELOG]: changelog([["0.2 — 2026-01-02", ["Ajouté — Le changelog en français."]], ["0.1 — 2026-01-01", ["Ajouté — Des tags."]]]) }, "Version: 0.2");
+      repo.commit("docs(app): changelog wording", { [CHANGELOG]: changelog([["0.2 — 2026-01-02", ["Ajouté — Le changelog en français."]], ["0.1 — 2026-01-01", ["Ajouté — Des étiquettes."]]]) });
+
+      // Act
+      const landed = await getLanded(id);
+
+      // Assert
+      expect(landed.prs.map(({ sha, version }) => ({ sha, version }))).toEqual([
+        { sha: french, version: "0.2" },
+        { sha: tags, version: "0.1" },
+      ]);
+    });
+
     it("answers 502 when git cannot read the history, 404 for an unknown project, 400 for a bad skip", async () => {
       // Arrange
       const root = slash(ctx.code.folder("plain"));
@@ -213,6 +231,39 @@ ${changelog([["0.1 — 2026-01-01", entries]])}` });
       // Assert
       expect(detail.pr?.sessionId).toBe("dev-start");
       expect(detail.files?.map((f) => f.file)).toEqual([CHANGELOG]);
+    });
+
+    // `project` BR-11, BR-13: an old PR's entries as the changelog reads them today; a rewrite's, its own only.
+    it("gives an old PR's entries as the changelog holds them after a rewrite, and a rewrite's own entries", async () => {
+      // Arrange
+      const { root, id, repo } = newRepo();
+      const tags = repo.commit("feat(home): tags", { [CHANGELOG]: changelog([["0.1 — 2026-01-01", ["Added — Tags."]]]) });
+      const french = repo.commit("feat(french): French changelog", { [CHANGELOG]: changelog([["0.2 — 2026-01-02", ["Ajouté — Le changelog en français."]], ["0.1 — 2026-01-01", ["Ajouté — Des tags."]]]) }, "Version: 0.2");
+      await ctx.db.insert(sessionLandings).values({ sessionId: "land-tags", worktree: "tags", worktreePath: `${root}/.claude/worktrees/tags`, sha: "abc1234", developingSessionId: "dev-tags", changelog: "- Added — Tags.", linkedAt: new Date("2026-01-02T10:00:00Z") });
+
+      // Act
+      const old = await getDetail(id, tags);
+      const rewrite = await getDetail(id, french);
+
+      // Assert
+      expect(old.pr).toMatchObject({ entries: ["Ajouté — Des tags."], sessionId: "dev-tags" });
+      expect(rewrite.pr).toMatchObject({ entries: ["Ajouté — Le changelog en français."], version: "0.2" });
+    });
+
+    it("gives the commit's own entries when git cannot blame the changelog", async () => {
+      // Arrange
+      const { root, id, repo } = newRepo();
+      const tags = repo.commit("feat(home): tags", { [CHANGELOG]: changelog([["0.1 — 2026-01-01", ["Added — Tags."]]]) });
+      // The changelog gone from HEAD: its blame fails.
+      repo.git("rm", "-q", "--", CHANGELOG);
+      repo.git("commit", "-q", "-m", "chore(app): drop the changelog");
+      await ctx.db.insert(sessionLandings).values({ sessionId: "land-tags", worktree: "tags", worktreePath: `${root}/.claude/worktrees/tags`, sha: "abc1234", developingSessionId: "dev-tags", changelog: "- Added — Tags.", linkedAt: new Date("2026-01-02T10:00:00Z") });
+
+      // Act
+      const detail = await getDetail(id, tags);
+
+      // Assert
+      expect(detail.pr).toMatchObject({ sha: tags, entries: ["Added — Tags."], sessionId: "dev-tags" });
     });
 
     it("reads a commit git no longer has as unavailable, and rejects a sha that is not hex", async () => {

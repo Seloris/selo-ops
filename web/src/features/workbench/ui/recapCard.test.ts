@@ -27,6 +27,11 @@ describe("recapCardOf", () => {
     });
   });
 
+  it("gives a French entry as written, beside an English one", () => {
+    const changelog = ["Corrigé — La page s'ouvre.", "Added — A page."];
+    expect(recapCardOf(facts({ changelog }), "pr")?.changelog).toEqual(changelog);
+  });
+
   it("leaves out each piece not known, files gone included", () => {
     const card = recapCardOf(facts({ changelog: [], recap: null, files: null }), { sessionId: "dev" });
     expect(card).toEqual({ changelog: [], recap: null, counts: null, pr: { sha: "abc" }, devId: null, landingId: "land" });
@@ -79,6 +84,11 @@ describe("workOfSession", () => {
   it("finds a landing session's work through the session it lands", () => {
     expect(workOfSession({ id: "land", isLanding: true, landingOf: "dev" }, [], [link("Added — New.", "c2", "dev")])).toMatchObject({ kind: "landed", sha: "c2", devId: "dev" });
     expect(workOfSession({ id: "land", isLanding: true, landingOf: null }, [entry({ sessionId: "land" })], [])).toBeNull();
+  });
+
+  it("gathers a commit's French and English entries alike", () => {
+    const links = [link("Modifié — Nouveau.", "c2", "dev"), link("Fixed — Old wording.", "c2", null)];
+    expect(workOfSession(dev, [], links)).toEqual({ kind: "landed", sha: "c2", entries: ["Modifié — Nouveau.", "Fixed — Old wording."], devId: "dev" });
   });
 
   it("gives none for a session tied to no work", () => {

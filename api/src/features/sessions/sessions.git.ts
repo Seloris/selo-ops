@@ -48,8 +48,8 @@ export interface GitDiffReader {
   uncommittedStats(root: string, files: readonly string[]): Promise<FileStat[]>;
   // The recorded commits no longer on HEAD's branch (a rebase rewrote them), old sha to the sha of the branch's commit of the same subject, each used once.
   followRewrite(root: string, commits: readonly { sha: string; subject: string }[]): Promise<Map<string, string>>;
-  // `projects` FR-18: each line of a file at HEAD with the commit that wrote it.
-  blame(root: string, file: string): Promise<BlameLine[]>;
+  // `projects` FR-18: each line of a file in the working tree, or at `rev` (a hex sha, then `^`s), with the commit that wrote it.
+  blame(root: string, file: string, rev?: string): Promise<BlameLine[]>;
   // `workbench` FR-26: `count` first-parent commits of `ref` changing `file`, newest first, after `skip` of them, each with
   // the lines it adds to the file.
   fileLog(root: string, ref: string, file: string, skip: number, count: number): Promise<FileCommit[]>;
@@ -71,6 +71,8 @@ export interface FileCommit {
   body: string;
   // Each line the commit adds to the file, with its number in the new file.
   added: { line: number; text: string }[];
+  // Each line the commit removes from the file.
+  removed: string[];
 }
 
 export interface PatchedFile extends FileStat, DiffText {}
@@ -80,6 +82,8 @@ export interface BlameLine {
   // null for a line no commit holds yet.
   sha: string | null;
   subject: string | null;
+  // The line's number in the file as its commit left it.
+  line: number;
 }
 
 interface GitResult {
@@ -171,6 +175,7 @@ function parseFileCommits(stdout: string): FileCommit[] {
     .map((record) => {
       const [sha = "", date = "", subject = "", body = "", patch = ""] = record.split("\x1f");
       const added: FileCommit["added"] = [];
+      const removed: string[] = [];
       let next = 0;
       let inHunk = false;
       for (const line of patch.split(/\r?\n/)) {
@@ -181,8 +186,9 @@ function parseFileCommits(stdout: string): FileCommit[] {
         } else if (line.startsWith("diff --git ")) inHunk = false;
         else if (inHunk && line.startsWith("+")) added.push({ line: next++, text: line.slice(1) });
         else if (inHunk && line.startsWith(" ")) next++;
+        else if (inHunk && line.startsWith("-")) removed.push(line.slice(1));
       }
-      return { sha: sha.trim(), date, subject, body: body.trim(), added };
+      return { sha: sha.trim(), date, subject, body: body.trim(), added, removed };
     });
 }
 
@@ -277,8 +283,9 @@ export function createGitDiffReader(): GitDiffReader {
       return moved;
     },
 
-    async blame(root, file) {
-      const res = await git(root, ["blame", "--porcelain", "--", file]);
+    async blame(root, file, rev) {
+      if (rev !== undefined && !/^[0-9a-f]{4,40}\^*$/i.test(rev)) throw new GitFailedError();
+      const res = await git(root, ["blame", "--porcelain", ...(rev === undefined ? [] : [rev]), "--", file]);
       if (res.code !== 0) throw new GitFailedError();
       return parseBlame(wholeLines(res));
     },
@@ -334,14 +341,18 @@ export function parseBlame(stdout: string): BlameLine[] {
   const subjects = new Map<string, string>();
   const lines: BlameLine[] = [];
   let sha = "";
+  let orig = 0;
   for (const line of stdout.split(/\r?\n/)) {
     if (line.startsWith("\t")) {
       const isCommitted = !/^0+$/.test(sha);
-      lines.push({ text: line.slice(1), sha: isCommitted ? sha : null, subject: isCommitted ? (subjects.get(sha) ?? null) : null });
+      lines.push({ text: line.slice(1), sha: isCommitted ? sha : null, subject: isCommitted ? (subjects.get(sha) ?? null) : null, line: orig });
       continue;
     }
-    const header = /^([0-9a-f]{40}) \d+ \d+/.exec(line);
-    if (header?.[1]) sha = header[1];
+    const header = /^([0-9a-f]{40}) (\d+) \d+/.exec(line);
+    if (header?.[1]) {
+      sha = header[1];
+      orig = Number(header[2]);
+    }
     else if (line.startsWith("summary ")) subjects.set(sha, line.slice("summary ".length));
   }
   return lines;

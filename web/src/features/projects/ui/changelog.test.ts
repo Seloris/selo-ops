@@ -152,6 +152,19 @@ describe("parseChangelog", () => {
     expect(days[0]?.entries.map((e) => e.key)).toEqual(["Added — A long", "Fixed — Short."]);
   });
 
+  it("reads French and English entries side by side, each keyed and shown as written", () => {
+    // Act
+    const days = parseChangelog("## 0.3 — 2026-11-20\n- Ajouté — Journal en français.\n- Modifié — Libellés.\n- Corrigé — Lien.\n- Fixed — Old link.\n");
+
+    // Assert
+    expect(days[0]?.entries.map((e) => [e.kind, e.text, e.key])).toEqual([
+      ["added", "Journal en français.", "Ajouté — Journal en français."],
+      ["changed", "Libellés.", "Modifié — Libellés."],
+      ["fixed", "Lien.", "Corrigé — Lien."],
+      ["fixed", "Old link.", "Fixed — Old link."],
+    ]);
+  });
+
   it("keeps a heading that is not a date, and drops a day with no entry", () => {
     // Act
     const days = parseChangelog("## Unreleased\n\n- Added — A.\n\n## 2026-02-30\n\n- Fixed — B.\n\n## 2026-01-01\n");

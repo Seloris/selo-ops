@@ -137,6 +137,30 @@ describe("createLandingReader", () => {
     expect(changelog).toBe("- Added — Fragments.");
   });
 
+  // `project` BR-12: French kinds read like the English ones.
+  it("reads a French entry line of the fragment, past a line of another kind", () => {
+    // Arrange
+    const gitDir = setUp({}, "- Updated — Not a kind.\n- Corrigé — Les fragments.\n");
+
+    // Act
+    const changelog = changelogOf(gitDir);
+
+    // Assert
+    expect(changelog).toBe("- Corrigé — Les fragments.");
+  });
+
+  it("reads a French kind written with a decomposed accent", () => {
+    // Arrange
+    const line = "- Modifié — Les fragments.".normalize("NFD");
+    const gitDir = setUp({}, `${line}\n`);
+
+    // Act
+    const changelog = changelogOf(gitDir);
+
+    // Assert
+    expect(changelog).toBe(line);
+  });
+
   it("keeps the entry's own changelog over the fragment", () => {
     // Arrange
     const gitDir = setUp({ changelog: "- Fixed — Own." }, "- Added — Fragments.\n");

@@ -33,6 +33,12 @@ describe("splitShapes", () => {
     ]);
   });
 
+  it("takes the footer's Changelog line as written, its kind in French or in English", () => {
+    const footer = (line: string) => splitShapes(`Fait.\n\n---\n## ✅ JOB DONE\n> Récap\n${line}`)[1];
+    expect(footer("Changelog: Ajouté — Paiement en une page.")).toMatchObject({ kind: "done", changelog: "Ajouté — Paiement en une page." });
+    expect(footer("Changelog: Fixed — One page checkout.")).toMatchObject({ kind: "done", changelog: "Fixed — One page checkout." });
+  });
+
   it("takes a commit message proposed in the closing code block out, and a Status line in place", () => {
     const text = "Le récap est prêt.\n\nStatus: Étape 3 codée, commit à valider.\n\n```\nfeat(x): web — sticky summary\n\nSpec: pending (a.md)\n```\n";
     expect(splitShapes(text)).toEqual([
