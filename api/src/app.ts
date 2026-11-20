@@ -104,6 +104,8 @@ export interface AppContext {
   eventDebounce?: EventDebounce;
   // `session` BR-29: whether a stopped session's process still exists; the system's unless a test says otherwise.
   isProcessAlive?: (pid: number) => boolean;
+  // `project` BR-10: whether an export file's folder no longer exists; the system's unless a test says otherwise.
+  isFolderGone?: (path: string) => boolean;
   // `app` FR-14: the names answered besides the machine's own (SELO_OPS_ALLOWED_HOSTS).
   allowedHosts?: string[];
   // `session` BR-39: the API's address an orchestrator posts its children to.
@@ -117,13 +119,13 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, eventDebounce, isProcessAlive, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
   app.use(express.json({ verify: rejectInvalidUtf8 }));
   app.use(healthRoutes({ clock }));
-  const opsExport = createOpsExportReader(opsDir);
+  const opsExport = createOpsExportReader(opsDir, isFolderGone);
   const questionRepository = createQuestionRepository(db);
   const sessionLinks = createSessionLinkRepository(db);
   const sessionLaunches = createSessionLaunchRepository(db);

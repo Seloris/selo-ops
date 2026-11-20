@@ -725,7 +725,9 @@ export function createSessionService({
 
   const service = {
     async list(): Promise<SessionsResponse> {
-      const { sessions, projects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
+      const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
+      // `project` BR-10: a session in a removed folder keeps the project, branch and repository its project file names.
+      const projects = [...presentProjects, ...goneProjects];
       const now = clock.now().getTime();
       const pendingOf = new Map<string, PendingFile[]>();
       for (const wait of [...pending].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) pendingOf.set(wait.sessionId, [...(pendingOf.get(wait.sessionId) ?? []), wait]);

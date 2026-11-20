@@ -421,6 +421,8 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     eventDebounce: { quietMs: 0, maxWaitMs: 0 },
     ...(webDir === undefined ? {} : { webDir }),
     isProcessAlive: (pid) => processAlive(pid),
+    // `project` BR-10: the factories' roots name no real folder; the reader's own tests cover the skip.
+    isFolderGone: () => false,
     rebuildStateFile: buildState.file,
     apiUrl: API_URL,
     bugMonitor: { root: join(code.dir, BUG_MONITOR_ROOT), bugsDir: bugs.dir },

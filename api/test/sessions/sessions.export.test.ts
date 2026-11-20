@@ -1,0 +1,155 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createOpsExportReader, isFolderGone, pruneDeadProjectFiles } from "../../src/features/sessions/sessions.export.js";
+import { buildProjectFile, rootKeyOf } from "../factories.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOW = new Date("2026-11-20T12:00:00.000Z");
+
+describe("ops export reader", () => {
+  let dir: string;
+  let codeDir: string;
+  const projectPath = (root: string) => join(dir, "projects", `${rootKeyOf(root)}.json`);
+  const writeProject = (root: string, name: string) => {
+    mkdirSync(join(dir, "projects"), { recursive: true });
+    writeFileSync(projectPath(root), JSON.stringify(buildProjectFile({ root, manifest: { name } })));
+  };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "selo-ops-export-"));
+    codeDir = mkdtempSync(join(tmpdir(), "selo-ops-code-"));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(codeDir, { recursive: true, force: true });
+  });
+
+  describe("cache", () => {
+    it("keeps a file parsed once while its mtime and size stay", () => {
+      // Arrange
+      writeProject(codeDir, "ledger-a");
+      const reader = createOpsExportReader(dir);
+
+      // Act
+      const first = reader.read().projects[0];
+      const second = reader.read().projects[0];
+
+      // Assert
+      expect(second).toBe(first);
+    });
+
+    it("parses a file again when its size changes", () => {
+      // Arrange
+      writeProject(codeDir, "ledger-a");
+      const reader = createOpsExportReader(dir);
+      reader.read();
+
+      // Act
+      writeProject(codeDir, "ledger-longer");
+      const read = reader.read();
+
+      // Assert
+      expect(read.projects.map((p) => p.manifest?.name)).toEqual(["ledger-longer"]);
+    });
+
+    it("parses a file again when only its mtime changes", () => {
+      // Arrange
+      writeProject(codeDir, "ledger-a");
+      utimesSync(projectPath(codeDir), new Date(NOW.getTime() - DAY_MS), new Date(NOW.getTime() - DAY_MS));
+      const reader = createOpsExportReader(dir);
+      reader.read();
+
+      // Act
+      writeProject(codeDir, "ledger-b");
+      utimesSync(projectPath(codeDir), NOW, NOW);
+      const read = reader.read();
+
+      // Assert
+      expect(read.projects.map((p) => p.manifest?.name)).toEqual(["ledger-b"]);
+    });
+
+    it("drops a file removed since the last read", () => {
+      // Arrange
+      writeProject(codeDir, "ledger-a");
+      const reader = createOpsExportReader(dir);
+      reader.read();
+
+      // Act
+      rmSync(projectPath(codeDir));
+      const read = reader.read();
+
+      // Assert
+      expect(read.projects).toEqual([]);
+    });
+  });
+
+  describe("dead project files", () => {
+    it("skips a project file whose folder no longer exists", () => {
+      // Arrange
+      const gone = join(codeDir, "removed-worktree");
+      writeProject(codeDir, "present");
+      writeProject(gone, "gone");
+
+      // Act
+      const read = createOpsExportReader(dir).read();
+
+      // Assert
+      expect(read.projects.map((p) => p.manifest?.name)).toEqual(["present"]);
+      expect(read.goneProjects.map((p) => p.manifest?.name)).toEqual(["gone"]);
+    });
+
+    it("tells a missing folder from an existing one, a file in the path being missing too", () => {
+      // Arrange
+      writeFileSync(join(codeDir, "file.txt"), "");
+
+      // Act / Assert
+      expect(isFolderGone(codeDir)).toBe(false);
+      expect(isFolderGone(join(codeDir, "missing"))).toBe(true);
+      expect(isFolderGone(join(codeDir, "file.txt", "sub"))).toBe(true);
+    });
+
+    it("deletes at start a file whose folder is gone and untouched for more than 7 days, keeping recent and present ones", () => {
+      // Arrange
+      const age = (root: string, days: number) => {
+        const at = new Date(NOW.getTime() - days * DAY_MS);
+        utimesSync(projectPath(root), at, at);
+      };
+      const goneOld = join(codeDir, "gone-old");
+      const goneRecent = join(codeDir, "gone-recent");
+      writeProject(goneOld, "gone-old");
+      age(goneOld, 8);
+      writeProject(goneRecent, "gone-recent");
+      age(goneRecent, 6);
+      writeProject(codeDir, "present-old");
+      age(codeDir, 30);
+
+      // Act
+      const result = pruneDeadProjectFiles(dir, NOW);
+
+      // Assert
+      expect(result).toEqual({ skipped: 1, deleted: 1 });
+      expect(existsSync(projectPath(goneOld))).toBe(false);
+      expect(existsSync(projectPath(goneRecent))).toBe(true);
+      expect(existsSync(projectPath(codeDir))).toBe(true);
+    });
+
+    it("never skips nor deletes a file whose folder fails to stat for another reason", () => {
+      // Arrange: a path the system refuses to stat (ERR_INVALID_ARG_VALUE), as it would a permission or network error
+      const unstatable = join(codeDir, "bad\0path");
+      writeProject(unstatable, "unstatable");
+      utimesSync(projectPath(unstatable), new Date(NOW.getTime() - 30 * DAY_MS), new Date(NOW.getTime() - 30 * DAY_MS));
+
+      // Act
+      const result = pruneDeadProjectFiles(dir, NOW);
+      const read = createOpsExportReader(dir).read();
+
+      // Assert
+      expect(isFolderGone(unstatable)).toBe(false);
+      expect(result).toEqual({ skipped: 0, deleted: 0 });
+      expect(existsSync(projectPath(unstatable))).toBe(true);
+      expect(read.projects.map((p) => p.manifest?.name)).toEqual(["unstatable"]);
+    });
+  });
+});

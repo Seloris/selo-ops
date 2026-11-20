@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { createContextReader, createImagePromptReader, createRelayedPromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
@@ -204,6 +204,8 @@ export type ExportMockup = z.infer<typeof mockupSchema>;
 export interface OpsExport {
   sessions: SessionFile[];
   projects: ProjectFile[];
+  // `project` BR-10: the project files whose folder is gone, out of `projects`, yet still naming their sessions' branch and repository.
+  goneProjects: ProjectFile[];
   // Sessions whose file stays but whose transcript is gone: out of `sessions`, yet still the export's (`session` BR-14).
   deletedSessionIds: Set<string>;
   // When each session's transcript starts, by session id: only the sessions whose transcript gives a date.
@@ -221,51 +223,117 @@ export interface OpsExportReader {
 }
 
 // `*.json` only: the plugin writes `{file}.{pid}.tmp` first and renames it, and may leave one behind.
-function readFolder<T>(dir: string, schema: z.ZodType<T>): T[] {
-  let names: string[];
+const jsonNamesOf = (dir: string): string[] => {
   try {
-    names = readdirSync(dir).filter((name) => name.endsWith(".json"));
+    return readdirSync(dir).filter((name) => name.endsWith(".json"));
   } catch {
     return [];
   }
-  const files: T[] = [];
-  for (const name of names) {
+};
+
+// Each file parsed once and kept by path until its mtime or size changes: the export weighs tens of MB and is read
+// several times per poll. What it returns is shared between reads: never mutated by a caller.
+function createFolderReader<T>(dir: string, schema: z.ZodType<T>): () => T[] {
+  const known = new Map<string, { stamp: string; value: T | null }>();
+  return () => {
+    const paths = new Set(jsonNamesOf(dir).map((name) => join(dir, name)));
+    for (const path of known.keys()) if (!paths.has(path)) known.delete(path);
+    const files: T[] = [];
+    for (const path of paths) {
+      let stamp: string;
+      try {
+        // The inode too: the plugin writes a temporary file then renames it, so a same-size rewrite on a coarse-mtime disk still shows.
+        const { mtimeMs, size, ino } = statSync(path);
+        stamp = `${String(mtimeMs)}:${String(size)}:${String(ino)}`;
+      } catch {
+        continue; // removed between the listing and its stat
+      }
+      let entry = known.get(path);
+      if (entry?.stamp !== stamp) {
+        let value: T | null = null;
+        try {
+          const parsed = schema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+          if (parsed.success) value = parsed.data;
+        } catch {
+          // unreadable or half-written: skipped until the next write changes its stamp
+        }
+        entry = { stamp, value };
+        known.set(path, entry);
+      }
+      if (entry.value !== null) files.push(entry.value);
+    }
+    return files;
+  };
+}
+
+// `project` BR-10: a folder is gone only when the system says it does not exist; any other failure (permission, network)
+// counts as present, so that it is neither skipped nor deleted.
+// shortcut: one stat per project root on each read; an unreachable network root may block it, cache the answer if one shows.
+export function isFolderGone(path: string): boolean {
+  try {
+    statSync(path);
+    return false;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === "ENOENT" || code === "ENOTDIR";
+  }
+}
+
+const DEAD_PROJECT_FILE_MS = 7 * 24 * 60 * 60 * 1000;
+
+// `project` BR-10, at the API's start: a project file whose folder is gone and that no hook wrote for more than 7 days is
+// deleted; one gone more recently stays, skipped by the reader.
+export function pruneDeadProjectFiles(opsDir: string, now: Date, folderGone: (path: string) => boolean = isFolderGone): { skipped: number; deleted: number } {
+  const dir = join(opsDir, "projects");
+  let skipped = 0;
+  let deleted = 0;
+  for (const name of jsonNamesOf(dir)) {
+    const path = join(dir, name);
     try {
-      const parsed = schema.safeParse(JSON.parse(readFileSync(join(dir, name), "utf8")));
-      if (parsed.success) files.push(parsed.data);
+      const parsed = projectFileSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+      if (!parsed.success || !folderGone(parsed.data.root)) continue;
+      if (now.getTime() - statSync(path).mtimeMs > DEAD_PROJECT_FILE_MS) {
+        unlinkSync(path);
+        deleted++;
+      } else skipped++;
     } catch {
-      // unreadable or half-written: skipped until the next write
+      // unreadable, half-written or removed meanwhile: left to the reader
     }
   }
-  return files;
+  return { skipped, deleted };
 }
 
 // `session` BR-14: deleting a session in Claude Code, or its cleanup of old transcripts, removes the transcript
 // but runs no hook, so the file stays as it was; a file that names no transcript is kept.
 const isTranscriptGone = (file: SessionFile) => file.transcriptPath != null && !existsSync(file.transcriptPath);
 
-export function createOpsExportReader(opsDir: string): OpsExportReader {
+// `folderGone`: the system's check unless a test says otherwise (`project` BR-10).
+export function createOpsExportReader(opsDir: string, folderGone: (path: string) => boolean = isFolderGone): OpsExportReader {
+  const readSessions = createFolderReader(join(opsDir, "sessions"), sessionFileSchema);
+  const readProjects = createFolderReader(join(opsDir, "projects"), projectFileSchema);
+  const readPending = createFolderReader(join(opsDir, "pending"), pendingFileSchema);
   const transcriptStartOf = createTranscriptStartReader();
   const isImagePrompt = createImagePromptReader();
   const relayedOf = createRelayedPromptReader();
   const contextOf = createContextReader();
   return {
     read: () => {
-      const files = readFolder(join(opsDir, "sessions"), sessionFileSchema);
+      const files = readSessions();
       const deleted = files.filter(isTranscriptGone);
-      const sessions = files.filter((file) => !deleted.includes(file));
       // `session` BR-10: a main run the plugin left without a request because another session's message opened it
-      // reads as that message, its origin named; cut as the plugin cuts a request, so the cut mark follows.
-      for (const file of sessions) {
+      // reads as that message, its origin named; cut as the plugin cuts a request, so the cut mark follows. A copy:
+      // the cached file stays as parsed.
+      const sessions = files.filter((file) => !deleted.includes(file)).map((file) => {
         const path = file.transcriptPath;
-        if (path == null) continue;
-        file.runs = file.runs.map((run) => {
+        if (path == null) return file;
+        const runs = file.runs.map((run) => {
           const from = run.transcriptFrom;
           const relayed = !run.agentId && !run.request && from != null ? relayedOf(path, from) : null;
           return relayed === null ? run : { ...run, request: `Message de la session « ${relayed.from} » : ${relayed.text}`.slice(0, 200) };
         });
-        if (file.current != null) file.current = file.runs.find((r) => r.id === file.current?.id) ?? file.current;
-      }
+        const current = file.current == null ? file.current : (runs.find((r) => r.id === file.current?.id) ?? file.current);
+        return { ...file, runs, current };
+      });
       const transcriptStarts = new Map<string, number>();
       for (const file of sessions) {
         const start = file.transcriptPath == null ? null : transcriptStartOf(file.transcriptPath);
@@ -276,6 +344,9 @@ export function createOpsExportReader(opsDir: string): OpsExportReader {
         const tokens = file.transcriptPath == null ? null : contextOf(file.transcriptPath);
         if (tokens !== null) contextTokens.set(file.sessionId, tokens);
       }
+      const projects: ProjectFile[] = [];
+      const goneProjects: ProjectFile[] = [];
+      for (const file of readProjects()) (folderGone(file.root) ? goneProjects : projects).push(file);
       const imageRequestRunIds = new Set<string>();
       for (const file of sessions) {
         const path = file.transcriptPath;
@@ -286,12 +357,13 @@ export function createOpsExportReader(opsDir: string): OpsExportReader {
       }
       return {
         sessions,
-        projects: readFolder(join(opsDir, "projects"), projectFileSchema),
+        projects,
+        goneProjects,
         deletedSessionIds: new Set(deleted.map((file) => file.sessionId)),
         transcriptStarts,
         contextTokens,
         imageRequestRunIds,
-        pending: readFolder(join(opsDir, "pending"), pendingFileSchema),
+        pending: readPending(),
       };
     },
   };

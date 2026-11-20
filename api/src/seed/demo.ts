@@ -517,7 +517,11 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     { schemaVersion: 1 as const, root: `${ROOT}/weather-cli`, repo: repoOf("weather-cli"), branch: "main", changedCount: 1, manifest: null,
       selo: "2.4.0", baseBranch: "main", aheadCount: null, unpushedCount: 2, error: null, sheets: [], blueprints: [] },
   ];
-  for (const p of projectFiles) writeJson(join(opsDir, "projects"), `${keyOf(p.root)}.json`, p);
+  // `project` BR-10: each file's folder exists, or the reader skips it as gone.
+  for (const p of projectFiles) {
+    mkdirSync(p.root, { recursive: true });
+    writeJson(join(opsDir, "projects"), `${keyOf(p.root)}.json`, p);
+  }
 
   // `project` BR-05: atelier-web runs on slot 0, held by the demo's own process so it reads as live; its worktree's run
   // on slot 1 is stopped, its run on slot 2 live.

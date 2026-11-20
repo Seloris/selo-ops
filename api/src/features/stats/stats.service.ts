@@ -94,7 +94,7 @@ const byTokens = <T extends Sum>(a: T, b: T) => totalOf(b.tokens) - totalOf(a.to
 export function createStatsService({ opsExport, questions, clock }: { opsExport: OpsExportReader; questions: { listWithTokens(): Promise<QuestionTokens[]> }; clock: Clock }) {
   return {
     async read({ period, project, tz }: StatsQuery): Promise<StatsResponse> {
-      const { sessions, projects: projectFiles, imageRequestRunIds } = opsExport.read();
+      const { sessions, projects: projectFiles, goneProjects, imageRequestRunIds } = opsExport.read();
       const localDay = localDayReader(tz);
       const today = localDay(clock.now().getTime());
 
@@ -112,7 +112,7 @@ export function createStatsService({ opsExport, questions, clock }: { opsExport:
 
       const parts: Part[] = [];
       for (const file of sessions) {
-        const sessionProject = projectIdOf(file, projectFiles);
+        const sessionProject = projectIdOf(file, [...projectFiles, ...goneProjects]);
         const projectId = projectOf(sessionProject);
         if (!names.has(projectId)) names.set(projectId, nameOf(projectId) ?? lastSegment(mainRootOf(sessionProject)));
         const runs = runsOf(file);
