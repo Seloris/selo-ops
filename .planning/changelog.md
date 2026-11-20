@@ -1,6 +1,10 @@
 # Changelog
 
-What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work not landed yet keeps its entry under `## 0.4 — 2026-11-18`. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
+What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards. One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Added|Changed|Fixed} — {one or two sentences from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
+
+## 0.44 — 2026-11-20
+
+- Changed — A work developed in a worktree now keeps its changelog entry in a file of its own, folded into the changelog when it is merged, so two works merged one after the other no longer conflict on the changelog; every merge now gives a minor version with no question, a major one only when asked. Its entry shows in its PR detail even when it was not passed to the merge. ([blueprint](blueprints/2026-11-20-changelog-fragments.md))
 
 ## 0.43 — 2026-11-20
 

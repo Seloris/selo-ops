@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { developingSessionOf, landingVersionOf, parseIdeas } from "../../src/features/projects/projects.landings.js";
+import { createLandingReader, developingSessionOf, landingVersionOf, parseIdeas } from "../../src/features/projects/projects.landings.js";
 import { buildRun, buildSessionFile } from "../factories.js";
 
 // `project` BR-08: the ideas of `.planning/ideas.md`, read in the file's order.
@@ -105,5 +108,55 @@ describe("developingSessionOf", () => {
 
     // Assert
     expect(found).toBeNull();
+  });
+});
+
+// `project` BR-07: a landing entry with no changelog line reads its worktree's changelog fragment.
+describe("createLandingReader", () => {
+  const setUp = (entry: Record<string, unknown>, fragment?: string) => {
+    const root = mkdtempSync(join(tmpdir(), "landings-"));
+    const gitDir = join(root, "repo.git");
+    const worktreeDir = join(root, "wt");
+    mkdirSync(join(gitDir, "selo", "landings"), { recursive: true });
+    mkdirSync(join(worktreeDir, ".planning", "changelog.d"), { recursive: true });
+    const base = { worktree: "wt", path: worktreeDir, branch: "wt", baseBranch: "main", sha: "abc1234", subject: "feat: x", readyAt: "2026-11-20T10:00:00Z", status: "ready" };
+    writeFileSync(join(gitDir, "selo", "landings", "wt.json"), JSON.stringify({ ...base, ...entry }));
+    if (fragment !== undefined) writeFileSync(join(worktreeDir, ".planning", "changelog.d", "wt.md"), fragment);
+    return gitDir;
+  };
+  const changelogOf = (gitDir: string) => createLandingReader().read(gitDir).entries[0]?.changelog;
+
+  it("reads the first entry line of the fragment when the entry names no changelog", () => {
+    // Arrange
+    const gitDir = setUp({}, "\n- Added — Fragments.\r\n\n- Fixed — Second.\n");
+
+    // Act
+    const changelog = changelogOf(gitDir);
+
+    // Assert
+    expect(changelog).toBe("- Added — Fragments.");
+  });
+
+  it("keeps the entry's own changelog over the fragment", () => {
+    // Arrange
+    const gitDir = setUp({ changelog: "- Fixed — Own." }, "- Added — Fragments.\n");
+
+    // Act
+    const changelog = changelogOf(gitDir);
+
+    // Assert
+    expect(changelog).toBe("- Fixed — Own.");
+  });
+
+  it("gives no changelog without a fragment, or with one holding no entry line", () => {
+    // Arrange
+    const absent = setUp({});
+    const empty = setUp({}, "# not an entry\n");
+
+    // Act
+    const found = [changelogOf(absent), changelogOf(empty)];
+
+    // Assert
+    expect(found).toEqual([null, null]);
   });
 });

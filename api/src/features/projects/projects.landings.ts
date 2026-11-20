@@ -51,6 +51,18 @@ export interface LandingReader {
 
 const dirOf = (gitDir: string) => join(gitDir, "selo", "landings");
 
+const ENTRY = /^- (Added|Changed|Fixed) — \S/;
+// `project` BR-07: the first entry line of the worktree's changelog fragment (one per work; the version and link lookups
+// compare one line), read on disk (no git process on the refresh); an absent or unreadable fragment, or one with no entry
+// line, gives none.
+function fragmentOf(path: string, worktree: string): string | null {
+  try {
+    return readFileSync(join(path, ".planning", "changelog.d", `${worktree}.md`), "utf8").split(/\r?\n/).find((l) => ENTRY.test(l)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function createLandingReader(): LandingReader {
   return {
     read: (gitDir) => {
@@ -66,7 +78,7 @@ export function createLandingReader(): LandingReader {
       for (const f of files.sort()) {
         try {
           const e = entryFileSchema.parse(JSON.parse(readFileSync(join(dirOf(gitDir), f), "utf8")));
-          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? null, blueprint: e.blueprint ?? null, reason: e.reason ?? null });
+          entries.push({ ...e, body: e.body ?? "", files: e.files ?? [], changelog: e.changelog ?? fragmentOf(e.path, e.worktree), blueprint: e.blueprint ?? null, reason: e.reason ?? null });
         } catch {
           skippedFiles.push(f);
         }
