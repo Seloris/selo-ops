@@ -1,3 +1,9 @@
+/* A green box, as the done footer's card (sessions-live FR-85): Card's own tokens retinted. */
+.box {
+  --item-bg: color-mix(in srgb, var(--done) 12%, transparent);
+  --item-border: var(--border-width) solid color-mix(in srgb, var(--done) 35%, transparent);
+}
+
 .heading {
   margin: 0;
   font-size: 0.93em;
