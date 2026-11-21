@@ -7,9 +7,18 @@ export const SIZES: TodoSize[] = ["S", "M", "L", "XL"];
 export const TITLE_MAX = 200;
 export const DESCRIPTION_MAX = 4000;
 
-// `workbench` FR-19, `todo` BR-02, BR-03: a size shown first, even one chosen while its estimate still runs.
-export const sizeBadge = (item: Pick<TodoItem, "size" | "duration" | "isEstimating">) =>
-  item.size !== null ? `${item.size} · ${item.duration ?? ""}` : t(item.isEstimating ? "workbench.todo.estimating" : "workbench.todo.noSize");
+const percent = (value: number) => String(value).replace(".", ",");
+
+// `workbench` FR-19, `todo` BR-02, BR-03: a size shown first, even one chosen while its estimate still runs; its quota
+// shares, else a duration written before them, else the size alone.
+export function sizeBadge(item: Pick<TodoItem, "size" | "weeklyPercent" | "fiveHourPercent" | "duration" | "isEstimating">): string {
+  if (item.size === null) return t(item.isEstimating ? "workbench.todo.estimating" : "workbench.todo.noSize");
+  const extent =
+    item.weeklyPercent !== null && item.fiveHourPercent !== null
+      ? t("workbench.todo.shares", { weekly: percent(item.weeklyPercent), fiveHour: percent(item.fiveHourPercent) })
+      : item.duration;
+  return extent === null ? item.size : `${item.size} · ${extent}`;
+}
 
 // `workbench` FR-22: launched once (`todo` BR-04), else blocked while the project has no dev agent.
 export const launchBlock = (item: Pick<TodoItem, "launchedOn">, devAgentId: string | null | undefined, project: string): string | null =>

@@ -14,20 +14,20 @@ const result = (answer: string): RunResult => ({ answer, model: "haiku", duratio
 
 describe("parseEstimate", () => {
   it("reads the JSON answer, fenced or not, and nothing out of the scale", () => {
-    expect(parseEstimate('{"size":"M","duration":"3 h"}')).toEqual({ size: "M", duration: "3 h" });
-    expect(parseEstimate('```json\n{"size": "XL", "duration": "4 j"}\n```')).toEqual({ size: "XL", duration: "4 j" });
-    expect(parseEstimate('{"size":"XXL","duration":"3 h"}')).toBeNull();
-    expect(parseEstimate('{"size":"S"}')).toBeNull();
+    expect(parseEstimate('{"size":"M","weekly":2,"fiveHour":30}')).toEqual({ size: "M", weeklyPercent: 2, fiveHourPercent: 30 });
+    expect(parseEstimate('```json\n{"size": "XL", "weekly": 15, "fiveHour": 300}\n```')).toEqual({ size: "XL", weeklyPercent: 15, fiveHourPercent: 300 });
+    expect(parseEstimate('{"size":"XXL","weekly":2,"fiveHour":30}')).toBeNull();
+    expect(parseEstimate('{"size":"S","weekly":1}')).toBeNull();
+    expect(parseEstimate('{"size":"S","duration":"30 min"}')).toBeNull();
     expect(parseEstimate("Une heure environ.")).toBeNull();
   });
 
-  it("keeps a duration within its size's range, else takes the range (BR-02)", () => {
-    expect(parseEstimate('{"size":"S","duration":"30 min"}')).toEqual({ size: "S", duration: "30 min" });
-    expect(parseEstimate('{"size":"L","duration":"1 j"}')).toEqual({ size: "L", duration: "1 j" });
-    expect(parseEstimate('{"size":"XL","duration":"2,5 j"}')).toEqual({ size: "XL", duration: "2,5 j" });
-    expect(parseEstimate('{"size":"S","duration":"3 j"}')).toEqual({ size: "S", duration: "< 1 h" });
-    expect(parseEstimate('{"size":"M","duration":"10 min"}')).toEqual({ size: "M", duration: "1–4 h" });
-    expect(parseEstimate('{"size":"L","duration":"une journée"}')).toEqual({ size: "L", duration: "~1 j" });
+  it("keeps one decimal, and refuses a share of zero, a weekly share over 100 % or a 5-hour one over 1000 % (BR-02)", () => {
+    expect(parseEstimate('{"size":"S","weekly":0.25,"fiveHour":4.04}')).toEqual({ size: "S", weeklyPercent: 0.3, fiveHourPercent: 4 });
+    expect(parseEstimate('{"size":"S","weekly":0.01,"fiveHour":1}')).toEqual({ size: "S", weeklyPercent: 0.1, fiveHourPercent: 1 });
+    expect(parseEstimate('{"size":"S","weekly":0,"fiveHour":5}')).toBeNull();
+    expect(parseEstimate('{"size":"XL","weekly":120,"fiveHour":500}')).toBeNull();
+    expect(parseEstimate('{"size":"XL","weekly":40,"fiveHour":1200}')).toBeNull();
   });
 });
 
@@ -68,16 +68,18 @@ describe("todo estimate", () => {
     // Act
     const added = todos.add("p", { title: "Filtre", description: "Par branche" });
     const during = todos.list("p").items[0];
-    runs[0]?.resolve(result('{"size":"M","duration":"3 h"}'));
+    runs[0]?.resolve(result('{"size":"M","weekly":2,"fiveHour":30}'));
 
     // Assert
     expect(added.isEstimating).toBe(true);
     expect(during?.isEstimating).toBe(true);
     expect(runs[0]?.input.prompt).toContain("Filtre");
     expect(runs[0]?.input.prompt).toContain("Par branche");
+    expect(runs[0]?.input.prompt).toContain("weekly");
+    expect(runs[0]?.input.prompt).toContain("5-hour");
     expect(runs[0]?.input.cwd).not.toBe(root);
     expect(estimateRuns.has(runs[0]?.input.sessionId ?? "")).toBe(true);
-    await vi.waitFor(() => expect(onDisk()[0]).toMatchObject({ size: "M", duration: "3 h", isSizeChosen: false }));
+    await vi.waitFor(() => expect(onDisk()[0]).toMatchObject({ size: "M", weeklyPercent: 2, fiveHourPercent: 30, duration: null, isSizeChosen: false }));
     expect(todos.list("p").items[0]?.isEstimating).toBe(false);
     expect(estimateRuns.size).toBe(0);
   });
@@ -90,7 +92,7 @@ describe("todo estimate", () => {
     todos.add("p", { title: "Un" });
     todos.add("p", { title: "Deux" });
     todos.add("p", { title: "Trois" });
-    runs[0]?.resolve(result('{"size":"XXL","duration":"1 an"}'));
+    runs[0]?.resolve(result('{"size":"XXL","weekly":2,"fiveHour":30}'));
     runs[1]?.reject(new Error("run-failed"));
 
     // Assert
@@ -105,12 +107,27 @@ describe("todo estimate", () => {
 
     // Act
     const chosen = todos.update("p", added.id, { size: "L" });
-    runs[0]?.resolve(result('{"size":"S","duration":"30 min"}'));
+    runs[0]?.resolve(result('{"size":"S","weekly":1,"fiveHour":10}'));
 
     // Assert
-    expect(chosen).toMatchObject({ size: "L", duration: "~1 j", isSizeChosen: true });
+    expect(chosen).toMatchObject({ size: "L", weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: true });
     await vi.waitFor(() => expect(todos.list("p").items[0]?.isEstimating).toBe(false));
     expect(onDisk()[0]).toMatchObject({ size: "L", isSizeChosen: true });
+  });
+
+  it("keeps the shares already estimated when the person chooses a size (BR-03)", async () => {
+    // Arrange
+    const todos = service();
+    const added = todos.add("p", { title: "Filtre" });
+    runs[0]?.resolve(result('{"size":"M","weekly":2,"fiveHour":30}'));
+    await vi.waitFor(() => expect(onDisk()[0]?.size).toBe("M"));
+
+    // Act
+    const chosen = todos.update("p", added.id, { size: "XL" });
+
+    // Assert
+    expect(chosen).toMatchObject({ size: "XL", weeklyPercent: 2, fiveHourPercent: 30, isSizeChosen: true });
+    expect(onDisk()[0]).toMatchObject({ size: "XL", weeklyPercent: 2, fiveHourPercent: 30, isSizeChosen: true });
   });
 
   it("never estimates again on an edit", () => {

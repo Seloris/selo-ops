@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { launchBlock, sizeBadge, TITLE_MAX, todoCheck } from "./todoView.ts";
 
-const item = { size: null, duration: null, isEstimating: false, launchedOn: null };
+const item = { size: null, weeklyPercent: null, fiveHourPercent: null, duration: null, isEstimating: false, launchedOn: null };
 
 describe("sizeBadge (workbench FR-19, todo BR-02, BR-03)", () => {
-  it("shows the size and its duration", () => {
+  it("shows the size and its shares of the weekly and 5-hour quotas, a decimal with a comma", () => {
+    expect(sizeBadge({ ...item, size: "M", weeklyPercent: 3, fiveHourPercent: 30 })).toBe("M · 3 % sem. · 30 % 5 h");
+    expect(sizeBadge({ ...item, size: "S", weeklyPercent: 0.5, fiveHourPercent: 12.5 })).toBe("S · 0,5 % sem. · 12,5 % 5 h");
+  });
+
+  it("shows a duration written before the shares as it is, and a size chosen with neither alone", () => {
     expect(sizeBadge({ ...item, size: "M", duration: "1–4 h" })).toBe("M · 1–4 h");
+    expect(sizeBadge({ ...item, size: "XL" })).toBe("XL");
   });
 
   it("reads « Estimation… » while estimated, « Taille ? » when none", () => {

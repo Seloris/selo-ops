@@ -12,6 +12,10 @@ export const todoItemSchema = z
     title: z.string(),
     description: z.string().nullable(),
     size: todoSizeSchema.nullable(),
+    // BR-02: the shares of the weekly and 5-hour quotas, estimated.
+    weeklyPercent: z.number().nullable(),
+    fiveHourPercent: z.number().nullable(),
+    // A duration written before the shares, shown as it is.
     duration: z.string().nullable(),
     // BR-03: set by the person, else estimated.
     isSizeChosen: z.boolean(),

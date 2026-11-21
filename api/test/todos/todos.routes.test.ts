@@ -47,7 +47,7 @@ describe("todos", () => {
       // Act
       const empty = await list();
       const res = await add({ title: "Filtre par branche", description: "Dans la liste" });
-      ctx.todoRuns[0]?.resolve({ answer: '{"size":"M","duration":"3 h"}', model: "haiku", durationMs: 5, tokens: null });
+      ctx.todoRuns[0]?.resolve({ answer: '{"size":"M","weekly":2,"fiveHour":30}', model: "haiku", durationMs: 5, tokens: null });
 
       // Assert
       expect(empty).toEqual({ items: [] });
@@ -88,9 +88,9 @@ describe("todos", () => {
       // Assert
       expect(edited.status).toBe(200);
       expect(edited.body).toMatchObject({ title: "Filtre par branche", description: "Détail" });
-      expect(sized.body).toMatchObject({ size: "XL", duration: "2–5 j", isSizeChosen: true });
+      expect(sized.body).toMatchObject({ size: "XL", weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: true });
       expect(written).toContain("## Filtre par branche");
-      expect(written).toContain("- Size: XL · 2–5 j · chosen");
+      expect(written).toContain("- Size: XL · chosen");
       expect(written).toContain("Détail");
       expect(empty.status).toBe(400);
       expect(removed.status).toBe(204);

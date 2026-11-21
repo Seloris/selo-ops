@@ -4974,6 +4974,8 @@ export interface components {
             title: string;
             description: string | null;
             size: components["schemas"]["TodoSize"];
+            weeklyPercent: number | null;
+            fiveHourPercent: number | null;
             duration: string | null;
             isSizeChosen: boolean;
             launchedOn: string | null;

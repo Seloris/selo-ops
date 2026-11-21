@@ -1743,6 +1743,7 @@
   "workbench.todo.added": "À-faire ajouté",
   "workbench.todo.estimating": "Estimation…",
   "workbench.todo.noSize": "Taille ?",
+  "workbench.todo.shares": "{weekly} % sem. · {fiveHour} % 5 h",
   "workbench.todo.launchedOn": "Lancé le {date}",
   "workbench.todo.size": "Taille",
   "workbench.todo.estimated": "estimée",

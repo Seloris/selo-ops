@@ -11,6 +11,8 @@ const item = (overrides: Partial<TodoItem> = {}): TodoItem => ({
   title: "Filtre par branche",
   description: null,
   size: null,
+  weeklyPercent: null,
+  fiveHourPercent: null,
   duration: null,
   isSizeChosen: false,
   launchedOn: null,
@@ -25,7 +27,7 @@ const FILE = [
   "## Filtre par branche",
   "",
   "- Id: a1b2c3d4",
-  "- Size: M · 3 h · estimated",
+  "- Size: M · 2% week, 30% 5h · estimated",
   "- Launched: 2026-11-18",
   "",
   "Filtrer la liste.",
@@ -39,7 +41,7 @@ const FILE = [
   "## Thème sombre",
   "",
   "- Id: e5f6a7b8",
-  "- Size: S · < 1 h · chosen",
+  "- Size: S · chosen",
   "",
 ].join("\n");
 
@@ -50,8 +52,8 @@ describe("todo.md", () => {
 
     // Assert
     expect(items).toEqual([
-      item({ size: "M", duration: "3 h", launchedOn: "2026-11-18", description: "Filtrer la liste.\n\n## pas une section" }),
-      item({ id: "e5f6a7b8", title: "Thème sombre", size: "S", duration: "< 1 h", isSizeChosen: true }),
+      item({ size: "M", weeklyPercent: 2, fiveHourPercent: 30, launchedOn: "2026-11-18", description: "Filtrer la liste.\n\n## pas une section" }),
+      item({ id: "e5f6a7b8", title: "Thème sombre", size: "S", isSizeChosen: true }),
     ]);
   });
 
@@ -61,19 +63,19 @@ describe("todo.md", () => {
 
     // Act
     const same = textOf(doc);
-    const edited = textOf(withItem(doc, item({ id: "e5f6a7b8", title: "Thème clair", size: "S", duration: "< 1 h", isSizeChosen: true })));
+    const edited = textOf(withItem(doc, item({ id: "e5f6a7b8", title: "Thème clair", size: "S", isSizeChosen: true })));
 
     // Assert
     expect(same).toBe(FILE.replace(/\n/g, "\r\n"));
     expect(edited).toContain("Hand-written intro.\r\n");
     expect(edited).toContain("## Written by hand, no id\r\n\r\nSome notes.\r\n");
-    expect(edited).toContain("## Thème clair\r\n\r\n- Id: e5f6a7b8\r\n- Size: S · < 1 h · chosen\r\n");
+    expect(edited).toContain("## Thème clair\r\n\r\n- Id: e5f6a7b8\r\n- Size: S · chosen\r\n");
     expect(edited).not.toContain("Thème sombre");
   });
 
   it("round-trips an item appended, a heading in its description escaped", () => {
     // Arrange
-    const added = item({ id: "c0ffee00", title: "Export", description: "Deux lignes.\n## pas une section\n- Id: faux", size: "XL", duration: "4 j" });
+    const added = item({ id: "c0ffee00", title: "Export", description: "Deux lignes.\n## pas une section\n- Id: faux", size: "XL", weeklyPercent: 12.5, fiveHourPercent: 250 });
 
     // Act
     const doc = parseTodos(textOf(appended(parseTodos(FILE), added)));
@@ -91,6 +93,51 @@ describe("todo.md", () => {
     expect(text).not.toContain("Filtre par branche");
     expect(text).toContain("## Written by hand, no id");
     expect(itemsOf(parseTodos(text)).map((i) => i.id)).toEqual(["e5f6a7b8"]);
+  });
+
+  // `todo` BR-01: a duration written before the quota shares stays readable, shown as it is, never rewritten.
+  const LEGACY = [
+    "## Ancien format estimé",
+    "",
+    "- Id: 01d00001",
+    "- Size: S · 30 min · estimated",
+    "",
+    "## Ancien format choisi",
+    "",
+    "- Id: 01d00002",
+    "- Size: L · ~1 j · chosen",
+    "- Launched: 2026-11-02",
+    "",
+    "Une description.",
+    "",
+  ].join("\n");
+
+  it("reads an old-format duration as a legacy value, and keeps it through an edit, a launch and a size chosen", () => {
+    // Arrange
+    const doc = parseTodos(LEGACY);
+    const [estimated, chosen] = itemsOf(doc);
+
+    // Act
+    const edited = estimated === undefined ? "" : textOf(withItem(doc, { ...estimated, title: "Renommé", launchedOn: "2026-11-21", size: "XL", isSizeChosen: true }));
+
+    // Assert
+    expect(estimated).toEqual(item({ id: "01d00001", title: "Ancien format estimé", size: "S", duration: "30 min" }));
+    expect(chosen).toEqual(item({ id: "01d00002", title: "Ancien format choisi", size: "L", duration: "~1 j", isSizeChosen: true, launchedOn: "2026-11-02", description: "Une description." }));
+    expect(textOf(doc)).toBe(LEGACY);
+    expect(edited).toContain("## Renommé\n\n- Id: 01d00001\n- Size: XL · 30 min · chosen\n- Launched: 2026-11-21\n");
+    expect(edited).toContain("## Ancien format choisi\n\n- Id: 01d00002\n- Size: L · ~1 j · chosen\n");
+  });
+
+  it("reads decimal shares, and a size line it cannot read as no size", () => {
+    // Act
+    const items = itemsOf(parseTodos(["## A", "- Id: aa", "- Size: M · 0.5% week, 12.5% 5h · estimated", "## B", "- Id: bb", "- Size: XXL · chosen", "## C", "- Id: cc", "- Size: M · estimated", ""].join("\n")));
+
+    // Assert
+    expect(items.map((i) => [i.size, i.weeklyPercent, i.fiveHourPercent, i.duration])).toEqual([
+      ["M", 0.5, 12.5, null],
+      [null, null, null, null],
+      [null, null, null, null],
+    ]);
   });
 
   describe("on disk", () => {

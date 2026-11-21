@@ -4666,6 +4666,18 @@
           "size": {
             "$ref": "#/components/schemas/TodoSize"
           },
+          "weeklyPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiveHourPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "duration": {
             "type": [
               "string",
@@ -4690,6 +4702,8 @@
           "title",
           "description",
           "size",
+          "weeklyPercent",
+          "fiveHourPercent",
           "duration",
           "isSizeChosen",
           "launchedOn",

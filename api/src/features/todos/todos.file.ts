@@ -16,6 +16,10 @@ export interface TodoItem {
   title: string;
   description: string | null;
   size: Size | null;
+  // BR-02: the shares of the plan's weekly and 5-hour quotas the item would take.
+  weeklyPercent: number | null;
+  fiveHourPercent: number | null;
+  // A duration written before the quota shares, shown as it is, never rewritten.
   duration: string | null;
   isSizeChosen: boolean;
   launchedOn: string | null;
@@ -36,7 +40,8 @@ const INTRO = [
   "# To-do",
   "",
   "The project's to-do list, read and written by Selo Ops, which never commits it. One item per section:",
-  "a `## {title}` heading, then `- Id: {id}`, `- Size: {S|M|L|XL} · {duration} · {estimated|chosen}` and",
+  "a `## {title}` heading, then `- Id: {id}`, `- Size: {S|M|L|XL} · {w}% week, {f}% 5h · {estimated|chosen}`",
+  "(the shares of the weekly and 5-hour quotas; `- Size: {S|M|L|XL} · chosen` without them) and",
   "`- Launched: {YYYY-MM-DD}` lines, then a blank line and the description.",
   "",
   "",
@@ -45,6 +50,7 @@ const INTRO = [
 const HEADING = /^##[ \t]+(.*?)\s*$/;
 const META = /^-[ \t]+(Id|Size|Launched):[ \t]*(.*?)\s*$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const SHARES = /^(\d+(?:\.\d+)?)% week, (\d+(?:\.\d+)?)% 5h$/;
 // A description line that would read as a section heading carries one more backslash in the file.
 const escapeLine = (line: string) => (/^\\*##[ \t]/.test(line) ? `\\${line}` : line);
 const unescapeLine = (line: string) => (/^\\+##[ \t]/.test(line) ? line.slice(1) : line);
@@ -64,8 +70,11 @@ function parseSection(raw: string): TodoItem | null {
   }
   const id = meta.get("Id");
   if (id === undefined || !TODO_ID.test(id)) return null;
-  const [size, duration, source] = (meta.get("Size") ?? "").split(" · ").map((part) => part.trim());
-  const isSized = isSize(size) && duration !== undefined && duration !== "" && (source === "estimated" || source === "chosen");
+  const parts = (meta.get("Size") ?? "").split(" · ").map((part) => part.trim());
+  // `{size} · chosen` has no estimate; `{size} · {middle} · {source}`, its middle the shares, else an old-format duration.
+  const [size, middle, source] = parts.length === 2 ? [parts[0], null, parts[1]] : parts;
+  const isSized = isSize(size) && (parts.length === 2 ? source === "chosen" : parts.length === 3 && middle !== "" && (source === "estimated" || source === "chosen"));
+  const shares = isSized && typeof middle === "string" ? SHARES.exec(middle) : null;
   const launched = meta.get("Launched");
   const description = lines.slice(i).map(unescapeLine).join("\n").trim();
   return {
@@ -73,7 +82,9 @@ function parseSection(raw: string): TodoItem | null {
     title,
     description: description === "" ? null : description,
     size: isSized ? size : null,
-    duration: isSized ? duration : null,
+    weeklyPercent: shares === null ? null : Number(shares[1]),
+    fiveHourPercent: shares === null ? null : Number(shares[2]),
+    duration: isSized && shares === null ? (middle ?? null) : null,
     isSizeChosen: isSized && source === "chosen",
     launchedOn: launched !== undefined && DAY.test(launched) ? launched : null,
   };
@@ -81,7 +92,8 @@ function parseSection(raw: string): TodoItem | null {
 
 function render(item: TodoItem, eol: string): string {
   const lines = [`## ${item.title}`, "", `- Id: ${item.id}`];
-  if (item.size !== null && item.duration !== null) lines.push(`- Size: ${item.size} · ${item.duration} · ${item.isSizeChosen ? "chosen" : "estimated"}`);
+  const middle = item.weeklyPercent !== null && item.fiveHourPercent !== null ? `${String(item.weeklyPercent)}% week, ${String(item.fiveHourPercent)}% 5h` : item.duration;
+  if (item.size !== null && (middle !== null || item.isSizeChosen)) lines.push(`- Size: ${[item.size, middle, item.isSizeChosen ? "chosen" : "estimated"].filter((p) => p !== null).join(" · ")}`);
   if (item.launchedOn !== null) lines.push(`- Launched: ${item.launchedOn}`);
   if (item.description !== null) lines.push("", ...item.description.split(/\r?\n/).map(escapeLine));
   return [...lines, "", ""].join(eol);

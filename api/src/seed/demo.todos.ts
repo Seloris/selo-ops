@@ -14,7 +14,7 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
         };
         const timer = setTimeout(() => {
           signal.removeEventListener("abort", onAbort);
-          resolve({ answer: '{"size":"M","duration":"3 h"}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: null });
+          resolve({ answer: '{"size":"M","weekly":3,"fiveHour":30}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: null });
         }, delayMs);
         signal.addEventListener("abort", onAbort, { once: true });
       }),
@@ -22,9 +22,10 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
 }
 
 const ITEMS: TodoItem[] = [
-  { id: "d3m0a001", title: "Filtrer la liste par branche", description: "Un sélecteur de branche au-dessus de la liste.", size: "M", duration: "3 h", isSizeChosen: false, launchedOn: null },
-  { id: "d3m0a002", title: "Exporter les statistiques en CSV", description: null, size: "L", duration: "~1 j", isSizeChosen: true, launchedOn: "2026-10-20" },
-  { id: "d3m0a003", title: "Revoir les libellés des erreurs", description: "Certains messages restent en anglais.", size: null, duration: null, isSizeChosen: false, launchedOn: null },
+  { id: "d3m0a001", title: "Filtrer la liste par branche", description: "Un sélecteur de branche au-dessus de la liste.", size: "M", weeklyPercent: 3, fiveHourPercent: 30, duration: null, isSizeChosen: false, launchedOn: null },
+  // An item sized before the quota shares: its duration stays, shown as it is.
+  { id: "d3m0a002", title: "Exporter les statistiques en CSV", description: null, size: "L", weeklyPercent: null, fiveHourPercent: null, duration: "~1 j", isSizeChosen: true, launchedOn: "2026-10-20" },
+  { id: "d3m0a003", title: "Revoir les libellés des erreurs", description: "Certains messages restent en anglais.", size: null, weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: false, launchedOn: null },
 ];
 
 // `todo` BR-01: every demo project's `.planning/todo.md`.
