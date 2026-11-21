@@ -814,6 +814,42 @@ describe("dev agent", () => {
         expect(await landsQueued()).toHaveLength(1);
       });
 
+      it("sends the land events to a dev agent whose turn ended on a question, which the tick alone keeps them behind", async () => {
+        // Arrange
+        await arrange();
+        file(DEV_ID, "awaiting-answer", { current: buildRun({ phase: "awaiting-answer", request: DEV_AGENT_REQUEST, question: "Je supprime les worktrees mergés ?" }) });
+        entry();
+        const watch = ctx.watch();
+        await watch.tick();
+        expect(ctx.resumes).toEqual([]);
+
+        // Act
+        const res = await relaunch().expect(200);
+        await watch.tick();
+
+        // Assert
+        expect(res.body).toEqual({ count: 1, isResumed: false });
+        await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+        expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: ask the person first`);
+      });
+
+      it("keeps the events behind a question a dev agent at work asks after the relaunch", async () => {
+        // Arrange
+        await open().expect(200);
+        const dev = file(DEV_ID, "working");
+        seedWorktree();
+        entry();
+        await relaunch().expect(200);
+        move(dev, "awaiting-answer", { current: buildRun({ phase: "awaiting-answer", request: DEV_AGENT_REQUEST, question: "Je supprime les worktrees mergés ?" }) });
+
+        // Act
+        await ctx.watch().tick();
+
+        // Assert
+        expect(ctx.resumes).toEqual([]);
+        expect(await landsQueued()).toHaveLength(1);
+      });
+
       it.each([
         ["no entry waiting", "nothing_waiting", async () => arrange()],
         ["the dev agent switched off", "agent_disabled", async () => {

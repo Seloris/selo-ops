@@ -283,6 +283,8 @@ export function createOrchestratorEvents({
   // An orchestrator with no event left leaves the queue.
   const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
   const inFlight = new Set<string>();
+  // `workbench` FR-34: the dev agents the person relaunched, sent their next batch past a question their turn ended on.
+  const relaunched = new Set<string>();
 
   return {
     // `workbench` FR-04: the person's yes from the Dashboard Projet, an event of its own, kept while the dev agent is off.
@@ -301,6 +303,11 @@ export function createOrchestratorEvents({
       });
       await sent((before) => [...before, ...lands.map((l) => l.key).filter((k) => !before.includes(k))].slice(-LANDS_SENT_MAX));
       const session = (await sessions.list()).sessions.find((s) => s.id === devAgentId);
+      // A question its turn ended on is passed for the events waiting now, all of them sent again; never a later question.
+      if (session?.state === "awaiting-answer" && session.canReply) {
+        relaunched.add(devAgentId);
+        return { added: lands.length, isResumed: false };
+      }
       if (session?.state !== "stopped" || !session.canReply) return { added, isResumed: false };
       try {
         await sessions.reply(devAgentId, { prompt: `${AGENT_RESUME_TITLE}${devAgents.footer}`, runId: session.runId });
@@ -369,6 +376,8 @@ export function createOrchestratorEvents({
             for (const { devAgentId, event } of lands) added.push({ parentId: devAgentId, event });
             const queue = await update((before) => {
               const next: Queue = { ...before };
+              // `workbench` FR-34: a relaunch holds only while the events it queued wait.
+              for (const id of relaunched) if (before[id] === undefined) relaunched.delete(id);
               // `workbench` FR-34: a land a relaunch queued meanwhile is never queued twice.
               for (const { parentId, event } of added) if (!("land" in event) || !isQueued(next[parentId] ?? [], event.land)) next[parentId] = [...(next[parentId] ?? []), event];
               for (const id of Object.keys(next)) {
@@ -397,12 +406,16 @@ export function createOrchestratorEvents({
               const isDevAgent = devAgentIds.has(id);
               // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
               const orchestrator: Recipient | undefined = byId.get(id) ?? (isDevAgent && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
-              if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator, events)) continue;
+              // `workbench` FR-34: the person's relaunch moves the queue past a question its turn ended on (`session` BR-42).
+              const isPastQuestion = relaunched.has(id) && orchestrator?.state === "awaiting-answer";
+              if (orchestrator === undefined || disabledIds.has(id) || !isReady(isPastQuestion ? { ...orchestrator, state: "turn-ended" } : orchestrator, events)) continue;
               const { prompt, sent } = eventsPromptOf(events, isDevAgent ? devAgents.footer : "");
               const sentEvents = events.slice(0, sent);
-              void sender.send(orchestrator, prompt, () =>
-                Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) }))]),
-              );
+              void sender.send(orchestrator, prompt, () => {
+                // Only the relaunch this batch passed: one made while it was on its way still holds.
+                if (isPastQuestion) relaunched.delete(id);
+                return Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) }))]);
+              });
             }
           } catch (error) {
             console.error("orchestrator events failed:", messageOf(error));
