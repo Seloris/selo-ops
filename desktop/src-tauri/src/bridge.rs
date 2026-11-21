@@ -10,7 +10,7 @@ use crate::process::{self, Mode, Runner};
 use crate::tray::{self, Look};
 
 // `desktop` BR-01: Selo Ops' own local addresses, the capability's too.
-const ORIGINS: [&str; 3] = ["http://127.0.0.1:3000", "http://localhost:3000", "http://localhost:5173"];
+const ORIGINS: [&str; 2] = ["http://127.0.0.1:3900", "http://localhost:5173"];
 const TITLE_MAX: usize = 200;
 const BODY_MAX: usize = 500;
 

@@ -1,16 +1,27 @@
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Server as NetServer } from "node:net";
 import type { Server } from "node:http";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { bindPort } from "../../src/shared/listen.js";
+import { bindPort, lockDataDir } from "../../src/shared/listen.js";
 
 const HOST = "127.0.0.1";
-const servers: Server[] = [];
+const servers: (Server | NetServer)[] = [];
 
 async function bound(port = 0) {
   const bind = await bindPort(port, HOST);
   servers.push(bind.server);
   return { ...bind, port: (bind.server.address() as AddressInfo).port };
 }
+
+async function locked(dataDir: string) {
+  const lock = await lockDataDir(dataDir);
+  servers.push(lock);
+  return lock;
+}
+
+const folder = () => join(mkdtempSync(join(tmpdir(), "selo-ops-lock-")), "pglite");
 
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => new Promise((resolve) => s.close(resolve))));
@@ -41,5 +52,33 @@ describe("bindPort", () => {
     expect(before.status).toBe(503);
     expect(after.status).toBe(200);
     expect(await after.text()).toBe("ok");
+  });
+});
+
+describe("lockDataDir", () => {
+  it("refuses a data folder another API holds, whatever its port, so that the second one never opens it", async () => {
+    // Arrange
+    const dataDir = folder();
+    await locked(dataDir);
+
+    // Act
+    const second = lockDataDir(`${dataDir}/../pglite`);
+
+    // Assert
+    await expect(second).rejects.toMatchObject({ code: "EADDRINUSE" });
+  });
+
+  it("takes another data folder, and the same one again once its holder let it go", async () => {
+    // Arrange
+    const dataDir = folder();
+    const first = await lockDataDir(dataDir);
+    await locked(folder());
+
+    // Act
+    await new Promise((resolve) => first.close(resolve));
+    const again = locked(dataDir);
+
+    // Assert
+    await expect(again).resolves.toBeDefined();
   });
 });

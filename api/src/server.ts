@@ -16,11 +16,17 @@ import { pruneDeadProjectFiles } from "./features/sessions/sessions.export.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
 import { createClaudeUsageReader } from "./features/usage/usage.reader.js";
 import { systemClock } from "./shared/clock.js";
-import { bindPort } from "./shared/listen.js";
+import { bindPort, DATA_FOLDER_HELD_EXIT, lockDataDir } from "./shared/listen.js";
 
 const config = readConfig();
 // `session` BR-38: a second API on this port stops here, before it opens the database the first one holds.
 const { serve } = await bindPort(config.PORT, config.API_HOST);
+// `desktop` BR-03: another live API on this data folder, whatever its port, stops this one too.
+await lockDataDir(config.PGLITE_DIR).catch((error: unknown) => {
+  if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") throw error;
+  console.error(`the data folder ${config.PGLITE_DIR} is held by another running API (the desktop app's, or a dev run of this checkout): stop it first`);
+  process.exit(DATA_FOLDER_HELD_EXIT);
+});
 const db = openDatabase(config.PGLITE_DIR);
 await migrateDatabase(db);
 // `question` BR-04: a run cut by the previous stop has no process left to answer.

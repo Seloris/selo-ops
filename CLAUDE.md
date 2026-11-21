@@ -77,9 +77,9 @@ The code uses identifiers in English, each mapped to a business term. Use the id
 
 Prerequisites: Node 22 or later, `npm ci` in `api/` and in `web/`. No database server: the API runs PGlite in-process.
 
-1. **api** (`api/`): first run and after every new migration `npm run db:migrate`; then `npm run dev` → http://localhost:3000. Reads the ops export folder (`~/.claude/selo`, or `SELO_OPS_DIR`).
+1. **api** (`api/`): `npm run dev` → http://localhost:3000 (the server applies the pending migrations itself). Reads the ops export folder (`~/.claude/selo`, or `SELO_OPS_DIR`).
 2. **web** (`web/`): `npm run dev` → http://localhost:5173, its `/api` proxy on the API.
-3. **desktop** (`desktop/`, optional, the host machine only): Windows tray app, needs Rust and the MSVC Build Tools; `npm run tauri dev`, or the installed `.msi`. It starts the API itself (`desktop/CLAUDE.md`); `/selo-flow:run` never starts it.
+3. **desktop** (`desktop/`, optional, the host machine only): Windows tray app, needs Rust and the MSVC Build Tools; `npm run tauri dev`, or the installed `.msi`. It starts the API itself (`desktop/CLAUDE.md`); `/selo-flow:run` never starts it. In « Build » it serves the API and the built web on **http://127.0.0.1:3900**, its reserved port (`desktop` BR-03): no slot (3000 to 3190 for the API, 5173 to 5363 for the web, 20 slots), no demo (3101 to 3291, 5181 to 5371) and no test suite ever uses it; port 3000 stays the API's dev port of slot 0. The live Selo Ops that agents call is that address: an API gives agents its own (`PORT`). It shares `api/.data/pglite` with the main checkout's dev run, so there the dev API refuses to start while the desktop app runs « Build » (the data folder's lock, `api/CLAUDE.md`): work in a worktree, or switch the app to « Dev ».
 
 `/selo-flow:run` (or `npm run app` at the root, outside a session) starts both on this worktree's slot (ports + 10 per slot). Demo (seeded data): `/selo-flow:run — demo` or `npm run app:demo` → API on 3101, web on 5181.
 

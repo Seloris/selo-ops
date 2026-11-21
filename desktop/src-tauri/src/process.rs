@@ -16,8 +16,13 @@ const SETTINGS_FILE: &str = "desktop.json";
 // The start page, where a failure shows, at the address WebView2 serves the app's own files on Windows: the window's
 // URL read at setup is still about:blank in a release build.
 const START_PAGE: &str = "http://tauri.localhost/index.html";
-const API_PORT: u16 = 3000;
+// `desktop` BR-03: « Build »'s own port, outside every dev slot and demo range (base + 10 per slot), never 3000, the
+// API's dev port of slot 0.
+const BUILD_PORT: u16 = 3900;
+// « Dev » runs this checkout's slot 0, the bridge's origin (BR-01).
 const WEB_PORT: u16 = 5173;
+// The API's exit code when another API holds its data folder (api `DATA_FOLDER_HELD_EXIT`, `desktop` BR-03).
+const DATA_FOLDER_HELD_EXIT: i32 = 75;
 const READY_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(500);
 // No console window for Node and the tools the app runs.
@@ -35,13 +40,13 @@ pub enum Mode {
 impl Mode {
     fn port(self) -> u16 {
         match self {
-            Mode::Build => API_PORT,
+            Mode::Build => BUILD_PORT,
             Mode::Dev => WEB_PORT,
         }
     }
 
     // The API listens on 127.0.0.1 alone, Vite on `localhost` (::1 first): `localhost` in « Build » would reach whatever
-    // holds [::1]:3000, another project's dev server.
+    // holds [::1] on that port, another project's dev server.
     fn host(self) -> &'static str {
         match self {
             Mode::Build => "127.0.0.1",
@@ -108,13 +113,23 @@ pub fn launch_of(mode: Mode, checkout: &Path, exe: Option<&Path>) -> Launch {
             program: "node",
             args: vec!["dist/server.js".into()],
             cwd: checkout.join("api"),
-            env: [("PORT", API_PORT.to_string()), ("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())]
+            env: [("PORT", BUILD_PORT.to_string()), ("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())]
                 .into_iter()
                 .chain(exe.map(|exe| ("SELO_DESKTOP_EXE", exe.display().to_string())))
                 .collect(),
         },
         // `web` and the API it needs, on this checkout's slot.
         Mode::Dev => Launch { program: "node", args: vec!["selo-run.mjs".into(), "web".into()], cwd: checkout.to_path_buf(), env: vec![] },
+    }
+}
+
+// FR-08: the reason of a start that ended early, from its exit code.
+fn exit_reason(code: Option<i32>) -> String {
+    match code {
+        Some(DATA_FOLDER_HELD_EXIT) => {
+            "Les données de Selo Ops sont prises par une autre API de ce dossier (un serveur de dev) : arrête-la ou passe en « Dev », puis réessaie.".into()
+        }
+        _ => format!("Selo Ops s'est arrêté au démarrage (code {}).", code.map_or_else(|| "?".into(), |code| code.to_string())),
     }
 }
 
@@ -211,9 +226,8 @@ fn start_mode(mode: Mode, checkout: &Path) -> Result<Option<Child>, String> {
             ));
         }
         if let Ok(Some(status)) = child.try_wait() {
-            let code = status.code().map_or_else(|| "?".into(), |code| code.to_string());
             kill_tree(&mut child);
-            return Err(format!("Selo Ops s'est arrêté au démarrage (code {code})."));
+            return Err(exit_reason(status.code()));
         }
         if Instant::now() > until {
             kill_tree(&mut child);
@@ -351,14 +365,30 @@ mod tests {
         let exe = Path::new("C:/Program Files/Selo Ops/selo-ops.exe");
         let build = launch_of(Mode::Build, checkout, Some(exe));
         assert_eq!((build.program, build.args.clone(), build.cwd.clone()), ("node", vec!["dist/server.js".to_string()], checkout.join("api")));
-        assert!(build.env.contains(&("PORT", "3000".into())));
+        assert!(build.env.contains(&("PORT", "3900".into())));
         assert!(build.env.contains(&("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())));
         assert!(build.env.contains(&("SELO_DESKTOP_EXE", exe.display().to_string())));
         assert!(!launch_of(Mode::Build, checkout, None).env.iter().any(|(name, _)| *name == "SELO_DESKTOP_EXE"));
         let dev = launch_of(Mode::Dev, checkout, Some(exe));
         assert!(dev.env.is_empty());
         assert_eq!((dev.args, dev.cwd), (vec!["selo-run.mjs".to_string(), "web".to_string()], checkout.to_path_buf()));
-        assert_eq!((Mode::Build.url(), Mode::Dev.url()), ("http://127.0.0.1:3000".to_string(), "http://localhost:5173".to_string()));
+        assert_eq!((Mode::Build.url(), Mode::Dev.url()), ("http://127.0.0.1:3900".to_string(), "http://localhost:5173".to_string()));
+    }
+
+    #[test]
+    fn a_data_folder_held_elsewhere_gives_its_reason_and_any_other_exit_its_code() {
+        assert!(exit_reason(Some(75)).contains("prises par une autre API"));
+        assert_eq!(exit_reason(Some(1)), "Selo Ops s'est arrêté au démarrage (code 1).");
+        assert_eq!(exit_reason(None), "Selo Ops s'est arrêté au démarrage (code ?).");
+    }
+
+    #[test]
+    fn the_build_port_is_outside_every_slot_and_demo_range() {
+        // shortcut: the selo plugin's MAX_SLOTS (scripts/slots.mjs) copied here; raise it along with the plugin's.
+        const MAX_SLOTS: u16 = 20;
+        for base in [3000, 3101, 5173, 5181] {
+            assert!((0..MAX_SLOTS).all(|slot| base + 10 * slot != BUILD_PORT), "a slot of {base} reaches it");
+        }
     }
 
     #[test]
