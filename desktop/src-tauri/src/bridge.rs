@@ -106,8 +106,9 @@ fn msiexec() -> PathBuf {
     PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join("System32").join("msiexec.exe")
 }
 
-pub fn install_command(installer: &Path) -> (PathBuf, Vec<OsString>) {
-    (msiexec(), vec!["/i".into(), installer.into()])
+// The checkout's path mixes `/` and `..`, which msiexec cannot open: it gets the full Windows path, backslashes only.
+pub fn install_command(installer: &Path) -> std::io::Result<(PathBuf, Vec<OsString>)> {
+    Ok((msiexec(), vec!["/i".into(), std::path::absolute(installer)?.into()]))
 }
 
 // `desktop` FR-10, BR-02: the newest installer of `dir`, only when newer than the app, chosen here, never by the page;
@@ -117,7 +118,7 @@ pub fn install(dir: &Path, app_version: (u64, u64), spawn: impl FnOnce(&Path, &[
     if version <= app_version {
         return Err(format!("l'installeur ({}.{}) n'est pas plus récent que l'app ({}.{})", version.0, version.1, app_version.0, app_version.1));
     }
-    let (program, args) = install_command(&installer);
+    let (program, args) = install_command(&installer).map_err(|error| error.to_string())?;
     spawn(&program, &args).map_err(|error| error.to_string())
 }
 
@@ -253,9 +254,10 @@ mod tests {
 
     #[test]
     fn the_installer_runs_through_msiexec() {
-        let (program, args) = install_command(Path::new("C:/x/dist/Selo Ops_0.10.0_x64_en-US.msi"));
+        // The checkout's path as the build hands it: forward slashes, `..`, a space in a folder's name.
+        let (program, args) = install_command(Path::new("C:/My Work/desktop/src-tauri/../../dist/Selo Ops_0.10.0_x64_en-US.msi")).unwrap();
         assert!(program.is_absolute() && program.ends_with(r"System32\msiexec.exe"));
-        assert_eq!(args, vec![OsString::from("/i"), OsString::from("C:/x/dist/Selo Ops_0.10.0_x64_en-US.msi")]);
+        assert_eq!(args, vec![OsString::from("/i"), OsString::from(r"C:\My Work\dist\Selo Ops_0.10.0_x64_en-US.msi")]);
     }
 
     #[test]
