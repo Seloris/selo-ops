@@ -75,13 +75,13 @@ describe("launchArgsOf with a model", () => {
 });
 
 describe("launchArgsOf with disallowed tools", () => {
-  it("refuses the tools named before the command, and names none by default", () => {
+  it("refuses the tools in one argument, so that the variadic option never swallows the command, and names none by default", () => {
     // Act
     const args = launchArgsOf({ ...input, disallowedTools: ["Edit", "Write"] });
 
     // Assert
-    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "--disallowedTools", "Edit,Write", "/selo-flow:pilot Ajoute un tag"]);
-    expect(launchArgsOf(input)).not.toContain("--disallowedTools");
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "--disallowedTools=Edit,Write", "/selo-flow:pilot Ajoute un tag"]);
+    expect(launchArgsOf(input).some((arg) => arg.startsWith("--disallowedTools"))).toBe(false);
   });
 });
 

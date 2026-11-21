@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.81 — 2026-11-21
+
+- Corrigé — Une recherche confiée au researcher (depuis « Nouvelle session » ou une question sur une tâche « À faire ») démarre vraiment : la session ne reste plus inactive, sans réponse ni « Bloquée au démarrage ».
+
 ## 0.80 — 2026-11-21
 
 - Corrigé — L'agent dev ne recopie plus une ancienne question restée sans réponse à chaque relais de ses sessions enfants : il ne passe plus à tort en « Attend ta réponse » quand rien de nouveau ne t'attend.

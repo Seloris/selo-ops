@@ -78,7 +78,9 @@ export function launchArgsOf({ name, command, isAutoMode, model, disallowedTools
     ...["--settings", NO_ISOLATION],
     ...(isAutoMode ? ["--permission-mode", "auto"] : []),
     ...(model === null ? [] : ["--model", model]),
-    ...(disallowedTools.length === 0 ? [] : ["--disallowedTools", disallowedTools.join(",")]),
+    // `--disallowedTools` is variadic: as a separate argument it would take the command as one more tool, the session
+    // then starting idle with no prompt (« Bloquée au démarrage », a research never answered).
+    ...(disallowedTools.length === 0 ? [] : [`--disallowedTools=${disallowedTools.join(",")}`]),
     command,
   ];
 }
