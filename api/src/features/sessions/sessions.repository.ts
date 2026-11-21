@@ -215,17 +215,17 @@ export interface SessionLandingRepository {
   // `session` BR-47: kept for good, the first link of a session stays.
   save(landing: SessionLanding): Promise<void>;
   // `session` BR-47: the session landed, once the export shows it.
-  setLanded(sessionId: string, landedSessionId: string): Promise<void>;
+  setLanded(sessionId: string, worktreePath: string, landedSessionId: string): Promise<void>;
 }
 
 export function createSessionLandingRepository(db: Database): SessionLandingRepository {
   return {
-    list: () => db.select().from(sessionLandings),
+    list: () => db.select().from(sessionLandings).orderBy(sessionLandings.linkedAt),
     save: async (landing) => {
       await db.insert(sessionLandings).values(landing).onConflictDoNothing();
     },
-    setLanded: async (sessionId, landedSessionId) => {
-      await db.update(sessionLandings).set({ landedSessionId }).where(eq(sessionLandings.sessionId, sessionId));
+    setLanded: async (sessionId, worktreePath, landedSessionId) => {
+      await db.update(sessionLandings).set({ landedSessionId }).where(and(eq(sessionLandings.sessionId, sessionId), eq(sessionLandings.worktreePath, worktreePath)));
     },
   };
 }

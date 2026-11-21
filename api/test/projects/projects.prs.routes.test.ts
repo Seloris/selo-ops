@@ -325,4 +325,113 @@ ${changelog([["0.1 — 2026-01-01", entries]])}` });
       expect((await request(ctx.app).get(`/v1/projects/${id}/landings/nope/files`)).status).toBe(404);
     });
   });
+
+  // `project` BR-14: a release train's works keep one PR each, the commit adding each fragment, with the release's version.
+  describe("a release commit (project BR-14)", () => {
+    const FRAGMENTS = ".planning/changelog.d";
+    const getLanded = async (id: string, skip?: number) => landedPrsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landed`).query(skip === undefined ? {} : { skip }).expect(200)).body);
+    const getDetail = async (id: string, sha: string) => landedPrDetailSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/landed/${sha}`).expect(200)).body);
+    // A train: two landings each adding its fragment, then the release folding them into one version.
+    const train = (repo: ReturnType<typeof createRepository>) => {
+      repo.commit("feat(home): tags", { [CHANGELOG]: changelog([["0.1 — 2026-01-01", ["Ajouté — Le début."]]]) }, "Version: 0.1");
+      const sizes = repo.commit("feat(size-guide): sizes", { [`${FRAGMENTS}/size-guide.md`]: "- Ajouté — Le guide des tailles.\n", "a.ts": "1\n" });
+      const dark = repo.commit("feat(dark-mode): dark", { [`${FRAGMENTS}/dark-mode.md`]: "- Ajouté — Le mode sombre.\n", "b.ts": "1\n" });
+      repo.git("rm", "-q", `${FRAGMENTS}/size-guide.md`, `${FRAGMENTS}/dark-mode.md`);
+      const release = repo.commit(
+        "chore(release): 0.2",
+        { [CHANGELOG]: changelog([["0.2 — 2026-01-02", ["Ajouté — Le guide des tailles.", "Ajouté — Le mode sombre."]], ["0.1 — 2026-01-01", ["Ajouté — Le début."]]]), VERSION: "0.2\n" },
+        "Version: 0.2",
+      );
+      return { sizes, dark, release };
+    };
+
+    it("lists each work the release folded as its own PR, its landing commit's sha and subject, the release's version", async () => {
+      // Arrange
+      const { id, repo } = newRepo();
+      const { sizes, dark } = train(repo);
+
+      // Act
+      const landed = await getLanded(id);
+
+      // Assert
+      expect(landed.prs.map(({ sha, subject, version }) => ({ sha, subject, version }))).toEqual([
+        { sha: dark, subject: "feat(dark-mode): dark", version: "0.2" },
+        { sha: sizes, subject: "feat(size-guide): sizes", version: "0.2" },
+        { sha: expect.any(String), subject: "feat(home): tags", version: "0.1" },
+      ]);
+      expect(landed.nextSkip).toBeNull();
+    });
+
+    it("keeps a commit folding leftover fragments and adding its own entry a PR of its own, beside the works it folded", async () => {
+      // Arrange
+      const { id, repo } = newRepo();
+      repo.commit("feat(home): tags", { [CHANGELOG]: changelog([["0.1 — 2026-01-01", ["Ajouté — Le début."]]]) }, "Version: 0.1");
+      const sizes = repo.commit("feat(size-guide): sizes", { [`${FRAGMENTS}/size-guide.md`]: "- Ajouté — Le guide des tailles.\n", "a.ts": "1\n" });
+      repo.git("rm", "-q", `${FRAGMENTS}/size-guide.md`);
+      const own = repo.commit(
+        "feat(search): search",
+        { [CHANGELOG]: changelog([["0.2 — 2026-01-02", ["Ajouté — La recherche.", "Ajouté — Le guide des tailles."]], ["0.1 — 2026-01-01", ["Ajouté — Le début."]]]), VERSION: "0.2\n" },
+        "Version: 0.2",
+      );
+
+      // Act
+      const landed = await getLanded(id);
+      const detail = await getDetail(id, own);
+
+      // Assert
+      expect(landed.prs.map(({ sha, version }) => ({ sha, version }))).toEqual([
+        { sha: own, version: "0.2" },
+        { sha: sizes, version: "0.2" },
+        { sha: expect.any(String), version: "0.1" },
+      ]);
+      expect(detail.pr).toMatchObject({ sha: own, entries: ["Ajouté — La recherche."] });
+    });
+
+    it("gives a folded work's detail its own entry and the release's version", async () => {
+      // Arrange
+      const { id, repo } = newRepo();
+      const { sizes } = train(repo);
+
+      // Act
+      const detail = await getDetail(id, sizes);
+
+      // Assert
+      expect(detail.pr).toMatchObject({ sha: sizes, subject: "feat(size-guide): sizes", version: "0.2", entries: ["Ajouté — Le guide des tailles."] });
+    });
+
+    it("links each folded entry in the Journal to the commit that added its fragment", async () => {
+      // Arrange
+      const { id, repo } = newRepo();
+      const { sizes, dark } = train(repo);
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/projects/${id}/changelog/links`).expect(200);
+      const links = (res.body as { links: { entry: string; sha: string | null }[] }).links;
+
+      // Assert
+      expect(links.filter((l) => l.entry !== "Ajouté — Le début.").map(({ entry, sha }) => ({ entry, sha }))).toEqual([
+        { entry: "Ajouté — Le guide des tailles.", sha: sizes },
+        { entry: "Ajouté — Le mode sombre.", sha: dark },
+      ]);
+    });
+
+    it("keeps a release's works together on one page, the next page starting on the release", { timeout: 60_000 }, async () => {
+      // Arrange
+      const { id, repo } = newRepo();
+      train(repo);
+      const entries = ["Ajouté — Le guide des tailles.", "Ajouté — Le mode sombre."];
+      for (let n = 1; n <= 29; n++) {
+        entries.unshift(`Ajouté — Item ${n}.`);
+        repo.commit(`feat(home): item ${n}`, { [CHANGELOG]: changelog([["0.2 — 2026-01-02", entries], ["0.1 — 2026-01-01", ["Ajouté — Le début."]]]) });
+      }
+
+      // Act
+      const page1 = await getLanded(id);
+      const page2 = await getLanded(id, page1.nextSkip ?? -1);
+
+      // Assert
+      expect(page1.prs).toHaveLength(29);
+      expect(page2.prs.map((p) => p.subject)).toEqual(["feat(dark-mode): dark", "feat(size-guide): sizes", "feat(home): tags"]);
+    });
+  });
 });

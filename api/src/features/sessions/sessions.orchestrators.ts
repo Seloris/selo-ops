@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, ConflictError } from "../../shared/errors.js";
+import { landingCommandOf, trainTitleOf } from "../launches/launches.prompt.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import type { SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { sessionStateSchema, type Session, type SessionsResponse } from "./sessions.schema.js";
@@ -20,14 +21,20 @@ const childEventSchema = z.object({
 const landEventSchema = z.object({
   land: z.object({ worktree: z.string(), sha: z.string(), branch: z.string(), subject: z.string(), how: z.enum(["now", "ask", "yes"]) }),
 });
+// `dev-agent` BR-11: the « Prêt » entries held while its children worked, to land as one release train (`session` BR-56),
+// oldest first.
+const trainEventSchema = z.object({
+  train: z.object({ entries: z.array(z.object({ worktree: z.string(), sha: z.string(), branch: z.string(), subject: z.string() })), how: z.enum(["now", "ask"]) }),
+});
 // `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
 const workEventSchema = z.object({
   work: z.object({ request: z.string(), bugId: z.string().nullable() }),
 });
 // A queue stored before the land events (a child's `landing` branch) still parses: that key is dropped.
-const eventSchema = z.union([landEventSchema, workEventSchema, childEventSchema]);
+const eventSchema = z.union([landEventSchema, trainEventSchema, workEventSchema, childEventSchema]);
 export type ChildEvent = z.infer<typeof childEventSchema>;
 export type LandEvent = z.infer<typeof landEventSchema>;
+export type TrainEvent = z.infer<typeof trainEventSchema>;
 export type WorkEvent = z.infer<typeof workEventSchema>;
 export type OrchestratorEvent = z.infer<typeof eventSchema>;
 // Each orchestrator's events not sent yet, oldest first, kept across restarts.
@@ -40,7 +47,7 @@ export const relaysSchema = z.record(z.string(), z.array(z.string()));
 export const RELAYED_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission", "awaiting-commit"]);
 // A landing to ask about (`dev-agent` BR-07) is a question of the orchestrator's own: none recorded, so it stays.
 export const relayedOf =(events: OrchestratorEvent[]) =>
-  events.some((e) => "land" in e && e.land.how === "ask") ? [] : events.flatMap((e) => (!("sessionId" in e) || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
+  events.some((e) => ("land" in e && e.land.how === "ask") || ("train" in e && e.train.how === "ask")) ? [] : events.flatMap((e) => (!("sessionId" in e) || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
 
 // `session` BR-41: only the states that ask for an action; « Arrêtée » only on an error, never by Selo Ops' stop (BR-26).
 const EVENT_STATES = new Set<Session["state"]>(["job-done", "awaiting-answer", "awaiting-permission", "awaiting-commit", "turn-ended"]);
@@ -90,6 +97,12 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
         `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}; then tell the person.`,
       ].join("\n")
+    : "train" in e
+    ? [
+        `${String(index + 1)}. Release train of ${String(e.train.entries.length)} landing entries · ready`,
+        ...e.train.entries.map((t) => `   - worktree ${cut(t.worktree, ID_MAX)}, branch ${cut(t.branch, ID_MAX)}, commit ${cut(t.sha, ID_MAX)}: ${cut(t.subject.replace(/\s+/g, " ").trim(), REQUEST_MAX)}`),
+        `   Release train: worktrees ${e.train.entries.map((t) => cut(t.worktree, ID_MAX)).join(", ")}: ${LAND_HOW[e.train.how]} One landing child lands them all: its title ${trainTitleOf(e.train.entries.map((t) => t.worktree))}, "landing":${JSON.stringify(e.train.entries.map((t) => t.worktree))} added to its body, its command: ${landingCommandOf(e.train.entries.map((t) => t.worktree))}`,
+      ].join("\n")
     : "land" in e
     ? [
         `${String(index + 1)}. Landing entry ${cut(e.land.worktree, ID_MAX)} · ready`,
@@ -125,8 +138,9 @@ export interface DevAgentEvents {
   // `dev-agent` BR-06: switched off, sent nothing, its events kept.
   disabledIds: () => Promise<Set<string>>;
   footer: string;
-  // `dev-agent` BR-07: each « Prêt » entry of a project with a recorded dev agent, read on every tick.
-  pendingLands: () => Promise<{ key: string; devAgentId: string; land: LandEvent["land"] }[]>;
+  // `dev-agent` BR-07, BR-11: each « Prêt » entry of a project with a recorded dev agent, or a train of them, read on every
+  // tick with its list; sent once all of its `keys` are.
+  pendingLands: (list: SessionsResponse) => Promise<{ keys: string[]; devAgentId: string; event: LandEvent | TrainEvent }[]>;
 }
 
 // `dev-agent` BR-07: the landing entries already sent, `{project}:{worktree}@{sha}:{now|ask}`.
@@ -260,11 +274,11 @@ export function createOrchestratorEvents({
   const relays = storeOf(appSettings, RELAYS_KEY, relaysSchema, {});
 
   // `dev-agent` BR-07: the entries not sent yet, an entry already there when Selo Ops starts included.
-  const freshLands = async () => {
-    const pending = await devAgents.pendingLands();
+  const freshLands = async (list: SessionsResponse) => {
+    const pending = await devAgents.pendingLands(list);
     if (pending.length === 0) return [];
     const done = sentKeysOf(await sent((keys) => keys));
-    return pending.filter((p) => !done.has(p.key));
+    return pending.filter((p) => p.keys.some((k) => !done.has(k)));
   };
   // An orchestrator with no event left leaves the queue.
   const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
@@ -348,11 +362,11 @@ export function createOrchestratorEvents({
               return parentId !== null && ids.has(parentId) && !embedded.has(s.id) && !s.isBugMonitor && isEvent(s) ? [{ parentId, event: eventOf(s) }] : [];
             });
             // `dev-agent` BR-07: a failure never costs the tick its children's events, sent once per state change.
-            const lands = await freshLands().catch((error: unknown) => {
+            const lands = await freshLands(list).catch((error: unknown) => {
               console.error("dev agent landings failed:", messageOf(error));
               return [];
             });
-            for (const { devAgentId, land } of lands) added.push({ parentId: devAgentId, event: { land } });
+            for (const { devAgentId, event } of lands) added.push({ parentId: devAgentId, event });
             const queue = await update((before) => {
               const next: Queue = { ...before };
               // `workbench` FR-34: a land a relaunch queued meanwhile is never queued twice.
@@ -375,7 +389,7 @@ export function createOrchestratorEvents({
               return next;
             });
             // Recorded once queued: a lost landing is worse than a second one.
-            if (lands.length > 0) await sent((before) => [...before, ...lands.map((l) => l.key)].slice(-LANDS_SENT_MAX));
+            if (lands.length > 0) await sent((before) => [...before, ...lands.flatMap((l) => l.keys)].slice(-LANDS_SENT_MAX));
             // The CLI mode off keeps them, quietly: a reply would refuse.
             if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
             const isReady = await sender.readiness();

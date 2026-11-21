@@ -2025,7 +2025,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running) */
+                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running); for a release train, an entry not « Prêt » (landing_not_ready) or orphan (landing_orphan), the detail naming its worktree */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2626,6 +2626,93 @@ export interface paths {
                     };
                 };
                 /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), or another landing session of the project running (landing_running) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), or failed to start the session (launch_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not return within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/landings/train": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the release train of several « Prêt » entries: one landing session in the project's checkout, in auto mode */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LaunchTrain"];
+                };
+            };
+            responses: {
+                /** @description The landing session started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LaunchedSession"];
+                    };
+                };
+                /** @description Fewer than two worktrees, one twice, or not a worktree name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, or no entry for one of the worktrees */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), or another landing session of the project running (landing_running) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4639,7 +4726,7 @@ export interface components {
             freeSessionId?: string;
             name?: string;
             bugId?: string;
-            landing?: string;
+            landing?: string | string[];
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
         };
@@ -4797,6 +4884,7 @@ export interface components {
             runningLanding: {
                 sessionId: string;
                 worktree: string;
+                worktrees: string[];
             } | null;
         };
         LandingEntry: {
@@ -4824,6 +4912,9 @@ export interface components {
         RelaunchResponse: {
             count: number;
             isResumed: boolean;
+        };
+        LaunchTrain: {
+            worktrees: string[];
         };
         IdeasResponse: {
             ideas: components["schemas"]["Idea"][];

@@ -90,6 +90,32 @@ function placesOf(texts: string[]): Map<string, number> {
 // past that history.
 const REWRITE_SCAN = 1000;
 
+// `project` BR-14: a worktree's changelog fragments, which a release train's landings add and its release commit folds.
+const FRAGMENTS = ".planning/changelog.d";
+
+// `project` BR-14: each release commit (one removing fragment entry lines), the entries it folded to the commit that added
+// each one's fragment, and each such commit to its release; `log` newest first, as fileLog gives it.
+export function releasesOf(log: FileCommit[]): { folded: Map<string, Map<string, FileCommit>>; releaseOf: Map<string, string> } {
+  const folded = new Map<string, Map<string, FileCommit>>();
+  const releaseOf = new Map<string, string>();
+  const adders = new Map<string, FileCommit>();
+  for (const c of [...log].reverse()) {
+    const removed = c.removed.filter((r) => BULLET.test(r)).map(entryKeyOf).filter((e) => e !== "");
+    if (removed.length > 0) {
+      const byEntry = new Map<string, FileCommit>();
+      for (const entry of removed) {
+        const adder = adders.get(entry);
+        if (adder === undefined) continue;
+        byEntry.set(entry, adder);
+        releaseOf.set(adder.sha, c.sha);
+      }
+      if (byEntry.size > 0) folded.set(c.sha, byEntry);
+    }
+    for (const a of c.added) if (BULLET.test(a.text) && entryKeyOf(a.text) !== "") adders.set(entryKeyOf(a.text), c);
+  }
+  return { folded, releaseOf };
+}
+
 export function createJournalService({
   projects,
   opsExport,
@@ -179,13 +205,33 @@ export function createJournalService({
     return rewrites.size === 0 ? head : follow(head);
   };
 
-  const linksOf = async (root: string) => changelogLinksOf(await linesOf(root), await landingsIn(root), opsExport.read().sessions);
+  // shortcut: the fragments are looked for among the newest 1000 first-parent commits touching them, as the rewrites are;
+  // git failing on them leaves a release commit as one PR.
+  const releases = async (root: string, ref: string) => {
+    try {
+      return releasesOf(await git.fileLog(root, ref, FRAGMENTS, 0, REWRITE_SCAN));
+    } catch {
+      return releasesOf([]);
+    }
+  };
+
+  // `project` BR-14: each line a release commit wrote takes the commit that added its entry's fragment.
+  const linksOf = async (root: string) => {
+    const { folded } = await releases(root, "HEAD");
+    const lines = (await linesOf(root)).map((l) => {
+      const adder = l.sha === null || !BULLET.test(l.text) ? undefined : folded.get(l.sha)?.get(entryKeyOf(l.text));
+      return adder === undefined ? l : { ...l, sha: adder.sha, subject: adder.subject, at: adder.date };
+    });
+    return changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions);
+  };
+  const refOf = (baseBranch: string | null) => (baseBranch !== null && BRANCH.test(baseBranch) ? `refs/heads/${baseBranch}` : "HEAD");
 
   return {
     // `workbench` FR-26: git failing (no repository, no base branch, a timeout) is a 502, the page then saying so.
     async landedPrs(id: string, skip: number): Promise<LandedPrsResponse> {
       const { root, baseBranch } = projects.baseOf(id);
-      const ref = baseBranch !== null && BRANCH.test(baseBranch) ? `refs/heads/${baseBranch}` : "HEAD";
+      const ref = refOf(baseBranch);
+      const { folded } = await releases(root, ref);
       const prs: LandedPrsResponse["prs"] = [];
       // `nextSkip` counts the git commits read before the 31st PR, so that a changelog commit adding no entry never shortens a page.
       let read = skip;
@@ -194,11 +240,19 @@ export function createJournalService({
         // Empty rather than short: a cut log returns fewer commits than asked while older ones remain.
         if (commits.length === 0) return { prs, nextSkip: null };
         for (const c of commits) {
-          const isPr = entriesOf(c).length > 0;
-          // A 31st PR: the next page starts on it; « Voir plus » shows only while one remains.
-          if (isPr && prs.length === LANDED_PAGE) return { prs, nextSkip: read };
+          // `project` BR-14: a release commit is one PR per commit adding a fragment it folded, newest first.
+          const foldedHere = folded.get(c.sha);
+          const adders = [...new Map([...(foldedHere?.values() ?? [])].map((a) => [a.sha, a])).values()].sort((a, b) => b.date.localeCompare(a.date));
+          // Its own entries, beside those it folded, keep it a PR of its own.
+          const isOwn = entriesOf(c).some((e) => foldedHere?.has(e) !== true);
+          const count = adders.length + (isOwn ? 1 : 0);
+          // Past the page: the next page starts on it, a release's PRs kept together; « Voir plus » shows only while one remains.
+          if (count > 0 && prs.length > 0 && prs.length + count > LANDED_PAGE) return { prs, nextSkip: read };
           read++;
-          if (isPr) prs.push({ sha: c.sha, subject: c.subject, version: await versionOf(root, c), date: c.date });
+          if (count === 0) continue;
+          const version = await versionOf(root, c);
+          if (isOwn) prs.push({ sha: c.sha, subject: c.subject, version, date: c.date });
+          prs.push(...adders.map((a) => ({ sha: a.sha, subject: a.subject, version, date: a.date })));
         }
       }
     },
@@ -206,9 +260,15 @@ export function createJournalService({
     // `workbench` FR-27, `project` BR-11: its entries and session as the Journal links them to this commit, else its own
     // added lines, their session found the same way.
     async landedPr(id: string, sha: string): Promise<LandedPrDetail> {
-      const { root } = projects.baseOf(id);
-      const c = await git.fileCommit(root, sha, CHANGELOG_FILE);
+      const { root, baseBranch } = projects.baseOf(id);
+      // `project` BR-14: a release train's landing commit changes its fragment alone.
+      const c = (await git.fileCommit(root, sha, CHANGELOG_FILE)) ?? (await git.fileCommit(root, sha, FRAGMENTS));
       if (c === null) return { pr: null, files: null };
+      // `project` BR-14: a commit adding a fragment a release folded takes its entries and the release's version.
+      const { folded, releaseOf } = await releases(root, refOf(baseBranch));
+      const releaseSha = releaseOf.get(c.sha);
+      const release = releaseSha === undefined ? null : await git.fileCommit(root, releaseSha, CHANGELOG_FILE);
+      const foldedEntries = releaseSha === undefined ? [] : [...(folded.get(releaseSha) ?? [])].filter(([, a]) => a.sha === c.sha).map(([entry]) => entry);
       let links: ChangelogLink[] = [];
       try {
         links = (await linksOf(root)).filter((l) => l.sha === c.sha);
@@ -217,13 +277,13 @@ export function createJournalService({
       }
       let entries = links.map((l) => l.entry);
       if (links.length === 0) {
-        entries = entriesOf(c);
+        entries = release === null ? entriesOf(c).filter((e) => folded.get(c.sha)?.has(e) !== true) : foldedEntries;
         const lines = entries.map((e) => ({ text: `- ${e}`, sha: c.sha, subject: c.subject, at: c.date, line: 0 }));
         links = changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions);
       }
       const files = await git.commitFiles(root, c.sha);
       return {
-        pr: { sha: c.sha, subject: c.subject, version: await versionOf(root, c), date: c.date, body: c.body, entries, sessionId: links.find((l) => l.sessionId !== null)?.sessionId ?? null },
+        pr: { sha: c.sha, subject: c.subject, version: await versionOf(root, release ?? c), date: c.date, body: c.body, entries, sessionId: links.find((l) => l.sessionId !== null)?.sessionId ?? null },
         files,
       };
     },

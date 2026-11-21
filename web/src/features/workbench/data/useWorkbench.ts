@@ -136,6 +136,19 @@ export function useLandMutation(projectId: string) {
   });
 }
 
+// `workbench` FR-35: the release train of several entries started (`session` BR-56), the list read again so that they read
+// launched at once.
+export function useLaunchTrainMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (worktrees: string[]) => {
+      const { error } = await api.POST("/v1/projects/{id}/landings/train", { params: { path: { id: projectId } }, body: { worktrees } });
+      if (error !== undefined) throw failureOf(error);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),
+  });
+}
+
 // `workbench` FR-34: the land events sent again to the dev agent, how many, and whether its stopped session was resumed.
 export function useRelaunchDevAgentMutation(projectId: string) {
   const queryClient = useQueryClient();

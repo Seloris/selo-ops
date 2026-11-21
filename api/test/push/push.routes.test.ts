@@ -164,6 +164,27 @@ describe("web push", () => {
       expect(ctx.pushes.map((p) => p.payload.body)).toEqual(["Merge due-date"]);
     });
 
+    it("names a release train « Merge {first worktree} +{n-1} » in its body (`session` BR-56)", async () => {
+      // Arrange
+      await register(PHONE);
+      await choose({ states: ["awaiting-answer"] });
+      ctx.seed.project(buildProjectFile());
+      const file = buildSessionFile({ current: buildRun({ phase: "working", request: "Land the release train size-guide +2: the worktrees size-guide, due-date, tags, in this order" }) });
+      ctx.seed.session(file);
+      await createSessionLandingRepository(ctx.db).save({
+        sessionId: file.sessionId, worktree: "size-guide", worktreePath: "/w/size-guide", sha: "abc1234", landedSessionId: null, developingSessionId: null, changelog: null, linkedAt: new Date(),
+      });
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(file, "awaiting-answer");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes.map((p) => p.payload.body)).toEqual(["Merge size-guide +2"]);
+    });
+
     it("pushes again when a session moves from a checked state to another", async () => {
       // Arrange
       await register(PHONE);

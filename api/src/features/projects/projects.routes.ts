@@ -2,7 +2,7 @@ import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
-import { landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, projectFileQuerySchema, projectParamsSchema } from "./projects.schema.js";
+import { landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
@@ -10,6 +10,7 @@ const project = { params: projectParamsSchema };
 const landing = { params: landingParamsSchema };
 const landed = { params: projectParamsSchema, query: landedPrsQuerySchema };
 const landedPr = { params: landedPrParamsSchema };
+const train = { params: projectParamsSchema, body: launchTrainSchema };
 
 // Public, like the whole application (see app.ts).
 export function projectsRoutes({ projects, journal }: { projects: ProjectService; journal: JournalService }): Router {
@@ -65,6 +66,10 @@ export function landRoutes({ land }: { land: LandService }): Router {
     const { params } = inputOf<typeof landing>(res);
     await land.land(params.id, params.worktree);
     res.status(204).end();
+  });
+  router.post("/v1/projects/:id/landings/train", validate(train), async (_req, res) => {
+    const { params, body } = inputOf<typeof train>(res);
+    res.status(201).json(await land.launchTrain(params.id, body.worktrees));
   });
   router.post("/v1/projects/:id/landings/:worktree/launch", validate(landing), async (_req, res) => {
     const { params } = inputOf<typeof landing>(res);

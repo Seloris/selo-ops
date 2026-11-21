@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, optionsApart, orchestratorInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, landingCommandOf, optionsApart, orchestratorInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
 
 // `session` BR-43: the exchange handed to an orchestrator, its newest part within its budget.
@@ -87,6 +87,15 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/never do project work yourself/);
   });
 
+  it("restarts a train refused for one entry without it, whatever the code, and lands a last one alone", () => {
+    // Act
+    const text = devAgentInstructionsOf(place);
+
+    // Assert
+    expect(text).toContain("A train's launch refused with landing_launched, landing_not_ready, landing_orphan or a 404: its detail names the worktree; start the train again without it");
+    expect(text).toContain("when one worktree is left, start its single landing instead, with the title, the body and the command above for one worktree");
+  });
+
   it("designates selo-flow's rules for the landing, « Who lands » and its step 4 in full, never the old selo plugin", () => {
     // Act
     const command = /Land the worktree[^\n]*?never forcing;/.exec(devAgentInstructionsOf(place))?.[0] ?? "";
@@ -149,5 +158,31 @@ describe("optionsApart", () => {
     ["Why — in short — autonomous", "Why — in short — autonomous", null],
   ])("splits %s", (command, request, options) => {
     expect(optionsApart(command)).toEqual({ request, options });
+  });
+});
+
+// `session` BR-56: a release train's request, the single landing's own unchanged.
+describe("landingCommandOf", () => {
+  it("keeps a single worktree's request as it was", () => {
+    // Act
+    const text = landingCommandOf("due-date");
+
+    // Assert
+    expect(text.startsWith("Land the worktree due-date on the base branch")).toBe(true);
+    expect(landingCommandOf(["due-date"])).toBe(text);
+  });
+
+  it("asks a train to land each worktree in order with no bump, then one bump and one rebuild, the hold removed whatever stopped", () => {
+    // Act
+    const text = landingCommandOf(["size-guide", "due-date", "tags"]);
+
+    // Assert
+    expect(text.startsWith("Land the release train size-guide +2: the worktrees size-guide, due-date, tags, in this order")).toBe(true);
+    expect(text).toContain("without its version bump and with no Version: line");
+    expect(text).toContain(".claude/local/rebuild.hold");
+    expect(text).toContain("chore(release): {next}");
+    expect(text).toContain("node scripts/rebuild-dist.mjs when .claude/local/rebuild.pending exists");
+    expect(text).toMatch(/conflict[^.]*stops the train on it/);
+    expect(text).toContain("whatever stopped it");
   });
 });

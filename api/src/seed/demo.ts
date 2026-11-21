@@ -613,10 +613,19 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   landing("wishlist-v1", {
     sha: "9d41e7c", subject: "feat(wishlist): keep products for later", readyAt: at(86_400 * 3), status: "ready", body: "", files: ["web/src/features/wishlist/WishlistPage.tsx"],
   });
+  // `workbench` FR-35: two more « Prêt » entries, so that « Tout merger (3) » shows (`session` BR-56).
+  landing("gift-cards", {
+    sha: "5c2e9b0", subject: "feat(gift-cards): pay with a gift card", readyAt: at(1500), status: "ready", body: "", files: ["web/src/features/checkout/ui/GiftCard.tsx"],
+    changelog: "- Ajouté — Une carte cadeau se règle au paiement.",
+  });
+  landing("dark-mode", {
+    sha: "a81d3f4", subject: "feat(dark-mode): dark theme", readyAt: at(2400), status: "ready", body: "", files: ["web/src/app/theme.css"],
+    changelog: "- Ajouté — Le site suit le thème sombre de l’appareil.",
+  });
   mkdirSync(landingsDir, { recursive: true });
   writeFileSync(join(landingsDir, "broken.json"), "{ \"worktree\": ");
-  // git records the two worktrees still there; wishlist-v1's is gone, so its entry reads « Orphelin ».
-  for (const name of ["size-guide", "one-step-checkout"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
+  // git records the worktrees still there; wishlist-v1's is gone, so its entry reads « Orphelin ».
+  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
 
   // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.
   const whisperDir = join(folders.scratchDir, "whisper");

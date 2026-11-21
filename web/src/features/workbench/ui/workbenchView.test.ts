@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, relaunchAvailability, statusOf, tabOf, waitingOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, relaunchAvailability, statusOf, tabOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -133,5 +133,20 @@ describe("waitingOf (workbench FR-25)", () => {
     ];
     expect(waitingOf(entries).map((e) => e.worktree)).toEqual(["oldest", "newest"]);
     expect(waitingOf([])).toEqual([]);
+  });
+});
+
+describe("trainOf (workbench FR-35)", () => {
+  const waiting = [{ worktree: "a" }, { worktree: "b" }, { worktree: "c" }];
+
+  it("takes every waiting entry while fewer than two are checked", () => {
+    expect(trainOf(waiting, new Set())).toEqual(["a", "b", "c"]);
+    expect(trainOf(waiting, new Set(["b"]))).toEqual(["a", "b", "c"]);
+  });
+
+  it("takes the checked entries still waiting, in the queue's order, once two are", () => {
+    expect(trainOf(waiting, new Set(["c", "a"]))).toEqual(["a", "c"]);
+    // An entry no longer waiting does not count.
+    expect(trainOf(waiting, new Set(["c", "gone"]))).toEqual(["a", "b", "c"]);
   });
 });

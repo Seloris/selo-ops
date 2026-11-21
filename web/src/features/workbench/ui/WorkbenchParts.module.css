@@ -236,12 +236,19 @@
   border-radius: var(--item-radius);
 }
 
-/* `workbench` FR-34: the title, then « Relancer l'agent dev » at the end of the line. */
+/* `workbench` FR-34, FR-35: the title, then « Tout merger » and « Relancer l'agent dev » at the end of the line. */
 .queueHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.queueActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 

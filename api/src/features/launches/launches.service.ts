@@ -8,6 +8,7 @@ import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { SessionService } from "../sessions/sessions.service.js";
+import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
@@ -64,12 +65,22 @@ export function createLaunchService({
   const devAgentOf = async (projectId: string): Promise<string | null> =>
     (await isAgentDisabled(appSettings, projectId, "devAgent")) ? null : ((await devAgentsByProjectOf(appSettings))[projectId] ?? null);
 
-  // `session` BR-49: the id of a landing session of the project open, not archived, neither « Job done » nor « Arrêtée »;
-  // one launched and not yet seen by the export counts (BR-35).
+  // `session` BR-49: a landing session open, not archived, neither « Job done » nor « Arrêtée »; one launched and not yet
+  // seen by the export counts (BR-35).
+  const isRunningLanding = (s: Session) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped";
   const runningLandingSession = async (projectId: string): Promise<string | null> =>
-    (await sessions.list()).sessions.find(
-      (s) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped" && projects.projectIdsHolding([s.folder]).includes(projectId),
-    )?.id ?? null;
+    (await sessions.list()).sessions.find((s) => isRunningLanding(s) && projects.projectIdsHolding([s.folder]).includes(projectId))?.id ?? null;
+
+  // `session` BR-49, BR-56: the landings launched, a release train's entries only while it runs, so that an entry still
+  // « Prêt » once its train ended can be landed again.
+  const launchedLandings = async (list?: SessionsResponse) => {
+    const rows = await landings.list();
+    const counts = new Map<string, number>();
+    for (const r of rows) counts.set(r.sessionId, (counts.get(r.sessionId) ?? 0) + 1);
+    if (rows.every((r) => counts.get(r.sessionId) === 1)) return rows;
+    const running = new Set((list ?? (await sessions.list())).sessions.filter(isRunningLanding).map((s) => s.id));
+    return rows.filter((r) => counts.get(r.sessionId) === 1 || running.has(r.sessionId));
+  };
 
   // `session` BR-49: the projects whose landing launch is under way, marked before its first await, so that two launches
   // racing past launchSession's checks (the person's and the dev agent's) never both start.
@@ -87,15 +98,24 @@ export function createLaunchService({
     for (const reference of attachments.referencesOf(input.attachments ?? [])) {
       if (!input.command.includes(reference)) throw new AppError(400, "attachment_not_in_command", `The command lacks ${reference}`);
     }
-    // `session` BR-47: only a worktree the project's entries name.
-    const landed = input.landing === undefined ? null : projects.landingEntry(projectId, input.landing);
+    // `session` BR-47: only a worktree the project's entries name; several for a release train (BR-56).
+    const isTrain = Array.isArray(input.landing);
+    const landed = (input.landing === undefined ? [] : typeof input.landing === "string" ? [input.landing] : input.landing).map((w) => projects.landingEntry(projectId, w));
+    // `session` BR-56: any entry not « Prêt », orphan or launched refuses the whole train, naming it.
+    if (isTrain) {
+      const orphan = landed.find((e) => e.isOrphan);
+      if (orphan !== undefined) throw new ConflictError("landing_orphan", `git records no worktree at the folder of ${orphan.worktree}`);
+      const notReady = landed.find((e) => e.status !== "ready");
+      if (notReady !== undefined) throw new ConflictError("landing_not_ready", `The entry ${notReady.worktree} is ${notReady.status}`);
+    }
     // `session` BR-49: one landing session per worktree and commit, whoever asks.
-    // shortcut: one that ended before landing keeps its commit refused until a re-squash, and one launched with no session id
-    // known is not recorded, so not refused; upgrade if seen.
-    if (landed !== null && (await landings.list()).some((l) => l.worktreePath === landed.path && l.sha === landed.sha))
-      throw new ConflictError("landing_launched", "A landing session was already launched for this commit");
+    // shortcut: one that ended before landing keeps its commit refused until a re-squash (a train's aside, BR-56), and one
+    // launched with no session id known is not recorded, so not refused; upgrade if seen.
+    const launched = landed.length === 0 ? [] : await launchedLandings();
+    const taken = landed.find((e) => launched.some((l) => l.worktreePath === e.path && l.sha === e.sha));
+    if (taken !== undefined) throw new ConflictError("landing_launched", `A landing session was already launched for the commit of ${taken.worktree}`);
     // So that two landings never write the project's checkout at once.
-    if (landed !== null && (await runningLandingSession(projectId)) !== null) throw new ConflictError("landing_running", "Another landing session of this project is running");
+    if (landed.length > 0 && (await runningLandingSession(projectId)) !== null) throw new ConflictError("landing_running", "Another landing session of this project is running");
     const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
     const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
     // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
@@ -173,13 +193,18 @@ export function createLaunchService({
     }
     // `session` BR-47: the landing, the session it lands, that one looked up at later reads while the export does not
     // show it, and the session that developed the work, its parent on the list, the launcher's link above kept for its
-    // events (BR-41); the session started whatever the record does.
-    if (sessionId !== null && landed !== null) {
-      try {
-        const developingSessionId = projects.developingSession(landed);
-        await landings.save({ sessionId, worktree: landed.worktree, worktreePath: landed.path, sha: landed.sha, landedSessionId: landed.sessionId, developingSessionId, changelog: landed.changelog, linkedAt: clock.now() });
-      } catch (error) {
-        console.error("landing link not recorded:", error instanceof Error ? error.message : error);
+    // events (BR-41); a train one record per entry, its parent the one its launch named (BR-56); the session started
+    // whatever the record does.
+    if (sessionId !== null) {
+      for (const [index, e] of landed.entries()) {
+        try {
+          const developingSessionId = isTrain ? null : projects.developingSession(e);
+          // One millisecond apart, so that a train's rows read back in the order it lands them (`workbench` FR-25).
+          const linkedAt = new Date(clock.now().getTime() + index);
+          await landings.save({ sessionId, worktree: e.worktree, worktreePath: e.path, sha: e.sha, landedSessionId: e.sessionId, developingSessionId, changelog: e.changelog, linkedAt });
+        } catch (error) {
+          console.error("landing link not recorded:", error instanceof Error ? error.message : error);
+        }
       }
     }
     // `session` BR-37: written to the store directly, the session not being listed yet; a failure leaves it unnamed.
@@ -205,6 +230,7 @@ export function createLaunchService({
     // `workbench` FR-11: a landing starting counts as running, its session not known yet.
     isLandingStarting: (projectId: string) => startingLandings.has(projectId),
     runningLandingSession,
+    launchedLandings,
 
     async launch(projectId: string, input: LaunchSession, flags: LaunchFlags = {}): Promise<LaunchedSession> {
       if (input.landing === undefined) return launchSession(projectId, input, flags);

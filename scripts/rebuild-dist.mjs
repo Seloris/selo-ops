@@ -3,6 +3,8 @@
 // and the MSI (copied to `dist/`) when `desktop/` changed. Runs detached; one build at a time, a commit arriving
 // during a build queues one more. Log: `.claude/local/rebuild.log`.
 // `node scripts/rebuild-dist.mjs --force` rebuilds all three, whatever changed.
+// While `.claude/local/rebuild.hold` exists (a release train, `session` BR-56), a call only records `rebuild.pending`;
+// the train removes the hold and runs this script once at its end.
 // shortcut: builds the main checkout's working tree, other sessions' uncommitted edits included; a clean worktree of main once that bites.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, closeSync } from "node:fs";
@@ -13,6 +15,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const local = join(root, ".claude", "local");
 const lockFile = join(local, "rebuild.lock");
 const pendingFile = join(local, "rebuild.pending");
+const holdFile = join(local, "rebuild.hold");
 const stateFile = join(local, "rebuild-state.json");
 const logFile = join(local, "rebuild.log");
 const msiDir = join(root, "desktop", "src-tauri", "target", "release", "bundle", "msi");
@@ -29,6 +32,11 @@ const targets = [
 const args = process.argv.slice(2);
 mkdirSync(local, { recursive: true });
 
+if (held()) {
+  writeFileSync(pendingFile, "");
+  process.exit(0);
+}
+
 if (!args.includes("--run")) {
   // The hook must return at once: the build goes on in a detached process.
   spawn(process.execPath, [fileURLToPath(import.meta.url), "--run", ...args], { cwd: root, detached: true, stdio: "ignore", windowsHide: true }).unref();
@@ -44,7 +52,8 @@ try {
   do {
     rmSync(pendingFile, { force: true });
     rebuild();
-  } while (existsSync(pendingFile));
+    // A hold written mid-build leaves the pending file to the train's end: never a half-landed main rebuilt.
+  } while (existsSync(pendingFile) && !held());
 } finally {
   rmSync(lockFile, { force: true });
 }
@@ -100,6 +109,11 @@ function rebuild() {
     save(state);
     log(`${target.name}: done`);
   }
+}
+
+// A hold older than 2 hours is a dead train's: ignored.
+function held() {
+  return existsSync(holdFile) && Date.now() - statSync(holdFile).mtimeMs < 2 * 3600_000;
 }
 
 // The built commit never moves while a target is skipped: an install at least as recent as the lockfile counts as current.

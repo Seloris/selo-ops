@@ -5,6 +5,12 @@ import type { SessionFile } from "../sessions/sessions.export.js";
 
 // `project` BR-07: a worktree's name, as selo names its entry file; nothing else reaches a path.
 export const WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+// `session` BR-56: a release train's worktrees, at least two, each once.
+export const trainWorktreesSchema = z
+  .array(z.string().regex(WORKTREE_NAME))
+  .min(2)
+  .max(50)
+  .refine((names) => new Set(names).size === names.length, "Each worktree once");
 const SHA = /^[0-9a-f]{4,40}$/i;
 
 // A landing entry, as the selo plugin's landing.mjs writes it: {git-common-dir}/selo/landings/{worktree}.json.

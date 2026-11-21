@@ -55,6 +55,13 @@ export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" |
 export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
   entries.filter((e) => statusOf(e) === "ready" && !e.isLaunched).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
 
+// `workbench` FR-35: the release train « Tout merger » or « Merger la sélection » starts: the checked entries still waiting
+// once two are, else every waiting one, in the queue's order.
+export function trainOf<E extends Pick<LandingEntry, "worktree">>(waiting: E[], checked: ReadonlySet<string>): string[] {
+  const picked = waiting.filter((e) => checked.has(e.worktree)).map((e) => e.worktree);
+  return picked.length >= 2 ? picked : waiting.map((e) => e.worktree);
+}
+
 // `workbench` FR-34: « Relancer l'agent dev » while an entry waits, disabled with its reason while a landing runs or the dev
 // agent is missing or switched off; hidden while nothing waits.
 export type RelaunchAvailability = "hidden" | "running" | "noAgent" | "agentOff" | "ready";

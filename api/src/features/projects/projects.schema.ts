@@ -3,7 +3,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { BLUEPRINT_STATES } from "../sessions/sessions.export.js";
-import { WORKTREE_NAME } from "./projects.landings.js";
+import { trainWorktreesSchema, WORKTREE_NAME } from "./projects.landings.js";
 
 // `project` BR-02: the export's states, in the order the page shows them.
 export const blueprintStateSchema = z.enum(BLUEPRINT_STATES).meta({ id: "BlueprintState" });
@@ -160,8 +160,9 @@ export const landingsResponseSchema = z
     skippedFiles: z.array(z.string()),
     // `workbench` FR-11, `session` BR-49: another landing session of the project runs, so none starts now.
     isLandingRunning: z.boolean(),
-    // `workbench` FR-25: the landing session running now and the worktree it lands, null when none.
-    runningLanding: z.object({ sessionId: z.string(), worktree: z.string() }).nullable(),
+    // `workbench` FR-25: the landing session running now and the worktree it lands (a release train's first), with every
+    // worktree it lands (`session` BR-56), null when none.
+    runningLanding: z.object({ sessionId: z.string(), worktree: z.string(), worktrees: z.array(z.string()) }).nullable(),
   })
   .meta({ id: "LandingsResponse" });
 
@@ -175,6 +176,8 @@ export const ideaSchema = z
 export const ideasResponseSchema = z.object({ ideas: z.array(ideaSchema) }).meta({ id: "IdeasResponse" });
 
 export const landingParamsSchema = z.object({ id: z.string().min(1), worktree: z.string().regex(WORKTREE_NAME) });
+// `workbench` FR-35: the entries of a release train (`session` BR-56), landed oldest first whatever their order here.
+export const launchTrainSchema = z.strictObject({ worktrees: trainWorktreesSchema }).meta({ id: "LaunchTrain" });
 
 // `workbench` FR-26: a commit of the base branch's first-parent line adding an entry to its changelog.
 export const landedPrSchema = z
@@ -369,6 +372,21 @@ registry.registerPath({
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
     409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), or another landing session of the project running (landing_running)"),
+    502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
+    504: problem("Claude Code did not return within 30 s (launch_timeout)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/landings/train",
+  summary: "Start the release train of several « Prêt » entries: one landing session in the project's checkout, in auto mode",
+  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: launchTrainSchema } } } },
+  responses: {
+    201: { description: "The landing session started", content: { "application/json": { schema: launchedSessionSchema } } },
+    400: problem("Fewer than two worktrees, one twice, or not a worktree name"),
+    404: problem("No such project, or no entry for one of the worktrees"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), or another landing session of the project running (landing_running)"),
     502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
     504: problem("Claude Code did not return within 30 s (launch_timeout)"),
   },

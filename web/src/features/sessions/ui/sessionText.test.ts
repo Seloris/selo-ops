@@ -330,6 +330,13 @@ describe("a landing session's title (`session` BR-53)", () => {
     expect(mergeTitleOf("Land the header on mobile")).toBeNull();
     expect(mergeTitleOf(null)).toBeNull();
   });
+
+  it("reads « Merge {first} +{n} » for a release train, from its command or its launch title (`session` BR-56)", () => {
+    // Act, Assert
+    expect(mergeTitleOf("Land the release train gift-cards +2: land each worktree oldest first")).toBe("Merge gift-cards +2");
+    expect(mergeTitleOf("Land gift-cards +2")).toBe("Merge gift-cards +2");
+    expect(requestText(buildSession({ isLanding: true, request: "Land gift-cards +1" }))).toBe("Merge gift-cards +1");
+  });
 });
 
 describe("titleText", () => {

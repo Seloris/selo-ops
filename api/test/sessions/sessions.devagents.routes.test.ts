@@ -1135,7 +1135,7 @@ describe("dev agent", () => {
           expect(refused.status).toBe(409);
           expect(refused.body.code).toBe("landing_running");
           expect(running.isLandingRunning).toBe(true);
-          expect(running.runningLanding).toEqual({ sessionId: LANDING_ID, worktree: WORKTREE });
+          expect(running.runningLanding).toEqual({ sessionId: LANDING_ID, worktree: WORKTREE, worktrees: [WORKTREE] });
           expect(taken.status).toBe(201);
         });
 
@@ -1192,6 +1192,230 @@ describe("dev agent", () => {
         // Assert
         expect(res.status).toBe(404);
         expect(ctx.launches).toEqual([]);
+      });
+    });
+
+    // `session` BR-56, `workbench` FR-35, `dev-agent` BR-11: several « Prêt » entries landed by one session, one bump.
+    describe("a release train", () => {
+      const TRAIN_ID = "7e3a1c58-2d9b-4f60-8b14-a5c2e0d9f731";
+      const OTHER = "size-guide";
+      const THIRD = "dark-mode";
+      const pathOf = (name: string) => `${root}/.claude/worktrees/${name}`;
+      // Two entries, `size-guide` the older one, so that the train lands it first.
+      const twoEntries = () => {
+        seedWorktree();
+        seedWorktree(OTHER);
+        entry();
+        entry({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b", subject: "feat(home): size guide", readyAt: "2026-01-01T09:00:00.000Z" });
+      };
+      const launchTrain = (worktrees: string[]) => request(ctx.app).post(`/v1/projects/${projectId}/landings/train`).send({ worktrees });
+      const runningOf = async () => ((await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { runningLanding: unknown }).runningLanding;
+
+      describe("POST /v1/projects/:id/landings/train", () => {
+        it("starts one landing session for the entries, oldest first, recorded as the landing of each, with no developing parent", async () => {
+          // Arrange
+          twoEntries();
+          ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done" }) }));
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7e3a", sessionId: TRAIN_ID }));
+
+          // Act
+          const res = await launchTrain([WORKTREE, OTHER]).expect(201);
+          file(TRAIN_ID, "working");
+          const sessions = await list();
+
+          // Assert
+          expect(res.body).toMatchObject({ sessionId: TRAIN_ID, folder: root });
+          expect(ctx.launches).toHaveLength(1);
+          expect(ctx.launches[0]!.isAutoMode).toBe(true);
+          expect(ctx.launches[0]!.command).toBe(landingCommandOf([OTHER, WORKTREE]));
+          expect(ctx.launches[0]!.name).toContain(`Land ${OTHER} +1`);
+          const rows = await ctx.db.select({ worktree: sessionLandings.worktree, sessionId: sessionLandings.sessionId, developingSessionId: sessionLandings.developingSessionId }).from(sessionLandings);
+          expect(rows.sort((a, b) => a.worktree.localeCompare(b.worktree))).toEqual([
+            { worktree: OTHER, sessionId: TRAIN_ID, developingSessionId: null },
+            { worktree: WORKTREE, sessionId: TRAIN_ID, developingSessionId: null },
+          ]);
+          expect(sessions.find((s) => s.id === TRAIN_ID)).toMatchObject({ isLanding: true, parentId: null });
+          expect((await landings()).map((e) => (e as unknown as { isLaunched: boolean }).isLaunched)).toEqual([true, true]);
+          expect(await runningOf()).toEqual({ sessionId: TRAIN_ID, worktree: OTHER, worktrees: [OTHER, WORKTREE] });
+        });
+
+        it.each([
+          ["an entry not « Prêt »", "landing_not_ready", (e: typeof entry) => e({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b", status: "failed" })],
+          ["an orphan entry", "landing_orphan", (e: typeof entry) => e({ worktree: OTHER, path: `${root}/.claude/worktrees/gone`, branch: OTHER, sha: "e5f6a7b" })],
+        ])("refuses the whole train for %s, naming its worktree, starting nothing", async (_label, code, given) => {
+          // Arrange
+          seedWorktree();
+          gitRecord(OTHER);
+          entry();
+          given(entry);
+
+          // Act
+          const res = await launchTrain([WORKTREE, OTHER]);
+
+          // Assert
+          expect(res.status).toBe(409);
+          expect(res.body.code).toBe(code);
+          expect(res.body.detail).toContain(OTHER);
+          expect(ctx.launches).toEqual([]);
+          expect(await ctx.db.select().from(sessionLandings)).toEqual([]);
+        });
+
+        it("refuses a train holding an entry whose landing was launched, naming it", async () => {
+          // Arrange
+          twoEntries();
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: FREE_ID }));
+          await request(ctx.app).post(`/v1/projects/${projectId}/landings/${OTHER}/launch`).expect(201);
+
+          // Act
+          const res = await launchTrain([WORKTREE, OTHER]);
+
+          // Assert
+          expect(res.status).toBe(409);
+          expect(res.body.code).toBe("landing_launched");
+          expect(res.body.detail).toContain(OTHER);
+          expect(ctx.launches).toHaveLength(1);
+        });
+
+        it("lands again an entry still « Prêt » once its train ended", async () => {
+          // Arrange
+          twoEntries();
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7e3a", sessionId: TRAIN_ID }));
+          await launchTrain([WORKTREE, OTHER]).expect(201);
+          file(TRAIN_ID, "working");
+          const during = await landings();
+
+          // Act
+          file(TRAIN_ID, "job-done");
+          const after = await landings();
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: FREE_ID }));
+          const again = await request(ctx.app).post(`/v1/projects/${projectId}/landings/${WORKTREE}/launch`);
+
+          // Assert
+          expect(during.every((e) => (e as unknown as { isLaunched: boolean }).isLaunched)).toBe(true);
+          expect(after.some((e) => (e as unknown as { isLaunched: boolean }).isLaunched)).toBe(false);
+          expect(again.status).toBe(201);
+        });
+
+        it("answers 400 for fewer than two worktrees, 404 for one with no entry", async () => {
+          // Arrange
+          twoEntries();
+
+          // Act
+          const one = await launchTrain([WORKTREE]);
+          const unknown = await launchTrain([WORKTREE, "nope"]);
+
+          // Assert
+          expect(one.status).toBe(400);
+          expect(unknown.status).toBe(404);
+          expect(ctx.launches).toEqual([]);
+        });
+      });
+
+      describe("the dev agent's held landings (dev-agent BR-11)", () => {
+        const CHILD_2 = "2f9c4b61-7a0e-4d38-95b2-e1c7a8d3f046";
+        const landPrompts = () => ctx.resumes.map((r) => r.prompt).filter((p) => /Land: worktree|Release train of/.test(p));
+        // A child of the dev agent at work in its own worktree, no entry yet.
+        const childIn = async (sessionId: string, name: string, phase: ExportRun["phase"] = "working") => {
+          seedWorktree(name);
+          await launchChild(DEV_ID, sessionId);
+          return file(sessionId, phase, { root: pathOf(name), repo: `${root}/.git` });
+        };
+
+        it("holds the land events while two children work, then sends one train of the « Prêt » entries once none works", async () => {
+          // Arrange
+          await arrange();
+          const first = await childIn(CHILD_ID, OTHER);
+          const second = await childIn(CHILD_2, THIRD);
+          entry();
+          const watch = ctx.watch();
+
+          // Act
+          await watch.tick();
+          const held = landPrompts();
+          entry({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b", readyAt: "2026-01-01T09:00:00.000Z" });
+          move(first, "job-done", { root: pathOf(OTHER), repo: `${root}/.git` });
+          await watch.tick();
+          const oneLeft = landPrompts();
+          move(second, "awaiting-answer", { root: pathOf(THIRD), repo: `${root}/.git` });
+          await watch.tick();
+          // The dev agent's next run, so that the batch holding the train goes to it.
+          await vi.waitFor(() => expect(ctx.resumes.length).toBeGreaterThan(0));
+          nextRun();
+          await watch.tick();
+
+          // Assert
+          expect(held).toEqual([]);
+          expect(oneLeft).toEqual([]);
+          await vi.waitFor(() => expect(ctx.resumes.some((r) => r.prompt.includes("Release train of"))).toBe(true));
+          const prompt = ctx.resumes.find((r) => r.prompt.includes("Release train of"))!.prompt;
+          expect(prompt).toContain(`worktrees ${OTHER}, ${WORKTREE}`);
+          expect(prompt).toContain("ask the person first");
+          expect(landPrompts().filter((p) => p.includes("Land: worktree"))).toEqual([]);
+        });
+
+        it("lands two parallel children's own entries as one train, the first entry held while the other child works", async () => {
+          // Arrange
+          await arrange();
+          const first = await childIn(CHILD_ID, OTHER);
+          const second = await childIn(CHILD_2, THIRD);
+          const watch = ctx.watch();
+          await watch.tick();
+
+          // Act: the first child registers its entry and ends, the other one works on.
+          entry({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b", readyAt: "2026-01-01T09:00:00.000Z" });
+          move(first, "job-done", { root: pathOf(OTHER), repo: `${root}/.git` });
+          await watch.tick();
+          const held = landPrompts();
+          entry({ worktree: THIRD, path: pathOf(THIRD), branch: THIRD, sha: "c3d4e5f", readyAt: "2026-01-01T11:00:00.000Z" });
+          move(second, "job-done", { root: pathOf(THIRD), repo: `${root}/.git` });
+          await watch.tick();
+          await vi.waitFor(() => expect(ctx.resumes.length).toBeGreaterThan(0));
+          nextRun();
+          await watch.tick();
+
+          // Assert
+          expect(held).toEqual([]);
+          await vi.waitFor(() => expect(ctx.resumes.some((r) => r.prompt.includes("Release train of"))).toBe(true));
+          expect(ctx.resumes.find((r) => r.prompt.includes("Release train of"))!.prompt).toContain(`worktrees ${OTHER}, ${THIRD}`);
+          expect(landPrompts().filter((p) => p.includes("Land: worktree"))).toEqual([]);
+        });
+
+        it("sends the train 60 minutes after the first held entry while the children still work, then nothing again", async () => {
+          // Arrange
+          await arrange();
+          mode("auto");
+          await childIn(CHILD_ID, OTHER);
+          await childIn(CHILD_2, THIRD);
+          entry();
+          const watch = ctx.watch();
+          await watch.tick();
+
+          // Act
+          ctx.clock.set(new Date(ctx.clock.now().getTime() + 59 * 60_000).toISOString());
+          await watch.tick();
+          const before = ctx.resumes.length;
+          ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000).toISOString());
+          await watch.tick();
+
+          // Assert: a single entry goes as BR-07 says.
+          expect(before).toBe(0);
+          await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+          expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: SELO_MODE auto`);
+        });
+
+        it("sends each entry as today while a single child works", async () => {
+          // Arrange
+          await arrange();
+          await childIn(CHILD_ID, OTHER);
+          entry();
+
+          // Act
+          await ctx.watch().tick();
+
+          // Assert
+          await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+          expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: ask the person first`);
+        });
       });
     });
   });

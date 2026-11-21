@@ -239,6 +239,13 @@
       "when": 1795240254333,
       "tag": "0033_project_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795249944446,
+      "tag": "0034_session_landings_train",
+      "breakpoints": true
     }
   ]
 }

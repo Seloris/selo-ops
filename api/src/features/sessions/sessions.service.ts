@@ -827,7 +827,7 @@ export function createSessionService({
         (await landingLinks.list()).map(async (l) => {
           if (l.landedSessionId !== null) return l;
           const found = landedSessionOf(sessions, l.worktreePath, l.sha);
-          if (found !== null) await landingLinks.setLanded(l.sessionId, found).catch((error: unknown) => console.error("landed session not recorded:", error instanceof Error ? error.message : error));
+          if (found !== null) await landingLinks.setLanded(l.sessionId, l.worktreePath, found).catch((error: unknown) => console.error("landed session not recorded:", error instanceof Error ? error.message : error));
           return { ...l, landedSessionId: found };
         }),
       );
@@ -847,8 +847,10 @@ export function createSessionService({
       };
       const baseByRoot = new Map<string, LandingBase>();
       const linkOfLanding = new Map(landingLinksNow.map((l) => [l.sessionId, l]));
+      // `session` BR-56: a session a release train landed takes its own entry's row, not the train's first.
+      const linkOfLanded = new Map([...landingLinksNow].sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime()).flatMap((l) => (l.landedSessionId === null ? [] : [[l.landedSessionId, l] as const])));
       const landingVersionOfSession = (session: { id: string; projectId: string }): Session["landingVersion"] => {
-        const link = linkOfLanding.get(landingOfId.has(session.id) ? session.id : (landedById.get(session.id) ?? ""));
+        const link = landingOfId.has(session.id) ? linkOfLanding.get(session.id) : linkOfLanded.get(session.id);
         if (link === undefined) return null;
         const root = mainRootOf(session.projectId);
         const base = baseByRoot.get(root) ?? baseByRoot.set(root, readLandingBase(root)).get(root);

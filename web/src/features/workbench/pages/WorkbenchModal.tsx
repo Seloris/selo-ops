@@ -46,6 +46,7 @@ import {
   useLandingsQuery,
   useLandMutation,
   useLaunchLandingMutation,
+  useLaunchTrainMutation,
   useRelaunchDevAgentMutation,
   useLaunchQaMutation,
   useLaunchTodoMutation,
@@ -128,6 +129,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const settings = useProjectSettingsQuery(projectId);
   const land = useLandMutation(projectId);
   const launchLanding = useLaunchLandingMutation(projectId);
+  const launchTrain = useLaunchTrainMutation(projectId);
   const relaunch = useRelaunchDevAgentMutation(projectId);
   const remove = useRemoveLandingMutation(projectId);
   const openFolder = useOpenWorktreeMutation(projectId);
@@ -247,6 +249,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const startLanding = (e: LandingEntry) =>
     launchLanding.mutate(e.worktree, {
       onSuccess: () => showToast(t("workbench.launch.toast"), "done"),
+      onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
+    });
+  // `workbench` FR-35: the release train started says so; a refusal is worded by its code, as FR-11's.
+  const startTrain = (worktrees: string[]) =>
+    launchTrain.mutate(worktrees, {
+      onSuccess: () => showToast(t("workbench.train.toast", { count: worktrees.length }), "done"),
       onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
     });
   // `workbench` FR-34: the land events sent again say how many, and the stopped session resumed; a refusal is worded by its code.
@@ -459,6 +467,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           running={landings.data.runningLanding}
           waiting={waiting}
           isAuto={mode === "auto"}
+          isLandingRunning={landings.data.isLandingRunning}
+          isTrainPending={launchTrain.isPending}
+          onTrain={startTrain}
           relaunch={
             <RelaunchButton
               availability={relaunchAvailability(waiting.length, landings.data.isLandingRunning, agent)}
