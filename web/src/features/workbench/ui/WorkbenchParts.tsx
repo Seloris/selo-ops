@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { components } from "../../../api/schema.d.ts";
 import { diffRows } from "../../../shared/lib/diffRows.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
-import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { DiffTable } from "../../../shared/ui/DiffTable.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
@@ -13,7 +13,7 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
 import { startsFolded, type PrFile } from "./prFiles.ts";
-import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry, type LaunchAvailability, type RunningLanding } from "./workbenchView.ts";
+import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, type Idea, type LandAvailability, type LandingEntry, type LaunchAvailability, type RelaunchAvailability, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 const ageOf = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
@@ -384,6 +384,23 @@ export function LandButtons({
   );
 }
 
+// `workbench` FR-34: « Relancer l'agent dev ({n}) », its reason on hover while disabled.
+const RELAUNCH_REASONS: Record<Exclude<RelaunchAvailability, "hidden" | "ready">, MessageKey> = {
+  running: "workbench.launch.running",
+  noAgent: "workbench.land.noAgent",
+  agentOff: "workbench.relaunch.agentOff",
+};
+
+export function RelaunchButton({ availability, count, isPending, onRelaunch }: { availability: RelaunchAvailability; count: number; isPending: boolean; onRelaunch(): void }) {
+  if (availability === "hidden") return null;
+  const reason = availability === "ready" ? undefined : t(RELAUNCH_REASONS[availability]);
+  return (
+    <Button size="sm" variant="quiet" disabled={availability !== "ready" || isPending} title={reason} onClick={onRelaunch}>
+      {t("workbench.relaunch.button", { count })}
+    </Button>
+  );
+}
+
 // `workbench` FR-25: the landing running now, then the entries waiting, oldest first; « en attente » in mode « Auto », their
 // land buttons otherwise; nothing when there is neither.
 export function LandingQueue({
@@ -391,19 +408,24 @@ export function LandingQueue({
   waiting,
   isAuto,
   actionsOf,
+  relaunch,
 }: {
   running: RunningLanding;
   waiting: LandingEntry[];
   isAuto: boolean;
   actionsOf(entry: LandingEntry): ReactNode;
+  relaunch: ReactNode;
 }) {
   const titleId = useId();
   if (running === null && waiting.length === 0) return null;
   return (
     <section className={styles.queue} aria-labelledby={titleId}>
-      <h3 id={titleId} className={styles.heading}>
-        {t("workbench.queue.title")}
-      </h3>
+      <div className={styles.queueHead}>
+        <h3 id={titleId} className={styles.heading}>
+          {t("workbench.queue.title")}
+        </h3>
+        {relaunch}
+      </div>
       <ol className={styles.queueList}>
         {running !== null && (
           <li className={styles.queueItem}>

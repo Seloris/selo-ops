@@ -35,6 +35,8 @@ export function createLandService({
   launchedLandings,
   isLandingStarting,
   runningLandingSession,
+  isDevAgentOff,
+  relaunchLands,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write">;
   projects: Pick<ProjectService, "readyLandings" | "landingEntry" | "landings" | "rootOf">;
@@ -49,12 +51,22 @@ export function createLandService({
   isLandingStarting: (projectId: string) => boolean;
   // `workbench` FR-11, FR-25: the landing session of the project running now, if any.
   runningLandingSession: (projectId: string) => Promise<string | null>;
+  // `workbench` FR-34: the dev agent switched off (`dev-agent` BR-06), and its lands queued again, resumed when stopped.
+  isDevAgentOff: (projectId: string) => Promise<boolean>;
+  relaunchLands: (devAgentId: string, lands: { key: string; land: Land }[]) => Promise<{ added: number; isResumed: boolean }>;
 }) {
   const landOf = (e: { worktree: string; sha: string; branch: string; subject: string }, how: LandHow): Land => ({ worktree: e.worktree, sha: e.sha, branch: e.branch, subject: e.subject, how });
 
   const requested = storeOf(appSettings, LANDS_REQUESTED, sentSchema, []);
   // Read only: the orchestrator queue writes it (`dev-agent` BR-07).
   const sentKeys = async () => sentKeysOf(sentSchema.safeParse(await appSettings.read(LANDS_SENT)).data ?? []);
+  const launchedKeys = async () => new Set((await launchedLandings()).map((l) => `${l.worktreePath}@${l.sha}`));
+  // `dev-agent` BR-07: a project's « Prêt » entries whose landing session was not launched, each with its land event; the
+  // mode in the key, so that an entry sent `ask`, then switched to `auto`, is sent its `now` once.
+  const landsOf = (projectId: string, ready: { worktree: string; sha: string; branch: string; subject: string; path: string }[], launched: Set<string>) => {
+    const how: LandHow = modeOf(projectId) === "auto" ? "now" : "ask";
+    return ready.filter((e) => !launched.has(`${e.path}@${e.sha}`)).map((e) => ({ key: `${keyOf(projectId, e)}:${how}`, land: landOf(e, how) }));
+  };
 
   return {
     // `workbench` FR-02, FR-04, FR-25: the entries, each with its « Merger » sent and the last event sent for its commit, and
@@ -119,15 +131,27 @@ export function createLandService({
       const byProject = await devAgentsByProject();
       const ids = new Set(Object.keys(byProject));
       if (ids.size === 0) return [];
-      const launched = new Set((await launchedLandings()).map((l) => `${l.worktreePath}@${l.sha}`));
-      return projects.readyLandings(ids).flatMap(({ projectId, entries: ready }) => {
+      const launched = await launchedKeys();
+      return projects.readyLandings(ids).flatMap(({ projectId, entries }) => {
         const devAgentId = byProject[projectId];
-        const entries = ready.filter((e) => !launched.has(`${e.path}@${e.sha}`));
-        if (devAgentId === undefined || entries.length === 0) return [];
-        const how: LandHow = modeOf(projectId) === "auto" ? "now" : "ask";
-        // The mode in the key: an entry sent `ask`, then switched to `auto`, is sent its `now` once.
-        return entries.map((e) => ({ key: `${keyOf(projectId, e)}:${how}`, devAgentId, land: landOf(e, how) }));
+        return devAgentId === undefined ? [] : landsOf(projectId, entries, launched).map((l) => ({ ...l, devAgentId }));
       });
+    },
+
+    // `workbench` FR-34: the land events Selo Ops sends on its own (`dev-agent` BR-07), sent again for each entry waiting,
+    // never for one launched, the dev agent resumed when it reads « Arrêtée »; refused where the button is disabled.
+    async relaunch(projectId: string): Promise<{ count: number; isResumed: boolean }> {
+      const devAgentId = (await devAgentsByProject())[projectId];
+      if (devAgentId === undefined) throw new ConflictError("no_dev_agent", "No dev agent is recorded for this project");
+      if (await isDevAgentOff(projectId)) throw new ConflictError("agent_disabled", "The dev agent is switched off");
+      if ((await runningLandingSession(projectId)) !== null || isLandingStarting(projectId)) throw new ConflictError("landing_running", "A landing session of the project runs");
+      const ready = projects.readyLandings(new Set([projectId])).flatMap((g) => g.entries);
+      // An entry the person said yes to (« Merger », FR-04) is sent their yes again, never a question they already answered.
+      const asked = new Set(await requested((keys) => keys));
+      const lands = landsOf(projectId, ready, await launchedKeys()).map((l) => (asked.has(keyOf(projectId, l.land)) ? { ...l, land: { ...l.land, how: "yes" as const } } : l));
+      if (lands.length === 0) throw new ConflictError("nothing_waiting", "No « Prêt » entry waits for its landing");
+      const { added, isResumed } = await relaunchLands(devAgentId, lands);
+      return { count: added, isResumed };
     },
   };
 }

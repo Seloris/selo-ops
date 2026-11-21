@@ -46,6 +46,7 @@ import {
   useLandingsQuery,
   useLandMutation,
   useLaunchLandingMutation,
+  useRelaunchDevAgentMutation,
   useLaunchQaMutation,
   useLaunchTodoMutation,
   useOpenWorktreeMutation,
@@ -69,8 +70,8 @@ import { launchBlock, type TodoItem, type TodoSize } from "../ui/todoView.ts";
 import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
 import { RecapCard } from "../ui/RecapCard.tsx";
 import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
-import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList, LandButtons, LandedDetail, LandedList, LandingQueue } from "../ui/WorkbenchParts.tsx";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, tabOf, waitingOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
+import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList, LandButtons, LandedDetail, LandedList, LandingQueue, RelaunchButton } from "../ui/WorkbenchParts.tsx";
+import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, relaunchAvailability, tabOf, waitingOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -127,6 +128,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const settings = useProjectSettingsQuery(projectId);
   const land = useLandMutation(projectId);
   const launchLanding = useLaunchLandingMutation(projectId);
+  const relaunch = useRelaunchDevAgentMutation(projectId);
   const remove = useRemoveLandingMutation(projectId);
   const openFolder = useOpenWorktreeMutation(projectId);
   const launch = useLaunchSessionMutation();
@@ -246,6 +248,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     launchLanding.mutate(e.worktree, {
       onSuccess: () => showToast(t("workbench.launch.toast"), "done"),
       onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
+    });
+  // `workbench` FR-34: the land events sent again say how many, and the stopped session resumed; a refusal is worded by its code.
+  const relaunchDevAgent = () =>
+    relaunch.mutate(undefined, {
+      onSuccess: ({ count, isResumed }) =>
+        showToast(count === 0 ? t("workbench.relaunch.alreadyQueued") : tn("workbench.relaunch.toast", count), "done", isResumed ? t("workbench.relaunch.resumed") : undefined),
+      onError: (error) => showToast(t("workbench.relaunch.failed", { reason: errorText(codeOf(error)) }), "danger"),
     });
   // `workbench` FR-20, FR-21: added at the end of the list, or edited; a refused write keeps the form with its reason.
   const saveTodo = (fields: TodoFields) => {
@@ -439,6 +448,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     }
     if (landings.isPending) return <LoadingState>{t("workbench.page.loading")}</LoadingState>;
     if (!landings.data) return <ErrorMessage>{t("workbench.page.error", { message: errorText(codeOf(landings.error)) })}</ErrorMessage>;
+    const waiting = waitingOf(entries);
     return (
       <>
         {landings.isError && <ErrorMessage>{t("workbench.page.stale", { message: errorText(codeOf(landings.error)) })}</ErrorMessage>}
@@ -447,8 +457,16 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         )}
         <LandingQueue
           running={landings.data.runningLanding}
-          waiting={waitingOf(entries)}
+          waiting={waiting}
           isAuto={mode === "auto"}
+          relaunch={
+            <RelaunchButton
+              availability={relaunchAvailability(waiting.length, landings.data.isLandingRunning, agent)}
+              count={waiting.length}
+              isPending={relaunch.isPending}
+              onRelaunch={relaunchDevAgent}
+            />
+          }
           actionsOf={(e) => (
             <LandButtons
               entry={e}

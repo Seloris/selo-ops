@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, statusOf, tabOf, waitingOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, relaunchAvailability, statusOf, tabOf, waitingOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -84,6 +84,18 @@ describe("workbenchView", () => {
     expect(launchAvailability({ ...ready, status: "landing" })).toBe("hidden");
     expect(launchAvailability({ ...ready, status: "failed" })).toBe("hidden");
     expect(launchAvailability({ ...ready, isOrphan: true })).toBe("hidden");
+  });
+
+  it("shows « Relancer l'agent dev » while an entry waits, disabled while a landing runs or the dev agent is missing or off", () => {
+    const agent = { sessionId: "s1", isEnabled: true };
+    expect(relaunchAvailability(2, false, agent)).toBe("ready");
+    expect(relaunchAvailability(0, false, agent)).toBe("hidden");
+    expect(relaunchAvailability(1, true, agent)).toBe("running");
+    expect(relaunchAvailability(1, false, { sessionId: null, isEnabled: true })).toBe("noAgent");
+    expect(relaunchAvailability(1, false, undefined)).toBe("noAgent");
+    expect(relaunchAvailability(1, false, { ...agent, isEnabled: false })).toBe("agentOff");
+    expect(errorText("nothing_waiting")).toBe("aucune PR n'attend son merge");
+    expect(errorText("agent_disabled")).toBe("l'agent dev est désactivé");
   });
 
   it("titles an idea by its title, else its text cut", () => {

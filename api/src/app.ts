@@ -44,7 +44,7 @@ import { createInstalledPluginReader } from "./features/sessions/sessions.plugin
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
-import { createAgents } from "./features/sessions/sessions.agents.js";
+import { createAgents, isAgentDisabled } from "./features/sessions/sessions.agents.js";
 import { createSleepers, sleeperIdsOf, sleepersByProjectOf } from "./features/sessions/sessions.sleepers.js";
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
@@ -233,7 +233,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     }
   };
   // `dev-agent` BR-07, `workbench` FR-04, FR-11: the queue is reached at call time, once built.
-  const land = createLandService({ appSettings, projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l), launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: () => sessionLandings.list(), isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession });
+  const land = createLandService({ appSettings, projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l), launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: () => sessionLandings.list(), isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, isDevAgentOff: (projectId) => isAgentDisabled(appSettings, projectId, "devAgent"), relaunchLands: (devAgentId, lands) => orchestratorEvents.relaunchLands(devAgentId, lands) });
   app.use(landRoutes({ land }));
   app.use(launchesRoutes({ launches }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: () => land.pending() }, clock, debounce: eventDebounce });

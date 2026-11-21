@@ -2455,6 +2455,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/landings/relaunch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the project's dev agent again the land events of every « Prêt » entry waiting, resuming it when it is stopped */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The land events added, one per entry waiting not already in the queue, and whether the dev agent was resumed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RelaunchResponse"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No dev agent recorded (no_dev_agent), the dev agent switched off (agent_disabled), a landing session of the project running (landing_running), or no « Prêt » entry waiting (nothing_waiting) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/landings/{worktree}/land": {
         parameters: {
             query?: never;
@@ -4763,6 +4819,10 @@ export interface components {
             lastSent: "now" | "ask" | null;
             isLaunched: boolean;
             sessionId: string | null;
+        };
+        RelaunchResponse: {
+            count: number;
+            isResumed: boolean;
         };
         IdeasResponse: {
             ideas: components["schemas"]["Idea"][];

@@ -3072,6 +3072,21 @@
           "sessionId"
         ]
       },
+      "RelaunchResponse": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "isResumed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "count",
+          "isResumed"
+        ]
+      },
       "IdeasResponse": {
         "type": "object",
         "properties": {
@@ -7223,6 +7238,54 @@
           },
           "404": {
             "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/landings/relaunch": {
+      "post": {
+        "summary": "Send the project's dev agent again the land events of every « Prêt » entry waiting, resuming it when it is stopped",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The land events added, one per entry waiting not already in the queue, and whether the dev agent was resumed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelaunchResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No dev agent recorded (no_dev_agent), the dev agent switched off (agent_disabled), a landing session of the project running (landing_running), or no « Prêt » entry waiting (nothing_waiting)",
             "content": {
               "application/problem+json": {
                 "schema": {

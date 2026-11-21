@@ -136,6 +136,19 @@ export function useLandMutation(projectId: string) {
   });
 }
 
+// `workbench` FR-34: the land events sent again to the dev agent, how many, and whether its stopped session was resumed.
+export function useRelaunchDevAgentMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/v1/projects/{id}/landings/relaunch", { params: { path: { id: projectId } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),
+  });
+}
+
 // `workbench` FR-11: the landing session started, the list read again so that the entry reads launched at once.
 export function useLaunchLandingMutation(projectId: string) {
   const queryClient = useQueryClient();

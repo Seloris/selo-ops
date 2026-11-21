@@ -157,6 +157,10 @@ export function storeOf<T>(appSettings: Pick<AppSettingsRepository, "read" | "wr
   };
 }
 
+// `workbench` FR-34: the same land, worktree, commit and how, already waiting in a queue.
+const isQueued = (events: OrchestratorEvent[], land: LandEvent["land"]) =>
+  events.some((e) => "land" in e && e.land.worktree === land.worktree && e.land.sha === land.sha && e.land.how === land.how);
+
 // Only the events sent, still first in the queue: those queued meanwhile stay.
 export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.slice(0, sent.length)) === JSON.stringify(sent) ? kept.slice(sent.length) : kept);
 
@@ -246,7 +250,7 @@ export function createOrchestratorEvents({
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
   parents: Pick<SessionParentRepository, "list">;
   stops: Pick<SessionStopRepository, "list">;
-  sessions: Pick<SessionService, "reply" | "runlessRootOf">;
+  sessions: Pick<SessionService, "reply" | "runlessRootOf" | "list">;
   devAgents: DevAgentEvents;
   clock: Clock;
   debounce?: EventDebounce | undefined;
@@ -269,6 +273,32 @@ export function createOrchestratorEvents({
   return {
     // `workbench` FR-04: the person's yes from the Dashboard Projet, an event of its own, kept while the dev agent is off.
     queueLand: (devAgentId: string, land: LandEvent["land"]) => update((queue) => ({ ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { land }] })),
+
+    // `workbench` FR-34, `dev-agent` BR-07: the person's relaunch: each land not already waiting in the queue is added and
+    // recorded as sent, so that the tick adds no second one; a dev agent « Arrêtée » that can take a reply is resumed as
+    // « Reprendre » does (`sessions-live` FR-125), its events then sent by the tick; one at work gets them once its turn ends.
+    async relaunchLands(devAgentId: string, lands: { key: string; land: LandEvent["land"] }[]): Promise<{ added: number; isResumed: boolean }> {
+      let added = 0;
+      await update((queue) => {
+        const waiting = queue[devAgentId] ?? [];
+        const fresh = lands.filter((l) => !isQueued(waiting, l.land)).map((l) => ({ land: l.land }));
+        added = fresh.length;
+        return { ...queue, [devAgentId]: [...waiting, ...fresh] };
+      });
+      await sent((before) => [...before, ...lands.map((l) => l.key).filter((k) => !before.includes(k))].slice(-LANDS_SENT_MAX));
+      const session = (await sessions.list()).sessions.find((s) => s.id === devAgentId);
+      if (session?.state !== "stopped" || !session.canReply) return { added, isResumed: false };
+      try {
+        await sessions.reply(devAgentId, { prompt: `${AGENT_RESUME_TITLE}${devAgents.footer}`, runId: session.runId });
+        return { added, isResumed: true };
+      } catch (error) {
+        // A reply already on its way resumes it as well (as `dev-agent` BR-06's switch-on reads it).
+        if (error instanceof ConflictError && error.code === "reply_in_progress") return { added, isResumed: true };
+        // The events stay queued: the tick sends them once it can be resumed.
+        console.error(`dev agent ${devAgentId} not resumed for its relaunch:`, messageOf(error));
+        return { added, isResumed: false };
+      }
+    },
 
     // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off; a bug's fix refused while one waits unsent,
     // checked and added in one change of the store, so that two hand-offs at once never both pass.
@@ -325,7 +355,8 @@ export function createOrchestratorEvents({
             for (const { devAgentId, land } of lands) added.push({ parentId: devAgentId, event: { land } });
             const queue = await update((before) => {
               const next: Queue = { ...before };
-              for (const { parentId, event } of added) next[parentId] = [...(next[parentId] ?? []), event];
+              // `workbench` FR-34: a land a relaunch queued meanwhile is never queued twice.
+              for (const { parentId, event } of added) if (!("land" in event) || !isQueued(next[parentId] ?? [], event.land)) next[parentId] = [...(next[parentId] ?? []), event];
               for (const id of Object.keys(next)) {
                 // `dev-agent` BR-04: kept while closed, or unlisted between two reads, until Selo Ops forgets it (BR-02).
                 if (devAgentIds.has(id)) continue;

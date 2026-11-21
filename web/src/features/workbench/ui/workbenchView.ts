@@ -55,6 +55,17 @@ export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" |
 export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
   entries.filter((e) => statusOf(e) === "ready" && !e.isLaunched).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
 
+// `workbench` FR-34: « Relancer l'agent dev » while an entry waits, disabled with its reason while a landing runs or the dev
+// agent is missing or switched off; hidden while nothing waits.
+export type RelaunchAvailability = "hidden" | "running" | "noAgent" | "agentOff" | "ready";
+
+export function relaunchAvailability(waiting: number, isLandingRunning: boolean, agent: { sessionId: string | null; isEnabled: boolean } | undefined): RelaunchAvailability {
+  if (waiting === 0) return "hidden";
+  if (isLandingRunning) return "running";
+  if (agent?.sessionId == null) return "noAgent";
+  return agent.isEnabled ? "ready" : "agentOff";
+}
+
 // `workbench` FR-04: « Demandé à l'agent dev » on a « Prêt » entry whose « Merger » was sent.
 export const isAsked = (e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested">) => e.isRequested && statusOf(e) === "ready";
 
@@ -93,6 +104,8 @@ const REFUSALS: Record<string, MessageKey> = {
   launch_failed: "workbench.error.launchFailed",
   launch_timeout: "workbench.error.launchTimeout",
   landing_running: "workbench.error.landingRunning",
+  nothing_waiting: "workbench.error.nothingWaiting",
+  agent_disabled: "workbench.error.agentOff",
   already_queued: "workbench.error.alreadyQueued",
   bug_not_open: "workbench.error.bugNotOpen",
   bug_fix_elsewhere: "workbench.error.bugElsewhere",

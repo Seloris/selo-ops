@@ -236,6 +236,15 @@
   border-radius: var(--item-radius);
 }
 
+/* `workbench` FR-34: the title, then « Relancer l'agent dev » at the end of the line. */
+.queueHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .queueList {
   display: grid;
   gap: 6px;

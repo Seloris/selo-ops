@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.75 — 2026-11-21
+
+- Ajouté — Dans l'onglet PR du Dashboard Projet, « Relancer l'agent dev » renvoie à l'agent dev les merges en attente qu'il n'a pas traités (événement manqué, agent arrêté ou occupé), en reprenant sa session si elle est arrêtée.
+
 ## 0.74 — 2026-11-21
 
 - Ajouté — On joint des images (PNG, JPG, WebP, GIF) ou des PDF à « Répondre », à « Dev maintenant » et « Libre » et à la demande de « Nouvelle session », par glisser-déposer, collage ou le trombone « Joindre » ; Claude les lit, et la conversation les montre en vignettes. ([blueprint](blueprints/2026-11-21-chat-attachments.md))

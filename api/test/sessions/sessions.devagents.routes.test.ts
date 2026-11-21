@@ -7,7 +7,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -721,6 +721,129 @@ describe("dev agent", () => {
         // Assert
         expect(res.status).toBe(409);
         expect(res.body.code).toBe("no_dev_agent");
+      });
+    });
+
+    // `workbench` FR-34: « Relancer l'agent dev » sends the land events again, one per entry waiting.
+    describe("POST /v1/projects/:id/landings/relaunch", () => {
+      const relaunch = () => request(ctx.app).post(`/v1/projects/${projectId}/landings/relaunch`);
+      const OTHER = { worktree: "size-guide", branch: "size-guide", sha: "e5f6a7b" };
+      const other = () => ({ ...OTHER, path: `${root}/.claude/worktrees/size-guide` });
+
+      it("queues again the land event already sent for each entry waiting, once however often it is clicked, and the tick adds none", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        await ctx.watch().tick();
+        await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+        await vi.waitFor(async () => expect(await queued()).toEqual({}));
+
+        // Act
+        const res = await relaunch().expect(200);
+        const again = await relaunch().expect(200);
+        await ctx.watch().tick();
+
+        // Assert
+        expect(res.body).toEqual({ count: 1, isResumed: false });
+        expect(again.body).toEqual({ count: 0, isResumed: false });
+        expect(await landsQueued()).toEqual([{ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "ask" } }]);
+      });
+
+      it("records an entry the tick never sent as sent, so that the next tick queues no second event", async () => {
+        // Arrange
+        await arrange();
+        entry();
+
+        // Act
+        await relaunch().expect(200);
+        await ctx.watch().tick();
+
+        // Assert
+        expect(await landsQueued()).toHaveLength(1);
+        const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "devAgentLandsSent"));
+        expect(row?.value).toEqual([`${projectId}:${WORKTREE}@a1b2c3d:ask`]);
+      });
+
+      it("sends the person's yes again for an entry they said yes to with « Merger », never a question again", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        await request(ctx.app).post(`/v1/projects/${projectId}/landings/${WORKTREE}/land`).expect(204);
+        await vi.waitFor(async () => expect(await landsQueued()).toHaveLength(1));
+        await ctx.db.delete(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
+
+        // Act
+        await relaunch().expect(200);
+
+        // Assert
+        expect(await landsQueued()).toEqual([{ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "yes" } }]);
+      });
+
+      it("tells it to land at once in mode auto, and never for an entry whose landing session was launched", async () => {
+        // Arrange
+        await arrange();
+        mode("auto");
+        seedWorktree(OTHER.worktree);
+        entry();
+        entry(other());
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: "6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936" }));
+        await request(ctx.app).post(`/v1/projects/${projectId}/landings/${OTHER.worktree}/launch`).expect(201);
+        file("6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936", "job-done");
+
+        // Act
+        const res = await relaunch().expect(200);
+
+        // Assert
+        expect(res.body.count).toBe(1);
+        expect(await landsQueued()).toEqual([{ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "now" } }]);
+      });
+
+      it("resumes a dev agent the person stopped, as « Reprendre » does, then sends it the land event", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        await request(ctx.app).post(`/v1/sessions/${DEV_ID}/stop`).expect(204);
+
+        // Act
+        const res = await relaunch().expect(200);
+
+        // Assert
+        expect(res.body).toEqual({ count: 1, isResumed: true });
+        expect(ctx.resumes).toHaveLength(1);
+        expect(ctx.resumes[0]!.prompt.startsWith(AGENT_RESUME_TITLE)).toBe(true);
+        expect(await landsQueued()).toHaveLength(1);
+      });
+
+      it.each([
+        ["no entry waiting", "nothing_waiting", async () => arrange()],
+        ["the dev agent switched off", "agent_disabled", async () => {
+          await arrange();
+          entry();
+          await request(ctx.app).put(`/v1/projects/${projectId}/agents/devAgent`).send({ isEnabled: false });
+        }],
+        ["no dev agent recorded", "no_dev_agent", async () => {
+          seedWorktree();
+          entry();
+        }],
+        ["a landing session of the project running", "landing_running", async () => {
+          await arrange();
+          seedWorktree(OTHER.worktree);
+          entry();
+          entry(other());
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: "6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936" }));
+          await request(ctx.app).post(`/v1/projects/${projectId}/landings/${OTHER.worktree}/launch`).expect(201);
+        }],
+      ])("answers 409 for %s, queuing nothing", async (_label, code, given) => {
+        // Arrange
+        await given();
+
+        // Act
+        const res = await relaunch();
+
+        // Assert
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe(code);
+        expect(await landsQueued()).toEqual([]);
       });
     });
 
