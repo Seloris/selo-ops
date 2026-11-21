@@ -4119,6 +4119,7 @@ export interface components {
             hasScreen: boolean;
             runId: string;
             canReply: boolean;
+            replyBlock: components["schemas"]["ReplyBlock"];
             isOutsideSelo: boolean;
             writtenBy: string | null;
             /** Format: date-time */
@@ -4201,6 +4202,8 @@ export interface components {
             settled: boolean;
             partial: boolean;
         } | null;
+        /** @enum {string|null} */
+        ReplyBlock: "archived" | "cli_off" | "working" | "waiting" | "held" | "replied" | "gone" | null;
         Project: {
             id: string;
             name: string;

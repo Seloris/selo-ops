@@ -8,6 +8,7 @@ import { AgentButtons } from "./AgentControls.tsx";
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
+import { InlineReplyButton, InlineReplyField } from "./InlineReply.tsx";
 import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
@@ -132,7 +133,7 @@ export function SessionCards({
             </button>
             {subSessions.length > 0 && (
               <div className={styles.command}>
-                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} />
+                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} />
               </div>
             )}
             {hasNotifySwitch(s, actions.flags) && (
@@ -153,6 +154,7 @@ export function SessionCards({
               {!isLaunch(s) && (
                 <>
                   <CommitYesButton session={s} onYes={actions.onYesCommit} busyId={actions.replyingId} />
+                  <InlineReplyButton session={s} place="card" reply={actions.inlineReply} />
                   <Button variant="primary" size="sm" title={t("sessions.actions.open")} onClick={() => actions.onResume(s)}>
                     <OpenIcon />
                     {t("sessions.actions.openShort")}
@@ -186,6 +188,7 @@ export function SessionCards({
                 </span>
               )}
             </div>
+            <InlineReplyField session={s} place="card" reply={actions.inlineReply} />
           </li>
         );
       })}

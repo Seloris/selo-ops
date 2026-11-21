@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actionOf, bugRequestOf, chosenAfter, cutTitle, freeRequestOf, maxOf, MULTI_MAX, multiActionStates, multiErrorText, openingAction, todoOfText } from "./multiAction.ts";
 
-const idle = { canReply: true, state: "turn-ended", origin: "cli" } as const;
+const idle = { replyBlock: null } as const;
 const base = { where: "detail" as const, target: idle, hasDevAgent: true, isCliOff: false, isAgentOff: false };
 
 describe("cutTitle (project BR-09, todo BR-05)", () => {
@@ -57,12 +57,12 @@ describe("multiActionStates (project BR-09, sessions-live FR-115, workbench FR-2
   });
 
   it("blocks « Envoyer » of « Dev maintenant » with FR-66's reasons, the other actions open", () => {
-    const working = multiActionStates({ ...base, target: { canReply: false, state: "working", origin: "cli" } });
+    const working = multiActionStates({ ...base, target: { replyBlock: "working" } });
     expect(working.dev).toEqual({ isOff: false, reason: "La session travaille encore" });
     expect(working.free).toEqual(working.dev);
     expect(working.idea.reason).toBeNull();
-    expect(multiActionStates({ ...base, target: { canReply: false, state: "awaiting-answer", origin: "cli" } }).dev.reason).toContain("attend ta réponse");
-    expect(multiActionStates({ ...base, target: { canReply: false, state: "turn-ended", origin: "app" } }).dev.reason).toContain("app Claude");
+    expect(multiActionStates({ ...base, target: { replyBlock: "waiting" } }).dev.reason).toContain("attend ta réponse");
+    expect(multiActionStates({ ...base, target: { replyBlock: "held" } }).dev.reason).toContain("app Claude");
   });
 
   it("blocks it while the CLI mode is off, then while the dev agent is switched off", () => {

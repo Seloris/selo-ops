@@ -101,6 +101,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     hasScreen: false,
     runId: "run-1",
     canReply: false,
+    replyBlock: "working",
     isOutsideSelo: false,
     writtenBy: null,
     createdAt: ago(60),

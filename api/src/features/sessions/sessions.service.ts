@@ -14,7 +14,7 @@ import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
 import { autoCompactWindowsOf } from "./sessions.compact.js";
 import type { SettingsFile } from "../settings/settings.file.js";
-import { isPidAlive, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
+import { isPidAlive, resumeFolderOf, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
 import { landedSessionOf, landingVersionOf, readLandingBase, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
@@ -22,7 +22,7 @@ import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
-import { closeBlockerSchema, type CloseBlocker, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionScreen, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { closeBlockerSchema, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionScreen, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -163,6 +163,26 @@ const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== u
 // `session` BR-40, BR-49: a landing session open, not archived, neither « Job done » nor « Arrêtée ».
 const isLandingRunning = (s: Session) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped";
 const REPLY_STATES = new Set<Session["state"]>(["awaiting-commit", "turn-ended", "job-done", "stopped"]);
+const WORKING_STATES = new Set<Session["state"]>(["working", "starting", "start-blocked"]);
+const WAITING_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission"]);
+
+// `session` BR-28: a live process holds the session outside the background (the desktop app, a terminal), or a reply
+// already went to its current run.
+interface ReplyHold {
+  isHeld: boolean;
+  isReplied: boolean;
+}
+
+// `session` BR-54: the first reason that holds, the CLI mode aside (the list adds it); `canResume` asked last, since it may
+// test the folder.
+function replyBlockOf(isArchived: boolean, state: Session["state"], hold: ReplyHold, canResume: () => boolean): ReplyBlock | null {
+  if (isArchived) return "archived";
+  if (WORKING_STATES.has(state)) return "working";
+  if (WAITING_STATES.has(state)) return "waiting";
+  if (hold.isHeld) return "held";
+  if (hold.isReplied) return "replied";
+  return REPLY_STATES.has(state) && canResume() ? null : "gone";
+}
 
 // `session` BR-30: « en attente » while its hook waits and its deadline, by the API's clock, is still ahead.
 const isHeld = (wait: PendingFile, now: number) => wait.waiting && wait.waitUntil != null && Date.parse(wait.waitUntil) > now;
@@ -236,8 +256,7 @@ function toSession(
   isAnswerWait: boolean,
   idleSince: number | undefined,
   imageRequestRunIds: Set<string>,
-  // A live process holds the session outside the background, or a reply already went to this run (`session` BR-28).
-  isReplyBlocked: boolean,
+  hold: ReplyHold,
   // `session` BR-30: the session's waits, oldest first, and the API's time.
   pending: PendingFile[],
   now: number,
@@ -249,8 +268,8 @@ function toSession(
   isClosedResumable: boolean,
   // `session` BR-48: every child its events turn asked the person about has had its answer.
   isRelayAnswered = false,
-  // `session` BR-28: the folder of a closed session « Arrêtée » exists.
-  isFolderPresent = false,
+  // `session` BR-28: the folder of a closed session exists, asked only when nothing else refuses the reply.
+  isFolderPresent: () => boolean = () => false,
 ): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -297,6 +316,9 @@ function toSession(
   const waitSummary = waits.find((w) => w.kind === "permission")?.summary;
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
+  // `session` BR-28: a closed session is resumed while its folder is there (the bug monitor and a dev agent whatever it), so
+  // that one its reply's own stop closed (BR-29) takes the next reply.
+  const replyBlock = replyBlockOf(isArchived, state, hold, () => !isClosed || isClosedResumable || isFolderPresent());
   return {
     id: file.sessionId,
     projectId: projectIdOf(file, projectFiles),
@@ -358,9 +380,8 @@ function toSession(
     canStop,
     hasScreen: canStop && isInBackground,
     runId: current.id,
-    // `session` BR-28: a closed session « Arrêtée » is resumed too, while its folder is there, and so is one its reply's own
-    // stop closed (BR-29) while that stop holds its run.
-    canReply: (!isClosed || isClosedResumable || (state === "stopped" && isFolderPresent) || (isStopped && stop?.isBeforeReply === true)) && !isArchived && link?.origin === "cli" && REPLY_STATES.has(state) && !isReplyBlocked,
+    canReply: replyBlock === null,
+    replyBlock,
     isOutsideSelo: false,
     writtenBy: file.writtenBy ?? null,
     createdAt: new Date(createdAt).toISOString(),
@@ -373,7 +394,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -386,6 +407,9 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
   // With no readable prompt, the name Claude Code gave the session.
   const prompt = transcript?.request == null ? "" : cleanRequest(transcript.request).text;
   const isRequestCut = prompt !== "" && (transcript?.isRequestCut ?? false);
+  const state = isStopped ? "stopped" : outside.permissionWait ? "awaiting-permission" : outside.state;
+  // `session` BR-28: a background one is resumed, its process stopped first; any other holds the session (a terminal).
+  const replyBlock = replyBlockOf(isArchived, state, { isHeld: status.kind !== BACKGROUND_KIND, isReplied }, () => true);
   return {
     id: status.sessionId,
     projectId: projectIdOfOutside(outside),
@@ -402,7 +426,7 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     blueprint: null,
     step: null,
     substep: null,
-    state: isStopped ? "stopped" : outside.permissionWait ? "awaiting-permission" : outside.state,
+    state,
     isClosed: false,
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
@@ -438,8 +462,8 @@ function toOutsideSession(outside: OutsideSession, archive: SessionArchive | und
     // Its process runs, and a CLI one is a background one (`session` BR-34).
     hasScreen: canStop,
     runId: runIdOf(outside),
-    // `session` BR-28: only a session of the export is resumed.
-    canReply: false,
+    canReply: replyBlock === null,
+    replyBlock,
     isOutsideSelo: true,
     writtenBy: null,
     createdAt: new Date(transcript?.startedAt ?? status.startedAt).toISOString(),
@@ -508,6 +532,7 @@ function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], n
     hasScreen: true,
     runId: launchRunIdOf(launch),
     canReply: false,
+    replyBlock: "working",
     isOutsideSelo: false,
     writtenBy: null,
     createdAt: launchedAt,
@@ -530,6 +555,7 @@ const REPLY_REFUSALS = {
   not_resumable: "The session can no longer be resumed",
   no_job_id: "The session's job id is unknown",
   reply_in_progress: "A reply to the session's current run is under way or was sent",
+  held_elsewhere: "A process outside the background holds the session (the desktop app, a terminal)",
 };
 
 // `session` BR-29: after Claude Code's stop, its process takes a moment to end; 40 x 500 ms, 20 s at most.
@@ -755,7 +781,8 @@ export function createSessionService({
       });
       // Every file of the export, run or not, keeps its session out of those outside selo (`session` BR-12).
       const open = withRun.filter(({ file }) => file.status !== "ended").map(({ file: { sessionId, root, rootKey } }) => ({ sessionId, root, rootKey }));
-      const { outside, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground } = outsideSessions.read({ exported: await exportedIds(sessions, deletedSessionIds), open, now: clock.now().getTime() });
+      const closedAt = new Map(withRun.filter(({ file }) => file.status === "ended").map(({ file }) => [file.sessionId, Date.parse(file.writtenAt)]));
+      const { outside, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground } = outsideSessions.read({ exported: await exportedIds(sessions, deletedSessionIds), open, closedAt, now: clock.now().getTime() });
       const byId = new Map((await archives.list()).map((a) => [a.sessionId, a]));
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
@@ -812,8 +839,11 @@ export function createSessionService({
         const isLive = entriesOf(session.projectId).some((e) => e.worktree === link.worktree && e.status !== "failed");
         return base === undefined ? null : landingVersionOf(base, link.changelog, isLive);
       };
+      const isCliOn = await appSettings.isCliLaunch();
       const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields>): Session => ({
         ...session,
+        // `session` BR-54: the CLI mode comes right after the archive.
+        replyBlock: isCliOn || session.replyBlock === "archived" ? session.replyBlock : "cli_off",
         ...launchRequestOf(session.id),
         slot: slotOf(session.folder, session.projectId, runsOf),
         note: noteOf.get(session.id) ?? null,
@@ -855,20 +885,22 @@ export function createSessionService({
             answerWaits.has(file.sessionId),
             idleSince.get(file.sessionId),
             imageRequestRunIds,
-            // A reply kept as the run's « Action suivante » outlives `repliedRun` across a restart (sessions-live FR-89).
-            heldElsewhere.has(file.sessionId) || repliedRun.get(file.sessionId) === current.id || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
+            {
+              isHeld: heldElsewhere.has(file.sessionId),
+              // A reply kept as the run's « Action suivante » outlives `repliedRun` across a restart (sessions-live FR-89).
+              isReplied: repliedRun.get(file.sessionId) === current.id || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
+            },
             pendingOf.get(file.sessionId) ?? [],
             now,
             inBackground.has(file.sessionId),
             launchedNextOf.get(file.sessionId) ?? [],
             file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
             isRelayAnswered,
-            // `session` BR-28: the folder read only for a closed session « Arrêtée », by Selo Ops' stop or its run's.
-            file.status === "ended" && (isStoppedOn(stopOf.get(file.sessionId), current.id) || current.phase === "stopped") && existsSync(file.root),
+            () => existsSync(file.root),
           ));
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
-        ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId)))),
+        ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId), repliedRun.get(o.status.sessionId) === runIdOf(o)))),
         ...launched.map(withNote),
       ];
       // `session` BR-48: an orchestrator asking about its children's waits, each of them answered since, ends its turn.
@@ -927,9 +959,14 @@ export function createSessionService({
         const session = listed ?? (runlessRoot === null ? undefined : { runId: NO_RUN_YET, canReply: true, folder: runlessRoot });
         if (session === undefined) throw new NotFoundError("Session", id);
         if (session.runId !== runId) throw new ConflictError("run_changed", REPLY_REFUSALS.run_changed);
+        // Read afresh: a session opened in the desktop app or a terminal since the list is refused, never stopped.
+        // A status file started before the export's close is that close's leftover (as the list reads it).
+        const file = opsExport.read().sessions.find((s) => s.sessionId === id);
+        const closedAt = file?.status === "ended" ? Date.parse(file.writtenAt) : -Infinity;
+        const live = outsideSessions.liveStatusesOf(id);
+        if (live.some((status) => status.kind !== BACKGROUND_KIND && status.startedAt > closedAt)) throw new ConflictError("held_elsewhere", REPLY_REFUSALS.held_elsewhere);
         if (!session.canReply) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
         // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
-        const live = outsideSessions.liveStatusesOf(id);
         const running = live.find((status) => status.kind === BACKGROUND_KIND);
         if (running !== undefined) {
           // A monitor with no run yet is no session `findSession` finds: its link, written when it was followed (`bug-monitor` BR-11).
@@ -949,17 +986,18 @@ export function createSessionService({
         }
         let resumed;
         try {
-          resumed = await launcher.resume({ cwd: session.folder, sessionId: id, prompt });
+          const cwd = file === undefined ? session.folder : resumeFolderOf(file.root, file.transcriptPath ?? outsideSessions.exportTranscript(file));
+          resumed = await launcher.resume({ cwd, sessionId: id, prompt });
         } catch (error) {
           throw toReplyAppError(error);
         }
         // An unknown session id (its job's state file unread) is no copy: the status file gives the new job id once seen.
-        // The reply's stop goes with a copy, so that a closed session is never resumed into a copy again and again (BR-28).
+        // A copy ends the run's replies and drops the reply's stop, so that a session is never resumed into copies again (BR-29).
+        repliedRun.set(id, runId);
         if (resumed.sessionId !== null && resumed.sessionId !== id) {
           await stops.removeBeforeReply(id);
           throw new AppError(502, "reply_copy", resumed.sessionId);
         }
-        repliedRun.set(id, runId);
         // `session` BR-26: the resume went, so a reply's stop, this one's or a failed one's, no longer holds the session
         // « Arrêtée », even when the export goes on with the same run.
         await stops.removeBeforeReply(id);

@@ -153,8 +153,8 @@ export function SessionDetail({
   // its section unfolded meanwhile without changing the person's folds.
   const [resumedRun, setResumedRun] = useState<string | null>(null);
   const isResuming = resumedRun === s.runId;
-  const canResume = s.state === "stopped" && reply !== null;
-  const shownReply = canResume && !isResuming ? null : reply;
+  const canResume = s.state === "stopped" && reply !== null && reply.reason === null;
+  const shownReply = s.state === "stopped" && !isResuming ? null : reply;
   const resume = () => setResumedRun(s.runId);
   const panelId = useId();
   const more = (action: () => void) => () => {
@@ -220,7 +220,7 @@ export function SessionDetail({
   // sessions-live FR-92: « Sous-sessions », each child's badge, title and age, a click opening it.
   const childrenSection = subSessions.length > 0 && (
     <Section icon={<RobotIcon />} hue="muted" count={subSessions.length} title={t("sessions.detail.subSessions")} {...fold("children")}>
-      <SubSessionList sessions={subSessions} now={now} isBadge onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} />
+      <SubSessionList sessions={subSessions} now={now} isBadge onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} />
     </Section>
   );
   const closeSection = (

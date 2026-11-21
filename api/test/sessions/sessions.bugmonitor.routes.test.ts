@@ -309,7 +309,7 @@ describe("bug monitor", () => {
       expect(sent!.prompt.length).toBeLessThanOrEqual(20_000);
     });
 
-    it("leaves another closed session not resumable", async () => {
+    it("leaves another closed session resumable while its folder is there, as any session (`session` BR-28)", async () => {
       // Arrange
       await start("turn-ended");
 
@@ -317,7 +317,7 @@ describe("bug monitor", () => {
       file(SECOND_ID, ledger, "turn-ended", {}, { status: "ended" });
 
       // Assert
-      expect((await list()).find((s) => s.id === SECOND_ID)).toMatchObject({ isClosed: true, canReply: false });
+      expect((await list()).find((s) => s.id === SECOND_ID)).toMatchObject({ isClosed: true, canReply: true });
     });
 
     it("holds the events while the person's stop holds the monitor", async () => {

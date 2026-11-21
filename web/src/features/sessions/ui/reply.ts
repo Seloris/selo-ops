@@ -4,11 +4,24 @@ import type { Session } from "../data/sessionView.ts";
 // sessions-live FR-71: what a reply holds at most (`session` BR-29).
 export const REPLY_MAX = 2000;
 
-// sessions-live FR-71: the usual replies of a session that takes one (`canReply`), each sent as its own label: « Oui,
+// sessions-live FR-71: the usual replies of « Répondre », each sent as its own label: « Oui,
 // commit » on « Commit à valider » only.
 export const replyOptions = (s: Pick<Session, "state">): string[] => [...(s.state === "awaiting-commit" ? [t("sessions.reply.yesCommit")] : []), t("sessions.reply.continue")];
 
 export const canSendReply = (text: string) => text.trim() !== "" && text.length <= REPLY_MAX;
+
+// sessions-live FR-127: why a session takes no reply (`session` BR-54), null while it takes one.
+const REPLY_BLOCKS: Record<NonNullable<Session["replyBlock"]>, MessageKey> = {
+  archived: "sessions.reply.block.archived",
+  cli_off: "sessions.launch.off",
+  working: "sessions.launch.unavailable.working",
+  waiting: "sessions.launch.unavailable.waiting",
+  held: "sessions.launch.unavailable.elsewhere",
+  replied: "sessions.reply.block.replied",
+  gone: "sessions.reply.block.gone",
+};
+
+export const replyBlockText = (block: Session["replyBlock"]): string | null => (block === null ? null : t(REPLY_BLOCKS[block]));
 
 // The codes a reply answers with; several say the same to the person.
 const REPLY_ERRORS: Record<string, MessageKey> = {
@@ -16,6 +29,7 @@ const REPLY_ERRORS: Record<string, MessageKey> = {
   cli_launch_off: "sessions.recap.error.off",
   run_changed: "sessions.reply.error.changed",
   not_resumable: "sessions.reply.error.changed",
+  held_elsewhere: "sessions.reply.error.held",
   no_job_id: "sessions.stopError.no_job_id",
   already_stopped: "sessions.stopError.already_stopped",
   reply_in_progress: "sessions.reply.error.inProgress",

@@ -16,12 +16,13 @@
   color: var(--text-muted);
 }
 
-.icon:disabled {
+.icon:disabled,
+.icon[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.muted:hover:not(:disabled) {
+.muted:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--text);
   background: var(--surface-2);
 }

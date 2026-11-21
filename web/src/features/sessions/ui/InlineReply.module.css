@@ -1,0 +1,36 @@
+/* sessions-live FR-126: a full line under its row (a grid), card (a flex column) or sub-session line (a wrapping flex
+   row); a width, not a flex basis, which a column would read as the card's whole height. */
+.field {
+  grid-column: 1 / -1;
+  flex: 0 0 auto;
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 8px 8px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.line > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.error,
+.reason {
+  margin: 0;
+  font-size: 0.82em;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.reason {
+  color: var(--text-muted);
+}

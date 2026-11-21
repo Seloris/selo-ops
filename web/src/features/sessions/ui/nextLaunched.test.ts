@@ -5,7 +5,7 @@ import { launchedNextOf, launchedTitle, relaunchConfirmOf, withLocalNextLaunches
 const NOW = Date.parse("2026-11-17T10:00:00Z");
 const twoMinAgo = new Date(NOW - 120_000).toISOString();
 
-const session = (overrides: Partial<Session> = {}) => ({ id: "s1", runId: "run-1", canReply: true, nextLaunches: [], ...overrides }) as unknown as Session;
+const session = (overrides: Partial<Session> = {}) => ({ id: "s1", runId: "run-1", canReply: true, replyBlock: null, nextLaunches: [], ...overrides }) as unknown as Session;
 // The one session given back.
 const merged = (s: Session, launches: LocalNextLaunch[]): Session => {
   const [only] = withLocalNextLaunches([s], launches);
@@ -58,8 +58,12 @@ describe("withLocalNextLaunches", () => {
   });
 
   it("turns the default to a new session once a reply went to the run", () => {
-    expect(merged(session(), [local({ place: "here" })]).canReply).toBe(false);
-    expect(merged(session(), [local({ place: "new" })]).canReply).toBe(true);
+    expect(merged(session(), [local({ place: "here" })])).toMatchObject({ canReply: false, replyBlock: "replied" });
+    expect(merged(session(), [local({ place: "new" })])).toMatchObject({ canReply: true, replyBlock: null });
+  });
+
+  it("keeps an earlier reason a session takes no reply (session BR-54)", () => {
+    expect(merged(session({ canReply: false, replyBlock: "working" }), [local({ place: "here" })]).replyBlock).toBe("working");
   });
 });
 

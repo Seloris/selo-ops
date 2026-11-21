@@ -380,6 +380,17 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(week.totals.questions).toBeGreaterThan(0);
     expect(week.topSessions.length).toBeGreaterThan(0);
   });
+  it("offers a reply to its closed terminal session and refuses one to the session a terminal holds (`session` BR-54)", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+
+    // Assert: the CLI mode stays off in the demo (`bugs` FR-05), so both read it first; the held one takes no reply whatever it.
+    expect(sessions.find((s) => s.id === "6e2c9a14-3b7d-4f05-a8c1-d5e0b9f72a36")).toMatchObject({ isClosed: true, canReply: true, replyBlock: "cli_off" });
+    expect(sessions.find((s) => s.id === "a3f8d061-9c2e-4b74-8d15-e7b0c4a92f58")).toMatchObject({ canReply: false, replyBlock: "cli_off" });
+  });
   it("gives the CLI session b81e0c44 and the stuck launch a screen, the frame laid out as plain text, and an App session none", async () => {
     // Arrange
     const app = await demoApp();

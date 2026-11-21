@@ -65,6 +65,8 @@ interface DemoSession {
   // Remote Control session, and may have been stopped from Selo Ops `stoppedAge` seconds ago (`session` BR-26).
   origin?: "cli" | "terminal";
   stoppedAge?: number;
+  // Its terminal still runs it: a live status file outside the background (`session` BR-28).
+  isHeldByTerminal?: boolean;
   // The person's note on the session (`session` BR-21).
   note?: string;
   // The name the person gave the session (`session` BR-37).
@@ -98,6 +100,9 @@ const BUG_MONITOR = "f1c8a3e5-6d29-4b70-9e14-2a7b5c0d8f63";
 // `project` BR-11: the session that developed selo-ops' statistics PR, in a worktree its landing removed, and its landing session.
 const STATS_DEVELOPER = "2b7e94d1-6c3a-4f08-9e15-a4d0c8f37b62";
 const STATS_LANDING = "f60c3a85-1e9d-4b27-8c46-d3a7e2b05f19";
+
+const TERMINAL_CLOSED = "6e2c9a14-3b7d-4f05-a8c1-d5e0b9f72a36";
+const TERMINAL_HELD = "a3f8d061-9c2e-4b74-8d15-e7b0c4a92f58";
 
 const SESSIONS: DemoSession[] = [
   { id: BUG_MONITOR, project: "selo-ops", flow: "free", phase: "turn-ended", age: 1800, origin: "cli", name: BUG_MONITOR_NAME,
@@ -232,6 +237,14 @@ const SESSIONS: DemoSession[] = [
   { id: "1e7b3c90-5a4d-4e82-b0f6-d2c8a9e41f37", project: "selo-ops", flow: "fastlane", skill: "fastlane", phase: "job-done", age: 10800, isClosed: true,
     request: "Bouton thème clair / sombre dans l’en-tête", model: SONNET, effort: "medium", perms: "acceptEdits", blockers: [],
     recap: "Le thème se choisit dans l’en-tête et reste mémorisé.", commits: [{ sha: "4c9d2e1", subject: "feat(app): theme switch in the header" }] },
+  // `session` BR-28, sessions-live FR-126: a terminal session the person quit, its folder there: it takes a reply.
+  { id: TERMINAL_CLOSED, project: "ledger-api", flow: "free", phase: "turn-ended", age: 5400, isClosed: true, origin: "terminal",
+    request: "Lister les factures en double du mois dernier", recap: "Trois doublons trouvés, tous du 12 octobre.",
+    model: SONNET, effort: "medium", perms: "default", blockers: [] },
+  // `session` BR-54: a terminal session still open in its terminal: its « Répondre » greyed with its reason.
+  { id: TERMINAL_HELD, project: "atelier-web", flow: "free", phase: "turn-ended", age: 300, origin: "terminal", isHeldByTerminal: true,
+    request: "Vérifier les traductions manquantes du panier", recap: "Deux libellés manquent en anglais.",
+    model: OPUS, effort: "high", perms: "default", blockers: [] },
   { id: "8a4d0f62-c9e1-4b37-a2d5-6f3b8e0c7a94", project: "atelier-web", flow: "free", phase: "stopped", age: 14400, isClosed: true,
     request: "Essayer Vite 6 sur le front", error: "npm ci : ERESOLVE, impossible de résoudre la dépendance @vitejs/plugin-react",
     model: SONNET, effort: "low", perms: "default", blockers: ["not-done", "dirty-files"], files: ["web/package.json"] },
@@ -669,6 +682,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (usage) file.usage = sumUsage([current, ...subagents, ...earlier].flatMap((r) => (r.usage ? [r.usage] : [])));
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
+    if (s.isHeldByTerminal === true) seedTerminalProcess(folders, file, now - s.age * 1000);
     if (s.id === CONVERSATION_SESSION) seedConversation(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === FREE_EXCHANGE_SESSION) seedFreeExchange(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
@@ -758,6 +772,15 @@ function seedPermissionWait(folders: DemoFolders, file: SessionFile, command: st
   const transcript = join(transcriptDir, `${file.sessionId}.jsonl`);
   writeFileSync(transcript, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
   utimesSync(transcript, new Date(since), new Date(since));
+}
+
+// A terminal's idle process of the export's session: its status file (the demo's pid, so it counts as alive), no background kind.
+function seedTerminalProcess(folders: DemoFolders, file: SessionFile, since: number) {
+  const status: RunningStatusFile = {
+    pid: process.pid, sessionId: file.sessionId, cwd: file.root, startedAt: since - 600_000, kind: "interactive", entrypoint: "cli",
+    hostSessionId: null, name: null, status: "idle", statusUpdatedAt: since, updatedAt: since,
+  };
+  writeJson(folders.claudeSessionsDir, `${file.sessionId}.json`, status);
 }
 
 function seedOutside(folders: DemoFolders, root: string, now: number) {

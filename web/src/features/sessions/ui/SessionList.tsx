@@ -9,6 +9,7 @@ import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, ty
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
+import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
@@ -31,6 +32,8 @@ export interface SessionActions {
   // session whose reply is on its way, one at a time on the page.
   onYesCommit?: (session: Session) => void;
   replyingId: string | null;
+  // sessions-live FR-126: « Répondre » on a row, a card or a sub-session line.
+  inlineReply: InlineReply;
   // sessions-live FR-64: « Arrêter », on a CLI session.
   onStop: (session: Session) => void;
   onArchive: (session: Session) => void;
@@ -205,6 +208,7 @@ export function SessionList({
               <CommitYesButton session={s} onYes={actions.onYesCommit} busyId={actions.replyingId} />
             </span>
           )}
+          <InlineReplyField session={s} place="row" reply={actions.inlineReply} />
         </div>
         {tree && (childCount > 0 || archivedCount > 0) && (
           <div className={styles.foldRow}>
@@ -301,6 +305,8 @@ function AttachedLine({
         <AgeLabel session={s} now={now} />
       </button>
       <CommitYesButton session={s} onYes={actions.onYesCommit} busyId={actions.replyingId} />
+      <InlineReplyButton session={s} place="attached" reply={actions.inlineReply} />
+      <InlineReplyField session={s} place="attached" reply={actions.inlineReply} />
     </div>
   );
 }
@@ -312,6 +318,7 @@ function RowActions({ session: s, actions }: { session: Session; actions: Sessio
     <span className={styles.actions}>
       {agent && <AgentButtons agent={agent} actions={actions.agents} />}
       <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
+      <InlineReplyButton session={s} place="row" reply={actions.inlineReply} />
       <PinButton session={s} flags={actions.flags} />
       <IconButton
         label={s.note ? t("sessions.actions.editNote") : t("sessions.actions.note")}

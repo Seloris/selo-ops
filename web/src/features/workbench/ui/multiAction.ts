@@ -52,7 +52,7 @@ export function multiActionStates({
   isAgentOff,
 }: {
   where: "detail" | "workbench";
-  target: Pick<Session, "canReply" | "state" | "origin"> | null;
+  target: Pick<Session, "replyBlock"> | null;
   hasDevAgent: boolean;
   isCliOff: boolean;
   isAgentOff: boolean;
@@ -61,7 +61,7 @@ export function multiActionStates({
   // A dev agent recorded but its session not listed: no one to talk to, yet « Bug » can hand it a work.
   const noTarget: ActionState = hasDevAgent ? { isOff: true, reason: t("workbench.multi.noDevSession") } : noAgent;
   const devReason =
-    target === null ? null : isCliOff ? t("sessions.launch.off") : isAgentOff ? t("workbench.multi.agentOff") : target.canReply ? null : (launchChoiceOf(target, true)?.hereReason ?? null);
+    target === null ? null : isCliOff ? t("sessions.launch.off") : isAgentOff ? t("workbench.multi.agentOff") : (launchChoiceOf(target, true)?.hereReason ?? null);
   const dev: ActionState = target === null ? noTarget : { isOff: false, reason: devReason };
   return {
     dev,

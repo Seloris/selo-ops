@@ -73,14 +73,6 @@ describe("POST /v1/sessions/:id/reply", () => {
       expect((await only()).canReply).toBe(false);
     });
 
-    it("offers none to a closed CLI session", async () => {
-      // Arrange
-      await seedIdle("job-done", { status: "ended" });
-
-      // Act / Assert
-      expect((await only()).canReply).toBe(false);
-    });
-
     it("offers a reply to a closed CLI session « Arrêtée » whose folder is there", async () => {
       // Arrange
       const { run } = await seedIdle("stopped", { status: "ended", root: ctx.code.folder("ledger-api") });
@@ -106,12 +98,184 @@ describe("POST /v1/sessions/:id/reply", () => {
       expect(await only()).toMatchObject({ origin: "cli", canReply: false });
     });
 
-    it("offers none to a session outside selo", async () => {
+    it("offers a reply to a background session outside selo whose turn ended", async () => {
       // Arrange
       ctx.seed.running(buildRunningStatusFile({ kind: "bg", jobId: JOB_ID, status: "idle" }));
 
       // Act / Assert
-      expect(await only()).toMatchObject({ isOutsideSelo: true, canReply: false });
+      expect(await only()).toMatchObject({ isOutsideSelo: true, canReply: true });
+    });
+  });
+
+  // `session` BR-54: why a session takes no reply, the first reason that holds.
+  describe("replyBlock", () => {
+    beforeEach(async () => {
+      await turnCliOn();
+    });
+
+    // A session the export holds but no CLI started: the desktop app's (a link of origin `app`) or a terminal's (no link).
+    const seedFree = async (phase: ExportRun["phase"], overrides: Parameters<typeof buildSessionFile>[0] = {}, origin: "app" | "terminal" = "terminal") => {
+      const run = buildRun({ phase });
+      const file = buildSessionFile({ current: run, ...overrides });
+      ctx.seed.session(file);
+      if (origin === "app") await createSessionLinkRepository(ctx.db).saveMany([{ sessionId: file.sessionId, origin: "app", jobId: null, bridgeSessionId: null, desktopSessionId: `local_${file.sessionId}` }]);
+      return { file, run };
+    };
+
+    it("is held for an open terminal session its process still holds", async () => {
+      // Arrange
+      const { file } = await seedFree("turn-ended");
+      seedRunning(file.sessionId, { kind: "interactive", jobId: null });
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ canReply: false, replyBlock: "held" });
+    });
+
+    it("is null for a closed terminal session whose folder is there", async () => {
+      // Arrange
+      await seedFree("turn-ended", { status: "ended", root: ctx.code.folder("ledger-api") });
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ isClosed: true, origin: null, canReply: true, replyBlock: null });
+    });
+
+    it("is gone for a closed terminal session whose folder is gone", async () => {
+      // Arrange
+      await seedFree("turn-ended", { status: "ended", root: `${ctx.code.dir}/gone-worktree` });
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ canReply: false, replyBlock: "gone" });
+    });
+
+    it("is null for a closed desktop app session whose folder is there", async () => {
+      // Arrange
+      await seedFree("awaiting-commit", { status: "ended", root: ctx.code.folder("ledger-api") }, "app");
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ origin: "app", canReply: true, replyBlock: null });
+    });
+
+    it("is held for a closed session opened again in a terminal", async () => {
+      // Arrange
+      const { file } = await seedFree("job-done", { status: "ended", root: ctx.code.folder("ledger-api") });
+      seedRunning(file.sessionId, { kind: "interactive", jobId: null, startedAt: Date.parse(file.writtenAt) + 60_000 });
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ canReply: false, replyBlock: "held" });
+    });
+
+    it("is null for a closed session whose terminal status file predates its close, its pid reused since", async () => {
+      // Arrange: the file the closing process left, its pid alive again (another process's).
+      const { file, run } = await seedFree("job-done", { status: "ended", root: ctx.code.folder("ledger-api") });
+      seedRunning(file.sessionId, { kind: "interactive", jobId: null, startedAt: Date.parse(file.writtenAt) - 60_000 });
+
+      // Act
+      const listed = await only();
+      const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+      // Assert
+      expect(listed).toMatchObject({ canReply: true, replyBlock: null });
+      expect(res.status).toBe(204);
+    });
+
+    it("is held for a terminal session outside selo", async () => {
+      // Arrange
+      ctx.seed.running(buildRunningStatusFile({ kind: "interactive", status: "idle" }));
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ isOutsideSelo: true, canReply: false, replyBlock: "held" });
+    });
+
+    it.each([
+      ["working", "working"],
+      ["awaiting-answer", "waiting"],
+    ] as const)("reads %s as %s", async (phase, block) => {
+      // Arrange
+      await seedFree(phase);
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ canReply: false, replyBlock: block });
+    });
+
+    it("is archived for an archived session, even with the CLI mode off", async () => {
+      // Arrange
+      const { file } = await seedFree("turn-ended");
+      await request(ctx.app).put(`/v1/sessions/${file.sessionId}/archive`).expect(204);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ replyBlock: "archived" });
+    });
+
+    it("is cli_off while « Lancer les sessions en CLI » is off, canReply keeping the CLI mode aside", async () => {
+      // Arrange
+      await seedFree("turn-ended");
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ canReply: true, replyBlock: "cli_off" });
+    });
+
+    it("is replied once a reply went to the current run", async () => {
+      // Arrange
+      const { file, run } = await seedFree("turn-ended");
+      await reply(file.sessionId, { prompt: "Continue", runId: run.id }).expect(204);
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ canReply: false, replyBlock: "replied" });
+    });
+
+    it("returns 409 held_elsewhere when a terminal opened the session since the list, and stops nothing", async () => {
+      // Arrange
+      const { file, run } = await seedFree("turn-ended");
+      expect((await only()).replyBlock).toBeNull();
+      seedRunning(file.sessionId, { kind: "interactive", jobId: null });
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect(codeOf(res)).toBe("held_elsewhere");
+      expect(ctx.stops).toEqual([]);
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it("resumes a terminal session in its transcript's folder when it is a subfolder of the export's root", async () => {
+      // Arrange: the session started in `web/`, so Claude Code keeps its transcript under that folder's name.
+      const root = ctx.code.folder("ledger-api");
+      const sub = ctx.code.folder("ledger-api/web");
+      const run = buildRun({ phase: "turn-ended" });
+      const id = buildSessionFile().sessionId;
+      const transcriptPath = ctx.seed.transcript(sub.replace(/[^A-Za-z0-9]/g, "-"), id, [{ type: "user", cwd: sub, message: { role: "user", content: "Hello" } }]);
+      ctx.seed.session(buildSessionFile({ sessionId: id, current: run, root, status: "ended", transcriptPath }));
+
+      // Act
+      const res = await reply(id, { prompt: "Continue", runId: run.id });
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(ctx.resumes).toEqual([{ cwd: sub, sessionId: id, prompt: "Continue" }]);
+    });
+
+    it("stops a background session outside selo, then resumes it in its folder", async () => {
+      // Arrange
+      const folder = ctx.code.folder("outside");
+      const status = buildRunningStatusFile({ kind: "bg", jobId: JOB_ID, status: "idle", cwd: folder });
+      ctx.seed.running(status);
+      const { runId } = await only();
+      ctx.answerStop(() => {
+        ctx.clearStatus();
+        return Promise.resolve();
+      });
+
+      // Act
+      const res = await reply(status.sessionId, { prompt: "Continue", runId });
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(ctx.stops).toEqual([JOB_ID]);
+      expect(ctx.resumes).toEqual([{ cwd: expect.stringMatching(/outside$/), sessionId: status.sessionId, prompt: "Continue" }]);
     });
   });
 
@@ -277,7 +441,7 @@ describe("POST /v1/sessions/:id/reply", () => {
   it("keeps resumable a session its reply's own stop closed, then resumes it on the next reply", async () => {
     // Arrange: Claude Code's stop ends the session, then the resume fails.
     await turnCliOn();
-    const { file, run } = await seedIdle();
+    const { file, run } = await seedIdle("awaiting-commit", { root: ctx.code.folder("ledger-api") });
     seedRunning(file.sessionId);
     ctx.answerStop(() => {
       ctx.clearStatus();
@@ -299,10 +463,10 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(await ctx.db.select().from(sessionStops)).toEqual([]);
   });
 
-  it("drops its own stop when Claude Code started a copy, so a closed session is never resumed into copies again", async () => {
-    // Arrange
+  it("drops its own stop and takes no more reply to the run when Claude Code started a copy, so a closed session is never resumed into copies again", async () => {
+    // Arrange: the session's folder is there, so only the copy keeps it from another reply.
     await turnCliOn();
-    const { file, run } = await seedIdle();
+    const { file, run } = await seedIdle("awaiting-commit", { root: ctx.code.folder("ledger-api") });
     seedRunning(file.sessionId);
     ctx.answerStop(() => {
       ctx.clearStatus();
@@ -317,7 +481,9 @@ describe("POST /v1/sessions/:id/reply", () => {
     // Assert
     expect(codeOf(res)).toBe("reply_copy");
     expect(await ctx.db.select().from(sessionStops)).toEqual([]);
-    expect(await only()).toMatchObject({ isClosed: true, canReply: false });
+    expect(await only()).toMatchObject({ isClosed: true, canReply: false, replyBlock: "replied" });
+    expect(codeOf(await reply(file.sessionId, { prompt: "Continue", runId: run.id }))).toBe("reply_in_progress");
+    expect(ctx.resumes).toHaveLength(1);
   });
 
   it("drops its own stop once the resume went, so a run the export goes on with reads its own phase, never « Arrêtée »", async () => {
@@ -496,21 +662,6 @@ describe("POST /v1/sessions/:id/reply", () => {
       expect(ctx.resumes).toEqual([]);
     });
 
-    it("returns 409 not_resumable for a session that is no CLI one", async () => {
-      // Arrange
-      await turnCliOn();
-      const run = buildRun({ phase: "turn-ended" });
-      const file = buildSessionFile({ current: run });
-      ctx.seed.session(file);
-
-      // Act
-      const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
-
-      // Assert
-      expect(res.status).toBe(409);
-      expect(codeOf(res)).toBe("not_resumable");
-    });
-
     it("returns 409 not_resumable for an archived session", async () => {
       // Arrange
       await turnCliOn();
@@ -525,7 +676,7 @@ describe("POST /v1/sessions/:id/reply", () => {
       expect(codeOf(res)).toBe("not_resumable");
     });
 
-    it("returns 409 not_resumable for a session a live process holds outside the background, and stops nothing", async () => {
+    it("returns 409 held_elsewhere for a session a live process holds outside the background, and stops nothing", async () => {
       // Arrange
       await turnCliOn();
       const { file, run } = await seedIdle();
@@ -536,7 +687,7 @@ describe("POST /v1/sessions/:id/reply", () => {
 
       // Assert
       expect(res.status).toBe(409);
-      expect(codeOf(res)).toBe("not_resumable");
+      expect(codeOf(res)).toBe("held_elsewhere");
       expect(ctx.stops).toEqual([]);
     });
 

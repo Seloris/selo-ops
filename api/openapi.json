@@ -818,6 +818,9 @@
           "canReply": {
             "type": "boolean"
           },
+          "replyBlock": {
+            "$ref": "#/components/schemas/ReplyBlock"
+          },
           "isOutsideSelo": {
             "type": "boolean"
           },
@@ -900,6 +903,7 @@
           "hasScreen",
           "runId",
           "canReply",
+          "replyBlock",
           "isOutsideSelo",
           "writtenBy",
           "createdAt",
@@ -1262,6 +1266,22 @@
           "prompts",
           "settled",
           "partial"
+        ]
+      },
+      "ReplyBlock": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "archived",
+          "cli_off",
+          "working",
+          "waiting",
+          "held",
+          "replied",
+          "gone",
+          null
         ]
       },
       "Project": {

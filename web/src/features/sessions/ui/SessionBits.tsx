@@ -26,7 +26,7 @@ export function StateLabel({ session }: { session: Session }) {
 // sessions-live FR-117: « Oui, commit » in one click where a session « Commit à valider » that takes a reply shows;
 // `onYes` absent while the CLI mode is off; `busyId`: the session whose reply is on its way.
 export function CommitYesButton({ session, onYes, busyId }: { session: Session; onYes: ((session: Session) => void) | undefined; busyId: string | null }) {
-  if (onYes === undefined || session.state !== "awaiting-commit" || !session.canReply) return null;
+  if (onYes === undefined || session.state !== "awaiting-commit" || session.replyBlock !== null) return null;
   return (
     <Button size="sm" disabled={busyId !== null} onClick={() => onYes(session)}>
       {busyId === session.id ? t("sessions.reply.sending") : t("sessions.reply.yesCommit")}

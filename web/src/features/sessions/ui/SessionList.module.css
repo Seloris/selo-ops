@@ -621,7 +621,7 @@
   padding: 0 4px 4px 0;
 }
 
-/* No line of its own when the session takes no reply (the CLI mode off, or `canReply` false). */
+/* No line of its own when the session takes no reply (the CLI mode off, or `replyBlock` set). */
 .yes:empty {
   display: none;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSendReply, replyErrorText, replyOptions } from "./reply.ts";
+import { canSendReply, replyBlockText, replyErrorText, replyOptions } from "./reply.ts";
 
 describe("replyOptions", () => {
   it("offers « Oui, commit » then « Continue » on « Commit à valider »", () => {
@@ -20,12 +20,31 @@ describe("canSendReply", () => {
   });
 });
 
+describe("replyBlockText (sessions-live FR-127)", () => {
+  it.each([
+    ["archived", "Session archivée"],
+    ["cli_off", "Mode CLI désactivé dans Réglages"],
+    ["working", "La session travaille encore"],
+    ["waiting", "Indisponible : la session attend ta réponse. Revient une fois le tour fini."],
+    ["held", "Ouverte dans l'app Claude ou un terminal : continue-la là-bas"],
+    ["replied", "Réponse envoyée · la session reprend"],
+    ["gone", "Dossier de la session introuvable"],
+  ] as const)("words %s", (block, text) => {
+    expect(replyBlockText(block)).toBe(text);
+  });
+
+  it("says nothing while the session takes a reply", () => {
+    expect(replyBlockText(null)).toBeNull();
+  });
+});
+
 describe("replyErrorText", () => {
   it("says why in the page's words, Claude Code's own as the detail", () => {
     expect(replyErrorText("claude_not_found", "spawn claude ENOENT")).toBe("Claude Code introuvable : spawn claude ENOENT");
     expect(replyErrorText("run_changed", "")).toBe("La session a changé entre-temps : relis-la avant de répondre.");
     expect(replyErrorText("not_resumable", "")).toBe("La session a changé entre-temps : relis-la avant de répondre.");
     expect(replyErrorText("validation_failed", "The request is invalid")).toBe("La réponse doit faire 1 à 2000 caractères et ne pas commencer par « - ».");
+    expect(replyErrorText("held_elsewhere", "")).toBe("La session a été ouverte dans l'app Claude ou un terminal : continue-la là-bas.");
   });
 
   it("keeps the problem's detail for a code it does not know", () => {

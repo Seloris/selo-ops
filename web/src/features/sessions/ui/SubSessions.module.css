@@ -1,6 +1,7 @@
 /* sessions-live FR-91, FR-92: one line per sub-session, indented one step per level. */
 .list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   margin: 0;
   padding: 0;
@@ -100,6 +101,13 @@
 /* sessions-live FR-117: the line, then « Oui, commit » beside it when the child takes one. */
 .item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+
+/* Its buttons stay beside the line; only the « Répondre » field (FR-126) wraps under it. */
+.item > .line {
+  flex: 1 1 0;
+  width: auto;
 }

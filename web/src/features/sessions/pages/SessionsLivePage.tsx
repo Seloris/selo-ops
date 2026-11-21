@@ -67,7 +67,8 @@ import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { isResolvedCode, sentOutcomeOf, type WaitOutcome } from "../ui/waits.ts";
 import type { WaitAnswers } from "../ui/WaitList.tsx";
-import { replyErrorText, replyOptions } from "../ui/reply.ts";
+import { replyBlockText, replyErrorText, replyOptions } from "../ui/reply.ts";
+import type { InlineReply } from "../ui/InlineReply.tsx";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
 import { useFetchProjects, useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
@@ -183,6 +184,8 @@ export function SessionsLivePage() {
   const archiveMany = useArchiveSessionsMutation();
   const stop = useStopSessionMutation();
   const reply = useReplySessionMutation();
+  // sessions-live FR-126: the one « Répondre » field unfolded on the page, folded once its reply is sent.
+  const [inlineReplyKey, setInlineReplyKey] = useState<string | null>(null);
   const answerWait = useAnswerWaitMutation();
   // sessions-live FR-75: what became of each wait answered here, by its stamp, until it goes.
   const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, WaitOutcome>>(new Map());
@@ -499,26 +502,45 @@ export function SessionsLivePage() {
   };
   const busyId = stop.isPending ? stop.variables : archive.isPending ? archive.variables : null;
 
-  // sessions-live FR-71, FR-72: « Répondre » while the CLI mode is on, on a session the API says takes a reply (not
-  // the run a reply already went to); one reply at a time on the page, so each sent one gets its toast.
+  // sessions-live FR-71, FR-72: « Répondre » on every session not archived, disabled with its reason (FR-127) while the
+  // API says it takes no reply (`replyBlock`, the CLI mode included); one reply at a time on the page, so each sent one
+  // gets its toast; FR-126's fields share it.
+  const replyErrorOf = (id: string) =>
+    reply.isError && reply.variables?.id === id ? (reply.error instanceof ActionFailure ? replyErrorText(reply.error.code, reply.error.message) : errorText(reply.error)) : null;
+  const sendReply = (s: Session, prompt: string, onSent: () => void) =>
+    reply.mutate(
+      { id: s.id, prompt, runId: s.runId },
+      {
+        onSuccess: () => {
+          onSent();
+          showToast({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") });
+        },
+      },
+    );
   const replyOf = (s: Session) => {
-    if (isNewSessionOff || !s.canReply) return null;
-    const isOwn = reply.variables?.id === s.id;
+    if (s.isArchived) return null;
     return {
       options: replyOptions(s),
       isPending: reply.isPending,
-      error: reply.isError && isOwn ? (reply.error instanceof ActionFailure ? replyErrorText(reply.error.code, reply.error.message) : errorText(reply.error)) : null,
-      onSend: (prompt: string, onSent: () => void) =>
-        reply.mutate(
-          { id: s.id, prompt, runId: s.runId },
-          {
-            onSuccess: () => {
-              onSent();
-              showToast({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") });
-            },
-          },
-        ),
+      reason: replyBlockText(s.replyBlock),
+      error: replyErrorOf(s.id),
+      onSend: (prompt: string, onSent: () => void) => sendReply(s, prompt, onSent),
     };
+  };
+  const inlineReply: InlineReply = {
+    openKey: inlineReplyKey,
+    onToggle: (key) => {
+      // A field opens on a clean slate, never on another session's refusal.
+      if (!reply.isPending) reply.reset();
+      setInlineReplyKey((open) => (open === key ? null : key));
+    },
+    pendingId: reply.isPending ? (reply.variables?.id ?? null) : null,
+    errorOf: replyErrorOf,
+    onSend: (key, s, prompt, onSent) =>
+      sendReply(s, prompt, () => {
+        onSent();
+        setInlineReplyKey((open) => (open === key ? null : open));
+      }),
   };
 
   // sessions-live FR-115, `project` BR-09: in « Répondre »'s place for a dev agent or another orchestrator not archived,
@@ -789,6 +811,7 @@ export function SessionsLivePage() {
             },
           ),
     replyingId: reply.isPending ? (reply.variables?.id ?? null) : null,
+    inlineReply,
     onStop: (s) => {
       // sessions-live FR-64: a session that works or waits on the person asks first.
       const confirm = stopConfirmOf(s);

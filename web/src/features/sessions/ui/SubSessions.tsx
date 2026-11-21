@@ -4,6 +4,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx"
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isOpen, type Session } from "../data/sessionView.ts";
 import { AgeLabel, CommitYesButton, StateLabel } from "./SessionBits.tsx";
+import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
 import { requestText, stateLabel, titleText, toneOf } from "./sessionText.ts";
 import styles from "./SubSessions.module.css";
 
@@ -17,6 +18,7 @@ export function SubSessionList({
   onOpen,
   onYes,
   busyId = null,
+  reply,
 }: {
   sessions: Session[];
   now: number;
@@ -25,6 +27,8 @@ export function SubSessionList({
   onOpen: (id: string) => void;
   onYes?: (session: Session) => void;
   busyId?: string | null;
+  // sessions-live FR-126: « Répondre » beside each line, its field under it.
+  reply?: InlineReply;
 }) {
   return (
     <ul className={styles.list}>
@@ -46,6 +50,12 @@ export function SubSessionList({
             </span>
           </button>
           <CommitYesButton session={s} onYes={onYes} busyId={busyId} />
+          {reply && (
+            <>
+              <InlineReplyButton session={s} place="sub" reply={reply} />
+              <InlineReplyField session={s} place="sub" reply={reply} />
+            </>
+          )}
         </li>
       ))}
     </ul>

@@ -24,6 +24,12 @@ export const SESSION_STATES = [
 
 export const sessionStateSchema = z.enum(SESSION_STATES).meta({ id: "SessionState" });
 
+// `session` BR-54: archived, CLI mode off, at work, waiting on the person, held outside the background, replied, else
+// its folder gone or a state no reply takes.
+export const replyBlockSchema = z.enum(["archived", "cli_off", "working", "waiting", "held", "replied", "gone"]).meta({ id: "ReplyBlock" });
+
+export type ReplyBlock = z.infer<typeof replyBlockSchema>;
+
 export const closeBlockerSchema = z
   .enum(["not-done", "pending-commit", "question", "dirty-files", "background-tasks", "subagents"])
   .meta({ id: "CloseBlocker" });
@@ -228,10 +234,14 @@ export const sessionSchema = z
     hasScreen: z.boolean(),
     // The current run's id, sent back with a reply so that it never lands on a run the page did not show (`session` BR-28).
     runId: z.string(),
-    // sessions-live FR-71: « Répondre » offers only what a reply accepts, the CLI mode aside (`session` BR-28): an open CLI
-    // session of the export, not archived, « Commit à valider », « Tour terminé », « Job done » or « Arrêtée », that no
-    // live process holds outside the background, and whose current run got no reply yet.
+    // sessions-live FR-71, FR-126: « Répondre » offers only what a reply accepts, the CLI mode aside (`session` BR-28): a
+    // session of the export, open or closed while its folder exists, or a background one outside selo, not archived,
+    // « Commit à valider », « Tour terminé », « Job done » or « Arrêtée », that no live process holds outside the
+    // background, and whose current run got no reply yet.
     canReply: z.boolean(),
+    // `session` BR-54, sessions-live FR-127: why a reply is refused, the first reason that holds, the CLI mode included;
+    // null when a reply goes.
+    replyBlock: replyBlockSchema.nullable(),
     // A running Claude Code process with no file in the ops export (`session` BR-12): its flow is `free`, and it has no
     // recap, commits, blockers, subagents, files touched, effort nor permissions, which only the export gives.
     isOutsideSelo: z.boolean(),

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import type { ExportRun } from "./sessions.export.js";
 import { BACKGROUND_KIND } from "./sessions.links.js";
@@ -87,7 +87,7 @@ export interface ClaudeSessionsRead {
   answerWaits: Set<string>;
   // By session id: since when the process of an open session of the export is idle, epoch milliseconds (`session` BR-23).
   idleSince: Map<string, number>;
-  // The open sessions of the export a live process holds outside the background: the desktop app, a terminal (`session` BR-28).
+  // The sessions of the export, open or closed, a live process holds outside the background: the desktop app, a terminal (`session` BR-28).
   heldElsewhere: Set<string>;
   // The open sessions of the export a live background process runs (`session` BR-34).
   inBackground: Set<string>;
@@ -95,8 +95,9 @@ export interface ClaudeSessionsRead {
 
 export interface OutsideSessionReader {
   // `exported`: the session ids of every export file, which are never sessions outside selo. `open`: the export's open
-  // sessions, checked for a permission wait. `now`: epoch milliseconds, from the service's clock.
-  read(query: { exported: Set<string>; open?: OpenExportSession[]; now: number }): ClaudeSessionsRead;
+  // sessions, checked for a permission wait. `closedAt`: when the export closed each closed session, epoch milliseconds.
+  // `now`: epoch milliseconds, from the service's clock.
+  read(query: { exported: Set<string>; open?: OpenExportSession[]; closedAt?: Map<string, number>; now: number }): ClaudeSessionsRead;
   // The transcript Claude Code keeps for an export session's id under its folder, null when none is found (`session` BR-27).
   exportTranscript(session: OpenExportSession): string | null;
   // The status files of the live processes of one session, read afresh (`session` BR-29).
@@ -340,6 +341,33 @@ function permissionWaitOf(status: RunningStatusFile, now: number, transcriptPath
   }
 }
 
+const cwdLineSchema = z.looseObject({ cwd: z.string().min(1) });
+
+// `session` BR-28: Claude Code finds a session to resume by its folder, the one its transcript's folder is named after: a
+// session started in a subfolder of the export's root is resumed there, the folder its transcript's lines give.
+export function resumeFolderOf(root: string, transcriptPath: string | null): string {
+  if (transcriptPath === null) return root;
+  const key = basename(dirname(transcriptPath)).toLowerCase();
+  if (rootKey(root).toLowerCase() === key) return root;
+  let lines: string[];
+  try {
+    lines = readTail(transcriptPath).lines;
+  } catch {
+    return root;
+  }
+  for (const line of [...lines].reverse()) {
+    let value: unknown;
+    try {
+      value = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const cwd = cwdLineSchema.safeParse(value).data?.cwd;
+    if (cwd !== undefined && rootKey(cwd).toLowerCase() === key && existsSync(cwd)) return cwd;
+  }
+  return root;
+}
+
 // An export session's transcript sits in the folder the export names, else in another case of it (`findTranscript`).
 function exportTranscriptOf(projectsDir: string, session: OpenExportSession): string | null {
   const own = join(projectsDir, session.rootKey, `${session.sessionId}.jsonl`);
@@ -350,16 +378,24 @@ export function createOutsideSessionReader(statusDir: string, projectsDir: strin
   const transcriptStartOf = createTranscriptStartReader();
   const contextOf = createContextReader();
   return {
-    read: ({ exported, open = [], now }) => {
+    read: ({ exported, open = [], closedAt = new Map<string, number>(), now }) => {
       // A crash leaves its file behind: only a live process counts. Two live files of one session (a resumed process):
       // the latest wins.
-      // A closed session of the export is never checked: its process is not even tested.
+      // A closed session of the export is checked only for a process outside the background holding it (`session` BR-28: a
+      // closed one takes a reply too), started after the export's close: an older file is that close's leftover, its pid
+      // maybe another process's since (Windows reuses pids).
       const openIds = new Set(open.map((session) => session.sessionId));
       const bySession = new Map<string, RunningStatusFile>();
       const heldElsewhere = new Set<string>();
       const inBackground = new Set<string>();
       for (const status of readStatusFiles(statusDir)) {
-        if ((exported.has(status.sessionId) && !openIds.has(status.sessionId)) || !isPidAlive(status.pid)) continue;
+        const isClosedExport = exported.has(status.sessionId) && !openIds.has(status.sessionId);
+        const isLeftover = isClosedExport && status.startedAt <= (closedAt.get(status.sessionId) ?? Infinity);
+        if ((isClosedExport && status.kind === BACKGROUND_KIND) || isLeftover || !isPidAlive(status.pid)) continue;
+        if (isClosedExport) {
+          heldElsewhere.add(status.sessionId);
+          continue;
+        }
         if (openIds.has(status.sessionId)) (status.kind === BACKGROUND_KIND ? inBackground : heldElsewhere).add(status.sessionId);
         const other = bySession.get(status.sessionId);
         if (other === undefined || updatedAtOf(status) > updatedAtOf(other)) bySession.set(status.sessionId, status);

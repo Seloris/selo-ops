@@ -7,7 +7,7 @@ export type NextLaunch = Session["nextLaunches"][number];
 export type LocalNextLaunch = NextLaunch & { sessionId: string; runId: string };
 
 // The page's own launches merged into the list's, on the run they were made from: the latest launch of a command wins.
-// A reply already sent to the run turns the default to a new session at once, as the API's `canReply` will.
+// A reply already sent to the run turns the default to a new session at once, as the API's `canReply` and `replyBlock` will.
 // shortcut: local launches are never pruned; a run's are ignored once it changes, and the page holds a few a day.
 export function withLocalNextLaunches(sessions: Session[], local: readonly LocalNextLaunch[]): Session[] {
   if (local.length === 0) return sessions;
@@ -19,7 +19,9 @@ export function withLocalNextLaunches(sessions: Session[], local: readonly Local
       const listed = byCommand.get(command);
       if (!listed || Date.parse(launchedAt) > Date.parse(listed.launchedAt)) byCommand.set(command, { command, place, launchedAt });
     }
-    return { ...s, nextLaunches: [...byCommand.values()], canReply: s.canReply && !own.some((l) => l.place === "here") };
+    const isReplied = own.some((l) => l.place === "here");
+    // `session` BR-54: the first reason holds, so an earlier one stays.
+    return { ...s, nextLaunches: [...byCommand.values()], canReply: s.canReply && !isReplied, replyBlock: isReplied && s.replyBlock === null ? "replied" : s.replyBlock };
   });
 }
 

@@ -11,12 +11,15 @@ import styles from "./ReplyForm.module.css";
 export function ReplyForm({
   options,
   isPending,
+  reason,
   error,
   onSend,
   initialText = "",
 }: {
   options: readonly string[];
   isPending: boolean;
+  // sessions-live FR-127: why the session takes no reply now; its buttons and « Envoyer » wait, the text stays.
+  reason: string | null;
   // Why the last reply was refused or failed, in the page's words; the text stays.
   error: string | null;
   // `onSent`: called once the reply is sent, to clear the text.
@@ -25,7 +28,7 @@ export function ReplyForm({
   initialText?: string;
 }) {
   const [text, setText] = useState(initialText);
-  const isSendable = canSendReply(text) && !isPending;
+  const isSendable = canSendReply(text) && !isPending && reason === null;
   const send = () => {
     if (isSendable) onSend(text.trim(), () => setText(""));
   };
@@ -34,7 +37,7 @@ export function ReplyForm({
       <b className={styles.title}>{t("sessions.reply.title")}</b>
       <div className={styles.options} role="group" aria-label={t("sessions.reply.options")}>
         {options.map((label) => (
-          <Button key={label} size="sm" disabled={isPending} onClick={() => onSend(label, () => undefined)}>
+          <Button key={label} size="sm" disabled={isPending || reason !== null} onClick={() => onSend(label, () => undefined)}>
             {label}
           </Button>
         ))}
@@ -65,6 +68,7 @@ export function ReplyForm({
             />
           )}
         </Field>
+        {reason !== null && <p className={styles.reason}>{reason}</p>}
         <div className={styles.foot}>
           <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: REPLY_MAX })}</span>
           <Button type="submit" size="sm" variant="primary" disabled={!isSendable} title={t("sessions.reply.shortcut")}>
