@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.64 — 2026-11-21
+
+- Corrigé — Dans l'app de bureau Windows, le bouton de la barre des tâches suit enfin l'état des sessions (question, au travail, terminé, au repos), comme l'icône de la zone de notification et l'onglet du navigateur.
+
 ## 0.63 — 2026-11-21
 
 - Modifié — L'app de bureau sert désormais Selo Ops sur son propre port, http://127.0.0.1:3900, réservé et jamais pris par un serveur de dev, une démo ou un test ; le port 3000 reste celui du serveur de dev du slot 0, qui ne démarre plus sur le dossier principal tant que l'app de bureau tourne en « Build ». Au premier lancement sur ce port, la fenêtre de l'app reprend ses préférences locales et ses notifications à zéro.

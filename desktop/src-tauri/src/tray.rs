@@ -1,11 +1,13 @@
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Manager, WebviewWindow, Wry};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{CreateIconFromResourceEx, SendMessageW, ICON_BIG, LR_DEFAULTCOLOR, WM_SETICON};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::process::{self, Mode, Runner};
@@ -62,14 +64,35 @@ pub enum Look {
 }
 
 // app FR-24: the look's simplified drawing, at 32 px, for the tray and the taskbar button.
-fn look_icon(look: Look) -> Image<'static> {
-    let bytes: &[u8] = match look {
+fn look_png(look: Look) -> &'static [u8] {
+    match look {
         Look::Question => include_bytes!("../icons/tray-question.png"),
         Look::Working => include_bytes!("../icons/tray-working.png"),
         Look::Done => include_bytes!("../icons/tray-done.png"),
         Look::Idle => include_bytes!("../icons/tray-idle.png"),
-    };
-    Image::from_bytes(bytes).expect("an embedded icon")
+    }
+}
+
+fn look_icon(look: Look) -> Image<'static> {
+    Image::from_bytes(look_png(look)).expect("an embedded icon")
+}
+
+// The look's icon handle for the taskbar, made once per look: a new one on each read would leak a GDI handle.
+fn taskbar_icon(look: Look) -> Option<isize> {
+    const _: () = assert!(Look::Idle as usize == 3, "one cached icon per look");
+    static ICONS: [OnceLock<Option<isize>>; 4] = [const { OnceLock::new() }; 4];
+    *ICONS[look as usize].get_or_init(|| {
+        // SAFETY: the bytes are a whole PNG, which Windows reads as an icon resource (format version 3).
+        unsafe { CreateIconFromResourceEx(look_png(look), true, 0x0003_0000, 32, 32, LR_DEFAULTCOLOR) }.ok().map(|icon| icon.0 as isize)
+    })
+}
+
+// `desktop` FR-05: Tauri's window icon is the small one (the title bar); the taskbar button shows the big one, set here.
+fn set_taskbar_look(window: &WebviewWindow, look: Look) {
+    if let (Ok(hwnd), Some(icon)) = (window.hwnd(), taskbar_icon(look)) {
+        // SAFETY: a window of this app and an icon handle kept for the app's whole life.
+        unsafe { SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(icon))) };
+    }
 }
 
 // The mode's two checks, set again by the menu and by the command line (FR-04, FR-09).
@@ -142,7 +165,7 @@ pub fn create(app: &AppHandle, mode: Mode) -> tauri::Result<()> {
     Ok(())
 }
 
-// `desktop` FR-05: the look on the tray icon and the window's icon (Tauri sets its small icon: the title bar), the count
+// `desktop` FR-05: the look on the tray icon, the title bar and the taskbar button, the count
 // on the taskbar button's badge and the tooltip; no look, the icons stay as they are.
 pub fn set_state(app: &AppHandle, count: u32, look: Option<Look>) {
     if let Some(tray) = app.tray_by_id(TRAY) {
@@ -154,6 +177,7 @@ pub fn set_state(app: &AppHandle, count: u32, look: Option<Look>) {
     if let Some(window) = app.get_webview_window("main") {
         if let Some(look) = look {
             let _ = window.set_icon(look_icon(look));
+            set_taskbar_look(&window, look);
         }
         let _ = window.set_overlay_icon(badge_text(count).map(|text| badge_icon(&text)));
     }
@@ -253,10 +277,27 @@ mod tests {
         assert_eq!(tooltip_text(3), "3 sessions à traiter");
     }
 
+    const LOOKS: [Look; 4] = [Look::Question, Look::Working, Look::Done, Look::Idle];
+
     #[test]
     fn each_look_has_its_embedded_icon() {
-        for look in [Look::Question, Look::Working, Look::Done, Look::Idle] {
+        for look in LOOKS {
             assert_eq!(look_icon(look).width(), 32);
+        }
+    }
+
+    #[test]
+    fn each_look_has_a_drawing_of_its_own() {
+        let drawings: std::collections::HashSet<_> = LOOKS.map(look_png).into_iter().collect();
+        assert_eq!(drawings.len(), 4);
+    }
+
+    #[test]
+    fn each_look_has_a_taskbar_icon_made_once() {
+        for look in LOOKS {
+            let icon = taskbar_icon(look);
+            assert!(icon.is_some_and(|handle| handle != 0));
+            assert_eq!(taskbar_icon(look), icon);
         }
     }
 
