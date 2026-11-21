@@ -13,16 +13,16 @@ import styles from "./WorkbenchParts.module.css";
 const ageOf = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
 
 // `workbench` FR-29: the recettes newest first, each with its mode, its request cut, its age, its state and its counts once reported.
-export function QaList({ runs, selected, now, onSelect }: { runs: QaRun[]; selected: string | null; now: number; onSelect(sessionId: string): void }) {
+export function QaList({ runs, selected, now, onSelect }: { runs: QaRun[]; selected: string | null; now: number; onSelect(runId: string): void }) {
   return (
     <ul className={styles.list} aria-label={t("workbench.qa.label")}>
       {runs.map((run) => (
-        <li key={run.sessionId}>
+        <li key={run.id}>
           <button
             type="button"
-            className={run.sessionId === selected ? `${styles.row} ${styles.selected} ${styles.qa}` : `${styles.row} ${styles.qa}`}
-            aria-current={run.sessionId === selected ? "true" : undefined}
-            onClick={() => onSelect(run.sessionId)}
+            className={run.id === selected ? `${styles.row} ${styles.selected} ${styles.qa}` : `${styles.row} ${styles.qa}`}
+            aria-current={run.id === selected ? "true" : undefined}
+            onClick={() => onSelect(run.id)}
           >
             <span className={styles.dot} aria-hidden="true" />
             <span className={styles.title}>{qaRunTitle(run)}</span>
@@ -47,12 +47,15 @@ const steps = (check: QaCheck) => check.steps.map((step, i) => `${String(i + 1)}
 export function QaDetail({
   run,
   devAgentId,
+  project,
   pendingIndex,
   onHandOff,
   onBack,
 }: {
   run: QaRunDetail;
   devAgentId: string | null | undefined;
+  // The project's name: its dev agent is « {projet}/dev » (sessions-live FR-103).
+  project: string;
   // The check whose hand-off is being sent, if any.
   pendingIndex: number | null;
   onHandOff(index: number): void;
@@ -93,7 +96,7 @@ export function QaDetail({
             <MessageMarkdown text={run.report.summary} />
           </section>
           {sortedChecks(run.report.checks).map(({ check, index }) => (
-            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} isPending={pendingIndex === index} onHandOff={() => onHandOff(index)} />
+            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} project={project} isPending={pendingIndex === index} onHandOff={() => onHandOff(index)} />
           ))}
         </>
       )}
@@ -101,7 +104,7 @@ export function QaDetail({
   );
 }
 
-function QaCheckCard({ check, handOff, isPending, onHandOff }: { check: QaCheck; handOff: ReturnType<typeof qaHandOff>; isPending: boolean; onHandOff(): void }) {
+function QaCheckCard({ check, handOff, project, isPending, onHandOff }: { check: QaCheck; handOff: ReturnType<typeof qaHandOff>; project: string; isPending: boolean; onHandOff(): void }) {
   return (
     <section className={styles.check} style={{ "--entry-color": verdictColor(check.verdict) } as CSSProperties}>
       <h3 className={styles.checkTitle}>
@@ -121,7 +124,7 @@ function QaCheckCard({ check, handOff, isPending, onHandOff }: { check: QaCheck;
             size="sm"
             variant="quiet"
             disabled={handOff.kind !== "ready" || isPending}
-            title={handOff.kind === "noAgent" ? t("workbench.qa.noDevAgent") : undefined}
+            title={handOff.kind === "noAgent" ? t("workbench.qa.noDevAgent", { project }) : undefined}
             onClick={onHandOff}
           >
             {handOff.kind === "handed" ? t("workbench.qa.handedOn", { date: handOff.date }) : t("workbench.qa.handOff")}

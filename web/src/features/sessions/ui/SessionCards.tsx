@@ -5,6 +5,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { agentOf, isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons } from "./AgentControls.tsx";
+import { agentClassOf } from "./agentsStrip.ts";
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
 import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { launchedNextOf } from "./nextLaunched.ts";
@@ -66,7 +67,7 @@ export function SessionCards({
         const isPicked = isPickable && pickedIds.has(s.id);
         const agent = agentOf(s, actions.agents.agents);
         return (
-          <li key={s.id} className={`${styles.card} ${tint} ${s.isBugMonitor ? styles.monitor : s.isDevAgent ? styles.devAgent : ""} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
+          <li key={s.id} className={`${styles.card} ${tint} ${agentClassOf(s, styles)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
             <button
               type="button"
               className={styles.main}

@@ -4,8 +4,9 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { agentOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
-import { AgentButtons, agentHint, AgentIcon, AgentStateLabel, agentStateText, type AgentActions } from "./AgentControls.tsx";
+import { AGENT_ORDER, agentOf, agentRankOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
+import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
+import { agentClassOf, agentHint, agentKindClass, agentName, agentStateOf, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
@@ -71,9 +72,6 @@ function treeOf(s: Session, tree: TreeView | undefined) {
   return { depth, childCount: node?.childCount ?? 0, archivedCount: node?.archivedCount ?? 0, style: { "--depth": Math.min(depth, 3) } as CSSProperties };
 }
 
-// sessions-live FR-98: the bug monitor's stripe and tint; FR-109: a dev agent's.
-const agentClass = (s: Pick<Session, "isBugMonitor" | "isDevAgent">) => (s.isBugMonitor ? styles.monitor : s.isDevAgent ? styles.devAgent : "");
-const agentRowClass = (a: Agent) => (a.kind === "bugMonitor" ? styles.monitor : styles.devAgent);
 
 // sessions-live FR-91: in a child's indent, a line per ancestor level that goes on below, and the elbow to it, its line
 // going on while a sibling follows.
@@ -116,7 +114,7 @@ export function SessionList({
   pickedIds: ReadonlySet<string> | null;
   tree?: TreeView;
   // sessions-live FR-103: the block's agents with no session among its rows, first.
-  agentRows?: Agent[];
+  agentRows?: AgentEntry[];
 }) {
   const projectOf = new Map(sessions.map((p) => [p.id, p.projectId]));
   const depthOf = (id: string) => tree?.nodes.get(id)?.depth ?? 0;
@@ -133,7 +131,7 @@ export function SessionList({
     const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
     return (
       <Fragment key={s.id}>
-        <div style={style} className={`${styles.row} ${tint} ${agentClass(s)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
+        <div style={style} className={`${styles.row} ${tint} ${agentClassOf(s, styles)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
           <TreeLines depth={depth} guide={guides.get(s.id)} />
           <button
             type="button"
@@ -157,7 +155,7 @@ export function SessionList({
               <AgentMark session={s} />
               {titleText(s)}
             </span>
-            <RowContext session={s} now={now} />
+            <RowContext session={s} now={now} hint={researcherHint(s, actions.agents.agents, now)} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
@@ -226,45 +224,63 @@ export function SessionList({
       </Fragment>
     );
   };
-  return (
-    <ul className={`${styles.rows} ${agentRows.length > 0 || sessions.some((s) => agentOf(s, actions.agents.agents)) ? styles.withAgents : ""}`}>
-      {agentRows.map((a) => (
-        <li key={`${a.targetId} ${a.kind}`} className={styles.card}>
-          <div className={`${styles.row} ${styles.agentRow} ${agentRowClass(a)} ${styles.dim}`}>
-            <button type="button" className={styles.main} disabled={!canOpen(a)} onClick={() => actions.agents.onOpen(a)}>
-              <span className={styles.dot} role="img" aria-label={agentStateText(a)} title={agentStateText(a)}>
-                <StatusDot tone="off" />
-              </span>
-              <span className={styles.badge}>
-                <AgentStateLabel label={agentStateText(a)} />
-              </span>
-              <span className={styles.request}>
-                <span className={styles.agentIcon}>
-                  <AgentIcon agent={a} />
-                </span>
-                {t(`sessions.agent.${a.kind}`)}
-              </span>
-              <span className={`${styles.context} ${styles.calm}`}>
-                <span className={styles.text}>{agentHint(a)}</span>
-              </span>
-              <span className={styles.meta}>
-                <span className={styles.lane}>{t("sessions.agent.lane")}</span>
-              </span>
-              <span className={styles.counts} />
-              <span className={styles.age} />
-            </button>
-            <span className={styles.actions}>
-              <AgentButtons agent={a} actions={actions.agents} />
-            </span>
-          </div>
-        </li>
-      ))}
-      {treeCards(sessions, depthOf).map((card) => (
+  // FR-103: the agents' rows, with a session shown or not, in their order, before the other trees.
+  const items = [
+    ...agentRows.map((e) => ({ rank: AGENT_ORDER.indexOf(e.agent.kind), node: <AgentRow key={`${e.agent.targetId} ${e.agent.kind}`} entry={e} name={agentName(projectName(e.agent.projectId), e.agent.kind)} now={now} actions={actions} /> })),
+    ...treeCards(sessions, depthOf).map((card) => ({
+      rank: agentRankOf(card[0]!),
+      node: (
         <li key={card[0]!.id} className={styles.card}>
           {card.map(row)}
         </li>
-      ))}
-    </ul>
+      ),
+    })),
+  ].sort((a, b) => a.rank - b.rank);
+  return <ul className={`${styles.rows} ${agentRows.length > 0 || sessions.some((s) => agentOf(s, actions.agents.agents)) ? styles.withAgents : ""}`}>{items.map((i) => i.node)}</ul>;
+}
+
+// sessions-live FR-103: an agent with no open session among the rows: its icon, name, state, context line, model tag, its
+// buttons, and « Ouvrir » while its session is listed; a click on it opens it as `onOpen` says.
+function AgentRow({ entry, name, now, actions }: { entry: AgentEntry; name: string; now: number; actions: SessionActions }) {
+  const { agent, session } = entry;
+  const label = agentStateText(entry.state);
+  const tone = agentToneOf(entry);
+  return (
+    <li className={styles.card}>
+      <div className={`${styles.row} ${styles.agentRow} ${agentKindClass(agent.kind, styles)} ${entry.isTodo ? styles.warn : styles.dim}`}>
+        <button type="button" className={styles.main} disabled={!canOpen(agent)} onClick={() => actions.agents.onOpen(agent)}>
+          <span className={styles.dot} role="img" aria-label={label} title={label}>
+            <StatusDot tone={tone} />
+          </span>
+          <span className={styles.badge}>
+            <AgentStateLabel label={label} tone={tone} />
+          </span>
+          <span className={styles.request}>
+            <span className={styles.agentIcon}>
+              <AgentIcon kind={agent.kind} />
+            </span>
+            {name}
+          </span>
+          <span className={`${styles.context} ${entry.isTodo ? styles.warnText : styles.calm}`}>
+            <span className={styles.text}>{agentHint(entry, now)}</span>
+          </span>
+          <span className={styles.meta}>
+            <span className={styles.lane}>{t("sessions.agent.lane")}</span>
+            <span className={styles.tags}>{session && <ModelTag session={session} />}</span>
+          </span>
+          <span className={styles.counts} />
+          <span className={styles.age}>{session && <AgeLabel session={session} now={now} />}</span>
+        </button>
+        <span className={styles.actions}>
+          <AgentButtons agent={agent} actions={actions.agents} />
+          {session && (
+            <IconButton label={t("sessions.agent.openSession")} tone="accent" onClick={() => actions.onResume(session)}>
+              <OpenIcon />
+            </IconButton>
+          )}
+        </span>
+      </div>
+    </li>
   );
 }
 
@@ -335,8 +351,9 @@ function RowActions({ session: s, actions }: { session: Session; actions: Sessio
   );
 }
 
-// sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (FR-101).
-const canOpen = (a: Agent) => a.sessionId !== null || (a.kind === "devAgent" && a.isEnabled);
+// sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (`dev-agent` BR-02); the
+// researcher's opens its panel (FR-130).
+const canOpen = (a: Agent) => a.sessionId !== null || a.kind === "researcher" || (a.kind === "devAgent" && a.isEnabled);
 
 // sessions-live FR-82: the state's dot, in its badge's place below 480 px of list.
 function CompactDot({ session: s }: { session: Session }) {
@@ -348,10 +365,26 @@ function CompactDot({ session: s }: { session: Session }) {
   );
 }
 
+// sessions-live FR-132: the researcher's or the qa-tester's context line on its session's row, null for another session.
+function researcherHint(s: Session, agents: Agent[], now: number): string | null {
+  const agent = agentOf(s, agents);
+  if (agent === undefined || (agent.kind !== "researcher" && agent.kind !== "qaTester")) return null;
+  const state = agentStateOf(agent, s);
+  return agentHint({ agent, session: s, state, isTodo: false }, now);
+}
+
 // sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet;
-// FR-74: the time left of its oldest wait « en attente ».
-function RowContext({ session, now }: { session: Session; now: number }) {
+// FR-74: the time left of its oldest wait « en attente »; FR-132: `hint`, the researcher's or the qa-tester's own line when
+// nothing is awaited.
+function RowContext({ session, now, hint }: { session: Session; now: number; hint: string | null }) {
   const context = rowContext(session);
+  if (context.kind !== "awaited" && hint !== null) {
+    return (
+      <span className={`${styles.context} ${styles.calm}`}>
+        <span className={styles.text}>{hint}</span>
+      </span>
+    );
+  }
   if (context.kind === "awaited") {
     const { kind, text } = context.awaited;
     const left = session.waits.map((w) => timeLeft(w, now)).find((ms) => ms !== null);

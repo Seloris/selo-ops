@@ -1,6 +1,6 @@
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { exactTokens, formatTokens, TOKEN_KINDS, totalTokens } from "../../sessions/ui/usage.ts";
-import type { Question } from "../data/useQuestions.ts";
+import type { Proposal, ProposalKind, Question } from "../data/useQuestions.ts";
 
 // `question` BR-03.
 export const QUESTION_TEXT_MAX = 2000;
@@ -25,12 +25,49 @@ const ERROR_KEYS: Record<NonNullable<Question["error"]>, MessageKey> = {
   timeout: "projects.questions.error.timeout",
   "missing-binary": "projects.questions.error.missingBinary",
   "run-failed": "projects.questions.error.runFailed",
+  "agent-stopped": "projects.questions.error.agentStopped",
+  "agent-failed": "projects.questions.error.agentFailed",
+  malformed: "projects.questions.error.malformed",
 };
 
-// `question` BR-04: « En cours » with the time elapsed, « Répondu », « Échec ».
+// `question` BR-04: « En file », « En cours » with the time elapsed, « Répondu », « Échec ».
 export function stateText(q: Question, now: number, age: (ms: number) => string): string {
-  if (q.state === "running") return t("projects.questions.state.running", { elapsed: age(now - Date.parse(q.askedAt)) });
+  if (q.state === "running") return t("projects.questions.state.running", { elapsed: age(now - Date.parse(q.startedAt ?? q.askedAt)) });
+  if (q.state === "queued") return t("projects.questions.state.queued");
   return t(q.state === "answered" ? "projects.questions.state.answered" : "projects.questions.state.failed");
+}
+
+const KIND_LABELS: Record<ProposalKind, MessageKey> = {
+  development: "projects.proposals.kind.development",
+  idea: "projects.proposals.kind.idea",
+  bug: "projects.proposals.kind.bug",
+};
+
+export const proposalKindLabel = (kind: ProposalKind) => t(KIND_LABELS[kind]);
+
+// sessions-live FR-131: each kind's « Oui », `project` the project's name.
+export function acceptLabel(kind: ProposalKind, project: string): string {
+  if (kind === "development") return t("projects.proposals.acceptDev", { project });
+  return t(kind === "idea" ? "projects.proposals.acceptIdea" : "projects.proposals.acceptBug");
+}
+
+// sessions-live FR-131: a settled proposal's one line.
+export function settledText(p: Proposal, project: string, now: number, age: (ms: number) => string): string {
+  if (p.status === "refused") return t("projects.proposals.refused");
+  if (p.kind === "idea") return t("projects.proposals.settledIdea");
+  if (p.kind === "bug") return t("projects.proposals.settledBug", { id: p.bugId ?? "" });
+  return t("projects.proposals.settledDev", { project, age: age(now - Date.parse(p.settledAt ?? new Date(now).toISOString())) });
+}
+
+// sessions-live FR-131: the proposal being settled, `{question id}:{index}`.
+export const settlingKey = (questionId: string, index: number) => `${questionId}:${index}`;
+
+// sessions-live FR-131: why a « Oui » was refused (`researcher` BR-04); `code` null when Selo Ops did not answer.
+export function settleErrorText(code: string | null, project: string): string {
+  if (code === "no_dev_agent") return t("projects.proposals.error.noDevAgent", { project });
+  if (code === "proposal_settled") return t("projects.proposals.error.settled");
+  if (code === "bug_elsewhere") return t("projects.proposals.error.bugElsewhere");
+  return t("projects.questions.sendErrorUnknown");
 }
 
 // The reason of a failed question, with Claude Code's own words when it gave some.
@@ -41,7 +78,7 @@ export function failureText(q: Question): string {
 
 // projects FR-22: why a question was not sent; `status` null when Selo Ops did not answer.
 export function askErrorText(status: number | null): string {
-  if (status === 409) return t("projects.questions.refused.limit");
+  if (status === 409) return t("projects.questions.refused.cliOff");
   if (status === 404) return t("projects.questions.refused.gone");
   if (status === 400) return t("projects.questions.refused.invalid");
   return t("projects.questions.sendErrorUnknown");

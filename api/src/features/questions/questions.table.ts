@@ -1,4 +1,5 @@
-import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import type { Proposal } from "./questions.schema.js";
 
 // A question asked of a project and its answer: Selo Ops' own data, kept until the person deletes it (`question` BR-06).
 export const questions = pgTable("questions", {
@@ -10,10 +11,10 @@ export const questions = pgTable("questions", {
   // `explain`; null for a free text.
   preset: text(),
   text: text(),
-  // `running`, `answered` or `failed` (`question` BR-04).
+  // `queued`, `running`, `answered` or `failed` (`question` BR-04).
   state: text().notNull(),
   answer: text(),
-  // `interrupted`, `timeout`, `missing-binary` or `run-failed`.
+  // `interrupted`, `timeout`, `missing-binary`, `run-failed`, `agent-stopped`, `agent-failed` or `malformed`.
   error: text(),
   errorDetail: text(),
   model: text(),
@@ -23,8 +24,16 @@ export const questions = pgTable("questions", {
   cacheReadTokens: integer(),
   cacheWriteTokens: integer(),
   outputTokens: integer(),
-  // The Claude Code session id of its run, given by Selo Ops: the run is never listed as a session (`session` BR-12).
-  runSessionId: text().notNull(),
+  // The Claude Code session id of an old headless run, given by Selo Ops: never listed as a session (`session` BR-12);
+  // null for a question the researcher answers.
+  runSessionId: text(),
+  // `researcher` BR-02: the researcher's session the question was sent to, the run it was at before (its reply is the
+  // next run's), and when its turn started; null while queued.
+  agentSessionId: text(),
+  sentFromRunId: text(),
+  startedAt: timestamp({ withTimezone: true }),
+  // `researcher` BR-04: the proposals of its answer, each with the person's « Oui » or « Non ».
+  proposals: jsonb().$type<Proposal[]>().notNull().default([]),
   askedAt: timestamp({ withTimezone: true }).notNull(),
   answeredAt: timestamp({ withTimezone: true }),
 });

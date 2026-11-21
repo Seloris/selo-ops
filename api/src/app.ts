@@ -43,6 +43,7 @@ import { createOutsideSessionReader } from "./features/sessions/sessions.outside
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents } from "./features/sessions/sessions.agents.js";
+import { createSleepers, sleeperIdsOf, sleepersByProjectOf } from "./features/sessions/sessions.sleepers.js";
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
@@ -81,8 +82,6 @@ export interface AppContext {
   claudePluginsFile: string;
   // Claude Code's user settings file: read when the settings window opens, its `env` block's SELO_ keys written on a save.
   claudeSettingsFile: string;
-  // Answers the questions (`question` BR-01): Claude Code in the server, a fake in the tests and the demo.
-  questionRunner: QuestionRunner;
   // Estimates a to-do item's size (`todo` BR-02): Claude Code on Haiku with no tool in the server, a fake in the tests and the demo.
   todoEstimator: QuestionRunner;
   // `todo` BR-02: 60 s unless a test says otherwise.
@@ -101,8 +100,6 @@ export interface AppContext {
   usageReader: UsageReader;
   // Opens the bug list's folder (`bugs` FR-08): the system's file explorer in the server, a fake in the tests and the demo.
   folderOpener: FolderOpener;
-  // `question` BR-04: 5 minutes unless a test says otherwise.
-  questionTimeoutMs?: number;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
   replyStopPoll?: { intervalMs: number; attempts: number };
   // `session` BR-42: the wait before a recipient's events go; 30 s quiet, 2 min at most, unless a test says otherwise.
@@ -130,7 +127,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -189,11 +186,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(remoteRoutes({ remote }));
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener });
   app.use(projectsRoutes({ projects, journal: createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings }) }));
-  app.use(
-    questionsRoutes({
-      questions: createQuestionService({ questions: questionRepository, projects, runner: questionRunner, clock, ...(questionTimeoutMs === undefined ? {} : { timeoutMs: questionTimeoutMs }) }),
-    }),
-  );
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   const settings = createSettingsService({
     file: claudeSettings,
@@ -210,7 +202,17 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, folderOpener, clock });
   const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, apiUrl, clock });
 
-  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
+  // `researcher` BR-05: the questions and the agents are reached at call time, once built.
+  const push = createPushService({
+    appSettings,
+    devices: createPushDeviceRepository(db),
+    pusher,
+    keptAgents: async () => new Set([...(await sleeperIdsOf(appSettings, "researcher")), ...(await sleeperIdsOf(appSettings, "qaTester"))]),
+    toValidate: async () => {
+      const researchers = await sleepersByProjectOf(appSettings, "researcher");
+      return new Set([...(await questions.pendingProposals()).keys()].flatMap((projectId) => researchers[projectId] ?? []));
+    },
+  });
   app.use(pushRoutes({ push }));
   app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
   app.use(buildsRoutes({ builds }));
@@ -229,12 +231,22 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(launchesRoutes({ launches }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: () => land.pending() }, clock, debounce: eventDebounce });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });
+  const sleepers = createSleepers({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, sessions, seloOpsRoot: bugMonitor.root, clock });
+  const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
+  // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.
+  const seloOps = () => {
+    const id = projects.projectIdOf(bugMonitor.root);
+    return id === null ? null : { id, name: projects.launchTarget(id, bugMonitor.root).name, folder: bugMonitor.root };
+  };
+  const questions = createQuestionService({ questions: questionRepository, projects, sleepers, sessions, appSettings, devAgents, ideas: todos, bugs, seloOps, clock });
+  app.use(questionsRoutes({ questions }));
+  const qa = createQaService({ projects, sessions, sleepers, runs: createQaRunRepository(db), handoffs: createQaHandoffRepository(db), devAgents, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
-  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents });
+  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, sleepers, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
   app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
-  app.use(todosRoutes({ todos: createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) }) }));
+  app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
-  app.use(qaRoutes({ qa: createQaService({ projects, sessions, launches, runs: createQaRunRepository(db), handoffs: createQaHandoffRepository(db), devAgents, clock }) }));
+  app.use(qaRoutes({ qa }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);
   // app FR-15: a new watch of the sessions, whose tick the server runs on a timer and the tests by hand; one read of the
@@ -249,12 +261,19 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       if (projectId !== null) await agents.reset(projectId, "bugMonitor");
     });
     const devAgentWatch = devAgents.watch();
+    const sleeperWatch = sleepers.watch();
+    const questionWatch = questions.watch();
+    const qaWatch = qa.watch();
     return {
       async tick(): Promise<void> {
         const list = await sessions.list();
         const changed = await pushes.tick(list);
         // `dev-agent` BR-02, BR-05: its successor and its forgetting first, so that its events go to the right session.
         await devAgentWatch.tick(list);
+        // `researcher` BR-02, `qa` BR-06: the same for the researchers and qa-testers, then their answers and recettes.
+        await sleeperWatch.tick(list);
+        await questionWatch.tick(list);
+        await qaWatch.tick(list);
         await events.tick(list, changed);
         await monitor.tick(list, changed);
         await sessions.archiveDoneChildren(changed, list.sessions);

@@ -19,6 +19,9 @@ const WORK_COMMAND = /^\s*\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
 interface LaunchFlags {
   isDevAgent?: boolean;
   isBugMonitor?: boolean;
+  // `researcher` BR-01, `qa` BR-06: a sleeping agent's own launch, on its model (`session` BR-50).
+  agent?: "researcher" | "qaTester";
+  disallowedTools?: string[];
 }
 
 export function createLaunchService({
@@ -71,7 +74,7 @@ export function createLaunchService({
   // `session` BR-24: only while the CLI mode is on, only in a checkout of the project the export lists.
   // `isDevAgent`: Selo Ops' own launch of a project's dev agent (`dev-agent` BR-02), `isBugMonitor` of the bug monitor
   // (`bug-monitor` BR-01), never a route's.
-  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false }: LaunchFlags = {}): Promise<LaunchedSession> {
+  async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools }: LaunchFlags = {}): Promise<LaunchedSession> {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     const target = projects.launchTarget(projectId, input.folder);
     const name = remoteControlNameOf(target.name, input.title);
@@ -100,7 +103,7 @@ export function createLaunchService({
       exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget });
     }
     // `session` BR-50: the model named, else the agent's own, else « Modèle des sessions ».
-    const agent = isDevAgent ? "devAgent" : isBugMonitor ? "bugMonitor" : null;
+    const agent = isDevAgent ? "devAgent" : isBugMonitor ? "bugMonitor" : (sleepingAgent ?? null);
     const agentModel = agent === null ? "default" : await agentModelOf(appSettings, projectId, agent);
     const model = input.model !== undefined ? input.model : agentModel !== "default" ? agentModel : await appSettings.sessionModel();
     let id: string | null;
@@ -108,7 +111,7 @@ export function createLaunchService({
     try {
       const { request, options } = exchange === null ? { request: input.command, options: null } : optionsApart(input.command);
       const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
-      ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, model }));
+      ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, model, ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
     } catch (error) {
       // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
       if (error instanceof LaunchError && error.code === "missing-binary") throw new AppError(502, "claude_not_found", error.detail ?? "");

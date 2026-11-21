@@ -2923,7 +2923,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Start a recette of the project: a session in auto mode running selo's browser test, read-only, on the worktree « qa » */
+        /** Send a recette of the project to its qa-tester, woken (started in auto mode when it has none): selo's browser test, read-only, on the worktree « qa » */
         post: {
             parameters: {
                 query?: never;
@@ -2939,7 +2939,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The recette started */
+                /** @description The recette sent; `id` is the job id of a qa-tester just started, null when resumed */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -2966,7 +2966,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off (cli_launch_off) */
+                /** @description « Lancer les sessions en CLI » is off (cli_launch_off), a recette of the project is running (qa_running), or the qa-tester is at work (agent_busy) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2975,7 +2975,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Claude Code was not found, failed to start the session, or started it without naming its session or its job (qa_unrecorded) */
+                /** @description Claude Code was not found, failed to start the session, or started it without naming its session or its job (agent_unnamed) */
                 502: {
                     headers: {
                         [name: string]: unknown;
@@ -3001,21 +3001,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{id}/qa-runs/{sessionId}": {
+    "/v1/projects/{id}/qa-runs/{runId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** One recette with its report read from its session's last message, each check with its hand-off */
+        /** One recette with its report (the qa-tester's reply to it, or an old recette's session's last message), each check with its hand-off */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
                     id: string;
-                    sessionId: string;
+                    runId: string;
                 };
                 cookie?: never;
             };
@@ -3049,7 +3049,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{id}/qa-runs/{sessionId}/checks/{index}/hand-off": {
+    "/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off": {
         parameters: {
             query?: never;
             header?: never;
@@ -3065,7 +3065,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
-                    sessionId: string;
+                    runId: string;
                     index: number | null;
                 };
                 cookie?: never;
@@ -3119,7 +3119,7 @@ export interface paths {
             parameters: {
                 query?: {
                     path?: string;
-                    kind?: "specs";
+                    kind?: "specs" | "all";
                 };
                 header?: never;
                 path: {
@@ -3141,7 +3141,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Ask a headless Claude Code run a question on a blueprint, a sheet, or the whole project */
+        /** Ask the project's researcher a question on a blueprint, a sheet, all the specs or the whole project, waking it */
         post: {
             parameters: {
                 query?: never;
@@ -3157,7 +3157,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The question, running */
+                /** @description The question, queued or sent to the researcher (failed when it could not be woken) */
                 202: {
                     headers: {
                         [name: string]: unknown;
@@ -3184,8 +3184,78 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Three runs already work */
+                /** @description « Lancer les sessions en CLI » is off (cli_launch_off) */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/questions/{id}/proposals/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Settle a proposal of the researcher's answer: « Oui » hands a development to the dev agent, notes an idea or a bug; « Non » refuses it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    index: number | null;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SettleProposal"];
+                };
+            };
+            responses: {
+                /** @description The question, its proposal settled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Question"];
+                    };
+                };
+                /** @description No such question, or no such proposal */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The proposal is settled already or being settled (proposal_settled), or the project has no dev agent (no_dev_agent) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A « Bug » outside Selo Ops' own project (bug_elsewhere) */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3211,7 +3281,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a question, stopping its run when it works */
+        /** Delete a question, taking it out of the researcher's queue, its answer left unread */
         delete: {
             parameters: {
                 query?: never;
@@ -4044,6 +4114,8 @@ export interface components {
             isBugMonitor: boolean;
             isBugAnalysis: boolean;
             isDevAgent: boolean;
+            isResearcher: boolean;
+            isQaTester: boolean;
             isLanding: boolean;
             landingOf: string | null;
             landedBy: string | null;
@@ -4222,9 +4294,24 @@ export interface components {
             sessionId: string | null;
             isEnabled: boolean;
             model: components["schemas"]["AgentModel"];
+            pendingProposals: number;
+            lastRecette: {
+                /** @enum {string} */
+                mode: "targeted" | "free";
+                request: string | null;
+                /** Format: date-time */
+                launchedAt: string;
+                /** @enum {string} */
+                state: "running" | "reported" | "no-report";
+                counts: {
+                    passed: number;
+                    failed: number;
+                    blocked: number;
+                } | null;
+            } | null;
         };
         /** @enum {string} */
-        AgentKind: "bugMonitor" | "devAgent";
+        AgentKind: "bugMonitor" | "devAgent" | "researcher" | "qaTester";
         /** @enum {string|null} */
         AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
         DevAgent: {
@@ -4566,7 +4653,7 @@ export interface components {
             };
         };
         NotifyChoice: {
-            states: components["schemas"]["SessionState"][];
+            states: (components["schemas"]["SessionState"] | "to-validate")[];
             flagged: string[];
             notify: string[];
         };
@@ -4582,6 +4669,7 @@ export interface components {
             runs: components["schemas"]["QaRun"][];
         };
         QaRun: {
+            id: string;
             sessionId: string;
             /** @enum {string} */
             mode: "targeted" | "free";
@@ -4599,6 +4687,7 @@ export interface components {
         /** @enum {string} */
         QaState: "running" | "reported" | "no-report";
         QaRunDetail: {
+            id: string;
             sessionId: string;
             /** @enum {string} */
             mode: "targeted" | "free";
@@ -4652,21 +4741,38 @@ export interface components {
                 cacheWrite: number;
                 output: number;
             } | null;
+            proposals: components["schemas"]["Proposal"][];
             askedAt: string;
+            startedAt: string | null;
             answeredAt: string | null;
         };
         /** @enum {string|null} */
         QuestionPreset: "explain" | null;
         /** @enum {string} */
-        QuestionState: "running" | "answered" | "failed";
+        QuestionState: "queued" | "running" | "answered" | "failed";
         /** @enum {string|null} */
-        QuestionError: "interrupted" | "timeout" | "missing-binary" | "run-failed" | null;
+        QuestionError: "interrupted" | "timeout" | "missing-binary" | "run-failed" | "agent-stopped" | "agent-failed" | "malformed" | null;
+        Proposal: {
+            kind: components["schemas"]["ProposalKind"];
+            title: string;
+            text: string;
+            /** @enum {string} */
+            status: "waiting" | "accepted" | "refused";
+            /** Format: date-time */
+            settledAt: string | null;
+            bugId: string | null;
+        };
+        /** @enum {string} */
+        ProposalKind: "development" | "idea" | "bug";
         AskQuestion: {
             path?: string | null;
             /** @enum {string} */
             kind?: "specs";
             preset?: components["schemas"]["QuestionPreset"];
             text?: string;
+        };
+        SettleProposal: {
+            isAccepted: boolean;
         };
         Remote: {
             phone: boolean;

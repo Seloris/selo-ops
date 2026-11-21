@@ -20,17 +20,17 @@ describe("sizeBadge (workbench FR-19, todo BR-02, BR-03)", () => {
 
 describe("launchBlock (workbench FR-22)", () => {
   it("blocks while the project has no dev agent, with its own hover text", () => {
-    expect(launchBlock(item, null)).toBe("Démarre l'agent dev du projet (« Agent dev » dans Sessions live) pour lui confier des à-faire");
+    expect(launchBlock(item, null, "ledger")).toBe("Démarre l'agent dev du projet (ledger/dev dans Sessions live) pour lui confier des à-faire");
   });
 
   it("blocks once launched, naming the day, whatever the dev agent", () => {
-    expect(launchBlock({ ...item, launchedOn: "2026-11-19" }, "dev-1")).toBe("Déjà confié à l'agent dev le 2026-11-19");
-    expect(launchBlock({ ...item, launchedOn: "2026-11-19" }, null)).toBe("Déjà confié à l'agent dev le 2026-11-19");
+    expect(launchBlock({ ...item, launchedOn: "2026-11-19" }, "dev-1", "ledger")).toBe("Déjà confié à l'agent dev le 2026-11-19");
+    expect(launchBlock({ ...item, launchedOn: "2026-11-19" }, null, "ledger")).toBe("Déjà confié à l'agent dev le 2026-11-19");
   });
 
   it("lets it go with a dev agent, or while the sessions are not read yet", () => {
-    expect(launchBlock(item, "dev-1")).toBeNull();
-    expect(launchBlock(item, undefined)).toBeNull();
+    expect(launchBlock(item, "dev-1", "ledger")).toBeNull();
+    expect(launchBlock(item, undefined, "ledger")).toBeNull();
   });
 });
 

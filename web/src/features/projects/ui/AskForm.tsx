@@ -16,11 +16,16 @@ export function AskForm({
   isPending,
   error,
   onAsk,
+  label = t("projects.questions.field"),
+  placeholder = t("projects.questions.placeholder"),
 }: {
   hasPresets: boolean;
   isPending: boolean;
   error: string | null;
   onAsk: (ask: Ask) => Promise<boolean>;
+  // sessions-live FR-130: the researcher's panel words its field « Ta question ou ta recherche ».
+  label?: string;
+  placeholder?: string;
 }) {
   const [text, setText] = useState("");
   const check = textCheck(text);
@@ -45,13 +50,13 @@ export function AskForm({
           void send();
         }}
       >
-        <Field label={t("projects.questions.field")} error={check.isTooLong ? t("projects.questions.tooLong", { max: QUESTION_TEXT_MAX }) : error}>
+        <Field label={label} error={check.isTooLong ? t("projects.questions.tooLong", { max: QUESTION_TEXT_MAX }) : error}>
           {(control) => (
             <TextArea
               {...control}
               rows={3}
               value={text}
-              placeholder={t("projects.questions.placeholder")}
+              placeholder={placeholder}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 // Ctrl+Entrée sends, as in a chat; Entrée alone breaks the line.

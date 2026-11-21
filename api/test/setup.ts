@@ -418,7 +418,7 @@ function createFakeUsageReader() {
   return { reader, reads: () => reads, answer, clear };
 }
 
-export async function createTestContext({ questionTimeoutMs, replyStopPoll, webDir, withoutRestarter = false }: { questionTimeoutMs?: number; replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean } = {}) {
+export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -431,7 +431,6 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
   const buildState = createBuildStateFile();
   const bugs = createBugsDir();
   const restarter = createFakeRestarter();
-  const questions = createFakeRunner();
   const estimates = createFakeRunner();
   const launcher = createFakeLauncher();
   const stopper = createFakeStopper();
@@ -449,7 +448,6 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     claudeProjectsDir: transcripts.dir,
     claudePluginsFile: plugins.file,
     claudeSettingsFile: settings.file,
-    questionRunner: questions.runner,
     todoEstimator: estimates.runner,
     sessionLauncher: launcher.launcher,
     sessionStopper: stopper.stopper,
@@ -458,7 +456,6 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     transcriber: transcriber.transcriber,
     usageReader: usage.reader,
     folderOpener: bugs.folderOpener,
-    ...(questionTimeoutMs === undefined ? {} : { questionTimeoutMs }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     // `session` BR-42: no debounce, so that a tick sends at once; `eventSender`'s own tests cover it.
     eventDebounce: { quietMs: 0, maxWaitMs: 0 },
@@ -485,7 +482,6 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     appChangelog: buildState.changelog,
   };
   const reset = async () => {
-    await questions.clear();
     await estimates.clear();
     launcher.clear();
     stopper.clear();
@@ -512,5 +508,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     bugs.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

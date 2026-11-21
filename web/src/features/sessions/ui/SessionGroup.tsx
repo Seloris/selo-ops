@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { BranchIcon, ChevronRightIcon, PlusIcon, RobotIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, ChevronRightIcon, PlusIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Bucket, Project } from "../data/sessionView.ts";
 import { changedText } from "./sessionText.ts";
@@ -20,9 +20,8 @@ export function SessionGroup({ header, isFlat = false, tint, isMuted = false, ch
   );
 }
 
-// sessions-live FR-12, FR-101.
-// FR-60: `newSessionOff`, worded, while « Lancer les sessions en CLI » is off or the API cannot be reached; it disables
-// « Agent dev » too.
+// sessions-live FR-12.
+// FR-60: `newSessionOff`, worded, while « Lancer les sessions en CLI » is off or the API cannot be reached.
 // FR-106: `workbench` for a project Selo Ops lists, its « Prêt » entries counted.
 // FR-82: whatever the list's width, its counts and buttons going under its name when the list lacks room.
 export function ProjectHeader({
@@ -31,7 +30,6 @@ export function ProjectHeader({
   todoCount,
   newSessionOff,
   onNewSession,
-  onDevAgent,
   workbench,
   logo,
 }: {
@@ -40,8 +38,6 @@ export function ProjectHeader({
   todoCount: number;
   newSessionOff: string | null;
   onNewSession?: () => void;
-  // FR-101: given with `onNewSession`, for a project the export holds.
-  onDevAgent?: () => void;
   workbench?: { readyCount: number; onOpen: () => void };
   // sessions-live FR-118: the project's logo tile, its editor behind a click.
   logo: ReactNode;
@@ -67,11 +63,6 @@ export function ProjectHeader({
             onClick={onNewSession}
           >
             <PlusIcon />
-          </IconButton>
-        )}
-        {onDevAgent && (
-          <IconButton label={t("sessions.devAgent.open", { project: project.name })} tooltip={newSessionOff ?? undefined} disabled={newSessionOff !== null} onClick={onDevAgent}>
-            <RobotIcon />
           </IconButton>
         )}
         {workbench && (

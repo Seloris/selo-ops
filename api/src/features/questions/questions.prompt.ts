@@ -1,4 +1,5 @@
-// The run's instructions (`question` BR-02, BR-03): written in English, the answer asked in French.
+// A question's prompt to the project's researcher (`question` BR-01, BR-03, `researcher` BR-03): written in English, the
+// answer asked in French by its instructions.
 
 export const PRESETS = ["explain"] as const;
 export type Preset = (typeof PRESETS)[number];
@@ -16,17 +17,9 @@ const TARGETS: Record<TargetKind, string> = {
   project: "the whole project",
 };
 
-export function promptOf({ kind, path, preset, text }: { kind: TargetKind; path: string | null; preset: Preset | null; text: string | null }): string {
-  const target = path === null ? TARGETS[kind] : `${TARGETS[kind]} at \`${path}\``;
+// `path`: relative to `folder`, the checkout holding the file (`question` BR-01).
+export function promptOf({ id, kind, folder, path, preset, text }: { id: string; kind: TargetKind; folder: string; path: string | null; preset: Preset | null; text: string | null }): string {
+  const target = path === null ? TARGETS[kind] : `${TARGETS[kind]} at \`${path}\` in the checkout \`${folder}\``;
   const question = preset === null ? (text ?? "") : PRESET_INSTRUCTIONS[preset];
-  return [
-    "You answer one question about the software project in the current directory.",
-    "You only read: use Read, Grep and Glob to look at its files. Never write or edit a file, never run a command.",
-    `The question is about ${target}.`,
-    "",
-    "Question:",
-    question,
-    "",
-    "Answer in French, in Markdown, without preamble.",
-  ].join("\n");
+  return [`Selo Ops: question ${id}, about ${target}.`, "", "Question:", question, "", "End your reply with its fenced block, as your instructions say, naming this question's id."].join("\n");
 }

@@ -6,5 +6,7 @@ export const projectsKeys = {
   // Keyed on the file's text, so that the links are read again only when it changes.
   changelogLinks: (projectId: string, text: string) => [...projectsKeys.all, "changelogLinks", projectId, text] as const,
   // `path` empty: the questions on the whole project.
-  questions: (projectId: string, path: string) => [...projectsKeys.all, "questions", projectId, path] as const,
+  questions: (projectId: string, path: string) => [...projectsKeys.questionsOf(projectId), path] as const,
+  // Every list of the project's questions.
+  questionsOf: (projectId: string) => [...projectsKeys.all, "questions", projectId] as const,
 };

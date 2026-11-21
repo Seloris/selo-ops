@@ -66,6 +66,8 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isBugMonitor: false,
     isBugAnalysis: false,
     isDevAgent: false,
+    isResearcher: false,
+    isQaTester: false,
     isLanding: false,
     landingOf: null,
     landedBy: null,
@@ -254,6 +256,7 @@ describe("toneOf", () => {
     [{ state: "working", isArchived: true }, "off"],
     [{ state: "stopped", isStopped: true, isDevAgent: true }, "idle"],
     [{ state: "turn-ended", isBugMonitor: true }, "idle"],
+    [{ state: "stopped", isStopped: true, isClosed: true, isResearcher: true, proposalCount: 1 }, "warn"],
   ] as const)("colours %o as %s", (overrides, tone) => {
     // Act, Assert
     expect(toneOf(buildSession(overrides))).toBe(tone);

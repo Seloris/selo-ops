@@ -478,6 +478,12 @@
           "isDevAgent": {
             "type": "boolean"
           },
+          "isResearcher": {
+            "type": "boolean"
+          },
+          "isQaTester": {
+            "type": "boolean"
+          },
           "isLanding": {
             "type": "boolean"
           },
@@ -868,6 +874,8 @@
           "isBugMonitor",
           "isBugAnalysis",
           "isDevAgent",
+          "isResearcher",
+          "isQaTester",
           "isLanding",
           "landingOf",
           "landedBy",
@@ -1359,6 +1367,72 @@
           },
           "model": {
             "$ref": "#/components/schemas/AgentModel"
+          },
+          "pendingProposals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastRecette": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "targeted",
+                  "free"
+                ]
+              },
+              "request": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "launchedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "reported",
+                  "no-report"
+                ]
+              },
+              "counts": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "passed": {
+                    "type": "integer"
+                  },
+                  "failed": {
+                    "type": "integer"
+                  },
+                  "blocked": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "passed",
+                  "failed",
+                  "blocked"
+                ]
+              }
+            },
+            "required": [
+              "mode",
+              "request",
+              "launchedAt",
+              "state",
+              "counts"
+            ]
           }
         },
         "required": [
@@ -1367,14 +1441,18 @@
           "kind",
           "sessionId",
           "isEnabled",
-          "model"
+          "model",
+          "pendingProposals",
+          "lastRecette"
         ]
       },
       "AgentKind": {
         "type": "string",
         "enum": [
           "bugMonitor",
-          "devAgent"
+          "devAgent",
+          "researcher",
+          "qaTester"
         ]
       },
       "AgentModel": {
@@ -3028,7 +3106,17 @@
           "states": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SessionState"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SessionState"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "to-validate"
+                  ]
+                }
+              ]
             },
             "maxItems": 20
           },
@@ -3114,6 +3202,9 @@
       "QaRun": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string"
+          },
           "sessionId": {
             "type": "string"
           },
@@ -3164,6 +3255,7 @@
           }
         },
         "required": [
+          "id",
           "sessionId",
           "mode",
           "request",
@@ -3184,6 +3276,9 @@
       "QaRunDetail": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string"
+          },
           "sessionId": {
             "type": "string"
           },
@@ -3312,6 +3407,7 @@
           }
         },
         "required": [
+          "id",
           "sessionId",
           "mode",
           "request",
@@ -3425,8 +3521,20 @@
               "output"
             ]
           },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Proposal"
+            }
+          },
           "askedAt": {
             "type": "string"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "answeredAt": {
             "type": [
@@ -3449,7 +3557,9 @@
           "model",
           "durationMs",
           "tokens",
+          "proposals",
           "askedAt",
+          "startedAt",
           "answeredAt"
         ]
       },
@@ -3466,6 +3576,7 @@
       "QuestionState": {
         "type": "string",
         "enum": [
+          "queued",
           "running",
           "answered",
           "failed"
@@ -3481,7 +3592,61 @@
           "timeout",
           "missing-binary",
           "run-failed",
+          "agent-stopped",
+          "agent-failed",
+          "malformed",
           null
+        ]
+      },
+      "Proposal": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ProposalKind"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "accepted",
+              "refused"
+            ]
+          },
+          "settledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "bugId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "text",
+          "status",
+          "settledAt",
+          "bugId"
+        ]
+      },
+      "ProposalKind": {
+        "type": "string",
+        "enum": [
+          "development",
+          "idea",
+          "bug"
         ]
       },
       "AskQuestion": {
@@ -3509,6 +3674,18 @@
             "maxLength": 2000
           }
         }
+      },
+      "SettleProposal": {
+        "type": "object",
+        "properties": {
+          "isAccepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isAccepted"
+        ],
+        "additionalProperties": false
       },
       "Remote": {
         "type": "object",
@@ -7352,7 +7529,7 @@
     },
     "/v1/projects/{id}/qa-runs": {
       "post": {
-        "summary": "Start a recette of the project: a session in auto mode running selo's browser test, read-only, on the worktree « qa »",
+        "summary": "Send a recette of the project to its qa-tester, woken (started in auto mode when it has none): selo's browser test, read-only, on the worktree « qa »",
         "parameters": [
           {
             "schema": {
@@ -7375,7 +7552,7 @@
         },
         "responses": {
           "201": {
-            "description": "The recette started",
+            "description": "The recette sent; `id` is the job id of a qa-tester just started, null when resumed",
             "content": {
               "application/json": {
                 "schema": {
@@ -7405,7 +7582,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off (cli_launch_off)",
+            "description": "« Lancer les sessions en CLI » is off (cli_launch_off), a recette of the project is running (qa_running), or the qa-tester is at work (agent_busy)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7415,7 +7592,7 @@
             }
           },
           "502": {
-            "description": "Claude Code was not found, failed to start the session, or started it without naming its session or its job (qa_unrecorded)",
+            "description": "Claude Code was not found, failed to start the session, or started it without naming its session or its job (agent_unnamed)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7473,9 +7650,9 @@
         }
       }
     },
-    "/v1/projects/{id}/qa-runs/{sessionId}": {
+    "/v1/projects/{id}/qa-runs/{runId}": {
       "get": {
-        "summary": "One recette with its report read from its session's last message, each check with its hand-off",
+        "summary": "One recette with its report (the qa-tester's reply to it, or an old recette's session's last message), each check with its hand-off",
         "parameters": [
           {
             "schema": {
@@ -7493,7 +7670,7 @@
               "maxLength": 200
             },
             "required": true,
-            "name": "sessionId",
+            "name": "runId",
             "in": "path"
           }
         ],
@@ -7521,7 +7698,7 @@
         }
       }
     },
-    "/v1/projects/{id}/qa-runs/{sessionId}/checks/{index}/hand-off": {
+    "/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off": {
       "post": {
         "summary": "Hand a « KO » check of a recette to the project's dev agent, asked to reproduce it first, then fix it; once per check",
         "parameters": [
@@ -7541,7 +7718,7 @@
               "maxLength": 200
             },
             "required": true,
-            "name": "sessionId",
+            "name": "runId",
             "in": "path"
           },
           {
@@ -7618,7 +7795,8 @@
             "schema": {
               "type": "string",
               "enum": [
-                "specs"
+                "specs",
+                "all"
               ]
             },
             "required": false,
@@ -7640,7 +7818,7 @@
         }
       },
       "post": {
-        "summary": "Ask a headless Claude Code run a question on a blueprint, a sheet, or the whole project",
+        "summary": "Ask the project's researcher a question on a blueprint, a sheet, all the specs or the whole project, waking it",
         "parameters": [
           {
             "schema": {
@@ -7663,7 +7841,7 @@
         },
         "responses": {
           "202": {
-            "description": "The question, running",
+            "description": "The question, queued or sent to the researcher (failed when it could not be woken)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7693,7 +7871,87 @@
             }
           },
           "409": {
-            "description": "Three runs already work",
+            "description": "« Lancer les sessions en CLI » is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/questions/{id}/proposals/{index}": {
+      "post": {
+        "summary": "Settle a proposal of the researcher's answer: « Oui » hands a development to the dev agent, notes an idea or a bug; « Non » refuses it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 99
+            },
+            "required": false,
+            "name": "index",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleProposal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The question, its proposal settled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such question, or no such proposal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The proposal is settled already or being settled (proposal_settled), or the project has no dev agent (no_dev_agent)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A « Bug » outside Selo Ops' own project (bug_elsewhere)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7707,7 +7965,7 @@
     },
     "/v1/questions/{id}": {
       "delete": {
-        "summary": "Delete a question, stopping its run when it works",
+        "summary": "Delete a question, taking it out of the researcher's queue, its answer left unread",
         "parameters": [
           {
             "schema": {

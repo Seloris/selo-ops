@@ -3,19 +3,22 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownCheck, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { BellIcon, BellOffIcon } from "../../../shared/ui/icons.tsx";
-import type { SessionState } from "../../sessions/data/sessionView.ts";
+import type { NotifyChoice } from "../../../shared/lib/flags.ts";
 import type { PushDevice } from "../data/usePushDevice.ts";
 import styles from "./NotifyMenu.module.css";
 
 // app FR-05: those « à traiter » (`session` BR-04) first, then the ends of a run.
-const TODO: SessionState[] = ["awaiting-answer", "awaiting-permission", "awaiting-commit", "stopped"];
-const ENDED: SessionState[] = ["turn-ended", "job-done"];
+type State = NotifyChoice["states"][number];
+
+// app FR-05: « Proposition à valider », a researcher's proposal waiting (`researcher` BR-05), reads apart from the states.
+const TODO: State[] = ["awaiting-answer", "awaiting-permission", "awaiting-commit", "to-validate", "stopped"];
+const ENDED: State[] = ["turn-ended", "job-done"];
 
 // app FR-05: the bell and its panel: this device's activation, then one check per state that may notify.
-export function NotifyMenu({ states, onToggle, device }: { states: SessionState[]; onToggle: (state: SessionState) => void; device: PushDevice }) {
+export function NotifyMenu({ states, onToggle, device }: { states: State[]; onToggle: (state: State) => void; device: PushDevice }) {
   const [isOpen, setOpen] = useState(false);
-  const check = (state: SessionState) => (
-    <DropdownCheck key={state} label={t(`sessions.state.${state}` as MessageKey)} isChecked={states.includes(state)} onChange={() => onToggle(state)} />
+  const check = (state: State) => (
+    <DropdownCheck key={state} label={t(state === "to-validate" ? "app.notify.toValidate" : (`sessions.state.${state}` as MessageKey))} isChecked={states.includes(state)} onChange={() => onToggle(state)} />
   );
   const hasDeviceLine = device.state === "unregistered" || device.state === "denied";
   return (

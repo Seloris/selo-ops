@@ -16,6 +16,15 @@
   color: var(--dev-agent);
 }
 
+/* sessions-live FR-129: the researcher's and the qa-tester's icons. */
+.researcher {
+  color: var(--researcher);
+}
+
+.qaTester {
+  color: var(--qa-agent);
+}
+
 /* sessions-live FR-110: a landing's version, after its type of work, in monospace. */
 .version {
   font-family: var(--font-mono);

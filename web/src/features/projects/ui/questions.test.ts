@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Question } from "../data/useQuestions.ts";
-import { answerMeta, askErrorText, failureText, questionTitle, stateText, textCheck, tokensText } from "./questions.ts";
+import type { Proposal, Question } from "../data/useQuestions.ts";
+import { acceptLabel, answerMeta, askErrorText, failureText, questionTitle, settledText, settleErrorText, stateText, textCheck, tokensText } from "./questions.ts";
 
 const question = (overrides: Partial<Question> = {}): Question => ({
   id: "q1",
@@ -17,7 +17,9 @@ const question = (overrides: Partial<Question> = {}): Question => ({
   durationMs: null,
   tokens: null,
   askedAt: "2026-01-01T00:00:00.000Z",
+  startedAt: "2026-01-01T00:00:00.000Z",
   answeredAt: null,
+  proposals: [],
   ...overrides,
 });
 
@@ -43,19 +45,50 @@ describe("questionTitle", () => {
 });
 
 describe("stateText", () => {
-  it("gives « En cours » with the time elapsed since it was asked", () => {
-    expect(stateText(question(), NOW, age)).toBe("En cours · 12 s");
+  it("gives « En cours » with the time elapsed since the researcher was sent it, its wait « En file » left out", () => {
+    expect(stateText(question({ startedAt: "2026-01-01T00:00:05.000Z" }), NOW, age)).toBe("En cours · 7 s");
   });
 
   it("gives « Répondu » and « Échec »", () => {
     expect(stateText(question({ state: "answered" }), NOW, age)).toBe("Répondu");
     expect(stateText(question({ state: "failed" }), NOW, age)).toBe("Échec");
   });
+
+  it("gives « En file » while it waits for the researcher", () => {
+    expect(stateText(question({ state: "queued" }), NOW, age)).toBe("En file");
+  });
+});
+
+describe("proposals (sessions-live FR-131)", () => {
+  const proposal = (overrides: Partial<Proposal> = {}): Proposal => ({ kind: "development", title: "T", text: "X", status: "waiting", settledAt: null, bugId: null, ...overrides });
+
+  it("words each kind's « Oui »", () => {
+    expect(acceptLabel("development", "ledger")).toBe("Oui, l’envoyer à ledger/dev");
+    expect(acceptLabel("idea", "ledger")).toBe("Oui, la noter dans les idées");
+    expect(acceptLabel("bug", "ledger")).toBe("Oui, le noter dans les bugs");
+  });
+
+  it("shrinks a settled one to its line", () => {
+    const at = "2026-01-01T00:00:02.000Z";
+    expect(settledText(proposal({ status: "accepted", settledAt: at }), "ledger", NOW, age)).toBe("Envoyée à ledger/dev · 10 s");
+    expect(settledText(proposal({ kind: "idea", status: "accepted", settledAt: at }), "ledger", NOW, age)).toBe("Notée dans les idées");
+    expect(settledText(proposal({ kind: "bug", status: "accepted", settledAt: at, bugId: "B-7" }), "ledger", NOW, age)).toBe("Notée dans les bugs · B-7");
+    expect(settledText(proposal({ status: "refused", settledAt: at }), "ledger", NOW, age)).toBe("Refusée");
+  });
+
+  it("says why a « Oui » was refused", () => {
+    expect(settleErrorText("no_dev_agent", "ledger")).toBe("Démarre ledger/dev pour lui confier ce développement");
+    expect(settleErrorText(null, "ledger")).toBe("Selo Ops ne répond pas.");
+  });
 });
 
 describe("failureText", () => {
   it("says « Interrompue » for a run cut by Selo Ops stopping", () => {
     expect(failureText(question({ state: "failed", error: "interrupted" }))).toBe("Interrompue");
+  });
+
+  it("words the researcher's failures", () => {
+    expect(failureText(question({ state: "failed", error: "malformed" }))).toBe("La réponse du researcher n’a pas la forme attendue");
   });
 
   it("adds Claude Code's own words", () => {
@@ -65,7 +98,7 @@ describe("failureText", () => {
 
 describe("askErrorText", () => {
   it("says why a question was refused, in French", () => {
-    expect(askErrorText(409)).toBe("3 questions sont déjà en cours : réessayez dans un moment.");
+    expect(askErrorText(409)).toBe("« Lancer les sessions en CLI » est désactivé : le researcher ne peut pas démarrer.");
     expect(askErrorText(404)).toBe("Ce fichier n’est plus dans le projet.");
     expect(askErrorText(null)).toBe("Selo Ops ne répond pas.");
   });

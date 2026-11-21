@@ -164,6 +164,9 @@ export const sessionSchema = z
     isBugAnalysis: z.boolean(),
     // `dev-agent` BR-01: the session is a project's recorded dev agent, always pinned (sessions-live FR-42).
     isDevAgent: z.boolean(),
+    // `researcher` BR-01, `qa` BR-06: the session is a project's recorded researcher or qa-tester, always pinned.
+    isResearcher: z.boolean(),
+    isQaTester: z.boolean(),
     // `session` BR-47: Selo Ops launched the session as the landing of a worktree's work, and the session it lands, null
     // until the export shows it.
     isLanding: z.boolean(),
@@ -277,7 +280,7 @@ export const sessionsResponseSchema = z.object({
 });
 
 // sessions-live FR-103: one agent of a project, its session recorded (null: never launched or forgotten) and its switch.
-export const agentKindSchema = z.enum(["bugMonitor", "devAgent"]).meta({ id: "AgentKind" });
+export const agentKindSchema = z.enum(["bugMonitor", "devAgent", "researcher", "qaTester"]).meta({ id: "AgentKind" });
 export const agentSchema = z
   .object({
     // The project as the sessions name it.
@@ -289,6 +292,18 @@ export const agentSchema = z
     isEnabled: z.boolean(),
     // `settings` BR-12: « default » while never set.
     model: agentModelSchema,
+    // `researcher` BR-04, BR-05: the researcher's proposals waiting for the person's yes; 0 for the other kinds.
+    pendingProposals: z.number().int().nonnegative(),
+    // sessions-live FR-132: the qa-tester's latest recette; null for the other kinds and before its first one.
+    lastRecette: z
+      .object({
+        mode: z.enum(["targeted", "free"]),
+        request: z.string().nullable(),
+        launchedAt: z.iso.datetime(),
+        state: z.enum(["running", "reported", "no-report"]),
+        counts: z.object({ passed: z.number().int(), failed: z.number().int(), blocked: z.number().int() }).nullable(),
+      })
+      .nullable(),
   })
   .meta({ id: "Agent" });
 export const sessionsListSchema = sessionsResponseSchema.extend({ agents: z.array(agentSchema) });

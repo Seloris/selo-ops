@@ -37,6 +37,25 @@
   box-shadow: inset 3px 0 0 var(--dev-agent), 0 0 0 1.5px var(--text-muted);
 }
 
+/* sessions-live FR-129: the researcher's card in orchid, the qa-tester's in deep cyan. */
+.researcher {
+  background: var(--researcher-soft);
+  box-shadow: inset 3px 0 0 var(--researcher);
+}
+
+.researcher.selected {
+  box-shadow: inset 3px 0 0 var(--researcher), 0 0 0 1.5px var(--text-muted);
+}
+
+.qaTester {
+  background: var(--qa-agent-soft);
+  box-shadow: inset 3px 0 0 var(--qa-agent);
+}
+
+.qaTester.selected {
+  box-shadow: inset 3px 0 0 var(--qa-agent), 0 0 0 1.5px var(--text-muted);
+}
+
 .warn {
   background: var(--warn-soft);
   border-color: color-mix(in srgb, var(--warn) 32%, transparent);

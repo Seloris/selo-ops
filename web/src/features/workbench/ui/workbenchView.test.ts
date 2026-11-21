@@ -10,9 +10,9 @@ describe("workbenchParams (workbench FR-01, FR-03)", () => {
 
 describe("handOffBlock (workbench FR-16)", () => {
   it("blocks the hand-off only while the project has no dev agent", () => {
-    expect(handOffBlock(null)).toBe("Démarre l'agent dev du projet (« Agent dev » dans Sessions live) pour lui confier des idées");
-    expect(handOffBlock("dev-1")).toBeNull();
-    expect(handOffBlock(undefined)).toBeNull();
+    expect(handOffBlock(null, "ledger")).toBe("Démarre l'agent dev du projet (ledger/dev dans Sessions live) pour lui confier des idées");
+    expect(handOffBlock("dev-1", "ledger")).toBeNull();
+    expect(handOffBlock(undefined, "ledger")).toBeNull();
   });
 });
 

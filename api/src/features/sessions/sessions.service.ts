@@ -7,6 +7,7 @@ import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, t
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
 import { bugAnalysisIdsOf, bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
+import { sleeperIdsOf } from "./sessions.sleepers.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
 import { AGENT_RESUME_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
@@ -270,7 +271,7 @@ function toSession(
   isRelayAnswered = false,
   // `session` BR-28: the folder of a closed session exists, asked only when nothing else refuses the reply.
   isFolderPresent: () => boolean = () => false,
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "isResearcher" | "isQaTester" | "slot" | "autoCompactWindow" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -397,7 +398,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "isResearcher" | "isQaTester" | "slot" | "autoCompactWindow" | LandingFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -482,7 +483,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "isResearcher" | "isQaTester" | "slot" | "autoCompactWindow" | LandingFields> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -799,6 +800,8 @@ export function createSessionService({
       const monitorIds = await bugMonitorIdsOf(appSettings);
       const bugAnalysisIds = await bugAnalysisIdsOf(appSettings);
       const devAgentIds = await devAgentIdsOf(appSettings);
+      const researcherIds = await sleeperIdsOf(appSettings, "researcher");
+      const qaTesterIds = await sleeperIdsOf(appSettings, "qaTester");
       const autoCompactWindows = autoCompactWindowsOf(claudeSettings);
       // Each repository's slot files read once per list.
       const runsByRepo = new Map<string, SlotRun[]>();
@@ -843,7 +846,7 @@ export function createSessionService({
         return base === undefined ? null : landingVersionOf(base, link.changelog, isLive);
       };
       const isCliOn = await appSettings.isCliLaunch();
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "slot" | "autoCompactWindow" | LandingFields>): Session => ({
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isBugAnalysis" | "isDevAgent" | "isResearcher" | "isQaTester" | "slot" | "autoCompactWindow" | LandingFields>): Session => ({
         ...session,
         // `session` BR-54: the CLI mode comes right after the archive.
         replyBlock: isCliOn || session.replyBlock === "archived" ? session.replyBlock : "cli_off",
@@ -857,6 +860,8 @@ export function createSessionService({
         isBugMonitor: session.id === bugMonitorId,
         isBugAnalysis: bugAnalysisIds.has(session.id),
         isDevAgent: devAgentIds.has(session.id),
+        isResearcher: researcherIds.has(session.id),
+        isQaTester: qaTesterIds.has(session.id),
         autoCompactWindow: autoCompactWindows.get(session.model ?? "") ?? null,
         isLanding: landingOfId.has(session.id),
         landingOf: landingOfId.get(session.id) ?? null,
@@ -897,7 +902,7 @@ export function createSessionService({
             now,
             inBackground.has(file.sessionId),
             launchedNextOf.get(file.sessionId) ?? [],
-            file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
+            file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId) || researcherIds.has(file.sessionId) || qaTesterIds.has(file.sessionId),
             isRelayAnswered,
             () => existsSync(file.root),
           ));
@@ -957,7 +962,9 @@ export function createSessionService({
         const listed = (await service.list()).sessions.find((s) => s.id === id);
         // `bug-monitor` BR-11, `dev-agent` BR-05: the monitor or a dev agent Claude Code went on in after a `/clear` gets its
         // events before its first run.
-        const isKept = listed === undefined && (id === (await bugMonitorIdOf(appSettings)) || (await devAgentIdsOf(appSettings)).has(id));
+        const isKept =
+          listed === undefined &&
+          (id === (await bugMonitorIdOf(appSettings)) || (await devAgentIdsOf(appSettings)).has(id) || (await sleeperIdsOf(appSettings, "researcher")).has(id) || (await sleeperIdsOf(appSettings, "qaTester")).has(id));
         const runlessRoot = isKept ? service.runlessRootOf(id) : null;
         const session = listed ?? (runlessRoot === null ? undefined : { runId: NO_RUN_YET, canReply: true, folder: runlessRoot });
         if (session === undefined) throw new NotFoundError("Session", id);

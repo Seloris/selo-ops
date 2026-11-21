@@ -81,6 +81,27 @@
   box-shadow: inset 3px 0 0 var(--dev-agent), inset 0 0 0 1.5px var(--text-muted);
 }
 
+/* sessions-live FR-129: the researcher's row in orchid, the qa-tester's in deep cyan; a waiting state's tint wins. */
+.researcher,
+.researcher:hover {
+  background: var(--researcher-soft);
+  box-shadow: inset 3px 0 0 var(--researcher);
+}
+
+.researcher.selected {
+  box-shadow: inset 3px 0 0 var(--researcher), inset 0 0 0 1.5px var(--text-muted);
+}
+
+.qaTester,
+.qaTester:hover {
+  background: var(--qa-agent-soft);
+  box-shadow: inset 3px 0 0 var(--qa-agent);
+}
+
+.qaTester.selected {
+  box-shadow: inset 3px 0 0 var(--qa-agent), inset 0 0 0 1.5px var(--text-muted);
+}
+
 .warn,
 .warn:hover {
   background: var(--warn-soft);
@@ -313,13 +334,22 @@
   color: var(--dev-agent);
 }
 
+.researcher .agentIcon {
+  color: var(--researcher);
+}
+
+.qaTester .agentIcon {
+  color: var(--qa-agent);
+}
+
 .agentIcon > svg {
   width: 14px;
   height: 14px;
 }
 
 /* Below 900 px: the buttons over the age while the row is hovered or focused; transparent rather than not displayed,
-   so that the keyboard still reaches them. An agent row with nothing to open (FR-103) keeps them shown, its age empty. */
+   so that the keyboard still reaches them. An agent row with nothing to open (FR-103: its main button disabled, so a
+   tap cannot focus it) keeps them shown, its age empty. */
 .actions {
   position: absolute;
   top: 3px;
@@ -338,7 +368,7 @@
 
 .row:hover .actions,
 .row:focus-within .actions,
-.agentRow .actions {
+.agentRow:has(> .main:disabled) .actions {
   opacity: 1;
   pointer-events: auto;
 }

@@ -137,3 +137,73 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* sessions-live FR-131: a « Répondu » question's proposals. */
+.proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.proposalsTitle,
+.noProposal {
+  margin: 0;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.proposalList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proposal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.proposalHead,
+.settled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.settled {
+  flex-direction: row;
+  font-size: 0.88em;
+}
+
+.proposalTitle {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.proposalText {
+  margin: 0;
+  font-size: 0.88em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.settledText {
+  color: var(--text-muted);
+}
+
+.proposalButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.queued {
+  color: var(--text-muted);
+}

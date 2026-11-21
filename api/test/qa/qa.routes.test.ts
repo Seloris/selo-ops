@@ -56,8 +56,15 @@ describe("qa routes", () => {
     return run;
   };
 
+  // The qa-tester's session in the export, in `phase` on run `runId`, its transcript's last message of Claude `text`.
+  const qaTester = (runId: string, phase: ExportRun["phase"], text: string | null) => {
+    const lines = text === null ? [] : [{ type: "assistant", timestamp: "2026-01-01T09:00:00.000Z", message: { id: `msg_${runId}`, role: "assistant", content: [{ type: "text", text }] } }];
+    const transcriptPath = ctx.seed.transcript("qa-tester", LAUNCHED_SESSION_ID, [{ type: "user", timestamp: "2026-01-01T08:59:00.000Z", message: { role: "user", content: "/selo-flow:try" } }, ...lines]);
+    ctx.seed.session(buildSessionFile({ sessionId: LAUNCHED_SESSION_ID, root, transcriptPath, current: buildRun({ id: runId, phase }) }));
+  };
+
   describe("POST /v1/projects/:id/qa-runs", () => {
-    it("starts a targeted recette in auto mode, named « {project}/qa », in the checkout, and records it", async () => {
+    it("wakes the qa-tester: started in auto mode in the checkout, named « {project}/qa-tester », the recette as its first prompt, and records it", async () => {
       // Act
       const res = await launch({ mode: "targeted", request: "Le code promo du panier" });
 
@@ -69,9 +76,12 @@ describe("qa routes", () => {
       expect(started?.command.startsWith("/selo-flow:try Recette « Ciblée »")).toBe(true);
       expect(started?.command).toContain("Le code promo du panier");
       expect(started?.command.endsWith(" --worktree qa")).toBe(true);
-      expect(await ctx.db.select().from(sessionNames)).toEqual([expect.objectContaining({ sessionId: LAUNCHED_SESSION_ID, name: "ledger-api/qa" })]);
+      expect(await ctx.db.select().from(sessionNames)).toEqual([expect.objectContaining({ sessionId: LAUNCHED_SESSION_ID, name: "ledger-api/qa-tester" })]);
       const rows = await ctx.db.select().from(qaRuns);
-      expect(rows).toEqual([expect.objectContaining({ sessionId: LAUNCHED_SESSION_ID, projectId, mode: "targeted", request: "Le code promo du panier" })]);
+      expect(rows).toEqual([expect.objectContaining({ agentSessionId: LAUNCHED_SESSION_ID, projectId, mode: "targeted", request: "Le code promo du panier", outcome: null })]);
+      expect(rows[0]?.sessionId).not.toBe(LAUNCHED_SESSION_ID);
+      const [awake] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "awakeAgents"));
+      expect(awake?.value).toEqual({ [projectId]: ["qaTester"] });
     });
 
     it("starts a free recette of the whole app, its 30 minutes in its prompt, with no request", async () => {
@@ -94,6 +104,70 @@ describe("qa routes", () => {
 
       // Assert
       expect(await ctx.db.select().from(sessionParents)).toEqual([]);
+    });
+
+    it("refuses a second recette with 409 while one is « En cours »", async () => {
+      // Arrange
+      await launch({ mode: "free" }).expect(201);
+
+      // Act
+      const res = await launch({ mode: "free" });
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("qa_running");
+      expect(await ctx.db.select().from(qaRuns)).toHaveLength(1);
+    });
+
+    it("settles the recette from the qa-tester's reply, keeps its report, puts it back to sleep, and resumes it for the next one", async () => {
+      // Arrange
+      await launch({ mode: "free" }).expect(201);
+      qaTester("run-a", "turn-ended", reportText(REPORT));
+
+      // Act
+      await ctx.watch().tick();
+      const res = await launch({ mode: "targeted", request: "Le total" });
+
+      // Assert
+      expect(res.status).toBe(201);
+      const runs = await list();
+      const settled = runs.find((r) => r.request === null);
+      expect(settled).toMatchObject({ sessionId: LAUNCHED_SESSION_ID, state: "reported", counts: { passed: 1, failed: 1, blocked: 1 } });
+      expect(runs.find((r) => r.request === "Le total")?.state).toBe("running");
+      expect(ctx.stops).toEqual(["bg-1234"]);
+      expect(ctx.resumes).toHaveLength(1);
+      expect(ctx.resumes[0]?.prompt).toContain("Le total");
+      const body = qaRunDetailSchema.parse((await detail(settled?.id ?? "").expect(200)).body);
+      expect(body.report?.checks).toHaveLength(3);
+    });
+
+    it("settles a reply without a report as « Sans rapport »", async () => {
+      // Arrange
+      await launch({ mode: "free" }).expect(201);
+      qaTester("run-a", "turn-ended", "Je n’ai pas pu finir.");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      const [run] = await list();
+      expect(run).toMatchObject({ state: "no-report", isMalformed: false });
+    });
+
+    it("settles « Sans rapport » only once the qa-tester is missing from two reads in a row past the grace", async () => {
+      // Arrange
+      await launch({ mode: "free" }).expect(201);
+      ctx.clock.set("2026-01-01T10:00:00.000Z");
+      const watch = ctx.watch();
+
+      // Act
+      await watch.tick();
+      const afterOne = (await list())[0]?.state;
+      await watch.tick();
+
+      // Assert
+      expect(afterOne).toBe("running");
+      expect((await list())[0]?.state).toBe("no-report");
     });
 
     it("refuses with 409 while « Lancer les sessions en CLI » is off", async () => {
@@ -127,7 +201,7 @@ describe("qa routes", () => {
 
       // Assert
       expect(res.status).toBe(502);
-      expect((res.body as ProblemDetails).code).toBe("qa_unrecorded");
+      expect((res.body as ProblemDetails).code).toBe("agent_unnamed");
       expect(await ctx.db.select().from(qaRuns)).toEqual([]);
     });
   });

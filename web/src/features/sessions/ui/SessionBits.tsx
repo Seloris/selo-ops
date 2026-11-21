@@ -1,6 +1,6 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, RobotIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, RobotIcon, SearchIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
@@ -166,6 +166,19 @@ export function AgentMark({ session }: { session: Session }) {
     return (
       <span className={styles.monitor}>
         <BugIcon />
+      </span>
+    );
+  // FR-129: the researcher's and the qa-tester's, in their own colours.
+  if (session.isResearcher)
+    return (
+      <span className={`${styles.monitor} ${styles.researcher}`}>
+        <SearchIcon />
+      </span>
+    );
+  if (session.isQaTester)
+    return (
+      <span className={`${styles.monitor} ${styles.qaTester}`}>
+        <CheckIcon />
       </span>
     );
   if (!session.isDevAgent) return null;

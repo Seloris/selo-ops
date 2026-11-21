@@ -26,6 +26,7 @@
    --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status on the bugs page (bugs FR-01), in its tag, its dot and its selected row's outline: coral, sky, emerald, slate; no state colour
    --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
    --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --researcher-soft, --qa-agent, --qa-agent-soft   a researcher's and a qa-tester's row, pill, card and icon (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
    --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
    --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
    --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
@@ -97,6 +98,10 @@
     --monitor-soft: rgba(90,63,216,.09);
     --dev-agent: #0047ab;
     --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --researcher-soft: rgba(162,60,166,.09);
+    --qa-agent: #0e6e80;
+    --qa-agent-soft: rgba(14,110,128,.09);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -163,6 +168,10 @@
     --monitor-soft: rgba(139,140,251,.14);
     --dev-agent: #4d82ff;
     --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --researcher-soft: rgba(220,134,221,.15);
+    --qa-agent: #3fb3c4;
+    --qa-agent-soft: rgba(63,179,196,.15);
   }
 }
 
@@ -248,6 +257,10 @@
   --monitor-soft: rgba(90,63,216,.09);
   --dev-agent: #0047ab;
   --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --researcher-soft: rgba(162,60,166,.09);
+  --qa-agent: #0e6e80;
+  --qa-agent-soft: rgba(14,110,128,.09);
   color-scheme: light;
 }
 
@@ -333,6 +346,10 @@
   --monitor-soft: rgba(139,140,251,.14);
   --dev-agent: #4d82ff;
   --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --researcher-soft: rgba(220,134,221,.15);
+  --qa-agent: #3fb3c4;
+  --qa-agent-soft: rgba(63,179,196,.15);
   color-scheme: dark;
 }
 

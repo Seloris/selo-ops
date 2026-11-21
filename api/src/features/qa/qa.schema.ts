@@ -8,7 +8,8 @@ import { handedWorkSchema } from "../sessions/sessions.schema.js";
 export const QA_REQUEST_MAX = 9_000;
 
 export const qaParamsSchema = z.object({ id: z.string().min(1) });
-export const qaRunParamsSchema = qaParamsSchema.extend({ sessionId: z.string().min(1).max(200) });
+// `runId`: a recette's `id` (`qa` BR-06).
+export const qaRunParamsSchema = qaParamsSchema.extend({ runId: z.string().min(1).max(200) });
 export const qaCheckParamsSchema = qaRunParamsSchema.extend({ index: z.coerce.number().int().min(0).max(999) });
 
 // `qa` BR-01, BR-02: a « Ciblée » recette of the person's text, or a « Libre » one of the whole app.
@@ -41,6 +42,9 @@ export const qaStateSchema = z.enum(["running", "reported", "no-report"]).meta({
 
 export const qaRunSchema = z
   .object({
+    // The recette's own id; an old « {project}/qa » recette's is its session's.
+    id: z.string(),
+    // The session that ran it: the project's qa-tester (`qa` BR-06), or an old recette's own session.
     sessionId: z.string(),
     mode: z.enum(["targeted", "free"]),
     // The person's text of a targeted recette; null for a free one.
@@ -81,14 +85,14 @@ const problem = (description: string) => ({
 registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/qa-runs",
-  summary: "Start a recette of the project: a session in auto mode running selo's browser test, read-only, on the worktree « qa »",
+  summary: "Send a recette of the project to its qa-tester, woken (started in auto mode when it has none): selo's browser test, read-only, on the worktree « qa »",
   request: { params: qaParamsSchema, body: { content: { "application/json": { schema: launchQaBodySchema } } } },
   responses: {
-    201: { description: "The recette started", content: { "application/json": { schema: launchedSessionSchema } } },
+    201: { description: "The recette sent; `id` is the job id of a qa-tester just started, null when resumed", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("An unknown mode, or a targeted recette with an empty or too long text"),
     404: problem("No such project"),
-    409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
-    502: problem("Claude Code was not found, failed to start the session, or started it without naming its session or its job (qa_unrecorded)"),
+    409: problem("« Lancer les sessions en CLI » is off (cli_launch_off), a recette of the project is running (qa_running), or the qa-tester is at work (agent_busy)"),
+    502: problem("Claude Code was not found, failed to start the session, or started it without naming its session or its job (agent_unnamed)"),
     504: problem("Claude Code did not return within 30 s"),
   },
 });
@@ -106,8 +110,8 @@ registry.registerPath({
 
 registry.registerPath({
   method: "get",
-  path: "/v1/projects/{id}/qa-runs/{sessionId}",
-  summary: "One recette with its report read from its session's last message, each check with its hand-off",
+  path: "/v1/projects/{id}/qa-runs/{runId}",
+  summary: "One recette with its report (the qa-tester's reply to it, or an old recette's session's last message), each check with its hand-off",
   request: { params: qaRunParamsSchema },
   responses: {
     200: { description: "The recette", content: { "application/json": { schema: qaRunDetailSchema } } },
@@ -117,7 +121,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: "post",
-  path: "/v1/projects/{id}/qa-runs/{sessionId}/checks/{index}/hand-off",
+  path: "/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off",
   summary: "Hand a « KO » check of a recette to the project's dev agent, asked to reproduce it first, then fix it; once per check",
   request: { params: qaCheckParamsSchema },
   responses: {

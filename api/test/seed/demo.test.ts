@@ -2,20 +2,19 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
 import { landedPrDetailSchema, landedPrsResponseSchema, prFilesResponseSchema, projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/qa.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsListSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { todosResponseSchema } from "../../src/features/todos/todos.schema.js";
 import { usageQuotasSchema } from "../../src/features/usage/usage.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
-import { createDemoQuestionRunner } from "../../src/seed/demo.questions.js";
 import { createDemoEstimator } from "../../src/seed/demo.todos.js";
 import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber, createDemoUsageReader, DEMO_TRANSCRIPTION, demoFolderOpener } from "../../src/seed/demo.launcher.js";
 import { createTestClock } from "../setup.js";
@@ -36,7 +35,7 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, questionRunner: createDemoQuestionRunner(10), todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
+  return createApp({ db, clock, ...folders, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
@@ -215,11 +214,14 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Act
     const { runs } = qaRunsResponseSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/qa-runs`).expect(200)).body);
-    const reported = runs.find((r) => r.state === "reported");
-    const detail = qaRunDetailSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/qa-runs/${reported?.sessionId ?? ""}`).expect(200)).body);
+    const reported = runs.find((r) => r.state === "reported" && r.id === r.sessionId);
+    const detail = qaRunDetailSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/qa-runs/${reported?.id ?? ""}`).expect(200)).body);
+    const ofTester = runs.find((r) => r.id !== r.sessionId);
+    const testerDetail = qaRunDetailSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/qa-runs/${ofTester?.id ?? ""}`).expect(200)).body);
 
     // Assert
-    expect(runs.map((r) => [r.state, r.isMalformed])).toEqual([["running", false], ["reported", false], ["no-report", true], ["no-report", false]]);
+    expect(runs.map((r) => [r.state, r.isMalformed])).toEqual([["running", false], ["reported", false], ["reported", false], ["no-report", true], ["no-report", false]]);
+    expect(testerDetail.report?.checks).toHaveLength(2);
     expect(reported?.counts).toEqual({ passed: 1, failed: 3, blocked: 1 });
     expect(detail.report?.checks.map((c) => c.severity)).toEqual([null, "blocker", "major", "minor", null]);
     expect(detail.report?.checks.filter((c) => c.handedAt !== null)).toHaveLength(1);
@@ -343,24 +345,28 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(Object.values(settings.values).every((v) => v === null)).toBe(true);
   });
 
-  it("seeds an answered and a failed question on a blueprint the project lists, and answers a new one", async () => {
+  it("seeds an answered and a failed question on a blueprint, the researcher's proposals two waiting and one settled of each outcome, and its asleep agents", async () => {
     // Arrange
     const app = await demoApp();
-    const project = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "ledger-api");
+    const projects = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects;
+    const project = projects.find((p) => p.name === "ledger-api");
+    const harbor = projects.find((p) => p.name === "harbor-mobile");
     const file = ".planning/blueprints/2026-10-20-monthly-balance.md";
 
     // Act
     const listed = await request(app).get(`/v1/projects/${project?.id ?? ""}/questions`).query({ path: file });
+    const all = questionsResponseSchema.parse((await request(app).get(`/v1/projects/${project?.id ?? ""}/questions`).query({ kind: "all" })).body).questions;
     const asked = await request(app).post(`/v1/projects/${project?.id ?? ""}/questions`).send({ path: file, preset: "explain" });
+    const agents = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body).agents;
 
     // Assert
     expect(project?.blueprints.map((b) => b.file)).toContain(file);
     expect(questionsResponseSchema.parse(listed.body).questions.map((q) => q.state).sort()).toEqual(["answered", "failed"]);
-    expect(asked.status).toBe(202);
-    await vi.waitFor(async () => {
-      const after = questionsResponseSchema.parse((await request(app).get(`/v1/projects/${project?.id ?? ""}/questions`).query({ path: file })).body);
-      expect(after.questions[0]?.state).toBe("answered");
-    });
+    expect(all.flatMap((q) => q.proposals.map((p) => p.status)).sort()).toEqual(["accepted", "accepted", "refused", "waiting", "waiting"]);
+    // The demo's CLI mode is off: no researcher wakes.
+    expect(asked.status).toBe(409);
+    expect(agents.find((a) => a.targetId === project?.id && a.kind === "researcher")).toMatchObject({ isEnabled: false, pendingProposals: 2 });
+    expect(agents.find((a) => a.targetId === harbor?.id && a.kind === "qaTester")).toMatchObject({ isEnabled: false, lastRecette: { state: "reported" } });
   });
 
   it("gives the stats every flow, two models, an undated part and weeks under all", async () => {

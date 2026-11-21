@@ -1,0 +1,64 @@
+/* sessions-live FR-130: the researcher's panel, in the zone of a session's detail and its side panel. */
+.panel {
+  grid-column: 3 / -1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--blur);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-bottom: 10px;
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.icon {
+  display: grid;
+  color: var(--researcher);
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+@media (max-width: 1023px) {
+  .panel {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Full screen on a phone. */
+@media (max-width: 639px) {
+  .panel {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    border-radius: 0;
+  }
+}

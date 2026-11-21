@@ -32,10 +32,11 @@ export type Look = "question" | "working" | "done" | "idle";
 // app FR-24: « terminé » shows this long after the session's own last update.
 export const DONE_MS = 10 * 60_000;
 
-// app FR-24: the most urgent look of the open sessions; the bug monitor and the dev agents count for « question » only.
+// app FR-24: the most urgent look of the open sessions; the projects' agents (sessions-live FR-103) count for « question »
+// only, a researcher put to sleep whose proposal waits included.
 export function lookOf(sessions: Session[], now: number): Look {
   const open = sessions.filter(isOpen);
-  if (open.some(isTodo)) return "question";
+  if (sessions.some(isTodo)) return "question";
   const own = open.filter((s) => !isAlwaysPinned(s));
   if (own.some((s) => s.state === "working" || s.state === "starting")) return "working";
   if (doneEndsAt(sessions, now) !== null) return "done";
@@ -61,7 +62,8 @@ export type SeenStates = Map<string, ShownState>;
 // differs from the previous read, into a state the bell checks, or a flagged one with its switch on at its end; an
 // agent's « En pause » and « En attente » are no state the bell checks (`dev-agent` BR-09).
 export function noticesOf(previous: SeenStates | null, sessions: Session[], choice: NotifyChoice): { seen: SeenStates; raised: Session[] } {
-  const open = sessions.filter(isOpen);
+  // `researcher` BR-05: a researcher put to sleep whose proposal waits notifies too.
+  const open = sessions.filter((s) => isOpen(s) || isTodo(s));
   // Merged, never replaced: a session missing from one read keeps its last state.
   const seen: SeenStates = new Map([...(previous ?? []), ...open.map((s): [string, ShownState] => [s.id, stateOf(s)])]);
   if (previous === null) return { seen, raised: [] };

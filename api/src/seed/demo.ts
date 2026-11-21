@@ -89,6 +89,9 @@ const SONNET = "claude-sonnet-5-5";
 
 const ORCHESTRATOR = "4b2e8d10-7c3f-4a95-b6e1-0d9f2a7c5e38";
 const LEDGER_ORCHESTRATOR = "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49";
+// `researcher` BR-01, `qa` BR-06: ledger-api's researcher and harbor-mobile's qa-tester, both asleep (stopped by Selo Ops).
+const LEDGER_RESEARCHER = "8a3d5f17-2c9e-4b60-a1d4-6e7f0b2c9a35";
+const HARBOR_QA_TESTER = "9b4e6a28-3d0f-4c71-b2e5-7f8a1c3d0b46";
 const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18"];
 
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
@@ -206,6 +209,10 @@ const SESSIONS: DemoSession[] = [
     files: [".planning/blueprints/2026-10-22-session-archive.md"] },
   { id: LEDGER_ORCHESTRATOR, project: "ledger-api", flow: "free", skill: "grill", phase: "turn-ended", age: 1020, origin: "cli", stoppedAge: 1000,
     request: "Export CSV des factures", model: SONNET, effort: "medium", perms: "default", blockers: ["not-done"] },
+  { id: LEDGER_RESEARCHER, project: "ledger-api", flow: "free", phase: "turn-ended", age: 1800, origin: "cli", stoppedAge: 1790, name: "ledger-api/researcher",
+    request: "researcher", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
+  { id: HARBOR_QA_TESTER, project: "harbor-mobile", flow: "free", skill: "try", phase: "turn-ended", age: 2400, origin: "cli", stoppedAge: 2390, name: "harbor-mobile/qa-tester",
+    request: "qa-tester", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
   // `workbench` FR-02, sessions-live FR-105: a worktree's work squashed, its landing entry « Prêt » (`project` BR-07).
   { id: "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845", project: "atelier-web", worktree: "size-guide", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 900, origin: "cli",
     request: "Ajouter un guide des tailles sur la fiche produit", model: OPUS, effort: "high", perms: "auto", blockers: [],
@@ -627,7 +634,9 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `dev-agent` BR-10: harbor-mobile's orchestrator is its dev agent, so that its Dashboard Projet's ideas offer « Confier au dev ».
   // Selo Ops' own project has none: its bugs' « Lancer la correction » shows disabled.
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
-  await seedQaRuns(db, keyOf(`${ROOT}/harbor-mobile`), now);
+  await seedQaRuns(db, keyOf(`${ROOT}/harbor-mobile`), now, HARBOR_QA_TESTER);
+  await appSettings.write("researchers", { [keyOf(`${ROOT}/ledger-api`)]: { sessionId: LEDGER_RESEARCHER, predecessors: [] } });
+  await appSettings.write("qaTesters", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: HARBOR_QA_TESTER, predecessors: [] } });
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);
@@ -711,7 +720,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   seedOutside(folders, ROOT, now);
   const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
-  await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`));
+  await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER);
   seedInstalledPlugins(folders.claudePluginsFile, ROOT);
   writeJson(dirname(folders.claudeSettingsFile), basename(folders.claudeSettingsFile), {
     model: "opus",

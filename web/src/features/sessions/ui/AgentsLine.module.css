@@ -1,0 +1,119 @@
+/* sessions-live FR-128: the « Agents » line at the top of a project block, laid out by its own width. */
+.line {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 2px 4px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(var(--control-h) - 8px);
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--surface-2);
+}
+
+.chevron {
+  display: grid;
+  transition: transform 0.15s ease;
+}
+
+.unfolded .chevron {
+  transform: rotate(90deg);
+}
+
+.auto {
+  font-size: 0.8em;
+  color: var(--warn);
+}
+
+.pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.pill:hover {
+  border-color: var(--text-muted);
+}
+
+.icon {
+  display: grid;
+}
+
+.icon > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* sessions-live FR-98, FR-109, FR-129: each agent's icon in its own colour. */
+.monitor .icon {
+  color: var(--monitor);
+}
+
+.devAgent .icon {
+  color: var(--dev-agent);
+}
+
+.researcher .icon {
+  color: var(--researcher);
+}
+
+.qaTester .icon {
+  color: var(--qa-agent);
+}
+
+.badge {
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 0.7em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text);
+  background: var(--warn-soft);
+  border: var(--border-width) solid var(--warn);
+  border-radius: var(--radius-pill);
+}
+
+.summary {
+  margin-left: auto;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+@container (max-width: 479.98px) {
+  .summary {
+    display: none;
+  }
+}

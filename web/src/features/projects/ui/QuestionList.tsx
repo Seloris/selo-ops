@@ -6,6 +6,7 @@ import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Question } from "../data/useQuestions.ts";
 import { Markdown } from "./Markdown.tsx";
+import { ProposalList, type ProposalActions } from "./ProposalList.tsx";
 import { answerMeta, failureText, questionTitle, stateText, tokensText } from "./questions.ts";
 import styles from "./Questions.module.css";
 
@@ -21,7 +22,8 @@ function Tokens({ question }: { question: Question }) {
   );
 }
 
-// projects FR-21: newest first, each with its text, its age and its state; « Supprimer » after a confirmation.
+// projects FR-21: newest first, each with its text, its age and its state, its proposals under a « Répondu »
+// (sessions-live FR-131); « Supprimer » after a confirmation.
 export function QuestionList({
   questions,
   now,
@@ -29,8 +31,14 @@ export function QuestionList({
   isDeleting,
   deleteError,
   onDelete,
+  proposals,
+  isPathShown = false,
 }: {
   questions: Question[];
+  // sessions-live FR-131: a « Répondu » question's proposals, settled from the list.
+  proposals: ProposalActions;
+  // sessions-live FR-130: every question of the project, each naming its file.
+  isPathShown?: boolean;
   now: number;
   age: (ms: number) => string;
   isDeleting: boolean;
@@ -57,6 +65,7 @@ export function QuestionList({
                 {stateText(q, now, age)}
               </span>
               <span>{t("projects.questions.age", { age: age(now - Date.parse(q.askedAt)) })}</span>
+              {isPathShown && q.path !== null && <span className={styles.mono}>{q.path}</span>}
               {q.state === "answered" && <span className={styles.mono}>{answerMeta(q, age)}</span>}
               {q.state === "answered" && <Tokens question={q} />}
             </div>
@@ -65,6 +74,7 @@ export function QuestionList({
                 <Markdown source={q.answer ?? ""} />
               </div>
             )}
+            {q.state === "answered" && <ProposalList question={q} actions={proposals} now={now} age={age} />}
             {q.state === "failed" && <p className={styles.failure}>{failureText(q)}</p>}
           </li>
         ))}

@@ -6,10 +6,30 @@ import { PRESETS, TARGET_KINDS } from "./questions.prompt.js";
 
 export const QUESTION_TEXT_MAX = 2000;
 
-// `question` BR-04.
-export const questionStateSchema = z.enum(["running", "answered", "failed"]).meta({ id: "QuestionState" });
-export const questionErrorSchema = z.enum(["interrupted", "timeout", "missing-binary", "run-failed"]).meta({ id: "QuestionError" });
+// `question` BR-04: « En file » (`queued`), « En cours », « Répondu », « Échec ».
+export const questionStateSchema = z.enum(["queued", "running", "answered", "failed"]).meta({ id: "QuestionState" });
+// `interrupted`, `missing-binary` and `run-failed`: an old headless run's; `timeout`: unanswered 15 minutes into its turn;
+// `agent-stopped`: the researcher stopped in error; `agent-failed`: it could not be woken; `malformed`: a reply without
+// the fixed shape (`researcher` BR-03).
+export const questionErrorSchema = z
+  .enum(["interrupted", "timeout", "missing-binary", "run-failed", "agent-stopped", "agent-failed", "malformed"])
+  .meta({ id: "QuestionError" });
 export const questionPresetSchema = z.enum(PRESETS).meta({ id: "QuestionPreset" });
+
+// `researcher` BR-03, BR-04: one proposal of an answer, « Développement », « Idée » or « Bug », and the person's « Oui »
+// (`accepted`) or « Non » (`refused`); `bugId`: the entry a « Bug »'s « Oui » added.
+export const proposalKindSchema = z.enum(["development", "idea", "bug"]).meta({ id: "ProposalKind" });
+export const proposalSchema = z
+  .object({
+    kind: proposalKindSchema,
+    title: z.string(),
+    text: z.string(),
+    status: z.enum(["waiting", "accepted", "refused"]),
+    settledAt: z.iso.datetime().nullable(),
+    bugId: z.string().nullable(),
+  })
+  .meta({ id: "Proposal" });
+export type Proposal = z.infer<typeof proposalSchema>;
 
 export const questionSchema = z
   .object({
@@ -31,7 +51,11 @@ export const questionSchema = z
     // `question` BR-04: all the run's models together; null while running, on a failure, or for an answer kept without them.
     // Its shape inline: a nullable reference to a component also used non-null types as `Tokens & Record<string, never>` in the web.
     tokens: z.object(tokensSchema.shape).nullable(),
+    // `researcher` BR-04: empty until « Répondu », and for an answer that suffices.
+    proposals: z.array(proposalSchema),
     askedAt: z.string(),
+    // When the researcher was sent it (« En cours »); null while « En file ».
+    startedAt: z.string().nullable(),
     answeredAt: z.string().nullable(),
   })
   .meta({ id: "Question" });
@@ -39,9 +63,10 @@ export const questionSchema = z
 export const questionsResponseSchema = z.object({ questions: z.array(questionSchema) }).meta({ id: "QuestionsResponse" });
 
 export const projectQuestionsParamsSchema = z.object({ id: z.string().min(1) });
-// No path: the questions on the whole project, or on all the specs with `kind=specs`.
+// No path: the questions on the whole project, or on all the specs with `kind=specs`, or every question of the project
+// with `kind=all` (sessions-live FR-130).
 export const questionsQuerySchema = z
-  .object({ path: z.string().min(1).optional(), kind: z.literal("specs").optional() })
+  .object({ path: z.string().min(1).optional(), kind: z.enum(["specs", "all"]).optional() })
   .refine((query) => query.path === undefined || query.kind === undefined, { message: "Give a path or kind=specs, not both" });
 
 // `question` BR-03: a preset on a file, or a free text.
@@ -61,6 +86,9 @@ export const askQuestionSchema = z
   .meta({ id: "AskQuestion" });
 
 export const questionParamsSchema = z.object({ id: z.string().min(1) });
+export const proposalParamsSchema = questionParamsSchema.extend({ index: z.coerce.number().int().min(0).max(99) });
+// `researcher` BR-04: « Oui » or « Non ».
+export const settleProposalSchema = z.strictObject({ isAccepted: z.boolean() }).meta({ id: "SettleProposal" });
 
 export type QuestionDto = z.infer<typeof questionSchema>;
 export type AskQuestion = z.infer<typeof askQuestionSchema>;
@@ -83,20 +111,33 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/questions",
-  summary: "Ask a headless Claude Code run a question on a blueprint, a sheet, or the whole project",
+  summary: "Ask the project's researcher a question on a blueprint, a sheet, all the specs or the whole project, waking it",
   request: { params: projectQuestionsParamsSchema, body: { content: { "application/json": { schema: askQuestionSchema } } } },
   responses: {
-    202: { description: "The question, running", content: { "application/json": { schema: questionSchema } } },
+    202: { description: "The question, queued or sent to the researcher (failed when it could not be woken)", content: { "application/json": { schema: questionSchema } } },
     400: problem("No preset nor text, both, an empty or too long text, a preset on all the specs or the whole project, or all the specs with a file"),
     404: problem("No such project, or a file that is no blueprint nor sheet of it"),
-    409: problem("Three runs already work"),
+    409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/questions/{id}/proposals/{index}",
+  summary: "Settle a proposal of the researcher's answer: « Oui » hands a development to the dev agent, notes an idea or a bug; « Non » refuses it",
+  request: { params: proposalParamsSchema, body: { content: { "application/json": { schema: settleProposalSchema } } } },
+  responses: {
+    200: { description: "The question, its proposal settled", content: { "application/json": { schema: questionSchema } } },
+    404: problem("No such question, or no such proposal"),
+    409: problem("The proposal is settled already or being settled (proposal_settled), or the project has no dev agent (no_dev_agent)"),
+    422: problem("A « Bug » outside Selo Ops' own project (bug_elsewhere)"),
   },
 });
 
 registry.registerPath({
   method: "delete",
   path: "/v1/questions/{id}",
-  summary: "Delete a question, stopping its run when it works",
+  summary: "Delete a question, taking it out of the researcher's queue, its answer left unread",
   request: { params: questionParamsSchema },
   responses: {
     204: { description: "Deleted" },

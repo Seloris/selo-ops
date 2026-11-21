@@ -29,10 +29,10 @@ export function PinButton({ session: s, flags }: { session: Session; flags: Sess
   );
 }
 
-// sessions-live FR-42: on a pinned session only, a dev agent included, never the bug monitor.
+// sessions-live FR-42: on a pinned session only, the project's agents included, never the bug monitor.
 export function NotifySwitch({ session: s, flags }: { session: Session; flags: SessionFlags }) {
   if (!hasNotifySwitch(s, flags)) return null;
-  return <Switch label={t("sessions.flag.notify")} checked={flags.isNotified(s.id)} onChange={() => flags.toggleNotify(s.id, s.isDevAgent)} />;
+  return <Switch label={t("sessions.flag.notify")} checked={flags.isNotified(s.id)} onChange={() => flags.toggleNotify(s.id, isAlwaysPinned(s))} />;
 }
 
-export const hasNotifySwitch = (s: Session, flags: SessionFlags) => !s.isBugMonitor && (s.isDevAgent || flags.isFlagged(s.id));
+export const hasNotifySwitch = (s: Session, flags: SessionFlags) => !s.isBugMonitor && (isAlwaysPinned(s) || flags.isFlagged(s.id));

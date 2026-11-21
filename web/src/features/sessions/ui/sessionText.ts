@@ -21,8 +21,8 @@ export const stateLabel = (s: Session) => t(`sessions.state.${stateOf(s)}` as Me
 
 // `session` BR-22: an autonomous pilot reads « pilot autonome », an orchestrator (BR-39) « orchestrateur » whatever its flow,
 // a project's dev agent and the bug monitor's free run « agent ».
-function flowLabel(s: Pick<Session, "flow" | "mode" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isLanding">): string {
-  if (s.isDevAgent) return t("sessions.lane.agent");
+function flowLabel(s: Pick<Session, "flow" | "mode" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearcher" | "isQaTester" | "isLanding">): string {
+  if (s.isDevAgent || s.isResearcher || s.isQaTester) return t("sessions.lane.agent");
   if (s.isOrchestrator) return t("sessions.lane.orchestrator");
   if (s.isLanding) return t("sessions.lane.landing");
   if (s.flow === "free") return t(s.isBugMonitor ? "sessions.lane.agent" : "sessions.lane.free");
@@ -36,7 +36,7 @@ export const LOOP_SUBSTEPS: ReadonlySet<string | null> = new Set([null, "code"])
 export const isIterating = (s: Pick<Session, "mode" | "substep" | "trail">): boolean =>
   s.mode === "iterate" && LOOP_SUBSTEPS.has(s.substep) && s.trail.every((e) => LOOP_SUBSTEPS.has(e.substep));
 
-type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isLanding" | "flow" | "skill" | "mode" | "substep" | "trail">;
+type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearcher" | "isQaTester" | "isLanding" | "flow" | "skill" | "mode" | "substep" | "trail">;
 
 // `session` BR-22: the run's flow, then the skill running when it is another, or « itération » in a fastlane's loop;
 // a session outside selo (`session` BR-12) reads « hors selo ».
@@ -123,8 +123,9 @@ export function blockerTone(b: Session["blockers"][number]): DotTone {
 
 // sessions-live FR-10: one colour per meaning; a closed or archived session waits on nobody, whatever its state.
 export function toneOf(s: Session): DotTone {
+  // A closed researcher whose proposal waits is « à traiter » too (`researcher` BR-05).
+  if (isTodo(s)) return s.state === "stopped" && stateOf(s) === "stopped" ? "danger" : "warn";
   if (!isOpen(s)) return "off";
-  if (isTodo(s)) return s.state === "stopped" ? "danger" : "warn";
   const state = stateOf(s);
   if (state === "working" || state === "starting") return "pulse";
   if (state === "turn-ended") return "turn";
@@ -145,7 +146,13 @@ export interface Awaited {
 
 // sessions-live FR-15: only the states that wait on the person have something awaited.
 export function awaitedOf(s: Session): Awaited | null {
-  if (bucketOf(stateOf(s)) !== "todo") return null;
+  const shown = stateOf(s);
+  if (bucketOf(shown) !== "todo") return null;
+  // `researcher` BR-05: its proposals wait for the person's yes.
+  if (shown === "to-validate") {
+    const text = tn("sessions.agent.proposalsWaiting", s.proposalCount ?? 0);
+    return { kind: "question", label: t("sessions.awaited.proposals"), text, full: text, isCode: false };
+  }
   if (s.state === "awaiting-answer") {
     // A session outside selo, or a question the export missed, gives no text: Claude Code only says it awaits an answer.
     const text = s.question ?? t("sessions.awaited.outsideQuestion");
@@ -207,6 +214,7 @@ export function calmText(s: Session): string {
   const state = stateOf(s);
   if (state === "waiting") return t("sessions.calm.waiting");
   if (state === "paused") return t("sessions.calm.paused");
+  if (state === "asleep") return t("sessions.calm.asleep");
   if (state === "turn-ended") return t("sessions.calm.turnEnded");
   if (s.state === "job-done") return t("sessions.calm.jobDone");
   return t("sessions.calm.none");

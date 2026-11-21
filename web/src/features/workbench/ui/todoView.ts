@@ -12,8 +12,8 @@ export const sizeBadge = (item: Pick<TodoItem, "size" | "duration" | "isEstimati
   item.size !== null ? `${item.size} · ${item.duration ?? ""}` : t(item.isEstimating ? "workbench.todo.estimating" : "workbench.todo.noSize");
 
 // `workbench` FR-22: launched once (`todo` BR-04), else blocked while the project has no dev agent.
-export const launchBlock = (item: Pick<TodoItem, "launchedOn">, devAgentId: string | null | undefined): string | null =>
-  item.launchedOn !== null ? t("workbench.todo.alreadyLaunched", { date: item.launchedOn }) : devAgentId === null ? t("workbench.todo.noDevAgent") : null;
+export const launchBlock = (item: Pick<TodoItem, "launchedOn">, devAgentId: string | null | undefined, project: string): string | null =>
+  item.launchedOn !== null ? t("workbench.todo.alreadyLaunched", { date: item.launchedOn }) : devAgentId === null ? t("workbench.todo.noDevAgent", { project }) : null;
 
 // `workbench` FR-20: a title required, 200 characters at most; a description 4000 at most.
 export function todoCheck({ title, description }: { title: string; description: string }) {

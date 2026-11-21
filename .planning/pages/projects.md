@@ -37,8 +37,8 @@ The selo projects of the developer, read from the ops export and their `.plannin
 
 - **FR-19** — « Demander à Claude » in the project's view opens in the side panel (FR-10) the questions on the whole project: a free-text field with « Envoyer » and the project's questions on the whole project (FR-21).
 - **FR-20** — The « Questions » tab of a blueprint's or a sheet's panel offers « Explique-moi vite », sent at a click, a free-text field with « Envoyer », then the questions on this file (FR-21) (`question` BR-03).
-- **FR-21** — Questions show newest first, each with its text or its preset's name, its age and its state (`question` BR-04): « En cours » with the time elapsed, refreshed every 2 s while one is running; « Répondu » with its answer formatted as FR-13, its model, its duration and its total tokens (`question` BR-04's four kinds summed, abbreviated as `sessions-live` FR-35), each kind's count in the tooltip, none when the answer kept no tokens; « Échec » with its reason; « Supprimer » deletes it after a confirmation (`question` BR-06); none says « Aucune question pour l'instant ».
-- **FR-22** — « Envoyer » stays disabled while the text is empty or past 2000 characters, with its count; a refused question (`question` BR-05) or a failed send keeps the text and says why under the field.
+- **FR-21** — Questions show newest first, each with its text or its preset's name, its age and its state (`question` BR-04): « En file », « En cours » with the time elapsed, refreshed every 2 s while one is running; « Répondu » with its answer formatted as FR-13, its model, its duration and its total tokens (`question` BR-04's four kinds summed, abbreviated as `sessions-live` FR-35), each kind's count in the tooltip, none when the answer kept no tokens; its proposals under a « Répondu » (`sessions-live` FR-131); « Échec » with its reason; « Supprimer » deletes it after a confirmation (`question` BR-06); none says « Aucune question pour l'instant ».
+- **FR-22** — « Envoyer » stays disabled while the text is empty or past 2000 characters, with its count; a refused question (`researcher` BR-02) or a failed send keeps the text and says why under the field.
 - **FR-25** — « Demander à Claude » in the « Specs » section's header opens in the side panel (FR-10) the questions on all the project's specs: a free-text field with « Envoyer » and the questions asked on all its specs (FR-21) (`question` BR-01).
 
 ## Whole page
@@ -49,7 +49,7 @@ The selo projects of the developer, read from the ops export and their `.plannin
 
 ## Non-goals
 
-- Editing a file or running a selo command: the page reads, copies prompts, asks questions (`question` BR-02) and writes the project's own selo settings (FR-26) only.
+- Editing a file or running a selo command: the page reads, copies prompts, asks questions (`researcher` BR-03), settles their proposals (`researcher` BR-04) and writes the project's own selo settings (FR-26) only.
 - A blueprint's mockup image and a spec's commit history.
 
 Retired: FR-03

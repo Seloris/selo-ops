@@ -2,7 +2,9 @@ import type { components } from "../../../api/schema.d.ts";
 
 // What the page derives from the API's list: order, buckets, filters, groups and counts. Pure: no React.
 
-export type Session = components["schemas"]["Session"];
+// `proposalCount`: a researcher's proposals waiting for the person's yes (`researcher` BR-05), set from its agent by
+// `withProposals` when the list is read, so that every reader of the list agrees on « À valider ».
+export type Session = components["schemas"]["Session"] & { proposalCount?: number };
 export type SessionWait = components["schemas"]["SessionWait"];
 export type Project = components["schemas"]["Project"];
 export type InstalledPlugin = components["schemas"]["InstalledPlugin"];
@@ -12,13 +14,25 @@ export type Grouping = "project" | "status" | "none";
 
 // `session` BR-02: what a session reads; an agent's own states (`dev-agent` BR-09, `bug-monitor` BR-13) stay on the page,
 // the API keeping its raw state for the rules that act on it (resume, events).
-export type ShownState = SessionState | "paused" | "waiting";
+export type ShownState = SessionState | "paused" | "waiting" | "asleep" | "to-validate";
 
-// `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
-// ended, « En attente »; an error of its own stays « Arrêtée ».
-export function stateOf(s: Pick<Session, "state" | "isStopped" | "isBugMonitor" | "isDevAgent" | "isClosed" | "isArchived">): ShownState {
-  if (!s.isBugMonitor && !s.isDevAgent) return s.state;
-  if (s.isStopped) return "paused";
+type AgentFlags = "isBugMonitor" | "isDevAgent" | "isResearcher" | "isQaTester";
+
+// `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause », the researcher and the
+// qa-tester « En veille » (`researcher` BR-02); its open session whose turn ended, « En attente »; an error of its own
+// stays « Arrêtée »; `researcher` BR-05: a researcher whose proposal waits, « À valider » in place of the three resting ones.
+export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "proposalCount" | AgentFlags>): ShownState {
+  const shown = agentOwnStateOf(s);
+  return s.isResearcher && (s.proposalCount ?? 0) > 0 && VALIDATABLE.has(shown) ? "to-validate" : shown;
+}
+
+// `researcher` BR-05: the states « À valider » replaces.
+export const VALIDATABLE: ReadonlySet<string> = new Set<ShownState>(["asleep", "paused", "waiting"]);
+
+function agentOwnStateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | AgentFlags>): ShownState {
+  const isSleeper = s.isResearcher || s.isQaTester;
+  if (!s.isBugMonitor && !s.isDevAgent && !isSleeper) return s.state;
+  if (s.isStopped) return isSleeper ? "asleep" : "paused";
   return s.state === "turn-ended" && isOpen(s) ? "waiting" : s.state;
 }
 
@@ -27,20 +41,23 @@ export const STATE_ORDER: Record<ShownState, number> = {
   "awaiting-answer": 1,
   "awaiting-permission": 2,
   "awaiting-commit": 3,
-  "start-blocked": 4,
-  stopped: 5,
-  working: 6,
-  starting: 7,
-  "turn-ended": 8,
-  waiting: 9,
-  "job-done": 10,
-  paused: 11,
+  "to-validate": 4,
+  "start-blocked": 5,
+  stopped: 6,
+  working: 7,
+  starting: 8,
+  "turn-ended": 9,
+  waiting: 10,
+  "job-done": 11,
+  paused: 12,
+  asleep: 13,
 };
 
 const BUCKET: Record<ShownState, Bucket> = {
   "awaiting-answer": "todo",
   "awaiting-permission": "todo",
   "awaiting-commit": "todo",
+  "to-validate": "todo",
   "start-blocked": "todo",
   stopped: "todo",
   working: "run",
@@ -48,6 +65,7 @@ const BUCKET: Record<ShownState, Bucket> = {
   "turn-ended": "rest",
   waiting: "rest",
   paused: "rest",
+  asleep: "rest",
   "job-done": "done",
 };
 
@@ -57,14 +75,14 @@ export const bucketOf = (state: ShownState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
 export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
 export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClosed && !s.isArchived;
-// sessions-live FR-42: the bug monitor and the dev agents are always pinned (`bug-monitor` BR-01, `dev-agent` BR-01).
-export const isAlwaysPinned = (s: Pick<Session, "isBugMonitor" | "isDevAgent">) => s.isBugMonitor || s.isDevAgent;
+// sessions-live FR-42: a project's agents are always pinned (FR-103).
+export const isAlwaysPinned = (s: Pick<Session, AgentFlags>) => s.isBugMonitor || s.isDevAgent || s.isResearcher || s.isQaTester;
 // sessions-live FR-42: a stored pin, or a session always pinned.
 export const isPinned = (s: Session, pinnedIds: ReadonlySet<string>) => isAlwaysPinned(s) || pinnedIds.has(s.id);
 // `session` BR-35, BR-36: a session Selo Ops launched that the export has not seen yet.
 export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
-// `session` BR-04.
-export const isTodo = (s: Session) => isOpen(s) && bucketOf(stateOf(s)) === "todo";
+// `session` BR-04; a researcher put to sleep (closed) whose proposal waits is « à traiter » too (`researcher` BR-05).
+export const isTodo = (s: Session) => (isOpen(s) || (!s.isArchived && (s.proposalCount ?? 0) > 0)) && bucketOf(stateOf(s)) === "todo";
 
 // The age a row shows: since the archive for an archived session, since the last update otherwise.
 export const ageMs = (s: Session, now: number) => now - Date.parse(s.isArchived && s.archivedAt ? s.archivedAt : s.updatedAt);
@@ -134,7 +152,7 @@ export interface Counts {
 // Global: no filter applies (sessions-live FR-01).
 export function countsOf(sessions: Session[]): Counts {
   const open = sessions.filter(isOpen);
-  return { open: open.length, projects: new Set(open.map((s) => s.projectId)).size, todo: open.filter(isTodo).length };
+  return { open: open.length, projects: new Set(open.map((s) => s.projectId)).size, todo: sessions.filter(isTodo).length };
 }
 
 export function openCountByProject(sessions: Session[]): Map<string, number> {
@@ -170,8 +188,8 @@ interface Tree {
   rank: ShownState;
   // sessions-live FR-09: the root or a child not archived is pinned (FR-42).
   isPinned: boolean;
-  // sessions-live FR-09: the bug monitor's tree comes before the other pinned ones.
-  isMonitor: boolean;
+  // sessions-live FR-09: the agents' trees come before the other pinned ones, in FR-103's order.
+  agentRank: number;
 }
 
 const byArchive = (a: Session, b: Session) => Date.parse(b.archivedAt ?? b.updatedAt) - Date.parse(a.archivedAt ?? a.updatedAt);
@@ -179,8 +197,8 @@ const byArchive = (a: Session, b: Session) => Date.parse(b.archivedAt ?? b.updat
 // sessions-live FR-91: `list` as trees, a child right under its parent when its parent is in `list`, else a root of its
 // own; the archived children of `archived` join their parent, greyed and last, only when `archivedShownIds` holds it (or
 // it is itself an archived child shown), so that they otherwise stay in « Archivées » (FR-17); trees ranked as their most
-// urgent state, so that no child waiting on the person is buried; the pinned trees first, the monitor's then the dev
-// agents' before the others (FR-09).
+// urgent state, so that no child waiting on the person is buried; the agents' trees first, in FR-103's order, then the
+// pinned ones (FR-09).
 function treesOf(
   list: Session[],
   archived: Session[],
@@ -224,13 +242,11 @@ function treesOf(
       rows,
       rank: rankOf(rows),
       isPinned: rows.some((r) => !r.isArchived && isPinned(r, pinnedIds)),
-      isMonitor: rows.some((r) => !r.isArchived && r.isBugMonitor),
-      isDevAgent: rows.some((r) => !r.isArchived && r.isDevAgent),
+      agentRank: Math.min(...rows.filter((r) => !r.isArchived).map(agentRankOf), AGENT_ORDER.length),
     }))
     .sort(
       (a, b) =>
-        Number(b.isMonitor) - Number(a.isMonitor) ||
-        Number(b.isDevAgent) - Number(a.isDevAgent) ||
+        a.agentRank - b.agentRank ||
         Number(b.isPinned) - Number(a.isPinned) ||
         STATE_ORDER[a.rank] - STATE_ORDER[b.rank] ||
         Date.parse(b.rows[0]!.updatedAt) - Date.parse(a.rows[0]!.updatedAt),
@@ -355,19 +371,40 @@ export const archivedSessions = (sessions: Session[], filters: Filters, projects
 
 // sessions-live FR-103: a project's agent, its session recorded (null: never launched) and its switch.
 export type Agent = components["schemas"]["Agent"];
+export type AgentKind = Agent["kind"];
+
+// sessions-live FR-103: the agents' order in a project block.
+export const AGENT_ORDER: readonly AgentKind[] = ["bugMonitor", "devAgent", "researcher", "qaTester"];
+
+// The kind of agent a session is, null for any other session.
+export const agentKindOfSession = (s: Pick<Session, AgentFlags>): AgentKind | null =>
+  s.isBugMonitor ? "bugMonitor" : s.isDevAgent ? "devAgent" : s.isResearcher ? "researcher" : s.isQaTester ? "qaTester" : null;
+
+// Its place in FR-103's order, after every agent for any other session.
+export const agentRankOf = (s: Pick<Session, AgentFlags>) => {
+  const kind = agentKindOfSession(s);
+  return kind === null ? AGENT_ORDER.length : AGENT_ORDER.indexOf(kind);
+};
+
+// `researcher` BR-05: each researcher's session given its waiting proposals, read from its agent.
+export function withProposals<T extends { sessions: Session[]; agents: Agent[] }>(list: T): T {
+  const counts = new Map(list.agents.filter((a) => a.kind === "researcher" && a.sessionId !== null && a.pendingProposals > 0).map((a) => [a.sessionId, a.pendingProposals]));
+  if (counts.size === 0) return list;
+  return { ...list, sessions: list.sessions.map((s) => (counts.has(s.id) ? { ...s, proposalCount: counts.get(s.id) } : s)) };
+}
 
 // sessions-live FR-103: the agent a session is, undefined for any other session.
 export const agentOf = (s: Pick<Session, "id">, agents: Agent[]) => agents.find((a) => a.sessionId === s.id);
 
 // sessions-live FR-103: a project block's agents whose session is not among its rows (never launched, forgotten, closed
-// or archived), shown in a row of their own so that no agent ever leaves its block; the bug monitor first. `sessions` is
+// or archived), shown in a row of their own so that no agent ever leaves its block; in FR-103's order. `sessions` is
 // every session, unfiltered: an open agent session a filter or a search hides is hidden like any other, never shown as « Fermé ».
 export const agentsMissingFrom = (block: Pick<Block, "key" | "kind">, agents: Agent[], sessions: Session[]) =>
   block.kind !== "project"
     ? []
     : agents
         .filter((a) => a.projectId === block.key && !sessions.some((s) => s.id === a.sessionId && isOpen(s)))
-        .sort((a, b) => Number(b.kind === "bugMonitor") - Number(a.kind === "bugMonitor"));
+        .sort((a, b) => AGENT_ORDER.indexOf(a.kind) - AGENT_ORDER.indexOf(b.kind));
 
 // sessions-live FR-110: the version a landing session's landing gave, shown on its row; none while it is planned, and
 // none for the session it lands, which reads it in the detail only (FR-105).

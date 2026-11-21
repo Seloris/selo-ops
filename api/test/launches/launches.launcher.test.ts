@@ -74,6 +74,17 @@ describe("launchArgsOf with a model", () => {
   });
 });
 
+describe("launchArgsOf with disallowed tools", () => {
+  it("refuses the tools named before the command, and names none by default", () => {
+    // Act
+    const args = launchArgsOf({ ...input, disallowedTools: ["Edit", "Write"] });
+
+    // Assert
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "--disallowedTools", "Edit,Write", "/selo-flow:pilot Ajoute un tag"]);
+    expect(launchArgsOf(input)).not.toContain("--disallowedTools");
+  });
+});
+
 describe("resumeArgsOf", () => {
   it("never names a model: a resume keeps the session's own (`session` BR-50)", () => {
     // Act / Assert

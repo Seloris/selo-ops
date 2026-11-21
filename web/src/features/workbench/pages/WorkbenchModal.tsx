@@ -201,7 +201,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     const card = recapCardOf(factsOfWork(work, newest, developer, files), "pr");
     return card && <RecapCard card={card} onOpenSession={(id) => void navigate(`/?session=${encodeURIComponent(id)}`)} />;
   };
-  const multiStates = multiActionStates({ where: "workbench", target: devSession, hasDevAgent: typeof devAgentId === "string", isCliOff: fixBlock !== null, isAgentOff: agent?.isEnabled === false });
+  const multiStates = multiActionStates({ where: "workbench", target: devSession, hasDevAgent: typeof devAgentId === "string", isCliOff: fixBlock !== null, isAgentOff: agent?.isEnabled === false, project: project?.name ?? "" });
   const sendMulti: ComponentProps<typeof MultiActionInput>["onSend"] = (action, text, onSent) =>
     multi.send(action, text, devSession, () => {
       onSent();
@@ -333,9 +333,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       },
     );
   // `workbench` FR-32: a « KO » check handed to the project's dev agent says so; a refusal is worded by its code.
-  const handCheck = (sessionId: string, index: number) =>
+  const handCheck = (runId: string, index: number) =>
     handQa.mutate(
-      { sessionId, index },
+      { runId, index },
       {
         onSuccess: () => showToast(t("workbench.qa.handToast"), "done"),
         onError: (error) => showToast(t("workbench.qa.handFailed", { reason: errorText(codeOf(error)) }), "danger"),
@@ -413,7 +413,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               items={todoList}
               selected={todoParam}
               isLaunchPending={launchTodo.isPending}
-              blockOf={(item) => launchBlock(item, devAgentId)}
+              blockOf={(item) => launchBlock(item, devAgentId, project?.name ?? "")}
               onSelect={(id) => {
                 setTodoForm(null);
                 setParam({ todo: id });
@@ -500,7 +500,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         return (
           <TodoDetail
             item={selectedTodo}
-            launchBlock={launchBlock(selectedTodo, devAgentId)}
+            launchBlock={launchBlock(selectedTodo, devAgentId, project?.name ?? "")}
             isLaunchPending={launchTodo.isPending}
             isSizePending={updateTodo.isPending}
             onLaunch={() => startTodo(selectedTodo)}
@@ -523,8 +523,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             <QaDetail
               run={qaRun.data}
               devAgentId={devAgentId}
+              project={project?.name ?? ""}
               pendingIndex={handQa.isPending ? (handQa.variables?.index ?? null) : null}
-              onHandOff={(index) => handCheck(qaRun.data.sessionId, index)}
+              onHandOff={(index) => handCheck(qaRun.data.id, index)}
               onBack={back}
             />
           );
@@ -539,7 +540,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         return (
           <IdeaDetail
             idea={selectedIdea}
-            handOffBlock={handOffBlock(devAgentId)}
+            handOffBlock={handOffBlock(devAgentId, project?.name ?? "")}
             isHandOffPending={handOff.isPending}
             isConvertPending={convertIdea.isPending}
             onLaunch={() => {

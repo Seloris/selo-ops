@@ -241,7 +241,11 @@ export function buildQuestion(overrides: Partial<Question> = {}): Question {
     cacheReadTokens: 20_000,
     cacheWriteTokens: 3_000,
     outputTokens: 500,
-    runSessionId: `00000000-0000-4000-a000-${String(counter).padStart(12, "0")}`,
+    runSessionId: null,
+    agentSessionId: `00000000-0000-4000-a000-${String(counter).padStart(12, "0")}`,
+    sentFromRunId: null,
+    startedAt: new Date(EPOCH),
+    proposals: [],
     askedAt: new Date(EPOCH),
     answeredAt: new Date(EPOCH),
     ...overrides,
@@ -266,7 +270,7 @@ export function buildBug(overrides: Partial<Bug> = {}): Bug {
   };
 }
 
-// `qa` BR-01: a recette Selo Ops recorded at its launch.
+// `qa` BR-01: a recette of an old « {project}/qa » session, recorded at its launch.
 export function buildQaRun(overrides: Partial<QaRun> = {}): QaRun {
   counter += 1;
   return {
@@ -275,6 +279,11 @@ export function buildQaRun(overrides: Partial<QaRun> = {}): QaRun {
     mode: "targeted",
     request: "Le panier garde le code promo",
     launchedAt: new Date(EPOCH),
+    agentSessionId: null,
+    sentFromRunId: null,
+    outcome: null,
+    isMalformed: false,
+    report: null,
     ...overrides,
   };
 }

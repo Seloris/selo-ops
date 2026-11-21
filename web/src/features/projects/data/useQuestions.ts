@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { api, problemMessage } from "../../../api/client.ts";
+import { api, problemMessage, type ProblemDetails } from "../../../api/client.ts";
+import { sessionsKeys } from "../../sessions/data/sessionsKeys.ts";
 import type { components } from "../../../api/schema.d.ts";
 import { projectsKeys } from "./projectsKeys.ts";
 
@@ -18,25 +19,40 @@ export class AskError extends Error {
 // projects FR-21: refreshed every 2 s while one of them runs.
 export const QUESTIONS_REFRESH_MS = 2000;
 
-// What a list of questions is about: one file, all the specs, or the whole project (`question` BR-01).
-export type QuestionTarget = { path: string } | { kind: "specs" | "project" };
+export type Proposal = components["schemas"]["Proposal"];
+export type ProposalKind = components["schemas"]["ProposalKind"];
 
-// The questions on one target of the project, with the asking and the deleting.
+// A refused settle, with the problem's code: the page says why in its own words (sessions-live FR-131).
+export class SettleError extends Error {
+  readonly code: string | null;
+  constructor(code: string | null, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+// What a list of questions is about: one file, all the specs, the whole project, or every question of the project (the
+// researcher's panel, sessions-live FR-130) (`question` BR-01).
+export type QuestionTarget = { path: string } | { kind: "specs" | "project" | "all" };
+
+// The questions on one target of the project, with the asking, the deleting and the settling of their proposals.
 export function useQuestions(projectId: string | null, target: QuestionTarget) {
   const queryClient = useQueryClient();
   const path = "path" in target ? target.path : null;
-  const isSpecs = "kind" in target && target.kind === "specs";
-  const key = projectsKeys.questions(projectId ?? "", path ?? `:${isSpecs ? "specs" : "project"}`);
+  const kind = "kind" in target ? target.kind : null;
+  const isSpecs = kind === "specs";
+  const key = projectsKeys.questions(projectId ?? "", path ?? `:${kind ?? "project"}`);
   const query = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const { data, error } = await api.GET("/v1/projects/{id}/questions", { params: { path: { id: projectId ?? "" }, query: path !== null ? { path } : isSpecs ? { kind: "specs" } : {} } });
+      const filter = path !== null ? { path } : kind === "specs" || kind === "all" ? { kind } : {};
+      const { data, error } = await api.GET("/v1/projects/{id}/questions", { params: { path: { id: projectId ?? "" }, query: filter } });
       if (error !== undefined) throw new Error(problemMessage(error));
       return data.questions;
     },
     enabled: projectId !== null,
     staleTime: 0,
-    refetchInterval: (q) => (q.state.data?.some((x) => x.state === "running") ? QUESTIONS_REFRESH_MS : false),
+    refetchInterval: (q) => (q.state.data?.some((x) => x.state === "running" || x.state === "queued") ? QUESTIONS_REFRESH_MS : false),
     refetchOnWindowFocus: false,
     retry: false,
   });
@@ -59,6 +75,18 @@ export function useQuestions(projectId: string | null, target: QuestionTarget) {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
   });
+  // sessions-live FR-131: « Oui » or « Non »; every list of the project's questions and the agents' counts read again.
+  const settle = useMutation({
+    mutationFn: async ({ id, index, isAccepted }: { id: string; index: number; isAccepted: boolean }) => {
+      const { data, error } = await api.POST("/v1/questions/{id}/proposals/{index}", { params: { path: { id, index } }, body: { isAccepted } });
+      if (error !== undefined) throw new SettleError((error as Partial<ProblemDetails>).code ?? null, problemMessage(error));
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: projectsKeys.questionsOf(projectId ?? "") });
+      void queryClient.invalidateQueries({ queryKey: sessionsKeys.list() });
+    },
+  });
   // Another target's panel starts with no error of the last one.
   const { reset: resetAsk } = ask;
   const { reset: resetRemove } = remove;
@@ -66,5 +94,5 @@ export function useQuestions(projectId: string | null, target: QuestionTarget) {
     resetAsk();
     resetRemove();
   }, [projectId, path, isSpecs, resetAsk, resetRemove]);
-  return { query, ask, remove };
+  return { query, ask, remove, settle };
 }

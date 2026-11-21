@@ -30,6 +30,8 @@ export interface LaunchInput {
   isAutoMode: boolean;
   // `session` BR-50: the model alias `--model` takes, null for none (Claude Code's own `model` setting, else its default).
   model: string | null;
+  // `researcher` BR-03: Claude Code's tools refused to the session (`--disallowedTools`), none by default.
+  disallowedTools?: string[];
 }
 
 export interface ResumeInput {
@@ -69,13 +71,14 @@ export function remoteControlNameOf(project: string, request: string): string {
 const NO_ISOLATION = JSON.stringify({ worktree: { bgIsolation: "none" } });
 
 // `--bg` picks the session id itself and ignores `--session-id`.
-export function launchArgsOf({ name, command, isAutoMode, model }: Omit<LaunchInput, "cwd">): string[] {
+export function launchArgsOf({ name, command, isAutoMode, model, disallowedTools = [] }: Omit<LaunchInput, "cwd">): string[] {
   return [
     "--bg",
     ...["--remote-control", name],
     ...["--settings", NO_ISOLATION],
     ...(isAutoMode ? ["--permission-mode", "auto"] : []),
     ...(model === null ? [] : ["--model", model]),
+    ...(disallowedTools.length === 0 ? [] : ["--disallowedTools", disallowedTools.join(",")]),
     command,
   ];
 }

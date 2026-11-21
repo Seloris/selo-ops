@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Database } from "../db/client.js";
 import { QA_REPORT_FENCE } from "../features/launches/launches.prompt.js";
 import { createQaHandoffRepository, createQaRunRepository } from "../features/qa/qa.repository.js";
+import type { QaCheck } from "../features/qa/qa.schema.js";
 import type { SessionFile } from "../features/sessions/sessions.export.js";
 
 // `workbench` FR-29 to FR-32: harbor-mobile's recettes (its dev agent recorded, so that « Confier la correction » shows
@@ -55,13 +56,22 @@ export function seedQaTranscript(projectsDir: string, file: SessionFile, now: nu
   utimesSync(path, new Date(now - age * 1000), new Date(now - age * 1000));
 }
 
-export async function seedQaRuns(db: Database, projectId: string, now: number): Promise<void> {
+// `qa` BR-06: the qa-tester's recette, settled with its report kept.
+const QA_TESTER_RUN = "e5b8a1c6-7f0d-4c25-9a69-1b4f2c7d5ea8";
+
+export async function seedQaRuns(db: Database, projectId: string, now: number, qaTesterId: string): Promise<void> {
   const runs = createQaRunRepository(db);
   const ago = (seconds: number) => new Date(now - seconds * 1000);
-  await runs.save({ sessionId: QA_RUNNING, projectId, mode: "free", request: null, launchedAt: ago(600) });
-  await runs.save({ sessionId: QA_REPORTED, projectId, mode: "free", request: null, launchedAt: ago(5400) });
-  await runs.save({ sessionId: QA_MALFORMED, projectId, mode: "targeted", request: "Le code promo reste appliqué après un retour au panier", launchedAt: ago(9000) });
-  await runs.save({ sessionId: QA_NO_REPORT, projectId, mode: "targeted", request: "Tester la connexion avec le compte livreur", launchedAt: ago(14400) });
+  const legacy = { agentSessionId: null, sentFromRunId: null, outcome: null, isMalformed: false, report: null };
+  await runs.save({ ...legacy, sessionId: QA_RUNNING, projectId, mode: "free", request: null, launchedAt: ago(600) });
+  await runs.save({ ...legacy, sessionId: QA_REPORTED, projectId, mode: "free", request: null, launchedAt: ago(5400) });
+  await runs.save({ ...legacy, sessionId: QA_MALFORMED, projectId, mode: "targeted", request: "Le code promo reste appliqué après un retour au panier", launchedAt: ago(9000) });
+  await runs.save({ ...legacy, sessionId: QA_NO_REPORT, projectId, mode: "targeted", request: "Tester la connexion avec le compte livreur", launchedAt: ago(14400) });
+  await runs.save({
+    sessionId: QA_TESTER_RUN, projectId, mode: "targeted", request: "Le tri des arrêts suit l’ordre de passage", launchedAt: ago(2700),
+    agentSessionId: qaTesterId, sentFromRunId: null, outcome: "reported", isMalformed: false,
+    report: { summary: "Le tri des arrêts suit l’ordre de passage ; un KO mineur sur le libellé.", checks: [REPORT.checks[0]!, REPORT.checks[3]!] as QaCheck[] },
+  });
   // The minor « KO » handed already, the others still to hand.
   await createQaHandoffRepository(db).claim({ sessionId: QA_REPORTED, checkIndex: 3, handedAt: ago(1200) });
 }

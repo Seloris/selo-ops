@@ -1,6 +1,7 @@
 import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { Agent, Session } from "../data/sessionView.ts";
+import { agentName } from "./agentsStrip.ts";
 import { titleText } from "./sessionText.ts";
 import type { Questions } from "../../settings/ui/settingsForm.ts";
 import type { LaunchModel } from "../../settings/ui/launchModels.ts";
@@ -229,15 +230,14 @@ export interface AgentChoice {
   agent: Agent;
   isReady: boolean;
 }
-const AGENT_ROLES: Record<AgentKind, string> = { devAgent: "dev", bugMonitor: "bug-monitor" };
 
 // FR-108: the project's dev agent, then its bug monitor when it has one; an agent the list does not hold yet (a project
 // with no session listed) is offered never launched, so that it can be activated.
 export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[]): AgentChoice[] {
-  const own = (kind: AgentKind): Agent => agents.find((a) => a.targetId === project.id && a.kind === kind) ?? { projectId: "", targetId: project.id, kind, sessionId: null, isEnabled: true, model: "default" };
+  const own = (kind: AgentKind): Agent => agents.find((a) => a.targetId === project.id && a.kind === kind) ?? { projectId: "", targetId: project.id, kind, sessionId: null, isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null };
   const hasMonitor = agents.some((a) => a.targetId === project.id && a.kind === "bugMonitor");
   return [own("devAgent"), ...(hasMonitor ? [own("bugMonitor")] : [])].map((agent) => ({
-    label: `${project.name}/${AGENT_ROLES[agent.kind]}`,
+    label: agentName(project.name, agent.kind),
     agent,
     isReady: agent.sessionId !== null && agent.isEnabled,
   }));

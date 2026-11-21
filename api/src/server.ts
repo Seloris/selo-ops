@@ -29,7 +29,7 @@ await lockDataDir(config.PGLITE_DIR).catch((error: unknown) => {
 });
 const db = openDatabase(config.PGLITE_DIR);
 await migrateDatabase(db);
-// `question` BR-04: a run cut by the previous stop has no process left to answer.
+// `question` BR-04: an old headless run cut by the previous stop has no process left to answer.
 await createQuestionRepository(db).interruptRunning(systemClock.now());
 // `session` BR-32: a setting the read side already treats as optional never keeps the API from starting.
 try {
@@ -52,7 +52,6 @@ const app = createApp({
   claudeProjectsDir: config.claudeProjectsDir,
   claudePluginsFile: config.claudePluginsFile,
   claudeSettingsFile: config.claudeSettingsFile,
-  questionRunner: createClaudeRunner({ bin: config.CLAUDE_BIN }),
   todoEstimator: createClaudeRunner({ bin: config.CLAUDE_BIN, options: { model: ESTIMATE_MODEL, tools: "" } }),
   sessionLauncher: createClaudeLauncher({ bin: config.CLAUDE_BIN, jobsDir: config.claudeJobsDir }),
   sessionStopper: createClaudeStopper({ bin: config.CLAUDE_BIN }),

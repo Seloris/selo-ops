@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { join, resolve } from "node:path";
 import { z } from "zod";
@@ -173,6 +173,32 @@ export function createBugService({
       if (session.sessionId === null) return;
       const fix = { sessionId: session.sessionId, title: session.title, launchedAt: clock.now().toISOString() };
       await appSettings.write(FIX_SESSIONS, { ...(await fixSessions()), [id]: fix });
+    },
+
+    // `researcher` BR-04: a researcher's « Bug » proposal of Selo Ops' own project, written as the monitor writes its
+    // entries (`bug-monitor` BR-06), « ouvert », found in the researcher's session.
+    add(input: { sessionId: string; project: { name: string; folder: string } | null; title: string; text: string }): Bug {
+      const now = clock.now();
+      const stamp = now.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+      const taken = new Set(names());
+      let n = 1;
+      while (taken.has(`${stamp}-${String(n)}.json`)) n += 1;
+      const at = now.toISOString();
+      const bug: Bug = {
+        id: `${stamp}-${String(n)}`,
+        status: "open",
+        project: input.project,
+        sessionId: input.sessionId,
+        title: input.title,
+        description: input.text,
+        evidence: `Proposé par le researcher dans la session ${input.sessionId}.`,
+        fixPrompt: `${input.title} : ${input.text}`,
+        createdAt: at,
+        updatedAt: at,
+      };
+      mkdirSync(bugsDir, { recursive: true });
+      write(join(bugsDir, `${bug.id}.json`), `${JSON.stringify(bug, null, 2)}\n`);
+      return bug;
     },
 
     // `bug-monitor` BR-07: the bug stays open, so that the monitor's hand-off to the dev agent passes `bugs` FR-05's check;

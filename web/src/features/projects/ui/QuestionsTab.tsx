@@ -3,6 +3,7 @@ import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import type { AskQuestion, Question } from "../data/useQuestions.ts";
 import { AskForm } from "./AskForm.tsx";
+import type { ProposalActions } from "./ProposalList.tsx";
 import { QuestionList } from "./QuestionList.tsx";
 import styles from "./Questions.module.css";
 
@@ -17,6 +18,7 @@ export interface QuestionsState {
   deleteError: string | null;
   onAsk: (ask: Omit<AskQuestion, "path">) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
+  proposals: ProposalActions;
 }
 
 // projects FR-19, FR-20: the asking first, then the questions asked.
@@ -29,7 +31,7 @@ export function QuestionsTab({ state, hasPresets, now, age }: { state: Questions
       ) : state.error !== null ? (
         <ErrorMessage>{t("projects.questions.loadError", { message: state.error || t("projects.page.errorUnknown") })}</ErrorMessage>
       ) : (
-        <QuestionList questions={state.questions ?? []} now={now} age={age} isDeleting={state.isDeleting} deleteError={state.deleteError} onDelete={state.onDelete} />
+        <QuestionList questions={state.questions ?? []} now={now} age={age} isDeleting={state.isDeleting} deleteError={state.deleteError} onDelete={state.onDelete} proposals={state.proposals} />
       )}
     </div>
   );

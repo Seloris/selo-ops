@@ -1,20 +1,29 @@
 import { useState } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { Dropdown, DropdownCheck, DropdownNote } from "../../../shared/ui/Dropdown.tsx";
-import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { BugIcon, RefreshIcon, RobotIcon, SlidersIcon, StopIcon } from "../../../shared/ui/icons.tsx";
+import { Button } from "../../../shared/ui/Button.tsx";
+import { Dropdown, DropdownCheck, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
+import { Switch } from "../../../shared/ui/Switch.tsx";
+import { BugIcon, CheckIcon, ChatIcon, MoreIcon, PlayIcon, RefreshIcon, RobotIcon, SearchIcon } from "../../../shared/ui/icons.tsx";
 import { agentModelOf, modelOptions, optionOf, type AgentModel, type LaunchModel } from "../../settings/ui/launchModels.ts";
-import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import type { Agent } from "../data/sessionView.ts";
+import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
+import type { Agent, AgentKind } from "../data/sessionView.ts";
 import bits from "./SessionBits.module.css";
 
-// sessions-live FR-103: each project's agents, their switch and their reset.
+// sessions-live FR-103: each project's agents, their switch, their « ⋯ » menu (« Modèle », « Réinitialiser l’agent »),
+// FR-130 the researcher's « Demander », FR-132 the qa-tester's « Lancer une recette ».
 export interface AgentActions {
   agents: Agent[];
+  // « {projet}/{agent} », its switch's name.
+  nameOf: (agent: Agent) => string;
   onToggle: (agent: Agent) => void;
   onReset: (agent: Agent) => void;
-  // A row whose agent has no session shown: its session opened, else the dev agent started (FR-101).
+  // A click on an agent's row or pill: its session opened, the dev agent started when it has none (`dev-agent` BR-02),
+  // the researcher's panel opened (FR-130).
   onOpen: (agent: Agent) => void;
+  // FR-130: the researcher's panel.
+  onAsk: (agent: Agent) => void;
+  // FR-132: the project's Dashboard Projet on « Recette ».
+  onRecette: (agent: Agent) => void;
   // The agent whose switch or reset runs: its buttons wait for it (a stop or a start takes up to 30 s).
   busy: Agent | null;
   // FR-60's reason, worded, while the CLI mode is off or unread: switching on and resetting wait for it.
@@ -29,24 +38,45 @@ const isSame = (a: Agent, b: Agent | null) => b !== null && a.targetId === b.tar
 
 export function AgentButtons({ agent, actions }: { agent: Agent; actions: AgentActions }) {
   const isBusy = isSame(agent, actions.busy);
-  const [isModelOpen, setModelOpen] = useState(false);
+  const [isMenuOpen, setMenuOpen] = useState(false);
   const models = actions.models;
   const options = models === undefined ? [] : modelOptions(models.claudeCode, models.general);
   const current = options.find((o) => o.value === optionOf(agent.model));
+  const resetOff = actions.off ?? (agent.isEnabled ? null : t("sessions.agent.resetOff"));
   return (
     <>
+      {agent.kind === "researcher" && (
+        <Button size="sm" variant="quiet" title={t("sessions.agent.askHint")} onClick={() => actions.onAsk(agent)}>
+          <ChatIcon />
+          {t("sessions.agent.ask")}
+        </Button>
+      )}
+      {agent.kind === "qaTester" && (
+        <Button size="sm" variant="quiet" title={t("sessions.agent.recetteHint")} onClick={() => actions.onRecette(agent)}>
+          <PlayIcon />
+          {t("sessions.agent.recette")}
+        </Button>
+      )}
+      <Switch
+        label={t("sessions.agent.switchOn", { name: actions.nameOf(agent) })}
+        isLabelHidden
+        title={agent.isEnabled ? t("sessions.agent.disable") : (actions.off ?? t("sessions.agent.enable"))}
+        checked={agent.isEnabled}
+        disabled={isBusy || (!agent.isEnabled && actions.off !== null)}
+        onChange={() => actions.onToggle(agent)}
+      />
       <Dropdown
-        trigger={<SlidersIcon />}
-        triggerLabel={current === undefined ? t("sessions.agent.model") : `${t("sessions.agent.model")} : ${current.label}`}
+        trigger={<MoreIcon />}
+        triggerLabel={current === undefined ? t("sessions.agent.more") : `${t("sessions.agent.more")} · ${current.label}`}
         size="sm"
         align="end"
         hasChevron={false}
-        disabled={isBusy || models === undefined}
-        isOpen={isModelOpen}
-        onToggle={() => setModelOpen((open) => !open)}
-        onClose={() => setModelOpen(false)}
-        closeLabel={t("sessions.agent.modelClose")}
-        panelLabel={t("sessions.agent.model")}
+        disabled={isBusy}
+        isOpen={isMenuOpen}
+        onToggle={() => setMenuOpen((open) => !open)}
+        onClose={() => setMenuOpen(false)}
+        closeLabel={t("sessions.agent.moreClose")}
+        panelLabel={t("sessions.agent.more")}
       >
         <DropdownNote>{t("sessions.agent.model")}</DropdownNote>
         {options.map((o) => (
@@ -55,48 +85,41 @@ export function AgentButtons({ agent, actions }: { agent: Agent; actions: AgentA
             label={o.label}
             isChecked={o.value === current?.value}
             onChange={() => {
-              setModelOpen(false);
+              setMenuOpen(false);
               if (o.value !== current?.value) actions.onModel(agent, agentModelOf(o.value));
             }}
           />
         ))}
+        <DropdownSeparator />
+        <DropdownItem
+          icon={<RefreshIcon />}
+          label={t("sessions.agent.reset")}
+          hint={resetOff}
+          disabled={resetOff !== null}
+          onSelect={() => {
+            setMenuOpen(false);
+            actions.onReset(agent);
+          }}
+        />
       </Dropdown>
-      {agent.isEnabled ? (
-        <IconButton label={t("sessions.agent.disable")} disabled={isBusy} onClick={() => actions.onToggle(agent)}>
-          <StopIcon />
-        </IconButton>
-      ) : (
-        <IconButton label={t("sessions.agent.enable")} tone="accent" tooltip={actions.off ?? undefined} disabled={isBusy || actions.off !== null} onClick={() => actions.onToggle(agent)}>
-          <RobotIcon />
-        </IconButton>
-      )}
-      <IconButton
-        label={t("sessions.agent.reset")}
-        tooltip={actions.off ?? (agent.isEnabled ? undefined : t("sessions.agent.resetOff"))}
-        disabled={isBusy || !agent.isEnabled || actions.off !== null}
-        onClick={() => actions.onReset(agent)}
-      >
-        <RefreshIcon />
-      </IconButton>
     </>
   );
 }
 
 // FR-103: the state of an agent with no session shown; one whose session shows reads its state (`dev-agent` BR-09).
-export function AgentStateLabel({ label }: { label: string }) {
+export function AgentStateLabel({ label, tone }: { label: string; tone: DotTone }) {
   return (
-    <span className={`${bits.state} ${bits["tone-off"]}`}>
-      <StatusDot tone="off" />
+    <span className={`${bits.state} ${bits[`tone-${tone}`]}`}>
+      <StatusDot tone={tone} />
       <span className={bits.stateText}>{label}</span>
     </span>
   );
 }
 
-export const agentStateText = (agent: Agent) => t(!agent.isEnabled ? "sessions.agent.disabled" : agent.sessionId === null ? "sessions.agent.neverLaunched" : "sessions.agent.closed");
-
-export const agentHint = (agent: Agent) =>
-  t(!agent.isEnabled ? "sessions.agent.hintDisabled" : agent.sessionId !== null ? "sessions.agent.hintClosed" : agent.kind === "bugMonitor" ? "sessions.agent.hintMonitor" : "sessions.agent.hintDev");
-
-export function AgentIcon({ agent }: { agent: Agent }) {
-  return agent.kind === "bugMonitor" ? <BugIcon /> : <RobotIcon />;
+// FR-98, FR-109, FR-129: each agent's icon.
+export function AgentIcon({ kind }: { kind: AgentKind }) {
+  if (kind === "bugMonitor") return <BugIcon />;
+  if (kind === "researcher") return <SearchIcon />;
+  if (kind === "qaTester") return <CheckIcon />;
+  return <RobotIcon />;
 }

@@ -31,7 +31,7 @@ import {
   countsOf,
   groupSessions,
   agentsMissingFrom,
-  type Agent,
+  agentKindOfSession,
   isLaunch,
   isOpen,
   landingLineOf,
@@ -78,7 +78,14 @@ import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useAgentMutation } from "../data/useAgentMutation.ts";
 import type { AgentActions } from "../ui/AgentControls.tsx";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
-import { launchModelsOf, modelLabel, type LaunchModel } from "../../settings/ui/launchModels.ts";
+import { launchModelsOf, modelLabel, modelOptions, optionOf, type LaunchModel } from "../../settings/ui/launchModels.ts";
+import { AskError, SettleError, useQuestions } from "../../projects/data/useQuestions.ts";
+import { AskForm } from "../../projects/ui/AskForm.tsx";
+import { QuestionList } from "../../projects/ui/QuestionList.tsx";
+import { askErrorText, settleErrorText, settlingKey } from "../../projects/ui/questions.ts";
+import { AgentsLine } from "../ui/AgentsLine.tsx";
+import { agentEntriesOf, agentName, autoUnfoldOf, FOLDED_KEY, parseFolded, toggleFolded } from "../ui/agentsStrip.ts";
+import { ResearcherPanel } from "../ui/ResearcherPanel.tsx";
 import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, launchErrorKey, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
@@ -101,7 +108,7 @@ import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { actionErrorText, archiveConfirmOf, bulkArchiveConfirmOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { actionErrorText, age, archiveConfirmOf, bulkArchiveConfirmOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
 import { frontOf, type Front } from "../ui/detailSwitch.ts";
 import { comboOf, shortcutOf, shortcutParts } from "../../settings/ui/shortcut.ts";
@@ -265,7 +272,7 @@ export function SessionsLivePage() {
   const isNewSessionOff = newSessionOff !== null;
   const newSessionOffText = newSessionOff && t(`sessions.new.${newSessionOff}`);
   const launch = useLaunchSessionMutation();
-  // sessions-live FR-101: « Agent dev ».
+  // `dev-agent` BR-02: started by a click on its row while it has none (sessions-live FR-103).
   const devAgent = useDevAgentMutation();
   const agentMutation = useAgentMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
@@ -314,6 +321,12 @@ export function SessionsLivePage() {
   const logos = logosQuery.data;
   const projectLogo = useCallback((id: string) => <LogoTile logo={logoOf(projectName(id), logos?.[id])} size="xs" name={projectName(id)} />, [logos, projectName]);
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
+  // sessions-live FR-130: the researcher whose panel shows in the detail's place, while no session does.
+  const researcherId = params.get("researcher");
+  const researcherAgent = selected === null && researcherId !== null ? query.data?.agents.find((a) => a.kind === "researcher" && a.targetId === researcherId) : undefined;
+  const researcherQuestions = useQuestions(researcherAgent?.targetId ?? null, { kind: "all" });
+  // sessions-live FR-128: the projects whose « Agents » line the person folded, remembered in this browser.
+  const [foldedAgents, setFoldedAgents] = useState<string[]>(() => parseFolded(readStored(FOLDED_KEY)));
   // sessions-live FR-123: a session and the Dashboard Projet both open share the zone, one shown at a time.
   const front = frontOf(selected !== null, workbenchId !== null, params.get("front"));
   const isSwitching = selected !== null && workbenchId !== null;
@@ -372,6 +385,7 @@ export function SessionsLivePage() {
       const next = new URLSearchParams(p);
       next.delete("session");
       next.delete("front");
+      next.delete("researcher");
       return next;
     });
   }, [setParams]);
@@ -551,7 +565,7 @@ export function SessionsLivePage() {
     const isOwn = multi.targetId === s.id;
     const failure = isOwn ? multi.failure : null;
     return {
-      states: multiActionStates({ where: "detail", target: s, hasDevAgent: typeof selectedDevAgent?.sessionId === "string", isCliOff: isNewSessionOff, isAgentOff: s.isDevAgent && selectedDevAgent?.isEnabled === false }),
+      states: multiActionStates({ where: "detail", target: s, hasDevAgent: typeof selectedDevAgent?.sessionId === "string", isCliOff: isNewSessionOff, isAgentOff: s.isDevAgent && selectedDevAgent?.isEnabled === false, project: projectName(s.projectId) }),
       replyOptions: replyOptions(s),
       isPending: multi.isPending && isOwn,
       error: failure && { action: failure.action, text: multiErrorText(failure.action, failure.code, failure.message) },
@@ -698,6 +712,7 @@ export function SessionsLivePage() {
       next.set("session", sessionId);
       // sessions-live FR-123: a session opened beside the Dashboard Projet comes to the front.
       next.set("front", "session");
+      next.delete("researcher");
       return next;
     });
   const launchFailed = (error: Error) =>
@@ -721,14 +736,26 @@ export function SessionsLivePage() {
     isPending: handOff.isPending,
     onFix: handBugFix,
   };
-  // sessions-live FR-101: the dev agent of a project (`/v1/projects`' id), started when none is recorded, then opened.
+  // `dev-agent` BR-02: the dev agent of a project (`/v1/projects`' id), started when none is recorded, then opened.
   const startDevAgent = (projectId: string) => devAgent.mutate(projectId, { onSuccess: ({ sessionId }) => openSession(sessionId), onError: launchFailed });
+  // sessions-live FR-130: the researcher's panel, in the detail's place, its project (`/v1/projects`' id) in the address.
+  const openResearcher = (targetId: string) => {
+    setFiltersOpen(false);
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set("researcher", targetId);
+      next.delete("session");
+      next.delete("front");
+      return next;
+    });
+  };
   // sessions-live FR-103: each project's agents, switched off, on and reset from their rows.
   const agentFailed = (error: Error) =>
     showToast({ title: t("sessions.toast.failed"), hint: error instanceof ActionFailure && error.code === "agent_disabled" ? t("sessions.agent.disabledError") : errorText(error), tone: "danger" });
   const agentList = query.data?.agents ?? [];
   const agentActions: AgentActions = {
     agents: agentList,
+    nameOf: (agent) => agentName(projectName(agent.projectId), agent.kind),
     onToggle: (agent) =>
       agentMutation.mutate(
         { agent, isEnabled: !agent.isEnabled },
@@ -736,9 +763,12 @@ export function SessionsLivePage() {
       ),
     onReset: (agent) => agentMutation.mutate({ agent }, { onSuccess: () => showToast({ title: t("sessions.toast.agentReset"), hint: t("sessions.toast.agentResetHint") }), onError: agentFailed }),
     onOpen: (agent) => {
-      if (agent.sessionId !== null) openSession(agent.sessionId);
+      if (agent.kind === "researcher") openResearcher(agent.targetId);
+      else if (agent.sessionId !== null) openSession(agent.sessionId);
       else if (agent.kind === "devAgent" && agent.isEnabled) startDevAgent(agent.targetId);
     },
+    onAsk: (agent) => openResearcher(agent.targetId),
+    onRecette: (agent) => openWorkbench(agent.targetId, "qa"),
     busy: agentMutation.isPending ? agentMutation.variables.agent : null,
     off: newSessionOffText,
     onModel: (agent, model) => agentMutation.mutate({ agent, model }, { onSuccess: () => showToast({ title: t("sessions.agent.modelSaved") }), onError: agentFailed }),
@@ -757,11 +787,15 @@ export function SessionsLivePage() {
     onOpen: (id) => {
       // sessions-live FR-78: in selection mode, a session that can be archived is picked, not opened.
       if (picked !== null && sessions.some((s) => s.id === id && s.canArchive)) return togglePicked(id);
+      // sessions-live FR-103: the researcher's row opens its panel (FR-130).
+      const researcher = agentList.find((a) => a.kind === "researcher" && a.sessionId === id);
+      if (researcher) return openResearcher(researcher.targetId);
       setFiltersOpen(false);
       setParams((p) => {
         const next = new URLSearchParams(p);
         next.set("session", id);
         next.set("front", "session");
+        next.delete("researcher");
         return next;
       });
     },
@@ -797,7 +831,7 @@ export function SessionsLivePage() {
           // sessions-live FR-89: launched already from this run: asked first, so one click too many never starts it twice.
           const launched = launchedNextOf(s, step.command);
           if (launched === null) launchNext(s, step, where);
-          else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, Date.now()), step, place: where });
+          else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, now), step, place: where });
         },
     // sessions-live FR-117: « Oui, commit » in one click, sent as « Répondre » sends it (FR-71, FR-72), one reply at a time.
     onYesCommit: isNewSessionOff
@@ -863,7 +897,7 @@ export function SessionsLivePage() {
   const isList = settings.view === "list";
   // sessions-live FR-82, `workbench` FR-01: the list compact beside an open session or Dashboard Projet (below 1024 px, the
   // Dashboard Projet is a window over the page).
-  const isPanelOpen = selected !== null || (workbenchId !== null && !isNarrow);
+  const isPanelOpen = selected !== null || researcherAgent !== undefined || (workbenchId !== null && !isNarrow);
   // sessions-live FR-91: a card leaves the archived children out, whatever the list shows.
   const isCards = !isList && !isPanelOpen;
   const shownArchivedOf = isCards ? new Set<string>() : archivedShownIds;
@@ -877,7 +911,38 @@ export function SessionsLivePage() {
   // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight;
   // FR-91: the rows a fold leaves, and in Cards the cards alone, a sub-session being a line of its parent's card.
   const shownOf = (nested: Nested) => (isCards ? nested.sessions.filter((s) => (nested.nodes.get(s.id)?.depth ?? 0) === 0) : unfoldedSessions(nested, foldedIds));
-  const pickable = [...blocks.flatMap(shownOf), ...(showClosed ? shownOf(closed) : [])].filter((s) => s.canArchive);
+  // sessions-live FR-103, FR-128: a project block's agents under its « Agents » line, their trees (which lead the block,
+  // FR-09) apart from the others, folded as the person left the line unless one of them waits on the person.
+  const stripOf = (b: Block) => {
+    if (b.kind !== "project") return null;
+    const entries = agentEntriesOf(b.key, agentList, sessions);
+    if (entries.length === 0) return null;
+    const missing = agentsMissingFrom(b, agentList, sessions);
+    const auto = autoUnfoldOf(entries, sessions);
+    const isStoredFolded = foldedAgents.includes(b.key);
+    const found = b.sessions.findIndex((s) => (b.nodes.get(s.id)?.depth ?? 0) === 0 && agentKindOfSession(s) === null);
+    const split = found === -1 ? b.sessions.length : found;
+    return {
+      entries,
+      rows: entries.filter((e) => missing.includes(e.agent)),
+      isFolded: isStoredFolded && auto === null,
+      autoName: isStoredFolded && auto !== null ? agentName(projectName(b.key), auto) : null,
+      agents: { sessions: b.sessions.slice(0, split), nodes: b.nodes },
+      rest: { sessions: b.sessions.slice(split), nodes: b.nodes },
+    };
+  };
+  const strips = new Map(blocks.map((b) => [b.key, stripOf(b)]));
+  const toggleAgentsFold = (key: string) => {
+    const next = toggleFolded(foldedAgents, key);
+    setFoldedAgents(next);
+    writeStored(FOLDED_KEY, next);
+  };
+  // FR-78: the agents a folded line hides are not shown.
+  const blockShown = (b: Block) => {
+    const strip = strips.get(b.key);
+    return strip?.isFolded ? shownOf(strip.rest) : shownOf(b);
+  };
+  const pickable = [...blocks.flatMap(blockShown), ...(showClosed ? shownOf(closed) : [])].filter((s) => s.canArchive);
   const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
 
   // sessions-live FR-91: a parent's fold, its sub-sessions hidden or shown again, and its archived children shown or hidden.
@@ -899,9 +964,8 @@ export function SessionsLivePage() {
   });
   // sessions-live FR-82: the list beside an open session, in either view, its rows laid out by its width; FR-91: the cards
   // list the sub-sessions in their parent's card.
-  // sessions-live FR-103: `agentRows`, the block's agents with no session among its rows, first, as list rows in Cards too.
   // FR-120: `withLogo`, the project's small logo before its name (« Fermées », « Archivées »).
-  const renderSessions = (nested: Nested, showProject: boolean, agentRows: Agent[] = [], withLogo = false) =>
+  const renderSessions = (nested: Nested, showProject: boolean, withLogo = false) =>
     isPanelOpen || isList ? (
       <SessionList
         sessions={unfoldedSessions(nested, foldedIds)}
@@ -914,16 +978,43 @@ export function SessionsLivePage() {
         outdatedIds={outdatedIds}
         actions={actions}
         pickedIds={picked}
-        agentRows={agentRows}
       />
     ) : (
+      <SessionCards sessions={nested.sessions} nodes={nested.nodes} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+    );
+  // sessions-live FR-103, FR-128: a project block's « Agents » line, then its agents' rows (list rows in Cards too), then
+  // its other sessions.
+  const renderBlock = (b: Block) => {
+    const strip = strips.get(b.key);
+    if (!strip) return renderSessions(b, b.kind !== "project");
+    return (
       <>
-        {agentRows.length > 0 && (
-          <SessionList sessions={[]} showProject={false} projectName={projectName} now={now} selectedId={selectedId} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} agentRows={agentRows} />
+        <AgentsLine
+          entries={strip.entries}
+          nameOf={agentActions.nameOf}
+          isFolded={strip.isFolded}
+          autoName={strip.autoName}
+          onToggle={() => toggleAgentsFold(b.key)}
+          onOpen={agentActions.onOpen}
+        />
+        {!strip.isFolded && (
+          <SessionList
+            sessions={unfoldedSessions(strip.agents, foldedIds)}
+            tree={tree(strip.agents)}
+            showProject={false}
+            projectName={projectName}
+            now={now}
+            selectedId={selectedId}
+            outdatedIds={outdatedIds}
+            actions={actions}
+            pickedIds={picked}
+            agentRows={strip.rows}
+          />
         )}
-        <SessionCards sessions={nested.sessions} nodes={nested.nodes} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+        {strip.rest.sessions.length > 0 && renderSessions(strip.rest, false)}
       </>
     );
+  };
 
   // sessions-live FR-79: all at once (the mutation never rejects: each failure comes back in `failed`); the failed ones
   // stay picked, the mode on, so that they can be tried again.
@@ -990,21 +1081,6 @@ export function SessionsLivePage() {
   // outside selo has no project the export holds.
   const latestFolder = sessions.filter((s) => isOpen(s) && !s.isOutsideSelo).reduce<Session | null>((latest, s) => (latest === null || s.updatedAt > latest.updatedAt ? s : latest), null)?.folder ?? null;
 
-  // sessions-live FR-101: the project's dev agent opened in the detail, started first when none is recorded; a refused
-  // start worded as a launch's (FR-62). The project as the projects list names it, from a session's folder (the list's
-  // project key is not the projects' id).
-  const openDevAgent = (folder: string) => {
-    const failed = (hint: string) => showToast({ title: t("sessions.toast.failed"), hint, tone: "danger" });
-    fetchProjects().then(
-      (data) => {
-        const project = projectOfFolder(folder, data.projects);
-        if (project === null) return failed(t("sessions.launch.noProject"));
-        startDevAgent(project.id);
-      },
-      (error: Error) => failed(error.message || t("sessions.toast.failedUnknown")),
-    );
-  };
-
   // sessions-live FR-105: the session's landing entry in its project's Dashboard Projet.
   const workbenchEntryOf = (s: Session) => {
     const listed = s.landingEntry && projectsQuery.data ? projectOfFolder(s.folder, projectsQuery.data.projects) : null;
@@ -1012,6 +1088,8 @@ export function SessionsLivePage() {
     return listed && entry ? () => openWorkbench(listed.id, "landings", entry.worktree) : null;
   };
 
+  // `researcher` BR-05: an agent « à traiter » whose session the block does not hold (a researcher asleep) counts too.
+  const agentsTodoOutside = (b: Block) => strips.get(b.key)?.entries.filter((e) => e.isTodo && !b.sessions.some((s) => s.id === e.session?.id)).length ?? 0;
   const blockHeader = (b: Block, project: Project | undefined) => {
     if (b.kind === "project" && project) {
       // sessions-live FR-12: a block only sessions outside selo show has no project the export holds, so no « + ».
@@ -1026,10 +1104,9 @@ export function SessionsLivePage() {
         <ProjectHeader
           project={project}
           count={b.count}
-          todoCount={b.todoCount}
+          todoCount={b.todoCount + agentsTodoOutside(b)}
           newSessionOff={newSessionOffText}
           onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
-          onDevAgent={selo ? () => openDevAgent(selo.folder) : undefined}
           workbench={workbench}
           logo={
             <LogoEditor
@@ -1183,12 +1260,12 @@ export function SessionsLivePage() {
                 {blocks.length === 0 && <EmptyState>{emptyText}</EmptyState>}
                 {blocks.map((b) => (
                   <SessionGroup key={b.key} header={blockHeader(b, projectsById.get(b.key))} tint={b.kind === "project" ? logoOf(projectName(b.key), logos?.[b.key]).background : undefined}>
-                    {renderSessions(b, b.kind !== "project", agentsMissingFrom(b, agentList, sessions))}
+                    {renderBlock(b)}
                   </SessionGroup>
                 ))}
                 {showClosed && closed.sessions.length > 0 && (
                   <SessionGroup isMuted header={<ClosedHeader count={closed.sessions.filter((s) => !s.isArchived).length} />}>
-                    {renderSessions(closed, true, [], true)}
+                    {renderSessions(closed, true, true)}
                   </SessionGroup>
                 )}
                 {hasArchives && (
@@ -1197,7 +1274,7 @@ export function SessionsLivePage() {
                     isFlat={!isArchivedOpen || archived.length === 0}
                     header={<ArchivedToggle count={archived.length} isOpen={isArchivedOpen} onToggle={() => setArchivedOpen((o) => !o)} />}
                   >
-                    {isArchivedOpen && archived.length > 0 && renderSessions({ sessions: archived, nodes: new Map() }, true, [], true)}
+                    {isArchivedOpen && archived.length > 0 && renderSessions({ sessions: archived, nodes: new Map() }, true, true)}
                   </SessionGroup>
                 )}
               </>
@@ -1222,6 +1299,62 @@ export function SessionsLivePage() {
         )}
         {/* sessions-live FR-123: the session stays mounted under the Dashboard Projet, out of reach while hidden. */}
         <div className={styles.detail} inert={isSwitching && isWorkbenchShown}>
+          {researcherAgent && (
+            <ResearcherPanel
+              key={researcherAgent.targetId}
+              name={agentName(projectName(researcherAgent.projectId), "researcher")}
+              modelLabel={launchModels ? (modelOptions(launchModels.claudeCodeModel, launchModels.sessionModel).find((o) => o.value === optionOf(researcherAgent.model))?.label ?? null) : null}
+              toValidate={researcherAgent.pendingProposals}
+              ask={
+                <AskForm
+                  hasPresets={false}
+                  label={t("sessions.researcher.field")}
+                  placeholder={t("sessions.researcher.placeholder")}
+                  isPending={researcherQuestions.ask.isPending}
+                  error={
+                    researcherQuestions.ask.isError
+                      ? askErrorText(researcherQuestions.ask.error instanceof AskError && researcherQuestions.ask.error.status < 500 ? researcherQuestions.ask.error.status : null)
+                      : null
+                  }
+                  onAsk={(body) =>
+                    researcherQuestions.ask.mutateAsync(body).then(
+                      () => true,
+                      () => false,
+                    )
+                  }
+                />
+              }
+              questions={
+                <QuestionList
+                  questions={researcherQuestions.query.data ?? []}
+                  now={now}
+                  age={age}
+                  isPathShown
+                  isDeleting={researcherQuestions.remove.isPending}
+                  deleteError={researcherQuestions.remove.isError ? researcherQuestions.remove.error.message || t("sessions.toast.failedUnknown") : null}
+                  onDelete={(id) =>
+                    researcherQuestions.remove.mutateAsync(id).then(
+                      () => true,
+                      () => false,
+                    )
+                  }
+                  proposals={{
+                    project: projectName(researcherAgent.projectId),
+                    settling: researcherQuestions.settle.isPending ? settlingKey(researcherQuestions.settle.variables.id, researcherQuestions.settle.variables.index) : null,
+                    onSettle: (q, index, isAccepted) =>
+                      researcherQuestions.settle.mutate(
+                        { id: q.id, index, isAccepted },
+                        { onError: (error) => showToast({ title: settleErrorText(error instanceof SettleError ? error.code : null, projectName(researcherAgent.projectId)), tone: "danger" }) },
+                      ),
+                  }}
+                />
+              }
+              isLoading={researcherQuestions.query.isPending}
+              error={researcherQuestions.query.isError ? researcherQuestions.query.error.message || t("sessions.toast.failedUnknown") : null}
+              onViewSession={researcherAgent.sessionId === null ? undefined : () => openSession(researcherAgent.sessionId ?? "")}
+              onClose={closeDetail}
+            />
+          )}
           {selected && (
           <SessionDetail
             key={selected.id}

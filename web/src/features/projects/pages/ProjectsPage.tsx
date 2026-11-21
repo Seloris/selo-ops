@@ -21,10 +21,10 @@ import { useChangelogLinksQuery } from "../data/useChangelogLinksQuery.ts";
 import { useProjectChangelogQuery } from "../data/useProjectChangelogQuery.ts";
 import { useProjectFileQuery } from "../data/useProjectFileQuery.ts";
 import { useProjectsQuery } from "../data/useProjectsQuery.ts";
-import { AskError, useQuestions } from "../data/useQuestions.ts";
+import { AskError, SettleError, useQuestions } from "../data/useQuestions.ts";
 import { localDay } from "../ui/changelog.ts";
 import { parseFilter, writeFilter } from "../ui/blueprintList.ts";
-import { askErrorText } from "../ui/questions.ts";
+import { askErrorText, settleErrorText, settlingKey } from "../ui/questions.ts";
 import { ProjectCards } from "../ui/ProjectCards.tsx";
 import { ProjectPanel, type PanelSubject } from "../ui/ProjectPanel.tsx";
 import type { LiveItem } from "../ui/ProjectParts.tsx";
@@ -108,6 +108,21 @@ export function ProjectsPage() {
             () => true,
             () => false,
           ),
+        // sessions-live FR-131: a refused « Oui » says why in a toast.
+        proposals: {
+          project: project?.name ?? "",
+          settling: questionsOf.settle.isPending ? settlingKey(questionsOf.settle.variables.id, questionsOf.settle.variables.index) : null,
+          onSettle: (q, index, isAccepted) =>
+            questionsOf.settle.mutate(
+              { id: q.id, index, isAccepted },
+              {
+                onError: (error) => {
+                  toastId.current += 1;
+                  setToast({ id: toastId.current, title: settleErrorText(error instanceof SettleError ? error.code : null, project?.name ?? ""), tone: "warn" });
+                },
+              },
+            ),
+        },
       }
     : null;
 

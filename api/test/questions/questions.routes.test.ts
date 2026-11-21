@@ -4,302 +4,439 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createQuestionRepository } from "../../src/features/questions/questions.repository.js";
-import { RunError } from "../../src/features/questions/questions.runner.js";
-import { questionSchema, questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
+import { questionSchema, questionsResponseSchema, type Proposal } from "../../src/features/questions/questions.schema.js";
 import { questions } from "../../src/features/questions/questions.table.js";
-import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
-import { buildExportBlueprint, buildExportSheet, buildProjectFile, buildRunningStatusFile, rootKeyOf } from "../factories.js";
-import { createTestContext } from "../setup.js";
+import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
+import { sessionsListSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { appSettings } from "../../src/features/settings/settings.table.js";
+import type { ProblemDetails } from "../../src/shared/errors.js";
+import { buildExportBlueprint, buildExportSheet, buildProjectFile, buildQuestion, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
+import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
-// `question` BR-01 to BR-06: a question asked of a project, answered by a headless run (a fake here, never `claude`).
+// `question` BR-01 to BR-06, `researcher` BR-01 to BR-05: a question asked of a project, answered by its researcher (a
+// fake launcher here, never `claude`), its proposals settled by the person.
 
 const slash = (path: string) => path.replace(/\\/g, "/");
 const BLUEPRINT = ".planning/blueprints/2026-01-01-due-date.md";
 const SHEET = ".planning/pages/home.md";
-const TOKENS = { input: 12, cacheRead: 30_000, cacheWrite: 4_000, output: 800 };
+const RESEARCHER = LAUNCHED_SESSION_ID;
+const DEV_ID = "8e1d4c27-0b3a-4f65-a9d2-c7e0b5f81a46";
+const answerText = (json: unknown) => `Voici la réponse.\n\n\`\`\`research-answer\n${typeof json === "string" ? json : JSON.stringify(json)}\n\`\`\``;
 
 describe("questions", () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
+  let root: string;
+  let id: string;
 
   beforeAll(async () => {
-    ctx = await createTestContext();
+    ctx = await createTestContext({ replyStopPoll: { intervalMs: 5, attempts: 5 } });
   });
 
   beforeEach(async () => {
     await ctx.reset();
+    root = slash(ctx.code.repo("ledger-api"));
+    id = rootKeyOf(root);
+    ctx.seed.project(buildProjectFile({ root, sheets: [buildExportSheet()], blueprints: [buildExportBlueprint()] }));
+    await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
   });
 
-  const seedProject = () => {
-    const root = slash(ctx.code.repo("ledger-api"));
-    ctx.seed.project(buildProjectFile({ root, sheets: [buildExportSheet()], blueprints: [buildExportBlueprint()] }));
-    return { root, id: rootKeyOf(root) };
-  };
-
-  const ask = (id: string, body: object) => request(ctx.app).post(`/v1/projects/${id}/questions`).send(body);
-  const list = async (id: string, path?: string) => {
-    const res = await request(ctx.app).get(`/v1/projects/${id}/questions`).query(path === undefined ? {} : { path });
-    expect(res.status).toBe(200);
-    return questionsResponseSchema.parse(res.body).questions;
-  };
-  const listSpecs = async (id: string) => {
-    const res = await request(ctx.app).get(`/v1/projects/${id}/questions`).query({ kind: "specs" });
-    expect(res.status).toBe(200);
-    return questionsResponseSchema.parse(res.body).questions;
-  };
+  const ask = (body: object, project = id) => request(ctx.app).post(`/v1/projects/${project}/questions`).send(body);
+  const list = async (query: object = {}) => questionsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/questions`).query(query).expect(200)).body).questions;
   const rowsOf = () => ctx.db.select().from(questions);
+  const rowOf = async (questionId: string) => (await ctx.db.select().from(questions).where(eq(questions.id, questionId)))[0];
+  const read = async (key: string) => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, key)))[0]?.value;
+  const settle = (questionId: string, index: number, isAccepted: boolean) => request(ctx.app).post(`/v1/questions/${questionId}/proposals/${String(index)}`).send({ isAccepted });
+  // The researcher's session in the export, in `phase` on `run`, its transcript's last message of Claude `text`.
+  const researcher = (run: Partial<ExportRun>, text: string | null, sessionId = RESEARCHER, folder = root) => {
+    const lines = text === null ? [] : [{ type: "assistant", timestamp: "2026-01-01T00:01:00.000Z", message: { id: `msg_${String(run.id)}`, role: "assistant", content: [{ type: "text", text }] } }];
+    const transcriptPath = ctx.seed.transcript("researcher", sessionId, [{ type: "user", timestamp: "2026-01-01T00:00:30.000Z", message: { role: "user", content: "Selo Ops: question" } }, ...lines]);
+    ctx.seed.session(buildSessionFile({ sessionId, root: folder, transcriptPath, current: buildRun({ phase: "turn-ended", ...run }) }));
+  };
+  const tick = async () => ctx.watch().tick();
 
   describe("POST /v1/projects/{id}/questions", () => {
-    it("returns 202 with the question running, then answers it with the run's answer, model, duration and tokens", async () => {
-      // Arrange
-      const { id, root } = seedProject();
-
+    it("wakes the researcher: started in the checkout in auto mode, named « {project}/researcher », read-only, its instructions then the question as its first prompt", async () => {
       // Act
-      const res = await ask(id, { path: BLUEPRINT, preset: "explain" });
+      const res = await ask({ path: BLUEPRINT, preset: "explain" });
 
       // Assert
       expect(res.status).toBe(202);
       const question = questionSchema.parse(res.body);
-      expect(question).toMatchObject({ projectId: id, path: BLUEPRINT, targetKind: "blueprint", preset: "explain", text: null, state: "running", answer: null, tokens: null });
-      expect(ctx.runs).toHaveLength(1);
-      expect(ctx.runs[0]?.input.cwd).toBe(root);
-      ctx.clock.set("2026-01-01T00:01:00.000Z");
-      ctx.runs[0]?.resolve({ answer: "**Résumé**", model: "claude-sonnet-5-5", durationMs: 41_000, tokens: TOKENS });
-      await vi.waitFor(async () => expect((await list(id, BLUEPRINT))[0]?.state).toBe("answered"));
-      const [answered] = await list(id, BLUEPRINT);
-      expect(answered).toMatchObject({ answer: "**Résumé**", model: "claude-sonnet-5-5", durationMs: 41_000, tokens: TOKENS, error: null, answeredAt: "2026-01-01T00:01:00.000Z" });
-      const [row] = await rowsOf();
-      expect(row?.state).toBe("answered");
+      expect(question.state).toBe("running");
+      expect(ctx.launches).toHaveLength(1);
+      const [started] = ctx.launches;
+      expect(started).toMatchObject({ cwd: root, isAutoMode: true, disallowedTools: ["Edit", "Write", "NotebookEdit"] });
+      expect(started?.command.startsWith("Selo Ops' researcher instructions")).toBe(true);
+      expect(started?.command).toContain(`question ${question.id}`);
+      expect(started?.command).toContain(BLUEPRINT);
+      expect(started?.command).not.toContain('"bug"');
+      expect(await read("researchers")).toEqual({ [id]: { sessionId: RESEARCHER, predecessors: [] } });
+      expect(await read("awakeAgents")).toEqual({ [id]: ["researcher"] });
+      expect(await rowOf(question.id)).toMatchObject({ state: "running", agentSessionId: RESEARCHER, sentFromRunId: null });
     });
 
-    it("trims a free text and runs it in the base checkout for the whole project", async () => {
+    it("offers « Bug » proposals in Selo Ops' own project alone", async () => {
       // Arrange
-      const { id, root } = seedProject();
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
 
       // Act
-      const res = await ask(id, { text: "  Quelles pages restent sans spec ?  " });
+      await ask({ text: "Un bug ?" }, rootKeyOf(seloOps)).expect(202);
 
       // Assert
-      expect(res.status).toBe(202);
-      expect(res.body).toMatchObject({ path: null, targetKind: "project", text: "Quelles pages restent sans spec ?" });
-      expect(ctx.runs[0]?.input.cwd).toBe(root);
-      expect(ctx.runs[0]?.input.prompt).toContain("Quelles pages restent sans spec ?");
-      expect(ctx.runs[0]?.input.prompt).toContain("the whole project");
+      expect(ctx.launches[0]?.command).toContain('"bug"');
     });
 
-    it("runs a question on all the specs in the base checkout, the prompt naming the pages and domain sheets", async () => {
+    it("refuses with 409 while « Lancer les sessions en CLI » is off, and keeps nothing", async () => {
       // Arrange
-      const { id, root } = seedProject();
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
 
       // Act
-      const res = await ask(id, { kind: "specs", text: "Quelles règles se contredisent ?" });
-
-      // Assert
-      expect(res.status).toBe(202);
-      expect(res.body).toMatchObject({ path: null, targetKind: "specs", preset: null, text: "Quelles règles se contredisent ?" });
-      expect(ctx.runs[0]?.input.cwd).toBe(root);
-      const prompt = ctx.runs[0]?.input.prompt ?? "";
-      expect(prompt).toContain("`.planning/pages/`");
-      expect(prompt).toContain("`.planning/domain/`");
-      expect(prompt).not.toContain("the whole project");
-    });
-
-    it("names the target's path and kind in the prompt, and asks for French", async () => {
-      // Arrange
-      const { id } = seedProject();
-
-      // Act
-      await ask(id, { path: SHEET, preset: "explain" });
-
-      // Assert
-      const prompt = ctx.runs[0]?.input.prompt ?? "";
-      expect(prompt).toContain(`\`${SHEET}\``);
-      expect(prompt).toContain("spec");
-      expect(prompt).toContain("Answer in French");
-      expect(prompt).toContain("never run a command");
-    });
-
-    it("runs a worktree's own blueprint in that worktree", async () => {
-      // Arrange
-      const { root, id } = seedProject();
-      const worktree = slash(ctx.code.folder("ledger-api-wt"));
-      const file = ".planning/blueprints/2026-01-02-tags.md";
-      ctx.seed.project(buildProjectFile({ root: worktree, repo: `${root}/.git`, branch: "claude/tags", blueprints: [buildExportBlueprint({ name: "2026-01-02-tags" })] }));
-
-      // Act
-      const res = await ask(id, { path: file, text: "Pourquoi ?" });
-
-      // Assert
-      expect(res.status).toBe(202);
-      expect(ctx.runs[0]?.input.cwd).toBe(worktree);
-    });
-
-    it("fails the question with the run's reason when the run errs", async () => {
-      // Arrange
-      const { id } = seedProject();
-      await ask(id, { path: BLUEPRINT, preset: "explain" });
-
-      // Act
-      ctx.runs[0]?.reject(new RunError("missing-binary", "spawn claude ENOENT"));
-
-      // Assert
-      await vi.waitFor(async () => expect((await list(id, BLUEPRINT))[0]?.state).toBe("failed"));
-      expect((await list(id, BLUEPRINT))[0]).toMatchObject({ error: "missing-binary", errorDetail: "spawn claude ENOENT", answer: null });
-    });
-
-    it("refuses a fourth question while three run, and keeps nothing", async () => {
-      // Arrange
-      const { id } = seedProject();
-      for (let i = 0; i < 3; i += 1) expect((await ask(id, { text: `Question ${i}` })).status).toBe(202);
-
-      // Act
-      const res = await ask(id, { text: "Question 4" });
+      const res = await ask({ text: "Bonjour" });
 
       // Assert
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe("question_limit");
-      expect(await rowsOf()).toHaveLength(3);
-      expect(ctx.runs).toHaveLength(3);
-    });
-
-    it("accepts a new question once a run ends", async () => {
-      // Arrange
-      const { id } = seedProject();
-      for (let i = 0; i < 3; i += 1) await ask(id, { text: `Question ${i}` });
-      ctx.runs[0]?.resolve({ answer: "ok", model: "sonnet", durationMs: 1, tokens: null });
-      await vi.waitFor(async () => expect((await rowsOf()).filter((r) => r.state === "answered")).toHaveLength(1));
-
-      // Act
-      const res = await ask(id, { text: "Question 4" });
-
-      // Assert
-      expect(res.status).toBe(202);
-    });
-
-    it("returns 404 for an unknown project", async () => {
-      // Act
-      const res = await ask("nope", { text: "Bonjour" });
-
-      // Assert
-      expect(res.status).toBe(404);
+      expect((res.body as ProblemDetails).code).toBe("cli_launch_off");
       expect(await rowsOf()).toHaveLength(0);
+      expect(ctx.launches).toHaveLength(0);
     });
 
-    it("returns 404 for a file that is no blueprint nor sheet of the project", async () => {
+    it("queues a second question « En file » while the first one is « En cours »", async () => {
       // Arrange
-      const { id } = seedProject();
+      await ask({ text: "Première" }).expect(202);
 
       // Act
-      const responses = await Promise.all([".planning/ideas.md", "../secret.md", ".planning/pages/other.md"].map((path) => ask(id, { path, preset: "explain" })));
+      const res = await ask({ text: "Seconde" });
 
       // Assert
-      expect(responses.map((r) => r.status)).toEqual([404, 404, 404]);
-      expect(ctx.runs).toHaveLength(0);
+      expect(questionSchema.parse(res.body).state).toBe("queued");
+      expect(ctx.launches).toHaveLength(1);
+    });
+
+    it("fails the question « agent-failed » when the researcher cannot be started", async () => {
+      // Arrange
+      ctx.answerLaunch(() => Promise.resolve({ id: null, sessionId: null }));
+
+      // Act
+      const res = await ask({ text: "Bonjour" });
+
+      // Assert
+      expect(questionSchema.parse(res.body)).toMatchObject({ state: "failed", error: "agent-failed" });
+    });
+
+    it("returns 404 for an unknown project or a file that is no blueprint nor sheet of it", async () => {
+      // Act
+      const responses = await Promise.all([ask({ text: "Bonjour" }, "nope"), ask({ path: ".planning/ideas.md", preset: "explain" })]);
+
+      // Assert
+      expect(responses.map((r) => r.status)).toEqual([404, 404]);
+      expect(await rowsOf()).toHaveLength(0);
     });
 
     it.each([
       ["an empty text", { text: "   " }],
       ["a text of 2001 characters", { text: "a".repeat(2001) }],
       ["a preset on the whole project", { preset: "explain" }],
-      ["a preset on all the specs", { kind: "specs", preset: "explain" }],
       ["all the specs with a file", { kind: "specs", path: BLUEPRINT, text: "Bonjour" }],
-      ["the « Résume » preset, gone", { path: BLUEPRINT, preset: "summary" }],
-      ["neither preset nor text", { path: BLUEPRINT }],
       ["both a preset and a text", { path: BLUEPRINT, preset: "explain", text: "Bonjour" }],
-      ["an unknown preset", { path: BLUEPRINT, preset: "translate" }],
     ])("returns 400 for %s", async (_name, body) => {
-      // Arrange
-      const { id } = seedProject();
-
       // Act
-      const res = await ask(id, body);
+      const res = await ask(body);
 
       // Assert
       expect(res.status).toBe(400);
       expect(await rowsOf()).toHaveLength(0);
     });
+  });
 
-    it("accepts a text of 2000 characters", async () => {
+  describe("the researcher's reply", () => {
+    it("answers the question from its fixed shape, with its proposals waiting, its model and tokens, then sends the next one", async () => {
       // Arrange
-      const { id } = seedProject();
+      const first = questionSchema.parse((await ask({ text: "Première" })).body);
+      const second = questionSchema.parse((await ask({ text: "Seconde" })).body);
+      const proposals = [{ kind: "development", title: "Ajouter un index", text: "Indexer les factures par date." }];
+      researcher({ id: "run-a" }, answerText({ questionId: first.id, answer: "**Oui.**", proposals }));
 
       // Act
-      const res = await ask(id, { text: "a".repeat(2000) });
+      await tick();
 
       // Assert
-      expect(res.status).toBe(202);
+      expect(await rowOf(first.id)).toMatchObject({
+        state: "answered",
+        answer: "**Oui.**",
+        model: "claude-opus-5-5",
+        proposals: [{ ...proposals[0], status: "waiting", settledAt: null, bugId: null }],
+      });
+      expect(ctx.resumes).toHaveLength(1);
+      expect(ctx.resumes[0]).toMatchObject({ sessionId: RESEARCHER });
+      expect(ctx.resumes[0]?.prompt).toContain(`question ${second.id}`);
+      expect(await rowOf(second.id)).toMatchObject({ state: "running", sentFromRunId: "run-a" });
+    });
+
+    it("waits while the reply is not a later run of the researcher", async () => {
+      // Arrange
+      const first = questionSchema.parse((await ask({ text: "Première" })).body);
+      researcher({ id: "run-a", phase: "working" }, null);
+
+      // Act
+      await tick();
+
+      // Assert
+      expect((await rowOf(first.id))?.state).toBe("running");
+    });
+
+    it("puts the researcher back to sleep once no question waits", async () => {
+      // Arrange
+      const first = questionSchema.parse((await ask({ text: "Seule" })).body);
+      researcher({ id: "run-a" }, answerText({ questionId: first.id, answer: "Fait.", proposals: [] }));
+
+      // Act
+      await tick();
+
+      // Assert
+      expect((await rowOf(first.id))?.state).toBe("answered");
+      expect(await read("awakeAgents")).toEqual({});
+      expect(ctx.stops).toEqual(["bg-1234"]);
+    });
+
+    it.each([
+      ["no fixed shape", "Je ne sais pas."],
+      ["another question's id", answerText({ questionId: "other", answer: "x", proposals: [] })],
+      ["a broken JSON", answerText("{ nope")],
+    ])("fails the question « malformed » for %s", async (_name, text) => {
+      // Arrange
+      const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
+      researcher({ id: "run-a" }, text);
+
+      // Act
+      await tick();
+
+      // Assert
+      expect(await rowOf(first.id)).toMatchObject({ state: "failed", error: "malformed" });
+    });
+
+    it("fails the question « agent-stopped » when the researcher stopped in error without a reply", async () => {
+      // Arrange
+      const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
+      researcher({ id: "run-a", phase: "stopped", error: "API Error" }, null);
+
+      // Act
+      await tick();
+
+      // Assert
+      expect(await rowOf(first.id)).toMatchObject({ state: "failed", error: "agent-stopped" });
+    });
+
+    it("fails the question « timeout » 15 minutes into its turn", async () => {
+      // Arrange
+      const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
+      researcher({ id: "run-a", phase: "working" }, null);
+      ctx.clock.set("2026-01-01T00:14:59.000Z");
+      await tick();
+      expect((await rowOf(first.id))?.state).toBe("running");
+
+      // Act
+      ctx.clock.set("2026-01-01T00:15:00.000Z");
+      await tick();
+
+      // Assert
+      expect(await rowOf(first.id)).toMatchObject({ state: "failed", error: "timeout" });
+    });
+
+    it("reads a « Bug » outside Selo Ops' own project as a « Développement »", async () => {
+      // Arrange
+      const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
+      researcher({ id: "run-a" }, answerText({ questionId: first.id, answer: "x", proposals: [{ kind: "bug", title: "Total faux", text: "Le total ignore les avoirs." }] }));
+
+      // Act
+      await tick();
+
+      // Assert
+      expect((await rowOf(first.id))?.proposals[0]?.kind).toBe("development");
+    });
+  });
+
+  describe("POST /v1/questions/{id}/proposals/{index}", () => {
+    const proposal = (kind: Proposal["kind"]): Proposal => ({ kind, title: "Ajouter un index", text: "Indexer les factures par date.", status: "waiting", settledAt: null, bugId: null });
+    const answered = async (kind: Proposal["kind"], projectId = id) => {
+      const row = buildQuestion({ projectId, proposals: [proposal(kind)] });
+      await createQuestionRepository(ctx.db).insert(row);
+      return row;
+    };
+
+    it("hands a « Développement » to the project's dev agent on « Oui »", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: DEV_ID, predecessors: [] } } });
+      const row = await answered("development");
+
+      // Act
+      const res = await settle(row.id, 0, true);
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(questionSchema.parse(res.body).proposals[0]).toMatchObject({ status: "accepted", settledAt: "2026-01-01T00:00:00.000Z" });
+      expect(JSON.stringify(await read("orchestratorEvents"))).toContain("Indexer les factures par date.");
+    });
+
+    it("refuses « Oui » on a « Développement » without a dev agent, and keeps it waiting", async () => {
+      // Arrange
+      const row = await answered("development");
+
+      // Act
+      const res = await settle(row.id, 0, true);
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("no_dev_agent");
+      expect((await rowOf(row.id))?.proposals[0]?.status).toBe("waiting");
+    });
+
+    it("appends an « Idée » to the project's ideas under « app » on « Oui »", async () => {
+      // Arrange
+      const row = await answered("idea");
+
+      // Act
+      await settle(row.id, 0, true).expect(200);
+
+      // Assert
+      const ideas = readFileSync(join(root, ".planning", "ideas.md"), "utf8");
+      expect(ideas).toContain("## app");
+      expect(ideas).toContain("Indexer les factures par date.");
+    });
+
+    it("adds an « ouvert » bug found in the researcher's session on « Oui » in Selo Ops' own project", async () => {
+      // Arrange
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      const row = await answered("bug", rootKeyOf(seloOps));
+
+      // Act
+      const res = await settle(row.id, 0, true);
+
+      // Assert
+      const settled = questionSchema.parse(res.body).proposals[0];
+      expect(settled?.bugId).toMatch(/^\d{8}-\d{6}-1$/);
+      expect(ctx.bugs.read(`${String(settled?.bugId)}.json`)).toMatchObject({ status: "open", sessionId: row.agentSessionId, title: "Ajouter un index", project: { name: "selo-ops" } });
+    });
+
+    it("refuses « Oui » on a « Bug » outside Selo Ops' own project with 422", async () => {
+      // Arrange
+      const row = await answered("bug");
+
+      // Act
+      const res = await settle(row.id, 0, true);
+
+      // Assert
+      expect(res.status).toBe(422);
+      expect((res.body as ProblemDetails).code).toBe("bug_elsewhere");
+    });
+
+    it("refuses on « Non », and refuses settling it again with 409", async () => {
+      // Arrange
+      const row = await answered("development");
+
+      // Act
+      const refused = await settle(row.id, 0, false);
+      const again = await settle(row.id, 0, true);
+
+      // Assert
+      expect(questionSchema.parse(refused.body).proposals[0]?.status).toBe("refused");
+      expect(again.status).toBe(409);
+    });
+
+    it("keeps both answers when two proposals of one question are settled at once", async () => {
+      // Arrange
+      const row = buildQuestion({ projectId: id, proposals: [proposal("idea"), proposal("idea")] });
+      await createQuestionRepository(ctx.db).insert(row);
+
+      // Act
+      await Promise.all([settle(row.id, 0, true).expect(200), settle(row.id, 1, false).expect(200)]);
+
+      // Assert
+      expect((await rowOf(row.id))?.proposals.map((p) => p.status)).toEqual(["accepted", "refused"]);
+    });
+
+    it("returns 404 for an unknown question or proposal", async () => {
+      // Arrange
+      const row = await answered("idea");
+
+      // Act
+      const responses = await Promise.all([settle("nope", 0, true), settle(row.id, 3, true)]);
+
+      // Assert
+      expect(responses.map((r) => r.status)).toEqual([404, 404]);
+    });
+  });
+
+  describe("« À valider »", () => {
+    it("counts the researcher's proposals waiting on its agent, and pushes « Proposition à valider » once", async () => {
+      // Arrange
+      await request(ctx.app).put("/v1/notify").send({ states: ["to-validate"], flagged: [], notify: [] }).expect(200);
+      await request(ctx.app).post("/v1/push/devices").send({ endpoint: "https://push.example.com/1", keys: { p256dh: "k", auth: "a" } }).expect((r) => expect(r.status).toBeLessThan(300));
+      const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
+      researcher({ id: "run-a", phase: "working" }, null);
+      const watch = ctx.watch();
+      await watch.tick();
+      researcher({ id: "run-b" }, answerText({ questionId: first.id, answer: "x", proposals: [{ kind: "idea", title: "Idée", text: "Une idée." }] }));
+
+      // Act
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      const agents = sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).agents;
+      expect(agents.find((a) => a.targetId === id && a.kind === "researcher")).toMatchObject({ sessionId: RESEARCHER, pendingProposals: 1 });
+      const pushed = ctx.pushes.filter((p) => JSON.stringify(p.payload).includes("Proposition à valider"));
+      expect(pushed).toHaveLength(1);
     });
   });
 
   describe("GET /v1/projects/{id}/questions", () => {
-    it("lists one target's questions, newest first", async () => {
+    it("lists one target's questions newest first, and every question of the project with kind=all", async () => {
       // Arrange
-      const { id } = seedProject();
-      await ask(id, { path: BLUEPRINT, text: "Première" });
-      ctx.clock.set("2026-01-01T00:05:00.000Z");
-      await ask(id, { path: BLUEPRINT, text: "Seconde" });
-      await ask(id, { path: SHEET, text: "Sur la page" });
-      ctx.runs[0]?.resolve({ answer: "ok", model: "sonnet", durationMs: 1, tokens: null });
-      await vi.waitFor(async () => expect((await rowsOf()).filter((r) => r.state === "answered")).toHaveLength(1));
-      await ask(id, { text: "Sur le projet" });
-      ctx.runs[1]?.resolve({ answer: "ok", model: "sonnet", durationMs: 1, tokens: null });
-      await vi.waitFor(async () => expect((await rowsOf()).filter((r) => r.state === "answered")).toHaveLength(2));
-      await ask(id, { kind: "specs", text: "Sur les specs" });
+      const repo = createQuestionRepository(ctx.db);
+      await repo.insert(buildQuestion({ projectId: id, targetKind: "blueprint", path: BLUEPRINT, text: "Première", askedAt: new Date("2026-01-01T00:00:00.000Z") }));
+      await repo.insert(buildQuestion({ projectId: id, targetKind: "blueprint", path: BLUEPRINT, text: "Seconde", askedAt: new Date("2026-01-01T00:05:00.000Z") }));
+      await repo.insert(buildQuestion({ projectId: id, targetKind: "sheet", path: SHEET, text: "Sur la page", askedAt: new Date("2026-01-01T00:06:00.000Z") }));
+      await repo.insert(buildQuestion({ projectId: id, text: "Sur le projet", askedAt: new Date("2026-01-01T00:07:00.000Z") }));
+      await repo.insert(buildQuestion({ projectId: id, targetKind: "specs", text: "Sur les specs", askedAt: new Date("2026-01-01T00:08:00.000Z") }));
 
-      // Act
-      const onBlueprint = await list(id, BLUEPRINT);
-      const onProject = await list(id);
-      const onSpecs = await listSpecs(id);
-
-      // Assert
-      expect(onBlueprint.map((q) => q.text)).toEqual(["Seconde", "Première"]);
-      expect(onProject.map((q) => q.text)).toEqual(["Sur le projet"]);
-      expect(onSpecs.map((q) => q.text)).toEqual(["Sur les specs"]);
-    });
-
-    it("keeps a file's questions once the file is gone", async () => {
-      // Arrange
-      const { id, root } = seedProject();
-      await ask(id, { path: BLUEPRINT, text: "Encore là ?" });
-      ctx.seed.project(buildProjectFile({ root, sheets: [], blueprints: [] }));
-
-      // Act
-      const listed = await list(id, BLUEPRINT);
-
-      // Assert
-      expect(listed.map((q) => q.text)).toEqual(["Encore là ?"]);
+      // Act / Assert
+      expect((await list({ path: BLUEPRINT })).map((q) => q.text)).toEqual(["Seconde", "Première"]);
+      expect((await list()).map((q) => q.text)).toEqual(["Sur le projet"]);
+      expect((await list({ kind: "specs" })).map((q) => q.text)).toEqual(["Sur les specs"]);
+      expect((await list({ kind: "all" })).map((q) => q.text)).toEqual(["Sur les specs", "Sur le projet", "Sur la page", "Seconde", "Première"]);
     });
   });
 
   describe("DELETE /v1/questions/{id}", () => {
-    it("deletes a running question and stops its run", async () => {
+    it("takes a queued question out of the queue", async () => {
       // Arrange
-      const { id } = seedProject();
-      const asked = await ask(id, { path: BLUEPRINT, preset: "explain" });
+      await ask({ text: "Première" }).expect(202);
+      const second = questionSchema.parse((await ask({ text: "Seconde" })).body);
 
       // Act
-      const res = await request(ctx.app).delete(`/v1/questions/${asked.body.id}`);
+      const res = await request(ctx.app).delete(`/v1/questions/${second.id}`);
 
       // Assert
       expect(res.status).toBe(204);
-      expect(ctx.runs[0]?.input.signal.aborted).toBe(true);
-      expect(await rowsOf()).toHaveLength(0);
+      expect((await rowsOf()).map((r) => r.text)).toEqual(["Première"]);
     });
 
-    it("deletes an answered question", async () => {
+    it("deletes a running question, its answer left unread, and puts the researcher back to sleep when none waits", async () => {
       // Arrange
-      const { id } = seedProject();
-      const asked = await ask(id, { text: "Bonjour" });
-      ctx.runs[0]?.resolve({ answer: "Salut", model: "sonnet", durationMs: 1, tokens: null });
-      await vi.waitFor(async () => expect((await rowsOf())[0]?.state).toBe("answered"));
+      const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
+      await request(ctx.app).delete(`/v1/questions/${first.id}`).expect(204);
+      researcher({ id: "run-a" }, answerText({ questionId: first.id, answer: "x", proposals: [] }));
 
       // Act
-      const res = await request(ctx.app).delete(`/v1/questions/${asked.body.id}`);
+      await tick();
 
       // Assert
-      expect(res.status).toBe(204);
       expect(await rowsOf()).toHaveLength(0);
+      expect(await read("awakeAgents")).toEqual({});
     });
 
     it("returns 404 for an unknown question", async () => {
@@ -312,51 +449,46 @@ describe("questions", () => {
   });
 
   describe("start-up", () => {
-    it("marks the questions left running « Interrompue »", async () => {
+    it("marks an old headless run left running « Interrompue », never a question the researcher answers", async () => {
       // Arrange
-      const { id } = seedProject();
-      const asked = await ask(id, { text: "Bonjour" });
+      const repo = createQuestionRepository(ctx.db);
+      const old = buildQuestion({ projectId: id, state: "running", runSessionId: randomUUID(), agentSessionId: null });
+      await repo.insert(old);
+      const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
 
       // Act
-      await createQuestionRepository(ctx.db).interruptRunning(ctx.clock.now());
+      await repo.interruptRunning(ctx.clock.now());
 
       // Assert
-      const [row] = await ctx.db.select().from(questions).where(eq(questions.id, asked.body.id));
-      expect(row).toMatchObject({ state: "failed", error: "interrupted" });
+      expect(await rowOf(old.id)).toMatchObject({ state: "failed", error: "interrupted" });
+      expect((await rowOf(first.id))?.state).toBe("running");
     });
   });
 
   describe("migration", () => {
     it("deletes the questions asked with the « Résume » preset, and keeps the others", async () => {
       // Arrange
-      const { id } = seedProject();
       const repo = createQuestionRepository(ctx.db);
-      const row = (preset: string | null, text: string | null) => ({
-        id: randomUUID(), projectId: id, targetKind: "blueprint", path: BLUEPRINT, preset, text, state: "answered", answer: "ok", error: null, errorDetail: null,
-        model: "sonnet", durationMs: 1, inputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, outputTokens: null, runSessionId: randomUUID(), askedAt: ctx.clock.now(), answeredAt: ctx.clock.now(),
-      });
-      await repo.insert(row("summary", null));
-      await repo.insert(row("explain", null));
-      await repo.insert(row(null, "Libre"));
+      await repo.insert(buildQuestion({ projectId: id, preset: "summary", text: null }));
+      await repo.insert(buildQuestion({ projectId: id, preset: "explain", text: null }));
+      await repo.insert(buildQuestion({ projectId: id, preset: null, text: "Libre" }));
       const dir = fileURLToPath(new URL("../../drizzle/", import.meta.url));
-      const file = readdirSync(dir).find((f) => f.endsWith(".sql") && readFileSync(join(dir, f), "utf8").includes("DELETE FROM \"questions\""));
+      const file = readdirSync(dir).find((f) => f.endsWith(".sql") && readFileSync(join(dir, f), "utf8").includes('DELETE FROM "questions"'));
 
       // Act
       await ctx.db.execute(sql.raw(readFileSync(join(dir, file ?? "missing.sql"), "utf8")));
 
       // Assert
-      const rows = await rowsOf();
-      expect(rows.map((r) => r.preset ?? r.text).sort()).toEqual(["Libre", "explain"]);
+      expect((await rowsOf()).map((r) => r.preset ?? r.text).sort()).toEqual(["Libre", "explain"]);
     });
   });
 
   describe("sessions", () => {
-    it("never lists a question's run as a session outside selo", async () => {
+    it("never lists an old headless run as a session outside selo", async () => {
       // Arrange
-      const { id, root } = seedProject();
-      await ask(id, { text: "Bonjour" });
-      const [row] = await rowsOf();
-      ctx.seed.running(buildRunningStatusFile({ sessionId: row?.runSessionId ?? "", cwd: root, entrypoint: "sdk-cli" }));
+      const old = buildQuestion({ projectId: id, runSessionId: randomUUID() });
+      await createQuestionRepository(ctx.db).insert(old);
+      ctx.seed.running(buildRunningStatusFile({ sessionId: old.runSessionId ?? "", cwd: root, entrypoint: "sdk-cli" }));
       ctx.seed.running(buildRunningStatusFile({ cwd: root }));
 
       // Act
@@ -365,34 +497,7 @@ describe("questions", () => {
       // Assert
       const sessions = sessionsResponseSchema.parse(res.body).sessions;
       expect(sessions).toHaveLength(1);
-      expect(sessions.map((s) => s.id)).not.toContain(row?.runSessionId);
+      expect(sessions.map((s) => s.id)).not.toContain(old.runSessionId);
     });
-  });
-});
-
-describe("questions timeout", () => {
-  let ctx: Awaited<ReturnType<typeof createTestContext>>;
-
-  beforeAll(async () => {
-    ctx = await createTestContext({ questionTimeoutMs: 30 });
-  });
-
-  beforeEach(async () => {
-    await ctx.reset();
-  });
-
-  it("stops a run past its time and fails the question", async () => {
-    // Arrange
-    const root = slash(ctx.code.repo("ledger-api"));
-    ctx.seed.project(buildProjectFile({ root }));
-    const id = rootKeyOf(root);
-
-    // Act
-    await request(ctx.app).post(`/v1/projects/${id}/questions`).send({ text: "Lent" });
-
-    // Assert
-    await vi.waitFor(async () => expect((await ctx.db.select().from(questions))[0]?.state).toBe("failed"));
-    expect((await ctx.db.select().from(questions))[0]).toMatchObject({ error: "timeout" });
-    expect(ctx.runs[0]?.input.signal.aborted).toBe(true);
   });
 });

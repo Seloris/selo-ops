@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { actionOf, bugRequestOf, chosenAfter, cutTitle, freeRequestOf, maxOf, MULTI_MAX, multiActionStates, multiErrorText, openingAction, todoOfText } from "./multiAction.ts";
 
 const idle = { replyBlock: null } as const;
-const base = { where: "detail" as const, target: idle, hasDevAgent: true, isCliOff: false, isAgentOff: false };
+const base = { where: "detail" as const, target: idle, hasDevAgent: true, isCliOff: false, isAgentOff: false, project: "ledger" };
 
 describe("cutTitle (project BR-09, todo BR-05)", () => {
   it("keeps a text of 80 characters or less", () => {
@@ -67,7 +67,7 @@ describe("multiActionStates (project BR-09, sessions-live FR-115, workbench FR-2
 
   it("blocks it while the CLI mode is off, then while the dev agent is switched off", () => {
     expect(multiActionStates({ ...base, isCliOff: true, isAgentOff: true }).dev.reason).toBe("Mode CLI désactivé dans Réglages");
-    expect(multiActionStates({ ...base, isAgentOff: true }).dev.reason).toBe("Agent dev désactivé : active-le depuis sa ligne");
+    expect(multiActionStates({ ...base, isAgentOff: true }).dev.reason).toBe("ledger/dev désactivé : active-le depuis sa ligne");
     expect(multiActionStates({ ...base, isAgentOff: true }).bug.reason).toBeNull();
   });
 
@@ -78,14 +78,14 @@ describe("multiActionStates (project BR-09, sessions-live FR-115, workbench FR-2
 
   it("greys « Bug » in an orchestrator whose project has no dev agent", () => {
     const states = multiActionStates({ ...base, hasDevAgent: false });
-    expect(states.bug).toEqual({ isOff: true, reason: "Démarre l'agent dev du projet (« Agent dev » dans Sessions live) pour lui confier un bug" });
+    expect(states.bug).toEqual({ isOff: true, reason: "Démarre l'agent dev du projet (ledger/dev dans Sessions live) pour lui confier un bug" });
     expect(states.dev.isOff).toBe(false);
     expect(openingAction(states)).toBe("dev");
   });
 
   it("greys « Dev maintenant » and « Bug » in the Dashboard Projet with no dev agent, which opens on « Idée »", () => {
     const states = multiActionStates({ ...base, where: "workbench", target: null, hasDevAgent: false });
-    const reason = "Démarre l'agent dev du projet (« Agent dev » dans Sessions live) pour lui parler ou lui confier un bug";
+    const reason = "Démarre l'agent dev du projet (ledger/dev dans Sessions live) pour lui parler ou lui confier un bug";
     expect(states.dev).toEqual({ isOff: true, reason });
     expect(states.free).toEqual({ isOff: true, reason });
     expect(states.bug).toEqual({ isOff: true, reason });
@@ -95,7 +95,7 @@ describe("multiActionStates (project BR-09, sessions-live FR-115, workbench FR-2
 
   it("greys « Dev maintenant » alone, with its own reason, while the dev agent's session is not listed", () => {
     const states = multiActionStates({ ...base, where: "workbench", target: null, hasDevAgent: true });
-    expect(states.dev).toEqual({ isOff: true, reason: "Session de l'agent dev introuvable : rouvre-la depuis « Agent dev » dans Sessions live pour lui parler" });
+    expect(states.dev).toEqual({ isOff: true, reason: "Session de l'agent dev introuvable : rouvre-la depuis ledger/dev dans Sessions live pour lui parler" });
     expect(states.free).toEqual(states.dev);
     expect(states.bug).toEqual({ isOff: false, reason: null });
     expect(openingAction(states)).toBe("idea");

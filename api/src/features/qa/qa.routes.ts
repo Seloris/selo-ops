@@ -18,13 +18,13 @@ export function qaRoutes({ qa }: { qa: QaService }): Router {
   router.get("/v1/projects/:id/qa-runs", validate(project), async (_req, res) => {
     res.json({ runs: await qa.list(inputOf<typeof project>(res).params.id) });
   });
-  router.get("/v1/projects/:id/qa-runs/:sessionId", validate(run), async (_req, res) => {
+  router.get("/v1/projects/:id/qa-runs/:runId", validate(run), async (_req, res) => {
     const { params } = inputOf<typeof run>(res);
-    res.json(await qa.detail(params.id, params.sessionId));
+    res.json(await qa.detail(params.id, params.runId));
   });
-  router.post("/v1/projects/:id/qa-runs/:sessionId/checks/:index/hand-off", validate(check), async (_req, res) => {
+  router.post("/v1/projects/:id/qa-runs/:runId/checks/:index/hand-off", validate(check), async (_req, res) => {
     const { params } = inputOf<typeof check>(res);
-    res.status(202).json(await qa.handOff(params.id, params.sessionId, params.index));
+    res.status(202).json(await qa.handOff(params.id, params.runId, params.index));
   });
   return router;
 }

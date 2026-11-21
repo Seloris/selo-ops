@@ -232,6 +232,13 @@
       "when": 1795186876473,
       "tag": "0032_session_archive_archived_with",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795240254333,
+      "tag": "0033_project_agents",
+      "breakpoints": true
     }
   ]
 }

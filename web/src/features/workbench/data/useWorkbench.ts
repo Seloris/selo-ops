@@ -10,7 +10,7 @@ export const workbenchKeys = {
   ideas: (projectId: string) => [...workbenchKeys.all, "ideas", projectId] as const,
   todos: (projectId: string) => [...workbenchKeys.all, "todos", projectId] as const,
   qaRuns: (projectId: string) => [...workbenchKeys.all, "qa", projectId] as const,
-  qaRun: (projectId: string, sessionId: string) => [...workbenchKeys.qaRuns(projectId), sessionId] as const,
+  qaRun: (projectId: string, runId: string) => [...workbenchKeys.qaRuns(projectId), runId] as const,
   landed: (projectId: string) => [...workbenchKeys.all, "landed", projectId] as const,
   landedPr: (projectId: string, sha: string) => [...workbenchKeys.all, "landedPr", projectId, sha] as const,
   entryFiles: (projectId: string, worktree: string, sha: string) => [...workbenchKeys.all, "entryFiles", projectId, worktree, sha] as const,
@@ -280,15 +280,15 @@ export function useQaRunsQuery(projectId: string) {
 }
 
 // `workbench` FR-31: one recette with its report, read again with the list; none while no recette is picked.
-export function useQaRunQuery(projectId: string, sessionId: string | null) {
+export function useQaRunQuery(projectId: string, runId: string | null) {
   return useQuery({
-    queryKey: workbenchKeys.qaRun(projectId, sessionId ?? ""),
+    queryKey: workbenchKeys.qaRun(projectId, runId ?? ""),
     queryFn: async () => {
-      const { data, error } = await api.GET("/v1/projects/{id}/qa-runs/{sessionId}", { params: { path: { id: projectId, sessionId: sessionId ?? "" } } });
+      const { data, error } = await api.GET("/v1/projects/{id}/qa-runs/{runId}", { params: { path: { id: projectId, runId: runId ?? "" } } });
       if (error !== undefined) throw failureOf(error);
       return data;
     },
-    enabled: sessionId !== null,
+    enabled: runId !== null,
     refetchInterval: 5_000,
   });
 }
@@ -309,10 +309,10 @@ export function useLaunchQaMutation(projectId: string) {
 export function useHandOffQaCheckMutation(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ sessionId, index }: { sessionId: string; index: number }) => {
-      const { error } = await api.POST("/v1/projects/{id}/qa-runs/{sessionId}/checks/{index}/hand-off", { params: { path: { id: projectId, sessionId, index } } });
+    mutationFn: async ({ runId, index }: { runId: string; index: number }) => {
+      const { error } = await api.POST("/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off", { params: { path: { id: projectId, runId, index } } });
       if (error !== undefined) throw failureOf(error);
     },
-    onSettled: (_data, _error, { sessionId }) => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRun(projectId, sessionId) }),
+    onSettled: (_data, _error, { runId }) => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRun(projectId, runId) }),
   });
 }

@@ -9,12 +9,20 @@ import { notifyChoiceSchema, type NotifyChoice, type PushDevice } from "./push.s
 const VAPID_KEYS = "vapidKeys";
 const NOTIFY_CHOICE = "notifyChoice";
 
-// `session` BR-02, `dev-agent` BR-09: an agent Selo Ops stopped reads « En pause », its open session whose turn ended
-// « En attente », as web's `stateOf`; the raw state stays for the rules that act on it.
-type ShownState = SessionState | "paused" | "waiting";
-const shownStateOf = (s: Session): ShownState => {
-  if (!s.isBugMonitor && !s.isDevAgent) return s.state;
-  if (s.isStopped) return "paused";
+// `session` BR-02, `dev-agent` BR-09: an agent Selo Ops stopped reads « En pause » (the researcher and the qa-tester
+// « En veille », `researcher` BR-02), its open session whose turn ended « En attente », a researcher whose proposal waits
+// « Proposition à valider » (`researcher` BR-05), as web's `stateOf`; the raw state stays for the rules that act on it.
+type ShownState = SessionState | "paused" | "waiting" | "asleep" | "to-validate";
+const shownStateOf = (s: Session, toValidate: ReadonlySet<string>): ShownState => {
+  const shown = agentOwnStateOf(s);
+  return s.isResearcher && toValidate.has(s.id) && VALIDATABLE.has(shown) ? "to-validate" : shown;
+};
+// `researcher` BR-05: the states « Proposition à valider » replaces.
+const VALIDATABLE = new Set<ShownState>(["asleep", "paused", "waiting"]);
+const agentOwnStateOf = (s: Session): ShownState => {
+  const isSleeper = s.isResearcher || s.isQaTester;
+  if (!s.isBugMonitor && !s.isDevAgent && !isSleeper) return s.state;
+  if (s.isStopped) return isSleeper ? "asleep" : "paused";
   return s.state === "turn-ended" && !s.isClosed && !s.isArchived ? "waiting" : s.state;
 };
 
@@ -31,6 +39,8 @@ const STATE_LABELS: Record<ShownState, string> = {
   "job-done": "Job done",
   paused: "En pause",
   waiting: "En attente",
+  asleep: "En veille",
+  "to-validate": "Proposition à valider",
 };
 // app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job, a dev agent's turn end
 // read « En attente »; an agent's « En pause » and « En attente » are no state the bell checks.
@@ -65,9 +75,9 @@ function requestOf(s: Session): string {
 }
 
 // app FR-05: its state and its project, with its request; `tag` gives one notification per session on a device.
-const payloadOf = (s: Session, projectNames: Map<string, string>) =>
+const payloadOf = (s: Session, state: ShownState, projectNames: Map<string, string>) =>
   JSON.stringify({
-    title: `${STATE_LABELS[shownStateOf(s)]} · ${projectNames.get(s.projectId) ?? s.projectId}`,
+    title: `${STATE_LABELS[state]} · ${projectNames.get(s.projectId) ?? s.projectId}`,
     body: requestOf(s),
     tag: s.id,
     url: `/?session=${encodeURIComponent(s.id)}`,
@@ -77,10 +87,16 @@ export function createPushService({
   appSettings,
   devices,
   pusher,
+  keptAgents = () => Promise.resolve(new Set<string>()),
+  toValidate = () => Promise.resolve(new Set<string>()),
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "writeOnce">;
   devices: PushDeviceRepository;
   pusher: Pusher;
+  // The researchers and qa-testers, always pinned as a dev agent (sessions-live FR-42).
+  keptAgents?: () => Promise<Set<string>>;
+  // `researcher` BR-05: the researchers whose proposal waits.
+  toValidate?: () => Promise<Set<string>>;
 }) {
   // Generated on first need, then kept: every registration was made with this public key.
   const keys = async (): Promise<VapidKeys> => {
@@ -108,7 +124,7 @@ export function createPushService({
     readChoice,
     // sessions-live FR-42: a dev agent, always pinned, keeps its switch with no stored pin (`dev-agent` BR-01).
     saveChoice: async (choice: NotifyChoice) => {
-      const next = normalize(choice, await devAgentIdsOf(appSettings));
+      const next = normalize(choice, new Set([...(await devAgentIdsOf(appSettings)), ...(await keptAgents())]));
       await appSettings.write(NOTIFY_CHOICE, next);
       return next;
     },
@@ -122,16 +138,28 @@ export function createPushService({
     // gives the sessions whose state changed (none at the baseline), for the children done (`session` BR-40).
     watch() {
       let previous: Map<string, SessionState> | null = null;
+      // The state each session shows, so that « Proposition à valider » raises once, whatever its raw state does.
+      let previousShown = new Map<string, ShownState>();
       return {
         async tick(list: SessionsResponse): Promise<Session[]> {
           // A closed session is followed too: a child that ends its job and its process within a tick is still done.
           const seen = list.sessions.filter((s) => !s.isArchived);
           const before = previous;
+          const shownBefore = previousShown;
           // Merged, never replaced: a session missing from one read (a file locked for a moment) keeps its last state.
           previous = new Map([...(before ?? []), ...seen.map((s): [string, SessionState] => [s.id, s.state])]);
+          let validating: ReadonlySet<string> = new Set();
+          try {
+            validating = await toValidate();
+          } catch (error) {
+            console.error("proposals not read:", error instanceof Error ? error.message : error);
+          }
+          const shownOf = new Map(seen.map((s): [string, ShownState] => [s.id, shownStateOf(s, validating)]));
+          previousShown = new Map([...shownBefore, ...shownOf]);
           if (before === null) return [];
           const changed = seen.filter((s) => before.get(s.id) !== s.state);
-          const raisable = changed.filter((s) => !s.isClosed);
+          // A researcher put back to sleep is closed, its proposal still waiting on the person.
+          const raisable = seen.filter((s) => shownBefore.get(s.id) !== shownOf.get(s.id) && (!s.isClosed || shownOf.get(s.id) === "to-validate"));
           if (raisable.length === 0) return changed;
           // A push that fails never costs the tick's changes.
           try {
@@ -139,7 +167,7 @@ export function createPushService({
             const raised = raisable.filter(
               // sessions-live FR-42: the bug monitor has no « Me notifier », a switch stored before included.
               (s) => {
-                const state = shownStateOf(s);
+                const state = shownOf.get(s.id) ?? s.state;
                 return (choice.states as ShownState[]).includes(state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state));
               },
             );
@@ -148,7 +176,7 @@ export function createPushService({
             if (targets.length === 0) return changed;
             const vapid = await keys();
             const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
-            await Promise.allSettled(raised.flatMap((s) => targets.map((device) => send(device, payloadOf(s, projectNames), vapid))));
+            await Promise.allSettled(raised.flatMap((s) => targets.map((device) => send(device, payloadOf(s, shownOf.get(s.id) ?? s.state, projectNames), vapid))));
           } catch (error) {
             console.error("push failed:", error instanceof Error ? error.message : error);
           }
