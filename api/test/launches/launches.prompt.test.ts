@@ -135,6 +135,10 @@ describe("devAgentInstructionsOf", () => {
     expect(DEV_AGENT_REMINDER).toContain("One landing child at a time for the project");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
     expect(DEV_AGENT_REMINDER).toContain("A work Selo Ops' events say the person handed you");
+    // `dev-agent` BR-04, `session` BR-39: bug 20261121-084500-1, an unanswered question copied into each relay.
+    expect(DEV_AGENT_REMINDER).toContain("you ask the person a question only through your question tool, never in your text");
+    expect(DEV_AGENT_REMINDER).toContain("never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered");
+    expect(DEV_AGENT_REMINDER).toContain("a turn that asks the person a question never ends with the « ✅ JOB DONE » footer");
     // No task queue: every child starts at once, so neither a 202 nor a queue is named.
     for (const text of [DEV_AGENT_REMINDER, devAgentInstructionsOf(place)]) {
       expect(text).not.toContain("HTTP 202");

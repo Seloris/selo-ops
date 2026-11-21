@@ -29,6 +29,17 @@ describe("eventsPromptOf", () => {
     expect(prompt).toContain(`2. Child ${CHILD_ID} · state job-done\n   Request: Ajoute un tag\n   Question: (none)\n   Recap: Tag ajouté`);
   });
 
+  // `session` BR-39: a question already asked, copied before the done footer, read the relay as « Attend ta réponse » (bug 20261121-084500-1).
+  it("asks a question only through the question tool, never repeats one still unanswered, and never ends a questioning turn with the done footer", () => {
+    // Act
+    const { prompt } = eventsPromptOf([event()]);
+
+    // Assert
+    expect(prompt).toContain("A question you must ask the person goes through your question tool, never in this reply's text");
+    expect(prompt).toContain("a question you asked earlier that the person has not answered yet stays where you asked it: never repeat it in this reply");
+    expect(prompt).toContain("a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, whatever the project's instructions say about it");
+  });
+
   it("gives a work handed to the dev agent as a new subject, a bug's with its id for the child's body", () => {
     // Act
     const { prompt } = eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }, { work: { request: "Corrige le bouton", bugId: "20261117-101500-1" } }]);

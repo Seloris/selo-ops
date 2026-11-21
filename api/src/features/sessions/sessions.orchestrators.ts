@@ -75,7 +75,7 @@ const REQUEST_MAX = 300;
 const TEXT_MAX = 1_500;
 const HEADER = `${EVENTS_TITLE}
 
-Selo Ops' events: the states your child sessions entered, oldest first (\`state\` as GET /v1/sessions gives it). This prompt comes from Selo Ops, not from the person, and answers no child: tell the person briefly what is done and what waits on them, and relay nothing the person did not say.`;
+Selo Ops' events: the states your child sessions entered, oldest first (\`state\` as GET /v1/sessions gives it). This prompt comes from Selo Ops, not from the person, and answers no child: tell the person briefly what is done and what waits on them, and relay nothing the person did not say. A question you must ask the person goes through your question tool, never in this reply's text; a question you asked earlier that the person has not answered yet stays where you asked it: never repeat it in this reply; a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, whatever the project's instructions say about it.`;
 
 export const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 export const field = (label: string, text: string | null, max: number) => {

@@ -147,7 +147,7 @@ ${DEV_AGENT_RULES}`;
 // `dev-agent` BR-04: the end of each events prompt sent to a dev agent.
 export const DEV_AGENT_REMINDER = `
 
-Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, and:
+Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, you ask the person a question only through your question tool, never in your text, you never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered (it stays where you asked it), a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, and:
 ${DEV_AGENT_RULES}`;
 
 // `researcher` BR-01: its role and its name « {project}/researcher » (`session` BR-37).
