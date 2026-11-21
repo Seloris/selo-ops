@@ -515,6 +515,7 @@ export interface paths {
                             time: string;
                             version: string | null;
                             built: components["schemas"]["BuiltVersions"];
+                            phoneUrl: string | null;
                         };
                     };
                 };

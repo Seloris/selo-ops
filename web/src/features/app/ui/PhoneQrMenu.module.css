@@ -1,0 +1,17 @@
+/* app FR-30: the QR code, large enough for a phone's camera, then its address. */
+.qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: 4px 10px;
+  border-radius: calc(var(--radius-control) - 4px);
+}
+
+.url {
+  max-width: 220px;
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

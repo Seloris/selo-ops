@@ -18,10 +18,10 @@ export function readVersion(file: URL): string | null {
 }
 
 // Public: no sign-in on this route.
-export function healthRoutes({ clock, builds }: { clock: Clock; builds: BuildService }): Router {
+export function healthRoutes({ clock, builds, phoneUrl }: { clock: Clock; builds: BuildService; phoneUrl: string | null }): Router {
   const router = Router();
   router.get("/health", (_req, res) => {
-    const body: HealthResponse = { status: "ok", time: clock.now().toISOString(), version, built: builds.built() };
+    const body: HealthResponse = { status: "ok", time: clock.now().toISOString(), version, built: builds.built(), phoneUrl };
     res.json(body);
   });
   return router;

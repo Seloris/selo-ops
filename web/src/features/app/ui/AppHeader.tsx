@@ -8,15 +8,17 @@ import { NavTabs } from "../../../shared/ui/NavTabs.tsx";
 import styles from "./AppHeader.module.css";
 import { NotifyMenu } from "./NotifyMenu.tsx";
 import { PhoneIndicator } from "./PhoneIndicator.tsx";
+import { PhoneQrMenu } from "./PhoneQrMenu.tsx";
 import { UpdateBadge } from "./UpdateBadge.tsx";
 
-// app FR-02, FR-03, FR-05, FR-08, FR-17, FR-23 and FR-27: the header every page shares, one line; a page fills its two slots.
+// app FR-02, FR-03, FR-05, FR-08, FR-17, FR-23, FR-27 and FR-30: the header every page shares, one line; a page fills its two slots.
 export function AppHeader({
   theme,
   onTheme,
   look,
   notify,
   isPhoneOn,
+  phoneUrl,
   version,
   update,
   openBugs,
@@ -33,6 +35,8 @@ export function AppHeader({
   notify: ComponentProps<typeof NotifyMenu>;
   // app FR-17: the phone mode as read; off, its indicator shows.
   isPhoneOn: boolean;
+  // app FR-30: the address a phone opens, null when none is set.
+  phoneUrl: string | null;
   // app FR-03: the version shown, and the interface's own when it differs (shownVersions).
   version: { version: string; built: string | null };
   // app FR-27: the update offered beside the version, null when none.
@@ -79,6 +83,7 @@ export function AppHeader({
           isHelpPage ? { label: t("app.nav.help"), to: "/help", icon: <QuestionIcon />, isIconOnly: true } : { label: t("app.nav.help"), onClick: onHelp, icon: <QuestionIcon />, isIconOnly: true },
         ]}
       />
+      <PhoneQrMenu url={phoneUrl} />
       {!isPhoneOn && <PhoneIndicator onClick={onSettings} />}
       <NotifyMenu {...notify} />
       <NavTabs label={t("settings.nav.open")} tabs={[{ label: t("settings.nav.open"), onClick: onSettings, icon: <GearIcon />, isIconOnly: true }]} />

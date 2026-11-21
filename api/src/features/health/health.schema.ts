@@ -9,6 +9,8 @@ export const healthResponseSchema = z.object({
   version: z.string().nullable(),
   // `app` FR-27: what the rebuild on landing last built, read on each request, for the update badge.
   built: builtVersionsSchema,
+  // `app` FR-30: the address a phone on the tailnet opens, from the first allowed name; null when none is set.
+  phoneUrl: z.string().nullable(),
 });
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;

@@ -136,6 +136,7 @@ export function AppLayout() {
             look={look}
             notify={notify}
             isPhoneOn={remote.data?.phone ?? true}
+            phoneUrl={health.data?.phoneUrl ?? null}
             version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
             update={
               offered === null

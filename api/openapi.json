@@ -5334,13 +5334,20 @@
                     },
                     "built": {
                       "$ref": "#/components/schemas/BuiltVersions"
+                    },
+                    "phoneUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "status",
                     "time",
                     "version",
-                    "built"
+                    "built",
+                    "phoneUrl"
                   ]
                 }
               }

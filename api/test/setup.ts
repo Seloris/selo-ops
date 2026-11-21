@@ -418,7 +418,7 @@ function createFakeUsageReader() {
   return { reader, reads: () => reads, answer, clear };
 }
 
-export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean } = {}) {
+export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false, allowedHosts }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean; allowedHosts?: string[] } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -462,6 +462,7 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     // `session` BR-42: no debounce, so that a tick sends at once; `eventSender`'s own tests cover it.
     eventDebounce: { quietMs: 0, maxWaitMs: 0 },
     ...(webDir === undefined ? {} : { webDir }),
+    ...(allowedHosts === undefined ? {} : { allowedHosts }),
     isProcessAlive: (pid) => processAlive(pid),
     // `project` BR-10: the factories' roots name no real folder; the reader's own tests cover the skip.
     isFolderGone: () => false,

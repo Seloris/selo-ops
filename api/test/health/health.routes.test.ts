@@ -33,7 +33,20 @@ describe("GET /health", () => {
       time: "2026-10-17T12:00:00.000Z",
       version: readFileSync(new URL("../../../VERSION", import.meta.url), "utf8").trim(),
       built: { api: null, web: null, installer: null },
+      phoneUrl: null,
     });
+  });
+
+  // `app` FR-30: the address a phone opens, the first allowed name served by `tailscale serve` over HTTPS.
+  it("gives the phone's address from the first allowed name", async () => {
+    // Arrange
+    const phone = await createTestContext({ allowedHosts: ["my-pc.tail1234.ts.net", "other.ts.net"] });
+
+    // Act
+    const res = await request(phone.app).get("/health");
+
+    // Assert
+    expect(healthResponseSchema.parse(res.body).phoneUrl).toBe("https://my-pc.tail1234.ts.net");
   });
 
   // `app` FR-27: what the rebuild on landing last built, read on each request, for the update badge.

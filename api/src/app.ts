@@ -137,7 +137,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   if (webDir) app.use(stripApiPrefix);
   app.use(express.json({ verify: rejectInvalidUtf8 }));
   const builds = createBuildService({ stateFile: rebuildStateFile, distDir, changelogFile: appChangelogFile, restarter: apiRestarter });
-  app.use(healthRoutes({ clock, builds }));
+  // `app` FR-30: `tailscale serve` publishes the front over HTTPS under the machine's tailnet name (docs/phone-access.md).
+  app.use(healthRoutes({ clock, builds, phoneUrl: allowedHosts[0] === undefined ? null : `https://${allowedHosts[0]}` }));
   const opsExport = createOpsExportReader(opsDir, isFolderGone);
   const attachments = createAttachmentService({ dir: attachmentsDir });
   app.use(attachmentsRoutes({ attachments }));

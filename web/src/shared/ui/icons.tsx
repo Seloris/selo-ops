@@ -282,6 +282,17 @@ export function PhoneIcon() {
   );
 }
 
+export function QrIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3.5" y="3.5" width="6" height="6" rx="1" />
+      <rect x="14.5" y="3.5" width="6" height="6" rx="1" />
+      <rect x="3.5" y="14.5" width="6" height="6" rx="1" />
+      <path d="M14.5 14.5h2v2h-2zM18.5 18.5h2v2h-2zM14.5 20.5h2M20.5 14.5v2" />
+    </svg>
+  );
+}
+
 export function BellIcon() {
   return (
     <svg {...iconProps}>
