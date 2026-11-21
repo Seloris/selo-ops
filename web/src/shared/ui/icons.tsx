@@ -654,7 +654,10 @@ export function BugIcon() {
 export function WorkbenchIcon() {
   return (
     <svg {...iconProps}>
-      <path d="M3 10h18M5 10v10M19 10v10M8 10V6a4 4 0 0 1 8 0v4" />
+      <rect x="3" y="3" width="7" height="9" rx="1" />
+      <rect x="14" y="3" width="7" height="5" rx="1" />
+      <rect x="14" y="12" width="7" height="9" rx="1" />
+      <rect x="3" y="16" width="7" height="5" rx="1" />
     </svg>
   );
 }
