@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.71 — 2026-11-21
+
+- Corrigé — Le détail d'une session qui travaille n'affiche plus « Question ouverte » ni « Commit en attente » dans « Peut-on fermer ? » une fois la question répondue ou le commit validé.
+
 ## 0.70 — 2026-11-21
 
 - Ajouté — Chaque projet montre ses agents sous une ligne « Agents » repliable en tête de son bloc : l'agent dev, un researcher qui répond à tes questions et recherches et te propose développements, idées ou bugs à valider d'un « Oui » ou d'un « Non », et un qa-tester qui mène les recettes, ces deux derniers en veille jusqu'à ce qu'on leur confie un travail ; le bouton « Agent dev » disparaît. ([blueprint](blueprints/2026-11-21-project-agents.md))

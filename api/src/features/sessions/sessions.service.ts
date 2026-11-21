@@ -318,6 +318,14 @@ function toSession(
   const replyState = state === "awaiting-answer" && held === undefined && !isDialogWait ? "turn-ended" : state;
   const waitQuestion = waits.find((w) => w.kind === "question")?.questions?.[0]?.question;
   const waitSummary = waits.find((w) => w.kind === "permission")?.summary;
+  // The session file holds no text for a question asked through the dialog, the wait does (sessions-live FR-15); a
+  // question it kept is an earlier one's.
+  const question = waitQuestion ?? (isMissedQuestion || isRelayDone ? null : (current.question ?? null));
+  // `session` BR-06: the export computes its blockers only at a stop, so a question answered or a commit approved since
+  // stays there until the next one; they hold only while the session still waits on them.
+  const blockers = (file.close?.blockers ?? []).filter((b): b is CloseBlocker => BLOCKERS.has(b)
+    && (b !== "question" || state === "awaiting-answer" || question !== null || waits.some((w) => w.kind === "question"))
+    && (b !== "pending-commit" || current.pendingCommit != null));
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
   // `session` BR-28: a closed session is resumed while its folder is there (the bug monitor and a dev agent whatever it), so
@@ -345,9 +353,7 @@ function toSession(
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
     canArchive: !isArchived,
-    // The session file holds no text for a question asked through the dialog, the wait does (sessions-live FR-15); a
-    // question it kept is an earlier one's.
-    question: waitQuestion ?? (isMissedQuestion || isRelayDone ? null : (current.question ?? null)),
+    question,
     permissionTool: waitSummary ?? permissionWait?.tool ?? null,
     waits: waits.map((w) => toWait(w, now)),
     pendingCommit: current.pendingCommit ? { subject: current.pendingCommit.subject, body: current.pendingCommit.body ?? "" } : null,
@@ -360,7 +366,7 @@ function toSession(
     model: modelOf(file),
     effort: file.effort ?? null,
     permissionMode: file.permissionMode ?? null,
-    blockers: (file.close?.blockers ?? []).filter((b): b is CloseBlocker => BLOCKERS.has(b)),
+    blockers,
     subagents: subagents.map(toSubagent),
     usage: usageOf(file.usage),
     runUsage: current.usage ?? null,

@@ -122,6 +122,35 @@ describe("sessions routes", () => {
       });
     });
 
+    it("drops the question and commit blockers the export kept from its last stop while the session works", async () => {
+      // Arrange
+      ctx.seed.session(buildSessionFile({
+        close: { ok: false, blockers: ["not-done", "question", "pending-commit", "background-tasks"] },
+        current: buildRun({ phase: "working", question: null, pendingCommit: null }),
+      }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.state).toBe("working");
+      expect(session.blockers).toEqual(["not-done", "background-tasks"]);
+    });
+
+    it("keeps the question blocker while the session awaits an answer", async () => {
+      // Arrange
+      ctx.seed.session(buildSessionFile({
+        close: { ok: false, blockers: ["not-done", "question"] },
+        current: buildRun({ phase: "awaiting-answer", question: "Which layout?" }),
+      }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.blockers).toEqual(["not-done", "question"]);
+    });
+
     it("gives the next steps of the run's done footer, in order", async () => {
       // Arrange
       const next = [
