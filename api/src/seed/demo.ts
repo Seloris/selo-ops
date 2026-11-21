@@ -526,6 +526,8 @@ export interface DemoFolders {
   scratchDir: string;
   // `bug-monitor` BR-06: the bug list the demo's API reads.
   bugsDir: string;
+  // `session` BR-55: the attachments folder the demo's API serves, a seeded message's files in it.
+  attachmentsDir: string;
 }
 
 export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders): Promise<void> {
@@ -692,7 +694,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
     if (s.isHeldByTerminal === true) seedTerminalProcess(folders, file, now - s.age * 1000);
-    if (s.id === CONVERSATION_SESSION) seedConversation(folders.claudeProjectsDir, file, now, s.age);
+    if (s.id === CONVERSATION_SESSION) seedConversation(folders.claudeProjectsDir, file, now, s.age, folders.attachmentsDir);
     if (s.id === FREE_EXCHANGE_SESSION) seedFreeExchange(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
     if (QA_SESSIONS.has(s.id)) seedQaTranscript(folders.claudeProjectsDir, file, now, s.age);

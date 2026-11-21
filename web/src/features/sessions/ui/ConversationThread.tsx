@@ -7,6 +7,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx"
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import type { ConversationMessage, ConversationPart } from "../data/conversation.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
+import { AttachmentPreview } from "./Attachments.tsx";
 import { condenseMessages, groupTools, pasteLineCount, type ToolPart } from "./conversationText.ts";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
 import { runTimeText } from "./usage.ts";
@@ -173,6 +174,8 @@ function Part({ part, count = 1 }: { part: ConversationPart; count?: number }) {
   const [isOpen, setIsOpen] = useState(false);
   if (part.kind === "text") return <p className={styles.text}>{part.text}</p>;
   if (part.kind === "image") return <span className={styles.image}>{t("sessions.conversation.image")}</span>;
+  // FR-69: a file attached from Selo Ops (`session` BR-55), its reference not shown.
+  if (part.kind === "attachment") return <AttachmentPreview id={part.id} name={part.name} isImage={part.isImage} />;
   if (part.kind === "pasted") {
     return (
       <div className={styles.pasted}>

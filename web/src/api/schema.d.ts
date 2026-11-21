@@ -528,6 +528,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Store one file attached to a message (`session` BR-55): a PNG, JPEG, WebP or GIF image or a PDF, read from its content */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The file's name, encodeURIComponent'd */
+                    "x-file-name"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            responses: {
+                /** @description The file stored */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Attachment"];
+                    };
+                };
+                /** @description An empty body (attachment_empty) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A file over 10 MB (payload_too_large) */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Content that is no PNG, JPEG, WebP, GIF nor PDF, whatever its name (attachment_type_refused) */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/attachments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serve a file attached to a message */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file, its type from its content */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description No file of that id */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions": {
         parameters: {
             query?: never;
@@ -818,6 +935,7 @@ export interface paths {
                         prompt: string;
                         runId: string;
                         isNextAction?: boolean;
+                        attachments?: string[];
                     };
                 };
             };
@@ -829,7 +947,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description The prompt is blank, longer than 2000 characters or starts with « - », or the run id is missing */
+                /** @description The prompt is blank, longer than 2000 characters or starts with « - », the run id is missing, more than 5 files are attached, or one Selo Ops does not hold (attachment_unknown) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1888,7 +2006,7 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
-                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange */
+                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4084,6 +4202,13 @@ export interface components {
             web: string | null;
             installer: string | null;
         };
+        Attachment: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isImage: boolean;
+            path: string;
+        };
         Session: {
             id: string;
             projectId: string;
@@ -4410,6 +4535,12 @@ export interface components {
             kind: "image";
         } | {
             /** @enum {string} */
+            kind: "attachment";
+            id: string;
+            name: string;
+            isImage: boolean;
+        } | {
+            /** @enum {string} */
             kind: "tool";
             name: string;
             target: string | null;
@@ -4453,6 +4584,7 @@ export interface components {
             bugId?: string;
             landing?: string;
             model?: components["schemas"]["LaunchModel"];
+            attachments?: string[];
         };
         /** @enum {string|null} */
         LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;

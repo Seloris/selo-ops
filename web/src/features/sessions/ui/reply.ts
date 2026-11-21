@@ -40,6 +40,7 @@ const REPLY_ERRORS: Record<string, MessageKey> = {
   reply_copy: "sessions.reply.error.copy",
   reply_timeout: "sessions.reply.error.timeout",
   reply_failed: "sessions.reply.error.failed",
+  attachment_unknown: "sessions.attach.unknown",
 };
 
 // sessions-live FR-72: why a reply was refused or failed, in the page's words, Claude Code's own as the detail.

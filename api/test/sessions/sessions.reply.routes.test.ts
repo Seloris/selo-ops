@@ -6,6 +6,7 @@ import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionLinks, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
+import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildPendingFile, buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -333,6 +334,70 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(ctx.stops).toEqual([]);
     expect(ctx.resumes).toEqual([{ cwd: file.root, sessionId: file.sessionId, prompt: "Oui, commit" }]);
     expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: NEW_JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
+  });
+
+  describe("attachments", () => {
+    const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const upload = async (name: string) => attachmentSchema.parse((await request(ctx.app).post("/v1/attachments").set("X-File-Name", name).send(PNG).expect(201)).body);
+
+    it("appends each attached file's reference after the trimmed text", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+      const first = await upload("a.png");
+      const second = await upload("b.png");
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: " Regarde ", runId: run.id, attachments: [first.id, second.id] });
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(ctx.resumes).toEqual([{ cwd: file.root, sessionId: file.sessionId, prompt: `Regarde\n\n[attached: ${first.path}] [attached: ${second.path}]` }]);
+    });
+
+    it("appends a file attached twice once", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+      const first = await upload("a.png");
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Regarde", runId: run.id, attachments: [first.id, first.id] });
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(ctx.resumes).toEqual([{ cwd: file.root, sessionId: file.sessionId, prompt: `Regarde\n\n[attached: ${first.path}]` }]);
+    });
+
+    it("returns 400 for a sixth file, and resumes nothing", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+      const ids = await Promise.all([1, 2, 3, 4, 5, 6].map(async (n) => (await upload(`${String(n)}.png`)).id));
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Regarde", runId: run.id, attachments: ids });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(ctx.resumes).toEqual([]);
+    });
+
+    it("returns 400 attachment_unknown for a file Selo Ops does not hold, and stops nothing", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle();
+      seedRunning(file.sessionId);
+
+      // Act
+      const res = await reply(file.sessionId, { prompt: "Regarde", runId: run.id, attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(codeOf(res)).toBe("attachment_unknown");
+      expect(ctx.stops).toEqual([]);
+      expect(ctx.resumes).toEqual([]);
+    });
   });
 
   it("resumes a CLI session whose turn ended on a question in its text", async () => {

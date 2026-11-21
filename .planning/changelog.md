@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.74 — 2026-11-21
+
+- Ajouté — On joint des images (PNG, JPG, WebP, GIF) ou des PDF à « Répondre », à « Dev maintenant » et « Libre » et à la demande de « Nouvelle session », par glisser-déposer, collage ou le trombone « Joindre » ; Claude les lit, et la conversation les montre en vignettes. ([blueprint](blueprints/2026-11-21-chat-attachments.md))
+
 ## 0.73 — 2026-11-21
 
 - Modifié — Le journal des changements regroupe les entrées par jour, avec l'heure de la journée à côté de sa date, et chaque entrée livrée à une autre heure affiche la sienne (HH:MM:SS) ; la version passe sur les entrées.

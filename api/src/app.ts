@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import express from "express";
 import type { Database } from "./db/client.js";
+import { attachmentsRoutes } from "./features/attachments/attachments.routes.js";
+import { createAttachmentService } from "./features/attachments/attachments.service.js";
 import { bugsRoutes } from "./features/bugs/bugs.routes.js";
 import { createBugService } from "./features/bugs/bugs.service.js";
 import type { FolderOpener } from "./features/bugs/bugs.opener.js";
@@ -124,10 +126,12 @@ export interface AppContext {
   apiRestarter?: ApiRestarter | undefined;
   // `bug-monitor` BR-01, BR-06: Selo Ops' own checkout the monitor starts in, and the bug list's folder.
   bugMonitor: BugMonitorConfig;
+  // `session` BR-55: the files attached to messages, stored and served by Selo Ops; absolute.
+  attachmentsDir: string;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -135,6 +139,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const builds = createBuildService({ stateFile: rebuildStateFile, distDir, changelogFile: appChangelogFile, restarter: apiRestarter });
   app.use(healthRoutes({ clock, builds }));
   const opsExport = createOpsExportReader(opsDir, isFolderGone);
+  const attachments = createAttachmentService({ dir: attachmentsDir });
+  app.use(attachmentsRoutes({ attachments }));
   const questionRepository = createQuestionRepository(db);
   const sessionLinks = createSessionLinkRepository(db);
   const sessionLaunches = createSessionLaunchRepository(db);
@@ -170,7 +176,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     installedPlugins: createInstalledPluginReader(claudePluginsFile),
     claudeSettings,
     git: createGitDiffReader(),
-    conversations: createConversationReader(),
+    conversations: createConversationReader(attachmentsDir),
+    attachments,
     questionRuns: { runSessionIds: async () => new Set([...(await questionRepository.runSessionIds()), ...estimateRuns]) },
     launcher: sessionLauncher,
     appSettings,
@@ -200,7 +207,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // The bug service queues fixes to the monitor, which launches through the launch service, which marks a bug's fix
   // launched: the monitor is reached at call time, once built.
   const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, folderOpener, clock });
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, apiUrl, clock });
+  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, clock });
 
   // `researcher` BR-05: the questions and the agents are reached at call time, once built.
   const push = createPushService({

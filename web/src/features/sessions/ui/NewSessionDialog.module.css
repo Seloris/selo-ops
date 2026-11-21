@@ -825,3 +825,8 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* sessions-live FR-133: « Joindre » under the request. */
+.attach {
+  display: flex;
+}

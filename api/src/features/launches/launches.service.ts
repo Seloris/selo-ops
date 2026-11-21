@@ -3,6 +3,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import { jobIdOf } from "../sessions/sessions.links.js";
 import type { SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionOrchestratorRepository, SessionParentRepository } from "../sessions/sessions.repository.js";
 import type { Clock } from "../../shared/clock.js";
+import type { AttachmentService } from "../attachments/attachments.service.js";
 import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
@@ -37,6 +38,7 @@ export function createLaunchService({
   orchestrators,
   names,
   bugs,
+  attachments,
   apiUrl,
   clock,
 }: {
@@ -52,6 +54,8 @@ export function createLaunchService({
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   names: Pick<SessionNameRepository, "save">;
   bugs: Pick<BugService, "assertFixable" | "fixLaunched">;
+  // `session` BR-55: the references the command must carry for its attached files.
+  attachments: Pick<AttachmentService, "referencesOf">;
   // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
   apiUrl: string;
   clock: Clock;
@@ -79,6 +83,10 @@ export function createLaunchService({
     const target = projects.launchTarget(projectId, input.folder);
     const name = remoteControlNameOf(target.name, input.title);
     if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);
+    // `session` BR-55: the page writes each reference into the command (sessions-live FR-47 shows what runs); each one checked there.
+    for (const reference of attachments.referencesOf(input.attachments ?? [])) {
+      if (!input.command.includes(reference)) throw new AppError(400, "attachment_not_in_command", `The command lacks ${reference}`);
+    }
     // `session` BR-47: only a worktree the project's entries name.
     const landed = input.landing === undefined ? null : projects.landingEntry(projectId, input.landing);
     // `session` BR-49: one landing session per worktree and commit, whoever asks.

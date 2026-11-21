@@ -298,6 +298,13 @@ describe("requestText", () => {
     expect(requestText(buildSession({ request: "" }))).toBe("Demande non lisible dans l’export");
     expect(requestText(buildSession({ request: "", isRequestImage: true }))).toBe("Image seule, sans texte");
   });
+
+  it("hides the references of attached files, a cut one included (sessions-live FR-24, `session` BR-55)", () => {
+    // Act, Assert
+    expect(requestText(buildSession({ request: "Vois l'écran\n\n[attached: C:\\d\\a.png] [attached: C:\\d\\b.pdf]" }))).toBe("Vois l'écran");
+    expect(requestText(buildSession({ request: "/selo-flow:pilot Vois [attached: C:\\d\\a.png] — fastlane" }))).toBe("/selo-flow:pilot Vois — fastlane");
+    expect(requestText(buildSession({ request: "Vois [attached: C:\\d\\a", isRequestCut: true }))).toBe("Vois…");
+  });
 });
 
 describe("a landing session's title (`session` BR-53)", () => {

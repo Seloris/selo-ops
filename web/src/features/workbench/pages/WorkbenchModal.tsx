@@ -28,6 +28,7 @@ import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/use
 import { FilesWindow } from "../../sessions/ui/FilesWindow.tsx";
 import { buildFileTree, orderedFiles } from "../../sessions/ui/fileTree.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
+import { uploadAttachment } from "../../sessions/data/uploadAttachment.ts";
 import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
@@ -202,8 +203,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     return card && <RecapCard card={card} onOpenSession={(id) => void navigate(`/?session=${encodeURIComponent(id)}`)} />;
   };
   const multiStates = multiActionStates({ where: "workbench", target: devSession, hasDevAgent: typeof devAgentId === "string", isCliOff: fixBlock !== null, isAgentOff: agent?.isEnabled === false, project: project?.name ?? "" });
-  const sendMulti: ComponentProps<typeof MultiActionInput>["onSend"] = (action, text, onSent) =>
-    multi.send(action, text, devSession, () => {
+  const sendMulti: ComponentProps<typeof MultiActionInput>["onSend"] = (action, text, attachments, onSent) =>
+    multi.send(action, text, attachments, devSession, () => {
       onSent();
       if (isReply(action)) showToast(t("sessions.toast.replied"), "done", t("sessions.toast.repliedHint"));
       else showToast(t(`workbench.multi.toast.${action}`), "done");
@@ -346,9 +347,21 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     showToast(t(isCopied ? "bugs.toast.copiedId" : "bugs.toast.copyFailed"), isCopied ? "done" : "danger");
   };
   // `workbench` FR-09: the session started closes the window; a failed start keeps it open.
-  const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, name, model }: LaunchRequest) =>
+  const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, name, model, attachments }: LaunchRequest) =>
     launch.mutate(
-      { projectId: target.id, body: { folder, command, title, isAutoMode, isOrchestrator: isOrchestrator === true, ...(name === undefined ? {} : { name }), ...(model === undefined ? {} : { model }) } },
+      {
+        projectId: target.id,
+        body: {
+          folder,
+          command,
+          title,
+          isAutoMode,
+          isOrchestrator: isOrchestrator === true,
+          ...(name === undefined ? {} : { name }),
+          ...(model === undefined ? {} : { model }),
+          ...(attachments === undefined ? {} : { attachments }),
+        },
+      },
       {
         onSuccess: () => {
           setLaunching(null);
@@ -609,6 +622,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               isPending={multi.isPending}
               error={multi.failure && { action: multi.failure.action, text: multiErrorText(multi.failure.action, multi.failure.code, multi.failure.message) }}
               onSend={sendMulti}
+              onUpload={uploadAttachment}
             />
           </div>
           <div className={styles.tabs}>
@@ -680,6 +694,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           onProjectShown={shownQuestions.onProjectShown}
           onRecapOpen={() => launch.reset()}
           onLaunch={startSession}
+          onUpload={uploadAttachment}
           onClose={() => {
             if (!launch.isPending) setLaunching(null);
           }}

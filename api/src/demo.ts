@@ -27,6 +27,8 @@ const folders = {
   scratchDir: join(demoDir, "scratch"),
   // Always its own: the demo seeds its bug list, never a real one (BUGS_DIR).
   bugsDir: join(demoDir, "scratch", "bugs"),
+  // `session` BR-55: the files attached to a seeded message.
+  attachmentsDir: join(demoDir, "attachments"),
 };
 const db = openDatabase();
 await migrateDatabase(db);
@@ -34,6 +36,6 @@ await seedDemo(db, systemClock, folders);
 const { opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile } = folders;
 // The same depth from src/ and dist/, as the health route reads it.
 const update = seedDemoUpdate(join(demoDir, "update"), readVersion(new URL("../../VERSION", import.meta.url)), systemClock.now());
-createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator: createDemoEstimator(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE ?? update.stateFile, distDir: update.distDir, appChangelogFile: update.changelogFile, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } }).listen(port, "127.0.0.1", () => {
+createApp({ db, clock: systemClock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator: createDemoEstimator(), sessionLauncher: createDemoLauncher(), sessionStopper: createDemoStopper(), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(systemClock), folderOpener: demoFolderOpener, allowedHosts: readConfig().allowedHosts, rebuildStateFile: readConfig().REBUILD_STATE_FILE ?? update.stateFile, distDir: update.distDir, appChangelogFile: update.changelogFile, apiUrl: `http://127.0.0.1:${String(port)}`, bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir }, attachmentsDir: folders.attachmentsDir }).listen(port, "127.0.0.1", () => {
   console.log(`api demo listening on http://127.0.0.1:${port}, reading ${demoDir}`);
 });

@@ -16,7 +16,8 @@ export function useMultiAction(projectId: string | null) {
   const launchQa = useLaunchQaMutation(projectId ?? "");
   const [failure, setFailure] = useState<{ action: MultiAction; code: string | null; message: string } | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
-  const send = (action: MultiAction, text: string, target: { id: string; runId: string } | null, onSent: () => void) => {
+  // `attachments`: a reply's attached files (sessions-live FR-133); the other actions take none.
+  const send = (action: MultiAction, text: string, attachments: string[], target: { id: string; runId: string } | null, onSent: () => void) => {
     setFailure(null);
     setTargetId(target?.id ?? null);
     const callbacks = {
@@ -24,7 +25,7 @@ export function useMultiAction(projectId: string | null) {
       onError: (error: Error) => setFailure({ action, code: error instanceof ActionFailure || error instanceof WorkbenchFailure ? error.code : null, message: error.message }),
     };
     if (isReply(action)) {
-      if (target !== null) reply.mutate({ id: target.id, prompt: action === "free" ? freeRequestOf(text) : text, runId: target.runId }, callbacks);
+      if (target !== null) reply.mutate({ id: target.id, prompt: action === "free" ? freeRequestOf(text) : text, runId: target.runId, attachments }, callbacks);
     } else if (action === "idea") addIdea.mutate(text, callbacks);
     else if (action === "bug") handOff.mutate({ title: cutTitle(text), request: bugRequestOf(text) }, callbacks);
     else if (action === "qa") launchQa.mutate({ mode: "targeted", request: text }, callbacks);

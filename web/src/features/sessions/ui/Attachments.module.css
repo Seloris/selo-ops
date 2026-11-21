@@ -1,0 +1,88 @@
+.drop {
+  display: grid;
+  gap: 8px;
+  border-radius: var(--radius-control);
+}
+
+/* sessions-live FR-133: outlined while a file is dragged over it. */
+.drop[data-dragging] {
+  outline: 2px dashed var(--control-border-on);
+  outline-offset: 4px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.thumb {
+  align-self: flex-start;
+  display: block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 220px;
+  padding: 4px 10px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: inherit;
+  font-size: 0.85em;
+  text-decoration: none;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storing {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.refusal {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85em;
+}
+
+.picker {
+  display: none;
+}
+
+.item > .thumb,
+.item > .chip {
+  align-self: center;
+}

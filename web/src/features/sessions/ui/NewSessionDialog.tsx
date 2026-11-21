@@ -46,6 +46,7 @@ import {
   shownCommandOf,
   type LaunchRequest,
   usesBlueprint,
+  sendsAttachments,
   type NewSessionForm,
   type NewSessionPrefs,
   type PilotLane,
@@ -59,6 +60,8 @@ import { ActionFailure } from "../data/actionFailure.ts";
 import type { Agent } from "../data/sessionView.ts";
 import { actionErrorText } from "./sessionText.ts";
 import { launchModelOf, optionOf, pickedOrPreset, presetModelOptions, recapPreset, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
+import { AttachButton, AttachmentDrop } from "./Attachments.tsx";
+import { useAttachments, type UploadAttachment } from "./useAttachments.ts";
 import styles from "./NewSessionDialog.module.css";
 
 const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill.${skill}.${part}` as MessageKey;
@@ -130,6 +133,7 @@ export function NewSessionDialog({
   onProjectShown,
   agents,
   models,
+  onUpload,
 }: {
   // null while the projects are read.
   projects: ProjectOverview[] | null;
@@ -154,6 +158,8 @@ export function NewSessionDialog({
   agents?: AgentPicker | undefined;
   // FR-61: the models the recap's « Modèle » presets and offers (`settings` BR-11, BR-12); undefined while unread: none sent.
   models?: LaunchModels | undefined;
+  // FR-133: stores a file attached to the request.
+  onUpload: UploadAttachment;
 }) {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [form, setForm] = useState<NewSessionForm>({ ...EMPTY_FORM, mode: prefs.mode, card: prefs.card, newWorktree: prefs.newWorktree, ...preset });
@@ -181,12 +187,16 @@ export function NewSessionDialog({
   const isFolderOff = projects !== null && folder !== null && projectId === null && projectOfFolder(folder, list) === null;
   const blueprints = project ? buildableBlueprints(project) : [];
   const mockups = project?.mockups ?? [];
-  const command = commandOf(form);
+  // FR-133: the request's files, kept across the modes and the recap, hidden and not sent while a blueprint replaces it.
+  const attachments = useAttachments(onUpload);
+  const takesFiles = sendsAttachments(form);
+  const sent: NewSessionForm = { ...form, attachments: takesFiles ? attachments.paths : [] };
+  const command = commandOf(sent);
   // FR-90, FR-96: the free session's exchange after the request, then an orchestrator's Selo Ops instructions
   // (`session` BR-39), said in the foot and the recap.
   const isOrchestrator = isOrchestratorForm(form);
   const exchange = attachedExchange(form);
-  const shownCommand = shownCommandOf(form);
+  const shownCommand = shownCommandOf(sent);
   // FR-61: « Modèle des orchestrateurs » for an orchestrator, « Modèle des sessions » otherwise.
   const presetModel = recapPreset(models, isOrchestrator);
   const model = pickedOrPreset(pickedModel, presetModel);
@@ -202,7 +212,7 @@ export function NewSessionDialog({
     setAwaited(null);
     setForm((f) => ({ ...f, agent: awaited }));
   }
-  const isReady = project !== null && canOpen(form) && canStartUnder(form, agentChoices);
+  const isReady = project !== null && canOpen(sent) && canStartUnder(form, agentChoices) && !(takesFiles && attachments.isStoring);
 
   // FR-45: « Questions » preset with the project's when the window opens and when « Dans » changes, then as chosen.
   const shownId = project?.id ?? null;
@@ -251,16 +261,22 @@ export function NewSessionDialog({
         ...(parent ? { parentSessionId: parent.sessionId } : {}),
         ...(launchName === undefined ? {} : { name: launchName }),
         ...(model === undefined ? {} : { model }),
+        ...(sent.attachments.length > 0 ? { attachments: attachments.ids } : {}),
       });
     }
   };
 
   const requestArea = (label: string, placeholder: string, isBig = false) => (
-    <Field label={label} error={null}>
-      {(control) => (
-        <TextArea {...control} value={form.request} autoFocus rows={isBig ? 4 : 3} placeholder={placeholder} onChange={(event) => update({ request: event.target.value })} />
-      )}
-    </Field>
+    <AttachmentDrop attachments={attachments}>
+      <Field label={label} error={null}>
+        {(control) => (
+          <TextArea {...control} value={form.request} autoFocus rows={isBig ? 4 : 3} placeholder={placeholder} onChange={(event) => update({ request: event.target.value })} />
+        )}
+      </Field>
+      <div className={styles.attach}>
+        <AttachButton attachments={attachments} />
+      </div>
+    </AttachmentDrop>
   );
 
   const option = (label: string, flag: string, hint: string, checked: boolean, onChange: (on: boolean) => void, disabled = false) => (

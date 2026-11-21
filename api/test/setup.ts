@@ -430,6 +430,8 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
   const settings = createSettingsFile();
   const buildState = createBuildStateFile();
   const bugs = createBugsDir();
+  // `session` BR-55: the attachments folder, emptied by reset().
+  const attachmentsDir = mkdtempSync(join(tmpdir(), "selo-ops-attachments-"));
   const restarter = createFakeRestarter();
   const estimates = createFakeRunner();
   const launcher = createFakeLauncher();
@@ -469,6 +471,7 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     ...(withoutRestarter ? {} : { apiRestarter: restarter.restarter }),
     apiUrl: API_URL,
     bugMonitor: { root: join(code.dir, BUG_MONITOR_ROOT), bugsDir: bugs.dir },
+    attachmentsDir,
   });
   const seed = {
     ...ops.seed,
@@ -506,7 +509,8 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     settings.clear();
     buildState.clear();
     bugs.clear();
+    rmSync(attachmentsDir, { recursive: true, force: true });
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation, useSearchParams } from "react-router";
 import { AppHeaderContext } from "../../../shared/lib/appHeader.ts";
 import { DictationContext } from "../../../shared/lib/dictation.ts";
@@ -95,6 +95,22 @@ export function AppLayout() {
   const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
   const [endSlot, setEndSlot] = useState<HTMLElement | null>(null);
   const headerContext = useMemo(() => ({ setHidden: setHeaderHidden, slots: { start: startSlot, end: endSlot } }), [startSlot, endSlot]);
+
+  // `session` BR-55: a file dropped outside a drop target would make the browser (WebView2 in the desktop app) open it
+  // in place of the page, losing what was typed; the drop targets handle theirs first.
+  useEffect(() => {
+    const refuse = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes("Files") || event.defaultPrevented) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", refuse);
+    window.addEventListener("drop", refuse);
+    return () => {
+      window.removeEventListener("dragover", refuse);
+      window.removeEventListener("drop", refuse);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const header = headerRef.current;

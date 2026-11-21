@@ -24,6 +24,7 @@ import {
   projectOfFolder,
   shownCommandOf,
   withoutExchange,
+  sendsAttachments,
   type Blueprint,
   type Mockup,
   type NewSessionForm,
@@ -221,6 +222,35 @@ describe("commandOf in « Avancé » (sessions-live FR-46, FR-47)", () => {
     expect(commandOf(form({ skill: "fastlane", request: "x", mockupFile: "m.html", iterate: true }))).toBe("/selo-flow:fastlane x — mockup m.html — iterate");
     expect(commandOf(form({ skill: "blueprint", request: "x", mockupFile: "m.html" }))).toBe("/selo-flow:blueprint x — mockup m.html");
     expect(commandOf(form({ skill: "pilot", request: "x", mockupFile: "m.html" }))).toBe("/selo-flow:pilot x");
+  });
+});
+
+describe("attached files in the command (sessions-live FR-47, FR-133, `session` BR-55)", () => {
+  const attachments = ["C:\\data\\a\\shot.png", "C:\\data\\b\\spec.pdf"];
+  const refs = "[attached: C:\\data\\a\\shot.png] [attached: C:\\data\\b\\spec.pdf]";
+
+  it("puts each file's reference right after the request, before every flag and the questions", () => {
+    expect(commandOf(simple({ request: "x", attachments }))).toBe(`/selo-flow:pilot x ${refs} — fastlane --questions all`);
+    expect(commandOf(simple({ card: "grill", request: "x", attachments }))).toBe(`/selo-flow:grill x ${refs}`);
+    expect(commandOf(simple({ card: "question", request: "x", attachments }))).toBe(`x ${refs}`);
+  });
+
+  it("puts them after the request's files in « Avancé »", () => {
+    expect(commandOf(form({ skill: "fastlane", request: "x", touches: ["a.md"], iterate: true, attachments }))).toBe(`/selo-flow:fastlane x @a.md ${refs} — iterate`);
+  });
+
+  it("leaves them out when a blueprint takes the request's place", () => {
+    const resume = { kind: "blueprint", file: "b.md", isWorktreeOnly: false } as const;
+    expect(commandOf(simple({ resume, attachments }))).toBe("/selo-flow:pilot b.md --questions all");
+    expect(commandOf(form({ skill: "build", blueprintFile: "b.md", attachments }))).toBe("/selo-flow:build b.md");
+    expect(sendsAttachments(simple({ resume }))).toBe(false);
+    expect(sendsAttachments(form({ skill: "build" }))).toBe(false);
+    expect(sendsAttachments(form({ skill: "free" }))).toBe(true);
+  });
+
+  it("refuses files with no text, even where the request is optional", () => {
+    expect(canOpen(form({ skill: "review", attachments }))).toBe(false);
+    expect(canOpen(form({ skill: "review" }))).toBe(true);
   });
 });
 

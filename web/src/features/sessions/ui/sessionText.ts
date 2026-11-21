@@ -246,7 +246,9 @@ export function requestText(s: Session): string {
   const merge = s.isLanding ? mergeTitleOf(s.request) : null;
   if (merge !== null) return merge;
   if (!s.request) return t(s.isRequestImage ? "sessions.request.image" : "sessions.request.empty");
-  return s.isRequestCut ? `${s.request}…` : s.request;
+  // sessions-live FR-24, `session` BR-55: an attached file's reference never shows, one cut by the export included.
+  const request = s.request.replace(/\s*\[attached: [^\]]*(\]|$)/g, "");
+  return s.isRequestCut ? `${request}…` : request;
 }
 
 // sessions-live FR-86: the name the person gave the session, else its request; on Sessions live only.

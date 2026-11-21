@@ -103,6 +103,39 @@ describe("conversation reader", () => {
     expect(messages[0]?.parts).toEqual([{ kind: "image" }, { kind: "text", text: "What is it?" }]);
   });
 
+  describe("attachments (`session` BR-55)", () => {
+    const attachmentsDir = join(dir, "attachments");
+    const IMAGE_ID = "5b7d2c1e-8f3a-4e6b-9c0d-1a2b3c4d5e6f";
+    const PDF_ID = "9e8f7a6b-5c4d-4e3f-8a2b-1c0d9e8f7a6b";
+
+    it("turns each reference to a file of the attachments folder into an attachment part, after the text", () => {
+      // Arrange
+      const path = transcript([prompt(`Regarde ça\n\n[attached: ${join(attachmentsDir, IMAGE_ID, "capture.png")}] [attached: ${join(attachmentsDir, PDF_ID, "facture d’octobre.pdf")}]`)]);
+
+      // Act
+      const page = createConversationReader(attachmentsDir).read(path, {});
+
+      // Assert
+      expect(page?.messages[0]?.parts).toEqual([
+        { kind: "text", text: "Regarde ça" },
+        { kind: "attachment", id: IMAGE_ID, name: "capture.png", isImage: true },
+        { kind: "attachment", id: PDF_ID, name: "facture d’octobre.pdf", isImage: false },
+      ]);
+    });
+
+    it("leaves a reference to a path outside the attachments folder as text", () => {
+      // Arrange
+      const foreign = `Regarde [attached: ${join(dir, "elsewhere", IMAGE_ID, "capture.png")}]`;
+      const path = transcript([prompt(foreign)]);
+
+      // Act
+      const page = createConversationReader(attachmentsDir).read(path, {});
+
+      // Assert
+      expect(page?.messages[0]?.parts).toEqual([{ kind: "text", text: foreign }]);
+    });
+  });
+
   it("never gives as messages the tool results nor what Claude Code writes in the person's name", () => {
     // Arrange
     const path = transcript([

@@ -30,6 +30,7 @@ async function demoApp() {
     codeDir: join(dir, "code"),
     scratchDir: join(dir, "scratch"),
     bugsDir: join(dir, "scratch", "bugs"),
+    attachmentsDir: join(dir, "attachments"),
   };
   const db = openDatabase();
   await migrateDatabase(db);
@@ -431,7 +432,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(latest.messages).toHaveLength(200);
     expect(latest.before).not.toBeNull();
     const parts = [...older.messages, ...latest.messages].flatMap((m) => m.parts);
-    expect(new Set(parts.map((p) => p.kind))).toEqual(new Set(["text", "pasted", "image", "tool"]));
+    expect(new Set(parts.map((p) => p.kind))).toEqual(new Set(["text", "pasted", "image", "tool", "attachment"]));
     expect(older.messages[0]?.parts).toEqual([{ kind: "text", text: "/selo-flow:build .planning/blueprints/2026-11-14-monthly-balance.md" }]);
     expect(older.before).toBeNull();
     expect(ofOutside.messages.length).toBeGreaterThan(0);

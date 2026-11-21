@@ -3,6 +3,7 @@
 node_modules/
 dist/
 **/.data/pglite/
+**/.data/attachments/
 # desktop (Tauri)
 desktop/src-tauri/target/
 desktop/src-tauri/gen/

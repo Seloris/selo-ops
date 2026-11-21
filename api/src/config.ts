@@ -23,9 +23,11 @@ const envSchema = z.object({
   SELO_DESKTOP_EXE: z.string().min(1).optional(),
   // `bug-monitor` BR-06: the bug list's folder; this checkout's `.claude/local/bugs` by default.
   BUGS_DIR: z.string().min(1).optional(),
+  // `session` BR-55: the files attached to messages; beside the data folder by default, never the ops export.
+  ATTACHMENTS_DIR: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; claudeCredentialsFile: string; rebuildStateFile: string; distDir: string; appChangelogFile: string; apiUrl: string; bugMonitor: { root: string; bugsDir: string } };
+export type Config = z.infer<typeof envSchema> & { allowedHosts: string[]; opsDir: string; claudeSessionsDir: string; claudeProjectsDir: string; claudeJobsDir: string; claudePluginsFile: string; claudeSettingsFile: string; claudeCredentialsFile: string; rebuildStateFile: string; distDir: string; appChangelogFile: string; apiUrl: string; attachmentsDir: string; bugMonitor: { root: string; bugsDir: string } };
 
 // The repository the running API comes from, two folders above this file in src/ and in dist/ alike.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -57,6 +59,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     appChangelogFile: join(REPO_ROOT, CHANGELOG_FILE),
     // `session` BR-39: the address an orchestrator posts its children to.
     apiUrl: `http://${parsed.API_HOST === "0.0.0.0" ? "127.0.0.1" : parsed.API_HOST}:${String(parsed.PORT)}`,
+    // `session` BR-55: absolute, since a message's reference names the file's path.
+    attachmentsDir: resolve(parsed.ATTACHMENTS_DIR ?? join(dirname(parsed.PGLITE_DIR), "attachments")),
     // `bug-monitor` BR-01, BR-06: the monitor starts in this checkout and writes its bug list beside Selo Ops' other local
     // files that git ignores.
     bugMonitor: { root: REPO_ROOT, bugsDir: parsed.BUGS_DIR ?? join(REPO_ROOT, ".claude", "local", "bugs") },

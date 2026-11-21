@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { agentModelSchema } from "../settings/settings.models.js";
 import { TODO_ID } from "../todos/todos.file.js";
@@ -338,6 +339,8 @@ export const replyBodySchema = z.object({
   // sessions-live FR-89: the prompt is the run's « Action suivante », launched « Dans cette session »; never inferred from
   // the prompt, so a free reply is never marked.
   isNextAction: z.boolean().optional(),
+  // `session` BR-55: the files attached, their references after the text.
+  attachments: attachmentIdsSchema.optional(),
 });
 export type ReplyBody = z.infer<typeof replyBodySchema>;
 
@@ -387,6 +390,8 @@ const conversationPartSchema = z
     z.object({ kind: z.literal("text"), text: z.string() }),
     z.object({ kind: z.literal("pasted"), text: z.string() }),
     z.object({ kind: z.literal("image") }),
+    // `session` BR-55: a file attached from Selo Ops, its reference not shown.
+    z.object({ kind: z.literal("attachment"), id: z.string(), name: z.string(), isImage: z.boolean() }),
     // `target`: the file, the command's first line, the pattern, the URL, the subagent's task or the skill; null when none.
     z.object({ kind: z.literal("tool"), name: z.string(), target: z.string().nullable() }),
   ])
@@ -550,7 +555,7 @@ registry.registerPath({
   request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: replyBodySchema } } } },
   responses: {
     204: { description: "The session resumed under its own id" },
-    400: problem("The prompt is blank, longer than 2000 characters or starts with « - », or the run id is missing"),
+    400: problem("The prompt is blank, longer than 2000 characters or starts with « - », the run id is missing, more than 5 files are attached, or one Selo Ops does not hold (attachment_unknown)"),
     404: problem("The session is neither in the export, nor running outside selo, nor launched by Selo Ops in the last hour"),
     409: problem(
       "« Lancer les sessions en CLI » is off (cli_launch_off), the current run is not the one sent (run_changed), the session can no longer be resumed (not_resumable), its job id is unknown (no_job_id), a stop of it is under way (already_stopped), or a reply to its current run is under way or was sent (reply_in_progress)",

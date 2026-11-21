@@ -68,6 +68,7 @@ const app = createApp({
   apiRestarter: config.SELO_DESKTOP_EXE === undefined ? undefined : createDesktopRestarter({ exe: config.SELO_DESKTOP_EXE }),
   apiUrl: config.apiUrl,
   bugMonitor: config.bugMonitor,
+  attachmentsDir: config.attachmentsDir,
 });
 serve(app);
 console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);

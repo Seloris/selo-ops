@@ -68,6 +68,7 @@ import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWai
 import { isResolvedCode, sentOutcomeOf, type WaitOutcome } from "../ui/waits.ts";
 import type { WaitAnswers } from "../ui/WaitList.tsx";
 import { replyBlockText, replyErrorText, replyOptions } from "../ui/reply.ts";
+import { uploadAttachment } from "../data/uploadAttachment.ts";
 import type { InlineReply } from "../ui/InlineReply.tsx";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
 import { useFetchProjects, useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
@@ -521,9 +522,9 @@ export function SessionsLivePage() {
   // gets its toast; FR-126's fields share it.
   const replyErrorOf = (id: string) =>
     reply.isError && reply.variables?.id === id ? (reply.error instanceof ActionFailure ? replyErrorText(reply.error.code, reply.error.message) : errorText(reply.error)) : null;
-  const sendReply = (s: Session, prompt: string, onSent: () => void) =>
+  const sendReply = (s: Session, prompt: string, attachments: string[], onSent: () => void) =>
     reply.mutate(
-      { id: s.id, prompt, runId: s.runId },
+      { id: s.id, prompt, runId: s.runId, attachments },
       {
         onSuccess: () => {
           onSent();
@@ -538,7 +539,8 @@ export function SessionsLivePage() {
       isPending: reply.isPending,
       reason: replyBlockText(s.replyBlock),
       error: replyErrorOf(s.id),
-      onSend: (prompt: string, onSent: () => void) => sendReply(s, prompt, onSent),
+      onSend: (prompt: string, attachments: string[], onSent: () => void) => sendReply(s, prompt, attachments, onSent),
+      onUpload: uploadAttachment,
     };
   };
   const inlineReply: InlineReply = {
@@ -551,7 +553,7 @@ export function SessionsLivePage() {
     pendingId: reply.isPending ? (reply.variables?.id ?? null) : null,
     errorOf: replyErrorOf,
     onSend: (key, s, prompt, onSent) =>
-      sendReply(s, prompt, () => {
+      sendReply(s, prompt, [], () => {
         onSent();
         setInlineReplyKey((open) => (open === key ? null : open));
       }),
@@ -569,8 +571,9 @@ export function SessionsLivePage() {
       replyOptions: replyOptions(s),
       isPending: multi.isPending && isOwn,
       error: failure && { action: failure.action, text: multiErrorText(failure.action, failure.code, failure.message) },
-      onSend: (action: MultiAction, text: string, onSent: () => void) =>
-        multi.send(action, text, s, () => {
+      onUpload: uploadAttachment,
+      onSend: (action: MultiAction, text: string, attachments: string[], onSent: () => void) =>
+        multi.send(action, text, attachments, s, () => {
           onSent();
           showToast(isReply(action) ? { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") } : { title: t(`workbench.multi.toast.${action}`), tone: "done" });
         }),
@@ -1046,7 +1049,7 @@ export function SessionsLivePage() {
   };
 
   // sessions-live FR-62: a session started closes the window; a failed start keeps it open with its error.
-  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, parentSessionId, name, model }: LaunchRequest) => {
+  const startSession = ({ project, folder, command, title, isAutoMode, isOrchestrator, freeSessionId, parentSessionId, name, model, attachments }: LaunchRequest) => {
     launch.mutate(
       {
         projectId: project.id,
@@ -1060,6 +1063,7 @@ export function SessionsLivePage() {
           ...(parentSessionId === undefined ? {} : { parentSessionId }),
           ...(name === undefined ? {} : { name }),
           ...(model === undefined ? {} : { model }),
+          ...(attachments === undefined ? {} : { attachments }),
         },
       },
       {
@@ -1540,6 +1544,7 @@ export function SessionsLivePage() {
           onProjectShown={shownQuestions.onProjectShown}
           onRecapOpen={() => launch.reset()}
           onLaunch={startSession}
+          onUpload={uploadAttachment}
           agents={agentPicker}
           models={launchModels}
           // A start under way finishes in the window: its toast or its error stays seen.

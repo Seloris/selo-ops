@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
+import type { AttachmentService } from "../attachments/attachments.service.js";
 import { LaunchError, type SessionLauncher } from "../launches/launches.launcher.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
@@ -606,6 +607,7 @@ export function createSessionService({
   claudeSettings,
   git,
   conversations,
+  attachments,
   questionRuns,
   launcher,
   appSettings,
@@ -642,6 +644,8 @@ export function createSessionService({
   claudeSettings: Pick<SettingsFile, "read">;
   git: GitDiffReader;
   conversations: ConversationReader;
+  // `session` BR-55: the references of a reply's attached files.
+  attachments: Pick<AttachmentService, "referencesOf">;
   // The runs answering questions, never listed (`session` BR-12).
   questionRuns: { runSessionIds(): Promise<Set<string>> };
   // Resumes a CLI session with a reply (`session` BR-29).
@@ -960,7 +964,10 @@ export function createSessionService({
     },
 
     // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée » until the resume goes.
-    async reply(id: string, { prompt, runId, isNextAction }: ReplyBody): Promise<void> {
+    async reply(id: string, { prompt, runId, isNextAction, attachments: attached = [] }: ReplyBody): Promise<void> {
+      // `session` BR-55: checked before anything stops the session.
+      const references = attachments.referencesOf(attached);
+      const resumePrompt = references.length === 0 ? prompt : `${prompt}\n\n${references.join(" ")}`;
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
       if (replying.has(id) || repliedRun.get(id) === runId) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
@@ -1003,7 +1010,7 @@ export function createSessionService({
         let resumed;
         try {
           const cwd = file === undefined ? session.folder : resumeFolderOf(file.root, file.transcriptPath ?? outsideSessions.exportTranscript(file));
-          resumed = await launcher.resume({ cwd, sessionId: id, prompt });
+          resumed = await launcher.resume({ cwd, sessionId: id, prompt: resumePrompt });
         } catch (error) {
           throw toReplyAppError(error);
         }

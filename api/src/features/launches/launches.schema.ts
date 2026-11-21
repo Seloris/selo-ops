@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
 import { WORKTREE_NAME } from "../projects/projects.landings.js";
 import { NAME_MAX } from "../sessions/sessions.schema.js";
@@ -39,6 +40,8 @@ export const launchSessionSchema = z
     landing: z.string().regex(WORKTREE_NAME).optional(),
     // `session` BR-50: the session's model, null for « Selon Claude Code »; absent, « Modèle des sessions » (`settings` BR-11).
     model: launchModelSchema.optional(),
+    // `session` BR-55: the files attached to the request, each one's reference already in the command.
+    attachments: attachmentIdsSchema.optional(),
   })
   .meta({ id: "LaunchSession" });
 
@@ -68,7 +71,7 @@ registry.registerPath({
   request: { params: launchParamsSchema, body: { content: { "application/json": { schema: launchSessionSchema } } } },
   responses: {
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
-    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange"),
+    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)"),
     404: problem("No such project, no such free session, no such bug, or no landing entry for that worktree"),
     409: problem("« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running)"),
     422: problem("A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)"),

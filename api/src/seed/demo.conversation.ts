@@ -19,7 +19,13 @@ const TOOLS: [string, Record<string, unknown>][] = [
   ["TodoWrite", { todos: [] }],
 ];
 
-export function seedConversation(projectsDir: string, file: SessionFile, now: number, newestAge: number): void {
+// A 1×1 PNG and a one-page PDF, real enough for the browser to show.
+const ATTACHMENTS = [
+  { id: "5b7d2c1e-8f3a-4e6b-9c0d-1a2b3c4d5e6f", name: "tableau-mobile.png", content: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") },
+  { id: "9e8f7a6b-5c4d-4e3f-8a2b-1c0d9e8f7a6b", name: "facture-octobre.pdf", content: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n") },
+];
+
+export function seedConversation(projectsDir: string, file: SessionFile, now: number, newestAge: number, attachmentsDir: string): void {
   const lines: Record<string, unknown>[] = [];
   // Each step's number, turned into a time once they are all counted: three minutes apart, the last `newestAge` seconds ago.
   let tick = 0;
@@ -54,6 +60,15 @@ export function seedConversation(projectsDir: string, file: SessionFile, now: nu
     }
   }
   user("<system-reminder>The task tools haven't been used recently.</system-reminder>", { isMeta: true });
+  // `session` BR-55: a reply sent from Selo Ops with an image and a PDF, their files in the demo's attachments folder.
+  const references = ATTACHMENTS.map(({ id, name, content }) => {
+    mkdirSync(join(attachmentsDir, id), { recursive: true });
+    writeFileSync(join(attachmentsDir, id, name), content);
+    return `[attached: ${join(attachmentsDir, id, name)}]`;
+  });
+  user(`Voici la capture du tableau et la facture d’octobre.\n\n${references.join(" ")}`);
+  reply("msg_attached", { type: "text", text: "Je lis la capture et la facture." }, { type: "tool_use", id: "t_attached", name: "Read", input: { file_path: join(attachmentsDir, ATTACHMENTS[0]?.id ?? "", ATTACHMENTS[0]?.name ?? "") } });
+  result("t_attached");
   user("Parfait. Quelle question te reste-t-il ?");
   reply("msg_last", thinking(""), { type: "text", text: "Une seule : un avoir émis le mois suivant doit-il corriger le solde du mois de la facture, ou celui de son émission ?" });
   // `session` BR-45: the last call's usage, the context size the list shows.

@@ -1,5 +1,6 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { ValidationError } from "../../shared/errors.js";
+import { isImageName } from "../attachments/attachments.service.js";
 import { relayedMessageOf } from "./sessions.transcript.js";
 import type { Conversation, ConversationMessage, ConversationPart, ConversationQuery } from "./sessions.schema.js";
 
@@ -210,36 +211,67 @@ function readPage(fd: number, end: number): Omit<Conversation, "isAvailable"> {
   return { messages: page, before: page[0]?.offset ?? null };
 }
 
-export function createConversationReader(): ConversationReader {
-  return {
-    read: (path, { before, from }) => {
-      let fd: number;
-      try {
-        fd = openSync(path, "r");
-      } catch {
-        return null;
-      }
-      try {
-        const { size } = fstatSync(fd);
-        const offset = from ?? before;
-        // Every offset the thread gives is a line's start: anything else is the caller's.
-        if (offset !== undefined && (offset > size || (offset > 0 && readAt(fd, offset - 1, offset)[0] !== NEWLINE))) {
-          throw new ValidationError({ [from !== undefined ? "query.from" : "query.before"]: ["Not at a line start of the transcript"] });
-        }
-        if (from !== undefined) {
-          // shortcut: the refresh reads its whole span each time (the page shown and what came after), fine for a
-          // local transcript; cache it by size when a thread left open for hours weighs too much.
-          return { messages: messagesOf(itemsOf(readAt(fd, from, size), from)), before: from > 0 ? from : null };
-        }
-        // The end of the file, minus a line still being written, else the oldest page shown.
-        return readPage(fd, before ?? size);
-      } catch (error) {
-        if (error instanceof ValidationError) throw error;
-        // locked or gone between the open and the read: unavailable until the next read
-        return null;
-      } finally {
-        closeSync(fd);
-      }
-    },
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// `session` BR-55: a reference to a file of Selo Ops' attachments folder becomes its own part; any other stays text.
+function attachmentSplitter(dir: string): (message: ConversationMessage) => ConversationMessage {
+  const folder = escapeRegExp(dir.replace(/[\\/]+$/, "")).replace(/\\\\|\//g, "[\\\\/]");
+  const reference = new RegExp(`\\[attached: ${folder}[\\\\/]([0-9a-f-]{36})[\\\\/]([^\\]\\\\/]+)\\]`, "gi");
+  const split = (part: ConversationPart): ConversationPart[] => {
+    if (part.kind !== "text") return [part];
+    const parts: ConversationPart[] = [];
+    const pushText = (text: string) => {
+      if (text.trim() !== "") parts.push({ kind: "text", text: text.trim() });
+    };
+    let last = 0;
+    for (const match of part.text.matchAll(reference)) {
+      pushText(part.text.slice(last, match.index));
+      const name = match[2] ?? "";
+      parts.push({ kind: "attachment", id: (match[1] ?? "").toLowerCase(), name, isImage: isImageName(name) });
+      last = match.index + match[0].length;
+    }
+    pushText(part.text.slice(last));
+    return parts;
   };
+  return (message) => (message.role === "person" ? { ...message, parts: message.parts.flatMap(split) } : message);
+}
+
+// `attachmentsDir`: Selo Ops' attachments folder, whose references show as files (`session` BR-55); none, they stay text.
+export function createConversationReader(attachmentsDir?: string): ConversationReader {
+  const withAttachments = attachmentsDir === undefined ? null : attachmentSplitter(attachmentsDir);
+  const read = (path: string, query: ConversationQuery): Omit<Conversation, "isAvailable"> | null => {
+    const page = readTranscript(path, query);
+    return page === null || withAttachments === null ? page : { ...page, messages: page.messages.map(withAttachments) };
+  };
+  return { read };
+}
+
+function readTranscript(path: string, { before, from }: ConversationQuery): Omit<Conversation, "isAvailable"> | null {
+  let fd: number;
+  try {
+    fd = openSync(path, "r");
+  } catch {
+    return null;
+  }
+  try {
+    const { size } = fstatSync(fd);
+    const offset = from ?? before;
+    // Every offset the thread gives is a line's start: anything else is the caller's.
+    if (offset !== undefined && (offset > size || (offset > 0 && readAt(fd, offset - 1, offset)[0] !== NEWLINE))) {
+      throw new ValidationError({ [from !== undefined ? "query.from" : "query.before"]: ["Not at a line start of the transcript"] });
+    }
+    if (from !== undefined) {
+      // shortcut: the refresh reads its whole span each time (the page shown and what came after), fine for a
+      // local transcript; cache it by size when a thread left open for hours weighs too much.
+      return { messages: messagesOf(itemsOf(readAt(fd, from, size), from)), before: from > 0 ? from : null };
+    }
+    // The end of the file, minus a line still being written, else the oldest page shown.
+    return readPage(fd, before ?? size);
+  } catch (error) {
+    if (error instanceof ValidationError) throw error;
+    // locked or gone between the open and the read: unavailable until the next read
+    return null;
+  } finally {
+    closeSync(fd);
+  }
 }

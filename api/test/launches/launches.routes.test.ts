@@ -1,5 +1,6 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { launchedSessionSchema } from "../../src/features/launches/launches.schema.js";
 import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
@@ -54,6 +55,55 @@ describe("POST /v1/projects/:id/sessions", () => {
     const launched = launchedSessionSchema.parse(res.body);
     expect(launched).toEqual({ id: "bg-1234", sessionId: LAUNCHED_SESSION_ID, name: "ledger-api · Ajoute un tag", folder: root });
     expect(ctx.launches).toEqual([{ cwd: root, name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false, model: "opus" }]);
+  });
+
+  describe("attachments (`session` BR-55)", () => {
+    const PDF = Buffer.from("%PDF-1.4\n%%EOF\n");
+    const upload = async () => attachmentSchema.parse((await request(ctx.app).post("/v1/attachments").set("X-File-Name", "spec.pdf").send(PDF).expect(201)).body);
+
+    it("starts the session with the command carrying each attached file's reference", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+      const { id: attachmentId, path } = await upload();
+      const command = `/selo-flow:pilot Ajoute un tag [attached: ${path}] --questions none`;
+
+      // Act
+      const res = await launch(id, body(root, { command, attachments: [attachmentId] }));
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(ctx.launches).toMatchObject([{ command }]);
+    });
+
+    it("returns 400 attachment_unknown for a file Selo Ops does not hold, and starts nothing", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+
+      // Act
+      const res = await launch(id, body(root, { attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] }));
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect((res.body as ProblemDetails).code).toBe("attachment_unknown");
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it("returns 400 attachment_not_in_command when the command lacks a file's reference, and starts nothing", async () => {
+      // Arrange
+      const { root, id } = seedProject();
+      await turnCliOn();
+      const { id: attachmentId } = await upload();
+
+      // Act
+      const res = await launch(id, body(root, { attachments: [attachmentId] }));
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect((res.body as ProblemDetails).code).toBe("attachment_not_in_command");
+      expect(ctx.launches).toEqual([]);
+    });
   });
 
   it("knows no folder without selo planning (`project` BR-04)", async () => {

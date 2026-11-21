@@ -354,6 +354,30 @@
           "installer"
         ]
       },
+      "Attachment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isImage": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isImage",
+          "path"
+        ]
+      },
       "Session": {
         "type": "object",
         "properties": {
@@ -1910,6 +1934,32 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "attachment"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "isImage": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "isImage"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
                   "tool"
                 ]
               },
@@ -2112,6 +2162,14 @@
           },
           "model": {
             "$ref": "#/components/schemas/LaunchModel"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 5
           }
         },
         "required": [
@@ -5276,6 +5334,113 @@
         }
       }
     },
+    "/v1/attachments": {
+      "post": {
+        "summary": "Store one file attached to a message (`session` BR-55): a PNG, JPEG, WebP or GIF image or a PDF, read from its content",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The file's name, encodeURIComponent'd"
+            },
+            "required": false,
+            "description": "The file's name, encodeURIComponent'd",
+            "name": "x-file-name",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The file stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty body (attachment_empty)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "A file over 10 MB (payload_too_large)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content that is no PNG, JPEG, WebP, GIF nor PDF, whatever its name (attachment_type_refused)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/attachments/{id}": {
+      "get": {
+        "summary": "Serve a file attached to a message",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, its type from its content",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No file of that id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sessions": {
       "get": {
         "summary": "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
@@ -5558,6 +5723,14 @@
                   },
                   "isNextAction": {
                     "type": "boolean"
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 5
                   }
                 },
                 "required": [
@@ -5573,7 +5746,7 @@
             "description": "The session resumed under its own id"
           },
           "400": {
-            "description": "The prompt is blank, longer than 2000 characters or starts with « - », or the run id is missing",
+            "description": "The prompt is blank, longer than 2000 characters or starts with « - », the run id is missing, more than 5 files are attached, or one Selo Ops does not hold (attachment_unknown)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6648,7 +6821,7 @@
             }
           },
           "400": {
-            "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange",
+            "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)",
             "content": {
               "application/problem+json": {
                 "schema": {

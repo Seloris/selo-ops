@@ -82,6 +82,8 @@ export interface NewSessionForm {
   parent: Exchange | null;
   // FR-108: « Agent », the project's agent the session starts under; null for « Aucun ».
   agent: AgentKind | null;
+  // FR-133: the paths of the files attached to the request and stored (`session` BR-55).
+  attachments: string[];
 }
 
 export const EMPTY_FORM: NewSessionForm = {
@@ -105,6 +107,7 @@ export const EMPTY_FORM: NewSessionForm = {
   questions: "all",
   parent: null,
   agent: null,
+  attachments: [],
 };
 
 // sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last,
@@ -165,12 +168,16 @@ function flagsOf(f: NewSessionForm): string[] {
 
 const joined = (parts: string[]) => parts.filter((part) => part !== "").join(" ");
 
+// FR-47, FR-133: the request, then each attached file's reference, as the API checks it (`session` BR-55).
+const withAttachments = (f: NewSessionForm, parts: string[]) => joined([...parts, ...f.attachments.map((path) => `[attached: ${path}]`)]);
+
 // sessions-live FR-47: « Simple » runs the pilot on the card's lane, or on a chosen blueprint, `--questions` last;
 // « Me faire challenger » the grill; « Plusieurs sujets » (FR-90) and « Question / recherche » give the request alone.
 function simpleCommand(f: NewSessionForm): string {
-  if (f.card === "grill") return joined(["/selo-flow:grill", f.request.trim()]);
+  const request = withAttachments(f, [f.request.trim()]);
+  if (f.card === "grill") return joined(["/selo-flow:grill", request]);
   const lane = PILOT_FLAGS[f.card];
-  if (lane === undefined) return f.request.trim();
+  if (lane === undefined) return request;
   const questions = `--questions ${f.questions}`;
   if (f.resume?.kind === "blueprint") return joined(["/selo-flow:pilot", f.resume.file, questions]);
   const mockupFile = f.resume?.kind === "mockup" ? f.resume.file : null;
@@ -178,14 +185,17 @@ function simpleCommand(f: NewSessionForm): string {
   const mockup = mockupFile === null ? [] : [`— mockup ${mockupFile}`];
   const flags = lane === "mockup" ? (mockupFile === null ? ["— mockup"] : mockup) : [...mockup, `— ${lane}`];
   const worktree = isNewWorktree(f) ? ["— worktree"] : [];
-  return joined(["/selo-flow:pilot", f.request.trim(), ...flags, ...worktree, questions]);
+  return joined(["/selo-flow:pilot", request, ...flags, ...worktree, questions]);
 }
 
 // FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).
 export const isOrchestratorForm = (f: NewSessionForm) => (f.mode === "advanced" ? f.skill === "orchestrate" : f.card === "orchestrate");
+// FR-96, FR-133: a blueprint in the request's place.
+const replacesRequest = (f: NewSessionForm) => (f.mode === "simple" ? isPilotCard(f.card) && f.resume?.kind === "blueprint" : usesBlueprint(f));
 // FR-96: the exchange goes with whatever the session runs, unless a blueprint replaces the request (its card then hidden).
-export const attachedExchange = (f: NewSessionForm): Exchange | null =>
-  (f.mode === "simple" ? isPilotCard(f.card) && f.resume?.kind === "blueprint" : usesBlueprint(f)) ? null : f.exchange;
+export const attachedExchange = (f: NewSessionForm): Exchange | null => (replacesRequest(f) ? null : f.exchange);
+// FR-133: the attached files go with the request, hidden and not sent while a blueprint replaces it.
+export const sendsAttachments = (f: NewSessionForm) => !replacesRequest(f);
 
 // FR-96: « Retirer », or another project, drops the exchange, and the request it filled while it still reads so, so that
 // no request points to an exchange the session lacks.
@@ -256,7 +266,7 @@ export const canStartUnder = (f: NewSessionForm, choices: readonly AgentChoice[]
 
 export function commandOf(f: NewSessionForm): string {
   if (f.mode === "simple") return simpleCommand(f);
-  const subject = usesBlueprint(f) ? (f.blueprintFile ?? "") : joined([f.request.trim(), ...f.touches.map((file) => `@${file}`)]);
+  const subject = usesBlueprint(f) ? (f.blueprintFile ?? "") : withAttachments(f, [f.request.trim(), ...f.touches.map((file) => `@${file}`)]);
   if (f.skill === "free" || f.skill === "orchestrate") return subject;
   // FR-47: « Confier à l'agent » goes to the end with no question.
   const questions = f.skill === "autonomous" ? ["--questions none"] : [];
@@ -266,7 +276,8 @@ export function commandOf(f: NewSessionForm): string {
 export function canOpen(f: NewSessionForm): boolean {
   if (f.mode === "simple") return (isPilotCard(f.card) && f.resume?.kind === "blueprint") || f.request.trim() !== "";
   if (usesBlueprint(f)) return f.blueprintFile !== null;
-  return isRequestOptional(f.skill) || f.request.trim() !== "";
+  // `session` BR-55: files go with a text only.
+  return (isRequestOptional(f.skill) && f.attachments.length === 0) || f.request.trim() !== "";
 }
 
 // sessions-live FR-45, FR-46: the blueprints a build can take.
@@ -332,6 +343,8 @@ export interface LaunchRequest {
   name?: string;
   // FR-61: the recap's « Modèle » (`session` BR-50), null for « Selon Claude Code »; none: « Modèle des sessions ».
   model?: LaunchModel;
+  // FR-133: the attached files' ids, their references in the command (`session` BR-55).
+  attachments?: string[];
 }
 
 // sessions-live FR-61, FR-87, `session` BR-37: the longest name, in the recap and in a rename.
@@ -354,5 +367,7 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
   exchange_other_project: "sessions.recap.error.exchangeOtherProject",
   exchange_unreadable: "sessions.recap.error.exchangeUnreadable",
   exchange_no_room: "sessions.recap.error.exchangeNoRoom",
+  attachment_unknown: "sessions.attach.unknown",
+  attachment_not_in_command: "sessions.attach.notInCommand",
 };
 export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";
