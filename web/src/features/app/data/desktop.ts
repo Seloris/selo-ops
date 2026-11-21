@@ -15,6 +15,14 @@ declare global {
 // null outside the desktop app: nothing is read nor sent for it.
 export const desktopInvoke = (): Invoke | null => (typeof window === "undefined" ? null : (window.__TAURI__?.core.invoke ?? null));
 
+// `desktop` FR-11: the app's mode, read from what serves this page (« Dev »: the dev front; « Build »: the built one); null
+// outside the desktop app, where « Réglages » has no such section.
+export type DesktopMode = "build" | "dev";
+export const desktopMode = (): DesktopMode | null => (desktopInvoke() === null ? null : import.meta.env.DEV ? "dev" : "build");
+
+// `desktop` FR-11: the app stops what it started and opens the other mode, the window reloaded on it.
+export const switchDesktopMode = (mode: DesktopMode) => void desktopInvoke()?.("set_mode", { mode }).catch(() => undefined);
+
 // `desktop` FR-05: the badge's count, the sessions « à traiter » (`session` BR-04).
 export const todoCount = (sessions: Session[]) => sessions.filter(isTodo).length;
 

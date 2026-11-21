@@ -10,7 +10,7 @@ use crate::process::{self, Mode, Runner};
 use crate::tray::{self, Look};
 
 // `desktop` BR-01: Selo Ops' own local addresses, the capability's too.
-const ORIGINS: [&str; 2] = ["http://127.0.0.1:3900", "http://localhost:5173"];
+const ORIGINS: [&str; 2] = ["http://127.0.0.1:3900", "http://localhost:3901"];
 const TITLE_MAX: usize = 200;
 const BODY_MAX: usize = 500;
 
@@ -71,6 +71,14 @@ pub fn notify(app: AppHandle, webview: Webview, title: String, body: String, url
         })
         .show()
         .map_err(|error| error.to_string())
+}
+
+// `desktop` FR-11: « Mode » in « Réglages », as the tray menu's; an unknown mode is refused while parsing.
+#[tauri::command]
+pub fn set_mode(app: AppHandle, webview: Webview, mode: Mode) -> Result<(), String> {
+    caller_origin(&webview)?;
+    tray::switch_mode(&app, mode);
+    Ok(())
 }
 
 // The installer outlives the app it replaces: no console, out of the app's process group.
@@ -277,6 +285,14 @@ mod tests {
         let failed = install(&dir, (0, 9), |_, _| Err(std::io::Error::other("refusé")));
         assert_eq!(failed, Err("refusé".to_string()));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_bridge_s_origins_are_the_two_modes_addresses_and_the_mode_reads_its_two_values_only() {
+        assert_eq!(ORIGINS, [Mode::Build.url().as_str(), Mode::Dev.url().as_str()]);
+        assert_eq!(serde_json::from_str::<Mode>("\"dev\"").ok(), Some(Mode::Dev));
+        assert_eq!(serde_json::from_str::<Mode>("\"build\"").ok(), Some(Mode::Build));
+        assert!(serde_json::from_str::<Mode>("\"prod\"").is_err());
     }
 
     #[test]

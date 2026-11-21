@@ -11,22 +11,24 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 
 ## Business rules
 
-- **BR-01** — Only the pages of Selo Ops' own local addresses may drive the app's badge, its notifications and its update, so that no other page can.
+- **BR-01** — Only the pages of Selo Ops' own local addresses may drive the app's badge, its notifications, its update and its mode, so that no other page can.
 - **BR-02** — The app runs only the newest installer of its own checkout's `dist/`, and only when it is newer than itself (`app` BR-01), chosen by the app, never named by the page, so that no page can make it run another program.
 - **BR-03** — In « Build », the app serves Selo Ops on a port reserved for it, which no dev slot, demo or test suite of the project ever takes, so that the host's own instance is never mistaken for a worktree's run; the agents it launches call it there, and a dev API of the same checkout, sharing its data, does not start while it runs.
+- **BR-04** — Whatever the mode, the app runs the project's dev front on a port reserved for it, 3901, and in « Dev » the dev API on another, 3902, both outside every dev slot, demo and test suite of the project and distinct from « Build »'s 3900 (BR-03), so that the dev front, the address the phone reaches through `tailscale serve`, never changes with the mode nor collides with a worktree's run.
 
 ## Functional requirements
 
 - **FR-01** — Selo Ops installs on the host machine as a Windows app of its own, « Selo Ops », whose window shows the same pages as the browser and whose icon sits in the notification area while it runs.
-- **FR-02** — At start, the app opens Selo Ops in the mode it remembers, « Build » by default: the API serving the built interface on a single address; « Dev »: the project's dev servers; a mode whose address already serves Selo Ops is reused, nothing started.
+- **FR-02** — At start, the app opens Selo Ops in the mode it remembers, « Build » by default: the API serving the built interface on its port (BR-03), the window there; « Dev »: the dev API, the window on the dev front; in both, the dev front on its port (BR-04), its API the mode's; a server whose address already serves Selo Ops is reused, nothing started.
 - **FR-03** — A click on the tray icon shows the window, or hides it when it is in front; the window's close button hides it, and the app and what it started keep running.
 - **FR-04** — The tray menu offers « Ouvrir », « Mode » with « Build » and « Dev » (a switch stops what the app started and starts the other mode), « Redémarrer l'API » (restarts what the app started), « Lancer au démarrage de Windows » (a check, on after the first launch) and « Quitter », which stops what the app started, never a server it found running.
 - **FR-05** — The tray icon and the taskbar button show the look of `app` FR-24; the taskbar button carries the count of sessions « à traiter » (`session` BR-04) as a badge over it, and the tray icon the tooltip « {n} sessions à traiter »; at zero, neither, so that the sessions' state reads without opening the window.
 - **FR-06** — While the window is hidden or not in front, a session that enters a state the bell checks, or a pinned session with « Me notifier » on (`app` FR-05, FR-07), raises a Windows notification naming its state and its project, with its request; a click shows the window on the session's detail.
 - **FR-07** — A second launch of the app, without a command (FR-09), brings its window to the front instead of starting another; a `selo://{path}` link opens `{path}` of Selo Ops in the window.
-- **FR-08** — A start that fails (Node missing, the build missing, a port held by another program, its data held by another API of the checkout) shows its reason in the window with « Réessayer », nothing left running.
-- **FR-09** — The app's exe takes a command, for a script or an agent to drive it: `--restart` does what « Redémarrer l'API » does, `--mode build` or `--mode dev` what the menu's « Mode » does; the running app does it without coming to the front; a first launch with `--mode` starts in that mode; any other argument counts as no command.
+- **FR-08** — A start that fails (Node missing, the build or the dependencies missing, a port held by another program, its data held by another API of the checkout) shows its reason in the window with « Réessayer », nothing left running.
+- **FR-09** — The app's exe takes a command, for a script or an agent to drive it: `--restart` does what « Redémarrer l'API » does, `--mode build` or `--mode dev` what the menu's « Mode » does (FR-04, FR-11); the running app does it without coming to the front; a first launch with `--mode` starts in that mode; any other argument counts as no command.
 - **FR-10** — In the app's window, « Mettre à jour » (`app` FR-28) launches the installer of `dist/` when it is newer than the app (BR-02), then the app quits, stopping what it started, so that the installer can replace it; a launch that fails shows « Impossible de lancer l'installeur : {raison} » in the panel, the app kept running; when only the interface or the API built is newer, it restarts the API as « Redémarrer l'API » does (FR-04) and reloads once the API answers again, a minute at most, as `app` FR-29 waits for it.
+- **FR-11** — In the app's window alone, « Réglages » (`app` FR-08) opens on the section « App de bureau »: « Mode » « Build · Dev », the current mode selected; a click on the other switches at once, as the tray menu's « Mode » does (FR-04), no « Enregistrer » needed; the mode stays the app's own setting, never in Claude Code's settings file (`settings` BR-01).
 
 ## Non-goals
 

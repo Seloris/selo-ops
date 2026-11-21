@@ -37,7 +37,7 @@ So one variable opens both: the phone's browser reaches the front under the tail
    tailscale serve --bg http://localhost:5173
    ```
 
-   Use the front's port of your slot, or 5181 for the demo. On Windows, Vite listens on `[::1]` only, not on `127.0.0.1`: give the target as `http://localhost:{port}`, never a bare port (which means `127.0.0.1`). This target is the first thing to check on the first try: if the phone gets a 502, Tailscale reached `127.0.0.1`; try `http://[::1]:{port}`.
+   Use the front's port of your slot, or 5181 for the demo. With the desktop app, publish `http://localhost:3901` once: the app runs its dev front there in « Build » and in « Dev » alike (`desktop` BR-04); set the variable with `setx`, then quit and restart the app, whose servers inherit its environment. On Windows, Vite listens on `[::1]` only, not on `127.0.0.1`: give the target as `http://localhost:{port}`, never a bare port (which means `127.0.0.1`). This target is the first thing to check on the first try: if the phone gets a 502, Tailscale reached `127.0.0.1`; try `http://[::1]:{port}`.
 7. Open `https://my-pc.tail1234.ts.net` on the phone. The browser can install it as an app (`app` FR-06).
 
 Stop publishing with `tailscale serve --https=443 off` (or `tailscale serve reset`); `tailscale serve status` shows what is published.

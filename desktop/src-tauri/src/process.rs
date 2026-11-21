@@ -1,9 +1,8 @@
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdout, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
+use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -19,8 +18,10 @@ const START_PAGE: &str = "http://tauri.localhost/index.html";
 // `desktop` BR-03: « Build »'s own port, outside every dev slot and demo range (base + 10 per slot), never 3000, the
 // API's dev port of slot 0.
 const BUILD_PORT: u16 = 3900;
-// « Dev » runs this checkout's slot 0, the bridge's origin (BR-01).
-const WEB_PORT: u16 = 5173;
+// `desktop` BR-04: the dev front's own port, whatever the mode (the phone's address), and the dev API's in « Dev »; both
+// outside every dev slot and demo range, as BUILD_PORT.
+const DEV_WEB_PORT: u16 = 3901;
+const DEV_API_PORT: u16 = 3902;
 // The API's exit code when another API holds its data folder (api `DATA_FOLDER_HELD_EXIT`, `desktop` BR-03).
 const DATA_FOLDER_HELD_EXIT: i32 = 75;
 const READY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -41,7 +42,7 @@ impl Mode {
     fn port(self) -> u16 {
         match self {
             Mode::Build => BUILD_PORT,
-            Mode::Dev => WEB_PORT,
+            Mode::Dev => DEV_WEB_PORT,
         }
     }
 
@@ -97,18 +98,24 @@ pub fn save_settings(app: &AppHandle, settings: &Settings) {
     }
 }
 
-// What a mode runs: the program, its arguments, its folder, its environment.
+// One server a mode runs: the program, its arguments, its folder, its environment, and the address it answers on.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Launch {
     pub program: &'static str,
     pub args: Vec<String>,
     pub cwd: PathBuf,
     pub env: Vec<(&'static str, String)>,
+    pub host: &'static str,
+    pub port: u16,
+    // Answers with Selo Ops' page at `/`; else an API alone, which answers `/health`.
+    pub is_page: bool,
 }
 
-// `exe`, the app's own program: the API started in « Build » runs it to have the app restart the API (`app` FR-29).
-pub fn launch_of(mode: Mode, checkout: &Path, exe: Option<&Path>) -> Launch {
-    match mode {
+// `desktop` FR-02, BR-04: the mode's API, then the dev front on its own port, its `/api` on that API. Node runs the tools'
+// own scripts: `npm` is a `.cmd`, which `Command` does not find by its bare name. `exe`, the app's own program: the API
+// started in « Build » runs it to have the app restart the API (`app` FR-29).
+pub fn launches_of(mode: Mode, checkout: &Path, exe: Option<&Path>) -> Vec<Launch> {
+    let api = match mode {
         Mode::Build => Launch {
             program: "node",
             args: vec!["dist/server.js".into()],
@@ -117,63 +124,72 @@ pub fn launch_of(mode: Mode, checkout: &Path, exe: Option<&Path>) -> Launch {
                 .into_iter()
                 .chain(exe.map(|exe| ("SELO_DESKTOP_EXE", exe.display().to_string())))
                 .collect(),
+            host: "127.0.0.1",
+            port: BUILD_PORT,
+            is_page: true,
         },
-        // `web` and the API it needs, on this checkout's slot.
-        Mode::Dev => Launch { program: "node", args: vec!["selo-run.mjs".into(), "web".into()], cwd: checkout.to_path_buf(), env: vec![] },
-    }
+        Mode::Dev => Launch {
+            program: "node",
+            args: vec!["node_modules/tsx/dist/cli.mjs".into(), "watch".into(), "src/server.ts".into()],
+            cwd: checkout.join("api"),
+            env: vec![("PORT", DEV_API_PORT.to_string())],
+            host: "127.0.0.1",
+            port: DEV_API_PORT,
+            is_page: false,
+        },
+    };
+    let web = Launch {
+        program: "node",
+        args: vec!["node_modules/vite/bin/vite.js".into()],
+        cwd: checkout.join("web"),
+        env: vec![("PORT", DEV_WEB_PORT.to_string()), ("API_URL", format!("http://127.0.0.1:{}", api.port))],
+        host: "localhost",
+        port: DEV_WEB_PORT,
+        is_page: true,
+    };
+    vec![api, web]
 }
 
 // FR-08: the reason of a start that ended early, from its exit code.
 fn exit_reason(code: Option<i32>) -> String {
     match code {
         Some(DATA_FOLDER_HELD_EXIT) => {
-            "Les données de Selo Ops sont prises par une autre API de ce dossier (un serveur de dev) : arrête-la ou passe en « Dev », puis réessaie.".into()
+            "Les données de Selo Ops sont prises par une autre API de ce dossier (un serveur de dev, npm run app) : arrête-la, puis réessaie.".into()
         }
         _ => format!("Selo Ops s'est arrêté au démarrage (code {}).", code.map_or_else(|| "?".into(), |code| code.to_string())),
     }
 }
 
-fn connect(mode: Mode) -> Option<TcpStream> {
-    (mode.host(), mode.port()).to_socket_addrs().ok()?.find_map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(1)).ok())
+fn connect(host: &str, port: u16) -> Option<TcpStream> {
+    (host, port).to_socket_addrs().ok()?.find_map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(1)).ok())
+}
+
+fn is_ok(response: &[u8]) -> bool {
+    response.starts_with(b"HTTP/1.1 200") || response.starts_with(b"HTTP/1.0 200")
 }
 
 // Selo Ops' own page, not any server on the port: a dev API without the interface, another project's.
 pub fn is_selo_ops_page(response: &[u8]) -> bool {
-    let text = String::from_utf8_lossy(response);
-    (text.starts_with("HTTP/1.1 200") || text.starts_with("HTTP/1.0 200")) && text.contains("<title>Selo Ops</title>")
+    is_ok(response) && String::from_utf8_lossy(response).contains("<title>Selo Ops</title>")
 }
 
-fn is_selo_ops(mode: Mode) -> bool {
-    let port = mode.port();
-    let Some(mut stream) = connect(mode) else { return false };
+// FR-02: a server of the mode already answering as Selo Ops, its page, or its API alone.
+fn is_serving(launch: &Launch) -> bool {
+    let Some(mut stream) = connect(launch.host, launch.port) else { return false };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let request = format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\nAccept: text/html\r\nConnection: close\r\n\r\n");
+    let path = if launch.is_page { "/" } else { "/health" };
+    let request = format!("GET {path} HTTP/1.1\r\nHost: localhost:{}\r\nAccept: text/html\r\nConnection: close\r\n\r\n", launch.port);
     if stream.write_all(request.as_bytes()).is_err() {
         return false;
     }
     let mut response = Vec::new();
     // A timeout keeps what was read.
     let _ = stream.take(64 * 1024).read_to_end(&mut response);
-    is_selo_ops_page(&response)
-}
-
-// The web's address the run printed once up: `SELO_RUN {json}`.
-pub fn web_url_of(run_json: &str) -> Option<String> {
-    let run: serde_json::Value = serde_json::from_str(run_json).ok()?;
-    run["components"].as_array()?.iter().find(|c| c["name"] == "web")?["url"].as_str().map(str::to_string)
-}
-
-fn read_run_line(stdout: ChildStdout) -> Receiver<String> {
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        // Read to the end: a full pipe would block the run.
-        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            if let Some(json) = line.strip_prefix("SELO_RUN ") {
-                let _ = sender.send(json.to_string());
-            }
-        }
-    });
-    receiver
+    if launch.is_page {
+        is_selo_ops_page(&response)
+    } else {
+        is_ok(&response)
+    }
 }
 
 fn command(program: &str, args: &[String], cwd: &Path) -> Command {
@@ -182,7 +198,7 @@ fn command(program: &str, args: &[String], cwd: &Path) -> Command {
     command
 }
 
-// The whole tree: Node's children (tsx, vite, the run's servers) go with it; a run's reused servers are not its children.
+// The whole tree: Node's children (tsx's server, vite's workers) go with it.
 // An ended child is only reaped: its pid may belong to another process by now.
 fn kill_tree(child: &mut Child) {
     if matches!(child.try_wait(), Ok(None)) {
@@ -191,47 +207,58 @@ fn kill_tree(child: &mut Child) {
     let _ = child.wait();
 }
 
-fn start_mode(mode: Mode, checkout: &Path) -> Result<Option<Child>, String> {
-    // A mode whose address already serves Selo Ops is reused, nothing started (FR-02).
-    if is_selo_ops(mode) {
-        return Ok(None);
+// FR-08: `tsx watch` outlives the dev API it runs, so a dev API that exits at start (its data held, code 75) is seen only
+// as an API that never answers.
+fn timeout_reason(launch: &Launch) -> String {
+    let address = format!("http://{}:{}", launch.host, launch.port);
+    if launch.is_page {
+        format!("Selo Ops ne répond pas sur {address} après 30 s.")
+    } else {
+        format!("L'API de dev ne répond pas sur {address} après 30 s : ses données sont peut-être prises par une autre API de ce dossier (un serveur de dev, npm run app) : arrête-la, puis réessaie.")
     }
+}
+
+fn kill_all(children: &mut [Child]) {
+    children.iter_mut().for_each(kill_tree);
+}
+
+fn start_mode(mode: Mode, checkout: &Path) -> Result<Vec<Child>, String> {
     if mode == Mode::Build && (!checkout.join("api/dist/server.js").exists() || !checkout.join("web/dist/index.html").exists()) {
         return Err(format!("L'interface n'est pas construite : lance « npm run build » dans api/ et dans web/ ({}), puis réessaie.", checkout.display()));
     }
-    if connect(mode).is_some() {
-        return Err(format!("Le port {} est pris par un autre programme : libère-le, puis réessaie.", mode.port()));
+    let launches = launches_of(mode, checkout, std::env::current_exe().ok().as_deref());
+    if let Some(launch) = launches.iter().find(|launch| !launch.cwd.join(&launch.args[0]).exists()) {
+        let folder = launch.cwd.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        return Err(format!("Les dépendances de {folder}/ ne sont pas installées : lance « npm ci » dans {folder}/ ({}), puis réessaie.", checkout.display()));
     }
-    let launch = launch_of(mode, checkout, std::env::current_exe().ok().as_deref());
-    let mut command = command(launch.program, &launch.args, &launch.cwd);
-    if mode == Mode::Dev {
-        command.stdout(Stdio::piped());
+    // A server that already answers is reused, nothing started (FR-02); another program on a port fails before any start.
+    let to_start: Vec<&Launch> = launches.iter().filter(|launch| !is_serving(launch)).collect();
+    if let Some(launch) = to_start.iter().find(|launch| connect(launch.host, launch.port).is_some()) {
+        return Err(format!("Le port {} est pris par un autre programme : libère-le, puis réessaie.", launch.port));
     }
-    let mut child = command.envs(launch.env).spawn().map_err(|error| match error.kind() {
-        std::io::ErrorKind::NotFound => "Node.js est introuvable : installe Node 22 ou plus récent, puis réessaie.".to_string(),
-        _ => format!("Impossible de lancer Selo Ops : {error}"),
-    })?;
-    let run_line = child.stdout.take().map(read_run_line);
+    let mut children = Vec::new();
+    for launch in to_start {
+        match command(launch.program, &launch.args, &launch.cwd).envs(launch.env.clone()).spawn() {
+            Ok(child) => children.push(child),
+            Err(error) => {
+                kill_all(&mut children);
+                return Err(match error.kind() {
+                    std::io::ErrorKind::NotFound => "Node.js est introuvable : installe Node 22 ou plus récent, puis réessaie.".to_string(),
+                    _ => format!("Impossible de lancer Selo Ops : {error}"),
+                });
+            }
+        }
+    }
     let until = Instant::now() + READY_TIMEOUT;
     loop {
-        if is_selo_ops(mode) {
-            return Ok(Some(child));
-        }
-        // The run reuses the slot this checkout had last: its servers then sit on other ports than the bridge's (BR-01).
-        if let Some(url) = run_line.as_ref().and_then(|line| line.try_recv().ok()).and_then(|json| web_url_of(&json)).filter(|url| *url != mode.url()) {
-            kill_tree(&mut child);
-            return Err(format!(
-                "Le mode Dev a démarré sur {url} et non sur {} : selo-run a repris le dernier slot de ce dossier, que l'app ne suit pas. Passe en « Build » (menu Mode).",
-                mode.url()
-            ));
-        }
-        if let Ok(Some(status)) = child.try_wait() {
-            kill_tree(&mut child);
+        let Some(waiting) = launches.iter().find(|launch| !is_serving(launch)) else { return Ok(children) };
+        if let Some(status) = children.iter_mut().find_map(|child| child.try_wait().ok().flatten()) {
+            kill_all(&mut children);
             return Err(exit_reason(status.code()));
         }
         if Instant::now() > until {
-            kill_tree(&mut child);
-            return Err(format!("Selo Ops ne répond pas sur {} après 30 s.", mode.url()));
+            kill_all(&mut children);
+            return Err(timeout_reason(waiting));
         }
         std::thread::sleep(POLL);
     }
@@ -240,7 +267,7 @@ fn start_mode(mode: Mode, checkout: &Path) -> Result<Option<Child>, String> {
 #[derive(Default)]
 struct State {
     // What this app started, never a server it found running.
-    child: Option<Child>,
+    children: Vec<Child>,
     // Selo Ops' address once up.
     base: Option<String>,
     // A page a deep link or a notification asked for before Selo Ops was up.
@@ -258,14 +285,12 @@ impl Runner {
     // Stops what the app started (FR-04): on quit, on a mode switch, on a restart.
     pub fn stop(&self) {
         // Taken under the lock, stopped after it: a deep link meanwhile must not wait for taskkill.
-        let child = {
+        let mut children = {
             let Ok(mut state) = self.state.lock() else { return };
             state.base = None;
-            state.child.take()
+            std::mem::take(&mut state.children)
         };
-        if let Some(mut child) = child {
-            kill_tree(&mut child);
-        }
+        kill_all(&mut children);
     }
 
     // On quit: a start under way is awaited first, so that what it starts is stopped too.
@@ -312,10 +337,10 @@ pub fn start(app: &AppHandle) {
         show_local(&app, "");
         let mode = load_settings(&app).mode;
         match start_mode(mode, Path::new(CHECKOUT)) {
-            Ok(child) => {
+            Ok(children) => {
                 let path = {
                     let Ok(mut state) = runner.state.lock() else { return };
-                    state.child = child;
+                    state.children = children;
                     state.base = Some(mode.url());
                     state.pending.take().unwrap_or_else(|| "/".into())
                 };
@@ -360,19 +385,28 @@ mod tests {
     }
 
     #[test]
-    fn build_runs_the_api_with_the_built_interface_and_dev_runs_the_dev_servers() {
+    fn build_runs_the_api_with_the_built_interface_and_both_modes_run_the_dev_front_on_its_own_port() {
         let checkout = Path::new("C:/code/selo-ops");
         let exe = Path::new("C:/Program Files/Selo Ops/selo-ops.exe");
-        let build = launch_of(Mode::Build, checkout, Some(exe));
+        let [build, build_web] = <[Launch; 2]>::try_from(launches_of(Mode::Build, checkout, Some(exe))).unwrap();
         assert_eq!((build.program, build.args.clone(), build.cwd.clone()), ("node", vec!["dist/server.js".to_string()], checkout.join("api")));
         assert!(build.env.contains(&("PORT", "3900".into())));
         assert!(build.env.contains(&("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())));
         assert!(build.env.contains(&("SELO_DESKTOP_EXE", exe.display().to_string())));
-        assert!(!launch_of(Mode::Build, checkout, None).env.iter().any(|(name, _)| *name == "SELO_DESKTOP_EXE"));
-        let dev = launch_of(Mode::Dev, checkout, Some(exe));
-        assert!(dev.env.is_empty());
-        assert_eq!((dev.args, dev.cwd), (vec!["selo-run.mjs".to_string(), "web".to_string()], checkout.to_path_buf()));
-        assert_eq!((Mode::Build.url(), Mode::Dev.url()), ("http://127.0.0.1:3900".to_string(), "http://localhost:5173".to_string()));
+        assert!(!launches_of(Mode::Build, checkout, None)[0].env.iter().any(|(name, _)| *name == "SELO_DESKTOP_EXE"));
+        let [dev, dev_web] = <[Launch; 2]>::try_from(launches_of(Mode::Dev, checkout, Some(exe))).unwrap();
+        assert_eq!((dev.args.clone(), dev.cwd.clone(), dev.env.clone()), (
+            vec!["node_modules/tsx/dist/cli.mjs".to_string(), "watch".into(), "src/server.ts".into()],
+            checkout.join("api"),
+            vec![("PORT", "3902".to_string())]
+        ));
+        assert!(!dev.is_page);
+        // The same dev front in both modes, its `/api` on the mode's API.
+        for (web, api) in [(&build_web, 3900), (&dev_web, 3902)] {
+            assert_eq!((web.args.clone(), web.cwd.clone(), web.port), (vec!["node_modules/vite/bin/vite.js".to_string()], checkout.join("web"), 3901));
+            assert_eq!(web.env, vec![("PORT", "3901".to_string()), ("API_URL", format!("http://127.0.0.1:{api}"))]);
+        }
+        assert_eq!((Mode::Build.url(), Mode::Dev.url()), ("http://127.0.0.1:3900".to_string(), "http://localhost:3901".to_string()));
     }
 
     #[test]
@@ -380,14 +414,23 @@ mod tests {
         assert!(exit_reason(Some(75)).contains("prises par une autre API"));
         assert_eq!(exit_reason(Some(1)), "Selo Ops s'est arrêté au démarrage (code 1).");
         assert_eq!(exit_reason(None), "Selo Ops s'est arrêté au démarrage (code ?).");
+        let [build, web] = <[Launch; 2]>::try_from(launches_of(Mode::Build, Path::new("C:/x"), None)).unwrap();
+        assert_eq!(timeout_reason(&build), "Selo Ops ne répond pas sur http://127.0.0.1:3900 après 30 s.");
+        assert_eq!(timeout_reason(&web), "Selo Ops ne répond pas sur http://localhost:3901 après 30 s.");
+        let dev = timeout_reason(&launches_of(Mode::Dev, Path::new("C:/x"), None)[0]);
+        assert!(dev.starts_with("L'API de dev ne répond pas sur http://127.0.0.1:3902") && dev.contains("prises par une autre API"));
     }
 
     #[test]
-    fn the_build_port_is_outside_every_slot_and_demo_range() {
+    fn the_app_s_ports_are_distinct_and_outside_every_slot_and_demo_range() {
         // shortcut: the selo plugin's MAX_SLOTS (scripts/slots.mjs) copied here; raise it along with the plugin's.
         const MAX_SLOTS: u16 = 20;
-        for base in [3000, 3101, 5173, 5181] {
-            assert!((0..MAX_SLOTS).all(|slot| base + 10 * slot != BUILD_PORT), "a slot of {base} reaches it");
+        let ports = [BUILD_PORT, DEV_WEB_PORT, DEV_API_PORT];
+        for port in ports {
+            for base in [3000, 3101, 5173, 5181] {
+                assert!((0..MAX_SLOTS).all(|slot| base + 10 * slot != port), "a slot of {base} reaches {port}");
+            }
+            assert_eq!(ports.iter().filter(|other| **other == port).count(), 1, "{port} twice");
         }
     }
 
@@ -396,12 +439,5 @@ mod tests {
         assert!(is_selo_ops_page(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<!doctype html><head><title>Selo Ops</title>"));
         assert!(!is_selo_ops_page(b"HTTP/1.1 404 Not Found\r\n\r\nCannot GET /"));
         assert!(!is_selo_ops_page(b"HTTP/1.1 200 OK\r\n\r\n<title>Another app</title>"));
-    }
-
-    #[test]
-    fn the_run_line_gives_the_web_address() {
-        let line = r#"{"slot":1,"mode":"dev","root":"C:/x","components":[{"name":"api","url":"http://localhost:3010"},{"name":"web","url":"http://localhost:5183"}]}"#;
-        assert_eq!(web_url_of(line).as_deref(), Some("http://localhost:5183"));
-        assert_eq!(web_url_of("not json"), None);
     }
 }

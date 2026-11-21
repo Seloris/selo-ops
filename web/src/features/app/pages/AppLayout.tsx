@@ -12,6 +12,7 @@ import { useSettingsQuery } from "../../settings/data/useSettingsQuery.ts";
 import { SettingsDialog } from "../../settings/ui/SettingsDialog.tsx";
 import { refusedPaths } from "../../settings/ui/settingsForm.ts";
 import { shownVersions } from "../data/appVersion.ts";
+import { desktopMode, switchDesktopMode } from "../data/desktop.ts";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
 import { useHealthQuery } from "../data/useHealth.ts";
 import { useLook } from "../data/useLook.ts";
@@ -171,6 +172,8 @@ export function AppLayout() {
           isSaving={saveSettings.isPending}
           saveError={saveSettings.isError ? saveSettings.error.message || t("settings.dialog.errorUnknown") : null}
           refused={saveSettings.isError ? refusedPaths(saveSettings.error.cause, saveSettings.variables) : {}}
+          desktopMode={desktopMode()}
+          onDesktopMode={switchDesktopMode}
           onSave={(changes) =>
             saveSettings.mutate(changes, {
               // app FR-11: the window closes, a toast says so.

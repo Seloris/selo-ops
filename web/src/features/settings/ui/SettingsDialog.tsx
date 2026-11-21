@@ -89,7 +89,9 @@ export function SettingsDialog({
   isSaving,
   saveError,
   refused,
+  desktopMode,
   onSave,
+  onDesktopMode,
   onClose,
 }: {
   // null while the file is read.
@@ -99,7 +101,10 @@ export function SettingsDialog({
   saveError: string | null;
   // app FR-21: the Whisper paths the last save refused, as sent, each said under its field instead of saveError.
   refused: Partial<Record<WhisperPath, string>>;
+  // `desktop` FR-11: the desktop app's mode, null outside its window; switched at once, never by « Enregistrer ».
+  desktopMode: "build" | "dev" | null;
   onSave(changes: SettingChanges): void;
+  onDesktopMode(mode: "build" | "dev"): void;
   onClose(): void;
 }) {
   // The choices start from the file once it is read; the same window shows the reading, then the settings.
@@ -173,6 +178,21 @@ export function SettingsDialog({
               {t("settings.unreadable.fix")}
             </div>
           </div>
+        )}
+        {desktopMode !== null && (
+          <fieldset className={styles.section}>
+            <SectionHead label={t("settings.desktop.label")} when="now" />
+            <div className={`${styles.option} ${styles.choice}`}>
+              <span className={styles.name}>{t("settings.desktop.mode")}</span>
+              <Segmented
+                label={t("settings.desktop.mode")}
+                value={desktopMode}
+                onChange={onDesktopMode}
+                options={(["build", "dev"] as const).map((m) => ({ value: m, label: t(`settings.desktop.${m}`) }))}
+              />
+              <span className={styles.desc}>{t("settings.desktop.desc")}</span>
+            </div>
+          </fieldset>
         )}
         <fieldset className={styles.section}>
           <SectionHead label={t("settings.answers.label")} when="now" />
