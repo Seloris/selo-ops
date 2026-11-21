@@ -118,9 +118,9 @@ export const projectFileQuerySchema = z.object({ path: z.string().min(1) });
 export const projectFileResponseSchema = z.object({ path: z.string(), text: z.string() }).meta({ id: "ProjectFile" });
 
 // `projects` FR-18: one changelog entry (its bullet line, without the bullet) with its landing commit and the session that
-// developed its work, each null when not found.
+// developed its work, each null when not found; `at`, the landing commit's committer time (ISO 8601), null without it.
 export const changelogLinkSchema = z
-  .object({ entry: z.string(), sha: z.string().nullable(), subject: z.string().nullable(), sessionId: z.string().nullable() })
+  .object({ entry: z.string(), sha: z.string().nullable(), subject: z.string().nullable(), sessionId: z.string().nullable(), at: z.string().nullable() })
   .meta({ id: "ChangelogLink" });
 export const changelogLinksResponseSchema = z.object({ links: z.array(changelogLinkSchema) }).meta({ id: "ChangelogLinksResponse" });
 

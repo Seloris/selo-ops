@@ -8,7 +8,7 @@ import { sessionLandings } from "../../src/features/sessions/sessions.table.js";
 import { buildExportSheet, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
-// `projects` FR-18: each changelog entry's landing commit (git blame of the base checkout) and the session that developed its work.
+// `projects` FR-18: each changelog entry's landing commit and its time (git blame of the base checkout) and the session that developed its work.
 
 const slash = (path: string) => path.replace(/\\/g, "/");
 
@@ -20,13 +20,21 @@ function createRepository(root: string) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), content);
   };
+  // Each commit a second after the previous one, so that each line's landing time is known and its own.
+  let tick = 0;
+  const times = new Map<string, string>();
   const commit = (subject: string, files: Record<string, string>) => {
     for (const [file, content] of Object.entries(files)) write(file, content);
     git("add", "--", ...Object.keys(files));
-    git("commit", "-q", "-m", subject);
-    return git("rev-parse", "HEAD");
+    const at = new Date(Date.UTC(2026, 0, 2, 10, 0, tick++)).toISOString();
+    execFileSync("git", ["commit", "-q", "-m", subject], { cwd: root, env: { ...process.env, GIT_COMMITTER_DATE: at } });
+    const sha = git("rev-parse", "HEAD");
+    times.set(sha, at);
+    return sha;
   };
-  return { write, commit };
+  // The committer time of a commit made here, as the API gives it.
+  const timeOf = (sha: string) => times.get(sha) ?? null;
+  return { write, commit, timeOf };
 }
 
 const HEAD = "# Changelog\n\n## 0.2 — 2026-01-02\n\n";
@@ -70,8 +78,8 @@ describe("changelog links", () => {
 
     // Assert
     expect(links).toEqual([
-      { entry: "Added — A due date on a todo.", sha: second, subject: "feat(home): due dates", sessionId: "dev-due" },
-      { entry: "Added — Tags on a todo.", sha: first, subject: "feat(home): tags", sessionId: "dev-tags" },
+      { entry: "Added — A due date on a todo.", sha: second, subject: "feat(home): due dates", sessionId: "dev-due", at: repo.timeOf(second) },
+      { entry: "Added — Tags on a todo.", sha: first, subject: "feat(home): tags", sessionId: "dev-tags", at: repo.timeOf(first) },
     ]);
   });
 
@@ -89,7 +97,7 @@ describe("changelog links", () => {
     const links = await getLinks(rootKeyOf(root));
 
     // Assert
-    expect(links).toEqual([{ entry: "Added — Tags on a todo.", sha, subject: "feat(home): tags", sessionId: null }]);
+    expect(links).toEqual([{ entry: "Added — Tags on a todo.", sha, subject: "feat(home): tags", sessionId: null, at: repo.timeOf(sha) }]);
   });
 
   // `project` BR-12, BR-13: a commit rewriting entry lines (a translation) keeps each rewritten line's commit and session.
@@ -120,9 +128,10 @@ describe("changelog links", () => {
 
     // Assert
     expect(links).toEqual([
-      { entry: "Ajouté — Le changelog en français.", sha: french, subject: "feat(french): French changelog", sessionId: "dev-french" },
-      { entry: "Corrigé — Une échéance sur un to-do.", sha: due, subject: "feat(home): due dates", sessionId: "dev-due" },
-      { entry: "Ajouté — Des étiquettes sur un to-do.", sha: tags, subject: "feat(home): tags", sessionId: "dev-tags" },
+      { entry: "Ajouté — Le changelog en français.", sha: french, subject: "feat(french): French changelog", sessionId: "dev-french", at: repo.timeOf(french) },
+      // A rewritten line keeps the time of the commit that first wrote it, not the rewrite's.
+      { entry: "Corrigé — Une échéance sur un to-do.", sha: due, subject: "feat(home): due dates", sessionId: "dev-due", at: repo.timeOf(due) },
+      { entry: "Ajouté — Des étiquettes sur un to-do.", sha: tags, subject: "feat(home): tags", sessionId: "dev-tags", at: repo.timeOf(tags) },
     ]);
   });
 

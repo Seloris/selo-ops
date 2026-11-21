@@ -147,6 +147,39 @@ export function parseChangelog(source: string): ChangeDay[] {
     .map(({ day: d }) => d);
 }
 
+export interface TimelineDay {
+  date: string | null;
+  heading: string;
+  // Each entry with the version of the heading it sits under.
+  entries: (ChangeEntry & { version: string | null })[];
+}
+
+// projects FR-18: one node per calendar day, the headings of one date (one version each, one per landing) merged, newest
+// first as `parseChangelog` sorts them; a heading that is not a date stays its own node.
+export function timelineDays(days: ChangeDay[]): TimelineDay[] {
+  const merged: TimelineDay[] = [];
+  for (const d of days) {
+    const entries = d.entries.map((e) => ({ ...e, version: d.version }));
+    const last = merged.at(-1);
+    if (d.date !== null && last?.date === d.date) last.entries.push(...entries);
+    else merged.push({ date: d.date, heading: d.heading, entries });
+  }
+  return merged;
+}
+
+// « 14:05:09 »: local time, 24 h, with seconds.
+export function frenchTime(at: string): string {
+  return new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+
+// projects FR-18: a day's time, the first one its entries have (their landing commits' times, null when unknown), and
+// each entry's own time only when it differs from the day's.
+export function dayTimes(ats: (string | null)[]): { day: string | null; own: (string | null)[] } {
+  const times = ats.map((at) => (at === null ? null : frenchTime(at)));
+  const day = times.find((time) => time !== null) ?? null;
+  return { day, own: times.map((time) => (time === day ? null : time)) };
+}
+
 export function kindCounts(days: ChangeDay[]): Record<ChangeKind, number> {
   const counts: Record<ChangeKind, number> = { added: 0, changed: 0, fixed: 0, other: 0 };
   for (const d of days) for (const e of d.entries) counts[e.kind] += 1;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frenchDate, kindCounts, localDay, parseChangelog, parseEntry, relativeDay } from "./changelog.ts";
+import { dayTimes, frenchDate, frenchTime, kindCounts, localDay, parseChangelog, parseEntry, relativeDay, timelineDays } from "./changelog.ts";
 
 describe("parseEntry", () => {
   it("reads the three kinds", () => {
@@ -218,5 +218,45 @@ describe("dates", () => {
     // Act / Assert
     expect(frenchDate("2026-10-27")).toBe("27 octobre 2026");
     expect(frenchDate("2026-10-01")).toBe("1er octobre 2026");
+  });
+});
+
+describe("timelineDays", () => {
+  it("merges the version headings of one date into one day, each entry keeping its version, an undated heading apart", () => {
+    // Arrange
+    const days = parseChangelog("## Unreleased\n- Added — U.\n## 0.3 — 2026-11-21\n- Added — C.\n## 0.2 — 2026-11-21\n- Fixed — B.\n- Fixed — B2.\n## 0.1 — 2026-11-20\n- Changed — A.\n");
+
+    // Act
+    const timeline = timelineDays(days);
+
+    // Assert
+    expect(timeline.map((d) => [d.date, d.entries.map((e) => [e.version, e.text])])).toEqual([
+      [null, [[null, "U."]]],
+      ["2026-11-21", [["0.3", "C."], ["0.2", "B."], ["0.2", "B2."]]],
+      ["2026-11-20", [["0.1", "A."]]],
+    ]);
+  });
+});
+
+describe("dayTimes", () => {
+  // Built from local time, so that the expected text holds in any time zone.
+  const at = (h: number, m: number, s: number) => new Date(2026, 10, 21, h, m, s).toISOString();
+
+  it("takes the day's time from its first entry with one, and shows an entry's own time only when it differs", () => {
+    // Act
+    const times = dayTimes([null, at(14, 5, 9), at(14, 5, 9), at(9, 30, 0)]);
+
+    // Assert
+    expect(times).toEqual({ day: "14:05:09", own: [null, null, null, "09:30:00"] });
+  });
+
+  it("gives no time to a day none of whose entries has one", () => {
+    // Act / Assert
+    expect(dayTimes([null, null])).toEqual({ day: null, own: [null, null] });
+  });
+
+  it("writes a time in 24 h with its seconds", () => {
+    // Act / Assert
+    expect(frenchTime(at(23, 0, 7))).toBe("23:00:07");
   });
 });

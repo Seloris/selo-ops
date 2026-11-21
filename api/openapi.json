@@ -2676,13 +2676,20 @@
               "string",
               "null"
             ]
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "entry",
           "sha",
           "subject",
-          "sessionId"
+          "sessionId",
+          "at"
         ]
       },
       "LandedPrsResponse": {

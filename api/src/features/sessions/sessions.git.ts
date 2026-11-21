@@ -82,6 +82,8 @@ export interface BlameLine {
   // null for a line no commit holds yet.
   sha: string | null;
   subject: string | null;
+  // ISO 8601, the commit's committer time; null with no commit.
+  at: string | null;
   // The line's number in the file as its commit left it.
   line: number;
 }
@@ -336,16 +338,18 @@ export function createGitDiffReader(): GitDiffReader {
 }
 
 // `git blame --porcelain`: a `{sha} {orig} {final} [{count}]` header per line, the commit's `summary` the first time it
-// shows, then the line's text after a tab; an all-zero sha is a line not committed yet.
+// shows (with its `committer-time`, epoch seconds), then the line's text after a tab; an all-zero sha is a line not
+// committed yet.
 export function parseBlame(stdout: string): BlameLine[] {
   const subjects = new Map<string, string>();
+  const times = new Map<string, string>();
   const lines: BlameLine[] = [];
   let sha = "";
   let orig = 0;
   for (const line of stdout.split(/\r?\n/)) {
     if (line.startsWith("\t")) {
       const isCommitted = !/^0+$/.test(sha);
-      lines.push({ text: line.slice(1), sha: isCommitted ? sha : null, subject: isCommitted ? (subjects.get(sha) ?? null) : null, line: orig });
+      lines.push({ text: line.slice(1), sha: isCommitted ? sha : null, subject: isCommitted ? (subjects.get(sha) ?? null) : null, at: isCommitted ? (times.get(sha) ?? null) : null, line: orig });
       continue;
     }
     const header = /^([0-9a-f]{40}) (\d+) \d+/.exec(line);
@@ -354,6 +358,7 @@ export function parseBlame(stdout: string): BlameLine[] {
       orig = Number(header[2]);
     }
     else if (line.startsWith("summary ")) subjects.set(sha, line.slice("summary ".length));
+    else if (/^committer-time \d+$/.test(line)) times.set(sha, new Date(Number(line.slice("committer-time ".length)) * 1000).toISOString());
   }
   return lines;
 }

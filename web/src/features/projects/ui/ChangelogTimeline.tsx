@@ -8,7 +8,7 @@ import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { BlueprintIcon, ChatIcon, CheckIcon, CommitIcon, NoteIcon, PlusIcon, RefreshIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { frenchDate, kindCounts, parseChangelog, relativeDay, type ChangeEntry, type ChangeKind } from "./changelog.ts";
+import { dayTimes, frenchDate, kindCounts, parseChangelog, relativeDay, timelineDays, type ChangeEntry, type ChangeKind } from "./changelog.ts";
 import { InlineMarkdown } from "./Markdown.tsx";
 import styles from "./ChangelogTimeline.module.css";
 
@@ -55,6 +55,7 @@ export function ChangelogTimeline({
 }) {
   const [isAll, setAll] = useState(false);
   const days = useMemo(() => (changelog.text === null ? [] : parseChangelog(changelog.text)), [changelog.text]);
+  const timeline = useMemo(() => timelineDays(days), [days]);
   const linkOf = useMemo(() => new Map(changelog.links.map((l) => [l.entry, l])), [changelog.links]);
 
   if (changelog.isPending) return <LoadingState>{t("projects.changelog.loading")}</LoadingState>;
@@ -63,10 +64,11 @@ export function ChangelogTimeline({
   if (days.length === 0) return <EmptyState>{t("projects.changelog.noEntry")}</EmptyState>;
 
   const counts = kindCounts(days);
-  const shown = isAll ? days : days.slice(0, RECENT_DAYS);
-  const hidden = days.length - RECENT_DAYS;
+  const shown = isAll ? timeline : timeline.slice(0, RECENT_DAYS);
+  const hidden = timeline.length - RECENT_DAYS;
 
-  const entry = (e: ChangeEntry, i: number) => {
+  // `version`: shown at the first entry of each version's run; `time`: shown only when it differs from the day's.
+  const entry = (e: ChangeEntry, i: number, version: string | null, time: string | null) => {
     const kind = KIND_OF.get(e.kind) ?? KINDS[3];
     // An unknown kind keeps its word in front of its text: the tag stays « Note ».
     const text = e.label ? `${e.label} — ${e.text}` : e.text;
@@ -81,6 +83,16 @@ export function ChangelogTimeline({
             <Tag color={kind?.color} icon={kind?.icon}>
               {t(`projects.changelog.kind.${e.kind}`)}
             </Tag>
+            {(version !== null || time !== null) && (
+              <span className={styles.meta}>
+                {version !== null && <span className={styles.version}>{t("projects.changelog.version", { version })}</span>}
+                {time !== null && (
+                  <time className={styles.time} dateTime={link?.at ?? undefined}>
+                    {time}
+                  </time>
+                )}
+              </span>
+            )}
           </span>
           <p className={styles.text}>
             <InlineMarkdown text={text} />
@@ -137,18 +149,26 @@ export function ChangelogTimeline({
       <ol className={styles.timeline} aria-label={t("projects.changelog.label")}>
         {shown.map((day, i) => {
           const relative = day.date === null ? null : relativeDay(day.date, today);
+          const ats = day.entries.map((e) => linkOf.get(e.key)?.at ?? null);
+          const times = dayTimes(ats);
           return (
             <li key={`${day.heading}-${i}`} className={`${styles.day} ${i === 0 ? styles.latest : ""}`}>
               <span className={styles.node} aria-hidden="true" />
               <h4 className={styles.dayHead}>
-                {day.version !== null && <span className={styles.version}>{t("projects.changelog.version", { version: day.version })}</span>}
                 <time className={styles.date} dateTime={day.date ?? undefined}>
                   {day.date === null ? day.heading : frenchDate(day.date)}
                 </time>
+                {times.day !== null && (
+                  <time className={styles.time} dateTime={ats.find((at) => at !== null) ?? undefined}>
+                    {times.day}
+                  </time>
+                )}
                 {relative && <span className={styles.relative}>{t(`projects.changelog.${relative}`)}</span>}
                 <span className={styles.dayCount}>{tn("projects.changelog.entries", day.entries.length)}</span>
               </h4>
-              <ul className={styles.entries}>{day.entries.map(entry)}</ul>
+              <ul className={styles.entries}>
+                {day.entries.map((e, j) => entry(e, j, day.entries[j - 1]?.version !== e.version ? e.version : null, times.own[j] ?? null))}
+              </ul>
             </li>
           );
         })}

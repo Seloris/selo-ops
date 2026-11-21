@@ -13,7 +13,7 @@ const facts = (over: Partial<RecapFacts> = {}): RecapFacts => ({
   ...over,
 });
 const entry = (over: Partial<LandingEntry>) => ({ worktree: "w", sha: "s1", changelog: "Added — Open.", sessionId: null, ...over }) as LandingEntry;
-const link = (entry: string, sha: string | null, sessionId: string | null) => ({ entry, sha, subject: null, sessionId });
+const link = (entry: string, sha: string | null, sessionId: string | null) => ({ entry, sha, subject: null, sessionId, at: null });
 
 describe("recapCardOf", () => {
   it("gives every piece known, the counts summed with a binary file counted but not its lines", () => {

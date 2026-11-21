@@ -4565,6 +4565,7 @@ export interface components {
             sha: string | null;
             subject: string | null;
             sessionId: string | null;
+            at: string | null;
         };
         LandedPrsResponse: {
             prs: components["schemas"]["LandedPr"][];

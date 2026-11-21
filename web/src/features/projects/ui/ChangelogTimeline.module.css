@@ -93,11 +93,33 @@
   color: var(--text);
 }
 
-/* projects FR-18: the version a day belongs to, before its date. */
+/* projects FR-18: an entry's version, at the first entry of its version's run. */
 .version {
   font-family: var(--font-mono);
   font-weight: 600;
   color: var(--hue-changelog);
+}
+
+/* projects FR-18: the day's landing time beside its date, an entry's own under its tag when it differs. */
+.time {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 0.85em;
+}
+
+.meta .time {
+  font-size: inherit;
 }
 
 .relative {
@@ -170,6 +192,8 @@
 
 .kindCell {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   padding-top: 1px;
 }
 

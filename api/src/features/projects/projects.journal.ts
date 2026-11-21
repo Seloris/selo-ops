@@ -36,7 +36,7 @@ export function changelogLinksOf(lines: JournalLine[], rows: SessionLanding[], f
       sessionId = committing === null ? null : byLanding.has(committing) ? (byLanding.get(committing)?.developingSessionId ?? null) : committing;
     }
     if (line.sha === null && sessionId === null) continue;
-    links.push({ entry, sha: line.sha, subject: line.subject, sessionId });
+    links.push({ entry, sha: line.sha, subject: line.subject, sessionId, at: line.at });
   }
   return links;
 }
@@ -150,7 +150,7 @@ export function createJournalService({
           let byLine = replaced.get(c.sha);
           if (byLine === undefined) replaced.set(c.sha, (byLine = replacedBy(c)));
           const was = (await byLine).get(l.line);
-          return was === undefined ? l : { ...l, sha: was.sha, subject: was.subject, was: was.was ?? was.text };
+          return was === undefined ? l : { ...l, sha: was.sha, subject: was.subject, at: was.at, was: was.was ?? was.text };
         }),
       );
     // A rewrite's lines, by their number in the file it left, to the line each replaced.
@@ -218,7 +218,7 @@ export function createJournalService({
       let entries = links.map((l) => l.entry);
       if (links.length === 0) {
         entries = entriesOf(c);
-        const lines = entries.map((e) => ({ text: `- ${e}`, sha: c.sha, subject: c.subject, line: 0 }));
+        const lines = entries.map((e) => ({ text: `- ${e}`, sha: c.sha, subject: c.subject, at: c.date, line: 0 }));
         links = changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions);
       }
       const files = await git.commitFiles(root, c.sha);
