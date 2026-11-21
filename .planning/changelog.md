@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.78 — 2026-11-21
+
+- Ajouté — Le Dashboard Projet lance tout depuis une seule ligne : on choisit l'agent par son avatar (dev, researcher, qa-tester, et bug-monitor dans Selo Ops), puis « Lancer… » ouvre la « Nouvelle session » préremplie (voie, questions, grill d'abord), « Demander… » lance une recherche, « Lancer la recette » une recette sur le modèle choisi et « Noter le bug » une fiche de bug ; la fenêtre « Nouvelle session » propose aussi le researcher et le qa-tester. ([blueprint](blueprints/2026-11-21-project-launcher.md))
+
 ## 0.77 — 2026-11-21
 
 - Ajouté — Dans la file de merge du Dashboard Projet, « Tout merger » (ou « Merger la sélection » avec des cases à cocher) merge plusieurs PR en une seule session, avec une seule montée de version et une seule reconstruction ; l'agent dev regroupe aussi les merges de ses travaux parallèles. ([blueprint](blueprints/2026-11-21-release-train.md))

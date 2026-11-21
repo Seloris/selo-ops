@@ -3,6 +3,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
 import { handedWorkSchema } from "../sessions/sessions.schema.js";
+import { launchModelSchema } from "../settings/settings.models.js";
 
 // The person's text, bounded so that the recette's rules fit beside it in the first prompt (`session` BR-43's budget).
 export const QA_REQUEST_MAX = 9_000;
@@ -13,10 +14,11 @@ export const qaRunParamsSchema = qaParamsSchema.extend({ runId: z.string().min(1
 export const qaCheckParamsSchema = qaRunParamsSchema.extend({ index: z.coerce.number().int().min(0).max(999) });
 
 // `qa` BR-01, BR-02: a « Ciblée » recette of the person's text, or a « Libre » one of the whole app.
+// `qa` BR-07: `model`, named for this recette alone (null: « Selon Claude Code »); absent, « Modèle du qa-tester ».
 export const launchQaBodySchema = z
   .discriminatedUnion("mode", [
-    z.strictObject({ mode: z.literal("targeted"), request: z.string().trim().min(1).max(QA_REQUEST_MAX) }),
-    z.strictObject({ mode: z.literal("free") }),
+    z.strictObject({ mode: z.literal("targeted"), request: z.string().trim().min(1).max(QA_REQUEST_MAX), model: launchModelSchema.optional() }),
+    z.strictObject({ mode: z.literal("free"), model: launchModelSchema.optional() }),
   ])
   .meta({ id: "LaunchQa" });
 

@@ -1,0 +1,1 @@
+ALTER TABLE "questions" ADD COLUMN "is_research" boolean DEFAULT false NOT NULL;

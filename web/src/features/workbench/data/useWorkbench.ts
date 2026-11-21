@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { api, problemMessage } from "../../../api/client.ts";
 import type { components } from "../../../api/schema.d.ts";
 import { projectsKeys } from "../../projects/data/projectsKeys.ts";
+import { sessionsKeys } from "../../sessions/data/sessionsKeys.ts";
 
 export const workbenchKeys = {
   all: ["workbench"] as const,
@@ -319,15 +320,16 @@ export function useQaRunQuery(projectId: string, runId: string | null) {
   });
 }
 
-// `project` BR-09, `workbench` FR-30, `qa` BR-01: a recette started, the list read again so that it shows at once.
-export function useLaunchQaMutation(projectId: string) {
+// `project` BR-09, `workbench` FR-30, FR-39, `sessions-live` FR-136, `qa` BR-01, BR-07: a recette started, of the project
+// named at each call (the window's « Dans » free to change it), the list read again so that it shows at once.
+export function useLaunchQaMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: components["schemas"]["LaunchQa"]) => {
+    mutationFn: async ({ projectId, body }: { projectId: string; body: components["schemas"]["LaunchQa"] }) => {
       const { error } = await api.POST("/v1/projects/{id}/qa-runs", { params: { path: { id: projectId } }, body });
       if (error !== undefined) throw failureOf(error);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRuns(projectId) }),
+    onSettled: (_data, _error, { projectId }) => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRuns(projectId) }),
   });
 }
 
@@ -340,5 +342,33 @@ export function useHandOffQaCheckMutation(projectId: string) {
       if (error !== undefined) throw failureOf(error);
     },
     onSettled: (_data, _error, { runId }) => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRun(projectId, runId) }),
+  });
+}
+
+// `workbench` FR-38, `sessions-live` FR-135, `researcher` BR-06: a research on a project, from the launcher's window; the
+// project's questions and the agents read again.
+export function useStartResearchMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ projectId, text }: { projectId: string; text: string }) => {
+      const { error } = await api.POST("/v1/projects/{id}/research", { params: { path: { id: projectId } }, body: { text } });
+      if (error !== undefined) throw failureOf(error);
+    },
+    onSettled: (_data, _error, { projectId }) => {
+      void queryClient.invalidateQueries({ queryKey: projectsKeys.questionsOf(projectId) });
+      void queryClient.invalidateQueries({ queryKey: sessionsKeys.list() });
+    },
+  });
+}
+
+// `workbench` FR-40, `bug-monitor` BR-15: a bug noted for Selo Ops' bug monitor, its analysis session listed once read again.
+export function useNoteBugMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: components["schemas"]["BugNote"]) => {
+      const { error } = await api.POST("/v1/bugs/notes", { body });
+      if (error !== undefined) throw failureOf(error);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: sessionsKeys.list() }),
   });
 }

@@ -5,7 +5,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { qaHandoffs, qaRuns } from "../../src/features/qa/qa.table.js";
 import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/qa.schema.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
-import { sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildQaRun, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -190,6 +190,95 @@ describe("qa routes", () => {
 
       // Assert
       expect(res.status).toBe(400);
+    });
+
+    // `qa` BR-07, `workbench` FR-41: a recette naming a model.
+    describe("its model", () => {
+      const NEW_QA = "7a4c2e91-5b3d-4f08-9c6a-1e2d3f4b5c6d";
+      const setModel = (model: string | null) => request(ctx.app).put(`/v1/projects/${projectId}/agents/qaTester`).send({ model }).expect(204);
+      const settleFirst = async () => {
+        await launch({ mode: "free" }).expect(201);
+        qaTester("run-model", "turn-ended", reportText(REPORT));
+        await ctx.watch().tick();
+      };
+
+      it("starts the qa-tester on the model named, « Modèle du qa-tester » left as it is", async () => {
+        // Act
+        await launch({ mode: "free", model: "sonnet" }).expect(201);
+
+        // Assert
+        expect(ctx.launches.map((l) => l.model)).toEqual(["sonnet"]);
+        expect(await ctx.db.select().from(appSettings).where(eq(appSettings.key, "agentModels"))).toEqual([]);
+      });
+
+      it("runs a recette naming none on « Modèle du qa-tester »", async () => {
+        // Arrange
+        await setModel("haiku");
+
+        // Act
+        await launch({ mode: "free" }).expect(201);
+
+        // Assert
+        expect(ctx.launches.map((l) => l.model)).toEqual(["haiku"]);
+      });
+
+      it("resumes the qa-tester, with no option, for a recette naming its own model", async () => {
+        // Arrange
+        await setModel("haiku");
+        await settleFirst();
+
+        // Act
+        const res = await launch({ mode: "targeted", request: "Le total", model: "haiku" });
+        expect(res.status).toBe(201);
+
+        // Assert
+        expect(ctx.launches).toHaveLength(1);
+        expect(ctx.resumes).toHaveLength(1);
+        expect(Object.keys(ctx.resumes[0] ?? {}).sort()).toEqual(["cwd", "prompt", "sessionId"]);
+      });
+
+      it("starts a new qa-tester on another model than its own, the old one archived, never resumed with an option", async () => {
+        // Arrange
+        await settleFirst();
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9999", sessionId: NEW_QA }));
+
+        // Act
+        const res = await launch({ mode: "targeted", request: "Le total", model: "sonnet" });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(ctx.resumes).toEqual([]);
+        expect(ctx.launches.map((l) => l.model)).toEqual(["opus", "sonnet"]);
+        const [state] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "qaTesters"));
+        expect(state?.value).toEqual({ [projectId]: { sessionId: NEW_QA, predecessors: [], model: "sonnet" } });
+        expect((await ctx.db.select().from(qaRuns)).find((r) => r.request === "Le total")?.agentSessionId).toBe(NEW_QA);
+        expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([LAUNCHED_SESSION_ID]);
+      });
+
+      it.each([
+        ["naming the agent's own model", { model: "opus" }],
+        ["naming none", {}],
+      ])("runs the recette after an override on the agent's own model again, %s: a new qa-tester, the override's archived", async (_name, body) => {
+        // Arrange
+        await launch({ mode: "free", model: "sonnet" }).expect(201);
+        qaTester("run-override", "turn-ended", reportText(REPORT));
+        await ctx.watch().tick();
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9999", sessionId: NEW_QA }));
+
+        // Act
+        await launch({ mode: "free", ...body }).expect(201);
+
+        // Assert
+        expect(ctx.resumes).toEqual([]);
+        expect(ctx.launches.map((l) => l.model)).toEqual(["sonnet", "opus"]);
+        expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([LAUNCHED_SESSION_ID]);
+      });
+
+      it("refuses an unknown model with 400", async () => {
+        // Act, Assert
+        await launch({ mode: "free", model: "gpt" }).expect(400);
+        expect(ctx.launches).toEqual([]);
+      });
     });
 
     it("answers 502 and records nothing when Claude Code names no session", async () => {

@@ -202,6 +202,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bugs/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notes a bug from the Dashboard Projet: starts an analysis session on the person's text alone, under the recorded monitor, on the model chosen */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BugNote"];
+                };
+            };
+            responses: {
+                /** @description The analysis session started */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description An empty text or one longer than 2000 characters, or an unknown model */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No project holds Selo Ops' checkout (checkout_not_found) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No bug monitor is recorded yet (bug_monitor_not_started) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found) or failed to start the session (launch_failed), its own words as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not start the session within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bugs/{id}/send": {
         parameters: {
             query?: never;
@@ -3463,6 +3555,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a research: a question on the whole project answered by its own read-only sub-session of the researcher, the researcher started first when none is recorded */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["Research"];
+                };
+            };
+            responses: {
+                /** @description The question, its sub-session started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Question"];
+                    };
+                };
+                /** @description An empty or too long text */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « Lancer les sessions en CLI » is off (cli_launch_off) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), failed to start the session (launch_failed), or named no session (agent_unnamed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not start the session within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/questions/{id}/proposals/{index}": {
         parameters: {
             query?: never;
@@ -4324,6 +4503,12 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        BugNote: {
+            text: string;
+            model?: components["schemas"]["LaunchModel"];
+        };
+        /** @enum {string|null} */
+        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         PendingBuilds: {
             pending: components["schemas"]["PendingBuild"][];
         };
@@ -4730,8 +4915,6 @@ export interface components {
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
         };
-        /** @enum {string|null} */
-        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
         };
@@ -4946,9 +5129,11 @@ export interface components {
             /** @enum {string} */
             mode: "targeted";
             request: string;
+            model?: components["schemas"]["LaunchModel"];
         } | {
             /** @enum {string} */
             mode: "free";
+            model?: components["schemas"]["LaunchModel"];
         };
         QaRuns: {
             runs: components["schemas"]["QaRun"][];
@@ -5055,6 +5240,9 @@ export interface components {
             kind?: "specs";
             preset?: components["schemas"]["QuestionPreset"];
             text?: string;
+        };
+        Research: {
+            text: string;
         };
         SettleProposal: {
             isAccepted: boolean;

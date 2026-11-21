@@ -142,7 +142,7 @@ export function createQaService({
       launching.add(projectId);
       try {
         const request = input.mode === "targeted" ? input.request : null;
-        const { sessionId, fromRunId } = await sleepers.wake(projectId, "qaTester", qaCommandOf({ mode: input.mode, request }));
+        const { sessionId, fromRunId } = await sleepers.wake(projectId, "qaTester", qaCommandOf({ mode: input.mode, request }), input.model);
         await runs.save({ sessionId: randomUUID(), projectId, mode: input.mode, request, launchedAt: clock.now(), agentSessionId: sessionId, sentFromRunId: fromRunId, outcome: null, isMalformed: false, report: null });
         return { id: null, sessionId, name: qaTesterNameOf(projects.launchTarget(projectId, root).name), folder: root };
       } finally {

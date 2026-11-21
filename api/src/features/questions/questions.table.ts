@@ -1,4 +1,4 @@
-import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import type { Proposal } from "./questions.schema.js";
 
 // A question asked of a project and its answer: Selo Ops' own data, kept until the person deletes it (`question` BR-06).
@@ -32,6 +32,8 @@ export const questions = pgTable("questions", {
   agentSessionId: text(),
   sentFromRunId: text(),
   startedAt: timestamp({ withTimezone: true }),
+  // `researcher` BR-06: a research, answered by its own sub-session of the researcher (`agentSessionId`), never queued.
+  isResearch: boolean().notNull().default(false),
   // `researcher` BR-04: the proposals of its answer, each with the person's « Oui » or « Non ».
   proposals: jsonb().$type<Proposal[]>().notNull().default([]),
   askedAt: timestamp({ withTimezone: true }).notNull(),

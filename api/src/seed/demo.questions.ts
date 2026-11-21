@@ -31,7 +31,7 @@ export async function seedQuestions(db: Database, now: number, projectId: string
   const settled = (status: "accepted" | "refused", secondsAgo: number) => ({ status, settledAt: at(secondsAgo).toISOString() });
   const base = {
     projectId, error: null, errorDetail: null, preset: null, text: null, answer: null, model: null, durationMs: null, ...columnsOf(null),
-    runSessionId: null, agentSessionId: researcherId, sentFromRunId: null, startedAt: null, proposals: [],
+    runSessionId: null, isResearch: false, agentSessionId: researcherId, sentFromRunId: null, startedAt: null, proposals: [],
   };
   const rows: Question[] = [
     {

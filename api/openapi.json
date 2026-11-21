@@ -261,6 +261,36 @@
           "updatedAt"
         ]
       },
+      "BugNote": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "model": {
+            "$ref": "#/components/schemas/LaunchModel"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "LaunchModel": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "opus",
+          "sonnet",
+          "haiku",
+          "fable",
+          null
+        ]
+      },
       "PendingBuilds": {
         "type": "object",
         "properties": {
@@ -2193,19 +2223,6 @@
         ],
         "additionalProperties": false
       },
-      "LaunchModel": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "opus",
-          "sonnet",
-          "haiku",
-          "fable",
-          null
-        ]
-      },
       "ProjectsResponse": {
         "type": "object",
         "properties": {
@@ -3278,6 +3295,9 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 9000
+              },
+              "model": {
+                "$ref": "#/components/schemas/LaunchModel"
               }
             },
             "required": [
@@ -3294,6 +3314,9 @@
                 "enum": [
                   "free"
                 ]
+              },
+              "model": {
+                "$ref": "#/components/schemas/LaunchModel"
               }
             },
             "required": [
@@ -3792,6 +3815,20 @@
             "maxLength": 2000
           }
         }
+      },
+      "Research": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
       },
       "SettleProposal": {
         "type": "object",
@@ -5123,6 +5160,85 @@
           },
           "502": {
             "description": "The file explorer could not be started (bugs_folder_open_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bugs/notes": {
+      "post": {
+        "summary": "Notes a bug from the Dashboard Projet: starts an analysis session on the person's text alone, under the recorded monitor, on the model chosen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BugNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The analysis session started"
+          },
+          "400": {
+            "description": "An empty text or one longer than 2000 characters, or an unknown model",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No project holds Selo Ops' checkout (checkout_not_found)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No bug monitor is recorded yet (bug_monitor_not_started)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "« Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found) or failed to start the session (launch_failed), its own words as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not start the session within 30 s (launch_timeout)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8261,6 +8377,93 @@
           },
           "409": {
             "description": "« Lancer les sessions en CLI » is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/research": {
+      "post": {
+        "summary": "Start a research: a question on the whole project answered by its own read-only sub-session of the researcher, the researcher started first when none is recorded",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Research"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The question, its sub-session started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty or too long text",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "« Lancer les sessions en CLI » is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), failed to start the session (launch_failed), or named no session (agent_unnamed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not start the session within 30 s (launch_timeout)",
             "content": {
               "application/problem+json": {
                 "schema": {

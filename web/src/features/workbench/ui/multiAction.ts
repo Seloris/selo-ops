@@ -42,17 +42,14 @@ export interface ActionState {
 
 const open: ActionState = { isOff: false, reason: null };
 
-// `project` BR-09, `sessions-live` FR-115, `workbench` FR-24: each action's state. `target` is the session « Dev
-// maintenant » replies to (null in the Dashboard Projet while the project has no dev agent).
+// `project` BR-09, `sessions-live` FR-115: each action's state. `target` is the session « Dev maintenant » replies to.
 export function multiActionStates({
-  where,
   target,
   hasDevAgent,
   isCliOff,
   isAgentOff,
   project,
 }: {
-  where: "detail" | "workbench";
   target: Pick<Session, "replyBlock"> | null;
   hasDevAgent: boolean;
   isCliOff: boolean;
@@ -60,7 +57,7 @@ export function multiActionStates({
   // The project's name: its dev agent is « {projet}/dev » (sessions-live FR-103).
   project: string;
 }): Record<MultiAction, ActionState> {
-  const noAgent: ActionState = { isOff: true, reason: t(where === "workbench" ? "workbench.multi.noDevAgentTalk" : "workbench.multi.noDevAgent", { project }) };
+  const noAgent: ActionState = { isOff: true, reason: t("workbench.multi.noDevAgent", { project }) };
   // A dev agent recorded but its session not listed: no one to talk to, yet « Bug » can hand it a work.
   const noTarget: ActionState = hasDevAgent ? { isOff: true, reason: t("workbench.multi.noDevSession", { project }) } : noAgent;
   const devReason =

@@ -4,6 +4,7 @@ import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../..
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
+import type { LaunchModel } from "../settings/settings.models.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { isBugMonitorOn } from "./sessions.agents.js";
@@ -158,6 +159,15 @@ export const bugAnalysisPromptOf = (place: Place, request: string, text: string,
     `${stepsOf(place, "start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6)")}\n${fixProposalOf(place)}`,
   ].join("\n\n");
 
+// `bug-monitor` BR-15: a bug noted from the Dashboard Projet, on the person's text alone, analysed as BR-08's.
+export const BUG_NOTE_REQUEST = "Bug noté depuis le Dashboard Projet :";
+export const bugNotePromptOf = (place: Place, text: string) =>
+  [
+    `${BUG_NOTE_REQUEST}\n${text}`,
+    `You analyse this bug for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} ») does: the person noted it from the Dashboard Projet, naming no session; search the sessions and the code for the bug their text describes, then follow the steps below for what you find, step 2's scope holding: when it points only to a defect of another project's own application, not of Selo Ops or selo, add no entry and tell them so. Its entry's \`sessionId\` is the session that shows the bug; when none shows it, your own session's id ($CLAUDE_CODE_SESSION_ID in Bash). Talk to the person in French.`,
+    `${stepsOf(place, "start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6)")}\n${fixProposalOf(place)}`,
+  ].join("\n\n");
+
 // `bug-monitor` BR-04: the oldest queued items that fit within the bound, in queue order (only a prefix is ever
 // sent, `afterSent`), the session events, then the fix requests under their own heading; those left over wait.
 export function bugEventsPromptOf(place: Place, events: QueuedEvent[]): { prompt: string; sent: number } {
@@ -294,6 +304,21 @@ export function createBugMonitor({
   };
   const place = { bugsDir: config.bugsDir, apiUrl, root: config.root };
   const inFlight = new Set<string>();
+
+  // `bug-monitor` BR-08, BR-15: an analysis session started at once, the recorded monitor named as its parent
+  // (`session` BR-38), while « Moniteur de bugs » and the CLI mode are on.
+  const startAnalysis = async (command: string, title: string, model?: LaunchModel): Promise<void> => {
+    if (!(await isBugMonitorOn(appSettings, projects.projectIdOf(config.root)))) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
+    if (!(await appSettings.isCliLaunch())) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    const { sessionId: monitorId } = await update((state) => state);
+    if (monitorId === null) throw new ConflictError("bug_monitor_not_started", "The bug monitor has not started yet");
+    const projectId = projects.projectIdOf(config.root);
+    if (projectId === null) throw new AppError(404, "checkout_not_found", "No project of the export holds Selo Ops' checkout");
+    const launched = await launches.launch(projectId, { folder: config.root, command, title, isAutoMode: true, parentSessionId: monitorId, ...(model === undefined ? {} : { model }) });
+    const analysisId = launched.sessionId;
+    // BR-03: never an event; one Claude Code did not name cannot be told apart.
+    if (analysisId !== null) await update((state) => ({ ...state, analyses: [...state.analyses, analysisId] }));
+  };
   // One start at a time, whatever the watch: a launch takes up to 30 s.
   let isStarting = false;
 
@@ -316,25 +341,13 @@ export function createBugMonitor({
       const session = list.sessions.find((s) => s.id === id && !s.isOutsideSelo && s.flow !== "launch");
       if (session === undefined) throw new NotFoundError("Session", id);
       if (session.isBugMonitor) throw new BusinessRuleError("is_bug_monitor", "The bug monitor does not analyse itself");
-      if (!(await isBugMonitorOn(appSettings, projects.projectIdOf(config.root)))) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
-      if (!(await appSettings.isCliLaunch())) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      const { sessionId: monitorId } = await update((state) => state);
-      if (monitorId === null) throw new ConflictError("bug_monitor_not_started", "The bug monitor has not started yet");
-      const projectId = projects.projectIdOf(config.root);
-      if (projectId === null) throw new AppError(404, "checkout_not_found", "No project of the export holds Selo Ops' checkout");
       const request = bugAnalysisRequestOf(session);
-      const launched = await launches.launch(projectId, {
-        folder: config.root,
-        command: bugAnalysisPromptOf(place, request, text ?? "", eventOf(session, new Map(list.projects.map((p) => [p.id, p.name])))),
-        // Within what the launch route takes as a title.
-        title: cut(text ? `${request} ${text}` : request, 2_000),
-        isAutoMode: true,
-        parentSessionId: monitorId,
-      });
-      const analysisId = launched.sessionId;
-      // BR-03: never an event; one Claude Code did not name cannot be told apart.
-      if (analysisId !== null) await update((state) => ({ ...state, analyses: [...state.analyses, analysisId] }));
+      // Within what the launch route takes as a title.
+      await startAnalysis(bugAnalysisPromptOf(place, request, text ?? "", eventOf(session, new Map(list.projects.map((p) => [p.id, p.name])))), cut(text ? `${request} ${text}` : request, 2_000));
     },
+
+    // `bug-monitor` BR-15: a bug noted on the person's text alone, analysed as BR-08's on the model chosen.
+    note: (text: string, model: LaunchModel | undefined) => startAnalysis(bugNotePromptOf(place, text), cut(`${BUG_NOTE_REQUEST} ${text}`, 2_000), model),
 
     // On the watch's tick: `changed` are the sessions whose state the watch saw change, none at its baseline (BR-03).
     // `fresh`: the agents' reset of the monitor (BR-12), reached at call time (BR-14).

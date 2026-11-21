@@ -1,7 +1,7 @@
 import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { Agent, Session } from "../data/sessionView.ts";
-import { agentName } from "./agentsStrip.ts";
+import { agentName, isSleeperKind } from "./agentsStrip.ts";
 import { titleText } from "./sessionText.ts";
 import type { Questions } from "../../settings/ui/settingsForm.ts";
 import type { LaunchModel } from "../../settings/ui/launchModels.ts";
@@ -10,6 +10,19 @@ export type ProjectOverview = components["schemas"]["ProjectOverview"];
 export type Blueprint = components["schemas"]["Blueprint"];
 export type Mockup = components["schemas"]["Mockup"];
 export type SpecSheet = components["schemas"]["SpecSheet"];
+// FR-136, `workbench` FR-39: a recette's request, the window's and the Dashboard Projet launcher's.
+export type LaunchQa = components["schemas"]["LaunchQa"];
+export type RecetteMode = LaunchQa["mode"];
+
+// `workbench` FR-41: the model picked, sent only when it differs from the agent's own, so that an untouched choice keeps the agent's
+// session (`qa` BR-07); undefined: none sent, null: « Selon Claude Code ».
+export const modelSentOf = (picked: LaunchModel | undefined, preset: LaunchModel | undefined): LaunchModel | undefined => (picked === preset ? undefined : picked);
+
+// `workbench` FR-39, `qa` BR-07: « Ciblée » tests the text as written, « Libre » leaves it aside.
+export const recetteOf = (mode: RecetteMode, text: string, model: LaunchModel | undefined): LaunchQa => ({
+  ...(mode === "targeted" ? { mode, request: text.trim() } : { mode }),
+  ...(model === undefined ? {} : { model }),
+});
 
 // sessions-live FR-44: « Simple » asks how and what to do; « Avancé » offers every skill and flag.
 export type Mode = "simple" | "advanced";
@@ -82,6 +95,8 @@ export interface NewSessionForm {
   parent: Exchange | null;
   // FR-108: « Agent », the project's agent the session starts under; null for « Aucun ».
   agent: AgentKind | null;
+  // FR-134: « Commencer par un grill », under the three pilot cards of « Simple ».
+  grill: boolean;
   // FR-133: the paths of the files attached to the request and stored (`session` BR-55).
   attachments: string[];
 }
@@ -107,6 +122,7 @@ export const EMPTY_FORM: NewSessionForm = {
   questions: "all",
   parent: null,
   agent: null,
+  grill: false,
   attachments: [],
 };
 
@@ -173,7 +189,7 @@ const withAttachments = (f: NewSessionForm, parts: string[]) => joined([...parts
 
 // sessions-live FR-47: « Simple » runs the pilot on the card's lane, or on a chosen blueprint, `--questions` last;
 // « Me faire challenger » the grill; « Plusieurs sujets » (FR-90) and « Question / recherche » give the request alone.
-function simpleCommand(f: NewSessionForm): string {
+function pilotCommand(f: NewSessionForm): string {
   const request = withAttachments(f, [f.request.trim()]);
   if (f.card === "grill") return joined(["/selo-flow:grill", request]);
   const lane = PILOT_FLAGS[f.card];
@@ -208,7 +224,8 @@ export const withoutExchange = (f: NewSessionForm): Partial<NewSessionForm> => (
 // orchestrator's instructions.
 export function shownCommandOf(f: NewSessionForm): string {
   const added = [...(attachedExchange(f) ? [t("sessions.new.exchangeSuffix")] : []), ...(isOrchestratorForm(f) ? [t("sessions.new.orchestratorSuffix")] : [])];
-  return joined([commandOf(f), ...added]);
+  const command = hasGrill(f) ? joined([grillOf(f), t("sessions.new.grillThen"), pilotCommand(f)]) : commandOf(f);
+  return joined([command, ...added]);
 }
 
 // FR-96: « Orchestrer la suite » on a session whose type of work reads « libre » (`session` BR-22): no selo skill running
@@ -241,15 +258,16 @@ export interface AgentChoice {
   isReady: boolean;
 }
 
-// FR-108: the project's dev agent, then its bug monitor when it has one; an agent the list does not hold yet (a project
-// with no session listed) is offered never launched, so that it can be activated.
+// FR-108: the project's dev agent, researcher and qa-tester, then its bug monitor when it has one; an agent the list does
+// not hold yet (a project with no session listed) is offered never launched, so that it can be activated; the researcher
+// and the qa-tester are never greyed, their launch waking them (FR-135, FR-136).
 export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[]): AgentChoice[] {
   const own = (kind: AgentKind): Agent => agents.find((a) => a.targetId === project.id && a.kind === kind) ?? { projectId: "", targetId: project.id, kind, sessionId: null, isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null };
   const hasMonitor = agents.some((a) => a.targetId === project.id && a.kind === "bugMonitor");
-  return [own("devAgent"), ...(hasMonitor ? [own("bugMonitor")] : [])].map((agent) => ({
+  return [own("devAgent"), own("researcher"), own("qaTester"), ...(hasMonitor ? [own("bugMonitor")] : [])].map((agent) => ({
     label: agentName(project.name, agent.kind),
     agent,
-    isReady: agent.sessionId !== null && agent.isEnabled,
+    isReady: isSleeperKind(agent.kind) || (agent.sessionId !== null && agent.isEnabled),
   }));
 }
 
@@ -257,12 +275,21 @@ export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[
 // A chosen agent not ready yet starts nothing (`canStartUnder`).
 export function parentOf(f: NewSessionForm, choices: readonly AgentChoice[]): Exchange | null {
   if (f.agent === null) return f.parent;
+  // FR-135, FR-136: a research or a recette, never a sub-session the window starts.
+  if (isSleeperKind(f.agent)) return null;
   const choice = choices.find((c) => c.agent.kind === f.agent);
   return choice?.isReady && choice.agent.sessionId !== null ? { sessionId: choice.agent.sessionId, label: choice.label } : null;
 }
 
 // FR-108: a sub-session asked of an agent waits for its session, so that it never starts as a session of its own.
-export const canStartUnder = (f: NewSessionForm, choices: readonly AgentChoice[]) => f.agent === null || parentOf(f, choices) !== null;
+export const canStartUnder = (f: NewSessionForm, choices: readonly AgentChoice[]) => f.agent === null || isSleeperKind(f.agent) || parentOf(f, choices) !== null;
+
+// FR-134: the grill first, on a request (a blueprint resumed has none to grill), under the three pilot cards.
+const hasGrill = (f: NewSessionForm) => f.mode === "simple" && f.grill && isPilotCard(f.card) && f.resume?.kind !== "blueprint";
+const grillOf = (f: NewSessionForm) => joined(["/selo-flow:grill", f.request.trim()]);
+
+// FR-134: the grill asked to run the card's command with its answers once it is settled; the foot reads « puis » between.
+const simpleCommand = (f: NewSessionForm) => (hasGrill(f) ? `${grillOf(f)} — once settled, run with its answers: ${pilotCommand(f)}` : pilotCommand(f));
 
 export function commandOf(f: NewSessionForm): string {
   if (f.mode === "simple") return simpleCommand(f);

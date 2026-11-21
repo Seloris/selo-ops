@@ -29,6 +29,8 @@ import {
   type Mockup,
   type NewSessionForm,
   type ProjectOverview,
+  modelSentOf,
+  recetteOf,
 } from "./newSession.ts";
 
 const simple = (overrides: Partial<NewSessionForm> = {}): NewSessionForm => ({ ...EMPTY_FORM, newWorktree: false, ...overrides });
@@ -469,16 +471,25 @@ describe("« Agent » (sessions-live FR-108)", () => {
   const p = project("C--code-selo-ops", "C:/code/selo-ops");
   const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "selo-ops", targetId: "C--code-selo-ops", kind: "devAgent", sessionId: "dev-1", isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null, ...overrides });
 
-  it("offers the project's dev agent, then its bug monitor when it has one, named after the project", () => {
+  it("offers the project's dev agent, researcher and qa-tester, then its bug monitor when it has one, named after the project", () => {
     const choices = agentChoicesOf(p, [agent({ kind: "bugMonitor", sessionId: "mon-1" }), agent(), agent({ targetId: "other", sessionId: "x" })]);
     expect(choices.map((c) => [c.agent.kind, c.label, c.isReady])).toEqual([
       ["devAgent", "C--code-selo-ops/dev", true],
+      ["researcher", "C--code-selo-ops/researcher", true],
+      ["qaTester", "C--code-selo-ops/qa-tester", true],
       ["bugMonitor", "C--code-selo-ops/bug-monitor", true],
     ]);
   });
 
+  it("never greys the researcher nor the qa-tester, asleep or never started: their launch wakes them (FR-135, FR-136)", () => {
+    const choices = agentChoicesOf(p, [agent({ kind: "researcher", sessionId: null, isEnabled: false })]);
+    expect(choices.filter((c) => c.agent.kind !== "devAgent").map((c) => c.isReady)).toEqual([true, true]);
+    expect(canStartUnder(simple({ agent: "researcher" }), choices)).toBe(true);
+    expect(parentOf(simple({ agent: "qaTester" }), choices)).toBeNull();
+  });
+
   it("greys an agent with no session or switched off, and offers a dev agent the list does not hold yet", () => {
-    expect(agentChoicesOf(p, [agent({ isEnabled: false })]).map((c) => c.isReady)).toEqual([false]);
+    expect(agentChoicesOf(p, [agent({ isEnabled: false })]).map((c) => c.isReady)).toEqual([false, true, true]);
     const [dev] = agentChoicesOf(p, []);
     expect(dev).toMatchObject({ isReady: false, agent: { targetId: "C--code-selo-ops", kind: "devAgent", sessionId: null } });
   });
@@ -497,6 +508,20 @@ describe("« Agent » (sessions-live FR-108)", () => {
     expect(canStartUnder(simple(), choices)).toBe(true);
     expect(canStartUnder(simple({ agent: "devAgent" }), choices)).toBe(true);
     expect(canStartUnder(simple({ agent: "bugMonitor" }), choices)).toBe(false);
+  });
+});
+
+describe("« Commencer par un grill » (sessions-live FR-134)", () => {
+  it("runs the grill on the request first, then the card's pilot command with its answers", () => {
+    const f = simple({ request: "Trier la file", questions: "unforeseen", grill: true });
+    expect(commandOf(f)).toBe("/selo-flow:grill Trier la file — once settled, run with its answers: /selo-flow:pilot Trier la file — fastlane --questions unforeseen");
+    expect(shownCommandOf(f)).toBe("/selo-flow:grill Trier la file puis /selo-flow:pilot Trier la file — fastlane --questions unforeseen");
+  });
+
+  it("is left out of the other cards and of a blueprint resumed", () => {
+    expect(commandOf(simple({ card: "orchestrate", request: "a", grill: true }))).toBe("a");
+    expect(commandOf(simple({ resume: { kind: "blueprint", file: "b.md", isWorktreeOnly: false }, grill: true }))).toBe("/selo-flow:pilot b.md --questions all");
+    expect(commandOf(form({ request: "a", grill: true }))).toBe("/selo-flow:pilot a --questions none");
   });
 });
 
@@ -553,5 +578,19 @@ describe("« Orchestrer la suite » (sessions-live FR-90, FR-96)", () => {
 
   it("is offered only in a project the export holds", () => {
     expect(canOrchestrateFrom(session({ folder: "C:/code/elsewhere" }), projects)).toBe(false);
+  });
+});
+
+describe("a recette's request (sessions-live FR-136, workbench FR-39, FR-41)", () => {
+  it("sends a model only when the person changed the agent's own", () => {
+    expect(modelSentOf(undefined, "sonnet")).toBeUndefined();
+    expect(modelSentOf("sonnet", "sonnet")).toBeUndefined();
+    expect(modelSentOf("opus", "sonnet")).toBe("opus");
+    expect(modelSentOf(null, "sonnet")).toBeNull();
+  });
+
+  it("tests the text as written in « Ciblée », leaves it aside in « Libre »", () => {
+    expect(recetteOf("targeted", "  lance les tests  ", undefined)).toEqual({ mode: "targeted", request: "lance les tests" });
+    expect(recetteOf("free", "ignoré", "haiku")).toEqual({ mode: "free", model: "haiku" });
   });
 });

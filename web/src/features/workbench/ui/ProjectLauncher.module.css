@@ -1,0 +1,203 @@
+/* `workbench` FR-24: at rest one line of 52 px, the agents, the field, « Nouvelle session ». */
+.rest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+}
+
+.rest .fieldBox {
+  flex: 1;
+  min-width: 0;
+}
+
+/* At rest the avatars stack on one line, the one chosen above the others. */
+.rest .avatars {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.rest .agent {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.rest .agent + .agent {
+  margin-left: -6px;
+}
+
+.rest .agent[aria-pressed="true"] {
+  z-index: 1;
+}
+
+.open {
+  display: grid;
+  gap: 8px;
+}
+
+.fieldBox {
+  display: grid;
+  gap: 4px;
+}
+
+.count {
+  justify-self: end;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.avatars,
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* FR-36: each agent in its own colour, filled when chosen, greyed while asleep, off or never started. */
+.agent {
+  --agent: var(--text-muted);
+  --agent-soft: var(--surface-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: calc(var(--control-h) - 6px);
+  height: calc(var(--control-h) - 6px);
+  padding: 0 8px;
+  font: inherit;
+  font-size: 0.87em;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--agent);
+  background: var(--item-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.agent[aria-pressed="true"] {
+  font-weight: 600;
+  background: var(--agent-soft);
+  border-color: var(--agent);
+}
+
+.agent[data-greyed] {
+  opacity: 0.55;
+}
+
+.agent svg {
+  width: 15px;
+  height: 15px;
+}
+
+.dev {
+  --agent: var(--dev-agent);
+  --agent-soft: var(--dev-agent-soft);
+}
+
+.researcher {
+  --agent: var(--researcher);
+  --agent-soft: var(--researcher-soft);
+}
+
+.qa {
+  --agent: var(--qa-agent);
+  --agent-soft: var(--qa-agent-soft);
+}
+
+.monitor {
+  --agent: var(--monitor);
+  --agent-soft: var(--monitor-soft);
+}
+
+.agentName {
+  color: var(--text);
+}
+
+.agentLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.agentLabel {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+
+.options {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pillName {
+  margin-right: 6px;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.hint {
+  flex: 1 1 14em;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.quick {
+  display: flex;
+  gap: 8px;
+}
+
+.error {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--danger);
+}
+
+/* FR-36, FR-37: below 640 px « Agent » names the agent chosen alone, without its label; « Idée » and « À faire » under the options. */
+@media (max-width: 639px) {
+  .agentLabel {
+    display: none;
+  }
+
+  .agent:not([aria-pressed="true"]) .agentName {
+    display: none;
+  }
+
+  .quick {
+    order: 1;
+    width: 100%;
+  }
+
+  /* « Nouvelle session » keeps its « + » alone, its name said to assistive tech. */
+  .newLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

@@ -54,12 +54,18 @@ import {
   type SimpleCard,
   type SkillId,
   type SpecSheet,
+  modelSentOf,
+  recetteOf,
+  type LaunchQa,
+  type RecetteMode,
 } from "./newSession.ts";
 import { QUESTIONS, type Questions } from "../../settings/ui/settingsForm.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { Agent } from "../data/sessionView.ts";
 import { actionErrorText } from "./sessionText.ts";
-import { launchModelOf, optionOf, pickedOrPreset, presetModelOptions, recapPreset, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
+import { effectiveModel, launchModelOf, optionOf, pickedOrPreset, presetModelOptions, recapPreset, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
+import { isSleeperKind } from "./agentsStrip.ts";
+import { MULTI_MAX } from "../../workbench/ui/multiAction.ts";
 import { AttachButton, AttachmentDrop } from "./Attachments.tsx";
 import { useAttachments, type UploadAttachment } from "./useAttachments.ts";
 import styles from "./NewSessionDialog.module.css";
@@ -107,7 +113,12 @@ export interface AgentPicker {
   monitorOff: string | null;
   // « Activer l’agent » (`dev-agent` BR-06, `bug-monitor` BR-12); rejects with the reason it failed.
   onActivate(agent: Agent): Promise<unknown>;
+  // FR-135, FR-136: a research or a recette of the project, started at once without the recap; the page closes the window
+  // and says so; rejects with the refusal's reason, worded, kept in the window.
+  onResearch(project: ProjectOverview, text: string): Promise<unknown>;
+  onRecette(project: ProjectOverview, body: LaunchQa): Promise<unknown>;
 }
+
 
 export interface LaunchState {
   isPending: boolean;
@@ -220,8 +231,32 @@ export function NewSessionDialog({
   useEffect(() => onProjectShown(shownId), [shownId, onProjectShown]);
   if (shownId !== null && projectQuestions?.projectId === shownId && presetFor !== shownId) {
     setPresetFor(shownId);
-    setForm((f) => ({ ...f, questions: projectQuestions.questions }));
+    // The Dashboard Projet's launcher's « Questions » (`workbench` FR-37) holds for the project the window opens on.
+    if (presetFor !== null || preset?.questions === undefined) setForm((f) => ({ ...f, questions: projectQuestions.questions }));
   }
+
+  // FR-135, FR-136: the researcher or the qa-tester chosen reduces the form to its text, started at once, without the recap.
+  const sleeper = form.agent !== null && isSleeperKind(form.agent) ? (agentChoices.find((c) => c.agent.kind === form.agent) ?? null) : null;
+  const [recetteMode, setRecetteMode] = useState<RecetteMode>("targeted");
+  const [recetteModel, setRecetteModel] = useState<LaunchModel | undefined>(undefined);
+  const [agentStart, setAgentStart] = useState<{ isPending: boolean; error: string | null }>({ isPending: false, error: null });
+  // `workbench` FR-41: the qa-tester's own model, sent only when the person changed it.
+  const qaPreset = models && sleeper ? effectiveModel(sleeper.agent.model, models.sessionModel) : undefined;
+  const agentText = form.request.trim();
+  const isQa = sleeper?.agent.kind === "qaTester";
+  // `workbench` FR-39: « Libre » leaves the text aside; « Ciblée » and a research need one.
+  const needsText = agentText === "" && !(isQa && recetteMode === "free");
+  const agentBlock = agents?.off ?? (needsText ? t(isQa ? "sessions.new.qaNeedText" : "sessions.new.researchNeedText") : null);
+  const canStartAgent = sleeper !== null && agentBlock === null && form.request.length <= MULTI_MAX && !agentStart.isPending;
+  const startAgent = () => {
+    if (!project || !agents || !canStartAgent) return;
+    const call = isQa ? agents.onRecette(project, recetteOf(recetteMode, agentText, modelSentOf(recetteModel, qaPreset))) : agents.onResearch(project, agentText);
+    setAgentStart({ isPending: true, error: null });
+    call.then(
+      () => setAgentStart({ isPending: false, error: null }),
+      (error: Error) => setAgentStart({ isPending: false, error: error.message }),
+    );
+  };
 
   const update = (patch: Partial<NewSessionForm>) => {
     const next = { ...form, ...patch };
@@ -238,7 +273,7 @@ export function NewSessionDialog({
       });
   };
   const openRecap = () => {
-    if (!isReady) return;
+    if (!isReady || sleeper !== null) return;
     onRecapOpen();
     setRecap(true);
   };
@@ -372,7 +407,8 @@ export function NewSessionDialog({
         {agentChoices.map((c) => {
           const kind = c.agent.kind;
           const isAwaited = awaited === kind;
-          const off = c.isReady ? null : (agents.off ?? (kind === "bugMonitor" ? agents.monitorOff : null));
+          // FR-108: the researcher and the qa-tester never greyed, yet off with FR-60's reasons, their launch waking them.
+          const off = isSleeperKind(kind) ? agents.off : c.isReady ? null : (agents.off ?? (kind === "bugMonitor" ? agents.monitorOff : null));
           return (
             <button
               key={kind}
@@ -453,6 +489,8 @@ export function NewSessionDialog({
           </span>
         </div>
       )}
+      {/* FR-134: a blueprint resumed has no request to grill. */}
+      {isPilot && form.resume?.kind !== "blueprint" && option(t("sessions.new.grill"), "grill › pilot", t("sessions.new.grillHint"), form.grill, (on) => update({ grill: on }))}
       {worktreeOption()}
       {isPilot && form.resume === null && resumables.length > 0 && (
         <>
@@ -704,6 +742,54 @@ export function NewSessionDialog({
     </>
   );
 
+  // ---- The researcher or the qa-tester chosen (FR-135, FR-136) ----
+
+  const sleeperForm = sleeper && (
+    <>
+      <Field label={t(isQa ? "sessions.new.qaText" : "sessions.new.researchText")} error={null}>
+        {(control) => (
+          <TextArea {...control} value={form.request} autoFocus rows={4} maxLength={MULTI_MAX} disabled={agentStart.isPending} onChange={(event) => update({ request: event.target.value })} />
+        )}
+      </Field>
+      <span className={styles.nameCount}>{t("sessions.reply.count", { count: form.request.length, max: MULTI_MAX })}</span>
+      {isQa ? (
+        <div className={styles.options}>
+          <div className={styles.option}>
+            <span className={styles.optionName}>{t("sessions.new.recette")}</span>
+            <span className={styles.wide}>
+              <Segmented
+                label={t("sessions.new.recette")}
+                value={recetteMode}
+                onChange={setRecetteMode}
+                options={[
+                  { value: "targeted" as const, label: t("workbench.qa.mode.targeted") },
+                  { value: "free" as const, label: t("workbench.qa.free") },
+                ]}
+              />
+            </span>
+          </div>
+          {models && qaPreset !== undefined && (
+            <div className={styles.model}>
+              <Field label={t("sessions.recap.model")} error={null}>
+                {(control) => (
+                  <Select {...control} value={optionOf(recetteModel === undefined ? qaPreset : recetteModel)} disabled={agentStart.isPending} onChange={(event) => setRecetteModel(launchModelOf(event.target.value))}>
+                    {presetModelOptions(models.claudeCodeModel, qaPreset, "settings.model.agent").map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className={styles.hint}>{t("sessions.new.researchHint", { project: project?.name ?? "" })}</p>
+      )}
+    </>
+  );
+
   const needHint = !canStartUnder(form, agentChoices)
     ? "sessions.new.needAgent"
     : form.mode === "simple"
@@ -720,7 +806,17 @@ export function NewSessionDialog({
     }
   };
   // FR-47: the foot sits in the window's own footer, kept at the bottom of the visible screen (above a phone's keyboard).
-  const foot = !project ? undefined : isRecap ? (
+  const foot = !project ? undefined : sleeper ? (
+    <div className={styles.foot}>
+      {agentStart.error !== null && <ErrorMessage>{agentStart.error}</ErrorMessage>}
+      <div className={styles.footRow}>
+        <code className={styles.flag}>{t(isQa ? "sessions.new.qaFoot" : "sessions.new.researchFoot", { label: sleeper.label })}</code>
+        <Button variant="primary" disabled={!canStartAgent} title={agentBlock ?? undefined} onClick={startAgent}>
+          {t(agentStart.isPending ? "sessions.recap.starting" : isQa ? "sessions.new.qaGo" : "sessions.new.researchGo")}
+        </Button>
+      </div>
+    </div>
+  ) : isRecap ? (
     <RecapFoot launch={launch} onBack={() => setRecap(false)} onStart={start} />
   ) : (
     <div className={styles.foot} onKeyDown={onShortcut}>
@@ -780,6 +876,8 @@ export function NewSessionDialog({
                     </Select>
                   </span>
                   <span className={styles.path}>{target}</span>
+                  {/* FR-135, FR-136: no mode for a research or a recette. */}
+                  {sleeper === null && (
                   <span className={styles.mode}>
                     <Segmented
                       label={t("sessions.new.mode")}
@@ -791,6 +889,7 @@ export function NewSessionDialog({
                       onChange={(mode) => update({ mode })}
                     />
                   </span>
+                  )}
                 </div>
                 {isFolderOff && (
                   <p className={styles.notice} role="note">
@@ -808,7 +907,7 @@ export function NewSessionDialog({
               <div className={styles.body}>
                 {agentField}
                 {parentCard()}
-                {form.mode === "simple" ? simple : advanced}
+                {sleeperForm || (form.mode === "simple" ? simple : advanced)}
               </div>
             )}
           </div>

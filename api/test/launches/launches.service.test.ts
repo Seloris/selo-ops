@@ -144,6 +144,12 @@ describe("createLaunchService", () => {
       expect(save).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13", parentId: DEV }));
     });
 
+    it("is listed under it when a grill hands the request off to the work", async () => {
+      const command = `/selo-flow:grill Trier la file — once settled, run with its answers: ${work}`;
+      const save = await launchIn({ state: recorded, command });
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ parentId: DEV }));
+    });
+
     it("stays free with no dev agent recorded or no selo work, and keeps a named parent", async () => {
       expect(await launchIn({ state: undefined, command: work })).not.toHaveBeenCalled();
       expect(await launchIn({ state: recorded, command: "Explique ce module" })).not.toHaveBeenCalled();

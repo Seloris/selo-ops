@@ -246,14 +246,14 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     const id = projects.projectIdOf(bugMonitor.root);
     return id === null ? null : { id, name: projects.launchTarget(id, bugMonitor.root).name, folder: bugMonitor.root };
   };
-  const questions = createQuestionService({ questions: questionRepository, projects, sleepers, sessions, appSettings, devAgents, ideas: todos, bugs, seloOps, clock });
+  const questions = createQuestionService({ questions: questionRepository, projects, sleepers, launches, sessions, appSettings, devAgents, ideas: todos, bugs, seloOps, clock });
   app.use(questionsRoutes({ questions }));
   const qa = createQaService({ projects, sessions, sleepers, runs: createQaRunRepository(db), handoffs: createQaHandoffRepository(db), devAgents, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, sleepers, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
   app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos }));
-  app.use(bugsRoutes({ bugs }));
+  app.use(bugsRoutes({ bugs, bugMonitor: bugMonitors }));
   app.use(qaRoutes({ qa }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);

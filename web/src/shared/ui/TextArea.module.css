@@ -6,6 +6,19 @@
   resize: vertical;
 }
 
+/* On one line, a control's height, never resized. */
+.area[rows="1"] {
+  min-height: var(--control-h);
+  resize: none;
+  overflow: hidden;
+}
+
+.area[rows="1"]::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .dictated {
   display: grid;
   gap: 6px;
@@ -20,6 +33,18 @@
 .withMic {
   display: block;
   padding-bottom: calc(var(--control-h) - 2px);
+}
+
+/* On one line, the « Dicter » button sits at the right, centred: the field keeps a control's height. */
+.area[rows="1"].withMic {
+  padding-bottom: 10px;
+  padding-right: var(--control-h);
+}
+
+.area[rows="1"] + .mic {
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
 }
 
 .mic {

@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { useCloseWorkbench, useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
-import { useHandOffMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
+import { useHandOffMutation, useLaunchQaMutation, useStartResearchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { useMultiAction } from "../../workbench/data/useMultiAction.ts";
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
@@ -276,6 +276,8 @@ export function SessionsLivePage() {
   // `dev-agent` BR-02: started by a click on its row while it has none (sessions-live FR-103).
   const devAgent = useDevAgentMutation();
   const agentMutation = useAgentMutation();
+  const startResearch = useStartResearchMutation();
+  const startRecette = useLaunchQaMutation();
   // sessions-live FR-55: the « Fichiers modifiés » window, open on a session, and the file it shows (null: none).
   const [filesOpen, setFilesOpen] = useState<{ sessionId: string; file: string | null; isFromExplorer: boolean } | null>(null);
 
@@ -567,7 +569,7 @@ export function SessionsLivePage() {
     const isOwn = multi.targetId === s.id;
     const failure = isOwn ? multi.failure : null;
     return {
-      states: multiActionStates({ where: "detail", target: s, hasDevAgent: typeof selectedDevAgent?.sessionId === "string", isCliOff: isNewSessionOff, isAgentOff: s.isDevAgent && selectedDevAgent?.isEnabled === false, project: projectName(s.projectId) }),
+      states: multiActionStates({ target: s, hasDevAgent: typeof selectedDevAgent?.sessionId === "string", isCliOff: isNewSessionOff, isAgentOff: s.isDevAgent && selectedDevAgent?.isEnabled === false, project: projectName(s.projectId) }),
       replyOptions: replyOptions(s),
       isPending: multi.isPending && isOwn,
       error: failure && { action: failure.action, text: multiErrorText(failure.action, failure.code, failure.message) },
@@ -784,6 +786,27 @@ export function SessionsLivePage() {
     off: newSessionOffText,
     monitorOff: isBugMonitorOff(cliLaunch.data) ? t("sessions.bugAnalysis.monitorOff") : null,
     onActivate: (agent) => agentMutation.mutateAsync({ agent, isEnabled: true }),
+    // FR-135, FR-136: started at once, the window closed; a refusal stays in it, worded as the Dashboard Projet's.
+    onResearch: (project, text) =>
+      startResearch.mutateAsync({ projectId: project.id, text }).then(
+        () => {
+          setNewSession(null);
+          showToast({ title: t("sessions.toast.researchLaunched", { label: agentName(project.name, "researcher") }) });
+        },
+        (error: Error) => {
+          throw new Error(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null));
+        },
+      ),
+    onRecette: (project, body) =>
+      startRecette.mutateAsync({ projectId: project.id, body }).then(
+        () => {
+          setNewSession(null);
+          showToast({ title: t("workbench.qa.launched") });
+        },
+        (error: Error) => {
+          throw new Error(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null));
+        },
+      ),
   };
 
   const actions: SessionActions = {

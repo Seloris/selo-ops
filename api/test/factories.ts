@@ -242,6 +242,7 @@ export function buildQuestion(overrides: Partial<Question> = {}): Question {
     cacheWriteTokens: 3_000,
     outputTokens: 500,
     runSessionId: null,
+    isResearch: false,
     agentSessionId: `00000000-0000-4000-a000-${String(counter).padStart(12, "0")}`,
     sentFromRunId: null,
     startedAt: new Date(EPOCH),

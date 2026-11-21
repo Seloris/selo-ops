@@ -90,8 +90,12 @@ export const proposalParamsSchema = questionParamsSchema.extend({ index: z.coerc
 // `researcher` BR-04: « Oui » or « Non ».
 export const settleProposalSchema = z.strictObject({ isAccepted: z.boolean() }).meta({ id: "SettleProposal" });
 
+// `researcher` BR-06, `sessions-live` FR-135: a research's question on the whole project.
+export const researchSchema = z.strictObject({ text: z.string().trim().min(1).max(QUESTION_TEXT_MAX) }).meta({ id: "Research" });
+
 export type QuestionDto = z.infer<typeof questionSchema>;
 export type AskQuestion = z.infer<typeof askQuestionSchema>;
+export type Research = z.infer<typeof researchSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -118,6 +122,21 @@ registry.registerPath({
     400: problem("No preset nor text, both, an empty or too long text, a preset on all the specs or the whole project, or all the specs with a file"),
     404: problem("No such project, or a file that is no blueprint nor sheet of it"),
     409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/research",
+  summary: "Start a research: a question on the whole project answered by its own read-only sub-session of the researcher, the researcher started first when none is recorded",
+  request: { params: projectQuestionsParamsSchema, body: { content: { "application/json": { schema: researchSchema } } } },
+  responses: {
+    201: { description: "The question, its sub-session started", content: { "application/json": { schema: questionSchema } } },
+    400: problem("An empty or too long text"),
+    404: problem("No such project"),
+    409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
+    502: problem("Claude Code was not found (claude_not_found), failed to start the session (launch_failed), or named no session (agent_unnamed)"),
+    504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
   },
 });
 

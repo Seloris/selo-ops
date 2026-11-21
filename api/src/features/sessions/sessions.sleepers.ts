@@ -6,6 +6,8 @@ import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { launchModelSchema, type LaunchModel } from "../settings/settings.models.js";
+import { agentModelOf } from "./sessions.agents.js";
 import { FRESH_START_TOKENS, keptSessionIdOf, presenceOf, successorMover } from "./sessions.bugmonitor.js";
 import { AGENT_RESUME_TITLE, messageOf, NO_RUN_YET, storeOf } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository } from "./sessions.repository.js";
@@ -21,7 +23,8 @@ export const isSleeperKind = (kind: string): kind is SleeperKind => (SLEEPER_KIN
 
 const STATES: Record<SleeperKind, string> = { researcher: "researchers", qaTester: "qaTesters" };
 // Each project's agent of that kind; `predecessors`: the sessions it went on from after a `/clear` (`dev-agent` BR-05).
-const stateSchema = z.record(z.string(), z.object({ sessionId: z.string(), predecessors: z.array(z.string()).default([]) }));
+// `model`: the one it was started on when a prompt named it (`qa` BR-07; null: « Selon Claude Code »), absent otherwise.
+const stateSchema = z.record(z.string(), z.object({ sessionId: z.string(), predecessors: z.array(z.string()).default([]), model: launchModelSchema.optional() }));
 type SleepersState = z.infer<typeof stateSchema>;
 
 // Their switch, by project id: the kinds awake; absent, asleep (`researcher` BR-02).
@@ -47,7 +50,7 @@ export const quietly = (action: Promise<void>) =>
 // At work: a question or a recette sent now would stop its turn.
 export const AT_WORK = new Set<Session["state"]>(["working", "starting", "start-blocked"]);
 // `researcher` BR-03: Claude Code's file-writing tools, refused at its start.
-const READ_ONLY = ["Edit", "Write", "NotebookEdit"];
+export const READ_ONLY = ["Edit", "Write", "NotebookEdit"];
 const ROLES: Record<SleeperKind, string> = { researcher: RESEARCHER_ROLE, qaTester: QA_TESTER_ROLE };
 
 export function createSleepers({
@@ -62,7 +65,7 @@ export function createSleepers({
   seloOpsRoot,
   clock,
 }: {
-  appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
+  appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch" | "sessionModel">;
   projects: Pick<ProjectService, "rootOf" | "launchTarget" | "projectIdOf">;
   launches: Pick<LaunchService, "launch">;
   launcher: Pick<SessionLauncher, "currentSessionOf">;
@@ -90,7 +93,8 @@ export function createSleepers({
 
   const recordedOf = async (projectId: string, kind: SleeperKind): Promise<string | null> => (await stores[kind]((state) => state))[projectId]?.sessionId ?? null;
 
-  const start = async (projectId: string, kind: SleeperKind, prompt: string | null): Promise<string> => {
+  // `model`: named for this start alone (`qa` BR-07); absent, the agent's own (`session` BR-50).
+  const start = async (projectId: string, kind: SleeperKind, prompt: string | null, model?: LaunchModel): Promise<string> => {
     const root = projects.rootOf(projectId);
     const project = projects.launchTarget(projectId, root).name;
     const isResearcher = kind === "researcher";
@@ -100,21 +104,21 @@ export function createSleepers({
       : (prompt ?? QA_TESTER_INSTRUCTIONS);
     const launched = await launches.launch(
       projectId,
-      { folder: root, command, title: ROLES[kind], isAutoMode: true, name: isResearcher ? researcherNameOf(project) : qaTesterNameOf(project) },
+      { folder: root, command, title: ROLES[kind], isAutoMode: true, name: isResearcher ? researcherNameOf(project) : qaTesterNameOf(project), ...(model === undefined ? {} : { model }) },
       // shortcut: refused at its start only, a resume taking no option (`session` BR-29); its instructions hold it after.
       { agent: kind, ...(isResearcher ? { disallowedTools: READ_ONLY } : {}) },
     );
     const sessionId = keptSessionIdOf(launched);
     if (sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the agent without naming its session or its job");
-    await stores[kind]((state) => ({ ...state, [projectId]: { sessionId, predecessors: [] } }));
+    await stores[kind]((state) => ({ ...state, [projectId]: { sessionId, predecessors: [], ...(model === undefined ? {} : { model }) } }));
     return sessionId;
   };
 
-  const startOnce = (projectId: string, kind: SleeperKind, prompt: string | null): Promise<string> => {
+  const startOnce = (projectId: string, kind: SleeperKind, prompt: string | null, model?: LaunchModel): Promise<string> => {
     const key = `${kind}:${projectId}`;
     let pending = starting.get(key);
     if (pending === undefined) {
-      pending = start(projectId, kind, prompt).finally(() => starting.delete(key));
+      pending = start(projectId, kind, prompt, model).finally(() => starting.delete(key));
       starting.set(key, pending);
     }
     return pending;
@@ -127,14 +131,23 @@ export function createSleepers({
     // `researcher` BR-02: switched on, its session resumed with `prompt` (or `AGENT_RESUME_TITLE` when only stopped), else a
     // new one started with it, started fresh once its context passed 150 000 tokens; refused while the CLI mode is off.
     // `fromRunId`: the run the session was at before, its reply being a later run's; null for a new session.
-    async wake(projectId: string, kind: SleeperKind, prompt: string | null): Promise<{ sessionId: string; fromRunId: string | null }> {
+    // `model`, `qa` BR-07: named for this prompt alone, else the agent's own; a session started on another one is replaced
+    // by one started on it, a resume taking no option (`session` BR-29).
+    async wake(projectId: string, kind: SleeperKind, prompt: string | null, model?: LaunchModel): Promise<{ sessionId: string; fromRunId: string | null }> {
       projects.rootOf(projectId);
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       await setAwake(projectId, kind, true);
-      const recorded = await recordedOf(projectId, kind);
+      const entry = (await stores[kind]((state) => state))[projectId];
+      const recorded = entry?.sessionId ?? null;
       if (recorded !== null) {
         const session = (await sessions.list()).sessions.find((s) => s.id === recorded);
-        const isFresh = session?.contextTokens != null && session.contextTokens > FRESH_START_TOKENS && !AT_WORK.has(session.state);
+        let isOtherModel = false;
+        if (model !== undefined || entry?.model !== undefined) {
+          const own = await agentModelOf(appSettings, projectId, kind);
+          const effective = own === "default" ? await appSettings.sessionModel() : own;
+          isOtherModel = (model === undefined ? effective : model) !== (entry?.model === undefined ? effective : entry.model);
+        }
+        const isFresh = (isOtherModel || (session?.contextTokens != null && session.contextTokens > FRESH_START_TOKENS)) && session !== undefined && !AT_WORK.has(session.state);
         if (session === undefined && sessions.runlessRootOf(recorded) !== null) {
           if (prompt !== null) await sessions.reply(recorded, { prompt, runId: NO_RUN_YET });
           return { sessionId: recorded, fromRunId: NO_RUN_YET };
@@ -149,12 +162,12 @@ export function createSleepers({
           return { sessionId: recorded, fromRunId: session.runId };
         }
         if (isFresh) {
-          const next = await startOnce(projectId, kind, prompt);
+          const next = await startOnce(projectId, kind, prompt, model);
           await quietly(sessions.archive(recorded));
           return { sessionId: next, fromRunId: null };
         }
       }
-      return { sessionId: await startOnce(projectId, kind, prompt), fromRunId: null };
+      return { sessionId: await startOnce(projectId, kind, prompt, model), fromRunId: null };
     },
 
     // `researcher` BR-02: its switch off and its session stopped once nothing waits for it.
@@ -185,7 +198,7 @@ export function createSleepers({
                 if (next === null) continue;
                 await stores[kind]((state) => {
                   const a = state[projectId];
-                  return a?.sessionId === agent.sessionId ? { ...state, [projectId]: { sessionId: next, predecessors: [...a.predecessors, agent.sessionId] } } : state;
+                  return a?.sessionId === agent.sessionId ? { ...state, [projectId]: { ...a, sessionId: next, predecessors: [...a.predecessors, agent.sessionId] } } : state;
                 });
                 presenceFor(`${kind}:${projectId}`).reset(true);
               }

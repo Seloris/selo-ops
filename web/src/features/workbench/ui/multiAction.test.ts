@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { actionOf, bugRequestOf, chosenAfter, cutTitle, freeRequestOf, maxOf, MULTI_MAX, multiActionStates, multiErrorText, openingAction, todoOfText } from "./multiAction.ts";
 
 const idle = { replyBlock: null } as const;
-const base = { where: "detail" as const, target: idle, hasDevAgent: true, isCliOff: false, isAgentOff: false, project: "ledger" };
+const base = { target: idle, hasDevAgent: true, isCliOff: false, isAgentOff: false, project: "ledger" };
 
 describe("cutTitle (project BR-09, todo BR-05)", () => {
   it("keeps a text of 80 characters or less", () => {
@@ -73,7 +73,7 @@ describe("multiActionStates (project BR-09, sessions-live FR-115, workbench FR-2
 
   it("refuses « Recette » while the CLI mode is off, its reason above « Envoyer », whatever the dev agent (project BR-09)", () => {
     expect(multiActionStates({ ...base, isCliOff: true }).qa).toEqual({ isOff: false, reason: "Mode CLI désactivé dans Réglages" });
-    expect(multiActionStates({ ...base, where: "workbench", target: null, hasDevAgent: false }).qa).toEqual({ isOff: false, reason: null });
+    expect(multiActionStates({ ...base, hasDevAgent: false }).qa).toEqual({ isOff: false, reason: null });
   });
 
   it("greys « Bug » in an orchestrator whose project has no dev agent", () => {
@@ -83,28 +83,11 @@ describe("multiActionStates (project BR-09, sessions-live FR-115, workbench FR-2
     expect(openingAction(states)).toBe("dev");
   });
 
-  it("greys « Dev maintenant » and « Bug » in the Dashboard Projet with no dev agent, which opens on « Idée »", () => {
-    const states = multiActionStates({ ...base, where: "workbench", target: null, hasDevAgent: false });
-    const reason = "Démarre l'agent dev du projet (ledger/dev dans Sessions live) pour lui parler ou lui confier un bug";
-    expect(states.dev).toEqual({ isOff: true, reason });
-    expect(states.free).toEqual({ isOff: true, reason });
-    expect(states.bug).toEqual({ isOff: true, reason });
-    expect(states.todo.isOff).toBe(false);
-    expect(openingAction(states)).toBe("idea");
-  });
-
-  it("greys « Dev maintenant » alone, with its own reason, while the dev agent's session is not listed", () => {
-    const states = multiActionStates({ ...base, where: "workbench", target: null, hasDevAgent: true });
-    expect(states.dev).toEqual({ isOff: true, reason: "Session de l'agent dev introuvable : rouvre-la depuis ledger/dev dans Sessions live pour lui parler" });
-    expect(states.free).toEqual(states.dev);
-    expect(states.bug).toEqual({ isOff: false, reason: null });
-    expect(openingAction(states)).toBe("idea");
-  });
 });
 
 describe("actionOf and chosenAfter (project BR-09, workbench FR-24)", () => {
   const withAgent = multiActionStates(base);
-  const withoutAgent = multiActionStates({ ...base, where: "workbench", target: null, hasDevAgent: false });
+  const withoutAgent = multiActionStates({ ...base, target: null, hasDevAgent: false });
 
   it("shows the opening action until the person picks one, then their pick", () => {
     expect(actionOf(null, withAgent)).toBe("dev");

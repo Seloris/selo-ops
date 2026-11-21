@@ -15,8 +15,9 @@ import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchan
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 
 // `dev-agent` BR-08: a selo skill that does project work.
-// The command opens with the skill: a prompt only quoting one (an analysis' first prompt) is no work.
-const WORK_COMMAND = /^\s*\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
+// The command opens with the skill, or with a grill handing off to it (`sessions-live` FR-134):
+// a prompt only quoting one (an analysis' first prompt) is no work.
+const WORK_COMMAND = /^\s*(?:\/selo-flow:grill\b[\s\S]*? — once settled, run with its answers: )?\/selo-flow:(?:pilot|fastlane|blueprint|build)\b/;
 
 interface LaunchFlags {
   isDevAgent?: boolean;

@@ -44,7 +44,7 @@
   height: calc(100dvh - 64px);
 }
 
-.wide .body {
+.wide > .body {
   flex: 1;
   display: flex;
   padding: 0;
@@ -60,7 +60,7 @@
   border: 0;
 }
 
-.full .body {
+.full > .body {
   flex: 1;
   width: 100%;
   max-width: 1040px;
@@ -68,7 +68,7 @@
 }
 
 /* A wide box's panes take the whole screen: they are the content. */
-.wide.full .body {
+.wide.full > .body {
   max-width: none;
 }
 
@@ -83,7 +83,8 @@
   grid-template-rows: minmax(0, 1fr);
 }
 
-.inline .box {
+/* Its own box only: a window opened from it (« Nouvelle session ») keeps its centred box. */
+.inline > .box {
   width: 100%;
   height: 100%;
   max-height: none;
@@ -156,7 +157,7 @@
     flex: 1;
   }
 
-  .wide .body {
+  .wide > .body {
     padding: 0;
   }
 

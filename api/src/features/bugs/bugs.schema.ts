@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { launchModelSchema } from "../settings/settings.models.js";
 
 // `bug-monitor` BR-06: an entry's id, its file's name; checked before it ever reaches a path.
 export const BUG_ID_PATTERN = /^\d{8}-\d{6}-\d+$/;
@@ -41,6 +42,9 @@ export const bugsResponseSchema = z
 
 export const bugParamsSchema = z.object({ id: z.string().regex(BUG_ID_PATTERN) });
 export const bugStatusBodySchema = z.strictObject({ status: bugStatusSchema });
+// `bug-monitor` BR-15, `workbench` FR-40: the person's text and the model of this note alone (null: « Selon Claude Code »;
+// absent: « Modèle des sessions »).
+export const bugNoteBodySchema = z.strictObject({ text: z.string().trim().min(1).max(2_000), model: launchModelSchema.optional() }).meta({ id: "BugNote" });
 
 export type Bug = z.infer<typeof bugSchema>;
 export type BugStatus = z.infer<typeof bugStatusSchema>;
@@ -91,6 +95,22 @@ registry.registerPath({
     204: { description: "The explorer started on the folder" },
     409: problem("The bug list's folder does not exist yet (bugs_folder_missing)"),
     502: problem("The file explorer could not be started (bugs_folder_open_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/bugs/notes",
+  summary: "Notes a bug from the Dashboard Projet: starts an analysis session on the person's text alone, under the recorded monitor, on the model chosen",
+  request: { body: { content: { "application/json": { schema: bugNoteBodySchema } } } },
+  responses: {
+    204: { description: "The analysis session started" },
+    400: problem("An empty text or one longer than 2000 characters, or an unknown model"),
+    404: problem("No project holds Selo Ops' checkout (checkout_not_found)"),
+    409: problem("No bug monitor is recorded yet (bug_monitor_not_started)"),
+    422: problem("« Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off"),
+    502: problem("Claude Code was not found (claude_not_found) or failed to start the session (launch_failed), its own words as the detail"),
+    504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
   },
 });
 

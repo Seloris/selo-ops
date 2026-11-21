@@ -45,9 +45,10 @@ export const recapPreset = (models: LaunchModels | undefined, isOrchestrator: bo
 export const pickedOrPreset = (picked: LaunchModel | undefined, preset: LaunchModel | undefined): LaunchModel | undefined =>
   preset === undefined ? undefined : picked !== undefined ? picked : preset;
 
-// sessions-live FR-61, FR-99: a launch's choices, the preset one marked « par défaut ».
-export const presetModelOptions = (claudeCodeModel: string | null, preset: LaunchModel) =>
-  modelOptions(claudeCodeModel).map((o) => (o.value === optionOf(preset) ? { ...o, label: t("settings.model.preset", { model: o.label }) } : o));
+// sessions-live FR-61, FR-99: a launch's choices, the preset one marked « par défaut », or « modèle de l'agent » for an
+// agent's own (`workbench` FR-41).
+export const presetModelOptions = (claudeCodeModel: string | null, preset: LaunchModel, mark: MessageKey = "settings.model.preset") =>
+  modelOptions(claudeCodeModel).map((o) => (o.value === optionOf(preset) ? { ...o, label: t(mark, { model: o.label }) } : o));
 
 // sessions-live FR-11: a session's model by its family, from a full id (`claude-opus-4-1-20250805`) or an alias; null
 // for none or another family.

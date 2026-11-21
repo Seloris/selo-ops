@@ -125,6 +125,9 @@ const REFUSALS: Record<string, MessageKey> = {
   qa_unrecorded: "workbench.error.qaUnrecorded",
   qa_check_not_failed: "workbench.error.qaNotFailed",
   already_handed: "workbench.error.alreadyHanded",
+  agent_unnamed: "workbench.error.agentUnnamed",
+  qa_running: "workbench.error.qaRunning",
+  agent_busy: "workbench.error.agentBusy",
 };
 
 export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");

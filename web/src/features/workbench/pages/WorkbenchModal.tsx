@@ -29,7 +29,7 @@ import { FilesWindow } from "../../sessions/ui/FilesWindow.tsx";
 import { buildFileTree, orderedFiles } from "../../sessions/ui/fileTree.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { uploadAttachment } from "../../sessions/data/uploadAttachment.ts";
-import { parsePrefs, PREFS_KEY, type LaunchRequest } from "../../sessions/ui/newSession.ts";
+import { modelSentOf, parsePrefs, PREFS_KEY, recetteOf, type LaunchRequest, type NewSessionForm } from "../../sessions/ui/newSession.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { useProjectSettingsQuery, useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { launchModelsOf } from "../../settings/ui/launchModels.ts";
@@ -50,19 +50,26 @@ import {
   useRelaunchDevAgentMutation,
   useLaunchQaMutation,
   useLaunchTodoMutation,
+  useNoteBugMutation,
   useOpenWorktreeMutation,
   useQaRunQuery,
   useQaRunsQuery,
   useRemoveLandingMutation,
   useRemoveTodoMutation,
+  useStartResearchMutation,
   useTodosQuery,
   useUpdateTodoMutation,
   WorkbenchFailure,
 } from "../data/useWorkbench.ts";
 import { useMultiAction } from "../data/useMultiAction.ts";
-import { replyOptions } from "../../sessions/ui/reply.ts";
-import { MultiActionInput } from "../ui/MultiActionInput.tsx";
-import { isReply, multiActionStates, multiErrorText } from "../ui/multiAction.ts";
+import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
+import type { AgentKind } from "../../sessions/data/sessionView.ts";
+import { agentName } from "../../sessions/ui/agentsStrip.ts";
+import { bugAnalysisErrorText, isBugMonitorOff } from "../../sessions/ui/bugAnalysis.ts";
+import type { AgentPicker } from "../../sessions/ui/NewSessionDialog.tsx";
+import { effectiveModel, pickedOrPreset } from "../../settings/ui/launchModels.ts";
+import { ProjectLauncher } from "../ui/ProjectLauncher.tsx";
+import { agentKeyOf, devPresetOf, isAgentGreyed, launcherKinds, pickedAgentOf, researchPresetOf, voieOf } from "../ui/launcher.ts";
 import { QaDetail, QaList } from "../ui/QaParts.tsx";
 import { freeQaBlock } from "../ui/qaView.ts";
 import { TodoForm, type TodoFields } from "../ui/TodoForm.tsx";
@@ -110,7 +117,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const qaRuns = useQaRunsQuery(projectId);
   const qaParam = params.get("qa");
   const qaRun = useQaRunQuery(projectId, tab === "qa" ? qaParam : null);
-  const launchQa = useLaunchQaMutation(projectId);
+  const launchQa = useLaunchQaMutation();
   const handQa = useHandOffQaCheckMutation(projectId);
   // `workbench` FR-20, FR-21: the form, to add an item or to edit one, in the detail's place.
   const [todoForm, setTodoForm] = useState<{ item: TodoItem | null } | null>(null);
@@ -138,7 +145,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const cliLaunch = useCliLaunchQuery();
   const now = useNow(30_000);
   const [removing, setRemoving] = useState<LandingEntry | null>(null);
-  const [launching, setLaunching] = useState<Idea | null>(null);
+  // `workbench` FR-09, FR-37, FR-38: the « Nouvelle session » window on its preset; `onStarted` clears the launcher.
+  const [launching, setLaunching] = useState<{ preset: Partial<NewSessionForm>; onStarted?: () => void } | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const shownQuestions = useShownProjectQuestions(launching !== null);
   const showToast = (title: string, tone: ToastTone, hint?: string) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, title, tone, ...(hint === undefined ? {} : { hint }) }));
@@ -195,9 +203,22 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const selectedTodo = todoList.find((item) => item.id === todoParam) ?? null;
   // `workbench` FR-16, FR-22: the dev agent's session id, undefined while the sessions are not read yet.
   const devAgentId = sessions.data === undefined ? undefined : (agent?.sessionId ?? null);
-  // `workbench` FR-24: the multi-action input on the project, « Dev maintenant » replying to the dev agent's session.
+  // `workbench` FR-24, FR-36 to FR-41: the launcher on the project, « Idée » and « À faire » through the multi-action writes.
   const multi = useMultiAction(projectId);
-  const devSession = (agent?.sessionId && sessions.data?.sessions.find((s) => s.id === agent.sessionId)) || null;
+  const startResearch = useStartResearchMutation();
+  const noteBug = useNoteBugMutation();
+  const agentMutation = useAgentMutation();
+  const projectAgents = sessions.data?.agents.filter((a) => a.targetId === projectId) ?? [];
+  const kinds = launcherKinds(hasBugs);
+  const agentKey = agentKeyOf(projectId);
+  const [storedAgent, setStoredAgent] = useState<unknown>(() => readStored(agentKey));
+  const pickedAgent = pickedAgentOf(storedAgent, kinds);
+  // FR-37: « Voie » is the window's card chosen last (`sessions-live` FR-49), set again when either changes it.
+  const [voie, setVoie] = useState(() => voieOf(parsePrefs(readStored(PREFS_KEY)).card));
+  const launchModels = launchModelsOf(cliLaunch.data);
+  const modelOfAgent = (kind: AgentKind) => launchModels && effectiveModel(projectAgents.find((a) => a.kind === kind)?.model ?? "default", launchModels.sessionModel);
+  const block = freeQaBlock(fixBlock);
+  const monitorOff = isBugMonitorOff(cliLaunch.data) ? t("sessions.bugAnalysis.monitorOff") : null;
   // `project` BR-11, `workbench` FR-03, FR-27: the PR detail's « Récap » card, its developer's recap (when the work is its
   // newest) and landing session from the sessions read; no « Voir la PR » where it sits.
   const recapOf = (work: Work, files: RecapFacts["files"]) => {
@@ -206,13 +227,67 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     const card = recapCardOf(factsOfWork(work, newest, developer, files), "pr");
     return card && <RecapCard card={card} onOpenSession={(id) => void navigate(`/?session=${encodeURIComponent(id)}`)} />;
   };
-  const multiStates = multiActionStates({ where: "workbench", target: devSession, hasDevAgent: typeof devAgentId === "string", isCliOff: fixBlock !== null, isAgentOff: agent?.isEnabled === false, project: project?.name ?? "" });
-  const sendMulti: ComponentProps<typeof MultiActionInput>["onSend"] = (action, text, attachments, onSent) =>
-    multi.send(action, text, attachments, devSession, () => {
-      onSent();
-      if (isReply(action)) showToast(t("sessions.toast.replied"), "done", t("sessions.toast.repliedHint"));
-      else showToast(t(`workbench.multi.toast.${action}`), "done");
+  // FR-37: « Idée » and « À faire » act at once, with their toasts (`project` BR-09).
+  const sendQuick = (action: "idea" | "todo", text: string, onDone: () => void) =>
+    multi.send(action, text, [], null, () => {
+      onDone();
+      showToast(t(`workbench.multi.toast.${action}`), "done");
     });
+  // FR-39: a recette at once, with FR-30's toasts; the model sent only when changed (`qa` BR-07).
+  const sendRecette: ComponentProps<typeof ProjectLauncher>["onRecette"] = ({ mode, text, model }, onDone) =>
+    launchQa.mutate(
+      { projectId, body: recetteOf(mode, text, modelSentOf(model, modelOfAgent("qaTester"))) },
+      {
+        onSuccess: () => {
+          onDone();
+          showToast(t("workbench.qa.launched"), "done");
+        },
+        onError: (error) => showToast(t("workbench.qa.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
+      },
+    );
+  // FR-40, `bug-monitor` BR-15: the bug monitor's model unless changed, since a note naming none takes « Modèle des sessions ».
+  const sendBugNote: ComponentProps<typeof ProjectLauncher>["onBugNote"] = ({ text, model }, onDone) => {
+    const sent = pickedOrPreset(model, modelOfAgent("bugMonitor"));
+    noteBug.mutate(
+      { text, ...(sent === undefined ? {} : { model: sent }) },
+      {
+        onSuccess: () => {
+          onDone();
+          showToast(t("workbench.launcher.bugToast", { label: agentName(project?.name ?? "", "bugMonitor") }), "done");
+        },
+        onError: (error) => showToast(t("workbench.launcher.bugFailed", { reason: bugAnalysisErrorText(codeOf(error), error.message) }), "danger"),
+      },
+    );
+  };
+  // `sessions-live` FR-108, FR-135, FR-136: the window's agents; a research or a recette closes it, a refusal stays in it.
+  const agentPicker: AgentPicker = {
+    list: sessions.data?.agents ?? [],
+    off: block,
+    monitorOff,
+    onActivate: (a) => agentMutation.mutateAsync({ agent: a, isEnabled: true }),
+    onResearch: (target, text) =>
+      startResearch.mutateAsync({ projectId: target.id, text }).then(
+        () => {
+          launching?.onStarted?.();
+          setLaunching(null);
+          showToast(t("sessions.toast.researchLaunched", { label: agentName(target.name, "researcher") }), "done");
+        },
+        (error: Error) => {
+          throw new Error(errorText(codeOf(error)));
+        },
+      ),
+    onRecette: (target, body) =>
+      launchQa.mutateAsync({ projectId: target.id, body }).then(
+        () => {
+          launching?.onStarted?.();
+          setLaunching(null);
+          showToast(t("workbench.qa.launched"), "done");
+        },
+        (error: Error) => {
+          throw new Error(errorText(codeOf(error)));
+        },
+      ),
+  };
   const runList = qaRuns.data?.runs ?? [];
   const isSelected = { landings: entryParam ?? prParam, todos: todoForm !== null ? "" : todoParam, ideas: ideaParam, qa: qaParam, bugs: bugParam }[tab] !== null;
 
@@ -344,7 +419,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-30: a free recette started says so; a refusal is worded by its code.
   const startFreeQa = () =>
     launchQa.mutate(
-      { mode: "free" },
+      { projectId, body: { mode: "free" } },
       {
         onSuccess: () => showToast(t("workbench.qa.launched"), "done"),
         onError: (error) => showToast(t("workbench.qa.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
@@ -364,7 +439,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     showToast(t(isCopied ? "bugs.toast.copiedId" : "bugs.toast.copyFailed"), isCopied ? "done" : "danger");
   };
   // `workbench` FR-09: the session started closes the window; a failed start keeps it open.
-  const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, name, model, attachments }: LaunchRequest) =>
+  // `sessions-live` FR-108: a session started under the agent chosen; FR-37: the launcher's text clears once it starts.
+  const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, parentSessionId, name, model, attachments }: LaunchRequest) =>
     launch.mutate(
       {
         projectId: target.id,
@@ -374,6 +450,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           title,
           isAutoMode,
           isOrchestrator: isOrchestrator === true,
+          ...(parentSessionId === undefined ? {} : { parentSessionId }),
           ...(name === undefined ? {} : { name }),
           ...(model === undefined ? {} : { model }),
           ...(attachments === undefined ? {} : { attachments }),
@@ -381,6 +458,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       },
       {
         onSuccess: () => {
+          launching?.onStarted?.();
           setLaunching(null);
           showToast(t("sessions.toast.launched", { project: target.name }), "done");
         },
@@ -587,7 +665,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             isConvertPending={convertIdea.isPending}
             onLaunch={() => {
               launch.reset();
-              setLaunching(selectedIdea);
+              setLaunching({ preset: { request: ideaRequest(selectedIdea) } });
             }}
             onHandOff={() => handIdea(selectedIdea)}
             onConvert={() => convert(selectedIdea)}
@@ -645,13 +723,44 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       <div className={styles.page} data-selected={isSelected ? "" : undefined} data-folded={isJournalFolded ? "" : undefined}>
         <div ref={segmentsRef} className={styles.segments}>
           <div className={styles.multi}>
-            <MultiActionInput
-              states={multiStates}
-              replyOptions={devSession ? replyOptions(devSession) : []}
-              isPending={multi.isPending}
-              error={multi.failure && { action: multi.failure.action, text: multiErrorText(multi.failure.action, multi.failure.code, multi.failure.message) }}
-              onSend={sendMulti}
-              onUpload={uploadAttachment}
+            <ProjectLauncher
+              agents={kinds.map((kind) => ({
+                kind,
+                label: agentName(project?.name ?? "", kind),
+                isGreyed: isAgentGreyed(
+                  projectAgents.find((a) => a.kind === kind),
+                  sessions.data?.sessions ?? [],
+                ),
+              }))}
+              picked={pickedAgent}
+              onPick={(kind) => {
+                writeStored(agentKey, kind);
+                setStoredAgent(kind);
+              }}
+              voie={voie}
+              onVoie={(card) => {
+                writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), card });
+                setVoie(card);
+              }}
+              projectQuestions={settings.data?.effective.questions ?? "all"}
+              models={launchModels ? { claudeCodeModel: launchModels.claudeCodeModel, presetOf: modelOfAgent } : null}
+              block={block}
+              monitorOff={monitorOff}
+              isPending={multi.isPending || launchQa.isPending || noteBug.isPending}
+              error={multi.failure && errorText(multi.failure.code)}
+              onNewSession={() => {
+                launch.reset();
+                setLaunching({ preset: {} });
+              }}
+              onIdea={(text, onDone) => sendQuick("idea", text, onDone)}
+              onTodo={(text, onDone) => sendQuick("todo", text, onDone)}
+              onDev={(choice, onDone) => {
+                launch.reset();
+                setLaunching({ preset: devPresetOf(choice), onStarted: onDone });
+              }}
+              onAsk={(text, onDone) => setLaunching({ preset: researchPresetOf(text), onStarted: onDone })}
+              onRecette={sendRecette}
+              onBugNote={sendBugNote}
             />
           </div>
           <div className={styles.tabs}>
@@ -713,10 +822,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           projects={projects.data?.projects ?? null}
           error={projects.isError ? t("workbench.error.unknown") : null}
           folder={project?.root ?? null}
-          preset={{ request: ideaRequest(launching) }}
-          models={launchModelsOf(cliLaunch.data)}
+          preset={launching.preset}
+          models={launchModels}
+          agents={agentPicker}
           prefs={parsePrefs(readStored(PREFS_KEY))}
-          onPrefs={(changed) => writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed })}
+          onPrefs={(changed) => {
+            writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed });
+            if (changed.card !== undefined) setVoie(voieOf(changed.card));
+          }}
           onCopy={copyText}
           launch={{ isPending: launch.isPending, error: launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message } }}
           projectQuestions={shownQuestions.projectQuestions}

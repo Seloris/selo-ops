@@ -262,4 +262,78 @@ describe("POST /v1/sessions/{id}/bug-analysis", () => {
       expect(await state()).toMatchObject({ sessionId: SUCCESSOR_ID, analyses: [ANALYSIS_ID], events: [] });
     });
   });
+
+  // `bug-monitor` BR-15, `workbench` FR-40: a bug noted from the Dashboard Projet, on the person's text alone.
+  describe("POST /v1/bugs/notes", () => {
+    const note = (body: Record<string, unknown>) => request(ctx.app).post("/v1/bugs/notes").send(body);
+
+    it("starts one analysis session on the text alone, the monitor as its parent, on the model chosen", async () => {
+      // Arrange
+      await ready();
+
+      // Act
+      await note({ text: "  Le compteur de bugs reste à zéro  ", model: "sonnet" }).expect(204);
+
+      // Assert
+      expect(ctx.launches).toHaveLength(1);
+      const [launch] = ctx.launches;
+      expect(slash(launch!.cwd)).toBe(seloOps);
+      expect(launch).toMatchObject({ isAutoMode: true, model: "sonnet" });
+      expect(launch!.command.startsWith("Bug noté depuis le Dashboard Projet :\nLe compteur de bugs reste à zéro\n\n")).toBe(true);
+      expect(launch!.command).toContain("search the sessions and the code");
+      expect(launch!.command).toContain("your own session's id");
+      expect(launch!.command).toContain("start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6), commit nothing");
+      expect(launch!.command).not.toContain(`Session ${SESSION_ID}`);
+      expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId, p.how])).toEqual([[ANALYSIS_ID, MONITOR_ID, "named"]]);
+      expect(await state()).toMatchObject({ sessionId: MONITOR_ID, events: [], analyses: [ANALYSIS_ID] });
+    });
+
+    it("starts it on « Selon Claude Code » for a null model, and on « Modèle des sessions » with none given", async () => {
+      // Arrange
+      await ready();
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { sessionModel: "haiku" } }).expect(200);
+
+      // Act
+      await note({ text: "Bug A", model: null }).expect(204);
+      await note({ text: "Bug B" }).expect(204);
+
+      // Assert
+      expect(ctx.launches.map((l) => l.model)).toEqual([null, "haiku"]);
+    });
+
+    it("answers 409 bug_monitor_not_started while no monitor is recorded, nothing started", async () => {
+      // Arrange
+      await switches(true, true);
+
+      // Act, Assert
+      expect((await note({ text: "Bug" }).expect(409)).body.code).toBe("bug_monitor_not_started");
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it.each([
+      ["bug_monitor_off", false, true],
+      ["cli_launch_off", true, false],
+    ] as const)("answers 422 %s, nothing started", async (code, bugMonitor, cliLaunch) => {
+      // Arrange
+      await switches(bugMonitor, cliLaunch);
+      await seedMonitor();
+
+      // Act, Assert
+      expect((await note({ text: "Bug" }).expect(422)).body.code).toBe(code);
+      expect(ctx.launches).toEqual([]);
+    });
+
+    it.each([
+      ["an empty text", { text: "   " }],
+      ["a text over 2000 characters", { text: "a".repeat(2001) }],
+      ["an unknown model", { text: "Bug", model: "gpt" }],
+    ])("answers 400 for %s", async (_name, body) => {
+      // Arrange
+      await ready();
+
+      // Act, Assert
+      await note(body).expect(400);
+      expect(ctx.launches).toEqual([]);
+    });
+  });
 });

@@ -13,7 +13,7 @@ export function useMultiAction(projectId: string | null) {
   const addIdea = useAddIdeaMutation(projectId);
   const handOff = useHandOffMutation(projectId);
   const addTodo = useAddTodoMutation(projectId ?? "");
-  const launchQa = useLaunchQaMutation(projectId ?? "");
+  const launchQa = useLaunchQaMutation();
   const [failure, setFailure] = useState<{ action: MultiAction; code: string | null; message: string } | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
   // `attachments`: a reply's attached files (sessions-live FR-133); the other actions take none.
@@ -28,7 +28,7 @@ export function useMultiAction(projectId: string | null) {
       if (target !== null) reply.mutate({ id: target.id, prompt: action === "free" ? freeRequestOf(text) : text, runId: target.runId, attachments }, callbacks);
     } else if (action === "idea") addIdea.mutate(text, callbacks);
     else if (action === "bug") handOff.mutate({ title: cutTitle(text), request: bugRequestOf(text) }, callbacks);
-    else if (action === "qa") launchQa.mutate({ mode: "targeted", request: text }, callbacks);
+    else if (action === "qa") launchQa.mutate({ projectId: projectId ?? "", body: { mode: "targeted", request: text } }, callbacks);
     else addTodo.mutate(todoOfText(text), callbacks);
   };
   return { isPending: reply.isPending || addIdea.isPending || handOff.isPending || addTodo.isPending || launchQa.isPending, failure, targetId, send };

@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanceur du Dashboard Projet</title>
+<meta name="selo:mockup" content="validated">
+<meta name="description" content="Selo Ops, Dashboard Projet : la zone de texte devient le lanceur unique de sessions du projet, l’agent choisi d’un clic, puis la fenêtre « Nouvelle session » pré-remplie.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/* ---------- selo recipes (skins/recipes.css) ---------- */
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- web/src/shared/ui/theme/overrides.css ---------- */
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count and the « Bugs » page (sessions-live FR-100, bugs FR-01): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status on the bugs page (bugs FR-01), in its tag, its dot and its selected row's outline: coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --researcher-soft, --qa-agent, --qa-agent-soft   a researcher's and a qa-tester's row, pill, card and icon (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --researcher-soft: rgba(162,60,166,.09);
+    --qa-agent: #0e6e80;
+    --qa-agent-soft: rgba(14,110,128,.09);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --researcher-soft: rgba(220,134,221,.15);
+    --qa-agent: #3fb3c4;
+    --qa-agent-soft: rgba(63,179,196,.15);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --researcher-soft: rgba(162,60,166,.09);
+  --qa-agent: #0e6e80;
+  --qa-agent-soft: rgba(14,110,128,.09);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --researcher-soft: rgba(220,134,221,.15);
+  --qa-agent: #3fb3c4;
+  --qa-agent-soft: rgba(63,179,196,.15);
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » coral, « Orphelin » slate; no state colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+/* ---------- mockup ---------- */
+/* Mockup frame */
+.page { max-width: 1340px; margin: 0 auto; padding: 32px 16px 64px; display: grid; gap: 36px; }
+.intro h1 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.7em; font-weight: var(--title-weight); }
+.intro p, .intro li { color: var(--text-muted); max-width: 900px; }
+.intro b, .plate p b { color: var(--text); font-weight: 600; }
+.plate > h2 { margin: 0 0 4px; font-size: 1.1em; font-weight: 600; }
+.plate > p { margin: 0 0 12px; color: var(--text-muted); font-size: 0.92em; max-width: 960px; }
+.scroller { overflow-x: auto; padding-bottom: 6px; }
+.frame { position: relative; flex: none; background-color: var(--bg); background-image: var(--bg-image); border: var(--border-width) solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.w1280 { width: 1280px; padding: 16px; }
+.w360 { width: 360px; min-height: 720px; }
+.phones { display: flex; gap: 20px; align-items: flex-start; }
+.duo { display: flex; gap: 20px; align-items: flex-start; }
+.duo .ns { width: 560px; }
+code, kbd { font-family: var(--font-mono); }
+.muted { color: var(--text-muted); }
+.grow { flex: 1; }
+.i { width: 16px; height: 16px; flex: none; }
+kbd { padding: 1px 6px; font-size: 0.72em; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: 6px; white-space: nowrap; }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 0.86em; gap: 6px; }
+.btn.xs { height: 28px; padding: 0 10px; font-size: 0.82em; gap: 5px; }
+.btn.xs .i { width: 14px; height: 14px; }
+.seg { display: inline-flex; align-items: center; gap: 2px; height: calc(var(--control-h) - 4px); padding: 3px; background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.seg span { display: inline-flex; align-items: center; height: 100%; padding: 0 12px; font-size: 0.87em; font-weight: 500; white-space: nowrap; color: var(--text-muted); border-radius: calc(var(--radius-control) - 3px); }
+.seg span.on { font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); }
+
+/* The Dashboard Projet, copied from the page (Modal « wide », workbench FR-01) */
+.dash { display: flex; flex-direction: column; min-height: 520px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.dh { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: var(--border-width) solid var(--border); }
+.logo { display: grid; place-items: center; width: 32px; height: 32px; flex: none; font-weight: 700; color: #fff; background: var(--logo); border-radius: var(--radius-logo); }
+.dt { flex: 1; min-width: 0; }
+.dt h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); line-height: 1.2; }
+.dt .sub { margin-top: 4px; font-size: 0.85em; color: var(--text-muted); }
+.db { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.dl { min-width: 0; }
+.lwrap { padding: 16px 24px 0; }
+.tabs { padding: 16px 24px 0; overflow-x: auto; white-space: nowrap; }
+.content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 24px 24px; }
+.detail { display: grid; place-items: center; min-height: 160px; font-size: 0.9em; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); }
+.queue { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 14px; font-size: 0.88em; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.queue .qt { font-weight: 600; }
+.queue .qi { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); }
+.prs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); align-content: start; }
+.pr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: var(--item-pad); background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.pr .ps { font-family: var(--font-mono); font-size: 0.86em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr .pm { grid-column: 2 / -1; font-size: 0.8em; color: var(--text-muted); }
+.tg { height: 22px; display: inline-flex; align-items: center; padding: 0 9px; font-size: 0.78em; font-weight: 500; color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: var(--radius-pill); }
+.jr { padding: 18px 20px; border-left: var(--border-width) solid var(--border); font-size: 0.88em; display: grid; gap: 8px; align-content: start; }
+.jh { display: flex; align-items: center; gap: 8px; font-size: 1.05em; }
+.ji { display: grid; place-items: center; width: 28px; height: 28px; color: var(--hue-changelog); background: color-mix(in srgb, var(--hue-changelog) 16%, transparent); border-radius: var(--radius-pill); }
+.jd { margin-top: 6px; font-size: 0.85em; font-weight: 600; color: var(--hue-changelog); }
+.je { color: var(--text-muted); line-height: 1.4; }
+.je .k { margin-right: 6px; font-weight: 600; color: var(--c); }
+
+/* ---------- The launcher (new) ---------- */
+.lch { background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.lch.idle { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 6px 0 10px; cursor: text; }
+.lch.idle:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.lch .ph { flex: 1; min-width: 0; color: var(--text-muted); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lch .go { height: 38px; gap: 7px; }
+.avs { display: inline-flex; flex: none; }
+.av { display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; color: var(--ag); background: color-mix(in srgb, var(--ag) 18%, var(--pop-bg)); border: 2px solid var(--pop-bg); border-radius: 50%; }
+.av:first-child { margin-left: 0; }
+.av .i { width: 13px; height: 13px; }
+.av.off { color: var(--text-muted); background: var(--surface-2); }
+/* Open: the text, then the agent line, then the options line */
+.lch.open { display: grid; gap: 10px; padding: 12px 12px 10px; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.ta { min-height: 2.9em; line-height: 1.45; overflow-wrap: anywhere; }
+.caret { display: inline-block; width: 1.5px; height: 1.1em; margin-left: 1px; vertical-align: -0.18em; background: var(--accent); }
+.lrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.lrow.agents { padding-top: 10px; border-top: var(--border-width) solid var(--border); }
+.ll { margin-right: 2px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.ach { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; font: inherit; font-size: 0.84em; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.ach .i { width: 14px; height: 14px; color: var(--ag); }
+.ach:hover { background: var(--surface-2); }
+.ach.off { color: var(--text-muted); border-style: dashed; }
+.ach.off .i { color: var(--text-muted); }
+.ach.none { padding: 0 10px; color: var(--text-muted); }
+.ach.on { font-weight: 600; background: color-mix(in srgb, var(--ag) 16%, transparent); border-color: var(--ag); box-shadow: inset 0 0 0 var(--border-width) var(--ag); }
+.auto { padding: 0 6px; height: 16px; display: inline-flex; align-items: center; font-size: 0.72em; font-weight: 600; letter-spacing: 0.02em; color: var(--ag); border: var(--border-width) solid color-mix(in srgb, var(--ag) 50%, transparent); border-radius: var(--radius-pill); }
+.why { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; font-size: 0.8em; color: var(--text-muted); }
+.why .i { width: 13px; height: 13px; color: var(--ag); }
+.pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px 0 10px; font: inherit; font-size: 0.84em; color: var(--text); background: transparent; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.pill:hover, .pill.open { background: var(--surface-2); }
+.pill .pl { color: var(--text-muted); }
+.pill b { font-weight: 600; }
+.pill .i { width: 13px; height: 13px; color: var(--text-muted); }
+.ldot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); }
+.chk { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 6px; font-size: 0.84em; cursor: pointer; }
+.chk .check { width: 16px; height: 16px; }
+.chk .i { width: 14px; height: 14px; color: var(--lane-free); }
+.note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82em; color: var(--text-muted); }
+.note .i { width: 14px; height: 14px; }
+.qk { display: inline-flex; align-items: center; gap: 6px; }
+.ql { font-size: 0.8em; color: var(--text-muted); }
+.lrow.opts { position: relative; }
+/* the « Voie » menu, under its pill */
+.menu { position: absolute; z-index: 4; top: 36px; left: 0; width: 470px; display: grid; gap: 2px; padding: 6px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.mi { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 16px; align-items: center; gap: 10px; padding: 8px 10px; border-radius: calc(var(--radius-control) - 3px); font-size: 0.88em; }
+.mi:hover, .mi.on { background: var(--surface-2); }
+.mt { display: grid; } .mt span { font-size: 0.86em; color: var(--text-muted); }
+.mi code { font-size: 0.78em; color: var(--text-muted); }
+.mi .ck { color: var(--accent); }
+
+/* ---------- « Nouvelle session », copied from the window (sessions-live FR-45, FR-108) ---------- */
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.stage { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; }
+.ns { width: 720px; display: flex; flex-direction: column; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.nh { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: var(--border-width) solid var(--border); }
+.nh h3 { margin: 0; font-family: var(--font-display); font-size: 1.25em; font-weight: var(--title-weight); }
+.np { display: flex; align-items: center; gap: 10px; padding: 12px 20px 0; }
+.np .in { font-size: 0.88em; color: var(--text-muted); }
+.np .select-wrap { width: 180px; } .np .select { height: 34px; }
+.np .path { font-family: var(--font-mono); font-size: 0.8em; color: var(--text-muted); }
+.nb { display: grid; gap: 14px; padding: 14px 20px 16px; }
+.nf { display: grid; gap: 6px; }
+.lab { font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; height: calc(var(--control-h) - 8px); padding: 0 11px; font: inherit; font-size: 0.84em; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.chip .i { width: 14px; height: 14px; color: var(--ag); }
+.chip.off { color: var(--text-muted); border-style: dashed; } .chip.off .i { color: var(--text-muted); }
+.chip[aria-pressed="true"] { font-weight: 600; background: var(--surface-2); border-color: var(--ag, var(--lane-free)); box-shadow: inset 0 0 0 var(--border-width) var(--ag, var(--lane-free)); }
+.chip .sk { font-family: var(--font-mono); font-size: 0.82em; font-weight: 500; color: var(--text-muted); }
+.chip[aria-pressed="true"] .sk { color: var(--ag); }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 1px 10px; padding: 10px 12px; font: inherit; text-align: left; color: var(--text); background: var(--item-bg); border: var(--item-border); border-radius: var(--radius-control); }
+.pc .pi { grid-row: span 3; display: grid; place-items: center; width: 32px; height: 32px; color: var(--lane-pilot); background: var(--surface-2); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.pc .pn { font-weight: 600; font-size: 0.94em; }
+.pc .ph2 { font-size: 0.8em; line-height: 1.35; color: var(--text-muted); }
+.pc .pk { margin-top: 2px; font-family: var(--font-mono); font-size: 0.72em; color: var(--lane-pilot); }
+.pc.sm { padding: 6px 12px; } .pc.sm .pi { width: 26px; height: 26px; } .pc.sm .pi, .pc.sm .pk { color: var(--lane-free); } .pc.sm .ph2 { display: none; }
+.pc[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--control-border-on); box-shadow: inset 0 0 0 var(--border-width) var(--control-border-on); }
+.pc[aria-pressed="true"] .pi { color: var(--accent); }
+.ta2 { height: auto; min-height: 64px; padding: 10px 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.opt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.opt .switch { height: 30px; font-size: 0.9em; }
+.opt .on2 { font-size: 0.9em; font-weight: 500; }
+.flag { font-size: 0.78em; color: var(--text-muted); }
+.hint { margin: 0; flex: 1 1 260px; font-size: 0.8em; color: var(--text-muted); }
+.wide { flex-basis: 100%; }
+.nfoot { display: grid; gap: 10px; padding: 12px 20px 16px; border-top: var(--border-width) solid var(--border); }
+.cmd { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: var(--control-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.cmd code { flex: 1; min-width: 0; font-size: 0.8em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.frow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.fh { flex: 1 1 14em; font-size: 0.84em; color: var(--text-muted); }
+.fh b { color: var(--text); font-weight: 600; }
+
+/* ---------- Phone ---------- */
+.dash.phone { min-height: 720px; border: 0; border-radius: 0; box-shadow: none; }
+.phone .dh { padding: 14px 16px; gap: 10px; }
+.phone .dt h2 { font-size: 1.08em; }
+.phone .lwrap { padding: 12px 16px 0; }
+.phone .tabs { padding: 12px 16px 0; }
+.phone .content { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 20px; }
+.phone .lch.idle { gap: 8px; height: 48px; padding-left: 8px; }
+.phone .lch .go { width: 38px; padding: 0; justify-content: center; }
+.phone .lch.open .go { width: auto; padding: 0 14px; }
+.phone .ach span:not(.auto) { display: none; }
+.phone .ach.on span:not(.auto) { display: inline; }
+.phone .ach { padding: 0 8px; }
+.phone .why { flex-basis: 100%; margin-left: 0; }
+.phone .lch.open { padding: 10px; }
+.ns.phone { width: 100%; height: 100%; border-radius: 0; border: 0; }
+.w360 .stage { padding: 0; place-items: stretch; }
+.ns.phone .nh { padding: 12px 16px; }
+.ns.phone .np, .ns.phone .nb, .ns.phone .nfoot { padding-left: 16px; padding-right: 16px; }
+.ns.phone .nb { flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+.ns.phone .cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.ns.phone .pc .ph2 { display: none; }
+.ns.phone .chip span.sk { display: none; }
+.ns.phone .hint { display: none; }
+.ns.phone .frow .btn { flex: 1; justify-content: center; }
+
+.w1280.tall .dash { min-height: 1060px; }
+.w360.tall, .w360.tall .dash { min-height: 900px; }
+.lrow .go { margin-left: auto; }
+.nh h3 { white-space: nowrap; }
+.w360 .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ns.phone { min-width: 0; min-height: 0; }
+.ns.phone .nh { gap: 8px; }
+.av.on { width: 30px; height: 30px; color: var(--ag); background: color-mix(in srgb, var(--ag) 26%, var(--pop-bg)); border-color: var(--ag); z-index: 1; }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3.5" r="0.5"/><path d="M9 13v1M15 13v1"/><path d="M2 13v3M22 13v3"/></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol><symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></symbol><symbol id="i-bug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M9 4l1.5 2M15 4l-1.5 2M4 10h4M16 10h4M4 15h4M16 15h4"/></symbol><symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14l11-7z"/></symbol><symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol><symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol><symbol id="i-q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17h.01"/></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol><symbol id="i-blueprint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></symbol><symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></symbol><symbol id="i-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 7 9h3l-4 6h12l-4-6h3z"/><path d="M12 15v6"/></symbol><symbol id="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol><symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5"/><path d="M12 17h7"/></symbol></defs></svg>
+<main class="page">
+<header class="intro">
+<h1>Un seul lanceur en tête du Dashboard Projet</h1>
+<p>La zone de texte du Dashboard Projet (aujourd’hui six actions au-dessus d’un texte : Dev maintenant, Libre, Idée, Bug, À faire, Recette) devient <b>le point d’entrée unique</b> pour lancer une session sur le projet. Au repos, <b>une seule ligne</b>. Tu choisis l’agent d’un clic ; ses options suivent.</p>
+<ul>
+<li><b>Au repos</b> : les quatre agents du projet en pastilles (dev, researcher, qa-tester, bug-monitor ; en veille : grisés), le champ, et le gros bouton « Nouvelle session » qui ouvre la fenêtre vide comme aujourd’hui (l’entrée « Nouvelle session dans {projet} » de l’en-tête reste aussi).</li>
+<li><b>En tapant</b> : le champ s’ouvre sur trois lignes ; la ligne « Agent » montre les agents, <b>tu choisis</b> d’un clic. La ligne d’options suit l’agent : <b>Voie</b>, <b>Questions</b> et <b>Commencer par un grill</b> pour dev ; rien pour researcher ; <b>Recette</b> et <b>Modèle</b> pour qa-tester ; <b>Modèle</b> pour bug-monitor.</li>
+<li><b>Le choix de l’agent</b> est le tien, aucune analyse du texte : <b>dev</b> la première fois, puis <b>le dernier agent choisi</b> sur ce projet (la pastille pleine au repos).</li>
+<li><b>Le bouton</b> : dev et researcher ouvrent la fenêtre « Nouvelle session », <b>pré-remplie</b> (agent, carte, texte, questions, grill) ; qa-tester et bug-monitor <b>lancent tout de suite</b> une sous-session, sans fenêtre ; « Modèle » part du modèle réglé pour l’agent (menu ⋯ « Modèle » de sa ligne). Plus de raccourci Ctrl ↵.</li>
+<li><b>Bug-monitor</b> reste lié à Selo Ops : sa pastille et le chemin « Noter le bug » ne se montrent que dans le Dashboard Projet de Selo Ops, le seul projet qui a selo-ops/bug-monitor et l’onglet « Bugs ».</li>
+<li><b>Idée</b> et <b>À faire</b> restent un clic, sans fenêtre (pour dev). « Dev maintenant » et « Libre » disparaissent : pour parler à dev, on va sur sa session. « Bug » devient le chemin bug-monitor (une sous-session qui analyse et remplit la fiche), « Recette » le chemin qa-tester.</li>
+</ul>
+</header>
+
+<section class="plate"><h2>1 · Bureau 1280 px · au repos</h2><p>Une ligne de 52 px sous l’en-tête, à la place des six actions et de leur texte de trois lignes. Le reste du Dashboard Projet ne change pas.</p><div class="scroller"><div class="frame w1280"><div class="dash">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button>
+  </div>
+    <div class="db">
+      <div class="dl">
+        <div class="lwrap"><div class="lch idle">
+      <span class="avs" title="Agent choisi : dev (le dernier choisi sur ce projet) ; un clic en choisit un autre"><span class="av on" style="--ag:var(--dev-agent)" title="selo-ops/dev"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span><span class="av off" style="--ag:var(--researcher)" title="selo-ops/researcher · en veille"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></span><span class="av off" style="--ag:var(--qa-agent)" title="selo-ops/qa-tester · en veille"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg></span><span class="av" style="--ag:var(--monitor)" title="selo-ops/bug-monitor"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span></span>
+      <span class="ph">Une demande, une question, un bug, « lance les tests »…</span>
+      <button class="btn btn-primary go" title="Ouvre « Nouvelle session » dans selo-ops"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Nouvelle session</button>
+    </div></div>
+        <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span><span>Bugs · 3</span></span></div>
+        <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-orphan)"></span><span class="ps">fix(sessions-live): stale question on a working session</span><span class="tg" style="--c:var(--land-orphan)">Orphelin</span><span class="pm"><code>stale-question</code> · 2 j</span></li></ul><div class="detail muted">Choisis une PR pour voir son détail.</div></div>
+      </div>
+      <aside class="jr"><div class="jh"><span class="ji"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span><b>Journal</b></div>
+    <div class="jd">Aujourd’hui</div>
+    <div class="je"><span class="k" style="--c:var(--log-added)">Ajouté</span>Le Journal groupe les entrées par jour.</div>
+    <div class="je"><span class="k" style="--c:var(--log-changed)">Modifié</span>Les à-faire montrent leur part des quotas.</div>
+    <div class="jd">Hier</div>
+    <div class="je"><span class="k" style="--c:var(--log-fixed)">Corrigé</span>Plus de question périmée sur une session au travail.</div>
+  </aside>
+    </div>
+  </div></div></div></section>
+<section class="plate"><h2>2 · Bureau · une demande : dev choisi, menu « Voie » ouvert</h2><p><b>dev</b>, choisi par défaut. Voie « Rapide » par défaut (la dernière choisie ensuite), Questions préréglées sur le SELO_QUESTIONS du projet, « Commencer par un grill » décoché. « Idée » et « À faire » envoient le texte sans fenêtre.</p><div class="scroller"><div class="frame w1280"><div class="dash">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button>
+  </div>
+    <div class="db">
+      <div class="dl">
+        <div class="lwrap"><div class="lch open" style="--ag:var(--dev-agent)">
+    <div class="ta">Dans « File de merge », afficher le temps passé par chaque entrée en attente, et la trier par ancienneté<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    <span class="ll">Agent</span>
+    <button class="ach on" style="--ag:var(--dev-agent)" aria-pressed="true" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach off" style="--ag:var(--researcher)" aria-pressed="false" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach off" style="--ag:var(--qa-agent)" aria-pressed="false" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach" style="--ag:var(--monitor)" aria-pressed="false" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    <button class="ach none" aria-pressed="false">Aucun</button>
+  </div>
+    <div class="lrow opts">
+      <button class="pill open" aria-expanded="true"><span class="ldot" style="--c:var(--lane-fastlane)"></span><span class="pl">Voie</span><b>Rapide</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><div class="menu" role="menu" aria-label="Voie">
+    <div class="mi on" role="menuitemradio" aria-checked="true"><span class="ldot" style="--c:var(--lane-fastlane)"></span><span class="mt"><b>Rapide</b><span>Un correctif, un changement sur une page</span></span><code>pilot › fastlane</code><svg class="i ck" aria-hidden="true"><use href="#i-check"/></svg></div><div class="mi" role="menuitemradio" aria-checked="false"><span class="ldot" style="--c:var(--lane-blueprint)"></span><span class="mt"><b>Prendre le temps</b><span>Concevoir d’abord un blueprint, puis construire</span></span><code>pilot › blueprint</code></div><div class="mi" role="menuitemradio" aria-checked="false"><span class="ldot" style="--c:var(--lane-mockup)"></span><span class="mt"><b>Maquetter d’abord</b><span>Voir l’écran, le valider, puis construire</span></span><code>pilot › mockup</code></div><div class="mi" role="menuitemradio" aria-checked="false"><span class="ldot" style="--c:var(--lane-pilot)"></span><span class="mt"><b>Plusieurs sujets</b><span>Chaque sujet en sous-session, chacun dans son worktree</span></span><code>orchestrateur</code></div>
+  </div>
+      <button class="pill" aria-expanded="false"><span class="pl">Questions</span><b>Imprévus</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <label class="chk"><input type="checkbox" class="check"><svg class="i" aria-hidden="true"><use href="#i-q"/></svg>Commencer par un grill</label>
+      <span class="grow"></span>
+      <span class="qk"><button class="btn btn-quiet xs" title="Ajoute le texte à .planning/ideas.md"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="btn btn-quiet xs" title="Ajoute le texte à la liste « À faire »"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>À faire</button></span>
+      <button class="btn btn-primary go" title="Ouvre « Nouvelle session », pré-remplie"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg>Lancer…</button>
+    </div>
+    
+  </div></div>
+        <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span><span>Bugs · 3</span></span></div>
+        <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-orphan)"></span><span class="ps">fix(sessions-live): stale question on a working session</span><span class="tg" style="--c:var(--land-orphan)">Orphelin</span><span class="pm"><code>stale-question</code> · 2 j</span></li></ul><div class="detail muted">Choisis une PR pour voir son détail.</div></div>
+      </div>
+      <aside class="jr"><div class="jh"><span class="ji"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span><b>Journal</b></div>
+    <div class="jd">Aujourd’hui</div>
+    <div class="je"><span class="k" style="--c:var(--log-added)">Ajouté</span>Le Journal groupe les entrées par jour.</div>
+    <div class="je"><span class="k" style="--c:var(--log-changed)">Modifié</span>Les à-faire montrent leur part des quotas.</div>
+    <div class="jd">Hier</div>
+    <div class="je"><span class="k" style="--c:var(--log-fixed)">Corrigé</span>Plus de question périmée sur une session au travail.</div>
+  </aside>
+    </div>
+  </div></div></div></section>
+<section class="plate"><h2>3 · Bureau · une question : researcher choisi</h2><p><b>researcher</b> choisi d’un clic, en orchidée. Pas de voie ni de questions ; le bouton ouvre la fenêtre, qui lance la recherche en sous-session de selo-ops/researcher.</p><div class="scroller"><div class="frame w1280"><div class="dash">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button>
+  </div>
+    <div class="db">
+      <div class="dl">
+        <div class="lwrap"><div class="lch open" style="--ag:var(--researcher)">
+    <div class="ta">Pourquoi une entrée « Orphelin » reste dans la liste après la suppression de son worktree ?<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    <span class="ll">Agent</span>
+    <button class="ach" style="--ag:var(--dev-agent)" aria-pressed="false" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach on" style="--ag:var(--researcher)" aria-pressed="true" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach off" style="--ag:var(--qa-agent)" aria-pressed="false" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach" style="--ag:var(--monitor)" aria-pressed="false" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    <button class="ach none" aria-pressed="false">Aucun</button>
+  </div>
+    <div class="lrow opts">
+      <span class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Une sous-session de selo-ops/researcher : lit le projet sans rien modifier, répond, propose la suite.</span>
+      <span class="grow"></span>
+      
+      <button class="btn btn-primary go" title="Ouvre « Nouvelle session », pré-remplie"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg>Demander…</button>
+    </div>
+    
+  </div></div>
+        <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span><span>Bugs · 3</span></span></div>
+        <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-orphan)"></span><span class="ps">fix(sessions-live): stale question on a working session</span><span class="tg" style="--c:var(--land-orphan)">Orphelin</span><span class="pm"><code>stale-question</code> · 2 j</span></li></ul><div class="detail muted">Choisis une PR pour voir son détail.</div></div>
+      </div>
+      <aside class="jr"><div class="jh"><span class="ji"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span><b>Journal</b></div>
+    <div class="jd">Aujourd’hui</div>
+    <div class="je"><span class="k" style="--c:var(--log-added)">Ajouté</span>Le Journal groupe les entrées par jour.</div>
+    <div class="je"><span class="k" style="--c:var(--log-changed)">Modifié</span>Les à-faire montrent leur part des quotas.</div>
+    <div class="jd">Hier</div>
+    <div class="je"><span class="k" style="--c:var(--log-fixed)">Corrigé</span>Plus de question périmée sur une session au travail.</div>
+  </aside>
+    </div>
+  </div></div></div></section>
+<section class="plate"><h2>4 · Bureau · un bug : bug-monitor choisi, noté tout de suite</h2><p><b>bug-monitor</b> choisi d’un clic, en indigo : c’est lui qui tient la liste des bugs aujourd’hui (onglet « Bugs »). « Noter le bug » lance tout de suite, sans fenêtre, <b>une sous-session de selo-ops/bug-monitor</b> qui analyse le bug (sessions, code) et remplit sa fiche correctement : titre, description, preuves, prompt de correction, statut « ouvert ». De là, « Lancer » confie la correction à dev, comme aujourd’hui.</p><div class="scroller"><div class="frame w1280"><div class="dash">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button>
+  </div>
+    <div class="db">
+      <div class="dl">
+        <div class="lwrap"><div class="lch open" style="--ag:var(--monitor)">
+    <div class="ta">« Merger » plante quand la branche de l’entrée a été supprimée : erreur 500 et rien ne se passe<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    <span class="ll">Agent</span>
+    <button class="ach" style="--ag:var(--dev-agent)" aria-pressed="false" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach off" style="--ag:var(--researcher)" aria-pressed="false" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach off" style="--ag:var(--qa-agent)" aria-pressed="false" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach on" style="--ag:var(--monitor)" aria-pressed="true" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    <button class="ach none" aria-pressed="false">Aucun</button>
+  </div>
+    <div class="lrow opts">
+      <button class="pill" aria-expanded="false"><span class="pl">Modèle</span><b>de l’agent · Haiku</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><span class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Une sous-session de selo-ops/bug-monitor analyse le bug et remplit sa fiche « ouvert » dans « Bugs ».</span>
+      <span class="grow"></span>
+      
+      <button class="btn btn-primary go" title="Lance la session tout de suite"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Noter le bug</button>
+    </div>
+    
+  </div></div>
+        <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span><span>Bugs · 3</span></span></div>
+        <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-orphan)"></span><span class="ps">fix(sessions-live): stale question on a working session</span><span class="tg" style="--c:var(--land-orphan)">Orphelin</span><span class="pm"><code>stale-question</code> · 2 j</span></li></ul><div class="detail muted">Choisis une PR pour voir son détail.</div></div>
+      </div>
+      <aside class="jr"><div class="jh"><span class="ji"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span><b>Journal</b></div>
+    <div class="jd">Aujourd’hui</div>
+    <div class="je"><span class="k" style="--c:var(--log-added)">Ajouté</span>Le Journal groupe les entrées par jour.</div>
+    <div class="je"><span class="k" style="--c:var(--log-changed)">Modifié</span>Les à-faire montrent leur part des quotas.</div>
+    <div class="jd">Hier</div>
+    <div class="je"><span class="k" style="--c:var(--log-fixed)">Corrigé</span>Plus de question périmée sur une session au travail.</div>
+  </aside>
+    </div>
+  </div></div></div></section>
+<section class="plate"><h2>5 · Bureau · des tests : qa-tester choisi, lancé tout de suite</h2><p><b>qa-tester</b> choisi d’un clic, en cyan profond. « Lancer la recette » démarre sans fenêtre, sur le modèle réglé pour l’agent (le menu ⋯ « Modèle » de sa ligne), changeable ici ; « Ciblée » prend le texte comme cible, « Libre (30 min) » ne la prend pas.</p><div class="scroller"><div class="frame w1280"><div class="dash">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button>
+  </div>
+    <div class="db">
+      <div class="dl">
+        <div class="lwrap"><div class="lch open" style="--ag:var(--qa-agent)">
+    <div class="ta">lance les tests du Dashboard Projet<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    <span class="ll">Agent</span>
+    <button class="ach" style="--ag:var(--dev-agent)" aria-pressed="false" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach off" style="--ag:var(--researcher)" aria-pressed="false" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach on" style="--ag:var(--qa-agent)" aria-pressed="true" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach" style="--ag:var(--monitor)" aria-pressed="false" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    <button class="ach none" aria-pressed="false">Aucun</button>
+  </div>
+    <div class="lrow opts">
+      <button class="pill" aria-expanded="false"><span class="pl">Recette</span><b>Ciblée</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><button class="pill" aria-expanded="false"><span class="pl">Modèle</span><b>de l’agent · Sonnet</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><span class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Lancée tout de suite ; le rapport arrive dans « Recette ».</span>
+      <span class="grow"></span>
+      
+      <button class="btn btn-primary go" title="Lance la session tout de suite"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer la recette</button>
+    </div>
+    
+  </div></div>
+        <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span><span>Bugs · 3</span></span></div>
+        <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-orphan)"></span><span class="ps">fix(sessions-live): stale question on a working session</span><span class="tg" style="--c:var(--land-orphan)">Orphelin</span><span class="pm"><code>stale-question</code> · 2 j</span></li></ul><div class="detail muted">Choisis une PR pour voir son détail.</div></div>
+      </div>
+      <aside class="jr"><div class="jh"><span class="ji"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span><b>Journal</b></div>
+    <div class="jd">Aujourd’hui</div>
+    <div class="je"><span class="k" style="--c:var(--log-added)">Ajouté</span>Le Journal groupe les entrées par jour.</div>
+    <div class="je"><span class="k" style="--c:var(--log-changed)">Modifié</span>Les à-faire montrent leur part des quotas.</div>
+    <div class="jd">Hier</div>
+    <div class="je"><span class="k" style="--c:var(--log-fixed)">Corrigé</span>Plus de question périmée sur une session au travail.</div>
+  </aside>
+    </div>
+  </div></div></div></section>
+<section class="plate"><h2>6 · Bureau · dev : le bouton ouvre « Nouvelle session », pré-remplie</h2><p>Depuis la demande du plan 2 : <b>Agent</b> selo-ops/dev, carte « Rapide », le texte, « Imprévus », et « Commencer par un grill » repris du lanceur. La fenêtre ajoute researcher et qa-tester à « Agent ». Tout se change encore ici avant « Lancer la session ».</p><div class="scroller"><div class="frame w1280 tall"><div class="dash">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button>
+  </div>
+    <div class="db">
+      <div class="dl">
+        <div class="lwrap"><div class="lch open" style="--ag:var(--dev-agent)">
+    <div class="ta">Dans « File de merge », afficher le temps passé par chaque entrée en attente, et la trier par ancienneté<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    <span class="ll">Agent</span>
+    <button class="ach on" style="--ag:var(--dev-agent)" aria-pressed="true" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach off" style="--ag:var(--researcher)" aria-pressed="false" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach off" style="--ag:var(--qa-agent)" aria-pressed="false" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach" style="--ag:var(--monitor)" aria-pressed="false" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    <button class="ach none" aria-pressed="false">Aucun</button>
+  </div>
+    <div class="lrow opts">
+      <button class="pill" aria-expanded="false"><span class="ldot" style="--c:var(--lane-fastlane)"></span><span class="pl">Voie</span><b>Rapide</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <button class="pill" aria-expanded="false"><span class="pl">Questions</span><b>Imprévus</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <label class="chk"><input type="checkbox" class="check"><svg class="i" aria-hidden="true"><use href="#i-q"/></svg>Commencer par un grill</label>
+      <span class="grow"></span>
+      <span class="qk"><button class="btn btn-quiet xs" title="Ajoute le texte à .planning/ideas.md"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="btn btn-quiet xs" title="Ajoute le texte à la liste « À faire »"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>À faire</button></span>
+      <button class="btn btn-primary go" title="Ouvre « Nouvelle session », pré-remplie"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg>Lancer…</button>
+    </div>
+    
+  </div></div>
+        <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span><span>Bugs · 3</span></span></div>
+        <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-orphan)"></span><span class="ps">fix(sessions-live): stale question on a working session</span><span class="tg" style="--c:var(--land-orphan)">Orphelin</span><span class="pm"><code>stale-question</code> · 2 j</span></li></ul><div class="detail muted">Choisis une PR pour voir son détail.</div></div>
+      </div>
+      <aside class="jr"><div class="jh"><span class="ji"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span><b>Journal</b></div>
+    <div class="jd">Aujourd’hui</div>
+    <div class="je"><span class="k" style="--c:var(--log-added)">Ajouté</span>Le Journal groupe les entrées par jour.</div>
+    <div class="je"><span class="k" style="--c:var(--log-changed)">Modifié</span>Les à-faire montrent leur part des quotas.</div>
+    <div class="jd">Hier</div>
+    <div class="je"><span class="k" style="--c:var(--log-fixed)">Corrigé</span>Plus de question périmée sur une session au travail.</div>
+  </aside>
+    </div>
+  </div><div class="scrim"></div><div class="stage"><div class="ns" role="dialog" aria-label="Nouvelle session">
+    <div class="nh"><h3>Nouvelle session</h3><span class="grow"></span><span class="seg"><span class="on">Simple</span><span>Avancé</span></span><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div>
+    <div class="np"><span class="in">Dans</span><span class="select-wrap"><select class="select" aria-label="Projet"><option>selo-ops</option></select></span><span class="path">C:\WS\ia-projects\selo-ops</span></div>
+    <div class="nb"><div class="nf"><span class="lab">Agent</span><div class="chips">
+    <button class="chip" aria-pressed="false">Aucun</button>
+    <button class="chip ag" style="--ag:var(--dev-agent)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>selo-ops/dev<span class="sk">depuis le Dashboard</span></button><button class="chip ag off" style="--ag:var(--researcher)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>selo-ops/researcher<span class="sk">en veille</span></button><button class="chip ag off" style="--ag:var(--qa-agent)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg>selo-ops/qa-tester<span class="sk">en veille</span></button><button class="chip ag" style="--ag:var(--monitor)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>selo-ops/bug-monitor</button>
+  </div></div><div class="nf"><span class="lab">Réfléchir</span><div class="cards r"><button class="pc sm" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><span class="pn">Question / recherche</span><span class="ph2">Une question, une piste, une faisabilité : sans skill selo</span><span class="pk">libre</span></button><button class="pc sm" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-q"/></svg></span><span class="pn">Me faire challenger</span><span class="ph2">selo te questionne sur l’idée et en tire les décisions</span><span class="pk">grill</span></button></div></div>
+      <div class="nf"><span class="lab">Développer</span><div class="cards"><button class="pc" aria-pressed="true"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span><span class="pn">Rapide</span><span class="ph2">Un correctif, un changement sur une page</span><span class="pk">pilot › fastlane</span></button><button class="pc" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-blueprint"/></svg></span><span class="pn">Prendre le temps</span><span class="ph2">Concevoir d’abord un blueprint, puis construire</span><span class="pk">pilot › blueprint</span></button><button class="pc" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg></span><span class="pn">Maquetter d’abord</span><span class="ph2">Voir l’écran, le valider, puis construire</span><span class="pk">pilot › mockup</span></button><button class="pc" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-tree"/></svg></span><span class="pn">Plusieurs sujets</span><span class="ph2">Une session à qui tu parles seule : elle lance chaque sujet en sous-session</span><span class="pk">orchestrateur</span></button></div></div>
+      <div class="nf"><span class="lab">Que veux-tu faire ?</span><div class="input ta2">Dans « File de merge », afficher le temps passé par chaque entrée en attente, et la trier par ancienneté</div></div>
+      <div class="opt"><span class="on2">Questions</span><code class="flag">--questions unforeseen</code><span class="hint">Va jusqu’au bout, s’arrête seulement sur un choix métier imprévu.</span><span class="wide"><span class="seg"><span>Aucune</span><span class="on">Imprévus</span><span>Métier</span><span>Toutes</span></span></span></div>
+      <div class="opt"><label class="switch"><input type="checkbox" role="switch">Commencer par un grill</label><code class="flag">grill › pilot</code><span class="hint">selo te questionne d’abord sur la demande, puis mène la voie choisie avec tes réponses.</span></div>
+      <div class="opt"><label class="switch"><input type="checkbox" role="switch" checked>Nouveau worktree</label><code class="flag">--worktree</code><span class="hint">selo travaille dans un worktree à lui et le pose sur la branche de base à ton accord.</span></div></div>
+    <div class="nfoot">
+      <div class="cmd"><code>/selo-flow:pilot Dans « File de merge », afficher le temps passé par chaque entrée en attente, et la trier par ancienneté --questions unforeseen --worktree</code><button class="btn btn-quiet xs">Copier</button></div>
+      <div class="frow"><span class="fh">Sous-session de <b>selo-ops/dev</b>, dans selo-ops</span><button class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Lancer la session</button></div>
+    </div>
+  </div></div></div></div></section>
+<section class="plate"><h2>7 · La fenêtre pré-remplie pour researcher</h2><p>Choisi researcher, la fenêtre se réduit à la question ; elle part en sous-session de selo-ops/researcher.</p><div class="scroller"><div class="duo"><div class="ns" role="dialog" aria-label="Nouvelle session">
+    <div class="nh"><h3>Nouvelle session</h3><span class="grow"></span><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div>
+    <div class="np"><span class="in">Dans</span><span class="select-wrap"><select class="select" aria-label="Projet"><option>selo-ops</option></select></span><span class="path">C:\WS\ia-projects\selo-ops</span></div>
+    <div class="nb"><div class="nf"><span class="lab">Agent</span><div class="chips">
+    <button class="chip" aria-pressed="false">Aucun</button>
+    <button class="chip ag" style="--ag:var(--dev-agent)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>selo-ops/dev</button><button class="chip ag" style="--ag:var(--researcher)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>selo-ops/researcher<span class="sk">depuis le Dashboard</span></button><button class="chip ag off" style="--ag:var(--qa-agent)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg>selo-ops/qa-tester<span class="sk">en veille</span></button><button class="chip ag" style="--ag:var(--monitor)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>selo-ops/bug-monitor</button>
+  </div></div><div class="nf"><span class="lab">Ta question ou ta recherche</span><div class="input ta2">Pourquoi une entrée « Orphelin » reste dans la liste après la suppression de son worktree ?</div></div>
+      <p class="hint">Le researcher se réveille, lit le projet sans rien modifier, répond dans son panneau, puis propose « l’envoyer à selo-ops/dev », « la noter dans les idées » ou « le noter dans les bugs » : rien ne part sans ton oui.</p></div>
+    <div class="nfoot">
+      <div class="cmd"><code>selo-ops/researcher ← question</code><button class="btn btn-quiet xs">Copier</button></div>
+      <div class="frow"><span class="fh">Sous-session de <b>selo-ops/researcher</b>, dans selo-ops</span><button class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Lancer la recherche</button></div>
+    </div>
+  </div></div></div></section>
+<section class="plate"><h2>8 · Téléphone 360 px · au repos, une demande, une question, un bug, des tests</h2><p>Même lanceur ; « Agent » sans libellé, le nom du seul agent choisi ; Idée et À faire sous les options.</p><div class="scroller"><div class="phones"><div class="frame w360"><div class="dash phone">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+    <div class="lwrap"><div class="lch idle">
+      <span class="avs" title="Agent choisi : dev (le dernier choisi sur ce projet) ; un clic en choisit un autre"><span class="av on" style="--ag:var(--dev-agent)" title="selo-ops/dev"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span><span class="av off" style="--ag:var(--researcher)" title="selo-ops/researcher · en veille"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></span><span class="av off" style="--ag:var(--qa-agent)" title="selo-ops/qa-tester · en veille"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg></span><span class="av" style="--ag:var(--monitor)" title="selo-ops/bug-monitor"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span></span>
+      <span class="ph">Demande, question, bug, tests…</span>
+      <button class="btn btn-primary go" title="Ouvre « Nouvelle session » dans selo-ops"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    </div></div>
+    <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span></span></div>
+    <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-orphan)"></span><span class="ps">fix(sessions-live): stale question on a working session</span><span class="tg" style="--c:var(--land-orphan)">Orphelin</span><span class="pm"><code>stale-question</code> · 2 j</span></li></ul></div>
+  </div></div><div class="frame w360"><div class="dash phone">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+    <div class="lwrap"><div class="lch open" style="--ag:var(--dev-agent)">
+    <div class="ta">Dans « File de merge », afficher le temps passé par chaque entrée en attente, et la trier par ancienneté<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    
+    <button class="ach on" style="--ag:var(--dev-agent)" aria-pressed="true" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach off" style="--ag:var(--researcher)" aria-pressed="false" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach off" style="--ag:var(--qa-agent)" aria-pressed="false" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach" style="--ag:var(--monitor)" aria-pressed="false" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    
+  </div>
+    <div class="lrow opts">
+      <button class="pill" aria-expanded="false"><span class="ldot" style="--c:var(--lane-fastlane)"></span><span class="pl">Voie</span><b>Rapide</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <button class="pill" aria-expanded="false"><span class="pl">Questions</span><b>Imprévus</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <label class="chk"><input type="checkbox" class="check"><svg class="i" aria-hidden="true"><use href="#i-q"/></svg>Commencer par un grill</label>
+      <span class="grow"></span>
+      
+      <button class="btn btn-primary go" title="Ouvre « Nouvelle session », pré-remplie"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg>Lancer…</button>
+    </div>
+    <div class="lrow"><span class="qk"><button class="btn btn-quiet xs" title="Ajoute le texte à .planning/ideas.md"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="btn btn-quiet xs" title="Ajoute le texte à la liste « À faire »"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>À faire</button></span></div>
+  </div></div>
+    <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span></span></div>
+    <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li></ul></div>
+  </div></div><div class="frame w360"><div class="dash phone">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+    <div class="lwrap"><div class="lch open" style="--ag:var(--researcher)">
+    <div class="ta">Pourquoi une entrée « Orphelin » reste dans la liste après la suppression de son worktree ?<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    
+    <button class="ach" style="--ag:var(--dev-agent)" aria-pressed="false" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach on" style="--ag:var(--researcher)" aria-pressed="true" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach off" style="--ag:var(--qa-agent)" aria-pressed="false" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach" style="--ag:var(--monitor)" aria-pressed="false" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    
+  </div>
+    <div class="lrow opts">
+      <span class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>En sous-session, ne modifie rien.</span>
+      <span class="grow"></span>
+      
+      <button class="btn btn-primary go" title="Ouvre « Nouvelle session », pré-remplie"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg>Demander…</button>
+    </div>
+    
+  </div></div>
+    <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span></span></div>
+    <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li></ul></div>
+  </div></div><div class="frame w360"><div class="dash phone">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+    <div class="lwrap"><div class="lch open" style="--ag:var(--monitor)">
+    <div class="ta">« Merger » plante quand la branche de l’entrée a été supprimée : erreur 500 et rien ne se passe<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    
+    <button class="ach" style="--ag:var(--dev-agent)" aria-pressed="false" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach off" style="--ag:var(--researcher)" aria-pressed="false" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach off" style="--ag:var(--qa-agent)" aria-pressed="false" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach on" style="--ag:var(--monitor)" aria-pressed="true" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    
+  </div>
+    <div class="lrow opts">
+      <button class="pill" aria-expanded="false"><span class="pl">Modèle</span><b>de l’agent · Haiku</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><span class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Sous-session : analyse, puis fiche dans « Bugs ».</span>
+      <span class="grow"></span>
+      
+      <button class="btn btn-primary go" title="Lance la session tout de suite"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Noter le bug</button>
+    </div>
+    
+  </div></div>
+    <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span></span></div>
+    <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li></ul></div>
+  </div></div><div class="frame w360"><div class="dash phone">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+    <div class="lwrap"><div class="lch open" style="--ag:var(--qa-agent)">
+    <div class="ta">lance les tests du Dashboard Projet<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    
+    <button class="ach" style="--ag:var(--dev-agent)" aria-pressed="false" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach off" style="--ag:var(--researcher)" aria-pressed="false" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach on" style="--ag:var(--qa-agent)" aria-pressed="true" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach" style="--ag:var(--monitor)" aria-pressed="false" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    
+  </div>
+    <div class="lrow opts">
+      <button class="pill" aria-expanded="false"><span class="pl">Recette</span><b>Ciblée</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><button class="pill" aria-expanded="false"><span class="pl">Modèle</span><b>de l’agent · Sonnet</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><span class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Rapport dans « Recette ».</span>
+      <span class="grow"></span>
+      
+      <button class="btn btn-primary go" title="Lance la session tout de suite"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer la recette</button>
+    </div>
+    
+  </div></div>
+    <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span></span></div>
+    <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li></ul></div>
+  </div></div></div></div></section>
+<section class="plate"><h2>9 · Téléphone · la fenêtre pré-remplie</h2><p>La fenêtre couvre l’écran, comme aujourd’hui ; son pied (commande, « Lancer la session ») reste en bas.</p><div class="scroller"><div class="phones"><div class="frame w360 tall"><div class="dash phone">
+    <div class="dh">
+    <span class="logo" style="--logo:var(--logo-1)">S</span>
+    <div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div>
+    <button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+    <div class="lwrap"><div class="lch open" style="--ag:var(--dev-agent)">
+    <div class="ta">Dans « File de merge », afficher le temps passé par chaque entrée en attente, et la trier par ancienneté<span class="caret"></span></div>
+    <div class="lrow agents" role="group" aria-label="Agent">
+    
+    <button class="ach on" style="--ag:var(--dev-agent)" aria-pressed="true" title="Développe : fastlane, blueprint, maquette"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>dev</span></button><button class="ach off" style="--ag:var(--researcher)" aria-pressed="false" title="Lit le projet et répond, sans rien modifier · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>researcher</span></button><button class="ach off" style="--ag:var(--qa-agent)" aria-pressed="false" title="Lance une recette dans le navigateur · en veille, se réveille au lancement"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>qa-tester</span></button><button class="ach" style="--ag:var(--monitor)" aria-pressed="false" title="Analyse les sessions finies, note les bugs"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>bug-monitor</span></button>
+    
+  </div>
+    <div class="lrow opts">
+      <button class="pill" aria-expanded="false"><span class="ldot" style="--c:var(--lane-fastlane)"></span><span class="pl">Voie</span><b>Rapide</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <button class="pill" aria-expanded="false"><span class="pl">Questions</span><b>Imprévus</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <label class="chk"><input type="checkbox" class="check"><svg class="i" aria-hidden="true"><use href="#i-q"/></svg>Commencer par un grill</label>
+      <span class="grow"></span>
+      
+      <button class="btn btn-primary go" title="Ouvre « Nouvelle session », pré-remplie"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg>Lancer…</button>
+    </div>
+    <div class="lrow"><span class="qk"><button class="btn btn-quiet xs" title="Ajoute le texte à .planning/ideas.md"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="btn btn-quiet xs" title="Ajoute le texte à la liste « À faire »"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>À faire</button></span></div>
+  </div></div>
+    <div class="tabs"><span class="seg"><span class="on">PR · 3</span><span>À faire · 5</span><span>Idées · 12</span><span>Recette · 2</span></span></div>
+    <div class="content"><div class="queue"><span class="qt">File de merge</span><span class="qi"><span class="dot" style="--c:var(--land-landing)"></span>Merge en cours · <code>todo-quota</code></span><span class="qi muted">puis <code>changelog-days</code></span></div>
+  <ul class="prs"><li class="pr"><span class="dot" style="--c:var(--land-ready)"></span><span class="ps">feat(projects): changelog grouped by day</span><span class="tg" style="--c:var(--land-ready)">Prêt</span><span class="pm"><code>changelog-days</code> · 12 min</span></li><li class="pr"><span class="dot" style="--c:var(--land-landing)"></span><span class="ps">feat(workbench): to-do estimates as quota shares</span><span class="tg" style="--c:var(--land-landing)">Merging…</span><span class="pm"><code>todo-quota</code> · 34 min</span></li></ul></div>
+  </div><div class="scrim"></div><div class="stage"><div class="ns phone" role="dialog" aria-label="Nouvelle session">
+    <div class="nh"><h3>Nouvelle session</h3><span class="grow"></span><span class="seg"><span class="on">Simple</span><span>Avancé</span></span><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="np"><span class="in">Dans</span><span class="select-wrap"><select class="select" aria-label="Projet"><option>selo-ops</option></select></span></div>
+    <div class="nb"><div class="nf"><span class="lab">Agent</span><div class="chips">
+    <button class="chip" aria-pressed="false">Aucun</button>
+    <button class="chip ag" style="--ag:var(--dev-agent)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>selo-ops/dev<span class="sk">depuis le Dashboard</span></button><button class="chip ag off" style="--ag:var(--researcher)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>selo-ops/researcher<span class="sk">en veille</span></button><button class="chip ag off" style="--ag:var(--qa-agent)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg>selo-ops/qa-tester<span class="sk">en veille</span></button><button class="chip ag" style="--ag:var(--monitor)" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>selo-ops/bug-monitor</button>
+  </div></div><div class="nf"><span class="lab">Réfléchir</span><div class="cards r"><button class="pc sm" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><span class="pn">Question / recherche</span><span class="ph2">Une question, une piste, une faisabilité : sans skill selo</span><span class="pk">libre</span></button><button class="pc sm" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-q"/></svg></span><span class="pn">Me faire challenger</span><span class="ph2">selo te questionne sur l’idée et en tire les décisions</span><span class="pk">grill</span></button></div></div>
+      <div class="nf"><span class="lab">Développer</span><div class="cards"><button class="pc" aria-pressed="true"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span><span class="pn">Rapide</span><span class="ph2">Un correctif, un changement sur une page</span><span class="pk">pilot › fastlane</span></button><button class="pc" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-blueprint"/></svg></span><span class="pn">Prendre le temps</span><span class="ph2">Concevoir d’abord un blueprint, puis construire</span><span class="pk">pilot › blueprint</span></button><button class="pc" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg></span><span class="pn">Maquetter d’abord</span><span class="ph2">Voir l’écran, le valider, puis construire</span><span class="pk">pilot › mockup</span></button><button class="pc" aria-pressed="false"><span class="pi"><svg class="i" aria-hidden="true"><use href="#i-tree"/></svg></span><span class="pn">Plusieurs sujets</span><span class="ph2">Une session à qui tu parles seule : elle lance chaque sujet en sous-session</span><span class="pk">orchestrateur</span></button></div></div>
+      <div class="nf"><span class="lab">Que veux-tu faire ?</span><div class="input ta2">Dans « File de merge », afficher le temps passé par chaque entrée en attente, et la trier par ancienneté</div></div>
+      <div class="opt"><span class="on2">Questions</span><code class="flag">--questions unforeseen</code><span class="hint">Va jusqu’au bout, s’arrête seulement sur un choix métier imprévu.</span><span class="wide"><span class="seg"><span>Aucune</span><span class="on">Imprévus</span><span>Métier</span><span>Toutes</span></span></span></div>
+      <div class="opt"><label class="switch"><input type="checkbox" role="switch">Commencer par un grill</label><code class="flag">grill › pilot</code><span class="hint">selo te questionne d’abord sur la demande, puis mène la voie choisie avec tes réponses.</span></div>
+      <div class="opt"><label class="switch"><input type="checkbox" role="switch" checked>Nouveau worktree</label><code class="flag">--worktree</code><span class="hint">selo travaille dans un worktree à lui et le pose sur la branche de base à ton accord.</span></div></div>
+    <div class="nfoot">
+      <div class="cmd"><code>/selo-flow:pilot Dans « File de merge », afficher le temps passé par chaque entrée en attente, et la trier par ancienneté --questions unforeseen --worktree</code><button class="btn btn-quiet xs">Copier</button></div>
+      <div class="frow"><span class="fh">Sous-session de <b>selo-ops/dev</b>, dans selo-ops</span><button class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Lancer la session</button></div>
+    </div>
+  </div></div></div></div></div></section>
+</main>
+</body>
+</html>
