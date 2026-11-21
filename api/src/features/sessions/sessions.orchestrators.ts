@@ -164,7 +164,7 @@ export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.
 export const NO_RUN_YET = "no-run-yet";
 
 // A listed session, or a kept session's successor with no run yet (`bug-monitor` BR-11, `dev-agent` BR-05).
-export type Recipient = Pick<Session, "id" | "runId" | "canReply">;
+export type Recipient = Pick<Session, "id" | "runId" | "canReply"> & Partial<Pick<Session, "state">>;
 
 // `session` BR-28, BR-42: a recipient's events sent as one reply, its refusals included; shared with the bug monitor
 // (`bug-monitor` BR-04). One resume in flight per recipient (`inFlight`, whatever the watch); a failed one tried again a
@@ -203,7 +203,8 @@ export function eventSender({
         const times = before === undefined ? { signature, firstAt: now, lastAt: now } : before.signature === signature ? before : { signature, firstAt: before.firstAt, lastAt: now };
         seen.set(r.id, times);
         const isDue = now >= Math.min(times.lastAt + debounce.quietMs, times.firstAt + debounce.maxWaitMs);
-        return isDue && r.canReply && personStops.get(r.id) !== r.runId && now >= (retryAt.get(r.id) ?? 0);
+        // A question its turn ended on waits for the person's reply, never buried under events (BR-42).
+        return isDue && r.canReply && r.state !== "awaiting-answer" && personStops.get(r.id) !== r.runId && now >= (retryAt.get(r.id) ?? 0);
       };
     },
     // Not awaited by the tick, so that no push waits on the recipient's stop; `remove` takes the sent events out of the

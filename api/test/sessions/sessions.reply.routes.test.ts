@@ -7,7 +7,7 @@ import { sessionLinks, sessionStops } from "../../src/features/sessions/sessions
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
+import { buildPendingFile, buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
 // `session` BR-28, BR-29: a reply resumes an idle CLI session under its own id (a fake launcher and stopper here, never
@@ -65,9 +65,9 @@ describe("POST /v1/sessions/:id/reply", () => {
       expect(session).toMatchObject({ canReply: true, runId: run.id });
     });
 
-    it.each([["working"], ["awaiting-answer"]] as const)("offers none to a CLI session in state %s", async (phase) => {
+    it("offers none to a CLI session in state working", async () => {
       // Arrange
-      await seedIdle(phase);
+      await seedIdle("working");
 
       // Act / Assert
       expect((await only()).canReply).toBe(false);
@@ -87,6 +87,33 @@ describe("POST /v1/sessions/:id/reply", () => {
 
       // Act / Assert
       expect(await only()).toMatchObject({ state: "stopped", isClosed: true, canReply: false });
+    });
+
+    it("offers a reply to a CLI session whose turn ended on a question in its text, its process idle", async () => {
+      // Arrange
+      const { file, run } = await seedIdle("awaiting-answer");
+      seedRunning(file.sessionId);
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ state: "awaiting-answer", canReply: true, runId: run.id });
+    });
+
+    it("offers none while a question asked through the tool waits on its hook", async () => {
+      // Arrange
+      const { file } = await seedIdle("awaiting-answer");
+      ctx.seed.pending(buildPendingFile({ sessionId: file.sessionId }));
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ state: "awaiting-answer", canReply: false });
+    });
+
+    it.each([["awaiting-answer"], ["working"]] as const)("offers none to a run %s while Claude Code's question dialog waits", async (phase) => {
+      // Arrange
+      const { file } = await seedIdle(phase);
+      seedRunning(file.sessionId, { status: "waiting", waitingFor: "input needed" });
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ state: "awaiting-answer", canReply: false });
     });
 
     it("offers none to a session a live process holds outside the background (a terminal)", async () => {
@@ -186,15 +213,29 @@ describe("POST /v1/sessions/:id/reply", () => {
       expect(await only()).toMatchObject({ isOutsideSelo: true, canReply: false, replyBlock: "held" });
     });
 
-    it.each([
-      ["working", "working"],
-      ["awaiting-answer", "waiting"],
-    ] as const)("reads %s as %s", async (phase, block) => {
+    it("reads working as working", async () => {
       // Arrange
-      await seedFree(phase);
+      await seedFree("working");
 
       // Act / Assert
-      expect(await only()).toMatchObject({ canReply: false, replyBlock: block });
+      expect(await only()).toMatchObject({ canReply: false, replyBlock: "working" });
+    });
+
+    it("reads awaiting-answer as waiting while its hook holds the question", async () => {
+      // Arrange
+      const { file } = await seedFree("awaiting-answer");
+      ctx.seed.pending(buildPendingFile({ sessionId: file.sessionId }));
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ canReply: false, replyBlock: "waiting" });
+    });
+
+    it("is null for awaiting-answer from a question in its turn's text", async () => {
+      // Arrange
+      await seedFree("awaiting-answer");
+
+      // Act / Assert
+      expect(await only()).toMatchObject({ state: "awaiting-answer", canReply: true, replyBlock: null });
     });
 
     it("is archived for an archived session, even with the CLI mode off", async () => {
@@ -292,6 +333,19 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(ctx.stops).toEqual([]);
     expect(ctx.resumes).toEqual([{ cwd: file.root, sessionId: file.sessionId, prompt: "Oui, commit" }]);
     expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: NEW_JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
+  });
+
+  it("resumes a CLI session whose turn ended on a question in its text", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle("awaiting-answer");
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Selo Ops seulement", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.resumes).toEqual([{ cwd: file.root, sessionId: file.sessionId, prompt: "Selo Ops seulement" }]);
   });
 
   it("resumes a closed CLI session Selo Ops stopped, in its folder, with nothing left to stop, and offers no second reply", async () => {
@@ -646,12 +700,13 @@ describe("POST /v1/sessions/:id/reply", () => {
 
     it.each([
       ["a working session", "working", {}],
-      ["a session awaiting an answer", "awaiting-answer", {}],
+      ["a session whose question waits on its hook", "awaiting-answer", {}],
       ["a closed session", "job-done", { status: "ended" }],
     ] as const)("returns 409 not_resumable for %s", async (_name, phase, overrides) => {
       // Arrange
       await turnCliOn();
       const { file, run } = await seedIdle(phase, overrides);
+      if (phase === "awaiting-answer") ctx.seed.pending(buildPendingFile({ sessionId: file.sessionId }));
 
       // Act
       const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });

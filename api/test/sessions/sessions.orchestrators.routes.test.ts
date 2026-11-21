@@ -188,6 +188,25 @@ describe("orchestrator events", () => {
       expect(prompt).toContain(`2. Child ${CHILD_ID} · state turn-ended`);
     });
 
+    it("keeps the events of an orchestrator whose turn ended on a question in its text until the person's reply ends it", async () => {
+      // Arrange
+      const { orchestrator, child, watch } = await start("awaiting-answer");
+
+      // Act
+      move(child, "job-done");
+      await watch.tick();
+      await watch.tick();
+      const keptWhileAsking = ctx.resumes.length;
+      move(orchestrator, "turn-ended", { id: "answered-run" });
+      await watch.tick();
+      await resumed();
+
+      // Assert
+      expect(keptWhileAsking).toBe(0);
+      expect(ctx.resumes).toHaveLength(1);
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state job-done`);
+    });
+
     it("queues nothing for the baseline, a child back at work, a child Selo Ops stopped, or another session's child", async () => {
       // Arrange
       await launchOrchestrator().expect(201);
@@ -600,15 +619,15 @@ describe("orchestrator events", () => {
       expect(orchestrator).toMatchObject({ state: "turn-ended", question: null });
     });
 
-    it("keeps the orchestrator's question while the child still waits", async () => {
+    it("keeps the orchestrator's question while the child still waits, the orchestrator taking the person's reply", async () => {
       // Arrange
       await relayed();
 
       // Act
       const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
 
-      // Assert
-      expect(orchestrator).toMatchObject({ state: "awaiting-answer", question: "L'enfant demande : quel nom ?", canReply: false });
+      // Assert: its turn ended on a question in its text (`session` BR-28).
+      expect(orchestrator).toMatchObject({ state: "awaiting-answer", question: "L'enfant demande : quel nom ?", canReply: true });
     });
 
     it("clears the orchestrator's question once the waiting child is archived", async () => {

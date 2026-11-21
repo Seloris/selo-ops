@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.69 — 2026-11-21
+
+- Corrigé — Une session dont le tour s'est terminé sur une question écrite dans son texte peut de nouveau recevoir ta réponse : « Répondre » et « Dans cette session » sont de nouveau proposés, et un orchestrateur ou l'agent dev peut lui transmettre ta réponse.
+
 ## 0.68 — 2026-11-21
 
 - Ajouté — Toute session non archivée, y compris une session lancée dans un terminal ou l'app Claude puis quittée, peut recevoir une réponse depuis Selo Ops : un bouton « Répondre » sur chaque ligne, carte et sous-session ouvre un champ sur place ; une session qui ne peut pas en recevoir garde le bouton grisé, avec la raison au survol. ([blueprint](blueprints/2026-11-21-reply-any-session.md))

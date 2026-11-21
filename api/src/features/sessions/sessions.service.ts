@@ -312,13 +312,16 @@ function toSession(
   const waits = isClosed || isStopped ? [] : pending.filter((w) => isHeld(w, now) || (w.kind === "question" ? isMissedQuestion : permissionWait !== undefined));
   const waitState = held && (held.kind === "question" ? "awaiting-answer" : "awaiting-permission");
   const state = isStopped ? "stopped" : (waitState ?? (permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase));
+  // `session` BR-28: a turn ended on a question in its text takes a reply as a turn ended does; a question its hook or
+  // Claude Code's dialog holds (BR-31, BR-17) does not.
+  const replyState = state === "awaiting-answer" && held === undefined && !isDialogWait ? "turn-ended" : state;
   const waitQuestion = waits.find((w) => w.kind === "question")?.questions?.[0]?.question;
   const waitSummary = waits.find((w) => w.kind === "permission")?.summary;
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
   // `session` BR-28: a closed session is resumed while its folder is there (the bug monitor and a dev agent whatever it), so
   // that one its reply's own stop closed (BR-29) takes the next reply.
-  const replyBlock = replyBlockOf(isArchived, state, hold, () => !isClosed || isClosedResumable || isFolderPresent());
+  const replyBlock = replyBlockOf(isArchived, replyState, hold, () => !isClosed || isClosedResumable || isFolderPresent());
   return {
     id: file.sessionId,
     projectId: projectIdOf(file, projectFiles),
