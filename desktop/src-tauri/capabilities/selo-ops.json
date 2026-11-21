@@ -1,10 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "selo-ops",
-  "description": "Selo Ops' own local addresses alone drive the badge and the notifications (`desktop` BR-01).",
+  "description": "Selo Ops' own local addresses alone drive the badge, the notifications and the update, and read the app's version (`desktop` BR-01).",
   "windows": ["main"],
   "remote": {
     "urls": ["http://127.0.0.1:3000/*", "http://localhost:3000/*", "http://localhost:5173/*"]
   },
-  "permissions": ["allow-set-badge", "allow-notify"]
+  "permissions": ["allow-set-badge", "allow-notify", "allow-install-update", "core:app:allow-version"]
 }

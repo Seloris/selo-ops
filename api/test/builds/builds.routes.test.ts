@@ -1,6 +1,6 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { pendingBuildsSchema } from "../../src/features/builds/builds.schema.js";
+import { appChangelogSchema, pendingBuildsSchema } from "../../src/features/builds/builds.schema.js";
 import { createTestContext } from "../setup.js";
 
 // `app` FR-22: the rebuild script's state file (`scripts/rebuild-dist.mjs`), a temporary one, read on each request.
@@ -76,5 +76,89 @@ describe("GET /v1/builds/pending", () => {
 
     // Act, Assert
     expect(await read()).toEqual({ pending: [] });
+  });
+});
+
+// `app` FR-28: the app's own changelog, read on each request, for the update panel.
+describe("GET /v1/builds/changelog", () => {
+  let ctx: Awaited<ReturnType<typeof createTestContext>>;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  beforeEach(async () => {
+    await ctx.reset();
+  });
+
+  it("gives the changelog's text as written", async () => {
+    // Arrange
+    const text = "# Changelog\n\n## 0.61 — 2026-11-20\n\n- Ajouté — Un badge.\n";
+    ctx.seed.appChangelog(text);
+
+    // Act
+    const res = await request(ctx.app).get("/v1/builds/changelog").expect(200);
+
+    // Assert
+    expect(appChangelogSchema.parse(res.body)).toEqual({ text });
+  });
+
+  it("gives an empty text when the file is absent", async () => {
+    // Act
+    const res = await request(ctx.app).get("/v1/builds/changelog").expect(200);
+
+    // Assert
+    expect(res.body).toEqual({ text: "" });
+  });
+});
+
+// `app` FR-29: the API restarted through the desktop app's program, never the real one here.
+describe("POST /v1/builds/restart", () => {
+  describe("with the desktop app's program", () => {
+    let ctx: Awaited<ReturnType<typeof createTestContext>>;
+
+    beforeAll(async () => {
+      ctx = await createTestContext();
+    });
+
+    beforeEach(async () => {
+      await ctx.reset();
+    });
+
+    it("asks the desktop app to restart the API and answers at once", async () => {
+      // Act
+      await request(ctx.app).post("/v1/builds/restart").expect(202);
+
+      // Assert
+      expect(ctx.restarts()).toBe(1);
+    });
+
+    it("answers 502 when the program cannot be started", async () => {
+      // Arrange
+      ctx.answerRestart(new Error("spawn selo-ops.exe ENOENT"));
+
+      // Act
+      const res = await request(ctx.app).post("/v1/builds/restart").expect(502);
+
+      // Assert
+      expect(res.body.code).toBe("api_restart_failed");
+    });
+  });
+
+  describe("without it (the dev servers, the demo)", () => {
+    let ctx: Awaited<ReturnType<typeof createTestContext>>;
+
+    beforeAll(async () => {
+      ctx = await createTestContext({ withoutRestarter: true });
+    });
+
+    it("refuses with 409, restarting nothing", async () => {
+      // Act
+      const res = await request(ctx.app).post("/v1/builds/restart").expect(409);
+
+      // Assert
+      expect(res.body.code).toBe("api_restart_unavailable");
+      expect(ctx.restarts()).toBe(0);
+    });
   });
 });

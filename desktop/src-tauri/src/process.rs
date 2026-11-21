@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Url};
 
 // shortcut: the checkout is the one `npm run tauri build` ran in, compiled in; a setting once another path is needed.
-const CHECKOUT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+pub const CHECKOUT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const SETTINGS_FILE: &str = "desktop.json";
 // The start page, where a failure shows, at the address WebView2 serves the app's own files on Windows: the window's
 // URL read at setup is still about:blank in a release build.
@@ -101,13 +101,17 @@ pub struct Launch {
     pub env: Vec<(&'static str, String)>,
 }
 
-pub fn launch_of(mode: Mode, checkout: &Path) -> Launch {
+// `exe`, the app's own program: the API started in « Build » runs it to have the app restart the API (`app` FR-29).
+pub fn launch_of(mode: Mode, checkout: &Path, exe: Option<&Path>) -> Launch {
     match mode {
         Mode::Build => Launch {
             program: "node",
             args: vec!["dist/server.js".into()],
             cwd: checkout.join("api"),
-            env: vec![("PORT", API_PORT.to_string()), ("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())],
+            env: [("PORT", API_PORT.to_string()), ("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())]
+                .into_iter()
+                .chain(exe.map(|exe| ("SELO_DESKTOP_EXE", exe.display().to_string())))
+                .collect(),
         },
         // `web` and the API it needs, on this checkout's slot.
         Mode::Dev => Launch { program: "node", args: vec!["selo-run.mjs".into(), "web".into()], cwd: checkout.to_path_buf(), env: vec![] },
@@ -183,7 +187,7 @@ fn start_mode(mode: Mode, checkout: &Path) -> Result<Option<Child>, String> {
     if connect(mode).is_some() {
         return Err(format!("Le port {} est pris par un autre programme : libère-le, puis réessaie.", mode.port()));
     }
-    let launch = launch_of(mode, checkout);
+    let launch = launch_of(mode, checkout, std::env::current_exe().ok().as_deref());
     let mut command = command(launch.program, &launch.args, &launch.cwd);
     if mode == Mode::Dev {
         command.stdout(Stdio::piped());
@@ -344,11 +348,15 @@ mod tests {
     #[test]
     fn build_runs_the_api_with_the_built_interface_and_dev_runs_the_dev_servers() {
         let checkout = Path::new("C:/code/selo-ops");
-        let build = launch_of(Mode::Build, checkout);
+        let exe = Path::new("C:/Program Files/Selo Ops/selo-ops.exe");
+        let build = launch_of(Mode::Build, checkout, Some(exe));
         assert_eq!((build.program, build.args.clone(), build.cwd.clone()), ("node", vec!["dist/server.js".to_string()], checkout.join("api")));
         assert!(build.env.contains(&("PORT", "3000".into())));
         assert!(build.env.contains(&("WEB_DIST_DIR", checkout.join("web").join("dist").display().to_string())));
-        let dev = launch_of(Mode::Dev, checkout);
+        assert!(build.env.contains(&("SELO_DESKTOP_EXE", exe.display().to_string())));
+        assert!(!launch_of(Mode::Build, checkout, None).env.iter().any(|(name, _)| *name == "SELO_DESKTOP_EXE"));
+        let dev = launch_of(Mode::Dev, checkout, Some(exe));
+        assert!(dev.env.is_empty());
         assert_eq!((dev.args, dev.cwd), (vec!["selo-run.mjs".to_string(), "web".to_string()], checkout.to_path_buf()));
         assert_eq!((Mode::Build.url(), Mode::Dev.url()), ("http://127.0.0.1:3000".to_string(), "http://localhost:5173".to_string()));
     }

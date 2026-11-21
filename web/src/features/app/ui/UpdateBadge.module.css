@@ -1,0 +1,72 @@
+/* app FR-28: the panel under the badge, the changelog of the versions in between, then « Mettre à jour ». */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+  padding: 6px 8px;
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.running {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.version {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.entry {
+  font-size: 0.87em;
+  line-height: 1.4;
+}
+
+/* An entry's kind in its own token, as the projects page's journal (projects FR-18). */
+.kind {
+  font-weight: 600;
+  color: var(--log-other);
+}
+
+.kind[data-kind="added"] {
+  color: var(--log-added);
+}
+
+.kind[data-kind="changed"] {
+  color: var(--log-changed);
+}
+
+.kind[data-kind="fixed"] {
+  color: var(--log-fixed);
+}
+
+/* app FR-27: below 640 px, the icon alone, named on hover. */
+@media (max-width: 639px) {
+  .label {
+    display: none;
+  }
+}

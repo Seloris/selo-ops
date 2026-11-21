@@ -5,6 +5,7 @@ import { migrateDatabase, openDatabase } from "./db/client.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
 import { createClaudeLauncher } from "./features/launches/launches.launcher.js";
 import { createSystemFolderOpener } from "./features/bugs/bugs.opener.js";
+import { createDesktopRestarter } from "./features/builds/builds.restarter.js";
 import { createWhisperTranscriber } from "./features/dictation/dictation.transcriber.js";
 import { createWebPusher } from "./features/push/push.pusher.js";
 import { createClaudeRunner } from "./features/questions/questions.runner.js";
@@ -57,6 +58,9 @@ const app = createApp({
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,
   rebuildStateFile: config.rebuildStateFile,
+  distDir: config.distDir,
+  appChangelogFile: config.appChangelogFile,
+  apiRestarter: config.SELO_DESKTOP_EXE === undefined ? undefined : createDesktopRestarter({ exe: config.SELO_DESKTOP_EXE }),
   apiUrl: config.apiUrl,
   bugMonitor: config.bugMonitor,
 });

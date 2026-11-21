@@ -10,7 +10,7 @@ commands:
   lint: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 ```
 
-All commands run from this component's path. `build` is a debug build, no installer: fast enough for a stage's checks. The installer (`.msi`) is built by hand, `npm run tauri build`. No `serve`: `selo-run.mjs` never starts this component; the app starts Selo Ops itself (`desktop` FR-02).
+All commands run from this component's path. `build` is a debug build, no installer: fast enough for a stage's checks. The installer (`.msi`) is built on landing by the root's rebuild hook, or by hand (« Local run »). No `serve`: `selo-run.mjs` never starts this component; the app starts Selo Ops itself (`desktop` FR-02).
 
 ## Structure
 
@@ -24,7 +24,7 @@ src-tauri/
   Cargo.toml
   build.rs                the app manifest: its commands callable only where a capability grants them
   tauri.conf.json         the window, the bundle (msi), the plugins' settings, `withGlobalTauri`
-  capabilities/           `selo-ops.json`: what the remote page may call, `set_badge` and `notify`, for Selo Ops' local addresses only (`desktop` BR-01); `local.json`: `retry` for the start page
+  capabilities/           `selo-ops.json`: what the remote page may call, `set_badge`, `notify`, `install_update` and Tauri's app version, for Selo Ops' local addresses only (`desktop` BR-01); `local.json`: `retry` for the start page
   icons/                  the app's icons at rest (`icon.svg` of `../web/public` above 32 px; `32x32.png` and the `.ico`'s 16 to 32 px layers from `favicon-idle.svg`), and `tray-{look}.png`, the four looks at 32 px from `favicon-{look}.svg`, embedded for the tray and the window; all rebuilt by `node scripts/icons.mjs` after a change of those drawings, never by a bare `npx tauri icon`, which would put the full drawing in the small layers; the taskbar's badge is drawn in code
   src/
     main.rs               entry point, calls lib::run
@@ -52,5 +52,5 @@ The layers, in the order a stage implements them: `config` (`tauri.conf.json`, c
 
 - Prerequisites, once: Rust (`rustup`, the `stable-x86_64-pc-windows-msvc` toolchain), Microsoft C++ Build Tools (« Desktop development with C++ »), WebView2 (shipped with Windows 11), Node 22 or later; then `npm ci` here, and `npm run build` in `api/` and `web/` for the « Build » mode.
 - Dev: `npm run tauri dev` (the app rebuilt on each Rust change; it starts Selo Ops in its remembered mode).
-- Installer: `npm run tauri build` → `src-tauri/target/release/bundle/msi/`; installed once on the host, rebuilt only when the Rust or the config changes.
+- Installer: built on landing by the root's rebuild hook (`scripts/rebuild-dist.mjs`), versioned from the root `VERSION` as `MAJOR.MINOR.0` and copied to the root's `dist/`, where « Mettre à jour » finds it (`desktop` FR-10); a hand build, `npm run tauri build`, keeps `tauri.conf.json`'s `0.1.0`, so that every installer of `dist/` reads as newer: pass `-- --config "{\"version\":\"{M}.{m}.0\"}"` to match.
 - Command line (`desktop` FR-09), on the installed app: `selo --restart` restarts what the app started (an API rebuilt by the root's rebuild hook is picked up), `selo --mode build` or `selo --mode dev` switches the mode. `selo` is the root's `bin/selo` (Git Bash) or `bin/selo.cmd` (cmd, PowerShell), on the user's `PATH` (add `bin/` once per machine); it calls `C:/Program Files/Selo Ops/selo-ops.exe` through `start`, so it returns at once and prints nothing, the app running or not (the exe called directly from Git Bash while the app is not running would hold the shell). Check the result on the mode's address (`http://127.0.0.1:3000/health` in « Build »).

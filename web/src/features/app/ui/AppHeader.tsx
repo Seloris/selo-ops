@@ -8,8 +8,9 @@ import { NavTabs } from "../../../shared/ui/NavTabs.tsx";
 import styles from "./AppHeader.module.css";
 import { NotifyMenu } from "./NotifyMenu.tsx";
 import { PhoneIndicator } from "./PhoneIndicator.tsx";
+import { UpdateBadge } from "./UpdateBadge.tsx";
 
-// app FR-02, FR-03, FR-05, FR-08, FR-17 and FR-23: the header every page shares, one line; a page fills its two slots.
+// app FR-02, FR-03, FR-05, FR-08, FR-17, FR-23 and FR-27: the header every page shares, one line; a page fills its two slots.
 export function AppHeader({
   theme,
   onTheme,
@@ -17,6 +18,7 @@ export function AppHeader({
   notify,
   isPhoneOn,
   version,
+  update,
   openBugs,
   isHelpPage,
   onHelp,
@@ -33,6 +35,8 @@ export function AppHeader({
   isPhoneOn: boolean;
   // app FR-03: the version shown, and the interface's own when it differs (shownVersions).
   version: { version: string; built: string | null };
+  // app FR-27: the update offered beside the version, null when none.
+  update: ComponentProps<typeof UpdateBadge> | null;
   // app FR-23: the open bugs, in the « Bugs » tab's badge, none at 0.
   openBugs: number;
   // On the help page itself, « Aide » is its current link, not a popup.
@@ -57,6 +61,7 @@ export function AppHeader({
         >
           {t(version.built === null ? "app.brand.version" : "app.brand.versionStale", { version: version.version, built: version.built ?? "" })}
         </span>
+        {update !== null && <UpdateBadge {...update} />}
       </span>
       <NavTabs
         label={t("app.nav.label")}

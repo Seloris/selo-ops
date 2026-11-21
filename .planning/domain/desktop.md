@@ -11,7 +11,8 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 
 ## Business rules
 
-- **BR-01** — Only the pages of Selo Ops' own local addresses may drive the app's badge and notifications, so that no other page can.
+- **BR-01** — Only the pages of Selo Ops' own local addresses may drive the app's badge, its notifications and its update, so that no other page can.
+- **BR-02** — The app runs only the newest installer of its own checkout's `dist/`, and only when it is newer than itself (`app` BR-01), chosen by the app, never named by the page, so that no page can make it run another program.
 
 ## Functional requirements
 
@@ -24,6 +25,7 @@ What holds for Selo Ops as a Windows app of its own on the host machine, whateve
 - **FR-07** — A second launch of the app, without a command (FR-09), brings its window to the front instead of starting another; a `selo://{path}` link opens `{path}` of Selo Ops in the window.
 - **FR-08** — A start that fails (Node missing, the build missing, a port held by another program) shows its reason in the window with « Réessayer », nothing left running.
 - **FR-09** — The app's exe takes a command, for a script or an agent to drive it: `--restart` does what « Redémarrer l'API » does, `--mode build` or `--mode dev` what the menu's « Mode » does; the running app does it without coming to the front; a first launch with `--mode` starts in that mode; any other argument counts as no command.
+- **FR-10** — In the app's window, « Mettre à jour » (`app` FR-28) launches the installer of `dist/` when it is newer than the app (BR-02), then the app quits, stopping what it started, so that the installer can replace it; a launch that fails shows « Impossible de lancer l'installeur : {raison} » in the panel, the app kept running; when only the interface or the API built is newer, it restarts the API as « Redémarrer l'API » does (FR-04) and reloads once the API answers again, a minute at most, as `app` FR-29 waits for it.
 
 ## Non-goals
 

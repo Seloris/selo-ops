@@ -6,6 +6,7 @@ import { createApp } from "../src/app.js";
 import { migrateDatabase, openDatabase, type Database } from "../src/db/client.js";
 import type { Transcriber } from "../src/features/dictation/dictation.transcriber.js";
 import type { FolderOpener } from "../src/features/bugs/bugs.opener.js";
+import type { ApiRestarter } from "../src/features/builds/builds.restarter.js";
 import type { BackgroundJob, LaunchInput, ResumeInput, SessionLauncher } from "../src/features/launches/launches.launcher.js";
 import type { Pusher } from "../src/features/push/push.pusher.js";
 import type { QuestionRunner, RunInput, RunResult } from "../src/features/questions/questions.runner.js";
@@ -146,10 +147,51 @@ function createSettingsFile() {
   };
 }
 
-// `app` FR-22: the rebuild script's state file, in another temporary folder, removed by reset().
+// `app` FR-22, FR-27: the rebuild script's state file, the installers' folder and the app's changelog, in another
+// temporary folder, removed by reset().
 function createBuildStateFile() {
-  const file = join(mkdtempSync(join(tmpdir(), "selo-ops-rebuild-")), "rebuild-state.json");
-  return { file, write: (content: string) => writeFileSync(file, content), clear: () => rmSync(file, { force: true }) };
+  const dir = mkdtempSync(join(tmpdir(), "selo-ops-rebuild-"));
+  const file = join(dir, "rebuild-state.json");
+  const distDir = join(dir, "dist");
+  const changelogFile = join(dir, "changelog.md");
+  return {
+    file,
+    distDir,
+    changelogFile,
+    write: (content: string) => writeFileSync(file, content),
+    installer: (name: string) => {
+      mkdirSync(distDir, { recursive: true });
+      writeFileSync(join(distDir, name), "");
+    },
+    changelog: (content: string) => writeFileSync(changelogFile, content),
+    clear: () => {
+      rmSync(file, { force: true });
+      rmSync(distDir, { recursive: true, force: true });
+      rmSync(changelogFile, { force: true });
+    },
+  };
+}
+
+// `app` FR-29: never the desktop app's program: each restart asked is counted, and fails with what the test set.
+function createFakeRestarter() {
+  let restarts = 0;
+  let error: Error | null = null;
+  const restarter: ApiRestarter = () => {
+    if (error !== null) return Promise.reject(error);
+    restarts += 1;
+    return Promise.resolve();
+  };
+  return {
+    restarter,
+    restarts: () => restarts,
+    answer: (next: Error | null) => {
+      error = next;
+    },
+    clear: () => {
+      restarts = 0;
+      error = null;
+    },
+  };
 }
 
 // `bug-monitor` BR-06: the bug list's folder, absent until a test writes an entry, removed by reset().
@@ -376,7 +418,7 @@ function createFakeUsageReader() {
   return { reader, reads: () => reads, answer, clear };
 }
 
-export async function createTestContext({ questionTimeoutMs, replyStopPoll, webDir }: { questionTimeoutMs?: number; replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string } = {}) {
+export async function createTestContext({ questionTimeoutMs, replyStopPoll, webDir, withoutRestarter = false }: { questionTimeoutMs?: number; replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
   const clock = createTestClock();
@@ -388,6 +430,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
   const settings = createSettingsFile();
   const buildState = createBuildStateFile();
   const bugs = createBugsDir();
+  const restarter = createFakeRestarter();
   const questions = createFakeRunner();
   const estimates = createFakeRunner();
   const launcher = createFakeLauncher();
@@ -424,6 +467,9 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     // `project` BR-10: the factories' roots name no real folder; the reader's own tests cover the skip.
     isFolderGone: () => false,
     rebuildStateFile: buildState.file,
+    distDir: buildState.distDir,
+    appChangelogFile: buildState.changelogFile,
+    ...(withoutRestarter ? {} : { apiRestarter: restarter.restarter }),
     apiUrl: API_URL,
     bugMonitor: { root: join(code.dir, BUG_MONITOR_ROOT), bugsDir: bugs.dir },
   });
@@ -435,6 +481,8 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     transcript: transcripts.transcript,
     plugins: plugins.write,
     buildState: buildState.write,
+    installer: buildState.installer,
+    appChangelog: buildState.changelog,
   };
   const reset = async () => {
     await questions.clear();
@@ -445,6 +493,7 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     pusher.clear();
     transcriber.clear();
     usage.clear();
+    restarter.clear();
     processAlive = () => false;
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
@@ -463,5 +512,5 @@ export async function createTestContext({ questionTimeoutMs, replyStopPoll, webD
     bugs.clear();
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, runs: questions.runs, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

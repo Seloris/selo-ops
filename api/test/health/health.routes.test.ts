@@ -32,6 +32,56 @@ describe("GET /health", () => {
       status: "ok",
       time: "2026-10-17T12:00:00.000Z",
       version: readFileSync(new URL("../../../VERSION", import.meta.url), "utf8").trim(),
+      built: { api: null, web: null, installer: null },
+    });
+  });
+
+  // `app` FR-27: what the rebuild on landing last built, read on each request, for the update badge.
+  describe("the built versions", () => {
+    const built = async () => healthResponseSchema.parse((await request(ctx.app).get("/health").expect(200)).body).built;
+
+    it("gives the versions the rebuild recorded for the API and the interface", async () => {
+      // Arrange
+      ctx.seed.buildState(JSON.stringify({ api: "822244f", web: "4f83ee3", versions: { api: "0.61", web: "0.62", desktop: "0.61" }, pending: {} }));
+
+      // Act, Assert
+      expect(await built()).toEqual({ api: "0.61", web: "0.62", installer: null });
+    });
+
+    it("gives no version without a state file, with an unreadable one, or for a version of another shape", async () => {
+      // Act
+      const absent = await built();
+      ctx.seed.buildState('{ "versions": {');
+      const unreadable = await built();
+      ctx.seed.buildState(JSON.stringify({ versions: { api: "0.61.2", web: 61 } }));
+      const malformed = await built();
+      ctx.seed.buildState(JSON.stringify({ api: "822244f", web: "4f83ee3" }));
+      const older = await built();
+
+      // Assert
+      for (const versions of [absent, unreadable, malformed, older]) expect(versions).toEqual({ api: null, web: null, installer: null });
+    });
+
+    it("gives the newest installer of dist/ by numeric version, ignoring other files", async () => {
+      // Arrange
+      ctx.seed.installer("Selo Ops_0.9.0_x64_en-US.msi");
+      ctx.seed.installer("Selo Ops_0.10.0_x64_en-US.msi");
+      ctx.seed.installer("Selo Ops_0.2.0_x64_en-US.msi");
+      ctx.seed.installer("Selo Ops_1.0.0_x64_en-US.msi.tmp");
+      ctx.seed.installer("Other_9.9.0_x64_en-US.msi");
+      ctx.seed.installer("notes.txt");
+
+      // Act, Assert
+      expect((await built()).installer).toBe("0.10");
+    });
+
+    it("compares the major first", async () => {
+      // Arrange
+      ctx.seed.installer("Selo Ops_0.60.0_x64_en-US.msi");
+      ctx.seed.installer("Selo Ops_1.0.0_x64_en-US.msi");
+
+      // Act, Assert
+      expect((await built()).installer).toBe("1.0");
     });
   });
 

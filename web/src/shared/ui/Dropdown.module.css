@@ -24,6 +24,20 @@
   padding: 0 8px;
 }
 
+.accent,
+.trigger.accent svg {
+  color: var(--accent-soft-text);
+}
+
+.accent {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+.trigger.accent:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
 .trigger:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -73,7 +87,8 @@
 
 /* On a phone the header wraps and the trigger may sit far from the right edge: the panel spans the screen, under it. */
 @media (max-width: 600px) {
-  .end {
+  .end,
+  .wideOnPhone {
     position: fixed;
     top: auto;
     left: 16px;

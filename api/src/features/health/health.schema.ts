@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { registry } from "../../shared/openapi.js";
+import { builtVersionsSchema } from "../builds/builds.schema.js";
 
 export const healthResponseSchema = z.object({
   status: z.literal("ok"),
   time: z.iso.datetime(),
   // `app` FR-03: the app's version this API process started with, MAJOR.MINOR; null when its VERSION file is unreadable.
   version: z.string().nullable(),
+  // `app` FR-27: what the rebuild on landing last built, read on each request, for the update badge.
+  built: builtVersionsSchema,
 });
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;

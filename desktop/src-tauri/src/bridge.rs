@@ -1,3 +1,8 @@
+use std::ffi::OsString;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
 use tauri::{AppHandle, Manager, Url, Webview};
 use tauri_winrt_notification::Toast;
 
@@ -66,6 +71,66 @@ pub fn notify(app: AppHandle, webview: Webview, title: String, body: String, url
         })
         .show()
         .map_err(|error| error.to_string())
+}
+
+// The installer outlives the app it replaces: no console, out of the app's process group.
+const DETACHED_PROCESS: u32 = 0x0000_0008;
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+
+// `desktop` BR-02: Tauri's installer name, `Selo Ops_{M}.{m}.{p}_{arch}_{lang}.msi`, read as the API reads it
+// (`app` FR-27); the version is (MAJOR, MINOR), compared as numbers (`app` BR-01).
+pub fn installer_version(file: &str) -> Option<(u64, u64)> {
+    fn number(part: Option<&str>) -> Option<u64> {
+        part.filter(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))?.parse().ok()
+    }
+    let (version, tail) = file.strip_prefix("Selo Ops_")?.strip_suffix(".msi")?.split_once('_')?;
+    if tail.is_empty() || tail.contains(['/', '\\']) {
+        return None;
+    }
+    let mut parts = version.split('.');
+    let found = (number(parts.next())?, number(parts.next())?);
+    number(parts.next())?;
+    parts.next().is_none().then_some(found)
+}
+
+pub fn newest_installer(dir: &Path) -> Option<(PathBuf, (u64, u64))> {
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter_map(|entry| installer_version(entry.file_name().to_str()?).map(|version| (entry.path(), version)))
+        .max_by_key(|(_, version)| *version)
+}
+
+// The system's msiexec by its full path: a bare name is looked up in the app's own folder first.
+fn msiexec() -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join("System32").join("msiexec.exe")
+}
+
+pub fn install_command(installer: &Path) -> (PathBuf, Vec<OsString>) {
+    (msiexec(), vec!["/i".into(), installer.into()])
+}
+
+// `desktop` FR-10, BR-02: the newest installer of `dir`, only when newer than the app, chosen here, never by the page;
+// the error is the reason the page shows after « Impossible de lancer l'installeur : ».
+pub fn install(dir: &Path, app_version: (u64, u64), spawn: impl FnOnce(&Path, &[OsString]) -> std::io::Result<()>) -> Result<(), String> {
+    let (installer, version) = newest_installer(dir).ok_or_else(|| format!("aucun installeur dans {}", dir.display()))?;
+    if version <= app_version {
+        return Err(format!("l'installeur ({}.{}) n'est pas plus récent que l'app ({}.{})", version.0, version.1, app_version.0, app_version.1));
+    }
+    let (program, args) = install_command(&installer);
+    spawn(&program, &args).map_err(|error| error.to_string())
+}
+
+// `desktop` FR-10: « Mettre à jour » in the window; once the installer runs, the app quits, stopping what it started.
+#[tauri::command]
+pub fn install_update(app: AppHandle, webview: Webview) -> Result<(), String> {
+    caller_origin(&webview)?;
+    let version = &app.package_info().version;
+    install(&Path::new(process::CHECKOUT).join("dist"), (version.major, version.minor), |program, args| {
+        Command::new(program).args(args).creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP).spawn().map(drop)
+    })?;
+    app.exit(0);
+    Ok(())
 }
 
 // `desktop` FR-07: the links the system hands the app, at its start or to the running one.
@@ -155,6 +220,61 @@ mod tests {
         assert_eq!(args(r#"{"count":1}"#).ok(), Some(None));
         assert_eq!(args(r#"{"count":1,"look":"done"}"#).ok(), Some(Some(Look::Done)));
         assert!(args(r#"{"count":1,"look":"busy"}"#).is_err());
+    }
+
+    #[test]
+    fn only_tauri_installer_names_give_a_version() {
+        assert_eq!(installer_version("Selo Ops_0.10.0_x64_en-US.msi"), Some((0, 10)));
+        assert_eq!(installer_version("Selo Ops_1.2.3_x64_en-US.msi"), Some((1, 2)));
+        assert_eq!(installer_version("Selo Ops_0.10_x64_en-US.msi"), None);
+        assert_eq!(installer_version("Selo Ops_0.10.0.1_x64_en-US.msi"), None);
+        assert_eq!(installer_version("Selo Ops_0.x.0_x64_en-US.msi"), None);
+        assert_eq!(installer_version("Other_0.10.0_x64_en-US.msi"), None);
+        assert_eq!(installer_version("Selo Ops_0.10.0_x64_en-US.exe"), None);
+        assert_eq!(installer_version("Selo Ops_0.10.0_.msi"), None);
+    }
+
+    fn installers(name: &str, files: &[&str]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("selo-ops-desktop-test-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for file in files {
+            std::fs::write(dir.join(file), "").unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn the_newest_installer_is_picked_by_number_and_foreign_files_ignored() {
+        let dir = installers("newest", &["Selo Ops_0.9.0_x64_en-US.msi", "Selo Ops_0.10.0_x64_en-US.msi", "Selo Ops_9.9.9.msi", "notes.txt"]);
+        assert_eq!(newest_installer(&dir), Some((dir.join("Selo Ops_0.10.0_x64_en-US.msi"), (0, 10))));
+        assert_eq!(newest_installer(&dir.join("missing")), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_installer_runs_through_msiexec() {
+        let (program, args) = install_command(Path::new("C:/x/dist/Selo Ops_0.10.0_x64_en-US.msi"));
+        assert!(program.is_absolute() && program.ends_with(r"System32\msiexec.exe"));
+        assert_eq!(args, vec![OsString::from("/i"), OsString::from("C:/x/dist/Selo Ops_0.10.0_x64_en-US.msi")]);
+    }
+
+    #[test]
+    fn the_install_starts_only_an_installer_newer_than_the_app() {
+        let dir = installers("install", &["Selo Ops_0.10.0_x64_en-US.msi"]);
+        let mut started = Vec::new();
+        assert!(install(&dir, (0, 9), |program, args| {
+            started.push((program.to_path_buf(), args.to_vec()));
+            Ok(())
+        })
+        .is_ok());
+        assert_eq!(started, vec![(msiexec(), vec![OsString::from("/i"), dir.join("Selo Ops_0.10.0_x64_en-US.msi").into_os_string()])]);
+        let refuse = |version| install(&dir, version, |_, _| panic!("no installer may start"));
+        assert!(refuse((0, 10)).unwrap_err().contains("pas plus récent"));
+        assert!(refuse((1, 0)).is_err());
+        assert!(install(&dir.join("missing"), (0, 1), |_, _| panic!("no installer may start")).unwrap_err().starts_with("aucun installeur"));
+        let failed = install(&dir, (0, 9), |_, _| Err(std::io::Error::other("refusé")));
+        assert_eq!(failed, Err("refusé".to_string()));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

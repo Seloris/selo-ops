@@ -22,7 +22,8 @@ const targets = [
   { name: "api", command: "npx tsc -p tsconfig.build.json --noEmitOnError" },
   // The header shows the root VERSION (app FR-03): a landing that only bumps it rebuilds the web too.
   { name: "web", command: "npm run build", also: ["VERSION"] },
-  { name: "desktop", command: "npx tauri build", after: copyMsi },
+  // The installer carries the root VERSION as MAJOR.MINOR.0 (`desktop` BR-02); a bump alone does not rebuild it.
+  { name: "desktop", command: `npx tauri build --config "${join(local, "tauri-version.json")}"`, before: writeTauriVersion, after: copyMsi },
 ];
 
 const args = process.argv.slice(2);
@@ -73,6 +74,12 @@ function rebuild() {
       block(target.name, "install");
       continue;
     }
+    // Read once per target: a landing during the build must not split the version it was built and recorded with.
+    const version = readFileSync(join(root, "VERSION"), "utf8").trim();
+    if (target.before?.(version) === false) {
+      block(target.name, "failed");
+      continue;
+    }
     log(`${target.name}: building ${head.slice(0, 7)}`);
     const fd = openSync(logFile, "a");
     const run = spawnSync(target.command, { cwd: dir, shell: true, stdio: ["ignore", fd, fd], windowsHide: true });
@@ -82,8 +89,13 @@ function rebuild() {
       block(target.name, "failed");
       continue;
     }
-    target.after?.();
+    if (target.after?.(version) === false) {
+      block(target.name, "failed");
+      continue;
+    }
     state[target.name] = head;
+    // `app` FR-27: the VERSION this target was built with, which Selo Ops' update badge compares with what runs.
+    (state.versions ??= {})[target.name] = version;
     delete state.pending[target.name];
     save(state);
     log(`${target.name}: done`);
@@ -102,8 +114,22 @@ function save(state) {
   renameSync(`${stateFile}.tmp`, stateFile);
 }
 
-function copyMsi() {
-  const msi = readdirSync(msiDir).find((file) => file.endsWith(".msi"));
+// Tauri reads the version from this file (`--config`), so that tauri.conf.json stays as committed.
+function writeTauriVersion(version) {
+  if (!/^\d+\.\d+$/.test(version)) {
+    log(`desktop: FAILED, VERSION « ${version} » is not MAJOR.MINOR`);
+    return false;
+  }
+  writeFileSync(join(local, "tauri-version.json"), JSON.stringify({ version: `${version}.0` }));
+}
+
+// The installer just built, named after its version, never an older one left in the bundle folder.
+function copyMsi(version) {
+  const msi = (existsSync(msiDir) ? readdirSync(msiDir) : []).find((file) => file.startsWith(`Selo Ops_${version}.0_`) && file.endsWith(".msi"));
+  if (msi === undefined) {
+    log(`desktop: FAILED, no Selo Ops_${version}.0_*.msi in ${msiDir}`);
+    return false;
+  }
   mkdirSync(join(root, "dist"), { recursive: true });
   copyFileSync(join(msiDir, msi), join(root, "dist", msi));
   log(`desktop: MSI ready, dist/${msi}`);

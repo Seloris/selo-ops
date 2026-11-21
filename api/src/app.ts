@@ -5,6 +5,7 @@ import { bugsRoutes } from "./features/bugs/bugs.routes.js";
 import { createBugService } from "./features/bugs/bugs.service.js";
 import type { FolderOpener } from "./features/bugs/bugs.opener.js";
 import { buildsRoutes } from "./features/builds/builds.routes.js";
+import type { ApiRestarter } from "./features/builds/builds.restarter.js";
 import { createBuildService } from "./features/builds/builds.service.js";
 import { dictationRoutes } from "./features/dictation/dictation.routes.js";
 import { createDictationService } from "./features/dictation/dictation.service.js";
@@ -118,17 +119,24 @@ export interface AppContext {
   webDir?: string | undefined;
   // `app` FR-22: the rebuild script's state file, read on each request; none (the demo): nothing pending.
   rebuildStateFile?: string | undefined;
+  // `app` FR-27: the checkout's `dist/`, whose newest installer is read on each request; none: no installer.
+  distDir?: string | undefined;
+  // `app` FR-28: the app's own changelog, read on each request; none: an empty text.
+  appChangelogFile?: string | undefined;
+  // `app` FR-29: restarts this API through the desktop app, which gives its program in « Build »; none: refused.
+  apiRestarter?: ApiRestarter | undefined;
   // `bug-monitor` BR-01, BR-06: Selo Ops' own checkout the monitor starts in, and the bug list's folder.
   bugMonitor: BugMonitorConfig;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, apiUrl, bugMonitor }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, questionRunner, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, questionTimeoutMs, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
   app.use(express.json({ verify: rejectInvalidUtf8 }));
-  app.use(healthRoutes({ clock }));
+  const builds = createBuildService({ stateFile: rebuildStateFile, distDir, changelogFile: appChangelogFile, restarter: apiRestarter });
+  app.use(healthRoutes({ clock, builds }));
   const opsExport = createOpsExportReader(opsDir, isFolderGone);
   const questionRepository = createQuestionRepository(db);
   const sessionLinks = createSessionLinkRepository(db);
@@ -205,7 +213,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
   app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
-  app.use(buildsRoutes({ builds: createBuildService({ stateFile: rebuildStateFile }) }));
+  app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce });
   // `settings` BR-08: a project file that cannot be read lands on the person's yes, as `manual`.
   const modeOf = (projectId: string): SeloMode => {

@@ -5,13 +5,16 @@ import styles from "./Dropdown.module.css";
 
 // A button opening a floating panel below it; a click outside closes it. The caller owns `isOpen`.
 // `triggerLabel` names an icon-only trigger; `align="end"` opens the panel leftwards, for a trigger at the right edge;
-// `size="sm"` sets the trigger beside a small button; `hasChevron={false}` leaves an icon trigger alone; `disabled` keeps it shut.
+// `isWideOnPhone` gives a start-aligned panel the phone rule of `align="end"`, for a trigger mid-header;
+// `size="sm"` sets the trigger beside a small button; `tone="accent"` tints the trigger in mint, borderless; `hasChevron={false}` leaves an icon trigger alone; `disabled` keeps it shut.
 // Échap closes it, and goes no further.
 export function Dropdown({
   trigger,
   triggerLabel,
   align = "start",
+  isWideOnPhone = false,
   size = "md",
+  tone,
   hasChevron = true,
   disabled = false,
   isOpen,
@@ -24,7 +27,9 @@ export function Dropdown({
   trigger: ReactNode;
   triggerLabel?: string;
   align?: "start" | "end";
+  isWideOnPhone?: boolean;
   size?: "md" | "sm";
+  tone?: "accent";
   hasChevron?: boolean;
   disabled?: boolean;
   isOpen: boolean;
@@ -47,14 +52,14 @@ export function Dropdown({
   }, [isOpen, onClose]);
   return (
     <div className={styles.dropdown}>
-      <button type="button" className={`${styles.trigger} ${size === "sm" ? styles.sm : ""}`} aria-label={triggerLabel} title={triggerLabel} aria-expanded={isOpen} disabled={disabled} onClick={onToggle}>
+      <button type="button" className={`${styles.trigger} ${size === "sm" ? styles.sm : ""} ${tone === "accent" ? styles.accent : ""}`} aria-label={triggerLabel} title={triggerLabel} aria-expanded={isOpen} disabled={disabled} onClick={onToggle}>
         {trigger}
         {hasChevron && <ChevronDownIcon />}
       </button>
       {isOpen && (
         <>
           <button type="button" className={styles.away} aria-label={closeLabel} onClick={onClose} />
-          <div className={`${styles.panel} ${align === "end" ? styles.end : ""}`} role="group" aria-label={panelLabel}>
+          <div className={`${styles.panel} ${align === "end" ? styles.end : ""} ${isWideOnPhone ? styles.wideOnPhone : ""}`} role="group" aria-label={panelLabel}>
             {children}
           </div>
         </>

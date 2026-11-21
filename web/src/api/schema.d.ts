@@ -312,6 +312,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/builds/changelog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The app's own changelog (its checkout's .planning/changelog.md), read on each request */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The changelog's text, empty when the file is absent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AppChangelog"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/builds/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Has the desktop app restart this API, as its « Redémarrer l'API » does: its program started detached with --restart; answers before the restart */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The desktop app's program started */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description This API was not started by the desktop app in « Build » (api_restart_unavailable): the page reloads only */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The desktop app's program could not be started (api_restart_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transcribe": {
         parameters: {
             query?: never;
@@ -426,6 +514,7 @@ export interface paths {
                             /** Format: date-time */
                             time: string;
                             version: string | null;
+                            built: components["schemas"]["BuiltVersions"];
                         };
                     };
                 };
@@ -3914,8 +4003,16 @@ export interface components {
             /** Format: date-time */
             since: string;
         };
+        AppChangelog: {
+            text: string;
+        };
         Transcription: {
             text: string;
+        };
+        BuiltVersions: {
+            api: string | null;
+            web: string | null;
+            installer: string | null;
         };
         Session: {
             id: string;

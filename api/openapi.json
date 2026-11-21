@@ -304,6 +304,17 @@
           "since"
         ]
       },
+      "AppChangelog": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
       "Transcription": {
         "type": "object",
         "properties": {
@@ -313,6 +324,34 @@
         },
         "required": [
           "text"
+        ]
+      },
+      "BuiltVersions": {
+        "type": "object",
+        "properties": {
+          "api": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "web": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "api",
+          "web",
+          "installer"
         ]
       },
       "Session": {
@@ -4851,6 +4890,53 @@
         }
       }
     },
+    "/v1/builds/changelog": {
+      "get": {
+        "summary": "The app's own changelog (its checkout's .planning/changelog.md), read on each request",
+        "responses": {
+          "200": {
+            "description": "The changelog's text, empty when the file is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppChangelog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/builds/restart": {
+      "post": {
+        "summary": "Has the desktop app restart this API, as its « Redémarrer l'API » does: its program started detached with --restart; answers before the restart",
+        "responses": {
+          "202": {
+            "description": "The desktop app's program started"
+          },
+          "409": {
+            "description": "This API was not started by the desktop app in « Build » (api_restart_unavailable): the page reloads only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The desktop app's program could not be started (api_restart_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/transcribe": {
       "post": {
         "summary": "Transcribe a dictation's audio on this machine, with the program and the model of « Dictée »; nothing kept",
@@ -4954,12 +5040,16 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "built": {
+                      "$ref": "#/components/schemas/BuiltVersions"
                     }
                   },
                   "required": [
                     "status",
                     "time",
-                    "version"
+                    "version",
+                    "built"
                   ]
                 }
               }

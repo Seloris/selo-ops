@@ -19,6 +19,9 @@ import { usePendingBuildsQuery } from "../data/usePendingBuilds.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
 import { useTranscribe } from "../data/useTranscribe.ts";
+import { entriesBetween, offeredUpdate } from "../data/update.ts";
+import { useAppChangelogQuery, useDesktopVersionQuery, useRunUpdateMutation } from "../data/useUpdate.ts";
+import { parseChangelog } from "../../projects/ui/changelog.ts";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { openCount } from "../../bugs/ui/bugView.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
@@ -41,6 +44,19 @@ export function AppLayout() {
   const remote = useRemoteQuery();
   // app FR-03: the version the running API reports.
   const health = useHealthQuery();
+  // app FR-27: the update offered, from the health read every 5 s; the dev servers' page compares no interface nor API,
+  // the demo reads as built.
+  const desktopVersion = useDesktopVersionQuery();
+  const offered = offeredUpdate({
+    running: { web: import.meta.env.VITE_APP_VERSION, api: health.data?.version ?? null },
+    built: health.data?.built ?? { web: null, api: null, installer: null },
+    desktopApp: desktopVersion.data ?? null,
+    isDevServer: import.meta.env.DEV && import.meta.env.MODE !== "demo",
+  });
+  // app FR-28: the panel's opening time, its changelog read at each opening; null while closed.
+  const [updateOpening, setUpdateOpening] = useState<number | null>(null);
+  const appChangelog = useAppChangelogQuery(updateOpening);
+  const runUpdate = useRunUpdateMutation();
   // app FR-19: every text field on several lines dictates through it.
   const dictation = useTranscribe();
   // app FR-22: the rebuilds left behind; a failed read keeps what was last read, the next one in 5 s.
@@ -104,6 +120,28 @@ export function AppLayout() {
             notify={notify}
             isPhoneOn={remote.data?.phone ?? true}
             version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
+            update={
+              offered === null
+                ? null
+                : {
+                    version: offered.version,
+                    running: offered.from,
+                    isOpen: updateOpening !== null,
+                    onToggle: () => {
+                      // A refusal shown at the last opening is gone at the next one, unless a run still goes on.
+                      if (updateOpening === null && !runUpdate.isPending) runUpdate.reset();
+                      setUpdateOpening(updateOpening === null ? Date.now() : null);
+                    },
+                    onClose: () => setUpdateOpening(null),
+                    changelog: {
+                      groups: appChangelog.data === undefined ? null : entriesBetween(parseChangelog(appChangelog.data), offered.from, offered.version),
+                      error: appChangelog.isError ? appChangelog.error.message || t("app.update.unknownError") : null,
+                    },
+                    isRunning: runUpdate.isPending,
+                    runError: runUpdate.isError ? runUpdate.error.message || t("app.update.unknownError") : null,
+                    onRun: () => runUpdate.mutate({ action: offered.action, runningApi: health.data?.version ?? null }),
+                  }
+            }
             openBugs={openCount(bugs.data?.bugs ?? [])}
             isHelpPage={pathname === "/help"}
             onHelp={() => setHelpOpenOn(pathname)}

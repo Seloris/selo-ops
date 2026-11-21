@@ -2,6 +2,10 @@
 
 The shell of Selo Ops: its address, its header, its theme, its language. The interface is in French.
 
+## Business rules
+
+- **BR-01** — A version is newer than another when its MAJOR is greater, or its MAJOR is equal and its MINOR greater, each compared as a number (0.10 comes after 0.9), so that a two-digit minor never reads as older.
+
 ## Functional requirements
 
 - **FR-01** — The home address (`/`) opens « Sessions live », with no path to add.
@@ -30,13 +34,17 @@ The shell of Selo Ops: its address, its header, its theme, its language. The int
 - **FR-23** — The « Bugs » tab shows the count of open bugs (`bugs` FR-01) in a small badge, none at 0, read again every 5 s.
 - **FR-24** — The app's icon takes one of four looks from the open, not archived sessions, the most urgent first: « question » (the robot under a question mark) while one is « à traiter » (`session` BR-04); « au travail » (the robot thinking) while one is « En cours » or « Démarrage… »; « terminé » (the robot cheering under sparkles) for 10 minutes after one entered « Job done » or « Tour terminé »; else « au repos » (the robot waving); the bug monitor and the dev agents count only for « question »; in a browser tab and in the notification area each look is a simplified drawing of itself, so that it stays readable there.
 - **FR-25** — The browser tab's icon shows the look of FR-24, the tab in front or not, changing on each read of the sessions and when « terminé » ends; the installed app's and the notifications' icon stay the one at rest.
+- **FR-27** — Beside the version (FR-03), the header shows « Mise à jour disponible · {version} », small, in the accent colour (below 640 px its icon alone, named on hover), read again every 5 s, while the interface or the API last built on landing (FR-22) is newer (BR-01) than the interface or the API this page runs, or, in the desktop app, its installer is newer than the app (`desktop` FR-10); {version} is the newest of them; a page served by the dev servers compares no interface nor API, so that a reload never offers what it cannot bring.
+- **FR-28** — A click on the badge opens a small panel under it: « Version {version} disponible », « Tu utilises la v{version in use} » (the interface's, or in the desktop app the app's own when its installer is offered, `desktop` FR-10), then the entries of the app's changelog for every version after the one in use up to {version}, newest first under their version heading, read when the panel opens (« Aucune entrée dans le changelog » when none), and « Mettre à jour »; Échap or a click outside closes it.
+- **FR-29** — In a browser, « Mettre à jour » reloads the page; when the API built is newer than the running one and the desktop app started that API in « Build » mode, it first has the desktop app restart it as « Redémarrer l'API » does (`desktop` FR-04), the button reading « Mise à jour… », disabled, until the API answers again (with its new version, or after a failed read when restarted on the same version), a minute at most, then reloads; otherwise it reloads only.
 
 ## Non-goals
 
 - Answering a session from a notification: a click only opens its detail.
 - Dictation in a field on one line (a search, a name): only the text fields on several lines carry the button.
-- Running the install or the rebuild from Selo Ops: the banner names the command, the person runs it.
+- Running the dependency install or the rebuild from Selo Ops: the banner names the command, the person runs it.
 - Transcription by a hosted service: the audio of a dictation never leaves this machine.
 - Installing whisper.cpp or converting a model from Selo Ops: the person names a program and a ggml model already on this machine.
+- An update that runs by itself or downloads anything: only « Mettre à jour » runs one, and only what this machine built on landing is offered.
 
 Retired:

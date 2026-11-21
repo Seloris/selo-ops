@@ -20,7 +20,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .manage(Runner::default())
         .manage(tray::FocusLost::default())
-        .invoke_handler(tauri::generate_handler![bridge::set_badge, bridge::notify, process::retry])
+        .invoke_handler(tauri::generate_handler![bridge::set_badge, bridge::notify, bridge::install_update, process::retry])
         .setup(|app| {
             let handle = app.handle();
             let mut settings = process::load_settings(handle);
