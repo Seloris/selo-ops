@@ -1866,7 +1866,7 @@
   "workbench.error.ideaWriteFailed": "le fichier des idées n'a pas pu être écrit",
   "workbench.error.unknown": "erreur inconnue",
   "workbench.error.agentUnnamed": "Claude Code a lancé l'agent sans nommer sa session",
-  "workbench.error.qaRunning": "une recette de ce projet est déjà en cours",
+  "workbench.error.qaRunning": "deux recettes de ce projet sont déjà en cours",
   "workbench.error.agentBusy": "l'agent est déjà au travail",
   "workbench.tab.qa": "Recette · {count}",
   "workbench.multi.qa": "Recette",

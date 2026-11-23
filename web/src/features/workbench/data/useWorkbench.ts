@@ -351,8 +351,10 @@ export function useStartResearchMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ projectId, text }: { projectId: string; text: string }) => {
-      const { error } = await api.POST("/v1/projects/{id}/research", { params: { path: { id: projectId } }, body: { text } });
+      const { data, error } = await api.POST("/v1/projects/{id}/research", { params: { path: { id: projectId } }, body: { text } });
       if (error !== undefined) throw failureOf(error);
+      // A research Claude Code did not start comes back recorded as failed: a refusal for the window (FR-135).
+      if (data.state === "failed") throw new WorkbenchFailure("agent_unnamed", data.errorDetail ?? "");
     },
     onSettled: (_data, _error, { projectId }) => {
       void queryClient.invalidateQueries({ queryKey: projectsKeys.questionsOf(projectId) });
