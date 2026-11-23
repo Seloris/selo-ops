@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { nestSessions, type Agent, type Session } from "../data/sessionView.ts";
+import { categoryAutoText, categoryBadges, categoryCalmText, categoryCount, isRecetteFull, splitCategories } from "./categories.ts";
+
+let counter = 0;
+const session = (overrides: Partial<Session> = {}): Session => {
+  counter += 1;
+  return {
+    id: `s${counter}`,
+    projectId: "p-ledger",
+    parentId: null,
+    state: "turn-ended",
+    isClosed: false,
+    isArchived: false,
+    isStopped: false,
+    isBugMonitor: false,
+    isDevAgent: false,
+    isResearch: false,
+    isRecette: false,
+    pendingProposals: 0,
+    isLanding: false,
+    isOrchestrator: false,
+    updatedAt: "2026-11-23T10:00:00.000Z",
+    ...overrides,
+  } as Session;
+};
+
+const qa = (lastRecette: Agent["lastRecette"]): Agent => ({ projectId: "p", targetId: "t", kind: "qaTester", sessionId: null, isEnabled: true, model: "default", pendingProposals: 0, lastRecette });
+
+describe("splitCategories (sessions-live FR-137)", () => {
+  it("takes each research and recette tree out of the rest, in order, children with their root", () => {
+    const free = session({ id: "free", state: "working" });
+    const research = session({ id: "r1", isResearch: true });
+    const child = session({ id: "r1-child", parentId: "r1" });
+    const recette = session({ id: "q1", isRecette: true });
+    const { rest, groups } = splitCategories(nestSessions([free, research, child, recette]), new Set());
+    expect(rest.sessions.map((s) => s.id)).toEqual(["free"]);
+    expect(groups.map((g) => [g.category, g.nested.sessions.map((s) => s.id)])).toEqual([
+      ["research", ["r1", "r1-child"]],
+      ["recette", ["q1"]],
+    ]);
+  });
+
+  it("leaves a pinned research at the root, and an empty category out", () => {
+    const research = session({ id: "r1", isResearch: true });
+    const { rest, groups } = splitCategories(nestSessions([research]), new Set(["r1"]));
+    expect(rest.sessions.map((s) => s.id)).toEqual(["r1"]);
+    expect(groups).toEqual([]);
+  });
+});
+
+describe("categoryBadges and categoryCount (sessions-live FR-138)", () => {
+  it("rolls up the sessions to validate, at work and stopped, a closed research waiting counted", () => {
+    const list = [
+      session({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 2 }),
+      session({ isResearch: true, state: "working" }),
+      session({ isResearch: true, state: "stopped" }),
+      session({ isResearch: true, isArchived: true, state: "working" }),
+    ];
+    expect(categoryBadges(list)).toEqual({ toValidate: 1, working: 1, stopped: 1 });
+    expect(categoryCount(list)).toBe(3);
+  });
+});
+
+describe("categoryAutoText (sessions-live FR-139)", () => {
+  it("says why the line unfolded by itself, nothing while none waits", () => {
+    expect(categoryAutoText("research", [session({ isResearch: true, state: "turn-ended", pendingProposals: 1 })])).toBe("Déplié de lui-même : une recherche attend ton oui");
+    expect(categoryAutoText("recette", [session({ isRecette: true, state: "stopped" })])).toBe("Déplié de lui-même : une recette s’est arrêtée");
+    expect(categoryAutoText("recette", [session({ isRecette: true, state: "working" })])).toBeNull();
+  });
+});
+
+describe("categoryCalmText and isRecetteFull (sessions-live FR-138)", () => {
+  it("reads the last recette reported, else « au calme » while nothing runs nor waits", () => {
+    const quiet = { toValidate: 0, working: 0, stopped: 0 };
+    const reported = qa({ mode: "free", request: null, launchedAt: "2026-11-23T09:00:00.000Z", state: "reported", counts: { passed: 9, failed: 2, blocked: 1 } });
+    expect(categoryCalmText("recette", reported, { ...quiet, working: 1 })).toBe("dernière : 9 OK · 2 KO · 1 bloqué(s)");
+    expect(categoryCalmText("research", undefined, quiet)).toBe("au calme");
+    expect(categoryCalmText("research", undefined, { ...quiet, working: 1 })).toBeNull();
+  });
+
+  it("is full while two recettes of the project work", () => {
+    const working = () => session({ isRecette: true, state: "working" });
+    expect(isRecetteFull([working()])).toBe(false);
+    expect(isRecetteFull([working(), working()])).toBe(true);
+  });
+});

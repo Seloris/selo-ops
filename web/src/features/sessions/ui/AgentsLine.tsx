@@ -1,4 +1,4 @@
-import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { t } from "../../../shared/lib/i18n/index.ts";
 import { ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import type { Agent } from "../data/sessionView.ts";
@@ -51,11 +51,6 @@ export function AgentsLine({
                     <AgentIcon kind={e.agent.kind} />
                   </span>
                   <StatusDot tone={agentToneOf(e)} />
-                  {e.agent.pendingProposals > 0 && (
-                    <span className={styles.badge} title={tn("sessions.agents.badge", e.agent.pendingProposals)}>
-                      {e.agent.pendingProposals}
-                    </span>
-                  )}
                 </button>
               );
             })}

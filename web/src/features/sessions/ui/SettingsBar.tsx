@@ -7,6 +7,7 @@ import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { CheckIcon, CloseIcon, FocusIcon, GridIcon, ListIcon, SlidersIcon } from "../../../shared/ui/icons.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
+import { Switch } from "../../../shared/ui/Switch.tsx";
 import type { Grouping, Project } from "../data/sessionView.ts";
 import styles from "./SettingsBar.module.css";
 import { UsageQuotas } from "./UsageQuotas.tsx";
@@ -26,6 +27,8 @@ export function SettingsBar({
   onView,
   grouping,
   onGrouping,
+  areCategoriesShown,
+  onCategories,
   projects,
   projectIds,
   onToggleProject,
@@ -52,6 +55,9 @@ export function SettingsBar({
   onView: (view: View) => void;
   grouping: Grouping;
   onGrouping: (grouping: Grouping) => void;
+  // FR-140: « Ranger recherches et recettes », playing only « Par projet ».
+  areCategoriesShown: boolean;
+  onCategories: (shown: boolean) => void;
   projects: ProjectItem[];
   projectIds: Set<string> | null;
   onToggleProject: (id: string) => void;
@@ -139,6 +145,10 @@ export function SettingsBar({
                 { value: "none", label: t("sessions.settings.groupNone") },
               ]}
             />
+          </div>
+          <div className={styles.categories}>
+            <Switch label={t("sessions.settings.categories")} checked={areCategoriesShown} disabled={grouping !== "project"} onChange={onCategories} />
+            <span className={styles.hint}>{t(grouping === "project" ? "sessions.settings.categoriesHint" : "sessions.settings.categoriesOff")}</span>
           </div>
         </div>
         <DropdownSeparator />

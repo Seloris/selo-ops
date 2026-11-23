@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
@@ -32,6 +32,7 @@ import {
   groupSessions,
   agentsMissingFrom,
   agentKindOfSession,
+  isClosedToValidate,
   isLaunch,
   isOpen,
   landingLineOf,
@@ -87,6 +88,8 @@ import { askErrorText, settleErrorText, settlingKey } from "../../projects/ui/qu
 import { AgentsLine } from "../ui/AgentsLine.tsx";
 import { agentEntriesOf, agentName, autoUnfoldOf, FOLDED_KEY, parseFolded, toggleFolded } from "../ui/agentsStrip.ts";
 import { ResearcherPanel } from "../ui/ResearcherPanel.tsx";
+import { CategoryLine } from "../ui/CategoryLine.tsx";
+import { CATEGORY_AGENT, categoryAutoText, categoryBadges, categoryCalmText, categoryCount, categoryKey, isRecetteFull, splitCategories, UNFOLDED_KEY, type CategoryGroup } from "../ui/categories.ts";
 import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, launchErrorKey, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
@@ -131,6 +134,8 @@ interface Settings {
   // The unchecked projects, not the checked ones: a project that appears later shows by default.
   hiddenProjectIds: string[];
   isZen: boolean;
+  // sessions-live FR-140: « Ranger recherches et recettes », on by default.
+  areCategoriesShown: boolean;
 }
 
 function readSettings(): Settings {
@@ -145,6 +150,7 @@ function readSettings(): Settings {
     foldedSections: parseFoldedSections(o.foldedSections),
     hiddenProjectIds: Array.isArray(o.hiddenProjectIds) ? o.hiddenProjectIds.filter((id): id is string => typeof id === "string") : [],
     isZen: o.isZen === true,
+    areCategoriesShown: o.areCategoriesShown !== false,
   };
 }
 
@@ -330,6 +336,8 @@ export function SessionsLivePage() {
   const researcherQuestions = useQuestions(researcherAgent?.targetId ?? null, { kind: "all" });
   // sessions-live FR-128: the projects whose « Agents » line the person folded, remembered in this browser.
   const [foldedAgents, setFoldedAgents] = useState<string[]>(() => parseFolded(readStored(FOLDED_KEY)));
+  // sessions-live FR-139: the categories the person unfolded, as « {project}:{category} », remembered in this browser.
+  const [unfoldedCategories, setUnfoldedCategories] = useState<string[]>(() => parseFolded(readStored(UNFOLDED_KEY)));
   // sessions-live FR-123: a session and the Dashboard Projet both open share the zone, one shown at a time.
   const front = frontOf(selected !== null, workbenchId !== null, params.get("front"));
   const isSwitching = selected !== null && workbenchId !== null;
@@ -786,12 +794,13 @@ export function SessionsLivePage() {
     off: newSessionOffText,
     monitorOff: isBugMonitorOff(cliLaunch.data) ? t("sessions.bugAnalysis.monitorOff") : null,
     onActivate: (agent) => agentMutation.mutateAsync({ agent, isEnabled: true }),
+    onModel: (agent, model) => agentMutation.mutateAsync({ agent, model }),
     // FR-135, FR-136: started at once, the window closed; a refusal stays in it, worded as the Dashboard Projet's.
     onResearch: (project, text) =>
       startResearch.mutateAsync({ projectId: project.id, text }).then(
         () => {
           setNewSession(null);
-          showToast({ title: t("sessions.toast.researchLaunched", { label: agentName(project.name, "researcher") }) });
+          showToast({ title: t("sessions.toast.researchLaunched", { label: project.name }) });
         },
         (error: Error) => {
           throw new Error(handOffErrorText(error instanceof WorkbenchFailure ? error.code : null));
@@ -929,7 +938,7 @@ export function SessionsLivePage() {
   const shownArchivedOf = isCards ? new Set<string>() : archivedShownIds;
   const blocks = groupSessions(sessions, settings.grouping, filters, projectsById, pinnedIds, shownArchivedOf);
   const closed = closedSessions(sessions, filters, projectsById, pinnedIds, shownArchivedOf);
-  const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived).length;
+  const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived && !isClosedToValidate(s)).length;
   // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
   const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));
   const archived = archivedSessions(sessions, filters, projectsById, shownIds);
@@ -963,10 +972,37 @@ export function SessionsLivePage() {
     setFoldedAgents(next);
     writeStored(FOLDED_KEY, next);
   };
-  // FR-78: the agents a folded line hides are not shown.
+  // sessions-live FR-137 to FR-140: by project, with « Ranger recherches et recettes » on, a block's research and recette
+  // trees on their category's line, folded as the person left it unless one of its sessions waits on the person.
+  const areCategoriesOn = settings.grouping === "project" && settings.areCategoriesShown;
+  const categoriesOf = (b: Block) => {
+    const strip = strips.get(b.key);
+    const rest = strip ? strip.rest : b;
+    if (!areCategoriesOn || b.kind !== "project") return { rest, groups: [] as (CategoryGroup & { key: string; isFolded: boolean; autoText: string | null })[] };
+    const split = splitCategories(rest, pinnedIds);
+    return {
+      rest: split.rest,
+      groups: split.groups.map((g) => {
+        const key = categoryKey(b.key, g.category);
+        const isStoredFolded = !unfoldedCategories.includes(key);
+        const auto = categoryAutoText(g.category, g.nested.sessions);
+        return { ...g, key, isFolded: isStoredFolded && auto === null, autoText: isStoredFolded ? auto : null };
+      }),
+    };
+  };
+  const categories = new Map(blocks.map((b) => [b.key, categoriesOf(b)]));
+  const toggleCategoryFold = (key: string) => {
+    const next = toggleFolded(unfoldedCategories, key);
+    setUnfoldedCategories(next);
+    writeStored(UNFOLDED_KEY, next);
+  };
+  // FR-78: the agents a folded line hides are not shown, nor the sessions of a folded category.
   const blockShown = (b: Block) => {
     const strip = strips.get(b.key);
-    return strip?.isFolded ? shownOf(strip.rest) : shownOf(b);
+    const cats = categories.get(b.key);
+    const agents = strip && !strip.isFolded ? shownOf(strip.agents) : [];
+    if (!strip && !cats?.groups.length) return shownOf(b);
+    return [...agents, ...(cats?.groups ?? []).flatMap((g) => (g.isFolded ? [] : shownOf(g.nested))), ...shownOf(cats?.rest ?? b)];
   };
   const pickable = [...blocks.flatMap(blockShown), ...(showClosed ? shownOf(closed) : [])].filter((s) => s.canArchive);
   const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
@@ -1012,32 +1048,60 @@ export function SessionsLivePage() {
   // its other sessions.
   const renderBlock = (b: Block) => {
     const strip = strips.get(b.key);
-    if (!strip) return renderSessions(b, b.kind !== "project");
+    const cats = categories.get(b.key);
+    if (!strip && !cats?.groups.length) return renderSessions(b, b.kind !== "project");
+    const rest = cats?.rest ?? b;
+    const projectSessions = sessions.filter((s) => s.projectId === b.key);
     return (
       <>
-        <AgentsLine
-          entries={strip.entries}
-          nameOf={agentActions.nameOf}
-          isFolded={strip.isFolded}
-          autoName={strip.autoName}
-          onToggle={() => toggleAgentsFold(b.key)}
-          onOpen={agentActions.onOpen}
-        />
-        {!strip.isFolded && (
-          <SessionList
-            sessions={unfoldedSessions(strip.agents, foldedIds)}
-            tree={tree(strip.agents)}
-            showProject={false}
-            projectName={projectName}
-            now={now}
-            selectedId={selectedId}
-            outdatedIds={outdatedIds}
-            actions={actions}
-            pickedIds={picked}
-            agentRows={strip.rows}
-          />
+        {strip && (
+          <>
+            <AgentsLine
+              entries={strip.entries}
+              nameOf={agentActions.nameOf}
+              isFolded={strip.isFolded}
+              autoName={strip.autoName}
+              onToggle={() => toggleAgentsFold(b.key)}
+              onOpen={agentActions.onOpen}
+            />
+            {!strip.isFolded && (
+              <SessionList
+                sessions={unfoldedSessions(strip.agents, foldedIds)}
+                tree={tree(strip.agents)}
+                showProject={false}
+                projectName={projectName}
+                now={now}
+                selectedId={selectedId}
+                outdatedIds={outdatedIds}
+                actions={actions}
+                pickedIds={picked}
+                agentRows={strip.rows}
+              />
+            )}
+          </>
         )}
-        {strip.rest.sessions.length > 0 && renderSessions(strip.rest, false)}
+        {cats?.groups.map((g) => {
+          const badges = categoryBadges(g.nested.sessions);
+          const agent = agentList.find((a) => a.projectId === b.key && a.kind === CATEGORY_AGENT[g.category]);
+          return (
+            <Fragment key={g.key}>
+              <CategoryLine
+                category={g.category}
+                count={categoryCount(g.nested.sessions)}
+                badges={badges}
+                calmText={categoryCalmText(g.category, agent, badges)}
+                autoText={g.autoText}
+                isFolded={g.isFolded}
+                onToggle={() => toggleCategoryFold(g.key)}
+                agent={agent}
+                actions={agentActions}
+                recetteOff={isRecetteFull(projectSessions) ? t("sessions.category.recetteFull") : null}
+              />
+              {!g.isFolded && renderSessions(g.nested, false)}
+            </Fragment>
+          );
+        })}
+        {rest.sessions.length > 0 && renderSessions(rest, false)}
       </>
     );
   };
@@ -1163,10 +1227,10 @@ export function SessionsLivePage() {
   // sessions-live FR-123: the project of the Dashboard Projet's tab.
   const workbenchProject = projectsQuery.data?.projects.find((p) => p.id === workbenchId);
   // sessions-live FR-81: the settings not at their default, and putting them all back.
-  const changedCount = changedSettingsCount({ view: settings.view, grouping: settings.grouping, hiddenProjectCount: projects.filter((p) => hidden.has(p.id)).length, showClosed });
+  const changedCount = changedSettingsCount({ view: settings.view, grouping: settings.grouping, hiddenProjectCount: projects.filter((p) => hidden.has(p.id)).length, showClosed, areCategoriesShown: settings.areCategoriesShown });
   const resetSettings = () => {
     setShowClosed(false);
-    updateSettings({ view: "list", grouping: "project", hiddenProjectIds: [] });
+    updateSettings({ view: "list", grouping: "project", hiddenProjectIds: [], areCategoriesShown: true });
   };
   const updatedSeconds = query.dataUpdatedAt ? Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000)) : null;
 
@@ -1238,6 +1302,8 @@ export function SessionsLivePage() {
               onView={(view) => updateSettings({ view })}
               grouping={settings.grouping}
               onGrouping={(grouping) => updateSettings({ grouping })}
+              areCategoriesShown={settings.areCategoriesShown}
+              onCategories={(areCategoriesShown) => updateSettings({ areCategoriesShown })}
               projects={projects.map((p) => ({ project: p, openCount: openByProject.get(p.id) ?? 0 }))}
               projectIds={projectIds}
               onToggleProject={toggleProject}
@@ -1329,7 +1395,7 @@ export function SessionsLivePage() {
           {researcherAgent && (
             <ResearcherPanel
               key={researcherAgent.targetId}
-              name={agentName(projectName(researcherAgent.projectId), "researcher")}
+              name={projectName(researcherAgent.projectId)}
               modelLabel={launchModels ? (modelOptions(launchModels.claudeCodeModel, launchModels.sessionModel).find((o) => o.value === optionOf(researcherAgent.model))?.label ?? null) : null}
               toValidate={researcherAgent.pendingProposals}
               ask={

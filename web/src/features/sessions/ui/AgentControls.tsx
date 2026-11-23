@@ -10,16 +10,15 @@ import type { Agent, AgentKind } from "../data/sessionView.ts";
 import { isTaskKind } from "./agentsStrip.ts";
 import bits from "./SessionBits.module.css";
 
-// sessions-live FR-103: each project's agents, their switch, their « ⋯ » menu (« Modèle », « Réinitialiser l’agent »),
-// FR-130 « Recherche »'s « Demander », FR-132 « Recette »'s « Lancer une recette », those two with « Modèle » alone.
+// sessions-live FR-103: each project's agents, their switch, their « ⋯ » menu (« Modèle », « Réinitialiser l’agent »);
+// FR-138: the « Recherche » and « Recette » categories' « Demander » and « Lancer une recette », with « Modèle » alone.
 export interface AgentActions {
   agents: Agent[];
   // « {projet}/{agent} », its switch's name.
   nameOf: (agent: Agent) => string;
   onToggle: (agent: Agent) => void;
   onReset: (agent: Agent) => void;
-  // A click on an agent's row or pill: its session opened, the dev agent started when it has none (`dev-agent` BR-02),
-  // « Recherche »'s panel opened (FR-130).
+  // A click on an agent's row or pill: its session opened, the dev agent started when it has none (`dev-agent` BR-02).
   onOpen: (agent: Agent) => void;
   // FR-130: « Recherche »'s panel.
   onAsk: (agent: Agent) => void;
@@ -37,7 +36,8 @@ export interface AgentActions {
 
 const isSame = (a: Agent, b: Agent | null) => b !== null && a.targetId === b.targetId && a.kind === b.kind;
 
-export function AgentButtons({ agent, actions }: { agent: Agent; actions: AgentActions }) {
+// `recetteOff`: why « Lancer une recette » waits (FR-138), disabled with it on hover.
+export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Agent; actions: AgentActions; recetteOff?: string | null }) {
   const isBusy = isSame(agent, actions.busy);
   const [isMenuOpen, setMenuOpen] = useState(false);
   const models = actions.models;
@@ -54,7 +54,7 @@ export function AgentButtons({ agent, actions }: { agent: Agent; actions: AgentA
         </Button>
       )}
       {agent.kind === "qaTester" && (
-        <Button size="sm" variant="quiet" title={t("sessions.agent.recetteHint")} onClick={() => actions.onRecette(agent)}>
+        <Button size="sm" variant="quiet" title={recetteOff ?? t("sessions.agent.recetteHint")} disabled={recetteOff !== null} onClick={() => actions.onRecette(agent)}>
           <PlayIcon />
           {t("sessions.agent.recette")}
         </Button>

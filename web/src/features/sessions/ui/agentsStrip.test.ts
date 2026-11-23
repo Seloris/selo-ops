@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Agent, Session } from "../data/sessionView.ts";
 import { agentEntriesOf, agentHint, agentName, autoUnfoldOf, parseFolded, stripSummary, toggleFolded } from "./agentsStrip.ts";
 
-const NOW = Date.parse("2026-11-21T12:00:00.000Z");
 
 const session = (overrides: Partial<Session> = {}): Session =>
   ({
@@ -14,8 +13,9 @@ const session = (overrides: Partial<Session> = {}): Session =>
     isStopped: false,
     isBugMonitor: false,
     isDevAgent: false,
-    isResearcher: false,
-    isQaTester: false,
+    isResearch: false,
+    isRecette: false,
+    pendingProposals: 0,
     ...overrides,
   }) as Session;
 
@@ -39,7 +39,7 @@ const three = (overrides: Partial<Record<Agent["kind"], Partial<Agent>>> = {}) =
 ];
 
 describe("agentEntriesOf (sessions-live FR-103)", () => {
-  it("orders a project's three agents dev, researcher, qa-tester, never another project's", () => {
+  it("lists a project's dev agent, never its destinations « Recherche » and « Recette » (FR-137) nor another project's", () => {
     // Arrange
     const agents = [...three(), agent({ projectId: "p-other" })];
 
@@ -47,7 +47,7 @@ describe("agentEntriesOf (sessions-live FR-103)", () => {
     const entries = agentEntriesOf("p-ledger", agents, []);
 
     // Assert
-    expect(entries.map((e) => e.agent.kind)).toEqual(["devAgent", "researcher", "qaTester"]);
+    expect(entries.map((e) => e.agent.kind)).toEqual(["devAgent"]);
   });
 
   it("puts the bug monitor first in Selo Ops' own project", () => {
@@ -55,20 +55,12 @@ describe("agentEntriesOf (sessions-live FR-103)", () => {
     expect(entries[0]?.agent.kind).toBe("bugMonitor");
   });
 
-  it("reads « Disponible » for « Recherche » and « Recette », « Désactivé » for a dev agent, « Jamais lancé » for one never started", () => {
+  it("reads « Désactivé » for a dev agent, « Jamais lancé » for one never started", () => {
     // Act
     const entries = agentEntriesOf("p-ledger", [...three({ devAgent: { isEnabled: false } }), agent({ kind: "bugMonitor" })], []);
 
     // Assert
-    expect(entries.map((e) => e.state)).toEqual(["neverLaunched", "disabled", "available", "available"]);
-  });
-
-  it("reads « À valider » on « Recherche » while a proposal of the project waits, counted « à traiter » on its research alone", () => {
-    // Act
-    const [, researcher] = agentEntriesOf("p-ledger", three({ researcher: { pendingProposals: 2 } }), []);
-
-    // Assert
-    expect(researcher).toMatchObject({ state: "to-validate", isTodo: false });
+    expect(entries.map((e) => e.state)).toEqual(["neverLaunched", "disabled"]);
   });
 
   it("reads its open session's state", () => {
@@ -82,10 +74,10 @@ describe("stripSummary (sessions-live FR-128)", () => {
     expect(stripSummary(agentEntriesOf("p-ledger", three(), []))).toBe("au calme");
   });
 
-  it("counts those at work and those to validate", () => {
+  it("counts those at work and those to validate, never a research's proposals", () => {
     // Arrange
-    const agents = three({ devAgent: { sessionId: "d1" }, researcher: { pendingProposals: 1 } });
-    const sessions = [session({ id: "d1", isDevAgent: true, state: "working" })];
+    const agents = [...three({ devAgent: { sessionId: "d1" }, researcher: { pendingProposals: 1 } }), agent({ kind: "bugMonitor", sessionId: "m1" })];
+    const sessions = [session({ id: "d1", isDevAgent: true, state: "working" }), session({ id: "m1", isBugMonitor: true, state: "awaiting-answer" })];
 
     // Act / Assert
     expect(stripSummary(agentEntriesOf("p-ledger", agents, sessions))).toBe("1 au travail · 1 à valider");
@@ -125,29 +117,15 @@ describe("fold choice (sessions-live FR-128)", () => {
   });
 });
 
-describe("agentName and agentHint (sessions-live FR-103, FR-132)", () => {
+describe("agentName and agentHint (sessions-live FR-103)", () => {
   it("names an agent after its project", () => {
     expect(agentName("ledger", "qaTester")).toBe("ledger/recette");
   });
 
-  it("gives « Recherche »'s proposals, else what a question does", () => {
-    const [, waiting] = agentEntriesOf("p-ledger", three({ researcher: { pendingProposals: 2 } }), []);
-    const [, asleep] = agentEntriesOf("p-ledger", three(), []);
-    expect(agentHint(waiting!, NOW)).toBe("2 propositions attendent ton oui");
-    expect(agentHint(asleep!, NOW)).toBe("Chaque question lance sa propre session de recherche");
-  });
-
-  it("gives the qa-tester's recette running, else its last one's counts", () => {
-    // Arrange
-    const running = { mode: "targeted" as const, request: "Le panier", launchedAt: new Date(NOW - 120_000).toISOString(), state: "running" as const, counts: null };
-    const reported = { ...running, mode: "free" as const, request: null, state: "reported" as const, counts: { passed: 4, failed: 1, blocked: 0 } };
-
-    // Act
-    const [, , now] = agentEntriesOf("p-ledger", three({ qaTester: { lastRecette: running } }), []);
-    const [, , last] = agentEntriesOf("p-ledger", three({ qaTester: { lastRecette: reported } }), []);
-
-    // Assert
-    expect(agentHint(now!, NOW)).toMatch(/^Recette en cours · ciblée · « Le panier » · 2/);
-    expect(agentHint(last!, NOW)).toBe("libre · 4 OK · 1 KO · 0 bloqué(s)");
+  it("says why an agent with no session shows none", () => {
+    const [off] = agentEntriesOf("p-ledger", three({ devAgent: { isEnabled: false } }), []);
+    const [never] = agentEntriesOf("p-ledger", three(), []);
+    expect(agentHint(off!)).toBe("Rien ne lui est envoyé et il ne démarre pas tant qu’il est désactivé");
+    expect(agentHint(never!)).toBe("Clique pour le démarrer");
   });
 });

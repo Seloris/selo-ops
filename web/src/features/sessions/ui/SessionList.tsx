@@ -262,7 +262,7 @@ function AgentRow({ entry, name, now, actions }: { entry: AgentEntry; name: stri
             {name}
           </span>
           <span className={`${styles.context} ${entry.isTodo ? styles.warnText : styles.calm}`}>
-            <span className={styles.text}>{agentHint(entry, now)}</span>
+            <span className={styles.text}>{agentHint(entry)}</span>
           </span>
           <span className={styles.meta}>
             <span className={styles.lane}>{t("sessions.agent.lane")}</span>
@@ -351,9 +351,8 @@ function RowActions({ session: s, actions }: { session: Session; actions: Sessio
   );
 }
 
-// sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (`dev-agent` BR-02);
-// « Recherche »'s opens its panel (FR-130).
-const canOpen = (a: Agent) => a.sessionId !== null || a.kind === "researcher" || (a.kind === "devAgent" && a.isEnabled);
+// sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (`dev-agent` BR-02).
+const canOpen = (a: Agent) => a.sessionId !== null || (a.kind === "devAgent" && a.isEnabled);
 
 // sessions-live FR-82: the state's dot, in its badge's place below 480 px of list.
 function CompactDot({ session: s }: { session: Session }) {

@@ -7,7 +7,7 @@ What holds for a project's researches on every page, the sessions Selo Ops start
 | Business term | Identifier | Business meaning |
 |---|---|---|
 | `Recherche` | `research` | A session Selo Ops starts for one question of a project (`question` BR-01), read-only, that answers it and stops; its type of work reads « recherche » (`session` BR-22). |
-| `Recherche` (destination) | `researcher` | The launcher's entry beside the project's agents (`sessions-live` FR-103, `workbench` FR-36) that starts a research: no session, switch nor reset of its own, only its model (`settings` BR-12) and the proposals waiting (BR-05). |
+| `Recherche` (destination) | `researcher` | The launcher's entry beside the project's agents (`workbench` FR-36), and the « Recherche » category of the sessions list (`sessions-live` FR-137), that starts a research: no session, switch nor reset of its own, only its model (`settings` BR-12) and the proposals waiting (BR-05). |
 | `Proposition` | `proposal` | A development, an idea or a bug a research proposes with its answer, waiting for the person's « Oui » or « Non ». |
 
 ## Business rules

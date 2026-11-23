@@ -8,7 +8,8 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import styles from "./ResearcherPanel.module.css";
 
-// sessions-live FR-130: the researcher's panel in the detail's place: its name, model and proposals waiting, the asking
+// sessions-live FR-130: the project's research panel in the detail's place, « Recherches de {projet} » (`name`, the
+// project's), its model and proposals waiting, the asking
 // (`ask`, the projects' form), « Voir la session », then every question of the project (`questions`, the projects' list);
 // full screen below 640 px.
 export function ResearcherPanel({
@@ -39,7 +40,7 @@ export function ResearcherPanel({
         <span className={styles.icon}>
           <SearchIcon />
         </span>
-        <span className={styles.name}>{name}</span>
+        <span className={styles.name}>{t("sessions.researcher.panel", { name })}</span>
         {modelLabel !== null && <Tag size="sm">{modelLabel}</Tag>}
         {toValidate > 0 && <span className={styles.count}>{t("sessions.researcher.toValidate", { count: toValidate })}</span>}
         <span className={styles.end}>

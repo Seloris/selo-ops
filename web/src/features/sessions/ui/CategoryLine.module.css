@@ -1,0 +1,135 @@
+/* sessions-live FR-137, FR-138: a category's line, the « Agents » line's shape, its own hue at its left edge and on its
+   icon (FR-129); never a state dot of its own. */
+.line {
+  --hue: var(--text-muted);
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(var(--control-h) - 4px);
+  margin: 0 0 6px;
+  padding: 2px 6px 2px 4px;
+  font-size: 0.88em;
+  background: color-mix(in srgb, var(--hue) 7%, var(--surface-2));
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--item-radius);
+  box-shadow: inset 3px 0 0 var(--hue);
+}
+
+.researcher {
+  --hue: var(--researcher);
+}
+
+.qaTester {
+  --hue: var(--qa-agent);
+}
+
+.unfolded {
+  margin-bottom: 4px;
+  background: color-mix(in srgb, var(--hue) 7%, transparent);
+  border-color: transparent;
+}
+
+.toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.chevron {
+  display: grid;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.unfolded .chevron {
+  transform: rotate(90deg);
+}
+
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--hue);
+  background: color-mix(in srgb, var(--hue) 16%, transparent);
+  border-radius: calc(var(--radius-control) - 3px);
+}
+
+.icon > svg {
+  width: 13px;
+  height: 13px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.count {
+  flex: none;
+  min-width: 20px;
+  padding: 0 6px;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.auto {
+  flex: none;
+  padding: 0 8px;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: var(--radius-pill);
+}
+
+.badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.calm {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.95em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* A phone's line keeps its name, count, badges and buttons. */
+@container (max-width: 479.98px) {
+  .auto,
+  .calm {
+    display: none;
+  }
+}

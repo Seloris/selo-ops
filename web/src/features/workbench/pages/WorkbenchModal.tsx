@@ -265,12 +265,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     off: block,
     monitorOff,
     onActivate: (a) => agentMutation.mutateAsync({ agent: a, isEnabled: true }),
+    onModel: (a, model) => agentMutation.mutateAsync({ agent: a, model }),
     onResearch: (target, text) =>
       startResearch.mutateAsync({ projectId: target.id, text }).then(
         () => {
           launching?.onStarted?.();
           setLaunching(null);
-          showToast(t("sessions.toast.researchLaunched", { label: agentName(target.name, "researcher") }), "done");
+          showToast(t("sessions.toast.researchLaunched", { label: target.name }), "done");
         },
         (error: Error) => {
           throw new Error(errorText(codeOf(error)));

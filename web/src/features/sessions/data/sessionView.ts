@@ -76,8 +76,11 @@ export const isAlwaysPinned = (s: Pick<Session, AgentFlags>) => s.isBugMonitor |
 export const isPinned = (s: Session, pinnedIds: ReadonlySet<string>) => isAlwaysPinned(s) || pinnedIds.has(s.id);
 // `session` BR-35, BR-36: a session Selo Ops launched that the export has not seen yet.
 export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
+// sessions-live FR-06, FR-137: a closed research whose proposal waits stays among the open sessions, out of « Fermées ».
+export const isClosedToValidate = (s: Pick<Session, "isClosed" | "isArchived" | "pendingProposals">) => s.isClosed && !s.isArchived && s.pendingProposals > 0;
 // `session` BR-04; a research done (closed) whose proposal waits is « à traiter » too (`researcher` BR-05).
-export const isTodo = (s: Session) => (isOpen(s) || (!s.isArchived && s.pendingProposals > 0)) && bucketOf(stateOf(s)) === "todo";
+export const isTodo = (s: Session) => (isOpen(s) || isClosedToValidate(s)) && bucketOf(stateOf(s)) === "todo";
+const isListed = (s: Session) => isOpen(s) || isClosedToValidate(s);
 
 // The age a row shows: since the archive for an archived session, since the last update otherwise.
 export const ageMs = (s: Session, now: number) => now - Date.parse(s.isArchived && s.archivedAt ? s.archivedAt : s.updatedAt);
@@ -329,7 +332,7 @@ export function groupSessions(
   archivedShownIds: ReadonlySet<string> = new Set(),
 ): Block[] {
   const { trees, archivedCountOf } = treesOf(
-    sessions.filter((s) => isOpen(s) && matches(s, filters, projects)),
+    sessions.filter((s) => isListed(s) && matches(s, filters, projects)),
     sessions.filter((s) => s.isArchived && matches(s, filters, projects)),
     pinnedIds,
     archivedShownIds,
@@ -355,7 +358,7 @@ export const closedSessions = (
   archivedShownIds: ReadonlySet<string> = new Set(),
 ): Nested =>
   nestSessions(
-    sessions.filter((s) => s.isClosed && !s.isArchived && matches(s, filters, projects)),
+    sessions.filter((s) => s.isClosed && !s.isArchived && !isClosedToValidate(s) && matches(s, filters, projects)),
     sessions.filter((s) => s.isArchived && matches(s, filters, projects)),
     pinnedIds,
     archivedShownIds,
@@ -385,13 +388,14 @@ export const agentRankOf = (s: Pick<Session, AgentFlags>) => {
 export const agentOf = (s: Pick<Session, "id">, agents: Agent[]) => agents.find((a) => a.sessionId === s.id);
 
 // sessions-live FR-103: a project block's agents whose session is not among its rows (never launched, forgotten, closed
-// or archived), shown in a row of their own so that no agent ever leaves its block; in FR-103's order. `sessions` is
+// or archived), shown in a row of their own so that no agent ever leaves its block; in FR-103's order; the destinations
+// « Recherche » and « Recette » are its categories (FR-137), never a row. `sessions` is
 // every session, unfiltered: an open agent session a filter or a search hides is hidden like any other, never shown as « Fermé ».
 export const agentsMissingFrom = (block: Pick<Block, "key" | "kind">, agents: Agent[], sessions: Session[]) =>
   block.kind !== "project"
     ? []
     : agents
-        .filter((a) => a.projectId === block.key && !sessions.some((s) => s.id === a.sessionId && isOpen(s)))
+        .filter((a) => a.projectId === block.key && a.kind !== "researcher" && a.kind !== "qaTester" && !sessions.some((s) => s.id === a.sessionId && isOpen(s)))
         .sort((a, b) => AGENT_ORDER.indexOf(a.kind) - AGENT_ORDER.indexOf(b.kind));
 
 // sessions-live FR-110: the version a landing session's landing gave, shown on its row; none while it is planned, and

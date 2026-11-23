@@ -848,6 +848,26 @@ describe("agents (sessions-live FR-103)", () => {
     expect(agentsMissingFrom({ key: "all", kind: "all" }, [dev], [])).toEqual([]);
   });
 
+  it("never gives « Recherche » nor « Recette » a row: they are categories (sessions-live FR-137)", () => {
+    const destinations = [agent({ kind: "researcher" }), agent({ kind: "qaTester" })];
+    expect(agentsMissingFrom({ key: "p-ledger", kind: "project" }, destinations, [])).toEqual([]);
+  });
+
+  it("keeps a closed research whose proposal waits among the open sessions, out of « Fermées » (sessions-live FR-06, FR-137)", () => {
+    // Arrange
+    const waiting = buildSession({ id: "r-wait", isResearch: true, isClosed: true, state: "job-done", pendingProposals: 1 });
+    const settled = buildSession({ id: "r-done", isResearch: true, isClosed: true, state: "job-done" });
+    const filters = { projectIds: null, search: "" };
+
+    // Act
+    const blocks = groupSessions([waiting, settled], "project", filters, new Map());
+    const closed = closedSessions([waiting, settled], filters, new Map());
+
+    // Assert
+    expect(blocks.flatMap((b) => b.sessions.map((s) => s.id))).toEqual(["r-wait"]);
+    expect(closed.sessions.map((s) => s.id)).toEqual(["r-done"]);
+  });
+
   it("gives no row to an open agent session a filter hides, never shown as « Fermé »", () => {
     // Arrange
     const dev = agent({ sessionId: "s-dev" });

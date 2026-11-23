@@ -63,7 +63,7 @@ import { QUESTIONS, type Questions } from "../../settings/ui/settingsForm.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { Agent } from "../data/sessionView.ts";
 import { actionErrorText } from "./sessionText.ts";
-import { effectiveModel, launchModelOf, optionOf, pickedOrPreset, presetModelOptions, recapPreset, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
+import { agentModelOf, effectiveModel, launchModelOf, modelOptions, optionOf, pickedOrPreset, presetModelOptions, recapPreset, type AgentModel, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
 import { isTaskKind } from "./agentsStrip.ts";
 import { MULTI_MAX } from "../../workbench/ui/multiAction.ts";
 import { AttachButton, AttachmentDrop } from "./Attachments.tsx";
@@ -117,6 +117,9 @@ export interface AgentPicker {
   // and says so; rejects with the refusal's reason, worded, kept in the window.
   onResearch(project: ProjectOverview, text: string): Promise<unknown>;
   onRecette(project: ProjectOverview, body: LaunchQa): Promise<unknown>;
+  // FR-135: the project's research model (`settings` BR-12), saved before the research starts when the person changed it;
+  // absent, no « Modèle » in the research form.
+  onModel?(agent: Agent, model: AgentModel): Promise<unknown>;
 }
 
 
@@ -239,6 +242,8 @@ export function NewSessionDialog({
   const sleeper = form.agent !== null && isTaskKind(form.agent) ? (agentChoices.find((c) => c.agent.kind === form.agent) ?? null) : null;
   const [recetteMode, setRecetteMode] = useState<RecetteMode>("targeted");
   const [recetteModel, setRecetteModel] = useState<LaunchModel | undefined>(undefined);
+  // FR-135: the research model picked, undefined while untouched.
+  const [researchModel, setResearchModel] = useState<AgentModel | undefined>(undefined);
   const [agentStart, setAgentStart] = useState<{ isPending: boolean; error: string | null }>({ isPending: false, error: null });
   // `workbench` FR-41: « Modèle du qa-tester », sent only when the person changed it.
   const qaPreset = models && sleeper ? effectiveModel(sleeper.agent.model, models.sessionModel) : undefined;
@@ -250,7 +255,8 @@ export function NewSessionDialog({
   const canStartAgent = sleeper !== null && agentBlock === null && form.request.length <= MULTI_MAX && !agentStart.isPending;
   const startAgent = () => {
     if (!project || !agents || !canStartAgent) return;
-    const call = isQa ? agents.onRecette(project, recetteOf(recetteMode, agentText, modelSentOf(recetteModel, qaPreset))) : agents.onResearch(project, agentText);
+    const saveModel = researchModel !== undefined && researchModel !== sleeper.agent.model && agents.onModel ? agents.onModel(sleeper.agent, researchModel) : Promise.resolve();
+    const call = isQa ? agents.onRecette(project, recetteOf(recetteMode, agentText, modelSentOf(recetteModel, qaPreset))) : saveModel.then(() => agents.onResearch(project, agentText));
     setAgentStart({ isPending: true, error: null });
     call.then(
       () => setAgentStart({ isPending: false, error: null }),
@@ -785,7 +791,30 @@ export function NewSessionDialog({
           )}
         </div>
       ) : (
-        <p className={styles.hint}>{t("sessions.new.researchHint", { project: project?.name ?? "" })}</p>
+        <>
+          {models && agents?.onModel && (
+            <div className={styles.model}>
+              <Field label={t("sessions.recap.model")} error={null}>
+                {(control) => (
+                  <Select
+                    {...control}
+                    value={optionOf(researchModel ?? sleeper.agent.model)}
+                    title={t("sessions.new.researchModel")}
+                    disabled={agentStart.isPending}
+                    onChange={(event) => setResearchModel(agentModelOf(event.target.value))}
+                  >
+                    {modelOptions(models.claudeCodeModel, models.sessionModel).map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          )}
+          <p className={styles.hint}>{t("sessions.new.researchHint", { project: project?.name ?? "" })}</p>
+        </>
       )}
     </>
   );
