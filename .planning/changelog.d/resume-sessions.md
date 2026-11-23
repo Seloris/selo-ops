@@ -1,0 +1,1 @@
+- Modifié — Toute session « Arrêtée », orchestrateurs et agent dev compris, se reprend d'un clic sur « Reprendre », et un message envoyé à une session arrêtée la relance avec ce message ; un bouton « Revue de code » lance la revue de code d'une session sans passer par Claude Code.

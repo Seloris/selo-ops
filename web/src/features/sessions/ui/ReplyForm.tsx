@@ -18,7 +18,6 @@ export function ReplyForm({
   error,
   onSend,
   onUpload,
-  initialText = "",
 }: {
   options: readonly string[];
   isPending: boolean;
@@ -29,10 +28,8 @@ export function ReplyForm({
   // `attachments`: the ids of the files stored; `onSent`: called once the reply is sent, to clear the text and the files.
   onSend: (prompt: string, attachments: string[], onSent: () => void) => void;
   onUpload: UploadAttachment;
-  // sessions-live FR-125: the text « Reprendre » opens it with, focused.
-  initialText?: string;
 }) {
-  const [text, setText] = useState(initialText);
+  const [text, setText] = useState("");
   const attachments = useAttachments(onUpload);
   const isSendable = canSendReply(text) && !isPending && reason === null && !attachments.isStoring;
   const send = () => {
@@ -66,7 +63,6 @@ export function ReplyForm({
                 {...control}
                 rows={3}
                 value={text}
-                autoFocus={initialText !== ""}
                 maxLength={REPLY_MAX}
                 disabled={isPending}
                 onChange={(event) => setText(event.target.value)}

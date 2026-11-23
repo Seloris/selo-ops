@@ -32,6 +32,8 @@ export interface SessionActions {
   // sessions-live FR-117: « Oui, commit » sent as the session's reply, absent while the CLI mode is off; `replyingId`: the
   // session whose reply is on its way, one at a time on the page.
   onYesCommit?: (session: Session) => void;
+  // sessions-live FR-125, FR-142: a reply sent in one click from the detail's action bar, its outcome in a toast.
+  onQuickReply: (session: Session, prompt: string) => void;
   replyingId: string | null;
   // sessions-live FR-126: « Répondre » on a row, a card or a sub-session line.
   inlineReply: InlineReply;

@@ -546,6 +546,15 @@ export function SessionsLivePage() {
         },
       },
     );
+  // A reply sent in one click, outside « Répondre »: its outcome in a toast, as no field shows it.
+  const quickReply = (s: Session, prompt: string) =>
+    reply.mutate(
+      { id: s.id, prompt, runId: s.runId },
+      {
+        onSuccess: () => showToast({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") }),
+        onError: (error) => showToast({ title: t("sessions.toast.replyFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
+      },
+    );
   const replyOf = (s: Session) => {
     if (s.isArchived) return null;
     return {
@@ -875,16 +884,9 @@ export function SessionsLivePage() {
           else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, now), step, place: where });
         },
     // sessions-live FR-117: « Oui, commit » in one click, sent as « Répondre » sends it (FR-71, FR-72), one reply at a time.
-    onYesCommit: isNewSessionOff
-      ? undefined
-      : (s) =>
-          reply.mutate(
-            { id: s.id, prompt: t("sessions.reply.yesCommit"), runId: s.runId },
-            {
-              onSuccess: () => showToast({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") }),
-              onError: (error) => showToast({ title: t("sessions.toast.replyFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
-            },
-          ),
+    onYesCommit: isNewSessionOff ? undefined : (s) => quickReply(s, t("sessions.reply.yesCommit")),
+    // sessions-live FR-125, FR-142: « Reprendre » and « Revue de code », sent the same way.
+    onQuickReply: quickReply,
     replyingId: reply.isPending ? (reply.variables?.id ?? null) : null,
     inlineReply,
     onStop: (s) => {
