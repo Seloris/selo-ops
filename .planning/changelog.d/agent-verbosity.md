@@ -1,0 +1,1 @@
+- Modifié — Les agents lancés par Selo Ops (agent dev, Recherche, Recette, moniteur de bugs) répondent beaucoup plus court : la réponse d'abord, en quelques lignes, sans récit des étapes.

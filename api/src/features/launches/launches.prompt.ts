@@ -37,6 +37,10 @@ function tailOf(text: string, budget: number): string {
 }
 
 // `session` BR-43: listed under the orchestrator, yet the person's own conversation (no event, never archived).
+// `session` BR-57: how short a launched agent's replies to the person are, the parts Selo Ops reads left whole.
+export const BRIEF_REPLIES =
+  "Keep every reply to the person short: the answer or the outcome first, in a few lines; never restate the request, narrate your steps or recap what you read. The fenced blocks Selo Ops reads, the done footer, the Status: and Next: lines and a commit message's code block stay whole and exact.";
+
 const NOTE = "now listed as your child: the person's own conversation, not a piece of work to follow up or report on.";
 
 // `session` BR-43: the person's and Claude's texts in order, the newest kept within `budget`; a cut names the session and
@@ -104,7 +108,7 @@ export function orchestratorInstructionsOf({ apiUrl, projectId, folder }: { apiU
    - a question or a permission it waits on, an entry of its \`waits\` whose \`isWaiting\` is true: POST ${apiUrl}/v1/sessions/{child id}/waits/{stamp}/answer, once, with that entry's \`stamp\`; for a \`question\` wait, body {"answers":{"{question}":"{option label or free text}"}}, every one of its \`questions\` answered under its \`question\` text exactly, by one of its \`options\`' \`label\` or a free text, a list of labels for a \`multiSelect\` one; for a \`permission\` wait (\`toolName\`, \`summary\`), body {"behavior":"allow"}, or {"behavior":"deny","message":"{why}"};
    - a child whose turn ended, its \`canReply\` true: POST ${apiUrl}/v1/sessions/{child id}/reply, body {"prompt":"{the person's answer}","runId":"{its runId}"}, the child's \`runId\` as you just read it, the prompt never starting with "-"; one reply per run: read the child again before another one;
    - a child waiting on the person with neither, no wait \`isWaiting\` and \`canReply\` false: tell the person to answer it in Selo Ops or in Claude Code.
-4. Talk to the person in French, briefly: what started, what waits on them, what is done. A question you must ask the person before going on goes through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer.
+4. Talk to the person in French, briefly: what started, what waits on them, what is done. ${BRIEF_REPLIES} A question you must ask the person before going on goes through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer.
 5. A prompt that opens with « ${EVENTS_TITLE} » is Selo Ops telling you the states your children entered (BR-42), not the person: it answers no child. Tell the person briefly what is done and what waits on them (each child waiting, and its question), and relay nothing the person did not say.`;
 }
 
@@ -147,7 +151,7 @@ ${DEV_AGENT_RULES}`;
 // `dev-agent` BR-04: the end of each events prompt sent to a dev agent.
 export const DEV_AGENT_REMINDER = `
 
-Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, you ask the person a question only through your question tool, never in your text, you never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered (it stays where you asked it), a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, and:
+Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, you ask the person a question only through your question tool, never in your text, you never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered (it stays where you asked it), a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, your replies to the person stay short (the outcome first, a few lines, no narration of your steps), and:
 ${DEV_AGENT_RULES}`;
 
 // `researcher` BR-03: the fenced block of a research's reply, read by Selo Ops.
@@ -158,7 +162,7 @@ export const RESEARCH_ANSWER_FENCE = "research-answer";
 export const researcherInstructionsOf = ({ isSeloOps }: { isSeloOps: boolean }): string =>
   `Selo Ops' research instructions: you answer one question of the person about this project, given below with its id.
 - You only read and search: read and search the project's files, and search the web when the question needs it. Never write or edit a file, never start a session, never commit, never run a command that changes anything.
-- Answer in French, in Markdown, without preamble.
+- Answer in French, in Markdown, without preamble. ${BRIEF_REPLIES} The block's "answer" is short too: the answer first, then only the facts that change the person's choice; a proposal's "text" stays complete enough to act on.
 - Your reply ends with one fenced block \`\`\`${RESEARCH_ANSWER_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
   {"questionId": "{the question's id}", "answer": "Markdown: your answer", "proposals": [{"kind": ${isSeloOps ? `"development" | "idea" | "bug"` : `"development" | "idea"`}, "title": "…", "text": "…"}]}
   "proposals" is empty when the answer suffices. "development" when you found development to do (a change, a fix, a feature): its text states the work so that a developer can start it; else "idea" for an idea worth noting${isSeloOps ? `, or "bug" for a defect of Selo Ops or selo` : `; a defect of this project is a "development"`}. Selo Ops reads that block: a missing key, another id or another shape is a reply it cannot read.`;
@@ -181,9 +185,9 @@ The recette's rules, which come before the skill's own:
 - You run alone to the end: ask the person nothing (no question tool), edit no file of the project, commit nothing, start no session.
 - You test the base branch as committed (base_branch of selo.yaml), in the project's worktree « ${worktree} » (the option below), on its slot, never in the base checkout. Once in it, bring it to the base branch: git merge --ff-only refs/heads/{base branch}. If the person's text names another worktree of the project, that worktree wins over the option below: test it instead, as it is, entered in place of « ${worktree} ».
 - A check you cannot run (the app not starting, no test account, the slot busy past selo's wait, no browser, the worktree not brought up to date) is « Bloqué », its reason in « observed ».
-- Your last message ends with your report, right before the done footer: a summary in French, then one fenced block \`\`\`${QA_REPORT_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
+- Your last message ends with your report, right before the done footer: a summary in French of three lines at most, then one fenced block \`\`\`${QA_REPORT_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
   {"summary": "…", "checks": [{"title": "…", "verdict": "passed" | "failed" | "blocked", "steps": ["…"], "expected": "…", "observed": "…", "evidence": "Markdown: screenshots' paths, console errors, text read", "severity": "blocker" | "major" | "minor" | null}]}
-  One check per thing tested; "severity" for a "failed" check only, null otherwise. Selo Ops reads that block: a missing key or another shape is a report it cannot read.
+  "summary" holds that same summary, three lines at most. One check per thing tested; "severity" for a "failed" check only, null otherwise. Selo Ops reads that block: a missing key or another shape is a report it cannot read.
  --worktree ${worktree}`;
 }
 

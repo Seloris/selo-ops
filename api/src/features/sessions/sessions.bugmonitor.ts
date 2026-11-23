@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, NotFoundError } from "../../shared/errors.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
+import { BRIEF_REPLIES } from "../launches/launches.prompt.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { LaunchModel } from "../settings/settings.models.js";
@@ -125,7 +126,9 @@ function rulesOf({ bugsDir, apiUrl, root }: Place): string {
 
 ${stepsOf({ bugsDir, apiUrl }, "start no session: every fix goes to Selo Ops' dev agent")}
 
-Selo Ops also sends you fix requests: bugs the person sent you to fix. For each one, read the bug's file, then ${handOffOf(apiUrl, folder)}. Never one the person did not send you.`;
+Selo Ops also sends you fix requests: bugs the person sent you to fix. For each one, read the bug's file, then ${handOffOf(apiUrl, folder)}. Never one the person did not send you.
+
+${BRIEF_REPLIES}`;
 }
 
 // `bug-monitor` BR-01: its first prompt.
@@ -149,7 +152,7 @@ const handOffOf = (apiUrl: string, folder: string) =>
 // `bug-monitor` BR-08: on the person's yes, a simple bug's fix handed to Selo Ops' dev agent (BR-07).
 function fixProposalOf({ apiUrl, root }: Place): string {
   const folder = root.replace(/\\/g, "/");
-  return `6. Once your bug files are written, first explain each new bug to the person in your text: its id, what goes wrong, its cause and its consequences; only then, for each new bug you judged simple: its fix on one page or one component, adding no page, entity nor business rule, ask the person through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer: the question « Confier la correction de « {title} » à l'agent dev ? », the options « Oui » first, then « Non ». A bug not simple gets no question. On « Oui », ${handOffOf(apiUrl, folder)}. On « Non », nothing more. After their answer, whichever it is, do not repeat that explanation: only say what you did.`;
+  return `6. Once your bug files are written, first explain each new bug to the person in your text, in a few lines: its id, what goes wrong, its cause and its consequences; only then, for each new bug you judged simple: its fix on one page or one component, adding no page, entity nor business rule, ask the person through the AskUserQuestion tool, never in your text alone, so that Selo Ops shows you waiting on their answer: the question « Confier la correction de « {title} » à l'agent dev ? », the options « Oui » first, then « Non ». A bug not simple gets no question. On « Oui », ${handOffOf(apiUrl, folder)}. On « Non », nothing more. After their answer, whichever it is, do not repeat that explanation: only say what you did.`;
 }
 
 // `bug-monitor` BR-08: its first prompt, the person's text right after the request, then the session as read now, the
@@ -157,7 +160,7 @@ function fixProposalOf({ apiUrl, root }: Place): string {
 export const bugAnalysisPromptOf = (place: Place, request: string, text: string, e: BugEvent) =>
   [
     text === "" ? request : `${request}\n${text}`,
-    `You analyse this session for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} ») does: the person sent it as a bug report, whatever its state, even one analysed before; their text above, when there is one, is your lead: they saw something wrong there, but step 2's scope holds: when it points only to a defect of another project's own application, not of Selo Ops or selo, add no entry and tell them so. Talk to the person in French.\n\n${eventLines(e, 0)}`,
+    `You analyse this session for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} ») does: the person sent it as a bug report, whatever its state, even one analysed before; their text above, when there is one, is your lead: they saw something wrong there, but step 2's scope holds: when it points only to a defect of another project's own application, not of Selo Ops or selo, add no entry and tell them so. Talk to the person in French. ${BRIEF_REPLIES}\n\n${eventLines(e, 0)}`,
     `${stepsOf(place, "start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6)")}\n${fixProposalOf(place)}`,
   ].join("\n\n");
 
@@ -166,7 +169,7 @@ export const BUG_NOTE_REQUEST = "Bug noté depuis le Dashboard Projet :";
 export const bugNotePromptOf = (place: Place, text: string) =>
   [
     `${BUG_NOTE_REQUEST}\n${text}`,
-    `You analyse this bug for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} ») does: the person noted it from the Dashboard Projet, naming no session; search the sessions and the code for the bug their text describes, then follow the steps below for what you find, step 2's scope holding: when it points only to a defect of another project's own application, not of Selo Ops or selo, add no entry and tell them so. Its entry's \`sessionId\` is the session that shows the bug; when none shows it, your own session's id ($CLAUDE_CODE_SESSION_ID in Bash). Talk to the person in French.`,
+    `You analyse this bug for Selo Ops' bug list, as Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} ») does: the person noted it from the Dashboard Projet, naming no session; search the sessions and the code for the bug their text describes, then follow the steps below for what you find, step 2's scope holding: when it points only to a defect of another project's own application, not of Selo Ops or selo, add no entry and tell them so. Its entry's \`sessionId\` is the session that shows the bug; when none shows it, your own session's id ($CLAUDE_CODE_SESSION_ID in Bash). Talk to the person in French. ${BRIEF_REPLIES}`,
     `${stepsOf(place, "start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6)")}\n${fixProposalOf(place)}`,
   ].join("\n\n");
 

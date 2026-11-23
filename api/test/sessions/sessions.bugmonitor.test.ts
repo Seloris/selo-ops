@@ -172,7 +172,7 @@ describe("the analysis session (`bug-monitor` BR-08)", () => {
     expect(prompt).toContain("through the AskUserQuestion tool, never in your text alone");
     expect(prompt).toContain("A bug not simple gets no question");
     // Session cb5c5252: the question came before any explanation, given only after the answer.
-    expect(prompt).toContain("first explain each new bug to the person in your text: its id, what goes wrong, its cause and its consequences; only then");
+    expect(prompt).toContain("first explain each new bug to the person in your text, in a few lines: its id, what goes wrong, its cause and its consequences; only then");
     expect(prompt.indexOf("first explain each new bug")).toBeLessThan(prompt.indexOf("AskUserQuestion"));
     expect(prompt).toContain("After their answer, whichever it is, do not repeat that explanation: only say what you did");
     expect(prompt).toContain("« Confier la correction de « {title} » à l'agent dev ? »");

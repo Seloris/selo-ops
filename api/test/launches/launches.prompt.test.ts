@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, landingCommandOf, optionsApart, orchestratorInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, BRIEF_REPLIES, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { bugAnalysisPromptOf, bugMonitorInstructionsOf, bugNotePromptOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
 
 // `session` BR-43: the exchange handed to an orchestrator, its newest part within its budget.
@@ -99,6 +100,27 @@ describe("devAgentInstructionsOf", () => {
       expect(text).not.toContain("HTTP 202");
       expect(text).not.toMatch(/queue|En file/);
     }
+  });
+});
+
+// `session` BR-57: every agent Selo Ops launches with instructions keeps its replies to the person short.
+describe("BRIEF_REPLIES", () => {
+  it("is in the instructions of the dev agent, the researcher and the bug monitor, the parts Selo Ops reads kept whole", () => {
+    // Arrange
+    const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
+    const monitor = { apiUrl: API, bugsDir: "C:/code/selo-ops/.claude/local/bugs", root: "C:/code/selo-ops" };
+    const analysed = { sessionId: ID, project: "ledger-api", folder: "C:/code/ledger-api", request: "Ajoute un tag", recap: "Tag ajouté" };
+
+    // Act
+    const texts = [devAgentInstructionsOf(place), researcherInstructionsOf({ isSeloOps: false }), bugMonitorInstructionsOf(monitor), bugNotePromptOf(monitor, "Le bouton reste gris"), bugAnalysisPromptOf(monitor, "Retour bug", "", analysed)];
+
+    // Assert
+    for (const text of texts) expect(text).toContain(BRIEF_REPLIES);
+    expect(BRIEF_REPLIES).toContain("The fenced blocks Selo Ops reads, the done footer, the Status: and Next: lines and a commit message's code block stay whole and exact");
+    expect(researcherInstructionsOf({ isSeloOps: false })).toContain(`The block's "answer" is short too`);
+    expect(DEV_AGENT_REMINDER).toContain("your replies to the person stay short");
+    expect(qaCommandOf({ mode: "free", request: null, worktree: "qa" })).toContain("a summary in French of three lines at most");
+    expect(qaCommandOf({ mode: "free", request: null, worktree: "qa" })).toContain(`"summary" holds that same summary, three lines at most`);
   });
 });
 
