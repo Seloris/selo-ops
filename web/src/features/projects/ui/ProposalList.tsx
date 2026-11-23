@@ -1,6 +1,8 @@
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
+import type { DevLaunch, DevLaunchDefaults } from "../../workbench/ui/devLaunch.ts";
+import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import type { Question } from "../data/useQuestions.ts";
 import { acceptLabel, proposalKindLabel, settledText, settlingKey } from "./questions.ts";
 import styles from "./Questions.module.css";
@@ -11,7 +13,10 @@ export interface ProposalActions {
   project: string;
   // The proposal being settled, `{question id}:{index}`; its buttons wait for it.
   settling: string | null;
-  onSettle: (question: Question, index: number, isAccepted: boolean) => void;
+  // `workbench` FR-53: the presets of a « Développement »'s « Oui » menu.
+  launchDefaults: DevLaunchDefaults | undefined;
+  // `launch`: a « Oui » on a « Développement » with the person's choices (`dev-agent` BR-12).
+  onSettle: (question: Question, index: number, isAccepted: boolean, launch?: DevLaunch) => void;
 }
 
 // sessions-live FR-131: under a « Répondu » question, its proposals waiting for a « Oui » or a « Non », the settled ones on
@@ -41,9 +46,21 @@ export function ProposalList({ question, actions, now, age }: { question: Questi
               </div>
               <p className={styles.proposalText}>{p.text}</p>
               <div className={styles.proposalButtons}>
-                <Button size="sm" variant="primary" disabled={isBusy} onClick={() => actions.onSettle(question, i, true)}>
-                  {acceptLabel(p.kind, actions.project)}
-                </Button>
+                {p.kind === "development" ? (
+                  <DevLaunchButton
+                    label={acceptLabel(p.kind, actions.project)}
+                    variant="primary"
+                    align="start"
+                    disabled={isBusy}
+                    defaults={actions.launchDefaults}
+                    summary={t("workbench.devLaunch.toDev", { project: actions.project, subject: p.title })}
+                    onLaunch={(launch) => actions.onSettle(question, i, true, launch)}
+                  />
+                ) : (
+                  <Button size="sm" variant="primary" disabled={isBusy} onClick={() => actions.onSettle(question, i, true)}>
+                    {acceptLabel(p.kind, actions.project)}
+                  </Button>
+                )}
                 <Button size="sm" variant="quiet" disabled={isBusy} onClick={() => actions.onSettle(question, i, false)}>
                   {t("projects.proposals.reject")}
                 </Button>

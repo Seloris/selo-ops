@@ -22,9 +22,9 @@ import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
 import { AwaitedIcon, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
-import { LaunchButton, LaunchedMark } from "./NextAction.tsx";
+import { DevNextButton, LaunchButton, LaunchedMark } from "./NextAction.tsx";
 import { SubSessionList } from "./SubSessions.tsx";
-import { launchedNextOf } from "./nextLaunched.ts";
+import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
@@ -211,7 +211,17 @@ export function SessionDetail({
             <li key={command}>
               {summary && <p className={styles.muted}>{summary}</p>}
               <CommandBox command={command} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s, command)}>
-                {choice && (
+                {choice && isDevCommand(command) && (
+                  <DevNextButton
+                    command={command}
+                    choice={choice}
+                    folder={newFolder}
+                    defaults={actions.launchDefaults}
+                    isPending={nextRun?.isPending === true}
+                    onLaunch={(place, launch) => actions.onStartNext?.(s, command, place, launch)}
+                  />
+                )}
+                {choice && !isDevCommand(command) && (
                   <LaunchButton
                     choice={choice}
                     folder={newFolder}

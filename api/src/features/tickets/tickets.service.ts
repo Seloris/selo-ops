@@ -265,7 +265,9 @@ export function createTicketService({
             f.evidence && `Evidence:\n${f.evidence}`,
             "Reproduce it first, then fix it.",
           ]
-        : [f.description ?? f.text];
+        : t.type === "idea"
+          ? [f.text ?? f.description, f.scope && `Scope: ${f.scope}`]
+          : [f.description ?? f.text];
     const request = parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join("\n\n");
     return (request === "" ? t.title : request).slice(0, 9_900);
   };
@@ -335,12 +337,11 @@ export function createTicketService({
       return view(root, changed);
     },
 
-    // `ticket` BR-06: a dev or bug ticket handed to the dev agent once, with its number.
+    // `ticket` BR-06: a dev, idea or bug ticket handed to the dev agent once, with its number; an idea stays an idea.
     async launch(projectId: string, id: number, launch?: DevLaunch): Promise<TicketView> {
       const root = projects.rootOf(projectId);
       const ticket = find(root, id);
       const key = keyOf(root, id);
-      if (ticket.type === "idea") throw new ConflictError("idea_not_accepted", "An idea is accepted as a dev ticket before it is launched");
       if (ticket.handedAt !== null || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
       launching.add(key);
       try {

@@ -34,6 +34,8 @@ import { useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { ProjectSeloSettings } from "../ui/ProjectSeloSettings.tsx";
 import { useProjectSettingsQuery } from "../../settings/data/useProjectSettingsQuery.ts";
 import { useSaveProjectSettingsMutation } from "../../settings/data/useSaveProjectSettingsMutation.ts";
+import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { devLaunchDefaultsOf } from "../../workbench/ui/devLaunch.ts";
 import styles from "./ProjectsPage.module.css";
 
 const PANEL_WIDTH_KEY = "selo-ops/projects/panel-width";
@@ -89,6 +91,8 @@ export function ProjectsPage() {
   // projects FR-19 to FR-22: a blueprint's or a sheet's questions, or the project's; the ideas and the debt have none.
   const hasQuestions = subject !== null && (subject.kind === "ask" || subject.kind === "blueprint" || subject.kind === "sheet");
   const questionsOf = useQuestions(hasQuestions ? (project?.id ?? null) : null, subject?.kind === "ask" ? { kind: subject.scope } : { path: path ?? "" });
+  // sessions-live FR-131, `workbench` FR-53: the presets of a « Développement »'s « Oui » menu.
+  const cliLaunch = useCliLaunchQuery();
   const questions: QuestionsState | null = hasQuestions
     ? {
         questions: questionsOf.query.data ?? null,
@@ -112,9 +116,10 @@ export function ProjectsPage() {
         proposals: {
           project: project?.name ?? "",
           settling: questionsOf.settle.isPending ? settlingKey(questionsOf.settle.variables.id, questionsOf.settle.variables.index) : null,
-          onSettle: (q, index, isAccepted) =>
+          launchDefaults: devLaunchDefaultsOf(cliLaunch.data),
+          onSettle: (q, index, isAccepted, launch) =>
             questionsOf.settle.mutate(
-              { id: q.id, index, isAccepted },
+              { id: q.id, index, isAccepted, launch },
               {
                 onError: (error) => {
                   toastId.current += 1;

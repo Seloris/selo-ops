@@ -382,6 +382,21 @@ describe("qa routes", () => {
       expect(body.report?.checks[1]?.handedAt).toBe("2026-01-01T00:00:00.000Z");
     });
 
+    it("carries the person's launch choices in the fix's event (`dev-agent` BR-12)", async () => {
+      // Arrange
+      await recordDevAgent();
+      const run = await recette("job-done", reportText(REPORT));
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/projects/${projectId}/qa-runs/${run.sessionId}/checks/1/hand-off`).send({ launch: { model: "haiku", singleCommit: true } });
+
+      // Assert
+      expect(res.status).toBe(202);
+      const [queue] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
+      const events = (queue?.value as Record<string, { work: { launch?: unknown } }[]>)[DEV_ID] ?? [];
+      expect(events[0]?.work.launch).toEqual({ model: "haiku", singleCommit: true });
+    });
+
     it("refuses a check that is no « KO » with 409, and an index past the report with 404", async () => {
       // Arrange
       await recordDevAgent();

@@ -6,6 +6,8 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
+import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
+import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { BackButton, sessionLink } from "./WorkbenchParts.tsx";
 import { countsText, qaHandOff, qaModeLabel, qaRunTitle, qaStateLabel, severityLabel, sortedChecks, verdictColor, verdictLabel, type QaCheck, type QaRun, type QaRunDetail } from "./qaView.ts";
 import styles from "./WorkbenchParts.module.css";
@@ -43,11 +45,12 @@ export function QaList({ runs, selected, now, onSelect }: { runs: QaRun[]; selec
 const steps = (check: QaCheck) => check.steps.map((step, i) => `${String(i + 1)}. ${step}`).join("\n");
 
 // `workbench` FR-31, FR-32: one recette's facts, its summary, then its checks « KO » first by severity, each « KO » with
-// « Confier la correction ».
+// « Confier la correction », a dev launch button (FR-53).
 export function QaDetail({
   run,
   devAgentId,
   project,
+  launchDefaults,
   pendingIndex,
   onHandOff,
   onCreateBug,
@@ -59,7 +62,9 @@ export function QaDetail({
   project: string;
   // The check whose hand-off is being sent, if any.
   pendingIndex: number | null;
-  onHandOff(index: number): void;
+  launchDefaults: DevLaunchDefaults | undefined;
+  // `launch`: the person's choices, undefined for the defaults.
+  onHandOff(index: number, launch: DevLaunch | undefined): void;
   // `workbench` FR-32: « Créer un bug », the check as a Bug ticket.
   onCreateBug(check: QaCheck): void;
   onBack(): void;
@@ -99,7 +104,7 @@ export function QaDetail({
             <MessageMarkdown text={run.report.summary} />
           </section>
           {sortedChecks(run.report.checks).map(({ check, index }) => (
-            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} project={project} isPending={pendingIndex === index} onHandOff={() => onHandOff(index)} onCreateBug={() => onCreateBug(check)} />
+            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} project={project} launchDefaults={launchDefaults} isPending={pendingIndex === index} onHandOff={(launch) => onHandOff(index, launch)} onCreateBug={() => onCreateBug(check)} />
           ))}
         </>
       )}
@@ -107,7 +112,23 @@ export function QaDetail({
   );
 }
 
-function QaCheckCard({ check, handOff, project, isPending, onHandOff, onCreateBug }: { check: QaCheck; handOff: ReturnType<typeof qaHandOff>; project: string; isPending: boolean; onHandOff(): void; onCreateBug(): void }) {
+function QaCheckCard({
+  check,
+  handOff,
+  project,
+  launchDefaults,
+  isPending,
+  onHandOff,
+  onCreateBug,
+}: {
+  check: QaCheck;
+  handOff: ReturnType<typeof qaHandOff>;
+  project: string;
+  launchDefaults: DevLaunchDefaults | undefined;
+  isPending: boolean;
+  onHandOff(launch: DevLaunch | undefined): void;
+  onCreateBug(): void;
+}) {
   return (
     <section className={styles.check} style={{ "--entry-color": verdictColor(check.verdict) } as CSSProperties}>
       <h3 className={styles.checkTitle}>
@@ -123,15 +144,15 @@ function QaCheckCard({ check, handOff, project, isPending, onHandOff, onCreateBu
       <QaText label={t("workbench.qa.evidence")} text={check.evidence} />
       {handOff.kind !== "hidden" && (
         <div className={styles.actions}>
-          <Button
-            size="sm"
-            variant="quiet"
+          <DevLaunchButton
+            label={handOff.kind === "handed" ? t("workbench.qa.handedOn", { date: handOff.date }) : t("workbench.qa.handOff")}
+            align="start"
             disabled={handOff.kind !== "ready" || isPending}
             title={handOff.kind === "noAgent" ? t("workbench.qa.noDevAgent", { project }) : undefined}
-            onClick={onHandOff}
-          >
-            {handOff.kind === "handed" ? t("workbench.qa.handedOn", { date: handOff.date }) : t("workbench.qa.handOff")}
-          </Button>
+            defaults={launchDefaults}
+            summary={t("workbench.devLaunch.toAgent", { subject: check.title })}
+            onLaunch={onHandOff}
+          />
           <Button size="sm" variant="quiet" onClick={onCreateBug}>
             {t("workbench.qa.createBug")}
           </Button>

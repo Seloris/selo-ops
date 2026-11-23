@@ -2,7 +2,7 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { launchedSessionSchema } from "../launches/launches.schema.js";
-import { handedWorkSchema } from "../sessions/sessions.schema.js";
+import { devLaunchSchema, handedWorkSchema } from "../sessions/sessions.schema.js";
 import { launchModelSchema } from "../settings/settings.models.js";
 
 // The person's text, bounded so that the recette's rules fit beside it in the first prompt (`session` BR-43's budget).
@@ -12,6 +12,8 @@ export const qaParamsSchema = z.object({ id: z.string().min(1) });
 // `runId`: a recette's `id` (`qa` BR-06).
 export const qaRunParamsSchema = qaParamsSchema.extend({ runId: z.string().min(1).max(200) });
 export const qaCheckParamsSchema = qaRunParamsSchema.extend({ index: z.coerce.number().int().min(0).max(999) });
+// `workbench` FR-32, `dev-agent` BR-12: the launch choices of « Confier la correction »; no body hands it with the dev agent's own.
+export const qaHandOffBodySchema = z.strictObject({ launch: devLaunchSchema.optional() }).optional();
 
 // `qa` BR-01, BR-02: a « Ciblée » recette of the person's text, or a « Libre » one of the whole app.
 // `qa` BR-07: `model`, named for this recette alone (null: « Selon Claude Code »); absent, « Modèle du qa-tester ».
@@ -125,7 +127,7 @@ registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off",
   summary: "Hand a « KO » check of a recette to the project's dev agent, asked to reproduce it first, then fix it; once per check",
-  request: { params: qaCheckParamsSchema },
+  request: { params: qaCheckParamsSchema, body: { content: { "application/json": { schema: qaHandOffBodySchema } } } },
   responses: {
     202: { description: "The fix handed to the dev agent", content: { "application/json": { schema: handedWorkSchema } } },
     404: problem("No such project, no such recette of the project, or no such check in its report"),

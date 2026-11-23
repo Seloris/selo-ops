@@ -1,5 +1,6 @@
 import { t } from "../../../shared/lib/i18n/index.ts";
 import type { Session } from "../data/sessionView.ts";
+import { devLaunchFlags, type DevLaunch } from "../../workbench/ui/devLaunch.ts";
 import { age, type Confirm } from "./sessionText.ts";
 
 export type NextLaunch = Session["nextLaunches"][number];
@@ -14,10 +15,11 @@ export function withLocalNextLaunches(sessions: Session[], local: readonly Local
   return sessions.map((s) => {
     const own = local.filter((l) => l.sessionId === s.id && l.runId === s.runId);
     if (own.length === 0) return s;
-    const byCommand = new Map(s.nextLaunches.map((l) => [l.command, l]));
+    // FR-149: keyed on the command, the options it was launched with aside.
+    const byCommand = new Map(s.nextLaunches.map((l) => [optionsAside(l.command), l]));
     for (const { command, place, launchedAt } of own) {
-      const listed = byCommand.get(command);
-      if (!listed || Date.parse(launchedAt) > Date.parse(listed.launchedAt)) byCommand.set(command, { command, place, launchedAt });
+      const listed = byCommand.get(optionsAside(command));
+      if (!listed || Date.parse(launchedAt) > Date.parse(listed.launchedAt)) byCommand.set(optionsAside(command), { command, place, launchedAt });
     }
     const isReplied = own.some((l) => l.place === "here");
     // `session` BR-54: the first reason holds, so an earlier one stays.
@@ -25,9 +27,27 @@ export function withLocalNextLaunches(sessions: Session[], local: readonly Local
   });
 }
 
+// sessions-live FR-149: an « Action suivante » that runs a dev, and the options its launch button adds to it.
+const DEV_COMMAND = /^\/selo-flow:(pilot|fastlane|build)(\s|$)/;
+export const isDevCommand = (command: string) => DEV_COMMAND.test(command.trim());
+const ADDED = new Set(["--single-commit", "--no-browser"]);
+
+// The options chosen in pilot's order, before its `--worktree` (at its end without one), those it holds already not repeated.
+export function nextWithOptions(command: string, launch: DevLaunch | undefined): string {
+  const words = command.trim().split(/\s+/);
+  const added = devLaunchFlags(launch).filter((flag) => !words.includes(flag));
+  if (added.length === 0) return command.trim();
+  const at = words.indexOf("--worktree");
+  words.splice(at === -1 ? words.length : at, 0, ...added);
+  return words.join(" ");
+}
+
+// FR-149: launched with options, it stays the same command.
+const optionsAside = (command: string) => command.trim().split(/\s+/).filter((word) => !ADDED.has(word)).join(" ");
+
 // sessions-live FR-89: the launch of one command of « Action suivante » from the session's current run, if any.
-// The API keeps the command trimmed, as it launched it.
-export const launchedNextOf = (s: Pick<Session, "nextLaunches">, command: string): NextLaunch | null => s.nextLaunches.find((l) => l.command === command.trim()) ?? null;
+// The API keeps the command trimmed, as it launched it, with the options FR-149 added.
+export const launchedNextOf = (s: Pick<Session, "nextLaunches">, command: string): NextLaunch | null => s.nextLaunches.find((l) => optionsAside(l.command) === optionsAside(command)) ?? null;
 
 const placeText = (launch: NextLaunch) => t(launch.place === "here" ? "sessions.launched.here" : "sessions.launched.new");
 

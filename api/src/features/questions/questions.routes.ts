@@ -32,7 +32,7 @@ export function questionsRoutes({ questions }: { questions: QuestionService }): 
   });
   router.post("/v1/questions/:id/proposals/:index", validate(settleInput), async (_req, res) => {
     const { params, body } = inputOf<typeof settleInput>(res);
-    res.json(await questions.settleProposal(params.id, params.index, body.isAccepted));
+    res.json(await questions.settleProposal(params.id, params.index, body.isAccepted, body.launch));
   });
   router.delete("/v1/questions/:id", validate(removeInput), async (_req, res) => {
     const { params } = inputOf<typeof removeInput>(res);

@@ -170,17 +170,30 @@ describe("tickets", () => {
       expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: En Markdown", bugId: null, ticketId: 1, launch: { lane: "blueprint", model: "haiku" } } }] });
     });
 
-    it("refuses an idea with 409 idea_not_accepted, and a project with no dev agent with 409 no_dev_agent", async () => {
+    it("hands an idea as it is, its text and scope with its number and choices, once, the ticket staying an idea", async () => {
       // Arrange
-      await create({ type: "idea", title: "Raccourci" });
+      await recordDevAgent();
+      await create({ type: "idea", title: "Raccourci", fields: { text: "Ctrl+K ouvre la recherche", scope: "web" } });
+
+      // Act
+      const launched = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`).send({ launch: { singleCommit: true } });
+      const again = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`);
+
+      // Assert
+      expect(launched.status).toBe(200);
+      expect(launched.body).toMatchObject({ type: "idea", status: "in_progress", handedAt: "2026-11-23T10:00:00.000Z" });
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Raccourci: Ctrl+K ouvre la recherche\n\nScope: web", bugId: null, ticketId: 1, launch: { singleCommit: true } } }] });
+      expect([again.status, again.body.code]).toEqual([409, "already_launched"]);
+    });
+
+    it("refuses a project with no dev agent with 409 no_dev_agent", async () => {
+      // Arrange
       await create({ type: "bug", title: "Compteur à 0" });
 
       // Act
-      const idea = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`);
-      const bug = await request(ctx.app).post(`/v1/projects/${id}/tickets/2/launch`);
+      const bug = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`);
 
       // Assert
-      expect([idea.status, idea.body.code]).toEqual([409, "idea_not_accepted"]);
       expect([bug.status, bug.body.code]).toEqual([409, "no_dev_agent"]);
     });
 

@@ -336,6 +336,22 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(await ctx.db.select().from(sessionLinks)).toEqual([{ sessionId: file.sessionId, origin: "cli", jobId: NEW_JOB_ID, bridgeSessionId: BRIDGE_ID, desktopSessionId: null }]);
   });
 
+  it("ends a reply with the person's launch choices after its text, outside its 2000 characters (`dev-agent` BR-12)", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle();
+    const text = "a".repeat(2000);
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: text, runId: run.id, launch: { lane: "fastlane", noBrowser: true, model: null } });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.resumes.map((r) => r.prompt)).toEqual([
+      `${text}\n\nLaunch choices the person made, in place of your own: the options --fastlane --no-browser, in that order before --worktree; "model":null added to its body. Choose the rest as your first rule says.`,
+    ]);
+  });
+
   describe("attachments", () => {
     const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
     const upload = async (name: string) => attachmentSchema.parse((await request(ctx.app).post("/v1/attachments").set("X-File-Name", name).send(PNG).expect(201)).body);

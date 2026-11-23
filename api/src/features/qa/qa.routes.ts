@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { launchQaBodySchema, qaCheckParamsSchema, qaParamsSchema, qaRunParamsSchema } from "./qa.schema.js";
+import { launchQaBodySchema, qaCheckParamsSchema, qaHandOffBodySchema, qaParamsSchema, qaRunParamsSchema } from "./qa.schema.js";
 import type { QaService } from "./qa.service.js";
 
 const launch = { params: qaParamsSchema, body: launchQaBodySchema };
 const project = { params: qaParamsSchema };
 const run = { params: qaRunParamsSchema };
-const check = { params: qaCheckParamsSchema };
+const check = { params: qaCheckParamsSchema, body: qaHandOffBodySchema };
 
 // Public, like the whole application (see app.ts).
 export function qaRoutes({ qa }: { qa: QaService }): Router {
@@ -23,8 +23,8 @@ export function qaRoutes({ qa }: { qa: QaService }): Router {
     res.json(await qa.detail(params.id, params.runId));
   });
   router.post("/v1/projects/:id/qa-runs/:runId/checks/:index/hand-off", validate(check), async (_req, res) => {
-    const { params } = inputOf<typeof check>(res);
-    res.status(202).json(await qa.handOff(params.id, params.runId, params.index));
+    const { params, body } = inputOf<typeof check>(res);
+    res.status(202).json(await qa.handOff(params.id, params.runId, params.index, body?.launch));
   });
   return router;
 }

@@ -1501,6 +1501,53 @@
           null
         ]
       },
+      "DevLaunch": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "type": "string",
+            "enum": [
+              "fastlane",
+              "blueprint"
+            ]
+          },
+          "mockup": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "model": {
+            "$ref": "#/components/schemas/LaunchModel"
+          },
+          "singleCommit": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "noBrowser": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "LaunchModel": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "opus",
+          "sonnet",
+          "haiku",
+          "fable",
+          null
+        ]
+      },
       "DevAgent": {
         "type": "object",
         "properties": {
@@ -1622,53 +1669,6 @@
           "request"
         ],
         "additionalProperties": false
-      },
-      "DevLaunch": {
-        "type": "object",
-        "properties": {
-          "lane": {
-            "type": "string",
-            "enum": [
-              "fastlane",
-              "blueprint"
-            ]
-          },
-          "mockup": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "model": {
-            "$ref": "#/components/schemas/LaunchModel"
-          },
-          "singleCommit": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "noBrowser": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "LaunchModel": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "opus",
-          "sonnet",
-          "haiku",
-          "fable",
-          null
-        ]
       },
       "FileSummary": {
         "type": "object",
@@ -3859,6 +3859,9 @@
         "properties": {
           "isAccepted": {
             "type": "boolean"
+          },
+          "launch": {
+            "$ref": "#/components/schemas/DevLaunch"
           }
         },
         "required": [
@@ -6339,6 +6342,9 @@
                       "format": "uuid"
                     },
                     "maxItems": 5
+                  },
+                  "launch": {
+                    "$ref": "#/components/schemas/DevLaunch"
                   }
                 },
                 "required": [
@@ -8536,6 +8542,21 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "launch": {
+                    "$ref": "#/components/schemas/DevLaunch"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "The fix handed to the dev agent",
@@ -9538,7 +9559,7 @@
             }
           },
           "409": {
-            "description": "Already handed (already_launched), no dev agent (no_dev_agent), or an idea, to accept first (idea_not_accepted)",
+            "description": "Already handed (already_launched), or no dev agent (no_dev_agent)",
             "content": {
               "application/problem+json": {
                 "schema": {

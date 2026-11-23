@@ -910,6 +910,7 @@ export interface paths {
                         runId: string;
                         isNextAction?: boolean;
                         attachments?: string[];
+                        launch?: components["schemas"]["DevLaunch"];
                     };
                 };
             };
@@ -3163,7 +3164,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        launch?: components["schemas"]["DevLaunch"];
+                    };
+                };
+            };
             responses: {
                 /** @description The fix handed to the dev agent */
                 202: {
@@ -4146,7 +4153,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Already handed (already_launched), no dev agent (no_dev_agent), or an idea, to accept first (idea_not_accepted) */
+                /** @description Already handed (already_launched), or no dev agent (no_dev_agent) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5015,6 +5022,19 @@ export interface components {
         AgentKind: "bugMonitor" | "devAgent" | "researcher" | "qaTester";
         /** @enum {string|null} */
         AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
+        DevLaunch: {
+            /** @enum {string} */
+            lane?: "fastlane" | "blueprint";
+            /** @enum {boolean} */
+            mockup?: true;
+            model?: components["schemas"]["LaunchModel"];
+            /** @enum {boolean} */
+            singleCommit?: true;
+            /** @enum {boolean} */
+            noBrowser?: true;
+        };
+        /** @enum {string|null} */
+        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         DevAgent: {
             sessionId: string;
         };
@@ -5043,19 +5063,6 @@ export interface components {
             ticketId?: number;
             launch?: components["schemas"]["DevLaunch"];
         };
-        DevLaunch: {
-            /** @enum {string} */
-            lane?: "fastlane" | "blueprint";
-            /** @enum {boolean} */
-            mockup?: true;
-            model?: components["schemas"]["LaunchModel"];
-            /** @enum {boolean} */
-            singleCommit?: true;
-            /** @enum {boolean} */
-            noBrowser?: true;
-        };
-        /** @enum {string|null} */
-        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         FileSummary: {
             isAvailable: boolean;
             files: {
@@ -5509,6 +5516,7 @@ export interface components {
         };
         SettleProposal: {
             isAccepted: boolean;
+            launch?: components["schemas"]["DevLaunch"];
         };
         Remote: {
             phone: boolean;

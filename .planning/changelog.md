@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.99 — 2026-11-23
+
+- Ajouté — Le chevron des réglages de lancement (modèle, un seul commit, sans test navigateur…) s’ouvre désormais sur chaque bouton qui lance un dev : « Action suivante » d’une session, « Oui » d’une proposition de recherche, « Créer et lancer » d’un nouveau ticket, « Confier la correction » d’une recette, et « Dev maintenant » ou « Bug » du champ de l’agent dev ; une idée se lance directement avec « Lancer un dev ». ([blueprint](blueprints/2026-11-23-launch-menu-everywhere.md))
+
 ## 0.98 — 2026-11-23
 
 - Ajouté — Un ticket, quel que soit son type, se supprime depuis sa carte du tableau ou son détail dans le Dashboard Projet, après confirmation ; une session lancée pour lui continue, sans lien vers le ticket.

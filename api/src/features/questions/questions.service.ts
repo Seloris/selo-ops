@@ -7,7 +7,7 @@ import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService, QuestionTarget } from "../projects/projects.service.js";
 import { lastFencedBlockOf } from "../qa/qa.service.js";
 import { cut, messageOf } from "../sessions/sessions.orchestrators.js";
-import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
+import type { DevLaunch, Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import { quietly, READ_ONLY } from "../sessions/sessions.agents.js";
 import type { ReportedBug } from "../tickets/tickets.service.js";
@@ -100,7 +100,7 @@ export function createQuestionService({
   launches: Pick<LaunchService, "launch">;
   sessions: Pick<SessionService, "lastExchange" | "stop" | "list">;
   appSettings: { isCliLaunch(): Promise<boolean> };
-  devAgents: { handOff(projectId: string, input: { title: string; request: string }): Promise<unknown> };
+  devAgents: { handOff(projectId: string, input: { title: string; request: string; launch?: DevLaunch }): Promise<unknown> };
   ideas: { appendIdea(projectId: string, input: { text: string }): unknown };
   bugs: { add(input: { sessionId: string; project: { name: string; folder: string } | null; title: string; text: string }): { id: string } };
   // Selo Ops' own project, the only one whose « Bug » goes to the bug list (`bug-monitor` BR-06).
@@ -300,7 +300,7 @@ export function createQuestionService({
 
     // `researcher` BR-04: « Oui » hands a « Développement » to the dev agent, notes an « Idée » or a « Bug »; « Non » refuses
     // it; a refused « Oui » keeps it waiting.
-    async settleProposal(id: string, index: number, isAccepted: boolean): Promise<QuestionDto> {
+    async settleProposal(id: string, index: number, isAccepted: boolean, launch?: DevLaunch): Promise<QuestionDto> {
       const settleNow = async (): Promise<QuestionDto> => {
         const q = await questions.find(id);
         if (q === undefined) throw new NotFoundError("Question", id);
@@ -308,7 +308,7 @@ export function createQuestionService({
         if (proposal === undefined) throw new NotFoundError("Proposal", index);
         if (proposal.status !== "waiting") throw new ConflictError("proposal_settled", "The proposal is settled already");
         let bugId: string | null = null;
-        if (isAccepted && proposal.kind === "development") await devAgents.handOff(q.projectId, { title: proposal.title, request: proposal.text });
+        if (isAccepted && proposal.kind === "development") await devAgents.handOff(q.projectId, { title: proposal.title, request: proposal.text, ...(launch === undefined ? {} : { launch }) });
         if (isAccepted && proposal.kind === "idea") ideas.appendIdea(q.projectId, { text: `${proposal.title} : ${proposal.text}` });
         if (isAccepted && proposal.kind === "bug") {
           const own = seloOps();

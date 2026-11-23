@@ -290,6 +290,35 @@ describe("questions", () => {
       expect(JSON.stringify(await read("orchestratorEvents"))).toContain("Indexer les factures par date.");
     });
 
+    it("hands the person's launch choices with a « Développement » on « Oui » (`dev-agent` BR-12)", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: DEV_ID, predecessors: [] } } });
+      const row = await answered("development");
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/questions/${row.id}/proposals/0`).send({ isAccepted: true, launch: { lane: "fastlane", noBrowser: true } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      const events = (await read("orchestratorEvents")) as Record<string, { work: { launch?: unknown } }[]>;
+      expect(events[DEV_ID]?.[0]?.work.launch).toEqual({ lane: "fastlane", noBrowser: true });
+    });
+
+    it("ignores launch choices on an « Idée » and on « Non »", async () => {
+      // Arrange
+      const idea = await answered("idea");
+      const development = await answered("development");
+
+      // Act
+      const accepted = await request(ctx.app).post(`/v1/questions/${idea.id}/proposals/0`).send({ isAccepted: true, launch: { singleCommit: true } });
+      const refused = await request(ctx.app).post(`/v1/questions/${development.id}/proposals/0`).send({ isAccepted: false, launch: { singleCommit: true } });
+
+      // Assert
+      expect([accepted.status, refused.status]).toEqual([200, 200]);
+      expect(questionSchema.parse(refused.body).proposals[0]?.status).toBe("refused");
+      expect(await read("orchestratorEvents")).toBeUndefined();
+    });
+
     it("refuses « Oui » on a « Développement » without a dev agent, and keeps it waiting", async () => {
       // Arrange
       const row = await answered("development");

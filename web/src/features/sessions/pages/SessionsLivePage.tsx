@@ -102,7 +102,7 @@ import { useShownProjectQuestions } from "../../settings/data/useProjectSettings
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, launchFailureText, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
-import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
+import { launchedNextOf, nextWithOptions, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
 import type { BugFixes } from "../ui/ConversationThread.tsx";
@@ -255,7 +255,7 @@ export function SessionsLivePage() {
   // sessions-live FR-22, FR-64, FR-65: the session whose archive or stop waits for the person's confirmation, with its words.
   // sessions-live FR-89: or the « Action suivante » already launched that waits for « Lancer quand même ».
   const [asked, setAsked] = useState<
-    { kind: "archive" | "stop"; session: Session; confirm: Confirm } | { kind: "next"; session: Session; confirm: Confirm; step: NextCommand; place: LaunchPlace } | null
+    { kind: "archive" | "stop"; session: Session; confirm: Confirm } | { kind: "next"; session: Session; confirm: Confirm; step: NextCommand; place: LaunchPlace; launch: DevLaunch | undefined } | null
   >(null);
   // sessions-live FR-78: the sessions picked in selection mode; null out of it.
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
@@ -609,11 +609,20 @@ export function SessionsLivePage() {
       isPending: multi.isPending && isOwn,
       error: failure && { action: failure.action, text: multiErrorText(failure.action, failure.code, failure.message) },
       onUpload: uploadAttachment,
-      onSend: (action: MultiAction, text: string, attachments: string[], onSent: () => void) =>
-        multi.send(action, text, attachments, s, () => {
-          onSent();
-          showToast(isReply(action) ? { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") } : { title: t(`workbench.multi.toast.${action}`), tone: "done" });
-        }),
+      launchDefaults: devLaunchDefaultsOf(cliLaunch.data),
+      target: titleText(s),
+      onSend: (action: MultiAction, text: string, attachments: string[], onSent: () => void, launch?: DevLaunch) =>
+        multi.send(
+          action,
+          text,
+          attachments,
+          s,
+          () => {
+            onSent();
+            showToast(isReply(action) ? { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") } : { title: t(`workbench.multi.toast.${action}`), tone: "done" });
+          },
+          launch,
+        ),
     };
   };
 
@@ -662,8 +671,10 @@ export function SessionsLivePage() {
     });
 
   // sessions-live FR-66: « Dans cette session » sends the command as the session's reply (`session` BR-28), « Dans une
-  // nouvelle session » starts one in the checkout holding its folder, in the « Mode auto » FR-61 last remembered.
-  const launchNext = (s: Session, step: NextCommand, place: LaunchPlace) => {
+  // nouvelle session » starts one in the checkout holding its folder, in the « Mode auto » FR-61 last remembered. FR-149:
+  // a dev command's launch choices added to it, its model given to the new session; recorded as listed.
+  const launchNext = (s: Session, step: NextCommand, place: LaunchPlace, launch?: DevLaunch) => {
+    const command = nextWithOptions(step.command, launch);
     setNextRun({ sessionId: s.id, runId: s.runId, command: step.command, isPending: true, error: null });
     const done = (toast: Omit<ToastState, "id">) => {
       setNextRun(null);
@@ -677,7 +688,7 @@ export function SessionsLivePage() {
     };
     if (place === "here") {
       nextReply.mutate(
-        { id: s.id, prompt: step.command, runId: s.runId, isNextAction: true },
+        { id: s.id, prompt: command, runId: s.runId, isNextAction: true },
         {
           onSuccess: () => done({ title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") }),
           onError: (error) => fail(error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error)),
@@ -687,11 +698,11 @@ export function SessionsLivePage() {
     }
     fetchProjects().then(
       (data) => {
-        const request = nextLaunchOf(s.folder, step, data.projects, parsePrefs(readStored(PREFS_KEY)));
+        const request = nextLaunchOf(s.folder, { ...step, command }, data.projects, parsePrefs(readStored(PREFS_KEY)));
         if (!request) return fail(t("sessions.launch.noProject"));
-        const { project, folder, command, title, isAutoMode } = request;
+        const { project, folder, title, isAutoMode } = request;
         nextLaunch.mutate(
-          { projectId: project.id, body: { folder, command, title, isAutoMode, source: { sessionId: s.id, runId: s.runId } } },
+          { projectId: project.id, body: { folder, command: request.command, title, isAutoMode, source: { sessionId: s.id, runId: s.runId }, ...(launch?.model === undefined ? {} : { model: launch.model }) } },
           {
             onSuccess: () => done({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
             onError: (error) => fail(launchFailureText(error instanceof LaunchFailure ? error.code : null, error.message)),
@@ -894,7 +905,7 @@ export function SessionsLivePage() {
     // the list's click copies otherwise (FR-21). One launch at a time on the page.
     onStartNext: isNewSessionOff
       ? undefined
-      : (s, command, place) => {
+      : (s, command, place, launch) => {
           if (nextRun?.isPending) return;
           const steps = nextCommands(s);
           const step = steps.find((n) => n.command === command) ?? steps[0];
@@ -902,9 +913,11 @@ export function SessionsLivePage() {
           const where = place ?? launchChoiceOf(s, true)?.place ?? "new";
           // sessions-live FR-89: launched already from this run: asked first, so one click too many never starts it twice.
           const launched = launchedNextOf(s, step.command);
-          if (launched === null) launchNext(s, step, where);
-          else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, now), step, place: where });
+          if (launched === null) launchNext(s, step, where, launch);
+          else ask({ kind: "next", session: s, confirm: relaunchConfirmOf(launched, now), step, place: where, launch });
         },
+    // sessions-live FR-149: the presets of a dev command's launch menu.
+    launchDefaults: devLaunchDefaultsOf(cliLaunch.data),
     // sessions-live FR-117: « Oui, commit » in one click, sent as « Répondre » sends it (FR-71, FR-72), one reply at a time.
     onYesCommit: isNewSessionOff ? undefined : (s) => quickReply(s, t("sessions.reply.yesCommit")),
     // sessions-live FR-125, FR-142: « Reprendre » and « Revue de code », sent the same way.
@@ -1479,9 +1492,10 @@ export function SessionsLivePage() {
                   proposals={{
                     project: projectName(researcherAgent.projectId),
                     settling: researcherQuestions.settle.isPending ? settlingKey(researcherQuestions.settle.variables.id, researcherQuestions.settle.variables.index) : null,
-                    onSettle: (q, index, isAccepted) =>
+                    launchDefaults: devLaunchDefaultsOf(cliLaunch.data),
+                    onSettle: (q, index, isAccepted, launch) =>
                       researcherQuestions.settle.mutate(
-                        { id: q.id, index, isAccepted },
+                        { id: q.id, index, isAccepted, launch },
                         { onError: (error) => showToast({ title: settleErrorText(error instanceof SettleError ? error.code : null, projectName(researcherAgent.projectId)), tone: "danger" }) },
                       ),
                   }}
@@ -1585,7 +1599,7 @@ export function SessionsLivePage() {
         onConfirm={() => {
           if (asked?.kind === "next") {
             setAsked(null);
-            launchNext(asked.session, asked.step, asked.place);
+            launchNext(asked.session, asked.step, asked.place, asked.launch);
           } else if (asked) {
             if (asked.kind === "stop") stopNow(asked.session);
             else archiveNow(asked.session.id);

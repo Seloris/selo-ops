@@ -10,6 +10,8 @@ import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import type { TicketFields, TicketTokens, TicketType } from "./board.ts";
+import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
+import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel } from "./TicketBoard.tsx";
 import { fieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { MULTI_MAX } from "./multiAction.ts";
@@ -46,7 +48,7 @@ const draftOf = (text: string, type: TicketType | null): TicketDraft => {
 // `workbench` FR-46, FR-47: « Nouveau ticket ». Auto: a free text, « Analyser », one quick run with no tool (`ticket`
 // BR-03), its suggestion's type and fiche marked and open to change; « Passer en manuel » leaves the run and keeps the
 // text, as does a run that fails or lasts. Manuel: the type chosen by hand, its fiche empty. « Créer » waits for a type and
-// a title; a dev or a bug may be launched at once, an idea deepened at once.
+// a title; a dev or a bug may be launched at once, with its launch choices (FR-53), an idea deepened at once.
 export function NewTicketDialog({
   initial,
   status,
@@ -54,6 +56,7 @@ export function NewTicketDialog({
   isPending,
   error,
   launchBlock,
+  launchDefaults,
   onSuggest,
   onCreate,
   onClose,
@@ -65,9 +68,10 @@ export function NewTicketDialog({
   isPending: boolean;
   error: string | null;
   launchBlock: string | null;
+  launchDefaults: DevLaunchDefaults | undefined;
   // Resolves the suggestion, or rejects with the refusal's words.
   onSuggest(text: string): Promise<Suggestion>;
-  onCreate(ticket: NewTicket, then: { launch: boolean; research: boolean }): void;
+  onCreate(ticket: NewTicket, then: { launch: boolean; research: boolean; choices?: DevLaunch | undefined }): void;
   onClose(): void;
 }) {
   const [mode, setModeState] = useState<Mode>(() => (initial.draft !== null ? "manual" : readStored(MODE_KEY) === "manual" ? "manual" : "auto"));
@@ -108,7 +112,7 @@ export function NewTicketDialog({
   };
   const isForm = mode === "manual" || phase === "proposed";
   const isAuto = mode === "auto" && suggestion !== null && phase === "proposed";
-  const create = (then: { launch: boolean; research: boolean }) => {
+  const create = (then: { launch: boolean; research: boolean; choices?: DevLaunch | undefined }) => {
     if (draft.type === null) return;
     onCreate(
       {
@@ -140,10 +144,16 @@ export function NewTicketDialog({
       ) : (
         <>
           {(draft.type === "dev" || draft.type === "bug") && (
-            <Button disabled={isPending || !isDraftValid(draft) || launchBlock !== null} title={launchBlock ?? undefined} onClick={() => create({ launch: true, research: false })}>
-              <PlayIcon />
-              {t(draft.type === "bug" ? "workbench.ticket.createLaunchFix" : "workbench.ticket.createLaunchDev")}
-            </Button>
+            <DevLaunchButton
+              label={t(draft.type === "bug" ? "workbench.ticket.createLaunchFix" : "workbench.ticket.createLaunchDev")}
+              icon={<PlayIcon />}
+              size="md"
+              disabled={isPending || !isDraftValid(draft) || launchBlock !== null}
+              title={launchBlock ?? undefined}
+              defaults={launchDefaults}
+              summary={t("workbench.devLaunch.toAgent", { subject: draft.title.trim() })}
+              onLaunch={(choices) => create({ launch: true, research: false, choices })}
+            />
           )}
           <Button variant="primary" disabled={isPending || !isDraftValid(draft)} onClick={() => create({ launch: false, research: draft.type === "idea" && isDeep })}>
             {t(`workbench.ticket.create.${draft.type ?? "none"}` as MessageKey)}

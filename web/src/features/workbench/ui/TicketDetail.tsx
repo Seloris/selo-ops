@@ -5,7 +5,7 @@ import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, CheckIcon, CloseIcon, PlayIcon, RenameIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
@@ -28,7 +28,6 @@ const ACTION_ICONS: Record<TicketAction, ReactNode> = {
   launchDev: <PlayIcon />,
   launchFix: <PlayIcon />,
   research: <SearchIcon />,
-  launchSession: <OpenIcon />,
   archive: <ArchiveIcon />,
   restore: <UnarchiveIcon />,
 };

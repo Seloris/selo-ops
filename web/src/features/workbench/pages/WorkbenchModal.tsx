@@ -125,7 +125,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const [removing, setRemoving] = useState<LandingEntry | null>(null);
   // `workbench` FR-54: the card whose ticket the person asked to delete, from the board or its detail.
   const [deleting, setDeleting] = useState<Card | null>(null);
-  // `workbench` FR-37, FR-38, FR-48: the « Nouvelle session » window on its preset; `onStarted` clears the launcher.
+  // `workbench` FR-37, FR-38: the « Nouvelle session » window on its preset; `onStarted` clears the launcher.
   const [launching, setLaunching] = useState<{ preset: Partial<NewSessionForm>; model?: LaunchModel | undefined; onStarted?: () => void } | null>(null);
   // FR-46: « Nouveau ticket », in the column it was opened from, the launcher's text or a check's fiche in it.
   const [newTicket, setNewTicket] = useState<{ status: "new" | "accepted"; text: string; draft: TicketDraft | null } | null>(null);
@@ -325,15 +325,15 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       },
     );
   // `workbench` FR-32: a « KO » check handed to the project's dev agent says so; a refusal is worded by its code.
-  const handCheck = (runId: string, index: number) =>
+  const handCheck = (runId: string, index: number, launch?: DevLaunch) =>
     handQa.mutate(
-      { runId, index },
+      { runId, index, launch },
       {
         onSuccess: () => showToast(t("workbench.qa.handToast"), "done"),
         onError: (error) => showToast(t("workbench.qa.handFailed", { reason: errorText(codeOf(error)) }), "danger"),
       },
     );
-  // `workbench` FR-37, FR-48: the session started closes the window; a failed start keeps it open.
+  // `workbench` FR-37: the session started closes the window; a failed start keeps it open.
   // `sessions-live` FR-108: a session started under the agent chosen; the launcher's text clears once it starts.
   const startSession = ({ project: target, folder, command, title, isAutoMode, isRaw, isOrchestrator, parentSessionId, name, model, attachments }: LaunchRequest) =>
     launch.mutate(
@@ -385,7 +385,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const moveTo = (card: Card, status: TicketStatus) => {
     if (card.ticket !== null) patchTicket(card.ticket.id, { status });
   };
-  // FR-48: each action of a ticket's detail.
+  // FR-48: each action of a ticket's detail; an idea's « Lancer un dev » goes as a dev's (`ticket` BR-06).
   const act = (card: Card, action: TicketAction, choices?: DevLaunch) => {
     const ticket = card.ticket;
     if (ticket === null) return;
@@ -394,21 +394,16 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id, choices);
     else if (action === "research") deepen(ticket.id);
     else if (action === "archive") patchTicket(ticket.id, { status: "archived" });
-    else if (action === "restore") patchTicket(ticket.id, { status: "new" });
-    else {
-      launch.reset();
-      const body = ticket.fields.text ?? ticket.fields.description;
-      setLaunching({ preset: { request: body ? `${ticket.title}\n\n${body}` : ticket.title } });
-    }
+    else patchTicket(ticket.id, { status: "new" });
   };
-  // FR-46, FR-49: created in its column, then launched or deepened at once when asked, its detail opened.
-  const create = (input: NewTicket, then: { launch: boolean; research: boolean }) =>
+  // FR-46, FR-49, FR-53: created in its column, then launched with its choices or deepened at once when asked, its detail opened.
+  const create = (input: NewTicket, then: { launch: boolean; research: boolean; choices?: DevLaunch | undefined }) =>
     createTicket.mutate(input, {
       onSuccess: (ticket) => {
         setNewTicket(null);
         select(String(ticket.id));
         showToast(t("workbench.ticket.createdToast", { id: ticket.id }), "done");
-        if (then.launch) sendTicket(ticket.id);
+        if (then.launch) sendTicket(ticket.id, then.choices);
         if (then.research) deepen(ticket.id);
       },
     });
@@ -557,7 +552,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             devAgentId={devAgentId}
             project={project?.name ?? ""}
             pendingIndex={handQa.isPending ? (handQa.variables?.index ?? null) : null}
-            onHandOff={(index) => handCheck(qaRun.data.id, index)}
+            launchDefaults={launchDefaults}
+            onHandOff={(index, choices) => handCheck(qaRun.data.id, index, choices)}
             onCreateBug={(check) => {
               createTicket.reset();
               setNewTicket({ status: "new", text: "", draft: bugDraftOf(check) });
@@ -693,6 +689,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           isPending={createTicket.isPending}
           error={createTicket.isError ? errorText(codeOf(createTicket.error)) : null}
           launchBlock={ticketLaunchBlock}
+          launchDefaults={launchDefaults}
           onSuggest={suggest}
           onCreate={create}
           onClose={() => setNewTicket(null)}

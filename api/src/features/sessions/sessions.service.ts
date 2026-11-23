@@ -11,7 +11,7 @@ import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile,
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
-import { AGENT_RESUME_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema } from "./sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, launchLineOf, relaysSchema } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
@@ -968,11 +968,13 @@ export function createSessionService({
     },
 
     // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée » until the resume goes.
-    async reply(id: string, { prompt, runId, isNextAction, attachments: attached = [] }: ReplyBody): Promise<void> {
+    async reply(id: string, { prompt, runId, isNextAction, attachments: attached = [], launch }: ReplyBody): Promise<void> {
       // `session` BR-55: checked before anything stops the session.
       const references = attachments.referencesOf(attached);
       // `settings` BR-15: an « Action suivante » launched here is a pilot command Selo Ops launches too.
-      const sent = isNextAction === true && (await appSettings.read(FORCE_FASTLANE_KEY)) === true ? fastlaneForcedOf(prompt) : prompt;
+      const forced = isNextAction === true && (await appSettings.read(FORCE_FASTLANE_KEY)) === true ? fastlaneForcedOf(prompt) : prompt;
+      // `dev-agent` BR-12: the launch choices' line after the text, outside its bound.
+      const sent = [forced, launchLineOf(launch)].filter((part) => part !== null).join("\n\n");
       const resumePrompt = references.length === 0 ? sent : `${sent}\n\n${references.join(" ")}`;
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
       if (replying.has(id) || repliedRun.get(id) === runId) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);

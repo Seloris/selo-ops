@@ -6,8 +6,10 @@ import { Dropdown, DropdownItem, DropdownNote, DropdownSeparator } from "../../.
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { ChatIcon, CheckIcon, CopyIcon, PlusIcon, PromptIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
 import type { Session } from "../data/sessionView.ts";
+import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
+import type { DevLaunch, DevLaunchDefaults } from "../../workbench/ui/devLaunch.ts";
 import type { LaunchPlace } from "./launchChoice.ts";
-import { launchedNextOf, launchedTitle, type NextLaunch } from "./nextLaunched.ts";
+import { launchedNextOf, launchedTitle, nextWithOptions, type NextLaunch } from "./nextLaunched.ts";
 import { nextCommand } from "./sessionText.ts";
 import styles from "./NextAction.module.css";
 
@@ -134,5 +136,50 @@ export function LaunchButton({
         <DropdownItem icon={<CopyIcon />} label={t("sessions.launch.copy")} onSelect={pick(onCopy)} />
       </Dropdown>
     </span>
+  );
+}
+
+// sessions-live FR-149: the launch button of an « Action suivante » that runs a dev, its menu holding « Modèle », a
+// single commit and no browser: in the detail (`folder` given) FR-66's two places at its top, the default chosen; on a
+// card « Lancer », launched where FR-66 launches by default. Its grey line: the command as it goes, and where.
+export function DevNextButton({
+  command,
+  choice,
+  folder,
+  defaults,
+  isPending,
+  onLaunch,
+}: {
+  command: string;
+  choice: { place: LaunchPlace; hereReason: string | null };
+  folder?: string;
+  defaults: DevLaunchDefaults | undefined;
+  isPending: boolean;
+  onLaunch: (place: LaunchPlace, launch: DevLaunch | undefined) => void;
+}) {
+  const placeText = (place: LaunchPlace) => t(place === "here" ? "sessions.launch.hereItem" : "sessions.launch.newItem");
+  const isDetail = folder !== undefined;
+  return (
+    <DevLaunchButton
+      label={isDetail ? t(choice.place === "here" ? "sessions.launch.here" : "sessions.launch.new") : t("sessions.actions.start")}
+      icon={isDetail ? choice.place === "here" ? <ChatIcon /> : <PlusIcon /> : <TerminalIcon />}
+      disabled={isPending}
+      defaults={defaults}
+      isDetailsOnly
+      place={{
+        initial: choice.place,
+        ...(isDetail
+          ? {
+              choice: {
+                hereReason: choice.hereReason,
+                items: { here: { label: placeText("here"), hint: t("sessions.launch.hereHint") }, new: { label: placeText("new"), hint: folder } },
+                launchLabels: { here: t("sessions.launch.here"), new: t("sessions.launch.new") },
+              },
+            }
+          : {}),
+      }}
+      summary={(launch, place) => `${nextWithOptions(command, launch)} · ${placeText(place ?? choice.place)}`}
+      onLaunch={(launch, place) => onLaunch(place ?? choice.place, launch)}
+    />
   );
 }

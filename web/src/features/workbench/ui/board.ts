@@ -89,13 +89,13 @@ export function selectedKeyOf(params: { ticket: string | null; entry: string | n
 }
 
 // FR-48: the actions of a ticket by its type and status.
-export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "research" | "launchSession" | "archive" | "restore";
+export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "research" | "archive" | "restore";
 export function actionsOf(card: Pick<Card, "type" | "status" | "ticket">): TicketAction[] {
   if (card.ticket === null) return [];
   const { type, status } = card;
   if (status === "archived") return ["restore"];
-  const launch: TicketAction[] = card.ticket.handedAt !== null ? [] : type === "dev" ? ["launchDev"] : type === "bug" ? ["launchFix"] : [];
-  if (type === "idea") return status === "new" || status === "accepted" ? ["acceptDev", "research", "launchSession", "archive"] : ["archive"];
+  const launch: TicketAction[] = card.ticket.handedAt !== null ? [] : type === "dev" || type === "idea" ? ["launchDev"] : type === "bug" ? ["launchFix"] : [];
+  if (type === "idea") return status === "new" || status === "accepted" ? ["acceptDev", "research", ...launch, "archive"] : ["archive"];
   if (status === "new") return ["accept", ...launch, "archive"];
   if (status === "accepted") return [...launch, "archive"];
   return [];

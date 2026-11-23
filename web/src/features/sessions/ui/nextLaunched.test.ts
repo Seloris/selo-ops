@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../data/sessionView.ts";
-import { launchedNextOf, launchedTitle, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "./nextLaunched.ts";
+import { isDevCommand, launchedNextOf, launchedTitle, nextWithOptions, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "./nextLaunched.ts";
 
 const NOW = Date.parse("2026-11-17T10:00:00Z");
 const twoMinAgo = new Date(NOW - 120_000).toISOString();
@@ -35,6 +35,48 @@ describe("launchedNextOf", () => {
     const s = session({ nextLaunches: [{ command: "/selo-flow:review", place: "here", launchedAt: twoMinAgo }] });
     expect(launchedNextOf(s, "/selo-flow:review")).not.toBeNull();
     expect(launchedNextOf(s, "/selo-flow:pilot .planning/blueprints/x.md")).toBeNull();
+  });
+});
+
+describe("launchedNextOf with launch options (sessions-live FR-149)", () => {
+  it("keys on the command as listed, the options it was launched with aside", () => {
+    const launched = { command: "/selo-flow:pilot x --single-commit --no-browser --worktree", place: "here" as const, launchedAt: twoMinAgo };
+    expect(launchedNextOf(session({ nextLaunches: [launched] }), "/selo-flow:pilot x --worktree")).toEqual(launched);
+    expect(launchedNextOf(session({ nextLaunches: [launched] }), "/selo-flow:pilot y --worktree")).toBeNull();
+  });
+});
+
+describe("withLocalNextLaunches with launch options (sessions-live FR-149)", () => {
+  it("merges a local launch with the listed one of the same command, options aside", () => {
+    const listed = { command: "/selo-flow:build b.md --no-browser", place: "new" as const, launchedAt: new Date(NOW - 600_000).toISOString() };
+    const s = merged(session({ nextLaunches: [listed] }), [local({ command: "/selo-flow:build b.md", place: "new" })]);
+    expect(s.nextLaunches).toEqual([{ command: "/selo-flow:build b.md", place: "new", launchedAt: twoMinAgo }]);
+  });
+});
+
+describe("isDevCommand (sessions-live FR-149)", () => {
+  it("is a pilot, fastlane or build command, not a review nor a try", () => {
+    expect(isDevCommand("/selo-flow:pilot do it --worktree")).toBe(true);
+    expect(isDevCommand(" /selo-flow:fastlane fix")).toBe(true);
+    expect(isDevCommand("/selo-flow:build .planning/blueprints/x.md")).toBe(true);
+    expect(isDevCommand("/selo-flow:review x")).toBe(false);
+    expect(isDevCommand("/selo-flow:try")).toBe(false);
+    expect(isDevCommand("/selo-flow:pilotage")).toBe(false);
+  });
+});
+
+describe("nextWithOptions (sessions-live FR-149)", () => {
+  it("adds the options in pilot's order before --worktree", () => {
+    expect(nextWithOptions("/selo-flow:pilot x --worktree --questions none", { noBrowser: true, singleCommit: true })).toBe("/selo-flow:pilot x --single-commit --no-browser --worktree --questions none");
+  });
+
+  it("appends them when the command has no --worktree, and never repeats one it holds", () => {
+    expect(nextWithOptions("/selo-flow:build b.md --single-commit", { singleCommit: true, noBrowser: true })).toBe("/selo-flow:build b.md --single-commit --no-browser");
+  });
+
+  it("leaves the command as it is without options", () => {
+    expect(nextWithOptions("/selo-flow:build b.md", undefined)).toBe("/selo-flow:build b.md");
+    expect(nextWithOptions("/selo-flow:build b.md", { model: "opus" })).toBe("/selo-flow:build b.md");
   });
 });
 

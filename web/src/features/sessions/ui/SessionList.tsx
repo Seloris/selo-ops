@@ -18,6 +18,7 @@ import { NextButton } from "./NextAction.tsx";
 import { formatTokens, totalTokens } from "./usage.ts";
 import { TokenCount } from "./UsageParts.tsx";
 import { countdownText, timeLeft } from "./waits.ts";
+import type { DevLaunch, DevLaunchDefaults } from "../../workbench/ui/devLaunch.ts";
 import styles from "./SessionList.module.css";
 
 export interface SessionActions {
@@ -28,7 +29,10 @@ export interface SessionActions {
   onCopyNext: (session: Session, command?: string) => void;
   // sessions-live FR-66: launches an « Action suivante », the same `command`, in `place` (else the default choice);
   // absent while the CLI mode is off.
-  onStartNext?: (session: Session, command?: string, place?: LaunchPlace) => void;
+  // FR-149: `launch`, a dev command's launch choices.
+  onStartNext?: (session: Session, command?: string, place?: LaunchPlace, launch?: DevLaunch) => void;
+  // FR-149: the presets of a dev command's launch menu, undefined while the settings are unread.
+  launchDefaults: DevLaunchDefaults | undefined;
   // sessions-live FR-117: « Oui, commit » sent as the session's reply, absent while the CLI mode is off; `replyingId`: the
   // session whose reply is on its way, one at a time on the page.
   onYesCommit?: (session: Session) => void;

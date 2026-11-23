@@ -85,7 +85,8 @@ describe("actionsOf (workbench FR-48)", () => {
   it("gives each type and status its actions", () => {
     expect(of({ type: "dev" })).toEqual(["accept", "launchDev", "archive"]);
     expect(of({ type: "bug", status: "accepted" })).toEqual(["launchFix", "archive"]);
-    expect(of({ type: "idea" })).toEqual(["acceptDev", "research", "launchSession", "archive"]);
+    expect(of({ type: "idea" })).toEqual(["acceptDev", "research", "launchDev", "archive"]);
+    expect(of({ type: "idea", status: "accepted", handedAt: "2026-11-22T00:00:00.000Z" })).toEqual(["acceptDev", "research", "archive"]);
     expect(of({ type: "dev", status: "archived" })).toEqual(["restore"]);
     expect(of({ type: "dev", status: "accepted", handedAt: "2026-11-22T00:00:00.000Z" })).toEqual(["archive"]);
     expect(of({ type: "dev", status: "in_progress" })).toEqual([]);

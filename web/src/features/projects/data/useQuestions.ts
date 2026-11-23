@@ -77,8 +77,9 @@ export function useQuestions(projectId: string | null, target: QuestionTarget) {
   });
   // sessions-live FR-131: « Oui » or « Non »; every list of the project's questions and the agents' counts read again.
   const settle = useMutation({
-    mutationFn: async ({ id, index, isAccepted }: { id: string; index: number; isAccepted: boolean }) => {
-      const { data, error } = await api.POST("/v1/questions/{id}/proposals/{index}", { params: { path: { id, index } }, body: { isAccepted } });
+    // `launch`: a « Développement »'s launch choices (`dev-agent` BR-12).
+    mutationFn: async ({ id, index, isAccepted, launch }: { id: string; index: number; isAccepted: boolean; launch?: components["schemas"]["DevLaunch"] | undefined }) => {
+      const { data, error } = await api.POST("/v1/questions/{id}/proposals/{index}", { params: { path: { id, index } }, body: { isAccepted, ...(launch === undefined ? {} : { launch }) } });
       if (error !== undefined) throw new SettleError((error as Partial<ProblemDetails>).code ?? null, problemMessage(error));
       return data;
     },

@@ -312,8 +312,9 @@ export function useLaunchQaMutation() {
 export function useHandOffQaCheckMutation(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ runId, index }: { runId: string; index: number }) => {
-      const { error } = await api.POST("/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off", { params: { path: { id: projectId, runId, index } } });
+    // `dev-agent` BR-12: `launch`, the person's choices, none for the defaults.
+    mutationFn: async ({ runId, index, launch }: { runId: string; index: number; launch?: components["schemas"]["DevLaunch"] | undefined }) => {
+      const { error } = await api.POST("/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off", { params: { path: { id: projectId, runId, index } }, ...(launch === undefined ? {} : { body: { launch } }) });
       if (error !== undefined) throw failureOf(error);
     },
     onSettled: (_data, _error, { runId }) => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRun(projectId, runId) }),

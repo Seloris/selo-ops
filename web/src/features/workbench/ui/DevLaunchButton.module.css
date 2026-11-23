@@ -73,6 +73,14 @@
   padding: 4px 10px 6px;
 }
 
+/* sessions-live FR-149: why « Modèle » is held. */
+.held {
+  margin: -4px 0 4px;
+  padding: 0 10px;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
 .foot {
   display: grid;
   gap: 8px;
@@ -100,8 +108,14 @@
 
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* A long launch label (« Lancer dans une nouvelle session ») wraps under « Réglages par défaut » instead of widening the menu. */
+.buttons > :last-child {
+  margin-left: auto;
 }
 
 .grow {

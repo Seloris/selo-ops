@@ -184,7 +184,7 @@ registry.registerPath({
   responses: {
     200: json(ticketViewSchema, "The ticket, « En cours »"),
     404: problem("No such project or ticket"),
-    409: problem("Already handed (already_launched), no dev agent (no_dev_agent), or an idea, to accept first (idea_not_accepted)"),
+    409: problem("Already handed (already_launched), or no dev agent (no_dev_agent)"),
   },
 });
 registry.registerPath({

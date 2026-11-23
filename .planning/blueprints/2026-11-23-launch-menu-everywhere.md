@@ -35,7 +35,18 @@ Every control that launches a dev gets the chevron of the dev launch button (`wo
 - The detail's merged menu drops « Copier la commande » (the « Copier » icon stays beside); `DevLaunchButton` takes an optional place section rather than a second component
 - `ProposalActions` carries the launch defaults, supplied by both pages that show proposals (`projects` FR-21, `sessions-live` FR-130)
 - Multi-action input: the split replaces « Envoyer » while « Dev maintenant » or « Bug » is chosen; Ctrl+Entrée and the usual replies send with the defaults
-- Grey lines: « Confié à {projet}/dev : « … » » for a hand-off, « Envoyé à {session} » for « Dev maintenant », the command with its place for « Action suivante »
+- Grey lines: « Confié à l’agent dev : « … » » for a hand-off, as the ticket launches and bug fix buttons already read and as its toast says (« Confié à {projet}/dev » only for a proposal's « Oui »), « Envoyé à {session} » for « Dev maintenant », the command with its place for « Action suivante »
+
+### Decided during build
+- Where a reply's launch line goes → after its text, before the attached files' references (BR-12 says « after its text »; the references stay last, as `session` BR-55 has them)
+- An idea ticket's request without a « text » → its « description », then its title, as a dev ticket's (a type switched keeps its other fields, `ticket` BR-02)
+- The `idea_not_accepted` refusal → dropped from the ticket launch's contract; the web's error key for it goes with stage 2
+- An « Action suivante » with no `--worktree` → its options appended at its end (FR-149 places them before `--worktree` only)
+- FR-89's mark of a command launched with options → `--single-commit` and `--no-browser` set aside on both sides of the match (the API records the command as sent, options included)
+- « Modèle » on a card's « Lancer » → held as in the detail while its default place is « Dans cette session » (a resumed session keeps its model)
+- The multi-action « Bug »'s grey line → « Confié à l’agent dev : « {text cut as its title} » », as the hand-off's title is cut
+- An idea handed (`handedAt` set) but still « À trier » or « Accepté » → « Accepter en dev », « Approfondir (recherche) » and « Archiver », no second « Lancer un dev » (the API refuses it, `already_launched`)
+- A local launch merged into the list's (FR-89) → keyed on the command with `--single-commit` and `--no-browser` aside, as the mark is, so one step holds one launch
 
 ## Stages
 1. api — `feat(launch-menu-everywhere): api — idea ticket launch; launch choices on a proposal's « Oui », a recette's fix hand-off and a reply`
@@ -47,8 +58,8 @@ Every control that launches a dev gets the chevron of the dev launch button (`wo
 - browser: demo — an idea ticket's « Lancer un dev » plain (toast, « En cours ») and its menu; detail « Action suivante » menu (place, model disabled here), card « Lancer » menu, a proposal's « Oui » menu, « Créer et lancer » menu, multi-action « Bug » and « Dev maintenant » menus, a recette's « Confier la correction » menu; 1280 and 360 px
 
 ## Progress
-- [ ] Stage 1 — api
-- [ ] Stage 2 — web
-- [ ] Review
-- [ ] Browser test
-- [ ] Spec merged
+- [x] Stage 1 — api · files: api/src/features/tickets/tickets.service.ts, api/src/features/tickets/tickets.schema.ts, api/src/features/questions/questions.schema.ts, api/src/features/questions/questions.routes.ts, api/src/features/questions/questions.service.ts, api/src/features/qa/qa.schema.ts, api/src/features/qa/qa.routes.ts, api/src/features/qa/qa.service.ts, api/src/features/sessions/sessions.schema.ts, api/src/features/sessions/sessions.orchestrators.ts, api/src/features/sessions/sessions.service.ts, api/openapi.json, api/test/tickets/tickets.routes.test.ts, api/test/questions/questions.routes.test.ts, api/test/qa/qa.routes.test.ts, api/test/sessions/sessions.reply.routes.test.ts
+- [x] Stage 2 — web · files: web/src/api/schema.d.ts, web/CLAUDE.md, web/src/shared/lib/i18n/fr.json, web/src/features/workbench/ui/board.ts, web/src/features/workbench/ui/board.test.ts, web/src/features/workbench/ui/devLaunch.ts, web/src/features/workbench/ui/devLaunch.test.ts, web/src/features/workbench/ui/DevLaunchButton.tsx, web/src/features/workbench/ui/DevLaunchButton.module.css, web/src/features/workbench/ui/workbenchView.ts, web/src/features/workbench/ui/TicketDetail.tsx, web/src/features/workbench/ui/NewTicketDialog.tsx, web/src/features/workbench/ui/QaParts.tsx, web/src/features/workbench/ui/MultiActionInput.tsx, web/src/features/workbench/data/useWorkbench.ts, web/src/features/workbench/data/useMultiAction.ts, web/src/features/workbench/pages/WorkbenchModal.tsx, web/src/features/projects/ui/ProposalList.tsx, web/src/features/projects/data/useQuestions.ts, web/src/features/projects/pages/ProjectsPage.tsx, web/src/features/sessions/ui/nextLaunched.ts, web/src/features/sessions/ui/nextLaunched.test.ts, web/src/features/sessions/ui/NextAction.tsx, web/src/features/sessions/ui/SessionDetail.tsx, web/src/features/sessions/ui/SessionCards.tsx, web/src/features/sessions/ui/SessionList.tsx, web/src/features/sessions/data/useReplySessionMutation.ts, web/src/features/sessions/pages/SessionsLivePage.tsx
+- [x] Review
+- [x] Browser test
+- [x] Spec merged

@@ -326,6 +326,19 @@ export const NAME_MAX = 80;
 // `session` BR-37: trimmed before the length check; an empty text clears the name.
 export const nameBodySchema = z.object({ text: z.string().trim().max(NAME_MAX) });
 
+// `dev-agent` BR-12, `workbench` FR-53: the launch choices the person made in a dev launch button's menu, each absent while
+// untouched; `model` null for « Selon Claude Code ».
+export const devLaunchSchema = z
+  .strictObject({
+    lane: z.enum(["fastlane", "blueprint"]).optional(),
+    mockup: z.literal(true).optional(),
+    model: launchModelSchema.optional(),
+    singleCommit: z.literal(true).optional(),
+    noBrowser: z.literal(true).optional(),
+  })
+  .meta({ id: "DevLaunch" });
+export type DevLaunch = z.infer<typeof devLaunchSchema>;
+
 export const REPLY_MAX = 2000;
 // `session` BR-29: trimmed, never an option for Claude Code; the run id the page showed (`session` BR-28).
 export const replyBodySchema = z.object({
@@ -341,6 +354,8 @@ export const replyBodySchema = z.object({
   isNextAction: z.boolean().optional(),
   // `session` BR-55: the files attached, their references after the text.
   attachments: attachmentIdsSchema.optional(),
+  // `dev-agent` BR-12, `project` BR-09: a « Dev maintenant » reply's launch choices, their line after the text.
+  launch: devLaunchSchema.optional(),
 });
 export type ReplyBody = z.infer<typeof replyBodySchema>;
 
@@ -595,19 +610,6 @@ registry.registerPath({
     504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
   },
 });
-
-// `dev-agent` BR-12, `workbench` FR-53: the launch choices the person made in a dev launch button's menu, each absent while
-// untouched; `model` null for « Selon Claude Code ».
-export const devLaunchSchema = z
-  .strictObject({
-    lane: z.enum(["fastlane", "blueprint"]).optional(),
-    mockup: z.literal(true).optional(),
-    model: launchModelSchema.optional(),
-    singleCommit: z.literal(true).optional(),
-    noBrowser: z.literal(true).optional(),
-  })
-  .meta({ id: "DevLaunch" });
-export type DevLaunch = z.infer<typeof devLaunchSchema>;
 
 // `dev-agent` BR-10: a request bounded so that, the title before it, it reaches the dev agent whole (an event's work is
 // cut past 10 000 characters).

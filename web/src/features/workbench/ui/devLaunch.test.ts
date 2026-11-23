@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, type DevLaunchDefaults } from "./devLaunch.ts";
+import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, heldModelReason, type DevLaunchDefaults } from "./devLaunch.ts";
 
 const defaults: DevLaunchDefaults = { model: "opus", claudeCodeModel: null, isSingleCommit: false, isFastlaneForced: false };
 
@@ -24,5 +24,15 @@ describe("devLaunchFlags", () => {
   it("gives the options in pilot's order", () => {
     expect(devLaunchFlags({ noBrowser: true, singleCommit: true, lane: "fastlane", mockup: true, model: "haiku" })).toEqual(["--mockup", "--fastlane", "--single-commit", "--no-browser"]);
     expect(devLaunchFlags(undefined)).toEqual([]);
+  });
+});
+
+describe("the place of an « Action suivante » (sessions-live FR-149)", () => {
+  it("holds « Modèle » while « Dans cette session » is chosen, and sends no model there", () => {
+    expect(heldModelReason("here")).toBe("La session garde son modèle");
+    expect(heldModelReason("new")).toBeNull();
+    expect(heldModelReason(undefined)).toBeNull();
+    expect(devLaunchOf({ ...EMPTY_DEV_LAUNCH, model: "haiku", noBrowser: true }, defaults, "here")).toEqual({ noBrowser: true });
+    expect(devLaunchOf({ ...EMPTY_DEV_LAUNCH, model: "haiku" }, defaults, "new")).toEqual({ model: "haiku" });
   });
 });

@@ -1,18 +1,20 @@
 import { useState, type ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { Dropdown, DropdownNote } from "../../../shared/ui/Dropdown.tsx";
+import { Dropdown, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
+import { CheckIcon } from "../../../shared/ui/icons.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import { launchModelOf, modelLabel, optionOf, presetModelOptions } from "../../settings/ui/launchModels.ts";
-import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, type DevLane, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm } from "./devLaunch.ts";
+import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, heldModelReason, type DevLane, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm, type DevPlace } from "./devLaunch.ts";
 import styles from "./DevLaunchButton.module.css";
 
 // `workbench` FR-53: a dev launch button made double: its main part launches with the defaults (`launch` undefined), its
 // chevron opens the launch settings of this launch only, reset at each opening. `isDetailsOnly`: Modèle, single commit
 // and no browser alone (the launcher's « Lancer… », FR-37, whose line holds the lane). `isBlocked`: focusable, its reason
-// read (`bugs` FR-11), the menu shut; `disabled`: both parts disabled.
+// read (`bugs` FR-11), the menu shut; `disabled`: both parts disabled. `place`: an « Action suivante » (sessions-live
+// FR-149), launched where FR-66 says, « Modèle » held in this session.
 export function DevLaunchButton({
   label,
   icon,
@@ -27,6 +29,7 @@ export function DevLaunchButton({
   defaults,
   summary,
   isDetailsOnly = false,
+  place,
   onLaunch,
 }: {
   label: string;
@@ -41,20 +44,28 @@ export function DevLaunchButton({
   describedBy?: string | undefined;
   // Unread settings: the chevron stays shut.
   defaults: DevLaunchDefaults | undefined;
-  // What goes, as the menu's grey line starts it: « Confié à l'agent dev : « #47 … » ».
-  summary: string;
+  // What goes, as the menu's grey line starts it: « Confié à l'agent dev : « #47 … » »; a function: the whole line, of
+  // the choices made and the place picked.
+  summary: string | ((launch: DevLaunch | undefined, place: DevPlace | undefined) => string);
   isDetailsOnly?: boolean;
-  onLaunch(launch: DevLaunch | undefined): void;
+  // `initial`: the default place; `choice`: FR-66's two places at the menu's top, the default chosen (the detail).
+  place?: { initial: DevPlace; choice?: { hereReason: string | null; items: Record<DevPlace, { label: string; hint: string }>; launchLabels: Record<DevPlace, string> } };
+  onLaunch(launch: DevLaunch | undefined, place: DevPlace | undefined): void;
 }) {
   const [isOpen, setOpen] = useState(false);
   const [form, setForm] = useState<DevLaunchForm>(EMPTY_DEV_LAUNCH);
+  const [picked, setPicked] = useState<DevPlace | undefined>(place?.initial);
   const set = (change: Partial<DevLaunchForm>) => setForm((f) => ({ ...f, ...change }));
   const isShut = disabled || isBlocked || defaults === undefined;
   const toggle = () => {
-    if (!isOpen) setForm(EMPTY_DEV_LAUNCH);
+    if (!isOpen) {
+      setForm(EMPTY_DEV_LAUNCH);
+      setPicked(place?.initial);
+    }
     setOpen(!isOpen);
   };
-  const launch = defaults && devLaunchOf(form, defaults);
+  const launch = defaults && devLaunchOf(form, defaults, picked);
+  const modelHeld = heldModelReason(picked);
   // The options as pilot reads them, then the model.
   const tail = [devLaunchFlags(launch).join(" "), ...(launch?.model === undefined || defaults === undefined ? [] : [modelLabel(launch.model, defaults.claudeCodeModel)])].filter((part) => part !== "");
   const lanes: { value: DevLane; label: string; disabled?: boolean; title?: string }[] = [
@@ -73,7 +84,7 @@ export function DevLaunchButton({
         aria-label={ariaLabel}
         aria-describedby={describedBy}
         onClick={() => {
-          if (!isBlocked) onLaunch(undefined);
+          if (!isBlocked) onLaunch(undefined, place?.initial);
         }}
       >
         {icon}
@@ -95,6 +106,21 @@ export function DevLaunchButton({
       >
         {defaults && (
           <div className={styles.menu}>
+            {place?.choice && (
+              <>
+                {(["here", "new"] as const).map((p) => (
+                  <DropdownItem
+                    key={p}
+                    icon={picked === p ? <CheckIcon /> : null}
+                    label={place.choice?.items[p].label ?? ""}
+                    hint={p === "here" ? (place.choice?.hereReason ?? place.choice?.items.here.hint) : place.choice?.items.new.hint}
+                    disabled={p === "here" && place.choice?.hereReason !== null}
+                    onSelect={() => setPicked(p)}
+                  />
+                ))}
+                <DropdownSeparator />
+              </>
+            )}
             <DropdownNote>{t("workbench.devLaunch.note")}</DropdownNote>
             {!isDetailsOnly && (
               <>
@@ -114,7 +140,12 @@ export function DevLaunchButton({
             )}
             <label className={styles.model}>
               <span className={styles.name}>{t("workbench.devLaunch.model")}</span>
-              <Select value={optionOf(form.model === undefined ? defaults.model : form.model)} onChange={(event) => set({ model: launchModelOf(event.target.value) })}>
+              <Select
+                value={optionOf(modelHeld !== null || form.model === undefined ? defaults.model : form.model)}
+                disabled={modelHeld !== null}
+                title={modelHeld ?? undefined}
+                onChange={(event) => set({ model: launchModelOf(event.target.value) })}
+              >
                 {presetModelOptions(defaults.claudeCodeModel, defaults.model).map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -122,6 +153,7 @@ export function DevLaunchButton({
                 ))}
               </Select>
             </label>
+            {modelHeld !== null && <p className={styles.held}>{modelHeld}</p>}
             <div className={styles.row}>
               <Switch
                 label={t("workbench.devLaunch.singleCommit")}
@@ -138,11 +170,15 @@ export function DevLaunchButton({
               <span className={styles.hint}>{t("workbench.devLaunch.noBrowserHint")}</span>
             </div>
             <div className={styles.foot}>
-              <p className={styles.summary}>
-                {summary}
-                {tail.length > 0 && <b> {tail.join(" · ")}</b>}
-                {!isDetailsOnly && form.lane === "agent" && ` · ${t("workbench.devLaunch.agentPicks")}`}
-              </p>
+              {typeof summary === "function" ? (
+                <p className={styles.summary}>{summary(launch, picked)}</p>
+              ) : (
+                <p className={styles.summary}>
+                  {summary}
+                  {tail.length > 0 && <b> {tail.join(" · ")}</b>}
+                  {!isDetailsOnly && form.lane === "agent" && ` · ${t("workbench.devLaunch.agentPicks")}`}
+                </p>
+              )}
               <div className={styles.buttons}>
                 <Button variant="quiet" size="sm" onClick={() => setForm(EMPTY_DEV_LAUNCH)}>
                   {t("workbench.devLaunch.reset")}
@@ -153,10 +189,10 @@ export function DevLaunchButton({
                   size="sm"
                   onClick={() => {
                     setOpen(false);
-                    onLaunch(launch);
+                    onLaunch(launch, picked);
                   }}
                 >
-                  {label}
+                  {picked !== undefined && place?.choice ? place.choice.launchLabels[picked] : label}
                 </Button>
               </div>
             </div>

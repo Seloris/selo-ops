@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
-import { tokensSchema } from "../sessions/sessions.schema.js";
+import { devLaunchSchema, tokensSchema } from "../sessions/sessions.schema.js";
 import { PRESETS, TARGET_KINDS } from "./questions.prompt.js";
 
 export const QUESTION_TEXT_MAX = 2000;
@@ -89,8 +89,8 @@ export const askQuestionSchema = z
 
 export const questionParamsSchema = z.object({ id: z.string().min(1) });
 export const proposalParamsSchema = questionParamsSchema.extend({ index: z.coerce.number().int().min(0).max(99) });
-// `researcher` BR-04: « Oui » or « Non ».
-export const settleProposalSchema = z.strictObject({ isAccepted: z.boolean() }).meta({ id: "SettleProposal" });
+// `researcher` BR-04: « Oui » or « Non »; the launch choices taken by a « Oui » on a « Développement » alone (`dev-agent` BR-12).
+export const settleProposalSchema = z.strictObject({ isAccepted: z.boolean(), launch: devLaunchSchema.optional() }).meta({ id: "SettleProposal" });
 
 // `researcher` BR-06, `sessions-live` FR-135: a research's question on the whole project.
 export const researchSchema = z.strictObject({ text: z.string().trim().min(1).max(QUESTION_TEXT_MAX) }).meta({ id: "Research" });

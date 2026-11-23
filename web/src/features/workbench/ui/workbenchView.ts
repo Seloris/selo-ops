@@ -78,7 +78,6 @@ const REFUSALS: Record<string, MessageKey> = {
   agent_busy: "workbench.error.agentBusy",
   tickets_unreadable: "workbench.error.ticketsUnreadable",
   tickets_write_failed: "workbench.error.ticketsWriteFailed",
-  idea_not_accepted: "workbench.error.ideaNotAccepted",
   suggest_failed: "workbench.error.suggestFailed",
   suggest_timeout: "workbench.error.suggestTimeout",
 };

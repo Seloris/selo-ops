@@ -8,7 +8,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import { presenceOf } from "../sessions/sessions.bugmonitor.js";
 import type { DevAgents } from "../sessions/sessions.devagents.js";
 import { messageOf } from "../sessions/sessions.orchestrators.js";
-import type { Agent, ConversationMessage, Session, SessionsResponse } from "../sessions/sessions.schema.js";
+import type { Agent, ConversationMessage, DevLaunch, Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import type { QaHandoffRepository, QaRunRepository } from "./qa.repository.js";
 import { QA_SEVERITIES, qaCheckSchema, type LaunchQa, type QaCheck, type QaRunDetail, type QaRunView } from "./qa.schema.js";
@@ -188,14 +188,14 @@ export function createQaService({
     },
 
     // `workbench` FR-32: a « KO » check of the report as it reads now, handed once; the claim released when the hand-off fails.
-    async handOff(projectId: string, runId: string, index: number): Promise<{ devAgentId: string }> {
+    async handOff(projectId: string, runId: string, index: number, launch?: DevLaunch): Promise<{ devAgentId: string }> {
       const run = await findRun(projectId, runId);
       const check = (await detailOf(run)).report?.checks[index];
       if (check === undefined) throw new NotFoundError("Check", index);
       if (check.verdict !== "failed") throw new ConflictError("qa_check_not_failed", "Only a « KO » check is handed to the dev agent");
       if (!(await handoffs.claim({ sessionId: runId, checkIndex: index, handedAt: clock.now() }))) throw new ConflictError("already_handed", "This check was handed to the dev agent already");
       try {
-        return await devAgents.handOff(projectId, { request: qaFixRequestOf({ sessionId: run.agentSessionId ?? run.sessionId, check }) });
+        return await devAgents.handOff(projectId, { request: qaFixRequestOf({ sessionId: run.agentSessionId ?? run.sessionId, check }), ...(launch === undefined ? {} : { launch }) });
       } catch (error) {
         await handoffs.release(runId, index);
         throw error;

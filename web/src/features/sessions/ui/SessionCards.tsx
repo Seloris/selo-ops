@@ -7,8 +7,9 @@ import { agentOf, isLaunch, isOpen, isTodo, type Session, type TreeNode } from "
 import { AgentButtons } from "./AgentControls.tsx";
 import { agentClassOf } from "./agentsStrip.ts";
 import { PinButton, NotifySwitch, hasNotifySwitch } from "./PinControls.tsx";
-import { LaunchedMark, StartNextButton } from "./NextAction.tsx";
-import { launchedNextOf } from "./nextLaunched.ts";
+import { DevNextButton, LaunchedMark, StartNextButton } from "./NextAction.tsx";
+import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
+import { launchChoiceOf } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField } from "./InlineReply.tsx";
 import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
@@ -150,7 +151,18 @@ export function SessionCards({
             {isNextOpen && next && (
               <div className={styles.command}>
                 <CommandBox command={next} copyLabel={t("sessions.actions.copy")} onCopy={() => actions.onCopyNext(s)}>
-                  {actions.onStartNext && <StartNextButton onClick={() => actions.onStartNext?.(s)} />}
+                  {actions.onStartNext &&
+                    (isDevCommand(next) ? (
+                      <DevNextButton
+                        command={next}
+                        choice={launchChoiceOf(s, true) ?? { place: "new", hereReason: null }}
+                        defaults={actions.launchDefaults}
+                        isPending={false}
+                        onLaunch={(place, launch) => actions.onStartNext?.(s, next, place, launch)}
+                      />
+                    ) : (
+                      <StartNextButton onClick={() => actions.onStartNext?.(s)} />
+                    ))}
                 </CommandBox>
                 {launched && <LaunchedMark launch={launched} now={now} />}
               </div>
