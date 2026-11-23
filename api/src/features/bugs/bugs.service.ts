@@ -21,6 +21,10 @@ interface Entry {
 // `bug-monitor` BR-09: each bug's fix session, in Selo Ops' own data, never in the monitor's file.
 const FIX_SESSIONS = "bugFixSessions";
 const fixSessionsSchema = z.record(z.string(), bugFixSessionSchema);
+// `dev-agent` BR-10: when each bug's fix was sent to the dev agent, until its fix session starts; a hand-off refused 30 min.
+const FIXES_SENT = "devAgentFixesSent";
+const fixesSentSchema = z.record(z.string(), z.string());
+const FIX_SENT_GUARD_MS = 30 * 60_000;
 
 // `bugs` FR-01 to FR-06, `bug-monitor` BR-06 to BR-09: the monitor's bug list, read on each request; a bug sent to the
 // monitor, its status set by hand, its fix launched from Selo Ops.
@@ -112,6 +116,8 @@ export function createBugService({
     const { [id]: dropped, ...rest } = await fixSessions();
     if (dropped !== undefined) await appSettings.write(FIX_SESSIONS, rest);
   };
+  const fixesSent = async () => fixesSentSchema.safeParse(await appSettings.read(FIXES_SENT)).data ?? {};
+  const isGuarded = (sentAt: string) => clock.now().getTime() - Date.parse(sentAt) < FIX_SENT_GUARD_MS;
 
   return {
     async list(): Promise<BugsResponse> {
@@ -165,11 +171,26 @@ export function createBugService({
       if (projects.projectIdOf(root) !== projectId) throw new BusinessRuleError("bug_fix_elsewhere", "A bug's fix runs in Selo Ops' own project");
     },
 
+    // `dev-agent` BR-10: a fix sent to the dev agent, its fix session not started, refused for 30 minutes.
+    async assertFixNotSent(id: string): Promise<void> {
+      const sentAt = (await fixesSent())[id];
+      if (sentAt !== undefined && isGuarded(sentAt)) throw new ConflictError("already_queued", "A fix of this bug was sent to the dev agent and its session has not started yet");
+    },
+
+    // The marks past their guard pruned as the new ones are written.
+    async markFixesSent(ids: string[]): Promise<void> {
+      const at = clock.now().toISOString();
+      const kept = Object.fromEntries(Object.entries(await fixesSent()).filter(([, sentAt]) => isGuarded(sentAt)));
+      await appSettings.write(FIXES_SENT, { ...kept, ...Object.fromEntries(ids.map((id) => [id, at])) });
+    },
+
     // `bug-monitor` BR-09: once its fix session started, the bug turns « lancé » and that session is kept; a status the
     // person set during the launch stays.
     async fixLaunched(id: string, session: { sessionId: string | null; title: string }): Promise<void> {
       const entry = entryById(id);
       if (entry.bug.status === "open") setStatusOf(entry, "launched");
+      const { [id]: sent, ...stillSent } = await fixesSent();
+      if (sent !== undefined) await appSettings.write(FIXES_SENT, stillSent);
       if (session.sessionId === null) return;
       const fix = { sessionId: session.sessionId, title: session.title, launchedAt: clock.now().toISOString() };
       await appSettings.write(FIX_SESSIONS, { ...(await fixSessions()), [id]: fix });

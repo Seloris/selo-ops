@@ -166,8 +166,10 @@ export const landingsResponseSchema = z
   })
   .meta({ id: "LandingsResponse" });
 
-// `workbench` FR-34: the land events added to the dev agent's queue (0 when they all wait there already), and whether the dev agent « Arrêtée » was resumed.
-export const relaunchResponseSchema = z.object({ count: z.number().int(), isResumed: z.boolean() }).meta({ id: "RelaunchResponse" });
+// `workbench` FR-34: the land events added to the dev agent's queue (0 when they all wait there already; every entry
+// waiting when a question holds them), whether the dev agent « Arrêtée » was resumed, and whether its question tool's
+// wait holds them until the person answers it (`session` BR-54).
+export const relaunchResponseSchema = z.object({ count: z.number().int(), isResumed: z.boolean(), isHeldByQuestion: z.boolean() }).meta({ id: "RelaunchResponse" });
 
 // `project` BR-08: one idea of `.planning/ideas.md`, in the file's order.
 export const ideaSchema = z

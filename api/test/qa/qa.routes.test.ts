@@ -420,7 +420,7 @@ describe("qa routes", () => {
 
       // Assert
       expect(res.status).toBe(202);
-      expect(res.body).toEqual({ devAgentId: DEV_ID });
+      expect(res.body).toEqual({ devAgentId: DEV_ID, isHeld: false });
       expect(again.status).toBe(409);
       expect((again.body as ProblemDetails).code).toBe("already_handed");
       const [queue] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));

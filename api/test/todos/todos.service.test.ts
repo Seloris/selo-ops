@@ -46,7 +46,7 @@ describe("todo estimate", () => {
     createTodoService({
       projects: { rootOf: () => root },
       runner,
-      devAgents: { handOff: () => Promise.resolve({ devAgentId: "dev" }) },
+      devAgents: { handOff: () => Promise.resolve({ devAgentId: "dev", isHeld: false }) },
       clock: createTestClock(),
       estimateRuns,
       estimateTimeoutMs,
@@ -154,7 +154,7 @@ describe("todo estimate", () => {
         handOff: () => {
           rmSync(file);
           mkdirSync(file);
-          return Promise.resolve({ devAgentId: "dev" });
+          return Promise.resolve({ devAgentId: "dev", isHeld: false });
         },
       },
       clock: createTestClock(),

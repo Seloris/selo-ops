@@ -26,6 +26,8 @@ export const todoItemSchema = z
   })
   .meta({ id: "TodoItem" });
 export const todosResponseSchema = z.object({ items: z.array(todoItemSchema) }).meta({ id: "TodosResponse" });
+// `workbench` FR-22: `isHeld` when the dev agent switched off or « En pause » keeps it until it is resumed (`dev-agent` BR-10).
+export const launchedTodoSchema = todoItemSchema.extend({ isHeld: z.boolean() }).meta({ id: "LaunchedTodo" });
 
 const titleSchema = z
   .string()
@@ -53,6 +55,7 @@ export const ideaConvertBodySchema = z
 export const ideaBodySchema = z.strictObject({ text: z.string().trim().min(1).max(2000) }).meta({ id: "IdeaInput" });
 
 export type TodoItemView = z.infer<typeof todoItemSchema>;
+export type LaunchedTodo = z.infer<typeof launchedTodoSchema>;
 export type TodoInput = z.infer<typeof todoBodySchema>;
 export type TodoPatch = z.infer<typeof todoPatchSchema>;
 export type IdeaToConvert = z.infer<typeof ideaConvertBodySchema>;
@@ -118,9 +121,9 @@ registry.registerPath({
   summary: "Hand a to-do item to the project's dev agent, then record the day",
   request: { params: todoParamsSchema },
   responses: {
-    200: item("The item, launched"),
+    200: { description: "The item, launched, and whether the dev agent only keeps it until it is resumed", ...json(launchedTodoSchema) },
     404: problem("No such project, or no such item"),
-    409: problem("The item was already launched (already_launched), or the project has no dev agent (no_dev_agent)"),
+    409: problem("The item was already launched (already_launched), its work already waits for the dev agent (already_queued), or the project has no dev agent (no_dev_agent)"),
   },
 });
 

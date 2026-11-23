@@ -12,7 +12,7 @@ import type { QuestionRunner } from "../questions/questions.runner.js";
 import type { DevAgentWork } from "../sessions/sessions.schema.js";
 import { appended, itemsOf, readTodos, withItem, withoutItem, writeAtomically, writeTodos, type TodoDoc, type TodoItem } from "./todos.file.js";
 import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "./todos.estimate.js";
-import type { IdeaInput, IdeaToConvert, TodoInput, TodoItemView, TodoPatch } from "./todos.schema.js";
+import type { IdeaInput, IdeaToConvert, LaunchedTodo, TodoInput, TodoItemView, TodoPatch } from "./todos.schema.js";
 
 const TITLE_CUT = 80;
 // `project` BR-09: the ideas file's whole-app scope.
@@ -44,7 +44,7 @@ export function createTodoService({
   projects: Pick<ProjectService, "rootOf">;
   // `todo` BR-02: Claude Code on Haiku with no tool in the server, a fake in the tests and the demo.
   runner: QuestionRunner;
-  devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> };
+  devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string; isHeld: boolean }> };
   clock: Clock;
   // The session ids of the estimates running, so that Sessions live never lists their process as a session outside selo.
   estimateRuns: Set<string>;
@@ -137,8 +137,8 @@ export function createTodoService({
       update(root, (doc) => withoutItem(doc, id));
     },
 
-    // BR-04: handed once, then the day recorded; a launch in flight counts as launched.
-    launch: async (projectId: string, id: string): Promise<TodoItemView> => {
+    // BR-04: handed once, then the day recorded; a launch in flight counts as launched; `isHeld` from the hand-off.
+    launch: async (projectId: string, id: string): Promise<LaunchedTodo> => {
       const root = projects.rootOf(projectId);
       const item = find(root, id);
       const key = keyOf(root, id);
@@ -146,7 +146,7 @@ export function createTodoService({
       launching.add(key);
       try {
         const origin = { kind: "todo" as const, key: id };
-        await devAgents.handOff(projectId, item.description === null ? { request: item.title, origin } : { title: item.title, request: item.description, origin });
+        const { isHeld } = await devAgents.handOff(projectId, item.description === null ? { request: item.title, origin } : { title: item.title, request: item.description, origin });
         const launchedOn = clock.now().toISOString().slice(0, 10);
         try {
           update(root, (doc) => {
@@ -157,9 +157,24 @@ export function createTodoService({
           // The dev agent has it already: a refusal now would invite a second hand-off (BR-04).
           console.error(`todo ${id} launch not recorded:`, error instanceof Error ? error.message : error);
         }
-        return view(root, { ...item, launchedOn });
+        return { ...view(root, { ...item, launchedOn }), isHeld };
       } finally {
         launching.delete(key);
+      }
+    },
+
+    // BR-04: the items whose event was dropped unsent (their dev agent archived or forgotten) read not launched again; a
+    // project or an item gone is skipped.
+    release: (items: { projectId: string; key: string }[]): void => {
+      for (const { projectId, key } of items) {
+        try {
+          update(projects.rootOf(projectId), (doc) => {
+            const current = itemsOf(doc).find((i) => i.id === key);
+            return current === undefined || current.launchedOn === null ? doc : withItem(doc, { ...current, launchedOn: null });
+          });
+        } catch (error) {
+          console.error(`todo ${key} not released:`, error instanceof Error ? error.message : error);
+        }
       }
     },
 

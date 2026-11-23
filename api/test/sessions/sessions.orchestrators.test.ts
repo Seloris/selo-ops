@@ -90,6 +90,22 @@ describe("eventsPromptOf", () => {
     expect(sent).toBeLessThanOrEqual(eventsPromptOf(events).sent);
     expect(eventsPromptOf(events.slice(0, sent + 1), DEV_AGENT_REMINDER).sent).toBe(sent);
   });
+
+  it("sends a 50-entry train in one dev agent's prompt, each entry listed once, its subjects cut to fit", () => {
+    // Arrange (`session` BR-56's cap)
+    const entries = Array.from({ length: 50 }, (_, i) => ({ worktree: `feature-number-${String(i).padStart(2, "0")}`, sha: "a1b2c3d", branch: `worktree-feature-number-${String(i).padStart(2, "0")}`, subject: `feat(home): ${"s".repeat(400)}` }));
+    const train: OrchestratorEvent = { train: { entries, how: "ask" } };
+
+    // Act
+    const { prompt, sent } = eventsPromptOf([train], DEV_AGENT_REMINDER);
+
+    // Assert
+    expect(sent).toBe(1);
+    expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
+    expect(prompt.match(/- worktree feature-number-07,/g)).toHaveLength(1);
+    expect(prompt).toContain(`"landing":${JSON.stringify(entries.map((e) => e.worktree))}`);
+    expect(prompt).toContain("feature-number-49, in this order");
+  });
 });
 
 // `session` BR-48: the children an events prompt gives as waiting on the person.

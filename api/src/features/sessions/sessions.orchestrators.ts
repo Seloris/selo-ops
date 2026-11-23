@@ -27,8 +27,11 @@ const trainEventSchema = z.object({
   train: z.object({ entries: z.array(z.object({ worktree: z.string(), sha: z.string(), branch: z.string(), subject: z.string() })), how: z.enum(["now", "ask"]) }),
 });
 // `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
+// `origin`: the idea, bug or to-do item it was made from, its project id kept since the dev agent's record is forgotten
+// before its queue is dropped (`todo` BR-04); absent from a queue stored before it.
+const workOriginSchema = z.object({ kind: z.enum(["idea", "bug", "todo"]), key: z.string(), projectId: z.string() });
 const workEventSchema = z.object({
-  work: z.object({ request: z.string(), bugId: z.string().nullable() }),
+  work: z.object({ request: z.string(), bugId: z.string().nullable(), origin: workOriginSchema.optional() }),
 });
 // A queue stored before the land events (a child's `landing` branch) still parses: that key is dropped.
 const eventSchema = z.union([landEventSchema, trainEventSchema, workEventSchema, childEventSchema]);
@@ -36,6 +39,7 @@ export type ChildEvent = z.infer<typeof childEventSchema>;
 export type LandEvent = z.infer<typeof landEventSchema>;
 export type TrainEvent = z.infer<typeof trainEventSchema>;
 export type WorkEvent = z.infer<typeof workEventSchema>;
+export type WorkOrigin = z.infer<typeof workOriginSchema>;
 export type OrchestratorEvent = z.infer<typeof eventSchema>;
 // Each orchestrator's events not sent yet, oldest first, kept across restarts.
 const queueSchema = z.record(z.string(), z.array(eventSchema));
@@ -90,7 +94,24 @@ const LAND_HOW: Record<LandEvent["land"]["how"], string> = {
 };
 // The request is the whole work: cut only past what a launch's command takes.
 const WORK_MAX = 10_000;
-const eventLines = (e: OrchestratorEvent, index: number) =>
+const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+// `session` BR-42, BR-56: a train's entries listed once, their subjects cut to fit `budget`, then dropped, then the
+// branches, so that a 50-entry train always sends; the worktrees, the body and the command stay whole for the launch.
+const trainLines = (t: TrainEvent["train"], index: number, budget: number) => {
+  const worktrees = t.entries.map((x) => x.worktree);
+  const head = `${String(index + 1)}. Release train of ${String(t.entries.length)} landing entries · ready`;
+  const tail = `   Release train: ${LAND_HOW[t.how]} One landing child lands them all: its title ${trainTitleOf(worktrees)}, "landing":${JSON.stringify(worktrees)} added to its body, its command: ${landingCommandOf(worktrees)}`;
+  const linesWith = (subjectMax: number, isBranchShown = true) =>
+    [head, ...t.entries.map((x) => `   - worktree ${x.worktree}${isBranchShown ? `, branch ${cut(x.branch, ID_MAX)}` : ""}, commit ${cut(x.sha, ID_MAX)}${subjectMax > 0 ? `: ${cut(flat(x.subject), subjectMax)}` : ""}`), tail].join("\n");
+  const bare = linesWith(0);
+  const room = Math.min(REQUEST_MAX, Math.floor((budget - bare.length) / Math.max(1, t.entries.length)) - 2);
+  if (room >= 10) return linesWith(room);
+  if (bare.length <= budget) return bare;
+  // shortcut: 50 worktree names near their 100-character bound overflow even without branches, the command then cut;
+  // upgrade if seen.
+  return cut(linesWith(0, false), budget);
+};
+const eventLines = (e: OrchestratorEvent, index: number, budget: number) =>
   "work" in e
     ? [
         `${String(index + 1)}. Work the person handed you through Selo Ops${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
@@ -98,11 +119,7 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
         `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}; then tell the person.`,
       ].join("\n")
     : "train" in e
-    ? [
-        `${String(index + 1)}. Release train of ${String(e.train.entries.length)} landing entries · ready`,
-        ...e.train.entries.map((t) => `   - worktree ${cut(t.worktree, ID_MAX)}, branch ${cut(t.branch, ID_MAX)}, commit ${cut(t.sha, ID_MAX)}: ${cut(t.subject.replace(/\s+/g, " ").trim(), REQUEST_MAX)}`),
-        `   Release train: worktrees ${e.train.entries.map((t) => cut(t.worktree, ID_MAX)).join(", ")}: ${LAND_HOW[e.train.how]} One landing child lands them all: its title ${trainTitleOf(e.train.entries.map((t) => t.worktree))}, "landing":${JSON.stringify(e.train.entries.map((t) => t.worktree))} added to its body, its command: ${landingCommandOf(e.train.entries.map((t) => t.worktree))}`,
-      ].join("\n")
+    ? trainLines(e.train, index, budget)
     : "land" in e
     ? [
         `${String(index + 1)}. Landing entry ${cut(e.land.worktree, ID_MAX)} · ready`,
@@ -130,7 +147,8 @@ export function batchOf<E>(header: string, events: E[], linesOf: (event: E, inde
   return { prompt: `${prompt}${footer}`, sent };
 }
 
-export const eventsPromptOf = (events: OrchestratorEvent[], footer = "") => batchOf(HEADER, events, eventLines, footer);
+// One event's room once the header and the footer are counted: a train is cut to it.
+export const eventsPromptOf = (events: OrchestratorEvent[], footer = "") => batchOf(HEADER, events, (e, i) => eventLines(e, i, EVENTS_PROMPT_MAX - HEADER.length - footer.length - 1), footer);
 
 // `dev-agent` BR-04: the dev agents, kept and sent their events while closed, and the restatement ending their prompt.
 export interface DevAgentEvents {
@@ -171,9 +189,15 @@ export function storeOf<T>(appSettings: Pick<AppSettingsRepository, "read" | "wr
   };
 }
 
-// `workbench` FR-34: the same land, worktree, commit and how, already waiting in a queue.
+// `workbench` FR-34: the same land, worktree, commit and how, already waiting in a queue, alone or in a train.
 const isQueued = (events: OrchestratorEvent[], land: LandEvent["land"]) =>
-  events.some((e) => "land" in e && e.land.worktree === land.worktree && e.land.sha === land.sha && e.land.how === land.how);
+  events.some(
+    (e) =>
+      ("land" in e && e.land.worktree === land.worktree && e.land.sha === land.sha && e.land.how === land.how) ||
+      ("train" in e && e.train.how === land.how && e.train.entries.some((t) => t.worktree === land.worktree && t.sha === land.sha)),
+  );
+// `dev-agent` BR-10: the same idea, bug or to-do item of the same project.
+const isSameOrigin = (a: WorkOrigin | undefined, b: WorkOrigin) => a !== undefined && a.kind === b.kind && a.key === b.key && a.projectId === b.projectId;
 
 // Only the events sent, still first in the queue: those queued meanwhile stay.
 export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.slice(0, sent.length)) === JSON.stringify(sent) ? kept.slice(sent.length) : kept);
@@ -257,6 +281,8 @@ export function createOrchestratorEvents({
   stops,
   sessions,
   devAgents,
+  fixesSent,
+  worksDropped,
   clock,
   debounce,
 }: {
@@ -266,6 +292,10 @@ export function createOrchestratorEvents({
   stops: Pick<SessionStopRepository, "list">;
   sessions: Pick<SessionService, "reply" | "runlessRootOf" | "list">;
   devAgents: DevAgentEvents;
+  // `dev-agent` BR-10: the bugs whose fix was just sent, guarded until their fix session starts.
+  fixesSent: (bugIds: string[]) => Promise<unknown>;
+  // `todo` BR-04: the works dropped unsent with their orchestrator's queue, so that their items read not launched again.
+  worksDropped: (origins: WorkOrigin[]) => unknown;
   clock: Clock;
   debounce?: EventDebounce | undefined;
 }) {
@@ -283,8 +313,9 @@ export function createOrchestratorEvents({
   // An orchestrator with no event left leaves the queue.
   const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
   const inFlight = new Set<string>();
-  // `workbench` FR-34: the dev agents the person relaunched, sent their next batch past a question their turn ended on.
-  const relaunched = new Set<string>();
+  // `workbench` FR-34: the dev agents the person relaunched, sent their next batch past a question their turn ended on,
+  // with the run it ended: a reply (a new run) or any other state ends the pass.
+  const relaunched = new Map<string, string>();
 
   return {
     // `workbench` FR-04: the person's yes from the Dashboard Projet, an event of its own, kept while the dev agent is off.
@@ -293,7 +324,7 @@ export function createOrchestratorEvents({
     // `workbench` FR-34, `dev-agent` BR-07: the person's relaunch: each land not already waiting in the queue is added and
     // recorded as sent, so that the tick adds no second one; a dev agent « Arrêtée » that can take a reply is resumed as
     // « Reprendre » does (`sessions-live` FR-125), its events then sent by the tick; one at work gets them once its turn ends.
-    async relaunchLands(devAgentId: string, lands: { key: string; land: LandEvent["land"] }[]): Promise<{ added: number; isResumed: boolean }> {
+    async relaunchLands(devAgentId: string, lands: { key: string; land: LandEvent["land"] }[]): Promise<{ added: number; isResumed: boolean; isHeldByQuestion: boolean }> {
       let added = 0;
       await update((queue) => {
         const waiting = queue[devAgentId] ?? [];
@@ -303,30 +334,35 @@ export function createOrchestratorEvents({
       });
       await sent((before) => [...before, ...lands.map((l) => l.key).filter((k) => !before.includes(k))].slice(-LANDS_SENT_MAX));
       const session = (await sessions.list()).sessions.find((s) => s.id === devAgentId);
+      // `session` BR-54: its question tool's wait is never passed: they all go once the person answered it.
+      if (session?.replyBlock === "waiting") return { added: lands.length, isResumed: false, isHeldByQuestion: true };
       // A question its turn ended on is passed for the events waiting now, all of them sent again; never a later question.
       if (session?.state === "awaiting-answer" && session.canReply) {
-        relaunched.add(devAgentId);
-        return { added: lands.length, isResumed: false };
+        relaunched.set(devAgentId, session.runId);
+        return { added: lands.length, isResumed: false, isHeldByQuestion: false };
       }
-      if (session?.state !== "stopped" || !session.canReply) return { added, isResumed: false };
+      if (session?.state !== "stopped" || !session.canReply) return { added, isResumed: false, isHeldByQuestion: false };
       try {
         await sessions.reply(devAgentId, { prompt: `${AGENT_RESUME_TITLE}${devAgents.footer}`, runId: session.runId });
-        return { added, isResumed: true };
+        return { added, isResumed: true, isHeldByQuestion: false };
       } catch (error) {
         // A reply already on its way resumes it as well (as `dev-agent` BR-06's switch-on reads it).
-        if (error instanceof ConflictError && error.code === "reply_in_progress") return { added, isResumed: true };
+        if (error instanceof ConflictError && error.code === "reply_in_progress") return { added, isResumed: true, isHeldByQuestion: false };
         // The events stay queued: the tick sends them once it can be resumed.
         console.error(`dev agent ${devAgentId} not resumed for its relaunch:`, messageOf(error));
-        return { added, isResumed: false };
+        return { added, isResumed: false, isHeldByQuestion: false };
       }
     },
 
-    // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off; a bug's fix refused while one waits unsent,
-    // checked and added in one change of the store, so that two hand-offs at once never both pass.
+    // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off; an idea, a bug's fix or a to-do item refused
+    // while one of the same origin waits unsent, checked and added in one change of the store, so that two hand-offs at
+    // once never both pass.
     queueWork: (devAgentId: string, work: WorkEvent["work"]) =>
       update((queue) => {
-        if (work.bugId !== null && Object.values(queue).some((events) => events.some((e) => "work" in e && e.work.bugId === work.bugId)))
-          throw new ConflictError("already_queued", "A fix of this bug already waits for the dev agent");
+        const isWaiting = Object.values(queue).some((events) =>
+          events.some((e) => "work" in e && ((work.bugId !== null && e.work.bugId === work.bugId) || (work.origin !== undefined && isSameOrigin(e.work.origin, work.origin)))),
+        );
+        if (isWaiting) throw new ConflictError("already_queued", "The same work already waits for the dev agent");
         return { ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { work }] };
       }),
 
@@ -374,10 +410,14 @@ export function createOrchestratorEvents({
               return [];
             });
             for (const { devAgentId, event } of lands) added.push({ parentId: devAgentId, event });
+            const dropped: OrchestratorEvent[] = [];
             const queue = await update((before) => {
               const next: Queue = { ...before };
-              // `workbench` FR-34: a relaunch holds only while the events it queued wait.
-              for (const id of relaunched) if (before[id] === undefined) relaunched.delete(id);
+              // `workbench` FR-34: a relaunch holds only while the events it queued wait, on the run whose question it passed.
+              for (const [id, runId] of relaunched) {
+                const s = byId.get(id);
+                if (before[id] === undefined || s?.runId !== runId || s.state !== "awaiting-answer") relaunched.delete(id);
+              }
               // `workbench` FR-34: a land a relaunch queued meanwhile is never queued twice.
               for (const { parentId, event } of added) if (!("land" in event) || !isQueued(next[parentId] ?? [], event.land)) next[parentId] = [...(next[parentId] ?? []), event];
               for (const id of Object.keys(next)) {
@@ -393,10 +433,22 @@ export function createOrchestratorEvents({
                   interrupted.add(`${id}:${orchestrator.runId}`);
                   console.error(`orchestrator ${id} closed by a reply's own stop with no resume: its events are tried again`);
                 }
-                if (orchestrator === undefined ? missing.get(id)! >= MISSING_TICKS : orchestrator.isArchived || (orchestrator.isClosed && !isHeldByReply)) delete next[id];
+                if (orchestrator === undefined ? missing.get(id)! >= MISSING_TICKS : orchestrator.isArchived || (orchestrator.isClosed && !isHeldByReply)) {
+                  dropped.push(...(next[id] ?? []));
+                  delete next[id];
+                }
               }
               return next;
             });
+            // `todo` BR-04: never costs the tick its sends.
+            const droppedOrigins = dropped.flatMap((e) => ("work" in e && e.work.origin !== undefined ? [e.work.origin] : []));
+            if (droppedOrigins.length > 0) {
+              try {
+                await worksDropped(droppedOrigins);
+              } catch (error) {
+                console.error("dropped works not released:", messageOf(error));
+              }
+            }
             // Recorded once queued: a lost landing is worse than a second one.
             if (lands.length > 0) await sent((before) => [...before, ...lands.flatMap((l) => l.keys)].slice(-LANDS_SENT_MAX));
             // The CLI mode off keeps them, quietly: a reply would refuse.
@@ -407,14 +459,24 @@ export function createOrchestratorEvents({
               // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
               const orchestrator: Recipient | undefined = byId.get(id) ?? (isDevAgent && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
               // `workbench` FR-34: the person's relaunch moves the queue past a question its turn ended on (`session` BR-42).
-              const isPastQuestion = relaunched.has(id) && orchestrator?.state === "awaiting-answer";
+              const isPastQuestion = orchestrator !== undefined && relaunched.get(id) === orchestrator.runId && orchestrator.state === "awaiting-answer";
               if (orchestrator === undefined || disabledIds.has(id) || !isReady(isPastQuestion ? { ...orchestrator, state: "turn-ended" } : orchestrator, events)) continue;
               const { prompt, sent } = eventsPromptOf(events, isDevAgent ? devAgents.footer : "");
+              // `session` BR-42: a prompt holding no event is never sent.
+              if (sent === 0) {
+                console.error(`orchestrator ${id}'s oldest event does not fit a prompt: not sent`);
+                continue;
+              }
               const sentEvents = events.slice(0, sent);
+              const bugIds = sentEvents.flatMap((e) => ("work" in e && e.work.bugId !== null ? [e.work.bugId] : []));
               void sender.send(orchestrator, prompt, () => {
                 // Only the relaunch this batch passed: one made while it was on its way still holds.
                 if (isPastQuestion) relaunched.delete(id);
-                return Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) }))]);
+                return Promise.all([
+                  update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })),
+                  relays((r) => ({ ...r, [id]: relayedOf(sentEvents) })),
+                  ...(bugIds.length > 0 ? [fixesSent(bugIds)] : []),
+                ]);
               });
             }
           } catch (error) {

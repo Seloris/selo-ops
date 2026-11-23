@@ -1539,10 +1539,14 @@
         "properties": {
           "devAgentId": {
             "type": "string"
+          },
+          "isHeld": {
+            "type": "boolean"
           }
         },
         "required": [
-          "devAgentId"
+          "devAgentId",
+          "isHeld"
         ]
       },
       "DevAgentWork": {
@@ -3117,11 +3121,15 @@
           },
           "isResumed": {
             "type": "boolean"
+          },
+          "isHeldByQuestion": {
+            "type": "boolean"
           }
         },
         "required": [
           "count",
-          "isResumed"
+          "isResumed",
+          "isHeldByQuestion"
         ]
       },
       "LaunchTrain": {
@@ -4916,6 +4924,72 @@
         },
         "additionalProperties": false
       },
+      "LaunchedTodo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "$ref": "#/components/schemas/TodoSize"
+          },
+          "weeklyPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiveHourPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "duration": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isSizeChosen": {
+            "type": "boolean"
+          },
+          "launchedOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isEstimating": {
+            "type": "boolean"
+          },
+          "isHeld": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "size",
+          "weeklyPercent",
+          "fiveHourPercent",
+          "duration",
+          "isSizeChosen",
+          "launchedOn",
+          "isEstimating",
+          "isHeld"
+        ]
+      },
       "IdeaToConvert": {
         "type": "object",
         "properties": {
@@ -6193,7 +6267,7 @@
             }
           },
           "409": {
-            "description": "The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent (already_queued), or the bug is not open (bug_not_open)",
+            "description": "The project has no dev agent (no_dev_agent), a work of the same origin already waits for the dev agent, or that bug's fix was sent and its session has not started yet (already_queued), or the bug is not open (bug_not_open)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9115,11 +9189,11 @@
         ],
         "responses": {
           "200": {
-            "description": "The item, launched",
+            "description": "The item, launched, and whether the dev agent only keeps it until it is resumed",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TodoItem"
+                  "$ref": "#/components/schemas/LaunchedTodo"
                 }
               }
             }
@@ -9135,7 +9209,7 @@
             }
           },
           "409": {
-            "description": "The item was already launched (already_launched), or the project has no dev agent (no_dev_agent)",
+            "description": "The item was already launched (already_launched), its work already waits for the dev agent (already_queued), or the project has no dev agent (no_dev_agent)",
             "content": {
               "application/problem+json": {
                 "schema": {

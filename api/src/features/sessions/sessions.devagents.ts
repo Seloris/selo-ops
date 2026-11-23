@@ -61,10 +61,10 @@ export function createDevAgents({
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
   orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork">;
-  bugs: Pick<BugService, "assertFixable">;
+  bugs: Pick<BugService, "assertFixable" | "assertFixNotSent">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
-  sessions: Pick<SessionService, "runlessRootOf">;
+  sessions: Pick<SessionService, "runlessRootOf" | "list">;
   clock: Clock;
 }) {
   const update = storeOf<DevAgentsState>(appSettings, STATE, stateSchema, {});
@@ -107,16 +107,22 @@ export function createDevAgents({
     },
 
     // BR-10, `workbench` FR-16, `bugs` FR-05: an idea or a bug's fix handed to the project's dev agent, which starts it as
-    // its child; a bug's fix once while its event waits unsent.
-    async handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> {
+    // its child; once per origin while its event waits unsent, a bug's fix also once sent until its fix session starts;
+    // `isHeld` when the dev agent switched off or « En pause » (BR-06, BR-09) keeps it until it is resumed.
+    async handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string; isHeld: boolean }> {
       projects.rootOf(projectId);
       const devAgentId = (await devAgentsByProjectOf(appSettings))[projectId];
       if (devAgentId === undefined) throw new ConflictError("no_dev_agent", "The project has no dev agent to hand the work to");
       const bugId = input.origin?.kind === "bug" ? input.origin.key : null;
-      if (bugId !== null) bugs.assertFixable(bugId, projectId);
+      if (bugId !== null) {
+        bugs.assertFixable(bugId, projectId);
+        await bugs.assertFixNotSent(bugId);
+      }
       const title = input.title?.trim() ?? "";
-      await orchestratorEvents.queueWork(devAgentId, { request: title === "" ? input.request : `${title}: ${input.request}`, bugId });
-      return { devAgentId };
+      const request = title === "" ? input.request : `${title}: ${input.request}`;
+      await orchestratorEvents.queueWork(devAgentId, input.origin === undefined ? { request, bugId } : { request, bugId, origin: { ...input.origin, projectId } });
+      const isPaused = (await sessions.list()).sessions.some((s) => s.id === devAgentId && s.state === "stopped" && s.isStopped);
+      return { devAgentId, isHeld: isPaused || (await isAgentDisabled(appSettings, projectId, "devAgent")) };
     },
 
     // sessions-live FR-103: each project's recorded dev agent.

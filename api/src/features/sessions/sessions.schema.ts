@@ -616,7 +616,8 @@ export const devAgentWorkBodySchema = z
   })
   .meta({ id: "DevAgentWork" });
 export type DevAgentWork = z.infer<typeof devAgentWorkBodySchema>;
-export const handedWorkSchema = z.object({ devAgentId: z.string() }).meta({ id: "HandedWork" });
+// `isHeld`: the dev agent switched off or « En pause » keeps it until it is resumed (`dev-agent` BR-06, BR-09).
+export const handedWorkSchema = z.object({ devAgentId: z.string(), isHeld: z.boolean() }).meta({ id: "HandedWork" });
 
 registry.registerPath({
   method: "post",
@@ -627,7 +628,7 @@ registry.registerPath({
     202: { description: "The work handed to the dev agent", content: { "application/json": { schema: handedWorkSchema } } },
     400: problem("An empty or too long request, a too long title, or an invalid origin"),
     404: problem("No such project, or no such bug"),
-    409: problem("The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent (already_queued), or the bug is not open (bug_not_open)"),
+    409: problem("The project has no dev agent (no_dev_agent), a work of the same origin already waits for the dev agent, or that bug's fix was sent and its session has not started yet (already_queued), or the bug is not open (bug_not_open)"),
     422: problem("A bug's fix handed in another project than Selo Ops' own (bug_fix_elsewhere)"),
   },
 });

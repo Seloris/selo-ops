@@ -11,7 +11,7 @@ import { AGENT_RESUME_TITLE, EVENTS_TITLE } from "../../src/features/sessions/se
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
-import { buildBug, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildBug, buildPendingFile, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `dev-agent` BR-01 to BR-05: one « dev » orchestrator per project, started on « Agent dev », kept for good, sent its
@@ -392,9 +392,9 @@ describe("dev agent", () => {
 
       // Assert
       expect(typed.status).toBe(202);
-      expect(typed.body).toEqual({ devAgentId: DEV_ID });
+      expect(typed.body).toEqual({ devAgentId: DEV_ID, isHeld: false });
       expect(idea.status).toBe(202);
-      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre: Ajoute un filtre", bugId: null } }, { work: { request: "Une idée", bugId: null } }] });
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre: Ajoute un filtre", bugId: null } }, { work: { request: "Une idée", bugId: null, origin: { kind: "idea", key: "2026-01-01-abc", projectId } } }] });
       expect(ctx.launches).toEqual([]);
     });
 
@@ -428,7 +428,7 @@ describe("dev agent", () => {
       // Assert
       expect([ok.status, twice.status].sort()).toEqual([202, 409]);
       expect([ok, twice].find((r) => r.status === 409)!.body.code).toBe("already_queued");
-      expect((await queued())[DEV_ID]).toEqual([{ work: { request: "Corrige", bugId: open.id } }]);
+      expect((await queued())[DEV_ID]).toEqual([{ work: { request: "Corrige", bugId: open.id, origin: { kind: "bug", key: open.id, projectId: seloOpsId } } }]);
       expect(notOpen.body.code).toBe("bug_not_open");
       expect(elsewhere.status).toBe(422);
     });
@@ -450,7 +450,116 @@ describe("dev agent", () => {
 
       // Assert
       expect(res.status).toBe(202);
-      expect((await queued())[DEV_ID]).toEqual([{ work: { request: expect.stringContaining("Corrige le tri. Read the session 4f0d") as unknown, bugId: bug.id } }]);
+      expect((await queued())[DEV_ID]).toEqual([{ work: { request: expect.stringContaining("Corrige le tri. Read the session 4f0d") as unknown, bugId: bug.id, origin: { kind: "bug", key: bug.id, projectId: seloOpsId } } }]);
+    });
+
+    it("refuses the same idea handed twice before the send with 409 already_queued, its title named once in the work", async () => {
+      // Arrange
+      await recordDevAgent();
+      const body = { title: "Thème sombre", request: "Un thème sombre pour la nuit.", origin: { kind: "idea", key: "2026-01-01-abc" } };
+
+      // Act
+      const results = await Promise.all([handOff(body), handOff(body)]);
+
+      // Assert
+      expect(results.map((r) => r.status).sort()).toEqual([202, 409]);
+      expect(results.find((r) => r.status === 409)!.body.code).toBe("already_queued");
+      expect((await queued())[DEV_ID]).toEqual([{ work: { request: "Thème sombre: Un thème sombre pour la nuit.", bugId: null, origin: { kind: "idea", key: "2026-01-01-abc", projectId } } }]);
+    });
+
+    it("answers isHeld for a dev agent switched off or « En pause », never for one at rest", async () => {
+      // Arrange
+      await open().expect(200);
+      file(DEV_ID, "turn-ended");
+
+      // Act
+      const atRest = await handOff({ request: "Une" }).expect(202);
+      await request(ctx.app).post(`/v1/sessions/${DEV_ID}/stop`).expect(204);
+      const paused = await handOff({ request: "Deux" }).expect(202);
+      file(DEV_ID, "turn-ended", { current: buildRun({ id: "run-2", phase: "turn-ended", request: DEV_AGENT_REQUEST }) });
+      await request(ctx.app).put(`/v1/projects/${projectId}/agents/devAgent`).send({ isEnabled: false });
+      const off = await handOff({ request: "Trois" }).expect(202);
+
+      // Assert
+      expect([atRest.body.isHeld, paused.body.isHeld, off.body.isHeld]).toEqual([false, true, true]);
+    });
+
+    it("releases the work of a dev agent « En pause » archived before its send: the to-do item reads not launched, the bug handed again", async () => {
+      // Arrange
+      const seloOpsId = seloOps();
+      const seloRoot = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      await open(seloOpsId).expect(200);
+      ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root: seloRoot, current: buildRun({ phase: "turn-ended", request: DEV_AGENT_REQUEST }) }));
+      await request(ctx.app).post(`/v1/sessions/${DEV_ID}/stop`).expect(204);
+      const bug = buildBug();
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      const { body: item } = await request(ctx.app).post(`/v1/projects/${seloOpsId}/todos`).send({ title: "Filtre" }).expect(201);
+      const launched = await request(ctx.app).post(`/v1/projects/${seloOpsId}/todos/${String(item.id)}/launch`).expect(200);
+      await handOff({ request: "Corrige", origin: { kind: "bug", key: bug.id } }, seloOpsId).expect(202);
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      await request(ctx.app).put(`/v1/sessions/${DEV_ID}/archive`).expect(204);
+      await watch.tick();
+      await watch.tick();
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [seloOpsId]: { sessionId: NEXT_DEV_ID, predecessors: [] } } }).onConflictDoUpdate({ target: appSettings.key, set: { value: { [seloOpsId]: { sessionId: NEXT_DEV_ID, predecessors: [] } } } });
+      const items = (await request(ctx.app).get(`/v1/projects/${seloOpsId}/todos`).expect(200)).body.items as { id: string; launchedOn: string | null }[];
+      const again = await request(ctx.app).post(`/v1/projects/${seloOpsId}/todos/${String(item.id)}/launch`);
+      const fix = await handOff({ request: "Corrige", origin: { kind: "bug", key: bug.id } }, seloOpsId);
+
+      // Assert
+      expect(launched.body.isHeld).toBe(true);
+      expect((await queued())[DEV_ID]).toBeUndefined();
+      expect(items.find((i) => i.id === item.id)?.launchedOn).toBeNull();
+      expect(again.status).toBe(200);
+      expect(fix.status).toBe(202);
+    });
+
+    describe("a bug's fix sent", () => {
+      const NEXT_RUN = buildRun({ id: "run-2", phase: "turn-ended", request: DEV_AGENT_REQUEST });
+      // The fix handed to Selo Ops' own dev agent and sent to it.
+      const sendFix = async () => {
+        const seloOpsId = seloOps();
+        await recordDevAgent(seloOpsId);
+        const seloRoot = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+        ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root: seloRoot, current: buildRun({ phase: "turn-ended", request: DEV_AGENT_REQUEST }) }));
+        const bug = buildBug();
+        ctx.bugs.write(`${bug.id}.json`, bug);
+        await handOff({ request: "Corrige", origin: { kind: "bug", key: bug.id } }, seloOpsId).expect(202);
+        await ctx.watch().tick();
+        await vi.waitFor(async () => expect(await queued()).toEqual({}));
+        ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root: seloRoot, current: NEXT_RUN }));
+        return { seloOpsId, seloRoot, bug, again: () => handOff({ request: "Corrige", origin: { kind: "bug", key: bug.id } }, seloOpsId) };
+      };
+
+      it("refuses a second hand-off with 409 until 30 minutes passed", async () => {
+        // Arrange
+        const { again } = await sendFix();
+
+        // Act
+        const soon = await again();
+        ctx.clock.set(new Date(ctx.clock.now().getTime() + 31 * 60_000).toISOString());
+        const later = await again();
+
+        // Assert
+        expect([soon.status, soon.body.code]).toEqual([409, "already_queued"]);
+        expect(later.status).toBe(202);
+      });
+
+      it("lifts the guard once its fix session starts, the bug reopened handed again", async () => {
+        // Arrange
+        const { seloRoot, seloOpsId, bug, again } = await sendFix();
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-5e1b", sessionId: CHILD_ID }));
+
+        // Act
+        await request(ctx.app).post(`/v1/projects/${seloOpsId}/sessions`).send({ folder: seloRoot, command: "/selo-flow:pilot Corrige", title: "Corrige", isAutoMode: true, parentSessionId: DEV_ID, bugId: bug.id }).expect(201);
+        await request(ctx.app).patch(`/v1/bugs/${bug.id}`).send({ status: "open" }).expect(200);
+        const res = await again();
+
+        // Assert
+        expect(res.status).toBe(202);
+      });
     });
 
     it("starts each child the dev agent launches at once, 201, whatever runs", async () => {
@@ -744,8 +853,8 @@ describe("dev agent", () => {
         await ctx.watch().tick();
 
         // Assert
-        expect(res.body).toEqual({ count: 1, isResumed: false });
-        expect(again.body).toEqual({ count: 0, isResumed: false });
+        expect(res.body).toEqual({ count: 1, isResumed: false, isHeldByQuestion: false });
+        expect(again.body).toEqual({ count: 0, isResumed: false, isHeldByQuestion: false });
         expect(await landsQueued()).toEqual([{ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "ask" } }]);
       });
 
@@ -808,7 +917,7 @@ describe("dev agent", () => {
         const res = await relaunch().expect(200);
 
         // Assert
-        expect(res.body).toEqual({ count: 1, isResumed: true });
+        expect(res.body).toEqual({ count: 1, isResumed: true, isHeldByQuestion: false });
         expect(ctx.resumes).toHaveLength(1);
         expect(ctx.resumes[0]!.prompt.startsWith(AGENT_RESUME_TITLE)).toBe(true);
         expect(await landsQueued()).toHaveLength(1);
@@ -828,7 +937,7 @@ describe("dev agent", () => {
         await watch.tick();
 
         // Assert
-        expect(res.body).toEqual({ count: 1, isResumed: false });
+        expect(res.body).toEqual({ count: 1, isResumed: false, isHeldByQuestion: false });
         await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
         expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: ask the person first`);
       });
@@ -848,6 +957,61 @@ describe("dev agent", () => {
         // Assert
         expect(ctx.resumes).toEqual([]);
         expect(await landsQueued()).toHaveLength(1);
+      });
+
+      it("keeps the events behind a later question once the person replied to the one the relaunch passed", async () => {
+        // Arrange
+        await arrange();
+        const dev = file(DEV_ID, "awaiting-answer", { current: buildRun({ phase: "awaiting-answer", request: DEV_AGENT_REQUEST, question: "Je supprime les worktrees mergés ?" }) });
+        entry();
+        await relaunch().expect(200);
+
+        // Act: the person's reply starts a new run, which ends on another question.
+        move(dev, "working", { current: buildRun({ id: "run-2", phase: "working", request: "oui" }) });
+        await ctx.watch().tick();
+        move(dev, "awaiting-answer", { current: buildRun({ id: "run-2", phase: "awaiting-answer", request: "oui", question: "Et la branche ?" }) });
+        await ctx.watch().tick();
+
+        // Assert
+        expect(ctx.resumes).toEqual([]);
+        expect(await landsQueued()).toHaveLength(1);
+      });
+
+      it("holds the events while the dev agent waits on its question tool: no resume, sent once the person answered", async () => {
+        // Arrange
+        await arrange();
+        const wait = buildPendingFile({ sessionId: DEV_ID, cwd: root });
+        ctx.seed.pending(wait);
+        entry();
+        expect((await list()).find((s) => s.id === DEV_ID)?.replyBlock).toBe("waiting");
+
+        // Act
+        const res = await relaunch().expect(200);
+        await ctx.watch().tick();
+        const before = ctx.resumes.length;
+        ctx.seed.pending({ ...wait, waiting: false });
+        nextRun();
+        await ctx.watch().tick();
+
+        // Assert
+        expect(res.body).toEqual({ count: 1, isResumed: false, isHeldByQuestion: true });
+        expect(before).toBe(0);
+        await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+        expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}`);
+      });
+
+      it("adds no land for an entry a queued train holds, its relaunch saying they wait already", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        await ctx.db.insert(appSettings).values({ key: "orchestratorEvents", value: { [DEV_ID]: [{ train: { entries: [{ worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter" }, { ...OTHER, subject: "feat(size): guide" }], how: "ask" } }] } });
+
+        // Act
+        const res = await relaunch().expect(200);
+
+        // Assert
+        expect(res.body).toEqual({ count: 0, isResumed: false, isHeldByQuestion: false });
+        expect(await landsQueued()).toEqual([]);
       });
 
       it.each([

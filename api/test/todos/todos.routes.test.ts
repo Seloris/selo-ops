@@ -113,9 +113,9 @@ describe("todos", () => {
 
       // Assert
       expect(launched.status).toBe(200);
-      expect(launched.body).toMatchObject({ id: item.id, launchedOn: "2026-11-19" });
+      expect(launched.body).toMatchObject({ id: item.id, launchedOn: "2026-11-19", isHeld: false });
       expect(readFile(".planning/todo.md")).toContain("- Launched: 2026-11-19");
-      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre: Par branche", bugId: null } }] });
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre: Par branche", bugId: null, origin: { kind: "todo", key: item.id, projectId: id } } }] });
       expect([again.status, again.body.code]).toEqual([409, "already_launched"]);
     });
 
@@ -143,7 +143,21 @@ describe("todos", () => {
       await request(ctx.app).post(`/v1/projects/${id}/todos/${String(item.id)}/launch`).expect(200);
 
       // Assert
-      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre", bugId: null } }] });
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre", bugId: null, origin: { kind: "todo", key: item.id, projectId: id } } }] });
+    });
+
+    it("answers isHeld while the dev agent is switched off, the item launched all the same", async () => {
+      // Arrange
+      await recordDevAgent();
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      await request(ctx.app).put(`/v1/projects/${id}/agents/devAgent`).send({ isEnabled: false });
+      const { body: item } = await add({ title: "Filtre" });
+
+      // Act
+      const res = await request(ctx.app).post(`/v1/projects/${id}/todos/${String(item.id)}/launch`).expect(200);
+
+      // Assert
+      expect(res.body).toMatchObject({ isHeld: true, launchedOn: expect.any(String) as unknown });
     });
 
     it("refuses with 409 no_dev_agent while the project has none, the item left unlaunched", async () => {

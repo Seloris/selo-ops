@@ -179,7 +179,7 @@ export function createQaService({
     },
 
     // `workbench` FR-32: a « KO » check of the report as it reads now, handed once; the claim released when the hand-off fails.
-    async handOff(projectId: string, runId: string, index: number): Promise<{ devAgentId: string }> {
+    async handOff(projectId: string, runId: string, index: number): Promise<{ devAgentId: string; isHeld: boolean }> {
       const run = await findRun(projectId, runId);
       const check = (await detailOf(run)).report?.checks[index];
       if (check === undefined) throw new NotFoundError("Check", index);

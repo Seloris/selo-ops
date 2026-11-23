@@ -69,7 +69,7 @@ export function createLandService({
   clock: Clock;
   // `workbench` FR-34: the dev agent switched off (`dev-agent` BR-06), and its lands queued again, resumed when stopped.
   isDevAgentOff: (projectId: string) => Promise<boolean>;
-  relaunchLands: (devAgentId: string, lands: { key: string; land: Land }[]) => Promise<{ added: number; isResumed: boolean }>;
+  relaunchLands: (devAgentId: string, lands: { key: string; land: Land }[]) => Promise<{ added: number; isResumed: boolean; isHeldByQuestion: boolean }>;
 }) {
   const landOf = (e: { worktree: string; sha: string; branch: string; subject: string }, how: LandHow): Land => ({ worktree: e.worktree, sha: e.sha, branch: e.branch, subject: e.subject, how });
 
@@ -214,7 +214,7 @@ export function createLandService({
 
     // `workbench` FR-34: the land events Selo Ops sends on its own (`dev-agent` BR-07), sent again for each entry waiting,
     // never for one launched, the dev agent resumed when it reads « Arrêtée »; refused where the button is disabled.
-    async relaunch(projectId: string): Promise<{ count: number; isResumed: boolean }> {
+    async relaunch(projectId: string): Promise<{ count: number; isResumed: boolean; isHeldByQuestion: boolean }> {
       const devAgentId = (await devAgentsByProject())[projectId];
       if (devAgentId === undefined) throw new ConflictError("no_dev_agent", "No dev agent is recorded for this project");
       if (await isDevAgentOff(projectId)) throw new ConflictError("agent_disabled", "The dev agent is switched off");
@@ -224,8 +224,8 @@ export function createLandService({
       const asked = new Set(await requested((keys) => keys));
       const lands = landsOf(projectId, ready, await launchedKeys()).map((l) => (asked.has(keyOf(projectId, l.land)) ? { ...l, land: { ...l.land, how: "yes" as const } } : l));
       if (lands.length === 0) throw new ConflictError("nothing_waiting", "No « Prêt » entry waits for its landing");
-      const { added, isResumed } = await relaunchLands(devAgentId, lands);
-      return { count: added, isResumed };
+      const { added, isResumed, isHeldByQuestion } = await relaunchLands(devAgentId, lands);
+      return { count: added, isResumed, isHeldByQuestion };
     },
   };
 }
