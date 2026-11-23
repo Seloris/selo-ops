@@ -95,6 +95,10 @@ export const settleProposalSchema = z.strictObject({ isAccepted: z.boolean() }).
 // `researcher` BR-06, `sessions-live` FR-135: a research's question on the whole project.
 export const researchSchema = z.strictObject({ text: z.string().trim().min(1).max(QUESTION_TEXT_MAX) }).meta({ id: "Research" });
 
+// `researcher` BR-07, `sessions-live` FR-99: the person's report of a bug seen in a session.
+export const bugReportParamsSchema = z.object({ id: z.string().min(1) });
+export const bugReportSchema = z.strictObject({ text: z.string().trim().min(1).max(QUESTION_TEXT_MAX) }).meta({ id: "BugReport" });
+
 export type QuestionDto = z.infer<typeof questionSchema>;
 export type AskQuestion = z.infer<typeof askQuestionSchema>;
 export type Research = z.infer<typeof researchSchema>;
@@ -137,6 +141,22 @@ registry.registerPath({
     400: problem("An empty or too long text"),
     404: problem("No such project"),
     409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
+    502: problem("Claude Code was not found (claude_not_found), failed to start the session (launch_failed), or named no session (agent_unnamed)"),
+    504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/bug-report",
+  summary: "Report a bug seen in a session: starts a bug research in the checkout of the project holding its folder, which creates a « Bug · Accepté » ticket once it ends",
+  request: { params: bugReportParamsSchema, body: { content: { "application/json": { schema: bugReportSchema } } } },
+  responses: {
+    201: { description: "The bug research, its session started", content: { "application/json": { schema: questionSchema } } },
+    400: problem("An empty or too long text"),
+    404: problem("No such session of the export, a session outside selo, or a launch not seen yet"),
+    409: problem("« Lancer les sessions en CLI » is off (cli_launch_off)"),
+    422: problem("A session of the bug monitor (is_bug_monitor), or one no project holds (session_outside_project)"),
     502: problem("Claude Code was not found (claude_not_found), failed to start the session (launch_failed), or named no session (agent_unnamed)"),
     504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
   },

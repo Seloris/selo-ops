@@ -37,18 +37,20 @@ export const ticketEstimateSchema = z
   })
   .meta({ id: "TicketEstimate" });
 
-// `ticket` BR-09: what the history keeps.
+// `ticket` BR-09: what the history keeps; `research_failed`: a bug research that failed or answered out of shape
+// (BR-12), its error as `to`.
 export const ticketEventSchema = z
   .object({
     at: z.string(),
-    kind: z.enum(["created", "type", "status", "edited", "launched", "research", "session", "landed"]),
+    kind: z.enum(["created", "type", "status", "edited", "launched", "research", "research_failed", "session", "landed"]),
     from: z.string().nullable(),
     to: z.string().nullable(),
   })
   .meta({ id: "TicketEvent" });
 
-// `ticket` BR-04: the file, the bug or the to-do item a ticket was read from, so that it is read once.
-export const ticketSourceSchema = z.object({ kind: z.enum(["idea", "todo", "bug"]), key: z.string() }).meta({ id: "TicketSource" });
+// `ticket` BR-04: the file, the bug or the to-do item a ticket was read from, so that it is read once; BR-12: the bug
+// research (`report`, its question's id) that created it, so that it creates one.
+export const ticketSourceSchema = z.object({ kind: z.enum(["idea", "todo", "bug", "report"]), key: z.string() }).meta({ id: "TicketSource" });
 
 export const ticketSchema = z
   .object({
@@ -75,6 +77,8 @@ export const ticketSchema = z
     landed: z.object({ sha: z.string(), at: z.string().nullable() }).nullable(),
     // `ticket` BR-10: the research session of « Approfondir (recherche) ».
     researchSessionId: z.string().nullable(),
+    // `ticket` BR-12: the session a bug was reported from; optional so that tickets stored before it still parse.
+    reportedSessionId: z.string().nullable().optional(),
     history: z.array(ticketEventSchema),
   })
   .meta({ id: "StoredTicket" });

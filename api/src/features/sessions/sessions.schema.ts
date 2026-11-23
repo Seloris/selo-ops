@@ -161,8 +161,6 @@ export const sessionSchema = z
     isOrchestrator: z.boolean(),
     // `bug-monitor` BR-01: the session is the recorded bug monitor, always pinned (sessions-live FR-42).
     isBugMonitor: z.boolean(),
-    // `bug-monitor` BR-03: an analysis session once recorded under the monitor (read only), for its thread's fix buttons.
-    isBugAnalysis: z.boolean(),
     // `dev-agent` BR-01: the session is a project's recorded dev agent, always pinned (sessions-live FR-42).
     isDevAgent: z.boolean(),
     // `session` BR-22: the session answers a question (`researcher` BR-06) or runs a recette (`qa` BR-01).
@@ -348,12 +346,6 @@ export type ReplyBody = z.infer<typeof replyBodySchema>;
 
 // sessions-live FR-111, `session` BR-40: the run the detail showed in « Job done ».
 export const consultBodySchema = z.object({ runId: z.string().min(1).max(200) });
-
-export const BUG_ANALYSIS_MAX = 2000;
-// `sessions-live` FR-99: the person's text, trimmed before the length check; blank or left out, none.
-export const bugAnalysisBodySchema = z.object({ text: z.string().trim().max(BUG_ANALYSIS_MAX).optional() });
-// `dev-agent` BR-10: the dev agent a work was handed to.
-export const handedWorkSchema = z.object({ devAgentId: z.string() }).meta({ id: "HandedWork" });
 
 // `session` BR-33: the stamp names a file, so it is a UUID, nothing else.
 export const waitParamsSchema = z.object({ id: z.string().min(1), stamp: z.uuid() });
@@ -569,20 +561,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: "post",
-  path: "/v1/sessions/{id}/bug-analysis",
-  summary: "Report a bug on a session, with the person's optional text: handed to Selo Ops' own project's dev agent as a work, which finds the bug, reproduces it and fixes it; no session started here",
-  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: bugAnalysisBodySchema } } } },
-  responses: {
-    202: { description: "The work handed to Selo Ops' dev agent", content: { "application/json": { schema: handedWorkSchema } } },
-    400: problem("The text is longer than 2000 characters"),
-    404: problem("The export lists no such session (not_found), or no project holds Selo Ops' checkout (checkout_not_found)"),
-    409: problem("Selo Ops' own project has no dev agent (no_dev_agent)"),
-    422: problem("The session is the bug monitor (is_bug_monitor)"),
-  },
-});
-
 // `dev-agent` BR-02: the project's dev agent, the recorded one or the one just started.
 export const devAgentSchema = z.object({ sessionId: z.string() }).meta({ id: "DevAgent" });
 export type DevAgent = z.infer<typeof devAgentSchema>;
@@ -651,6 +629,8 @@ export const devAgentWorkBodySchema = z
   })
   .meta({ id: "DevAgentWork" });
 export type DevAgentWork = z.infer<typeof devAgentWorkBodySchema>;
+// `dev-agent` BR-10: the dev agent a work was handed to.
+export const handedWorkSchema = z.object({ devAgentId: z.string() }).meta({ id: "HandedWork" });
 
 registry.registerPath({
   method: "post",

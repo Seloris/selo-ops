@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import type { Proposal } from "./questions.schema.js";
 import { questions, type Question } from "./questions.table.js";
@@ -50,6 +50,8 @@ export function createQuestionRepository(db: Database): QuestionRepository {
         .where(
           and(
             eq(questions.projectId, projectId),
+            // `researcher` BR-07: a bug research is no question of the project.
+            ne(questions.targetKind, "session"),
             "path" in scope ? eq(questions.path, scope.path) : scope.kind === "all" ? undefined : and(isNull(questions.path), eq(questions.targetKind, scope.kind)),
           ),
         )

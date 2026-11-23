@@ -1,9 +1,12 @@
+import { cut } from "../sessions/sessions.orchestrators.js";
+
 // A question's prompt to the project's researcher (`question` BR-01, BR-03, `researcher` BR-03): written in English, the
 // answer asked in French by its instructions.
 
 export const PRESETS = ["explain"] as const;
 export type Preset = (typeof PRESETS)[number];
-export const TARGET_KINDS = ["blueprint", "sheet", "specs", "project"] as const;
+// `session`: a bug research on a session (`researcher` BR-07), its path the session's id, never listed among the questions.
+export const TARGET_KINDS = ["blueprint", "sheet", "specs", "project", "session"] as const;
 export type TargetKind = (typeof TARGET_KINDS)[number];
 
 const PRESET_INSTRUCTIONS: Record<Preset, string> = {
@@ -15,7 +18,27 @@ const TARGETS: Record<TargetKind, string> = {
   sheet: "the selo spec (a page spec or a domain sheet)",
   specs: "all the selo specs of the project: every page spec under `.planning/pages/` and every domain sheet under `.planning/domain/`; read them all and answer from them",
   project: "the whole project",
+  session: "a session of the project",
 };
+
+const line = (label: string, text: string | null, max: number) => `${label}: ${cut((text ?? "").replace(/\s+/g, " ").trim(), max) || "(none)"}`;
+
+// `researcher` BR-07: the person's text, then the session as read at the report; each fact bounded, so that the first
+// prompt stays within a command line (`session` BR-43).
+export function bugReportPromptOf({ id, text, session }: { id: string; text: string; session: { id: string; name: string | null; request: string; folder: string; recap: string | null } }): string {
+  return [
+    `Selo Ops: bug report ${id}.`,
+    "",
+    "The person's text:",
+    text,
+    "",
+    `Session ${cut(session.id, 200)} (« ${cut(session.name ?? session.request, 300)} »)`,
+    line("Folder", session.folder, 500),
+    line("Recap", session.recap, 1_500),
+    "",
+    "End your reply with its fenced block, as your instructions say, naming this report's id.",
+  ].join("\n");
+}
 
 // `path`: relative to `folder`, the checkout holding the file (`question` BR-01).
 export function promptOf({ id, kind, folder, path, preset, text }: { id: string; kind: TargetKind; folder: string; path: string | null; preset: Preset | null; text: string | null }): string {

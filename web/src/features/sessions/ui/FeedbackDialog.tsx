@@ -1,46 +1,50 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { Card } from "../../../shared/ui/Card.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
-import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { launchModelOf, optionOf, pickedOrPreset, presetModelOptions, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
-import { BUG_ANALYSIS_MAX } from "./bugAnalysis.ts";
+import { FEEDBACK_MAX } from "./feedback.ts";
 // The « Note » dialog's recipe (FR-40).
 import styles from "./NoteDialog.module.css";
 
 export type FeedbackKind = "bug" | "other";
 
-// sessions-live FR-99: « Faire un retour », a small dialog with the person's choice, « Bug » first, and their text,
-// optional for « Bug », required for « Autre »; open while mounted, like « Note » (FR-40). A refused send keeps it and
-// its text, its reason under the button. `bugOff`: why « Bug » cannot be sent, null while it can.
-export function BugAnalysisDialog({
+// sessions-live FR-99: « Faire un retour de bug », the session joined and the person's text, required; FR-147: « Faire un
+// autre retour », the person's text, required, and « Modèle ». Open while mounted, like « Note » (FR-40). A refused send
+// keeps it and its text, its reason under the button.
+export function FeedbackDialog({
+  kind,
+  project,
+  sessionTitle,
   isPending,
   error,
-  bugOff,
   models,
   onSend,
   onClose,
 }: {
+  kind: FeedbackKind;
+  // « bug »: the project whose board gets the ticket, and the session joined.
+  project: string;
+  sessionTitle: string;
   isPending: boolean;
   error: string | null;
-  bugOff: string | null;
-  // « Autre »'s « Modèle », preset with « Modèle des sessions » (`settings` BR-11); undefined while unread: none sent.
+  // « other »'s « Modèle », preset with « Modèle des sessions » (`settings` BR-11); undefined while unread: none sent.
   models: LaunchModels | undefined;
-  onSend(kind: FeedbackKind, text: string, model?: LaunchModel): void;
+  onSend(text: string, model?: LaunchModel): void;
   onClose(): void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [kind, setKind] = useState<FeedbackKind>("bug");
   const [text, setText] = useState("");
   const [model, setModel] = useState<LaunchModel | undefined>(undefined);
   const shownModel = pickedOrPreset(model, models?.sessionModel);
   const isOther = kind === "other";
-  const blocked = isOther ? (text.trim() === "" ? t("sessions.bugAnalysis.emptyOther") : null) : bugOff;
+  const blocked = text.trim() === "" ? t(`sessions.feedback.${kind}.empty`) : null;
   const send = () => {
-    if (!isPending && blocked === null) onSend(kind, text.trim(), ...(isOther && shownModel !== undefined ? [shownModel] : []));
+    if (!isPending && blocked === null) onSend(text.trim(), ...(isOther && shownModel !== undefined ? [shownModel] : []));
   };
 
   useEffect(() => {
@@ -53,7 +57,7 @@ export function BugAnalysisDialog({
     <dialog
       ref={ref}
       className={styles.dialog}
-      aria-labelledby="bug-analysis-dialog-title"
+      aria-labelledby="feedback-dialog-title"
       onCancel={(event) => {
         event.preventDefault();
         if (!isPending) onClose();
@@ -68,24 +72,16 @@ export function BugAnalysisDialog({
           send();
         }}
       >
-        <h2 id="bug-analysis-dialog-title">{t("sessions.bugAnalysis.title")}</h2>
-        <Segmented
-          label={t("sessions.bugAnalysis.kind")}
-          options={[
-            { value: "bug", label: t("sessions.bugAnalysis.kind.bug") },
-            { value: "other", label: t("sessions.bugAnalysis.kind.other") },
-          ]}
-          value={kind}
-          onChange={setKind}
-        />
-        <p className={styles.hint}>{t(isOther ? "sessions.bugAnalysis.hintOther" : "sessions.bugAnalysis.hint")}</p>
-        <Field label={t(isOther ? "sessions.bugAnalysis.labelOther" : "sessions.bugAnalysis.label")} error={null}>
+        <h2 id="feedback-dialog-title">{t(`sessions.feedback.${kind}.title`)}</h2>
+        <p className={styles.hint}>{isOther ? t("sessions.feedback.other.hint") : t("sessions.feedback.bug.hint", { project })}</p>
+        {!isOther && <Card>{t("sessions.feedback.bug.attached", { title: sessionTitle })}</Card>}
+        <Field label={t(`sessions.feedback.${kind}.label`)} error={null}>
           {(control) => (
             <TextArea
               {...control}
               rows={4}
               value={text}
-              maxLength={BUG_ANALYSIS_MAX}
+              maxLength={FEEDBACK_MAX}
               autoFocus
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
@@ -97,9 +93,9 @@ export function BugAnalysisDialog({
             />
           )}
         </Field>
-        <span className={styles.count}>{t("sessions.bugAnalysis.count", { count: text.length, max: BUG_ANALYSIS_MAX })}</span>
+        <span className={styles.count}>{t("sessions.feedback.count", { count: text.length, max: FEEDBACK_MAX })}</span>
         {isOther && models !== undefined && shownModel !== undefined && (
-          <Field label={t("sessions.bugAnalysis.model")} error={null}>
+          <Field label={t("sessions.feedback.model")} error={null}>
             {(control) => (
               <Select {...control} value={optionOf(shownModel)} disabled={isPending} onChange={(event) => setModel(launchModelOf(event.target.value))}>
                 {presetModelOptions(models.claudeCodeModel, models.sessionModel).map((o) => (
@@ -113,14 +109,12 @@ export function BugAnalysisDialog({
         )}
         <div className={styles.actions}>
           <Button variant="quiet" disabled={isPending} onClick={onClose}>
-            {t("sessions.bugAnalysis.cancel")}
+            {t("sessions.feedback.cancel")}
           </Button>
-          <Button type="submit" variant="primary" disabled={isPending || blocked !== null} title={blocked ?? t("sessions.bugAnalysis.shortcut")}>
-            {t(isOther ? "sessions.bugAnalysis.sendOther" : "sessions.bugAnalysis.send")}
+          <Button type="submit" variant="primary" disabled={isPending || blocked !== null} title={blocked ?? t("sessions.feedback.shortcut")}>
+            {t(`sessions.feedback.${kind}.send`)}
           </Button>
         </div>
-        {/* « Bug » with the monitor off says why at once: a disabled button's title shows only on hover. */}
-        {!isOther && bugOff !== null && <p className={styles.hint}>{bugOff}</p>}
         {error !== null && <ErrorMessage>{error}</ErrorMessage>}
       </form>
     </dialog>

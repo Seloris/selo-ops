@@ -300,6 +300,35 @@ describe("agents", () => {
       expect(ctx.launches).toHaveLength(1);
     });
 
+    // `bug-monitor` BR-02: one start at a time, a failed one refusing every caller for a minute.
+    it("starts one monitor for two clicks at once", async () => {
+      // Act
+      const [first, second] = await Promise.all([open(seloOpsId).expect(200), open(seloOpsId).expect(200)]);
+
+      // Assert
+      expect([first.body, second.body]).toEqual([{ sessionId: AGENT_ID }, { sessionId: AGENT_ID }]);
+      expect(ctx.launches).toHaveLength(1);
+    });
+
+    it("refuses with the failed start's reason, no monitor recorded", async () => {
+      // Arrange
+      ctx.answerLaunch(() => Promise.reject(new Error("boom")));
+
+      // Act, Assert
+      expect((await open(seloOpsId).expect(502)).body.code).toBe("launch_failed");
+      expect(await read("bugMonitorState")).toMatchObject({ sessionId: null });
+    });
+
+    it("refuses a second click within a minute of an unnamed start, starting no other monitor", async () => {
+      // Arrange: the unnamed monitor may still run.
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: null, sessionId: AGENT_ID }));
+      expect((await open(seloOpsId).expect(502)).body.code).toBe("bug_monitor_unnamed");
+
+      // Act, Assert
+      expect((await open(seloOpsId).expect(502)).body.code).toBe("bug_monitor_unnamed");
+      expect(ctx.launches).toHaveLength(1);
+    });
+
     it("refuses with 409 bug_monitor_not_listening when none is recorded and listening is off, starting none", async () => {
       // Arrange
       await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);

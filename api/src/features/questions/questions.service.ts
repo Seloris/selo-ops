@@ -2,27 +2,41 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
-import { RESEARCH_ANSWER_FENCE, researcherInstructionsOf } from "../launches/launches.prompt.js";
+import { BUG_REPORT_FENCE, bugResearchInstructionsOf, RESEARCH_ANSWER_FENCE, researcherInstructionsOf } from "../launches/launches.prompt.js";
 import type { LaunchService } from "../launches/launches.service.js";
-import type { QuestionTarget } from "../projects/projects.service.js";
+import type { ProjectService, QuestionTarget } from "../projects/projects.service.js";
 import { lastFencedBlockOf } from "../qa/qa.service.js";
-import { messageOf } from "../sessions/sessions.orchestrators.js";
+import { cut, messageOf } from "../sessions/sessions.orchestrators.js";
 import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import { quietly, READ_ONLY } from "../sessions/sessions.agents.js";
-import { promptOf, type TargetKind } from "./questions.prompt.js";
+import type { ReportedBug } from "../tickets/tickets.service.js";
+import { bugReportPromptOf, promptOf, type TargetKind } from "./questions.prompt.js";
 import type { QuestionOutcome, QuestionRepository, QuestionScope } from "./questions.repository.js";
 import { proposalKindSchema, type AskQuestion, type Proposal, type QuestionDto, type Research } from "./questions.schema.js";
 import type { Question } from "./questions.table.js";
 
 // `question` BR-04: unanswered this long into its turn, a question fails and its session is stopped.
 export const TURN_TIMEOUT_MS = 15 * 60_000;
+// `ticket` BR-12: how long past its turn's timeout a bug research keeps retrying a ticket the tickets file refuses.
+export const TICKET_RETRY_MS = 60 * 60_000;
 
 // `researcher` BR-03: its reply's fixed shape; a « Bug » outside Selo Ops reads as the « Développement » it is there.
 const answerSchema = z.object({
   questionId: z.string(),
   answer: z.string(),
   proposals: z.array(z.object({ kind: proposalKindSchema, title: z.string().trim().min(1), text: z.string().trim().min(1) })),
+});
+
+// `researcher` BR-08: a bug research's reply, the fiche its ticket is made of (`ticket` BR-12).
+const bugReplySchema = z.object({
+  reportId: z.string(),
+  title: z.string(),
+  steps: z.string(),
+  expected: z.string(),
+  observed: z.string(),
+  where: z.string(),
+  evidence: z.string(),
 });
 
 // A turn that ended: its reply is there to read.
@@ -77,18 +91,24 @@ export function createQuestionService({
   ideas,
   bugs,
   seloOps,
+  tickets,
+  apiUrl,
   clock,
 }: {
   questions: QuestionRepository;
-  projects: { questionTarget(id: string, path: string | null, isSpecs: boolean): QuestionTarget };
+  projects: { questionTarget(id: string, path: string | null, isSpecs: boolean): QuestionTarget } & Pick<ProjectService, "projectIdsHolding" | "rootOf">;
   launches: Pick<LaunchService, "launch">;
-  sessions: Pick<SessionService, "lastExchange" | "stop">;
+  sessions: Pick<SessionService, "lastExchange" | "stop" | "list">;
   appSettings: { isCliLaunch(): Promise<boolean> };
   devAgents: { handOff(projectId: string, input: { title: string; request: string }): Promise<unknown> };
   ideas: { appendIdea(projectId: string, input: { text: string }): unknown };
   bugs: { add(input: { sessionId: string; project: { name: string; folder: string } | null; title: string; text: string }): { id: string } };
   // Selo Ops' own project, the only one whose « Bug » goes to the bug list (`bug-monitor` BR-06).
   seloOps: () => { id: string; name: string; folder: string } | null;
+  // `ticket` BR-12: a bug research's ticket, reached at call time (the tickets are built after the questions).
+  tickets: { reported(projectId: string, bug: ReportedBug): void };
+  // `researcher` BR-08: the API a bug research reads the session through.
+  apiUrl: string;
   clock: Clock;
 }) {
   // One settling at a time per question: its proposals are written back whole, and a double « Oui » hands its work once.
@@ -118,50 +138,69 @@ export function createQuestionService({
     }
   };
 
+  const newQuestion = (id: string, projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch">): Question => ({
+    id,
+    projectId,
+    ...fields,
+    state: "queued",
+    answer: null,
+    error: null,
+    errorDetail: null,
+    model: null,
+    durationMs: null,
+    inputTokens: null,
+    cacheReadTokens: null,
+    cacheWriteTokens: null,
+    outputTokens: null,
+    runSessionId: null,
+    agentSessionId: null,
+    sentFromRunId: null,
+    startedAt: null,
+    proposals: [],
+    askedAt: clock.now(),
+    answeredAt: null,
+  });
+
   const insertAndStart = async (projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch">): Promise<QuestionDto> => {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-    const question: Question = {
-      id: randomUUID(),
-      projectId,
-      ...fields,
-      state: "queued",
-      answer: null,
-      error: null,
-      errorDetail: null,
-      model: null,
-      durationMs: null,
-      inputTokens: null,
-      cacheReadTokens: null,
-      cacheWriteTokens: null,
-      outputTokens: null,
-      runSessionId: null,
-      agentSessionId: null,
-      sentFromRunId: null,
-      startedAt: null,
-      proposals: [],
-      askedAt: clock.now(),
-      answeredAt: null,
-    };
+    const question = newQuestion(randomUUID(), projectId, fields);
     await questions.insert(question);
     await start(question);
     return toDto((await questions.find(question.id)) ?? question);
   };
 
-  // `question` BR-04, `researcher` BR-03: the research's reply read once its turn ended, else a failure 15 minutes in.
+  // `ticket` BR-12: a bug research's ticket, made before the research is settled; a tickets file that cannot be written
+  // leaves the research running, tried again on the next tick (the ticket is created once however often it is tried),
+  // until its project is gone or an hour past its turn's timeout: then it is settled without a ticket.
+  const reportTicket = (q: Question, fiche: ReportedBug["fiche"], failed: string | null, now: Date): boolean => {
+    try {
+      tickets.reported(q.projectId, { researchId: q.id, text: q.text ?? "", reportedSessionId: q.path ?? "", researchSessionId: q.agentSessionId ?? "", fiche, failure: failed });
+      return true;
+    } catch (error) {
+      const isFinal = error instanceof NotFoundError || now.getTime() - (q.startedAt ?? q.askedAt).getTime() >= TURN_TIMEOUT_MS + TICKET_RETRY_MS;
+      console.error(`bug ticket of ${q.id} not created${isFinal ? ", given up" : ""}:`, messageOf(error));
+      return isFinal;
+    }
+  };
+
+  // `question` BR-04, `researcher` BR-03, BR-07: the research's reply read once its turn ended, else a failure 15 minutes
+  // in; a bug research's ticket created whatever its outcome.
   const settle = async (q: Question, session: Session | undefined): Promise<boolean> => {
     const now = clock.now();
     const startedAt = q.startedAt ?? q.askedAt;
+    const isBug = q.targetKind === "session";
     const hasReplied = session !== undefined && session.runId !== q.sentFromRunId && ENDED.has(session.state);
     if (!hasReplied) {
       if (now.getTime() - startedAt.getTime() < TURN_TIMEOUT_MS) return false;
       if (q.agentSessionId !== null) await quietly(sessions.stop(q.agentSessionId)).catch((error: unknown) => console.error("research not stopped:", messageOf(error)));
+      if (isBug && !reportTicket(q, null, "timeout", now)) return false;
       await questions.finish(q.id, failure("timeout", null, now));
       return true;
     }
     let body: string | undefined;
     try {
       const { page } = await sessions.lastExchange(session.id);
-      body = page === null ? undefined : lastFencedBlockOf(page.messages, RESEARCH_ANSWER_FENCE);
+      body = page === null ? undefined : lastFencedBlockOf(page.messages, isBug ? BUG_REPORT_FENCE : RESEARCH_ANSWER_FENCE);
     } catch (error) {
       if (!(error instanceof NotFoundError)) throw error;
     }
@@ -171,16 +210,11 @@ export function createQuestionService({
     } catch {
       json = null;
     }
-    const parsed = answerSchema.safeParse(json);
-    if (!parsed.success || parsed.data.questionId !== q.id) {
-      await questions.finish(q.id, failure(session.state === "stopped" ? "agent-stopped" : "malformed", session.error, now));
-      return true;
-    }
-    const isSeloOps = seloOps()?.id === q.projectId;
+    const failed = session.state === "stopped" ? "agent-stopped" : "malformed";
     const tokens = session.runUsage?.tokens ?? null;
-    await questions.finish(q.id, {
+    const answered = (answer: string, proposals: Proposal[]): QuestionOutcome => ({
       state: "answered",
-      answer: parsed.data.answer,
+      answer,
       error: null,
       errorDetail: null,
       model: session.model,
@@ -189,9 +223,29 @@ export function createQuestionService({
       cacheReadTokens: tokens?.cacheRead ?? null,
       cacheWriteTokens: tokens?.cacheWrite ?? null,
       outputTokens: tokens?.output ?? null,
-      proposals: parsed.data.proposals.map((p) => ({ kind: p.kind === "bug" && !isSeloOps ? "development" : p.kind, title: p.title, text: p.text, status: "waiting", settledAt: null, bugId: null })),
+      proposals,
       answeredAt: now,
     });
+    if (isBug) {
+      const bug = bugReplySchema.safeParse(json);
+      const fiche = bug.success && bug.data.reportId === q.id ? bug.data : null;
+      if (!reportTicket(q, fiche, fiche === null ? failed : null, now)) return false;
+      await questions.finish(q.id, fiche === null ? failure(failed, session.error, now) : answered(fiche.title, []));
+      return true;
+    }
+    const parsed = answerSchema.safeParse(json);
+    if (!parsed.success || parsed.data.questionId !== q.id) {
+      await questions.finish(q.id, failure(failed, session.error, now));
+      return true;
+    }
+    const isSeloOps = seloOps()?.id === q.projectId;
+    await questions.finish(
+      q.id,
+      answered(
+        parsed.data.answer,
+        parsed.data.proposals.map((p) => ({ kind: p.kind === "bug" && !isSeloOps ? "development" : p.kind, title: p.title, text: p.text, status: "waiting", settledAt: null, bugId: null })),
+      ),
+    );
     return true;
   };
 
@@ -212,6 +266,30 @@ export function createQuestionService({
     async research(projectId: string, input: Research): Promise<QuestionDto> {
       projects.questionTarget(projectId, null, false);
       return insertAndStart(projectId, { targetKind: "project", path: null, preset: null, text: input.text, isResearch: true });
+    },
+
+    // `researcher` BR-07: a bug research on a session of the export but the bug monitor, in the checkout of the project
+    // holding its folder, its prompt the session as read now; a launch that fails or names no session keeps nothing, so
+    // that the person sends it again.
+    async reportBug(sessionId: string, text: string): Promise<QuestionDto> {
+      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+      const session = (await sessions.list()).sessions.find((s) => s.id === sessionId && !s.isOutsideSelo && s.flow !== "launch");
+      if (session === undefined) throw new NotFoundError("Session", sessionId);
+      if (session.isBugMonitor) throw new BusinessRuleError("is_bug_monitor", "The bug monitor's sessions are not reported");
+      const [projectId] = projects.projectIdsHolding([session.folder]);
+      if (projectId == null) throw new BusinessRuleError("session_outside_project", "No project holds the session's folder");
+      const id = randomUUID();
+      const command = `${bugResearchInstructionsOf({ apiUrl })}\n\n${bugReportPromptOf({ id, text, session })}`;
+      const launched = await launches.launch(projectId, { folder: projects.rootOf(projectId), command, title: cut(text, 2_000), isAutoMode: true }, { agent: "researcher", disallowedTools: READ_ONLY });
+      if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the bug research without naming its session");
+      const question: Question = {
+        ...newQuestion(id, projectId, { targetKind: "session", path: session.id, preset: null, text, isResearch: true }),
+        state: "running",
+        agentSessionId: launched.sessionId,
+        startedAt: clock.now(),
+      };
+      await questions.insert(question);
+      return toDto(question);
     },
 
     // `question` BR-06: its answer left unread when it is « En cours ».

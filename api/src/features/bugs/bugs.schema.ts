@@ -40,7 +40,6 @@ export const bugsResponseSchema = z
 
 export const bugParamsSchema = z.object({ id: z.string().regex(BUG_ID_PATTERN) });
 export const bugStatusBodySchema = z.strictObject({ status: bugStatusSchema });
-
 export type Bug = z.infer<typeof bugSchema>;
 export type BugStatus = z.infer<typeof bugStatusSchema>;
 export type BugFixSession = z.infer<typeof bugFixSessionSchema>;

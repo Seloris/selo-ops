@@ -1,17 +1,15 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { Agents } from "./sessions.agents.js";
-import type { bugReporter } from "./sessions.bugmonitor.js";
 import type { DevAgents } from "./sessions.devagents.js";
 import type { ProjectLogoService } from "./sessions.logos.js";
-import { agentParamsSchema, agentSwitchBodySchema, bugAnalysisBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
 const agent = { params: agentParamsSchema };
 const work = { params: sessionParamsSchema, body: devAgentWorkBodySchema };
 const agentSwitch = { params: agentParamsSchema, body: agentSwitchBodySchema };
-const bugAnalysis = { params: sessionParamsSchema, body: bugAnalysisBodySchema };
 const note = { params: sessionParamsSchema, body: noteBodySchema };
 const name = { params: sessionParamsSchema, body: nameBodySchema };
 const consult = { params: sessionParamsSchema, body: consultBodySchema };
@@ -24,14 +22,11 @@ const logo = { body: projectLogoChangeSchema };
 // Public, like the whole application (see app.ts).
 export function sessionsRoutes({
   sessions,
-  reportBug,
   devAgents,
   agents,
   logos,
 }: {
   sessions: SessionService;
-  // `sessions-live` FR-99: « Faire un retour » « Bug », handed to Selo Ops' dev agent.
-  reportBug: ReturnType<typeof bugReporter>;
   devAgents: Pick<DevAgents, "open" | "handOff">;
   agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset" | "openBugMonitor">;
   logos: ProjectLogoService;
@@ -53,10 +48,6 @@ export function sessionsRoutes({
   router.post("/v1/projects/:id/dev-agent/work", validate(work), async (_req, res) => {
     const { params, body } = inputOf<typeof work>(res);
     res.status(202).json(await devAgents.handOff(params.id, body));
-  });
-  router.post("/v1/sessions/:id/bug-analysis", validate(bugAnalysis), async (_req, res) => {
-    const { params, body } = inputOf<typeof bugAnalysis>(res);
-    res.status(202).json(await reportBug(params.id, body.text));
   });
   router.put("/v1/projects/:id/agents/:kind", validate(agentSwitch), async (_req, res) => {
     const { params, body } = inputOf<typeof agentSwitch>(res);

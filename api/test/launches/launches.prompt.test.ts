@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, BRIEF_REPLIES, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, fastlaneForcedOf, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, BRIEF_REPLIES, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, bugResearchInstructionsOf, fastlaneForcedOf, FIRST_PROMPT_MAX, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { bugReportPromptOf } from "../../src/features/questions/questions.prompt.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
 
@@ -111,7 +112,7 @@ describe("BRIEF_REPLIES", () => {
     const monitor = { apiUrl: API, bugsDir: "C:/code/selo-ops/.claude/local/bugs" };
 
     // Act
-    const texts = [devAgentInstructionsOf(place), researcherInstructionsOf({ isSeloOps: false }), bugMonitorInstructionsOf(monitor)];
+    const texts = [devAgentInstructionsOf(place), researcherInstructionsOf({ isSeloOps: false }), bugMonitorInstructionsOf(monitor), bugResearchInstructionsOf({ apiUrl: API })];
 
     // Assert
     for (const text of texts) expect(text).toContain(BRIEF_REPLIES);
@@ -120,6 +121,20 @@ describe("BRIEF_REPLIES", () => {
     expect(DEV_AGENT_REMINDER).toContain("your replies to the person stay short");
     expect(qaCommandOf({ mode: "free", request: null, worktree: "qa" })).toContain("a summary in French of three lines at most");
     expect(qaCommandOf({ mode: "free", request: null, worktree: "qa" })).toContain(`"summary" holds that same summary, three lines at most`);
+  });
+});
+
+// `researcher` BR-07, BR-08: a bug research's first prompt, its instructions then the report.
+describe("bugReportPromptOf", () => {
+  it("stays within the first prompt's size whatever the session's fields", () => {
+    // Arrange
+    const huge = (c: string) => c.repeat(50_000);
+
+    // Act
+    const prompt = `${bugResearchInstructionsOf({ apiUrl: API })}\n\n${bugReportPromptOf({ id: ID, text: "x".repeat(2000), session: { id: huge("i"), name: huge("n"), request: huge("r"), folder: huge("f"), recap: huge("c") } })}`;
+
+    // Assert
+    expect(argLengthOf(prompt)).toBeLessThanOrEqual(FIRST_PROMPT_MAX);
   });
 });
 

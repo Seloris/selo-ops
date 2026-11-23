@@ -109,3 +109,4 @@ export const FIELDS_OF: Record<TicketType, readonly (keyof TicketFields)[]> = {
 };
 // The long ones on several lines.
 export const MULTILINE: ReadonlySet<keyof TicketFields> = new Set(["description", "text", "steps", "expected", "observed", "evidence"]);
+

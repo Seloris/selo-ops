@@ -52,6 +52,26 @@ function cutTitle(text: string): string {
   const space = cut.lastIndexOf(" ");
   return `${(space > TITLE_CUT / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
+// `ticket` BR-12: a failed bug research's title, the person's text cut at a word before 200 characters.
+const TITLE_MAX = 200;
+function cutAtWord(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (line.length < TITLE_MAX) return line;
+  const cut = line.slice(0, TITLE_MAX - 1);
+  const space = cut.lastIndexOf(" ");
+  return (space > 0 ? cut.slice(0, space) : cut).trimEnd();
+}
+
+// `ticket` BR-12: a bug research's ticket, its fiche from the research's reply (null when it failed: `failure` says why).
+export interface ReportedBug {
+  researchId: string;
+  text: string;
+  reportedSessionId: string;
+  researchSessionId: string;
+  fiche: { title: string; steps: string; expected: string; observed: string; where: string; evidence: string } | null;
+  failure: string | null;
+}
+
 export const ideaKeyOf = (idea: Idea) => createHash("sha1").update([idea.scope ?? "", idea.date, idea.title ?? "", idea.text].join("\u0000")).digest("hex").slice(0, 16);
 
 // `ticket` BR-05: a bug of the bug list moves its ticket, unless the person set its status.
@@ -234,6 +254,7 @@ export function createTicketService({
       t.type === "bug"
         ? [
             f.description,
+            t.reportedSessionId && `Reported from the session ${t.reportedSessionId}: read it through Selo Ops (its entry and its conversation).`,
             f.steps && `Steps to reproduce:\n${f.steps}`,
             f.expected && `Expected: ${f.expected}`,
             f.observed && `Observed: ${f.observed}`,
@@ -356,6 +377,34 @@ export function createTicketService({
       // A research Claude Code did not start is recorded as failed: nothing to link (`researcher` BR-06).
       if (agentSessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the research without naming its session");
       return view(root, change(root, id, (t) => ({ ...t, researchSessionId: agentSessionId, history: [...t.history, event("research", null, agentSessionId)] })));
+    },
+
+    // `ticket` BR-12: one « Bug · Accepté » ticket per bug research, checked and written in one step, so that a second read
+    // of its answer creates none; a failed research's from the person's text.
+    reported(projectId: string, bug: ReportedBug): void {
+      const root = projects.rootOf(projectId);
+      const flat = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
+      const f = bug.fiche;
+      update(root, (doc) => {
+        if (ticketsOf(doc).some((t) => t.source?.kind === "report" && t.source.key === bug.researchId)) return null;
+        const ticket = blank(doc.next, {
+          type: "bug",
+          status: "accepted",
+          title: f === null || flat(f.title, TITLE_MAX) === "" ? cutAtWord(bug.text) : flat(f.title, TITLE_MAX),
+          fields: cleaned(
+            f === null
+              ? { observed: bug.text.slice(0, 2000) }
+              : { steps: f.steps.trim().slice(0, 4000), expected: f.expected.trim().slice(0, 2000), observed: f.observed.trim().slice(0, 2000), where: f.where.trim().slice(0, 200), evidence: f.evidence.trim().slice(0, 8000) },
+          ),
+          intake: "import",
+          rawText: bug.text,
+          source: { kind: "report", key: bug.researchId },
+          researchSessionId: bug.researchSessionId,
+          reportedSessionId: bug.reportedSessionId,
+          history: [event("created", null, "accepted"), event("research", null, bug.researchSessionId), ...(bug.failure === null ? [] : [event("research_failed", null, bug.failure)])],
+        });
+        return { next: doc.next + 1, entries: [...doc.entries, ticket] };
+      });
     },
 
     // `ticket` BR-03: one run with no tool, outside the project, on « Modèle de saisie », 20 s at most.

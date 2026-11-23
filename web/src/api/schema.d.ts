@@ -974,86 +974,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sessions/{id}/bug-analysis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Report a bug on a session, with the person's optional text: handed to Selo Ops' own project's dev agent as a work, which finds the bug, reproduces it and fixes it; no session started here */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        text?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The work handed to Selo Ops' dev agent */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["HandedWork"];
-                    };
-                };
-                /** @description The text is longer than 2000 characters */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The export lists no such session (not_found), or no project holds Selo Ops' checkout (checkout_not_found) */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Selo Ops' own project has no dev agent (no_dev_agent) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The session is the bug monitor (is_bug_monitor) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/projects/{id}/dev-agent": {
         parameters: {
             query?: never;
@@ -3461,6 +3381,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/bug-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a bug seen in a session: starts a bug research in the checkout of the project holding its folder, which creates a « Bug · Accepté » ticket once it ends */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BugReport"];
+                };
+            };
+            responses: {
+                /** @description The bug research, its session started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Question"];
+                    };
+                };
+                /** @description An empty or too long text */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such session of the export, a session outside selo, or a launch not seen yet */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « Lancer les sessions en CLI » is off (cli_launch_off) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A session of the bug monitor (is_bug_monitor), or one no project holds (session_outside_project) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code was not found (claude_not_found), failed to start the session (launch_failed), or named no session (agent_unnamed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code did not start the session within 30 s (launch_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/questions/{id}/proposals/{index}": {
         parameters: {
             query?: never;
@@ -4749,7 +4765,6 @@ export interface components {
             parentId: string | null;
             isOrchestrator: boolean;
             isBugMonitor: boolean;
-            isBugAnalysis: boolean;
             isDevAgent: boolean;
             isResearch: boolean;
             isRecette: boolean;
@@ -4952,14 +4967,14 @@ export interface components {
         AgentKind: "bugMonitor" | "devAgent" | "researcher" | "qaTester";
         /** @enum {string|null} */
         AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
-        HandedWork: {
-            devAgentId: string;
-        };
         DevAgent: {
             sessionId: string;
         };
         BugMonitorSession: {
             sessionId: string;
+        };
+        HandedWork: {
+            devAgentId: string;
         };
         DevAgentWork: {
             title?: string;
@@ -5391,7 +5406,7 @@ export interface components {
             id: string;
             projectId: string;
             /** @enum {string} */
-            targetKind: "blueprint" | "sheet" | "specs" | "project";
+            targetKind: "blueprint" | "sheet" | "specs" | "project" | "session";
             path: string | null;
             preset: components["schemas"]["QuestionPreset"];
             text: string | null;
@@ -5439,6 +5454,9 @@ export interface components {
             text?: string;
         };
         Research: {
+            text: string;
+        };
+        BugReport: {
             text: string;
         };
         SettleProposal: {
@@ -5671,6 +5689,7 @@ export interface components {
                 at: string | null;
             } | null;
             researchSessionId: string | null;
+            reportedSessionId?: string | null;
             history: components["schemas"]["TicketEvent"][];
             isEstimating: boolean;
         };
@@ -5698,13 +5717,13 @@ export interface components {
         } | null;
         TicketSource: {
             /** @enum {string} */
-            kind: "idea" | "todo" | "bug";
+            kind: "idea" | "todo" | "bug" | "report";
             key: string;
         } | null;
         TicketEvent: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "type" | "status" | "edited" | "launched" | "research" | "session" | "landed";
+            kind: "created" | "type" | "status" | "edited" | "launched" | "research" | "research_failed" | "session" | "landed";
             from: string | null;
             to: string | null;
         };

@@ -29,7 +29,7 @@ import { launchChoiceOf } from "./launchChoice.ts";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
 import { MultiActionInput } from "../../workbench/ui/MultiActionInput.tsx";
-import { hasBugAnalysis } from "./bugAnalysis.ts";
+import { hasFeedback } from "./feedback.ts";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
@@ -80,8 +80,9 @@ export function SessionDetail({
   newSessionOff,
   onOrchestrateFrom,
   onAddSubSession,
-  bugAnalysisOff,
-  onAnalyseBug,
+  bugReportOff,
+  onReportBug,
+  onFeedback,
 }: {
   layout: "columns" | "tabs";
   // FR-83: the tab chosen, remembered by the page; shown only when the session has it.
@@ -143,9 +144,11 @@ export function SessionDetail({
   onOrchestrateFrom: ((session: Session) => void) | undefined;
   // sessions-live FR-102: « Ajouter une sous-session », only for an orchestrator not archived.
   onAddSubSession: ((session: Session) => void) | undefined;
-  // sessions-live FR-99: why « Faire un retour » is disabled, null when it is not, and its dialog.
-  bugAnalysisOff: string | null;
-  onAnalyseBug: (session: Session) => void;
+  // sessions-live FR-99: why « Faire un retour de bug » is disabled, null when it is not ("" with no reason), and its dialog.
+  bugReportOff: string | null;
+  onReportBug: (session: Session) => void;
+  // sessions-live FR-147: « Faire un autre retour »'s dialog, disabled as « Nouvelle session » is (`newSessionOff`).
+  onFeedback: (session: Session) => void;
 }) {
   // sessions-live FR-88: « Plus d'actions » open.
   const [isMoreOpen, setMoreOpen] = useState(false);
@@ -670,10 +673,17 @@ export function SessionDetail({
             </Button>
           </>
         )}
-        {hasBugAnalysis(s) && (
-          <Button size="sm" disabled={bugAnalysisOff !== null} title={bugAnalysisOff ?? undefined} onClick={() => onAnalyseBug(s)}>
+        {hasFeedback(s) && (
+          <Button size="sm" disabled={bugReportOff !== null} title={bugReportOff || undefined} onClick={() => onReportBug(s)}>
             <BugIcon />
-            {t("sessions.actions.analyseBug")}
+            {t("sessions.actions.reportBug")}
+          </Button>
+        )}
+        {/* sessions-live FR-148: the session's id, for an agent or a report; not on a launch not seen yet (FR-80). */}
+        {!isLaunch(s) && (
+          <Button size="sm" onClick={() => actions.onCopyId(s)}>
+            <CopyIcon />
+            {t("sessions.actions.copyId")}
           </Button>
         )}
         {onOrchestrateFrom && (
@@ -717,7 +727,7 @@ export function SessionDetail({
             {onAddSubSession && <DropdownItem icon={<PlusIcon />} label={t("sessions.actions.addSubSession")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onAddSubSession(s))} />}
             {canResume && <DropdownItem icon={<PlayIcon />} label={t("sessions.actions.resume")} disabled={isSending} onSelect={more(resume)} />}
             <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />
-            <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyId")} onSelect={more(() => actions.onCopyId(s))} />
+            {hasFeedback(s) && <DropdownItem icon={<ChatIcon />} label={t("sessions.more.feedback")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onFeedback(s))} />}
             {s.hasScreen && <DropdownItem icon={<TerminalIcon />} label={t("sessions.more.showScreen")} onSelect={more(onShowScreen)} />}
             {s.origin === "cli" && !s.isClosed && !s.isStopped && s.canArchive && (
               <>

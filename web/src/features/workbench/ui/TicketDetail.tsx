@@ -237,6 +237,16 @@ export function TicketDetail({
                 <dd>« {ticket.rawText} »</dd>
               </>
             )}
+            {ticket.reportedSessionId != null && (
+              <>
+                <dt>{t("workbench.ticket.reported")}</dt>
+                <dd>
+                  <Link className={styles.link} to={sessionLink(ticket.reportedSessionId)}>
+                    {t("workbench.detail.session")}
+                  </Link>
+                </dd>
+              </>
+            )}
             <dt>{t("workbench.ticket.pr")}</dt>
             <dd>{card.entry !== null ? <code>{card.entry.worktree}</code> : card.landed !== null ? <code>{card.landed.sha.slice(0, 7)}</code> : <span className={styles.muted}>{t("workbench.ticket.noPr")}</span>}</dd>
           </dl>
@@ -266,10 +276,15 @@ export function TicketDetail({
   );
 }
 
+// `ticket` BR-12: the research errors worded; any other one shows as its code.
+const RESEARCH_ERRORS: ReadonlySet<string> = new Set(["timeout", "malformed", "agent-stopped"]);
+
 // FR-49: the history's words: a status or a type by its label.
 function historyText(h: { kind: string; from: string | null; to: string | null }): string {
   const label = (v: string | null) => (v === null ? "" : h.kind === "type" ? typeLabel(v as Card["type"]) : (COLUMNS as readonly string[]).includes(v) ? columnLabel(v as TicketStatus) : v.slice(0, 12));
   if (h.kind === "type" || h.kind === "status" || h.kind === "launched") return h.from === null ? label(h.to) : `${label(h.from)} → ${label(h.to)}`;
   if (h.kind === "created") return t("workbench.ticket.createdIn", { status: label(h.to) });
+  // `ticket` BR-12: a bug research that failed or answered out of shape, its error worded.
+  if (h.kind === "research_failed") return h.to !== null && RESEARCH_ERRORS.has(h.to) ? t(`workbench.ticket.researchError.${h.to}` as MessageKey) : (h.to ?? "");
   return "";
 }

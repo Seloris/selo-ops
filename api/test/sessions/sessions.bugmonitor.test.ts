@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUG_EVENTS_TITLE, bugAnalysisRequestOf, bugEventsPromptOf, bugMonitorInstructionsOf, bugReportOf, FRESH_START_HOUR, FRESH_START_TOKENS, isFreshStartDue, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { BUG_EVENTS_TITLE, bugEventsPromptOf, bugMonitorInstructionsOf, FRESH_START_HOUR, FRESH_START_TOKENS, isFreshStartDue, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestrators.js";
 
 // `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events, both restating the bug
@@ -30,7 +30,7 @@ const restatesTheRules = (prompt: string) => {
   expect(prompt).toContain("Look for functional bugs of Selo Ops or selo only, whatever the session's project");
   // A session of another project is watched for Selo Ops' and selo's failures only, never for its own application's defects.
   expect(prompt).toContain("Never a defect of another project's own application (its features, pages, data, tests or build)");
-  expect(prompt).toContain("even one the session met and left unfixed, or one the person's text points to");
+  expect(prompt).toContain("even one the session met and left unfixed: a session");
   // A session of Selo Ops' own project keeps its Selo Ops defects in scope: the ban names other projects only.
   expect(prompt).toContain("a session of a project other than Selo Ops and selo is yours only for what Selo Ops or selo did wrong while it ran");
   expect(prompt).toContain("Before adding an entry, check that its fix lies in Selo Ops' checkout or in selo, never in another project's code");
@@ -97,43 +97,6 @@ describe("a monitor that takes no request", () => {
       expect(prompt).not.toContain("analysis requests");
       expect(prompt).not.toContain("AskUserQuestion");
     }
-  });
-});
-
-// `sessions-live` FR-99, `dev-agent` BR-10: « Faire un retour » « Bug », a work for Selo Ops' dev agent.
-describe("bugReportOf", () => {
-  const session = { id: SESSION_ID, name: null, request: "Ajoute un tag" };
-
-  it("is named by the session's name, else its request", () => {
-    // Act, Assert
-    expect(bugAnalysisRequestOf(session)).toBe(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :`);
-    expect(bugAnalysisRequestOf({ ...session, name: "Tags" })).toBe(`Retour bug sur la session ${SESSION_ID} (« Tags ») :`);
-  });
-
-  it("opens with the header and the person's text, then the session as read, then what the dev agent does", () => {
-    // Act
-    const work = bugReportOf(session, "Le bouton reste gris", event());
-
-    // Assert
-    expect(work.startsWith(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :\nLe bouton reste gris\n\n`)).toBe(true);
-    expect(work).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
-    expect(work).toContain("Read that session and its conversation through Selo Ops");
-    expect(work).toContain("find the bug of Selo Ops or selo it shows, whatever the session's project");
-    expect(work).toContain("reproduce it, then fix it in Selo Ops' checkout");
-    expect(work).toContain("A defect of another project's own application is not yours: leave it unfixed and say so to the person");
-  });
-
-  it("leaves no text line for a blank text", () => {
-    // Act, Assert
-    expect(bugReportOf(session, "", event()).startsWith(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :\n\n1. Session`)).toBe(true);
-  });
-
-  it("stays within what a work's request takes whatever the session's fields", () => {
-    // Act
-    const work = bugReportOf({ id: huge("i"), name: huge("n"), request: "" }, "x".repeat(2000), event({ request: huge("r"), recap: huge("c"), project: huge("p"), folder: huge("f") }));
-
-    // Assert
-    expect(work.length).toBeLessThanOrEqual(9_900);
   });
 });
 

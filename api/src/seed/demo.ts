@@ -10,7 +10,7 @@ import { seedBugs } from "./demo.bugs.js";
 import { seedConversation, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
 import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
-import { seedQuestions } from "./demo.questions.js";
+import { seedBugReports, seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
@@ -92,6 +92,10 @@ const LEDGER_ORCHESTRATOR = "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49";
 // `researcher` BR-06, `qa` BR-01: a research session of ledger-api and a recette session of harbor-mobile, both done.
 const LEDGER_RESEARCHER = "8a3d5f17-2c9e-4b60-a1d4-6e7f0b2c9a35";
 const HARBOR_QA_TESTER = "9b4e6a28-3d0f-4c71-b2e5-7f8a1c3d0b46";
+// `researcher` BR-07: two bug researches of harbor-mobile on one of its sessions, one done (its ticket seeded), one running.
+const HARBOR_REPORTED = "48e0a6d1-7b2c-4f39-a5e8-0c9d3f7b2e16";
+const HARBOR_BUG_RESEARCH = "a1c7e5f3-2b8d-4e69-9f04-5d3b7a1e8c62";
+const HARBOR_BUG_RESEARCH_RUNNING = "f3b9d7c5-4e1a-4c82-8b26-7e5d9c3a1f04";
 const ORCHESTRATOR_CHILDREN = ["e47c1a08-9d35-4b62-8f0e-1c5a7b93d2f4", "6d1f8b3a-4c27-4e95-a0b6-3e9c5d2f7a18"];
 
 // Three sessions of the « Vérificateur » worker of before, ordinary sessions now: the newest at work, the two before it archived.
@@ -220,6 +224,10 @@ const SESSIONS: DemoSession[] = [
     request: "Comment la balance mensuelle traite-t-elle les avoirs ?", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
   { id: HARBOR_QA_TESTER, project: "harbor-mobile", flow: "free", skill: "try", phase: "turn-ended", age: 2400, origin: "cli", stoppedAge: 2390,
     request: "Le tri des arrêts suit l’ordre de passage", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
+  { id: HARBOR_BUG_RESEARCH, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 10800, origin: "cli", stoppedAge: 10560,
+    request: "Le tri des arrêts revient à l'ordre alphabétique après un rafraîchissement", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
+  { id: HARBOR_BUG_RESEARCH_RUNNING, project: "harbor-mobile", flow: "free", phase: "working", age: 120, origin: "cli",
+    request: "La carte reste vide hors connexion", model: SONNET, effort: "medium", perms: "auto", blockers: [] },
   // `workbench` FR-02, sessions-live FR-105: a worktree's work squashed, its landing entry « Prêt » (`project` BR-07).
   { id: "5c8e2a71-d4f9-4b36-a0e7-91b3f6d2c845", project: "atelier-web", worktree: "size-guide", flow: "pilot", skill: "build", mode: "autonomous", phase: "job-done", age: 900, origin: "cli",
     request: "Ajouter un guide des tailles sur la fiche produit", model: OPUS, effort: "high", perms: "auto", blockers: [],
@@ -753,6 +761,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
   await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER);
+  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING });
   seedInstalledPlugins(folders.claudePluginsFile, ROOT);
   writeJson(dirname(folders.claudeSettingsFile), basename(folders.claudeSettingsFile), {
     model: "opus",

@@ -156,18 +156,22 @@ describe("the model of a launched session", () => {
       expect(modelOfLast()).toBe("sonnet");
     });
 
-    it("starts the bug monitor on its own model", async () => {
+    it("starts the bug monitor on its own model, and a bug report's research on « Modèle du researcher »", async () => {
       // Arrange
       await save({ bugMonitor: true, sessionModel: "sonnet" });
       await setAgentModel(seloOpsId, "bugMonitor", null).expect(204);
+      await setAgentModel(ledgerId, "researcher", "haiku").expect(204);
       const watch = ctx.watch();
 
       // Act
       await watch.tick();
       await vi.waitFor(async () => expect(await read("bugMonitorState")).toMatchObject({ sessionId: LAUNCHED_SESSION_ID }));
+      ctx.seed.session(buildSessionFile({ sessionId: CHILD_ID, root: ledger, current: buildRun({ phase: "job-done" }) }));
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-3a7c", sessionId: NEXT_ID }));
+      await request(ctx.app).post(`/v1/sessions/${CHILD_ID}/bug-report`).send({ text: "Le total est faux" }).expect(201);
 
       // Assert
-      expect(ctx.launches.map((l) => l.model)).toEqual([null]);
+      expect(ctx.launches.map((l) => l.model)).toEqual([null, "haiku"]);
     });
 
     it("serves each agent's model, saved alone without stopping nor starting it, « default » removing it", async () => {

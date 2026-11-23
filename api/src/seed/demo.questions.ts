@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Database } from "../db/client.js";
 import { createQuestionRepository } from "../features/questions/questions.repository.js";
 import type { Proposal } from "../features/questions/questions.schema.js";
 import type { Question } from "../features/questions/questions.table.js";
+import type { StoredTicket } from "../features/tickets/tickets.schema.js";
+import { TICKETS_FILE } from "../features/tickets/tickets.service.js";
 
 // The demo never starts Claude Code: its questions are seeded, answered by a research session of ledger-api, which the
 // demo never wakes (the CLI mode is off).
@@ -66,4 +70,36 @@ export async function seedQuestions(db: Database, now: number, projectId: string
     },
   ];
   for (const row of rows) await repo.insert(row);
+}
+
+// `researcher` BR-07, `ticket` BR-12: a bug reported from a session, its research done and its « Bug · Accepté » ticket
+// with its links, beside a report whose research still runs.
+export async function seedBugReports(db: Database, now: number, project: { id: string; root: string }, sessions: { reported: string; done: string; running: string }): Promise<void> {
+  const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);
+  const report = (text: string, agentSessionId: string, askedAgo: number, answer: string | null): Question => ({
+    id: randomUUID(), projectId: project.id, targetKind: "session", path: sessions.reported, preset: null, text, error: null, errorDetail: null,
+    model: answer === null ? null : DEMO_MODEL, durationMs: answer === null ? null : 240_000, ...columnsOf(null), runSessionId: null, isResearch: true,
+    agentSessionId, sentFromRunId: null, startedAt: at(askedAgo), proposals: [], askedAt: at(askedAgo),
+    state: answer === null ? "running" : "answered", answer, answeredAt: answer === null ? null : at(askedAgo - 240),
+  });
+  const done = report("Le tri des arrêts revient à l'ordre alphabétique après un rafraîchissement", sessions.done, 3 * 3600, "Le tri des arrêts se perd au rafraîchissement");
+  const repo = createQuestionRepository(db);
+  await repo.insert(done);
+  await repo.insert(report("La carte reste vide hors connexion", sessions.running, 120, null));
+  const created = at(3 * 3600 - 240).toISOString();
+  const ticket: StoredTicket = {
+    id: 1, type: "bug", status: "accepted", isStatusManual: false, title: done.answer ?? "",
+    fields: {
+      steps: "1. Ouvrir une tournée.\n2. Trier les arrêts par ordre de passage.\n3. Tirer pour rafraîchir.",
+      expected: "Les arrêts restent dans l'ordre de passage.",
+      observed: "Les arrêts reviennent à l'ordre alphabétique.",
+      where: "Écran Tournée · `StopList`",
+      evidence: "La session signalée trie bien au premier affichage ; `useStops` relit la liste sans son tri après le rafraîchissement.",
+    },
+    estimate: null, intake: "import", rawText: done.text, suggestedType: null, source: { kind: "report", key: done.id }, createdAt: created,
+    handedAt: null, sessionId: null, landed: null, researchSessionId: sessions.done, reportedSessionId: sessions.reported,
+    history: [{ at: created, kind: "created", from: null, to: "accepted" }, { at: created, kind: "research", from: null, to: sessions.done }],
+  };
+  mkdirSync(join(project.root, ".planning"), { recursive: true });
+  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 2, tickets: [ticket] }, null, 2)}\n`);
 }

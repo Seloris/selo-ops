@@ -45,7 +45,7 @@ import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
-import { bugReporter, createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
+import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
@@ -235,7 +235,20 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     const id = projects.projectIdOf(bugMonitor.root);
     return id === null ? null : { id, name: projects.launchTarget(id, bugMonitor.root).name, folder: bugMonitor.root };
   };
-  const questions = createQuestionService({ questions: questionRepository, projects, launches, sessions, appSettings, devAgents, ideas: todos, bugs, seloOps, clock });
+  const questions = createQuestionService({
+    questions: questionRepository,
+    projects,
+    launches,
+    sessions,
+    appSettings,
+    devAgents,
+    ideas: todos,
+    bugs,
+    seloOps,
+    tickets: { reported: (projectId, bug) => tickets.reported(projectId, bug) },
+    apiUrl,
+    clock,
+  });
   app.use(questionsRoutes({ questions }));
   // `ticket` BR-01 to BR-10: the board's tickets, read from the project's files and its bug list, moved by its sessions.
   const tickets = createTicketService({
@@ -252,9 +265,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(ticketsRoutes({ tickets }));
   const qa = createQaService({ projects, sessions, launches, runs: qaRunRepository, handoffs: createQaHandoffRepository(db), devAgents, clock });
-  // `sessions-live` FR-99: « Faire un retour » « Bug » handed to Selo Ops' dev agent.
+  // After the monitor, whose row they serve (sessions-live FR-103).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
-  app.use(sessionsRoutes({ sessions, reportBug: bugReporter({ sessions, projects, root: bugMonitor.root, handOff: (projectId, work) => devAgents.handOff(projectId, work) }), devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
+  app.use(sessionsRoutes({ sessions, devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));

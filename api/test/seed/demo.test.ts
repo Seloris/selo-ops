@@ -12,6 +12,7 @@ import { questionsResponseSchema } from "../../src/features/questions/questions.
 import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsListSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
+import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import { todosResponseSchema } from "../../src/features/todos/todos.schema.js";
 import { usageQuotasSchema } from "../../src/features/usage/usage.schema.js";
 import { seedDemo } from "../../src/seed/demo.js";
@@ -380,9 +381,22 @@ describe("demo", { timeout: 30_000 }, () => {
     // The demo's CLI mode is off: no research starts.
     expect(asked.status).toBe(409);
     expect(agents.find((a) => a.targetId === project?.id && a.kind === "researcher")).toMatchObject({ sessionId: null, pendingProposals: 2 });
-    expect(sessions.filter((s) => s.isResearch).map((s) => s.pendingProposals)).toEqual([2]);
+    // ledger-api's research, and harbor-mobile's two bug researches (`researcher` BR-07), which propose nothing.
+    expect(sessions.filter((s) => s.isResearch).map((s) => s.pendingProposals).sort()).toEqual([0, 0, 2]);
     expect(sessions.filter((s) => s.isRecette)).toHaveLength(1);
     expect(agents.find((a) => a.targetId === harbor?.id && a.kind === "qaTester")).toMatchObject({ sessionId: null, lastRecette: { state: "reported" } });
+  });
+
+  it("seeds a bug reported from a session as a « Bug · Accepté » ticket of harbor-mobile, its links recorded", async () => {
+    // Arrange
+    const app = await demoApp();
+    const harbor = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects.find((p) => p.name === "harbor-mobile");
+
+    // Act
+    const { tickets } = ticketsResponseSchema.parse((await request(app).get(`/v1/projects/${harbor?.id ?? ""}/tickets`).expect(200)).body);
+
+    // Assert
+    expect(tickets.find((t) => t.source?.kind === "report")).toMatchObject({ id: 1, type: "bug", status: "accepted", reportedSessionId: expect.any(String) as unknown, researchSessionId: expect.any(String) as unknown, handedAt: null });
   });
 
   it("gives the stats every flow, two models, an undated part and weeks under all", async () => {

@@ -67,9 +67,9 @@ import { useScreenQuery } from "../data/useScreenQuery.ts";
 import { useSessionTrailsQuery } from "../data/useSessionTrailsQuery.ts";
 import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
-import { useBugAnalysisMutation } from "../data/useBugAnalysisMutation.ts";
-import { BugAnalysisDialog, type FeedbackKind } from "../ui/BugAnalysisDialog.tsx";
-import { bugAnalysisErrorText, feedbackCommand, missingDevAgentOf, noDevAgentText } from "../ui/bugAnalysis.ts";
+import { useBugReportMutation } from "../data/useBugReportMutation.ts";
+import { FeedbackDialog, type FeedbackKind } from "../ui/FeedbackDialog.tsx";
+import { bugReportBlock, bugReportErrorText, bugReportToast, feedbackCommand } from "../ui/feedback.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
@@ -213,7 +213,7 @@ export function SessionsLivePage() {
   const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, WaitOutcome>>(new Map());
   const unarchive = useUnarchiveSessionMutation();
   const saveNote = useSaveNoteMutation();
-  const bugAnalysis = useBugAnalysisMutation();
+  const bugReport = useBugReportMutation();
   const saveName = useSaveNameMutation();
   // sessions-live FR-66: an « Action suivante » launched, apart from « Répondre » and the « Nouvelle session » window.
   const nextReply = useReplySessionMutation();
@@ -263,8 +263,9 @@ export function SessionsLivePage() {
   const [bulkAsked, setBulkAsked] = useState<{ confirm: Confirm; sessions: Session[] } | null>(null);
   // sessions-live FR-40: the session whose note is being written.
   const [noteFor, setNoteFor] = useState<Session | null>(null);
-  // sessions-live FR-99: the session whose « Faire un retour » is open, and its send while it runs or once it failed.
-  const [analysisFor, setAnalysisFor] = useState<Session | null>(null);
+  // sessions-live FR-99, FR-147: the session whose « Faire un retour de bug » or « Faire un autre retour » is open, and its
+  // send while it runs or once it failed.
+  const [feedbackFor, setFeedbackFor] = useState<{ session: Session; kind: FeedbackKind } | null>(null);
   // Tied to its session: a send that ends after its dialog was closed (a repeated Échap) touches no other one.
   const [feedbackSend, setFeedbackSend] = useState<{ sessionId: string; isPending: boolean; error: string | null } | null>(null);
   const feedbackLaunch = useLaunchSessionMutation();
@@ -355,7 +356,7 @@ export function SessionsLivePage() {
   const isSwitching = selected !== null && workbenchId !== null;
   const isWorkbenchShown = front === "workbench";
   // The Dashboard Projet's window (`workbench` FR-01) holds the keys while it shows.
-  const isDialogOpen = isWorkbenchShown || noteFor !== null || analysisFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = isWorkbenchShown || noteFor !== null || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
   useConsultOnLeave(selectedId, selected);
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
   // sessions-live FR-45: « Questions » preset with the project the window shows.
@@ -701,27 +702,25 @@ export function SessionsLivePage() {
     );
   };
 
-  // sessions-live FR-99: « Bug » hands the session to Selo Ops' dev agent (`dev-agent` BR-10); « Autre » starts a new
-  // session in the checkout holding its folder, the person's text after the session's reference, in the « Mode auto »
-  // FR-61 last remembered (`session` BR-24). A refused or failed send keeps the dialog, its reason under the button.
-  // « Bug » is disabled while Selo Ops' own project's dev agent has no session recorded, its reason naming that agent.
-  const seloOpsId = bugs.data?.seloOpsProject?.id ?? null;
-  const noDevAgent = noDevAgentText(projectsQuery.data?.projects.find((p) => p.id === seloOpsId)?.name ?? "selo-ops");
-  const bugReportOff = missingDevAgentOf(seloOpsId, query.data?.agents ?? []) === null ? null : noDevAgent;
+  // sessions-live FR-99: « Faire un retour de bug » starts a bug research on the session (`researcher` BR-07); FR-147:
+  // « Faire un autre retour » starts a new session in the checkout holding its folder, the person's text after the
+  // session's reference, in the « Mode auto » FR-61 last remembered (`session` BR-24). A refused or failed send keeps the
+  // dialog, its reason under the button.
   const sendFeedback = (s: Session, kind: FeedbackKind, text: string, model?: LaunchModel) => {
     setFeedbackSend({ sessionId: s.id, isPending: true, error: null });
     const fail = (error: string) => setFeedbackSend((cur) => (cur?.sessionId === s.id ? { sessionId: s.id, isPending: false, error } : cur));
     const sent = (toast: Omit<ToastState, "id">) => {
       setFeedbackSend((cur) => (cur?.sessionId === s.id ? null : cur));
-      setAnalysisFor((cur) => (cur?.id === s.id ? null : cur));
+      setFeedbackFor((cur) => (cur?.session.id === s.id ? null : cur));
       showToast(toast);
     };
     if (kind === "bug") {
-      bugAnalysis.mutate(
+      const project = projectOfFolder(s.folder, projectsQuery.data?.projects ?? [])?.name ?? projectName(s.projectId);
+      bugReport.mutate(
         { id: s.id, text },
         {
-          onSuccess: () => sent({ title: t("sessions.bugAnalysis.sent") }),
-          onError: (error) => fail(error instanceof ActionFailure ? bugAnalysisErrorText(error.code, error.message, noDevAgent) : errorText(error)),
+          onSuccess: () => sent({ title: bugReportToast(project) }),
+          onError: (error) => fail(error instanceof ActionFailure ? bugReportErrorText(error.code, error.message) : errorText(error)),
         },
       );
       return;
@@ -729,7 +728,7 @@ export function SessionsLivePage() {
     fetchProjects().then(
       (data) => {
         const request = nextLaunchOf(s.folder, { summary: text, command: feedbackCommand(s, text) }, data.projects, parsePrefs(readStored(PREFS_KEY)));
-        if (!request) return fail(t("sessions.bugAnalysis.noProject"));
+        if (!request) return fail(t("sessions.feedback.noProject"));
         const { project, folder, command, title, isAutoMode } = request;
         feedbackLaunch.mutate(
           { projectId: project.id, body: { folder, command, title, isAutoMode, ...(model === undefined ? {} : { model }) } },
@@ -1514,7 +1513,7 @@ export function SessionsLivePage() {
             fileSummary={fileSummary.data}
             earlierTrails={trails.data?.runs}
             conversation={conversation}
-            bugFixes={selected.isBugMonitor || selected.isBugAnalysis ? bugFixes : undefined}
+            bugFixes={selected.isBugMonitor ? bugFixes : undefined}
             screen={{ text: screen.data?.text, isFailed: screen.isError }}
             reply={replyOf(selected)}
             multiAction={multiActionOf(selected)}
@@ -1526,10 +1525,15 @@ export function SessionsLivePage() {
             newSessionOff={newSessionOffText}
             onOrchestrateFrom={canOrchestrateSelected ? (s) => openNewSessionDialog(s.folder, orchestratePresetOf(s)) : undefined}
             onAddSubSession={canAddSubSession(selected) ? (s) => openNewSessionDialog(s.folder, subSessionPresetOf(s)) : undefined}
-            bugAnalysisOff={newSessionOffText}
-            onAnalyseBug={(s) => {
+            // The projects unread: open, the API's session_outside_project answers a session no project holds.
+            bugReportOff={projectsQuery.isError ? newSessionOffText : bugReportBlock(newSessionOffText, projectsQuery.data && projectOfFolder(selected.folder, projectsQuery.data.projects))}
+            onReportBug={(s) => {
               setFeedbackSend(null);
-              setAnalysisFor(s);
+              setFeedbackFor({ session: s, kind: "bug" });
+            }}
+            onFeedback={(s) => {
+              setFeedbackSend(null);
+              setFeedbackFor({ session: s, kind: "other" });
             }}
             subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
@@ -1639,15 +1643,17 @@ export function SessionsLivePage() {
           onClose={() => setNoteFor(null)}
         />
       )}
-      {analysisFor && (
-        <BugAnalysisDialog
-          key={analysisFor.id}
-          isPending={feedbackSend?.sessionId === analysisFor.id && feedbackSend.isPending}
-          error={feedbackSend?.sessionId === analysisFor.id ? feedbackSend.error : null}
-          bugOff={bugReportOff}
+      {feedbackFor && (
+        <FeedbackDialog
+          key={`${feedbackFor.kind}-${feedbackFor.session.id}`}
+          kind={feedbackFor.kind}
+          project={projectOfFolder(feedbackFor.session.folder, projectsQuery.data?.projects ?? [])?.name ?? projectName(feedbackFor.session.projectId)}
+          sessionTitle={titleText(feedbackFor.session)}
+          isPending={feedbackSend?.sessionId === feedbackFor.session.id && feedbackSend.isPending}
+          error={feedbackSend?.sessionId === feedbackFor.session.id ? feedbackSend.error : null}
           models={launchModels}
-          onSend={(kind, text, model) => sendFeedback(analysisFor, kind, text, model)}
-          onClose={() => setAnalysisFor(null)}
+          onSend={(text, model) => sendFeedback(feedbackFor.session, feedbackFor.kind, text, model)}
+          onClose={() => setFeedbackFor(null)}
         />
       )}
       {renameFor && (

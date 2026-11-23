@@ -230,7 +230,7 @@ describe("bug monitor", () => {
       await watch.tick();
 
       // Assert
-      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], analyses: [], delivered: [], startedAt: ctx.clock.now().toISOString(), failedAt: null });
+      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], delivered: [], startedAt: ctx.clock.now().toISOString(), failedAt: null });
       expect(ctx.stops).toEqual([]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
       expect(ctx.launches).toHaveLength(1);

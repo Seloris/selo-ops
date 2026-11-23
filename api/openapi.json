@@ -503,9 +503,6 @@
           "isBugMonitor": {
             "type": "boolean"
           },
-          "isBugAnalysis": {
-            "type": "boolean"
-          },
           "isDevAgent": {
             "type": "boolean"
           },
@@ -907,7 +904,6 @@
           "parentId",
           "isOrchestrator",
           "isBugMonitor",
-          "isBugAnalysis",
           "isDevAgent",
           "isResearch",
           "isRecette",
@@ -1505,17 +1501,6 @@
           null
         ]
       },
-      "HandedWork": {
-        "type": "object",
-        "properties": {
-          "devAgentId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "devAgentId"
-        ]
-      },
       "DevAgent": {
         "type": "object",
         "properties": {
@@ -1536,6 +1521,17 @@
         },
         "required": [
           "sessionId"
+        ]
+      },
+      "HandedWork": {
+        "type": "object",
+        "properties": {
+          "devAgentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "devAgentId"
         ]
       },
       "DevAgentWork": {
@@ -3594,7 +3590,8 @@
               "blueprint",
               "sheet",
               "specs",
-              "project"
+              "project",
+              "session"
             ]
           },
           "path": {
@@ -3830,6 +3827,20 @@
         }
       },
       "Research": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "BugReport": {
         "type": "object",
         "properties": {
           "text": {
@@ -4957,6 +4968,12 @@
               "null"
             ]
           },
+          "reportedSessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "history": {
             "type": "array",
             "items": {
@@ -5105,7 +5122,8 @@
             "enum": [
               "idea",
               "todo",
-              "bug"
+              "bug",
+              "report"
             ]
           },
           "key": {
@@ -5132,6 +5150,7 @@
               "edited",
               "launched",
               "research",
+              "research_failed",
               "session",
               "landed"
             ]
@@ -6376,89 +6395,6 @@
           },
           "504": {
             "description": "The session's process did not end within 20 s of its stop (stop_not_landed), or Claude Code did not stop (stop_timeout) or resume it (reply_timeout) within 30 s",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sessions/{id}/bug-analysis": {
-      "post": {
-        "summary": "Report a bug on a session, with the person's optional text: handed to Selo Ops' own project's dev agent as a work, which finds the bug, reproduces it and fixes it; no session started here",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "text": {
-                    "type": "string",
-                    "maxLength": 2000
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "The work handed to Selo Ops' dev agent",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HandedWork"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The text is longer than 2000 characters",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The export lists no such session (not_found), or no project holds Selo Ops' checkout (checkout_not_found)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Selo Ops' own project has no dev agent (no_dev_agent)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The session is the bug monitor (is_bug_monitor)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8804,6 +8740,103 @@
           },
           "409": {
             "description": "« Lancer les sessions en CLI » is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code was not found (claude_not_found), failed to start the session (launch_failed), or named no session (agent_unnamed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code did not start the session within 30 s (launch_timeout)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/bug-report": {
+      "post": {
+        "summary": "Report a bug seen in a session: starts a bug research in the checkout of the project holding its folder, which creates a « Bug · Accepté » ticket once it ends",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BugReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The bug research, its session started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Question"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty or too long text",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session of the export, a session outside selo, or a launch not seen yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "« Lancer les sessions en CLI » is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A session of the bug monitor (is_bug_monitor), or one no project holds (session_outside_project)",
             "content": {
               "application/problem+json": {
                 "schema": {

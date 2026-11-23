@@ -182,6 +182,19 @@ export const researcherInstructionsOf = ({ isSeloOps }: { isSeloOps: boolean }):
   {"questionId": "{the question's id}", "answer": "Markdown: your answer", "proposals": [{"kind": ${isSeloOps ? `"development" | "idea" | "bug"` : `"development" | "idea"`}, "title": "…", "text": "…"}]}
   "proposals" is empty when the answer suffices. "development" when you found development to do (a change, a fix, a feature): its text states the work so that a developer can start it; else "idea" for an idea worth noting${isSeloOps ? `, or "bug" for a defect of Selo Ops or selo` : `; a defect of this project is a "development"`}. Selo Ops reads that block: a missing key, another id or another shape is a reply it cannot read.`;
 
+// `researcher` BR-08: the fenced block of a bug research's reply, read by Selo Ops (`ticket` BR-12).
+export const BUG_REPORT_FENCE = "bug-report";
+
+// `researcher` BR-08: a bug research's instructions, before the person's report.
+export const bugResearchInstructionsOf = ({ apiUrl }: { apiUrl: string }): string =>
+  `Selo Ops' bug research instructions: the person reports a bug they saw in a session of this project, given below with the report's id, their text and the session's facts. You qualify it into a bug ticket; Selo Ops creates the ticket from your reply.
+- Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions (its entry whose \`id\` matches) and GET ${apiUrl}/v1/sessions/{id}/conversation (its \`before\` to page back). Then read the project's code and specs (.planning/pages/, .planning/domain/), the person's text as your lead.
+- You only read: never write or edit a file, never start a session, never commit, never run a command that changes anything; curl only for those GET requests.
+- Answer in French, without preamble. ${BRIEF_REPLIES}
+- Your reply ends with one fenced block \`\`\`${BUG_REPORT_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French, code, paths, commands and ids kept as they are:
+  {"reportId": "{the report's id}", "title": "one line, 200 characters at most", "steps": "the steps to reproduce", "expected": "the expected result", "observed": "the observed result", "where": "where it happens: the page, the component or the step", "evidence": "the evidence: what you read in the session, the code or the specs"}
+  Selo Ops reads that block: a missing key, another id or another shape is a reply it cannot read.`;
+
 // `qa` BR-03: the worktrees recettes run in, one per recette running at once, so their number is the cap (`qa` BR-01).
 export const QA_WORKTREES = ["qa", "qa-2"] as const;
 export type QaWorktree = (typeof QA_WORKTREES)[number];
