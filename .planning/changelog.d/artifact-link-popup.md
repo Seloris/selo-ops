@@ -1,1 +1,0 @@
-- Ajouté — Dans une conversation, un lien vers un artifact claude.ai propose de l’ouvrir dans une grande fenêtre de Selo Ops, avec « Ouvrir dans un nouvel onglet » ; quand claude.ai refuse l’affichage intégré, la fenêtre le dit et propose le nouvel onglet.

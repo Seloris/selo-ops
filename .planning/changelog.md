@@ -2,6 +2,12 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.96 — 2026-11-23
+
+- Ajouté — Dans une conversation, un lien vers un artifact claude.ai propose de l’ouvrir dans une grande fenêtre de Selo Ops, avec « Ouvrir dans un nouvel onglet » ; quand claude.ai refuse l’affichage intégré, la fenêtre le dit et propose le nouvel onglet.
+- Modifié — « Faire un retour de bug » sur une session lance une recherche qui lit la session, qualifie le bug et le crée en ticket « Bug · Accepté » dans le Tableau du projet, prêt pour « Lancer la correction » ; « Copier l'identifiant » rejoint la barre d'actions et l'ancien « Autre » devient « Faire un autre retour » dans « Plus d'actions ». ([blueprint](blueprints/2026-11-23-bug-from-session.md))
+- Ajouté — Chaque bouton qui lance un dev (lanceur du Dashboard Projet, tickets, Bugs, fil du moniteur) a un chevron qui ouvre les réglages de ce lancement : lane, maquette d’abord, modèle, un seul commit, sans test navigateur.
+
 ## 0.95 — 2026-11-23
 
 - Modifié — Le moniteur de bugs ne fait plus que surveiller les sessions terminées et noter leurs bugs, et seulement quand « Moniteur de bugs : écoute des sessions » est activé ; « Faire un retour » « Bug » confie désormais la session à l'agent dev de Selo Ops, qui cherche le bug et lance sa correction, et « Noter le bug » et « Analyser avec bug-monitor » disparaissent du Dashboard Projet. ([blueprint](blueprints/2026-11-23-bug-monitor-monitoring-only.md))
