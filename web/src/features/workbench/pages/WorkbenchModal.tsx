@@ -46,7 +46,7 @@ import {
   useStartResearchMutation,
   WorkbenchFailure,
 } from "../data/useWorkbench.ts";
-import { useCreateTicketMutation, useLaunchTicketMutation, useResearchTicketMutation, useSuggestTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
+import { useCreateTicketMutation, useDeleteTicketMutation, useLaunchTicketMutation, useResearchTicketMutation, useSuggestTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
 import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
 import { mergeArchiveBatchesOf, mergedSessionsOf, type AgentKind } from "../../sessions/data/sessionView.ts";
 import { useSessionFlags } from "../../sessions/data/useSessionFlags.ts";
@@ -98,6 +98,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const updateTicket = useUpdateTicketMutation(projectId);
   const launchTicket = useLaunchTicketMutation(projectId);
   const researchTicket = useResearchTicketMutation(projectId);
+  const deleteTicket = useDeleteTicketMutation(projectId);
   const suggestTicket = useSuggestTicketMutation(projectId);
   // `workbench` FR-29 to FR-32: the recettes, the one picked with its report.
   const qaRuns = useQaRunsQuery(projectId);
@@ -122,6 +123,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const cliLaunch = useCliLaunchQuery();
   const now = useNow(30_000);
   const [removing, setRemoving] = useState<LandingEntry | null>(null);
+  // `workbench` FR-54: the card whose ticket the person asked to delete, from the board or its detail.
+  const [deleting, setDeleting] = useState<Card | null>(null);
   // `workbench` FR-37, FR-38, FR-48: the « Nouvelle session » window on its preset; `onStarted` clears the launcher.
   const [launching, setLaunching] = useState<{ preset: Partial<NewSessionForm>; model?: LaunchModel | undefined; onStarted?: () => void } | null>(null);
   // FR-46: « Nouveau ticket », in the column it was opened from, the launcher's text or a check's fiche in it.
@@ -296,6 +299,22 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         showToast(t("workbench.remove.toast"), "done");
       },
     });
+  // `workbench` FR-54: deleted, its detail closes when open; a failed deletion keeps the question with its error.
+  const askDelete = (card: Card) => {
+    deleteTicket.reset();
+    setDeleting(card);
+  };
+  const removeTicket = (card: Card) => {
+    const ticket = card.ticket;
+    if (ticket === null) return;
+    deleteTicket.mutate(ticket.id, {
+      onSuccess: () => {
+        setDeleting(null);
+        if (selectedKey === card.key) back();
+        showToast(t("workbench.ticket.delete.toast", { id: ticket.id }), "done");
+      },
+    });
+  };
   // `workbench` FR-30: a free recette started says so; a refusal is worded by its code.
   const startFreeQa = () =>
     launchQa.mutate(
@@ -446,6 +465,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           }}
           onMove={moveTo}
           onLaunch={(card, launch) => card.ticket !== null && sendTicket(card.ticket.id, launch)}
+          onDelete={askDelete}
         />
       </>
     );
@@ -504,6 +524,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         onStatus={(status) => moveTo(card, status)}
         onSave={(draft, onDone) => card.ticket !== null && draft.type !== null && patchTicket(card.ticket.id, { title: draft.title.trim(), type: draft.type, fields: draft.fields }, onDone)}
         onSize={(size) => card.ticket !== null && patchTicket(card.ticket.id, { size })}
+        onDelete={() => askDelete(card)}
       />
     );
   };
@@ -731,6 +752,19 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           if (removing) removeEntry(removing);
         }}
         onCancel={() => setRemoving(null)}
+      />
+      <ConfirmDialog
+        isOpen={deleting !== null}
+        title={t("workbench.ticket.delete.title", { id: deleting?.number ?? 0 })}
+        message={t("workbench.ticket.delete.message", { title: deleting?.title ?? "" })}
+        confirmLabel={t("workbench.ticket.delete.button")}
+        cancelLabel={t("workbench.ticket.cancel")}
+        isPending={deleteTicket.isPending}
+        error={deleteTicket.isError ? errorText(codeOf(deleteTicket.error)) : null}
+        onConfirm={() => {
+          if (deleting) removeTicket(deleting);
+        }}
+        onCancel={() => setDeleting(null)}
       />
       {toast && (
         <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.hint ? 6_000 : 3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)}>

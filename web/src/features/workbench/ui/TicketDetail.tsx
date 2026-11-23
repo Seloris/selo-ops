@@ -5,7 +5,7 @@ import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, SearchIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
@@ -49,6 +49,7 @@ export function TicketDetail({
   onStatus,
   onSave,
   onSize,
+  onDelete,
 }: {
   card: Card;
   // FR-52: the export's sessions, undefined while not read.
@@ -65,6 +66,8 @@ export function TicketDetail({
   onStatus(status: TicketStatus): void;
   onSave(draft: TicketDraft, onDone: () => void): void;
   onSize(size: TodoSize): void;
+  // FR-54: asks to delete the ticket.
+  onDelete(): void;
 }) {
   const [isStatusOpen, setStatusOpen] = useState(false);
   const [draft, setDraft] = useState<TicketDraft | null>(null);
@@ -82,10 +85,16 @@ export function TicketDetail({
           {t("workbench.ticket.closeDetail")}
         </Button>
         {ticket !== null && draft === null && (
-          <Button size="sm" variant="quiet" onClick={() => setDraft({ type: ticket.type, title: ticket.title, fields: ticket.fields })}>
-            <RenameIcon />
-            {t("workbench.ticket.edit")}
-          </Button>
+          <span className={styles.detailTools}>
+            <Button size="sm" variant="quiet" onClick={() => setDraft({ type: ticket.type, title: ticket.title, fields: ticket.fields })}>
+              <RenameIcon />
+              {t("workbench.ticket.edit")}
+            </Button>
+            <Button size="sm" variant="quiet" disabled={isPending} onClick={onDelete}>
+              <TrashIcon />
+              {t("workbench.ticket.delete.button")}
+            </Button>
+          </span>
         )}
       </div>
       <header className={styles.detailHead}>

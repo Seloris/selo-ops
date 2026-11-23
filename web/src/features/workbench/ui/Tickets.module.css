@@ -182,8 +182,30 @@
 }
 
 .cardBox {
+  position: relative;
   display: grid;
   gap: 6px;
+}
+
+/* workbench FR-54: over the card's top right corner (its age), shown on hover or focus; always where nothing hovers. */
+.cardDelete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0;
+  background: var(--item-bg);
+  border-radius: var(--radius-control);
+}
+
+.cardBox:hover .cardDelete,
+.cardDelete:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .cardDelete {
+    opacity: 1;
+  }
 }
 
 .card {
@@ -355,6 +377,11 @@
 .detailTop {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.detailTools {
+  display: flex;
   gap: 8px;
 }
 

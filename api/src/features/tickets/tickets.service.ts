@@ -18,9 +18,11 @@ import { ticketSchema, type StoredTicket, type TicketInput, type TicketPatch, ty
 export const TICKETS_FILE = ".planning/tickets.json";
 
 // An entry that does not parse is kept as it is and skipped (BR-01).
+// `removed`: the sources of the imported tickets deleted, `{kind}:{key}`, never read again (BR-13).
 interface TicketDoc {
   next: number;
   entries: unknown[];
+  removed: string[];
 }
 const ticketsOf = (doc: TicketDoc): StoredTicket[] => doc.entries.flatMap((e) => (ticketSchema.safeParse(e).success ? [e as StoredTicket] : []));
 
@@ -29,20 +31,21 @@ function readDoc(root: string): TicketDoc {
   try {
     text = readFileSync(join(root, TICKETS_FILE), "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { next: 1, entries: [] };
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { next: 1, entries: [], removed: [] };
     throw new AppError(503, "tickets_unreadable", `${TICKETS_FILE} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
   }
   try {
-    const data = JSON.parse(text) as { next?: unknown; tickets?: unknown };
+    const data = JSON.parse(text) as { next?: unknown; tickets?: unknown; removed?: unknown };
     if (!Array.isArray(data.tickets)) throw new Error("no tickets array");
-    const highest = Math.max(0, ...ticketsOf({ next: 1, entries: data.tickets }).map((t) => t.id));
-    return { next: Math.max(typeof data.next === "number" && Number.isInteger(data.next) ? data.next : 1, highest + 1), entries: data.tickets };
+    const highest = Math.max(0, ...ticketsOf({ next: 1, entries: data.tickets, removed: [] }).map((t) => t.id));
+    const removed = Array.isArray(data.removed) ? data.removed.filter((r): r is string => typeof r === "string") : [];
+    return { next: Math.max(typeof data.next === "number" && Number.isInteger(data.next) ? data.next : 1, highest + 1), entries: data.tickets, removed };
   } catch (error) {
     // Never overwritten: an empty read would lose the tickets.
     throw new AppError(503, "tickets_unreadable", `${TICKETS_FILE} is not a tickets file: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
-const writeDoc = (root: string, doc: TicketDoc) => writeAtomically(join(root, TICKETS_FILE), `${JSON.stringify({ next: doc.next, tickets: doc.entries }, null, 2)}\n`, "tickets_write_failed");
+const writeDoc = (root: string, doc: TicketDoc) => writeAtomically(join(root, TICKETS_FILE), `${JSON.stringify({ next: doc.next, tickets: doc.entries, ...(doc.removed.length === 0 ? {} : { removed: doc.removed }) }, null, 2)}\n`, "tickets_write_failed");
 
 const TITLE_CUT = 80;
 function cutTitle(text: string): string {
@@ -193,7 +196,7 @@ export function createTicketService({
   // move theirs. Null when nothing changed, so that a read writes nothing.
   const synced = (doc: TicketDoc, sources: Sources): TicketDoc | null => {
     const tickets = ticketsOf(doc);
-    const known = new Set(tickets.flatMap((t) => (t.source === null ? [] : [`${t.source.kind}:${t.source.key}`])));
+    const known = new Set([...doc.removed, ...tickets.flatMap((t) => (t.source === null ? [] : [`${t.source.kind}:${t.source.key}`]))]);
     let next = doc.next;
     const added: StoredTicket[] = [];
     const add = (source: StoredTicket["source"] & object, make: (id: number) => StoredTicket) => {
@@ -245,7 +248,7 @@ export function createTicketService({
     });
     if (!isChanged) return null;
     const byId = new Map(moved.map((t) => [t.id, t]));
-    return { next, entries: [...doc.entries.map((e) => byId.get((e as { id?: number }).id ?? -1) ?? e), ...added] };
+    return { ...doc, next, entries: [...doc.entries.map((e) => byId.get((e as { id?: number }).id ?? -1) ?? e), ...added] };
   };
 
   const requestOf = (t: StoredTicket): string => {
@@ -303,7 +306,7 @@ export function createTicketService({
           ...(input.intakeTokens !== undefined && input.intake === "auto" && input.suggestedType !== undefined ? { intakeTokens: input.intakeTokens } : {}),
           history: [event("created", null, status)],
         });
-        return { next: doc.next + 1, entries: [...doc.entries, ticket] };
+        return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
       });
       const created = ticket as unknown as StoredTicket;
       if (created.type === "dev") void estimate(root, created);
@@ -355,6 +358,21 @@ export function createTicketService({
       }
     },
 
+    // `ticket` BR-13: the entry goes, its number not given again; an imported ticket's source is never read again, its file
+    // untouched. A session started for it runs on, without its ticket.
+    remove(projectId: string, id: number): void {
+      const root = projects.rootOf(projectId);
+      update(root, (doc) => {
+        const ticket = ticketsOf(doc).find((t) => t.id === id);
+        if (ticket === undefined) throw new NotFoundError("Ticket", String(id));
+        return {
+          ...doc,
+          entries: doc.entries.filter((e) => e !== ticket),
+          removed: ticket.source === null ? doc.removed : [...doc.removed, `${ticket.source.kind}:${ticket.source.key}`],
+        };
+      });
+    },
+
     // `ticket` BR-06: the session the dev agent started for it.
     sessionLaunched(projectId: string, id: number, sessionId: string): void {
       const root = projects.rootOf(projectId);
@@ -386,7 +404,7 @@ export function createTicketService({
       const flat = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
       const f = bug.fiche;
       update(root, (doc) => {
-        if (ticketsOf(doc).some((t) => t.source?.kind === "report" && t.source.key === bug.researchId)) return null;
+        if (doc.removed.includes(`report:${bug.researchId}`) || ticketsOf(doc).some((t) => t.source?.kind === "report" && t.source.key === bug.researchId)) return null;
         const ticket = blank(doc.next, {
           type: "bug",
           status: "accepted",
@@ -403,7 +421,7 @@ export function createTicketService({
           reportedSessionId: bug.reportedSessionId,
           history: [event("created", null, "accepted"), event("research", null, bug.researchSessionId), ...(bug.failure === null ? [] : [event("research_failed", null, bug.failure)])],
         });
-        return { next: doc.next + 1, entries: [...doc.entries, ticket] };
+        return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
       });
     },
 

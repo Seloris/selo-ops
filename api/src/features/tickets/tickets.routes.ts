@@ -29,6 +29,11 @@ export function ticketsRoutes({ tickets }: { tickets: TicketService }): Router {
     const { params, body } = inputOf<typeof patch>(res);
     res.json(tickets.update(params.id, params.ticketId, body));
   });
+  router.delete("/v1/projects/:id/tickets/:ticketId", validate(ticket), (_req, res) => {
+    const { params } = inputOf<typeof ticket>(res);
+    tickets.remove(params.id, params.ticketId);
+    res.status(204).end();
+  });
   router.post("/v1/projects/:id/tickets/:ticketId/launch", validate(launch), async (_req, res) => {
     const { params, body } = inputOf<typeof launch>(res);
     res.json(await tickets.launch(params.id, params.ticketId, body?.launch));

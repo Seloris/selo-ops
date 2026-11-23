@@ -44,6 +44,10 @@ export const useCreateTicketMutation = (projectId: string) =>
 export const useUpdateTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, ({ ticketId, patch }: { ticketId: number; patch: TicketPatch }) => api.PATCH("/v1/projects/{id}/tickets/{ticketId}", { ...ticketPath(projectId, ticketId), body: patch }));
 
+// FR-54, `ticket` BR-13: deleted, whatever its type or status.
+export const useDeleteTicketMutation = (projectId: string) =>
+  useTicketMutation(projectId, (ticketId: number) => api.DELETE("/v1/projects/{id}/tickets/{ticketId}", ticketPath(projectId, ticketId)));
+
 // `dev-agent` BR-12: with the launch choices of the button's menu, none for the defaults.
 export const useLaunchTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, ({ ticketId, launch }: { ticketId: number; launch?: components["schemas"]["DevLaunch"] | undefined }) =>

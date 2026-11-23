@@ -2,7 +2,8 @@ import { useState, type CSSProperties, type DragEvent } from "react";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { ArchiveIcon, PlusIcon, RobotIcon, SearchIcon } from "../../../shared/ui/icons.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
+import { ArchiveIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import { columnOf, COLUMNS, DONE_SHOWN, DRAG_COLUMNS, TICKET_TYPES, typeCounts, type Card, type TicketStatus, type TicketType } from "./board.ts";
 import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
@@ -37,6 +38,7 @@ export function TicketBoard({
   onNew,
   onMove,
   onLaunch,
+  onDelete,
 }: {
   // All the cards (for the counts), and those the filter and search keep.
   cards: readonly Card[];
@@ -59,6 +61,8 @@ export function TicketBoard({
   onNew(status: "new" | "accepted"): void;
   onMove(card: Card, status: TicketStatus): void;
   onLaunch(card: Card, launch: DevLaunch | undefined): void;
+  // FR-54: asks to delete a ticket's card, a work of its own having none.
+  onDelete(card: Card): void;
 }) {
   const [isArchiveOpen, setArchiveOpen] = useState(false);
   const [isDoneOpen, setDoneOpen] = useState(false);
@@ -135,6 +139,13 @@ export function TicketBoard({
             {c.ticket?.fields.where !== undefined && <span>{c.ticket.fields.where}</span>}
           </span>
         </button>
+        {c.ticket !== null && (
+          <span className={styles.cardDelete}>
+            <IconButton label={t("workbench.ticket.delete.cardLabel", { id: c.ticket.id })} onClick={() => onDelete(c)}>
+              <TrashIcon />
+            </IconButton>
+          </span>
+        )}
         {launch && (
           <span className={styles.cardActions}>
             <DevLaunchButton

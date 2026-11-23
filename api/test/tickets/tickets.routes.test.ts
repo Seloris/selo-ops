@@ -197,6 +197,80 @@ describe("tickets", () => {
     });
   });
 
+  describe("delete (BR-13)", () => {
+    const remove = (n: number) => request(ctx.app).delete(`/v1/projects/${id}/tickets/${String(n)}`);
+
+    it("deletes a ticket with 204, its number never given again, and answers 404 for an unknown one", async () => {
+      // Arrange
+      await create({ type: "dev", title: "Export" });
+      await create({ type: "bug", title: "Crash" });
+
+      // Act
+      const deleted = await remove(2);
+      const unknown = await remove(9);
+      const next = await create({ type: "idea", title: "Thème" });
+
+      // Assert
+      expect([deleted.status, unknown.status]).toEqual([204, 404]);
+      expect(next.body).toMatchObject({ id: 3 });
+      expect((await list()).map((t) => t.id)).toEqual([1, 3]);
+    });
+
+    it("never reads an idea or a to-do item again once its ticket is deleted, leaving their files as they are", async () => {
+      // Arrange
+      const ideas = "# Ideas\n\n## app\n\n- 2026-10-20 — **Thème sombre:** pour le soir.\n";
+      const todo = "# To-do\n\n## Filtre par branche\n\n- Id: abc123\n";
+      writeFile(".planning/ideas.md", ideas);
+      writeFile(".planning/todo.md", todo);
+      await list();
+
+      // Act
+      await remove(1).expect(204);
+      await remove(2).expect(204);
+      await create({ type: "dev", title: "Export" }).expect(201);
+
+      // Assert
+      expect((await list()).map((t) => [t.id, t.title])).toEqual([[3, "Export"]]);
+      const file = stored() as ReturnType<typeof stored> & { removed?: string[] };
+      expect(file.next).toBe(4);
+      expect(file.removed).toEqual([expect.stringMatching(/^idea:/), "todo:abc123"]);
+      expect(readFileSync(join(root, ".planning/ideas.md"), "utf8")).toBe(ideas);
+      expect(readFileSync(join(root, ".planning/todo.md"), "utf8")).toBe(todo);
+    });
+
+    it("never reads a bug of the bug list again once its ticket is deleted, leaving the bug as it is", async () => {
+      // Arrange
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      const ownId = rootKeyOf(seloOps);
+      const bug = buildBug({ id: "20261117-090000-1", status: "open" });
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      const read = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${ownId}/tickets`).expect(200)).body).tickets;
+      await read();
+
+      // Act
+      await request(ctx.app).delete(`/v1/projects/${ownId}/tickets/1`).expect(204);
+
+      // Assert
+      expect(await read()).toEqual([]);
+      expect(ctx.bugs.read(`${bug.id}.json`)).toMatchObject({ status: "open" });
+    });
+
+    it("leaves the session started for a deleted ticket running, without its ticket", async () => {
+      // Arrange
+      await create({ type: "dev", title: "Export" });
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      await remove(1).expect(204);
+
+      // Act
+      const launched = await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 });
+
+      // Assert
+      expect(launched.status).toBe(201);
+      expect(await list()).toEqual([]);
+    });
+  });
+
   describe("suggest (BR-03)", () => {
     const TOKENS = { input: 1200, cacheRead: 0, cacheWrite: 4800, output: 150 };
     const suggest = (text: string) => request(ctx.app).post(`/v1/projects/${id}/tickets/suggest`).send({ text }).then((r) => r);

@@ -165,6 +165,18 @@ registry.registerPath({
   responses: { 200: json(ticketViewSchema, "The ticket"), 400: problem("An invalid change"), 404: problem("No such project or ticket") },
 });
 registry.registerPath({
+  method: "delete",
+  path: "/v1/projects/{id}/tickets/{ticketId}",
+  summary: "Delete a ticket, whatever its type or status; an imported ticket's source is never read again",
+  request: { params: ticketParams },
+  responses: {
+    204: { description: "The ticket deleted" },
+    404: problem("No such project or ticket"),
+    500: problem("The file could not be written (tickets_write_failed)"),
+    503: problem("The tickets file cannot be read (tickets_unreadable)"),
+  },
+});
+registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/tickets/{ticketId}/launch",
   summary: "Hand a ticket to the project's dev agent, with the launch choices the person made",
