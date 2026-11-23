@@ -7,7 +7,7 @@ import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { ArchiveIcon, BugIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, SearchIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import { columnLabel } from "./TicketBoard.tsx";
-import { fieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
+import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { TypeChip, typeLabel } from "./TicketParts.tsx";
 import { sizeBadge, SIZES, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
@@ -159,7 +159,7 @@ export function TicketDetail({
             <Button size="sm" variant="quiet" onClick={() => setDraft(null)}>
               {t("workbench.ticket.cancel")}
             </Button>
-            <Button size="sm" variant="primary" disabled={isPending || !isDraftValid(draft)} onClick={() => onSave({ ...draft, fields: fieldsOf(draft) }, () => setDraft(null))}>
+            <Button size="sm" variant="primary" disabled={isPending || !isDraftValid(draft)} onClick={() => onSave({ ...draft, fields: editedFieldsOf(draft) }, () => setDraft(null))}>
               {t("workbench.ticket.save")}
             </Button>
           </div>

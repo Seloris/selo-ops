@@ -19,6 +19,8 @@ export const isDraftValid = (d: TicketDraft) => d.type !== null && d.title.trim(
 // Only the fields of its type are sent, emptied ones left out.
 export const fieldsOf = (d: TicketDraft): TicketFields =>
   Object.fromEntries((d.type === null ? [] : FIELDS_OF[d.type]).flatMap((k) => (d.fields[k]?.trim() ? [[k, d.fields[k].trim()]] : [])));
+// An edit sends every field of its type, an emptied one as "" so that the API clears it (it merges the others).
+export const editedFieldsOf = (d: TicketDraft): TicketFields => Object.fromEntries((d.type === null ? [] : FIELDS_OF[d.type]).map((k) => [k, d.fields[k]?.trim() ?? ""]));
 
 // `workbench` FR-46, FR-47: the type chips, the title and the fiche of the type chosen; in Auto, the type suggested and
 // each field Claude proposed marked « proposé », all of them open to change.

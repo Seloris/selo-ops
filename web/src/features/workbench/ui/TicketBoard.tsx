@@ -167,17 +167,18 @@ export function TicketBoard({
         </header>
         {list.length === 0 && <p className={styles.columnEmpty}>{t("workbench.ticket.columnEmpty")}</p>}
         {list.map(card)}
-        {status === "done" && (all.length > DONE_SHOWN || hasMoreDone) && (
+        {status === "done" && ((!isDoneOpen && all.length > DONE_SHOWN) || hasMoreDone) && (
           <button
             type="button"
             className={styles.more}
             disabled={isMorePending}
             onClick={() => {
-              if (isDoneOpen && hasMoreDone) onMoreDone();
+              // The cards already read first, then the next landed works.
+              if (isDoneOpen || all.length <= DONE_SHOWN) onMoreDone();
               setDoneOpen(true);
             }}
           >
-            {isDoneOpen ? t("workbench.landed.more") : t("workbench.ticket.moreDone", { count: all.length - DONE_SHOWN })}
+            {!isDoneOpen && all.length > DONE_SHOWN ? t("workbench.ticket.moreDone", { count: all.length - DONE_SHOWN }) : t("workbench.landed.more")}
           </button>
         )}
       </section>
