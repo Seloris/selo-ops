@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.93 — 2026-11-23
+
+- Corrigé — Dans la « File de merge » du Dashboard Projet, « Lancer le merge » s'aligne au bout de chaque ligne et les entrées sont séparées d'un trait, au lieu de flotter au milieu du texte.
+
 ## 0.92 — 2026-11-23
 
 - Modifié — Les agents lancés par Selo Ops (agent dev, Recherche, Recette, moniteur de bugs) répondent beaucoup plus court : la réponse d'abord, en quelques lignes, sans récit des étapes.

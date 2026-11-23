@@ -340,7 +340,7 @@ export function LandingQueue({
                   {statusLabel(statusOf(e))}
                 </Tag>
                 <span className={styles.queueSubject}>{e.subject}</span>
-                <span className={styles.actions}>{actionsOf(e)}</span>
+                <span className={`${styles.actions} ${styles.queueItemActions}`}>{actionsOf(e)}</span>
               </li>
             ))}
           </ol>

@@ -275,7 +275,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
+  padding-top: 6px;
+  border-top: var(--border-width) solid var(--border);
   font-size: 0.93em;
+}
+
+/* « Lancer le merge » at the end of the row, whatever the worktree's length. */
+.queueItemActions {
+  margin-left: auto;
 }
 
 /* Own line below the worktree and its tag, so a narrow column never splits them unevenly. */
