@@ -7,6 +7,8 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, SearchIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
+import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
+import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel } from "./TicketBoard.tsx";
 import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { intakeTokensText } from "./ticketTokens.ts";
@@ -38,6 +40,7 @@ export function TicketDetail({
   card,
   now,
   launchBlock,
+  launchDefaults,
   isPending,
   pr,
   sessions,
@@ -53,10 +56,12 @@ export function TicketDetail({
   now: number;
   // Why « Lancer un dev » or « Lancer la correction » cannot go (no dev agent).
   launchBlock: string | null;
+  launchDefaults: DevLaunchDefaults | undefined;
   isPending: boolean;
   pr: ReactNode;
   onClose(): void;
-  onAction(action: TicketAction): void;
+  // FR-53: a launch's choices, undefined for the defaults and for every other action.
+  onAction(action: TicketAction, launch?: DevLaunch): void;
   onStatus(status: TicketStatus): void;
   onSave(draft: TicketDraft, onDone: () => void): void;
   onSize(size: TodoSize): void;
@@ -135,19 +140,32 @@ export function TicketDetail({
       )}
       {ticket !== null && draft === null && (
         <div className={styles.detailActions}>
-          {actionsOf(card).map((action) => (
+          {actionsOf(card).map((action) =>
+            isLaunch(action) ? (
+              <DevLaunchButton
+                key={action}
+                label={t(`workbench.ticket.action.${action}` as MessageKey)}
+                icon={ACTION_ICONS[action]}
+                disabled={isPending || launchBlock !== null}
+                title={launchBlock ?? undefined}
+                defaults={launchDefaults}
+                summary={t("workbench.devLaunch.toAgent", { subject: card.number === null ? card.title : `#${String(card.number)} ${card.title}` })}
+                onLaunch={(launch) => onAction(action, launch)}
+              />
+            ) : (
             <Button
               key={action}
               size="sm"
               variant={action === "accept" || action === "acceptDev" ? "primary" : action === "archive" ? "quiet" : undefined}
-              disabled={isPending || (isLaunch(action) && launchBlock !== null)}
-              title={isLaunch(action) ? (launchBlock ?? undefined) : action === "research" ? t("workbench.ticket.researchHint") : undefined}
+              disabled={isPending}
+              title={action === "research" ? t("workbench.ticket.researchHint") : undefined}
               onClick={() => onAction(action)}
             >
               {ACTION_ICONS[action]}
               {t(`workbench.ticket.action.${action}` as MessageKey)}
             </Button>
-          ))}
+            ),
+          )}
         </div>
       )}
       {ticket !== null && draft !== null && (

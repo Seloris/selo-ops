@@ -53,6 +53,11 @@ describe("dev's « Voie » and « Lancer… » (workbench FR-37)", () => {
   it("leaves the grill out under « Plusieurs sujets »", () => {
     expect(devPresetOf({ voie: "orchestrate", text: "a", questions: "all", grill: true })).toMatchObject({ card: "orchestrate", grill: false });
   });
+
+  it("carries the menu's single commit and no browser, never its model (FR-53)", () => {
+    expect(devPresetOf({ voie: "quick", text: "a", questions: null, grill: false, launch: { noBrowser: true, model: "haiku" } })).toMatchObject({ launchDetails: { singleCommit: false, noBrowser: true } });
+    expect(devPresetOf({ voie: "quick", text: "a", questions: null, grill: false, launch: { model: "haiku" } })).not.toHaveProperty("launchDetails");
+  });
 });
 
 describe("researcher and qa-tester (workbench FR-38, FR-39, FR-41)", () => {

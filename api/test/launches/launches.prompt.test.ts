@@ -65,7 +65,7 @@ describe("devAgentInstructionsOf", () => {
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    expect(text).toContain("/selo-flow:pilot {work} [--fastlane|--blueprint] [--no-browser] --worktree --questions none");
+    expect(text).toContain("/selo-flow:pilot {work} [--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
     expect(text).toMatch(/--fastlane for a fix or a change on one page that adds no page, entity nor business rule/);
     expect(text).toMatch(/--blueprint for a new page, a new entity or a change across several pages/);
     expect(text).toMatch(/--no-browser when the work touches no front component/);
@@ -87,7 +87,7 @@ describe("devAgentInstructionsOf", () => {
   it("restates the same rules in the reminder ending its events prompts", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
-    expect(DEV_AGENT_REMINDER).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
+    expect(DEV_AGENT_REMINDER).toContain("[--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
     expect(DEV_AGENT_REMINDER).toContain("never start a landing session");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
     expect(DEV_AGENT_REMINDER).toContain("A work Selo Ops' events say the person handed you");

@@ -50,6 +50,18 @@ describe("eventsPromptOf", () => {
     expect(relayedOf([event(), { work: { request: "x", bugId: null } }])).toEqual([CHILD_ID]);
   });
 
+  it("gives a work's launch choices as the options and the model of its child, in pilot's order (`dev-agent` BR-12)", () => {
+    // Act
+    const { prompt } = eventsPromptOf([
+      { work: { request: "Exporte", bugId: null, launch: { lane: "blueprint", mockup: true, singleCommit: true, noBrowser: true, model: "sonnet" } } },
+      { work: { request: "Corrige", bugId: null, launch: { model: null } } },
+    ]);
+
+    // Assert
+    expect(prompt).toContain("   Launch choices the person made, in place of your own: the options --mockup --blueprint --single-commit --no-browser, in that order before --worktree; \"model\":\"sonnet\" added to its body. Choose the rest as your first rule says.");
+    expect(prompt).toContain('   Launch choices the person made, in place of your own: "model":null added to its body. Choose the rest as your first rule says.');
+  });
+
   it("cuts each text, so that the worst event still fits alone", () => {
     // Act
     const { prompt, sent } = eventsPromptOf([event({ request: huge("r"), question: huge("q"), recap: huge("c") })]);

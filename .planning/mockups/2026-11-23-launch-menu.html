@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu de lancement</title>
+<meta name="selo:mockup" content="validated">
+<meta name="description" content="Selo Ops, ticket #123 : un chevron au bout de chaque bouton de lancement d'un dev ouvre les réglages de ce lancement (lane, maquette, modèle, commits, test navigateur).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/* ---------- selo recipes (skins/recipes.css) ---------- */
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- web/src/shared/ui/theme/base.css ---------- */
+/* The page under the skin: reads the skin's tokens only (the selo plugin's skins/recipes.css, page section). */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- web/src/shared/ui/theme/overrides.css ---------- */
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count and the « Bugs » page (sessions-live FR-100, bugs FR-01): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status on the bugs page (bugs FR-01), in its tag, its dot and its selected row's outline: coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --researcher-soft, --qa-agent, --qa-agent-soft   a researcher's and a qa-tester's row, pill, card and icon (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --researcher-soft: rgba(162,60,166,.09);
+    --qa-agent: #0e6e80;
+    --qa-agent-soft: rgba(14,110,128,.09);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --researcher-soft: rgba(220,134,221,.15);
+    --qa-agent: #3fb3c4;
+    --qa-agent-soft: rgba(63,179,196,.15);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --researcher-soft: rgba(162,60,166,.09);
+  --qa-agent: #0e6e80;
+  --qa-agent-soft: rgba(14,110,128,.09);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --researcher-soft: rgba(220,134,221,.15);
+  --qa-agent: #3fb3c4;
+  --qa-agent-soft: rgba(63,179,196,.15);
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » coral, « Orphelin » slate; no state colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+/* ---------- mockup ---------- */
+/* Mockup frame */
+.page { max-width: 1340px; margin: 0 auto; padding: 32px 16px 64px; display: grid; gap: 36px; }
+.intro h1 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.7em; font-weight: var(--title-weight); }
+.intro p, .intro li { color: var(--text-muted); max-width: 900px; }
+.intro b, .plate p b { color: var(--text); font-weight: 600; }
+.plate > h2 { margin: 0 0 4px; font-size: 1.1em; font-weight: 600; }
+.plate > p { margin: 0 0 12px; color: var(--text-muted); font-size: 0.92em; max-width: 960px; }
+.scroller { overflow-x: auto; padding-bottom: 6px; }
+.frame { position: relative; flex: none; background-color: var(--bg); background-image: var(--bg-image); border: var(--border-width) solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.w1280 { width: 1280px; padding: 16px; }
+.w360 { width: 360px; min-height: 720px; }
+.phones { display: flex; gap: 20px; align-items: flex-start; }
+.duo { display: flex; gap: 20px; align-items: flex-start; }
+.duo .ns { width: 560px; }
+code, kbd { font-family: var(--font-mono); }
+.muted { color: var(--text-muted); }
+.grow { flex: 1; }
+.i { width: 16px; height: 16px; flex: none; }
+kbd { padding: 1px 6px; font-size: 0.72em; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: 6px; white-space: nowrap; }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 0.86em; gap: 6px; }
+.btn.xs { height: 28px; padding: 0 10px; font-size: 0.82em; gap: 5px; }
+.btn.xs .i { width: 14px; height: 14px; }
+.seg { display: inline-flex; align-items: center; gap: 2px; height: calc(var(--control-h) - 4px); padding: 3px; background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.seg span { display: inline-flex; align-items: center; height: 100%; padding: 0 12px; font-size: 0.87em; font-weight: 500; white-space: nowrap; color: var(--text-muted); border-radius: calc(var(--radius-control) - 3px); }
+.seg span.on { font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); }
+
+/* The Dashboard Projet, copied from the page (Modal « wide », workbench FR-01) */
+.dash { display: flex; flex-direction: column; min-height: 520px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.dh { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: var(--border-width) solid var(--border); }
+.logo { display: grid; place-items: center; width: 32px; height: 32px; flex: none; font-weight: 700; color: #fff; background: var(--logo); border-radius: var(--radius-logo); }
+.dt { flex: 1; min-width: 0; }
+.dt h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); line-height: 1.2; }
+.dt .sub { margin-top: 4px; font-size: 0.85em; color: var(--text-muted); }
+.db { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.dl { min-width: 0; }
+.lwrap { padding: 16px 24px 0; }
+.tabs { padding: 16px 24px 0; overflow-x: auto; white-space: nowrap; }
+.content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 24px 24px; }
+.detail { display: grid; place-items: center; min-height: 160px; font-size: 0.9em; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); }
+.queue { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 14px; font-size: 0.88em; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.queue .qt { font-weight: 600; }
+.queue .qi { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); }
+.prs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); align-content: start; }
+.pr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: var(--item-pad); background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.pr .ps { font-family: var(--font-mono); font-size: 0.86em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr .pm { grid-column: 2 / -1; font-size: 0.8em; color: var(--text-muted); }
+.tg { height: 22px; display: inline-flex; align-items: center; padding: 0 9px; font-size: 0.78em; font-weight: 500; color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: var(--radius-pill); }
+.jr { padding: 18px 20px; border-left: var(--border-width) solid var(--border); font-size: 0.88em; display: grid; gap: 8px; align-content: start; }
+.jh { display: flex; align-items: center; gap: 8px; font-size: 1.05em; }
+.ji { display: grid; place-items: center; width: 28px; height: 28px; color: var(--hue-changelog); background: color-mix(in srgb, var(--hue-changelog) 16%, transparent); border-radius: var(--radius-pill); }
+.jd { margin-top: 6px; font-size: 0.85em; font-weight: 600; color: var(--hue-changelog); }
+.je { color: var(--text-muted); line-height: 1.4; }
+.je .k { margin-right: 6px; font-weight: 600; color: var(--c); }
+
+/* ---------- The launcher (new) ---------- */
+.lch { background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.lch.idle { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 6px 0 10px; cursor: text; }
+.lch.idle:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.lch .ph { flex: 1; min-width: 0; color: var(--text-muted); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lch .go { height: 38px; gap: 7px; }
+.avs { display: inline-flex; flex: none; }
+.av { display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; color: var(--ag); background: color-mix(in srgb, var(--ag) 18%, var(--pop-bg)); border: 2px solid var(--pop-bg); border-radius: 50%; }
+.av:first-child { margin-left: 0; }
+.av .i { width: 13px; height: 13px; }
+.av.off { color: var(--text-muted); background: var(--surface-2); }
+/* Open: the text, then the agent line, then the options line */
+.lch.open { display: grid; gap: 10px; padding: 12px 12px 10px; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.ta { min-height: 2.9em; line-height: 1.45; overflow-wrap: anywhere; }
+.caret { display: inline-block; width: 1.5px; height: 1.1em; margin-left: 1px; vertical-align: -0.18em; background: var(--accent); }
+.lrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.lrow.agents { padding-top: 10px; border-top: var(--border-width) solid var(--border); }
+.ll { margin-right: 2px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.ach { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; font: inherit; font-size: 0.84em; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.ach .i { width: 14px; height: 14px; color: var(--ag); }
+.ach:hover { background: var(--surface-2); }
+.ach.off { color: var(--text-muted); border-style: dashed; }
+.ach.off .i { color: var(--text-muted); }
+.ach.none { padding: 0 10px; color: var(--text-muted); }
+.ach.on { font-weight: 600; background: color-mix(in srgb, var(--ag) 16%, transparent); border-color: var(--ag); box-shadow: inset 0 0 0 var(--border-width) var(--ag); }
+.auto { padding: 0 6px; height: 16px; display: inline-flex; align-items: center; font-size: 0.72em; font-weight: 600; letter-spacing: 0.02em; color: var(--ag); border: var(--border-width) solid color-mix(in srgb, var(--ag) 50%, transparent); border-radius: var(--radius-pill); }
+.why { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; font-size: 0.8em; color: var(--text-muted); }
+.why .i { width: 13px; height: 13px; color: var(--ag); }
+.pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px 0 10px; font: inherit; font-size: 0.84em; color: var(--text); background: transparent; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.pill:hover, .pill.open { background: var(--surface-2); }
+.pill .pl { color: var(--text-muted); }
+.pill b { font-weight: 600; }
+.pill .i { width: 13px; height: 13px; color: var(--text-muted); }
+.ldot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); }
+.chk { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 6px; font-size: 0.84em; cursor: pointer; }
+.chk .check { width: 16px; height: 16px; }
+.chk .i { width: 14px; height: 14px; color: var(--lane-free); }
+.note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82em; color: var(--text-muted); }
+.note .i { width: 14px; height: 14px; }
+.qk { display: inline-flex; align-items: center; gap: 6px; }
+.ql { font-size: 0.8em; color: var(--text-muted); }
+.lrow.opts { position: relative; }
+/* the « Voie » menu, under its pill */
+.menu { position: absolute; z-index: 4; top: 36px; left: 0; width: 470px; display: grid; gap: 2px; padding: 6px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.mi { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 16px; align-items: center; gap: 10px; padding: 8px 10px; border-radius: calc(var(--radius-control) - 3px); font-size: 0.88em; }
+.mi:hover, .mi.on { background: var(--surface-2); }
+.mt { display: grid; } .mt span { font-size: 0.86em; color: var(--text-muted); }
+.mi code { font-size: 0.78em; color: var(--text-muted); }
+.mi .ck { color: var(--accent); }
+
+/* ---------- « Nouvelle session », copied from the window (sessions-live FR-45, FR-108) ---------- */
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.stage { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; }
+.ns { width: 720px; display: flex; flex-direction: column; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.nh { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: var(--border-width) solid var(--border); }
+.nh h3 { margin: 0; font-family: var(--font-display); font-size: 1.25em; font-weight: var(--title-weight); }
+.np { display: flex; align-items: center; gap: 10px; padding: 12px 20px 0; }
+.np .in { font-size: 0.88em; color: var(--text-muted); }
+.np .select-wrap { width: 180px; } .np .select { height: 34px; }
+.np .path { font-family: var(--font-mono); font-size: 0.8em; color: var(--text-muted); }
+.nb { display: grid; gap: 14px; padding: 14px 20px 16px; }
+.nf { display: grid; gap: 6px; }
+.lab { font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; height: calc(var(--control-h) - 8px); padding: 0 11px; font: inherit; font-size: 0.84em; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.chip .i { width: 14px; height: 14px; color: var(--ag); }
+.chip.off { color: var(--text-muted); border-style: dashed; } .chip.off .i { color: var(--text-muted); }
+.chip[aria-pressed="true"] { font-weight: 600; background: var(--surface-2); border-color: var(--ag, var(--lane-free)); box-shadow: inset 0 0 0 var(--border-width) var(--ag, var(--lane-free)); }
+.chip .sk { font-family: var(--font-mono); font-size: 0.82em; font-weight: 500; color: var(--text-muted); }
+.chip[aria-pressed="true"] .sk { color: var(--ag); }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 1px 10px; padding: 10px 12px; font: inherit; text-align: left; color: var(--text); background: var(--item-bg); border: var(--item-border); border-radius: var(--radius-control); }
+.pc .pi { grid-row: span 3; display: grid; place-items: center; width: 32px; height: 32px; color: var(--lane-pilot); background: var(--surface-2); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.pc .pn { font-weight: 600; font-size: 0.94em; }
+.pc .ph2 { font-size: 0.8em; line-height: 1.35; color: var(--text-muted); }
+.pc .pk { margin-top: 2px; font-family: var(--font-mono); font-size: 0.72em; color: var(--lane-pilot); }
+.pc.sm { padding: 6px 12px; } .pc.sm .pi { width: 26px; height: 26px; } .pc.sm .pi, .pc.sm .pk { color: var(--lane-free); } .pc.sm .ph2 { display: none; }
+.pc[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--control-border-on); box-shadow: inset 0 0 0 var(--border-width) var(--control-border-on); }
+.pc[aria-pressed="true"] .pi { color: var(--accent); }
+.ta2 { height: auto; min-height: 64px; padding: 10px 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.opt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.opt .switch { height: 30px; font-size: 0.9em; }
+.opt .on2 { font-size: 0.9em; font-weight: 500; }
+.flag { font-size: 0.78em; color: var(--text-muted); }
+.hint { margin: 0; flex: 1 1 260px; font-size: 0.8em; color: var(--text-muted); }
+.wide { flex-basis: 100%; }
+.nfoot { display: grid; gap: 10px; padding: 12px 20px 16px; border-top: var(--border-width) solid var(--border); }
+.cmd { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: var(--control-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.cmd code { flex: 1; min-width: 0; font-size: 0.8em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.frow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.fh { flex: 1 1 14em; font-size: 0.84em; color: var(--text-muted); }
+.fh b { color: var(--text); font-weight: 600; }
+
+/* ---------- Phone ---------- */
+.dash.phone { min-height: 720px; border: 0; border-radius: 0; box-shadow: none; }
+.phone .dh { padding: 14px 16px; gap: 10px; }
+.phone .dt h2 { font-size: 1.08em; }
+.phone .lwrap { padding: 12px 16px 0; }
+.phone .tabs { padding: 12px 16px 0; }
+.phone .content { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 20px; }
+.phone .lch.idle { gap: 8px; height: 48px; padding-left: 8px; }
+.phone .lch .go { width: 38px; padding: 0; justify-content: center; }
+.phone .lch.open .go { width: auto; padding: 0 14px; }
+.phone .ach span:not(.auto) { display: none; }
+.phone .ach.on span:not(.auto) { display: inline; }
+.phone .ach { padding: 0 8px; }
+.phone .why { flex-basis: 100%; margin-left: 0; }
+.phone .lch.open { padding: 10px; }
+.ns.phone { width: 100%; height: 100%; border-radius: 0; border: 0; }
+.w360 .stage { padding: 0; place-items: stretch; }
+.ns.phone .nh { padding: 12px 16px; }
+.ns.phone .np, .ns.phone .nb, .ns.phone .nfoot { padding-left: 16px; padding-right: 16px; }
+.ns.phone .nb { flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+.ns.phone .cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.ns.phone .pc .ph2 { display: none; }
+.ns.phone .chip span.sk { display: none; }
+.ns.phone .hint { display: none; }
+.ns.phone .frow .btn { flex: 1; justify-content: center; }
+
+.w1280.tall .dash { min-height: 1060px; }
+.w360.tall, .w360.tall .dash { min-height: 900px; }
+.lrow .go { margin-left: auto; }
+.nh h3 { white-space: nowrap; }
+.w360 .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ns.phone { min-width: 0; min-height: 0; }
+.ns.phone .nh { gap: 8px; }
+.av.on { width: 30px; height: 30px; color: var(--ag); background: color-mix(in srgb, var(--ag) 26%, var(--pop-bg)); border-color: var(--ag); z-index: 1; }
+
+
+/* ---------- Tickets (new) ---------- */
+/* Proposed for overrides.css: one token per ticket type, never a state colour (no amber, rose, accent). */
+:root { --wi-dev: var(--lane-blueprint); --wi-idea: var(--hue-ideas); --wi-bug: var(--bug-open); }
+.w1280.tall2 .dash { min-height: 900px; }
+.db.folded { grid-template-columns: minmax(0, 1fr) 44px; }
+.jstrip { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 18px; border-left: var(--border-width) solid var(--border); }
+.jstrip .ji { width: 30px; height: 30px; }
+.jstrip .vt { writing-mode: vertical-rl; font-size: 0.8em; font-weight: 600; color: var(--text-muted); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 24px 0; }
+.toolbar .search { width: 240px; }
+.toolbar .search .input { height: 34px; }
+.tf { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; font: inherit; font-size: 0.84em; font-weight: 500; color: var(--text-muted); background: transparent; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); white-space: nowrap; }
+.tf .i { width: 14px; height: 14px; color: var(--t, var(--text-muted)); }
+.tf.on { color: var(--text); font-weight: 600; background: var(--surface-2); border-color: var(--t, var(--text-muted)); }
+.tf .n { font-size: 0.9em; color: var(--text-muted); }
+.queue.q2 { margin: 12px 24px 0; }
+/* the board: five columns, « Archivé » folded to a strip */
+.board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 40px; gap: 10px; padding: 14px 24px 24px; align-items: start; }
+.col { display: grid; gap: 8px; align-content: start; min-height: 420px; padding: 8px; background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.ch { display: flex; align-items: center; gap: 7px; padding: 2px 4px 4px; font-size: 0.86em; font-weight: 600; }
+.ch .n { font-weight: 500; color: var(--text-muted); }
+.ch .add { margin-left: auto; display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-muted); border-radius: var(--radius-pill); }
+.ch .add:hover { background: var(--surface-2); }
+.ch .add .i { width: 14px; height: 14px; }
+.ch .hint2 { margin-left: auto; font-size: 0.78em; font-weight: 500; color: var(--text-muted); }
+.col.arch { min-height: 420px; padding: 10px 0; justify-items: center; align-content: start; }
+.col.arch .vt { writing-mode: vertical-rl; font-size: 0.82em; font-weight: 600; color: var(--text-muted); }
+.cempty { padding: 14px 8px; font-size: 0.8em; text-align: center; color: var(--text-muted); border: var(--border-width) dashed var(--border); border-radius: var(--item-radius); }
+.more { padding: 4px; font-size: 0.8em; text-align: center; color: var(--text-muted); }
+/* a ticket's card: its type first, in its own colour, at its left edge too */
+.card { position: relative; display: grid; gap: 6px; padding: 9px 10px 9px 13px; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); box-shadow: var(--shadow-raised); overflow: hidden; }
+.card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--t); }
+.card:hover { border-color: color-mix(in srgb, var(--t) 50%, var(--border)); }
+.card.sel { box-shadow: 0 0 0 2px var(--t); }
+.card.done { opacity: 1; }
+.card.done .ctl { color: var(--text-muted); }
+.ct { display: flex; align-items: center; gap: 6px; }
+.type { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px 0 5px; font-size: 0.74em; font-weight: 600; color: var(--t); background: color-mix(in srgb, var(--t) 14%, transparent); border-radius: var(--radius-pill); }
+.type .i { width: 12px; height: 12px; }
+.type.big { height: 26px; padding: 0 10px 0 8px; font-size: 0.84em; gap: 6px; }
+.type.big .i { width: 15px; height: 15px; }
+.cid { font-family: var(--font-mono); font-size: 0.72em; color: var(--text-muted); }
+.ct .age { margin-left: auto; font-size: 0.74em; color: var(--text-muted); }
+.ctl { font-size: 0.88em; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.cm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.75em; color: var(--text-muted); }
+.cm code { font-size: 0.95em; }
+.cm .tg { height: 19px; padding: 0 7px; font-size: 0.95em; }
+.mini { display: inline-flex; align-items: center; gap: 4px; }
+.mini .i { width: 12px; height: 12px; }
+.agent { display: inline-flex; align-items: center; gap: 5px; color: var(--ag); font-weight: 500; }
+.agent .i { width: 12px; height: 12px; }
+.pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--working); box-shadow: 0 0 0 3px color-mix(in srgb, var(--working) 25%, transparent); }
+.ca { display: flex; gap: 6px; }
+/* detail beside the board, in the Journal's place */
+.db.withd { grid-template-columns: minmax(0, 1fr) 520px; }
+.db.withd .board { grid-template-columns: repeat(3, 210px); overflow: hidden; }
+.dp { display: grid; align-content: start; gap: 16px; padding: 16px 22px 24px; border-left: var(--border-width) solid var(--border); background: color-mix(in srgb, var(--surface-2) 30%, transparent); }
+.dtop { display: flex; align-items: center; gap: 8px; }
+.dtop .grow { flex: 1; }
+.dhd { display: grid; gap: 8px; }
+.dhd h3 { margin: 0; font-family: var(--font-display); font-size: 1.25em; font-weight: var(--title-weight); line-height: 1.3; overflow-wrap: anywhere; }
+.dmeta { font-size: 0.82em; color: var(--text-muted); }
+.stp { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 10px; font: inherit; font-size: 0.82em; font-weight: 600; color: var(--text); background: transparent; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.stp .i { width: 13px; height: 13px; color: var(--text-muted); }
+/* the status track, the same for every type */
+.track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.track span { display: grid; gap: 5px; font-size: 0.72em; color: var(--text-muted); }
+.track span::before { content: ""; height: 4px; border-radius: 2px; background: var(--border); }
+.track span.past::before { background: color-mix(in srgb, var(--text) 45%, transparent); }
+.track span.now { color: var(--text); font-weight: 600; }
+.track span.now::before { background: var(--text); }
+.dact { display: flex; flex-wrap: wrap; gap: 8px; }
+.sec { display: grid; gap: 8px; }
+.sh { display: flex; align-items: center; gap: 8px; font-size: 0.8em; font-weight: 600; letter-spacing: 0.02em; color: var(--text-muted); text-transform: uppercase; }
+.sh::after { content: ""; flex: 1; height: var(--border-width); background: var(--border); }
+.sh .type { text-transform: none; letter-spacing: 0; }
+.fld { display: grid; gap: 3px; }
+.fl { font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.fv { font-size: 0.9em; line-height: 1.45; overflow-wrap: anywhere; }
+.fv ol, .fv ul { margin: 0; padding-left: 20px; }
+.fv.box { padding: 8px 10px; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px; font-size: 0.85em; }
+.facts dt { color: var(--text-muted); } .facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts a, .lnk { color: var(--text); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.hist { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.82em; color: var(--text-muted); }
+.hist li { display: flex; gap: 8px; } .hist b { color: var(--text); font-weight: 500; }
+.hist .when { margin-left: auto; white-space: nowrap; }
+.deep { display: grid; gap: 8px; padding: 12px; background: color-mix(in srgb, var(--researcher) 8%, var(--item-bg)); border: var(--border-width) solid color-mix(in srgb, var(--researcher) 35%, var(--border)); border-radius: var(--item-radius); }
+.deep .dh2 { display: flex; align-items: center; gap: 8px; font-size: 0.86em; font-weight: 600; color: var(--researcher); }
+.deep .dh2 .i { width: 15px; height: 15px; }
+.deep p { margin: 0; font-size: 0.86em; color: var(--text-muted); }
+/* the new ticket window */
+.ns.nt { width: 720px; }
+.nh .seg { margin-left: auto; }
+.seg span .i { width: 13px; height: 13px; margin-right: 5px; }
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tchip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 10px; font: inherit; font-size: 0.88em; font-weight: 500; color: var(--text); background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.tchip .i { width: 15px; height: 15px; color: var(--t); }
+.tchip[aria-pressed="true"] { font-weight: 600; background: color-mix(in srgb, var(--t) 14%, transparent); border-color: var(--t); box-shadow: inset 0 0 0 var(--border-width) var(--t); }
+.sugg { display: inline-flex; align-items: center; gap: 4px; height: 17px; padding: 0 6px; font-size: 0.72em; font-weight: 600; color: var(--t); border: var(--border-width) solid color-mix(in srgb, var(--t) 55%, transparent); border-radius: var(--radius-pill); }
+.sugg .i { width: 11px; height: 11px; }
+.reason { display: flex; align-items: center; gap: 6px; font-size: 0.8em; color: var(--text-muted); }
+.reason .i { width: 13px; height: 13px; color: var(--wi-bug); }
+.ai { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 0.86em; font-weight: 500; color: var(--text-muted); }
+.ai .i { width: 11px; height: 11px; }
+.inp { display: flex; align-items: center; min-height: var(--control-h); padding: 0 12px; font-size: 0.9em; color: var(--text); background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.inp.ml { align-items: flex-start; padding: 8px 12px; line-height: 1.45; }
+.inp.ph { color: var(--text-muted); opacity: 0.85; }
+.inp ol { margin: 0; padding-left: 18px; }
+.raw { padding: 8px 12px; font-size: 0.86em; line-height: 1.45; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.raw b { color: var(--text); font-weight: 500; }
+.sk { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--text) 10%, var(--surface-2)), var(--surface-2)); }
+.skw { display: grid; gap: 8px; padding: 12px; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); }
+.spin { width: 16px; height: 16px; flex: none; border: 2px solid var(--border); border-top-color: var(--text); border-radius: 50%; }
+.busy { display: flex; align-items: center; gap: 10px; font-size: 0.88em; }
+.mdl { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; font-size: 0.76em; font-weight: 500; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.mdl .i { width: 12px; height: 12px; }
+.optl { display: flex; align-items: center; gap: 8px; font-size: 0.86em; }
+.optl .check { width: 16px; height: 16px; }
+.optl .i { width: 14px; height: 14px; color: var(--researcher); }
+/* the launcher's « Ticket » button, in the place of « Idée » and « À faire » */
+.lrow .tk .i { color: var(--text-muted); }
+/* phone */
+.phone .toolbar { padding: 10px 16px 0; }
+.phone .toolbar .search { width: auto; flex: 1; }
+.phone .queue.q2 { margin: 10px 16px 0; }
+.stabs { display: flex; gap: 6px; padding: 12px 16px 0; overflow: hidden; white-space: nowrap; }
+.stab { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; font-size: 0.82em; font-weight: 500; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.stab.on { font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); border-color: transparent; }
+.plist { display: grid; gap: 8px; padding: 12px 16px 20px; }
+.fab { position: absolute; right: 16px; bottom: 16px; width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 50%; box-shadow: var(--shadow-pop); }
+.phone .dp { padding: 12px 16px 20px; border-left: 0; background: none; }
+.phone .two { grid-template-columns: 1fr; }
+.ns.nt.phone { width: 100%; }
+.ns.phone .tchip { height: 32px; }
+.tag-new { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; margin-left: 6px; font-size: 0.7em; font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); border-radius: var(--radius-pill); vertical-align: 2px; }
+.map { width: 100%; max-width: 960px; border-collapse: collapse; font-size: 0.86em; }
+.map th, .map td { padding: 6px 10px; text-align: left; border-bottom: var(--border-width) solid var(--border); }
+.map th { font-weight: 600; color: var(--text-muted); }
+.map td:first-child { color: var(--text-muted); }
+.phone .lch.idle .go .nl { display: none; }
+
+.dests { display: inline-flex; gap: 4px; flex: none; padding-left: 8px; margin-left: -4px; border-left: var(--border-width) solid var(--border); }
+.dst { display: grid; place-items: center; width: 24px; height: 24px; color: var(--ag); background: color-mix(in srgb, var(--ag) 14%, transparent); border-radius: 6px; }
+.dst .i { width: 13px; height: 13px; }
+.lsep { width: var(--border-width); height: 20px; margin: 0 4px; background: var(--border); }
+.ach.dchip { border-radius: var(--radius-control); }
+.phone .ach.dchip span { display: none; }
+
+/* ---------- Launch menu (new, ticket #123) ---------- */
+/* The split button: its main part launches with today's defaults, its chevron opens the launch settings.
+   Joined as NextAction's .split (sessions-live FR-66) already joins « Lancer dans une nouvelle session » and its chevron. */
+.split { display: inline-flex; align-items: stretch; position: relative; }
+.split > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split > .chev { margin-left: -1px; padding: 0 7px; gap: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; box-shadow: inset var(--border-width) 0 0 color-mix(in srgb, currentColor 24%, transparent); }
+.split > .chev .i { width: 14px; height: 14px; }
+.split > .btn-quiet.chev[aria-expanded="true"] { background: color-mix(in srgb, var(--surface-2), var(--text) 12%); }
+.split > .btn-primary.chev[aria-expanded="true"] { filter: brightness(0.9); }
+.split > .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.split.md > .chev { padding: 0 10px; }
+
+/* The menu: Dropdown's panel (pop-bg, border, shadow-pop, blur), holding controls instead of items. */
+.lm { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 384px; display: grid; gap: 2px; padding: 6px; font-size: 15px; font-weight: 400; text-align: left; color: var(--text); background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); white-space: normal; }
+.lm.end { left: auto; right: 0; }
+.lm .lnote { margin: 0; padding: 6px 10px 2px; font-size: 0.85em; color: var(--text-muted); }
+.lm .grp { display: grid; gap: 6px; padding: 6px 10px 8px; }
+.lm .gl { display: flex; align-items: center; gap: 8px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.lm .gl .flag { margin-left: auto; font-family: var(--font-mono); }
+.lm .seg { display: flex; height: 34px; }
+.lm .seg span { flex: 1; justify-content: center; padding: 0 8px; }
+.lm .seg span.off { opacity: 0.45; }
+.lm .orow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 2px 10px; }
+.lm .orow .switch { height: 32px; font-size: 0.9em; }
+.lm .orow .flag { font-family: var(--font-mono); font-size: 0.76em; color: var(--text-muted); }
+.lm .orow .oh { grid-column: 1 / -1; margin: -4px 0 4px 46px; font-size: 0.8em; line-height: 1.35; color: var(--text-muted); }
+.lm .orow .oh b { color: var(--text); font-weight: 500; }
+.lm .mrow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 4px 10px 6px; }
+.lm .mrow .gl { white-space: nowrap; }
+.lm .mrow .select { height: 34px; font-size: 0.9em; }
+.lm .msep { height: var(--border-width); margin: 4px 6px; background: var(--border); }
+.lm .lfoot { display: grid; gap: 8px; padding: 6px 10px 6px; }
+.lm .lcmd { padding: 6px 9px; font-family: var(--font-mono); font-size: 0.76em; line-height: 1.45; color: var(--text-muted); background: var(--control-bg); border: var(--border-width) solid var(--border); border-radius: calc(var(--radius-control) - 4px); overflow-wrap: anywhere; }
+.lm .lcmd b { color: var(--text); font-weight: 500; }
+.lm .lbtns { display: flex; align-items: center; gap: 8px; }
+.lm .lbtns .grow { flex: 1; }
+.lm .reset { padding: 0; font: inherit; font-size: 0.84em; color: var(--text-muted); background: none; border: 0; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
+.lm .why2 { display: flex; gap: 6px; padding: 0 10px 4px; font-size: 0.78em; color: var(--text-muted); }
+.lm .why2 .i { width: 13px; height: 13px; flex: none; margin-top: 1px; }
+
+/* Plates of this mockup */
+.ca { position: relative; }
+.col.open { position: relative; z-index: 5; }
+.card.lifted { overflow: visible; }
+.card .split .btn { height: 30px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.pills .lab2 { font-size: 0.8em; color: var(--text-muted); }
+.cat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.spot { display: grid; gap: 10px; align-content: start; padding: 14px 16px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.spot h4 { margin: 0; font-size: 0.86em; font-weight: 600; }
+.spot .where { font-size: 0.78em; color: var(--text-muted); }
+.brow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); font-size: 0.86em; }
+.brow .bt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bugdot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--bug-open); }
+.bfix { display: grid; gap: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--bug-open) 8%, var(--item-bg)); border: var(--border-width) solid color-mix(in srgb, var(--bug-open) 35%, var(--border)); border-radius: var(--item-radius); font-size: 0.88em; }
+.bfix .bh { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--bug-open); }
+.bfix .bh .i { width: 14px; height: 14px; }
+.offn { font-size: 0.78em; color: var(--text-muted); }
+.lchw { position: relative; }
+.lrow .split { margin-left: auto; }
+.lrow .split .btn { height: 38px; }
+.dact .split .btn { height: 32px; }
+/* phone: the menu spans the screen under its trigger (Dropdown.module.css, max-width 600px) */
+.w360 .lm { position: absolute; left: 16px; right: 16px; width: auto; }
+.phone .card .ca { justify-content: flex-start; }
+.ph-scrim { position: absolute; inset: 0; z-index: 25; background: transparent; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 0.86em; color: var(--text-muted); }
+.legend b { color: var(--text); font-weight: 600; }
+.spot > * { min-width: 0; }
+.split { flex: none; }
+.w360 .lm .flag { display: none; }
+.w360 .lm .orow .oh { margin-top: -2px; }
+.stack { display: grid; gap: 20px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3.5" r="0.5"/><path d="M9 13v1M15 13v1"/><path d="M2 13v3M22 13v3"/></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol><symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></symbol><symbol id="i-bug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M9 4l1.5 2M15 4l-1.5 2M4 10h4M16 10h4M4 15h4M16 15h4"/></symbol><symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14l11-7z"/></symbol><symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol><symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol><symbol id="i-q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17h.01"/></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol><symbol id="i-blueprint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></symbol><symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></symbol><symbol id="i-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 7 9h3l-4 6h12l-4-6h3z"/><path d="M12 15v6"/></symbol><symbol id="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol><symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5"/><path d="M12 17h7"/></symbol></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></symbol><symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol><symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol><symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-branch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></symbol><symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12V6M9 12V4M13 12V5M17 12V8"/><path d="M5 12v2a7 7 0 0 0 14 0v-6"/></symbol></defs></svg>
+<main class="page">
+<header class="intro"><h1>Menu de lancement · ticket #123</h1>
+<p>Chaque bouton qui lance un dev dans Selo Ops devient un <b>bouton double</b> : le bouton garde son libellé et lance comme aujourd’hui, avec les réglages par défaut ; un <b>chevron</b> collé à sa fin ouvre un petit menu de réglages pour <b>ce lancement seulement</b>. Les choix reprennent ceux de « Nouvelle session ».</p>
+<ul class="legend">
+<li><b>Lane</b> : Au choix de l’agent · Fastlane · Blueprint</li>
+<li><b>Maquetter d’abord</b> : --mockup</li>
+<li><b>Modèle</b> : Opus · Sonnet · Haiku · Fable · Selon Claude Code</li>
+<li><b>Un seul commit par travail</b> : préréglé depuis Réglages</li>
+<li><b>Sans test navigateur</b> : --no-browser</li>
+</ul>
+<p>Le menu se referme sur Échap ou un clic à côté, sans rien lancer ; il repart des réglages par défaut à chaque ouverture. Son bouton reprend le libellé du bouton double. La ligne grise au-dessus résume ce qui part.</p>
+</header>
+<section class="plate"><h2>1 · Bureau 1280 px · le tableau et le détail, boutons fermés</h2><p>Sur une carte « Accepté » pas encore confiée et dans le détail du ticket : « Lancer un dev » ou « Lancer la correction » gardent leur place et leur libellé ; seul le chevron s’ajoute. Un clic sur le bouton fait ce qu’il fait aujourd’hui.</p><div class="scroller"><div class="frame w1280 tall2"><div class="dash"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div><div class="db withd"><div class="dl"><div class="lwrap"><div class="lch idle"><span class="avs"><span class="av on" style="--ag:var(--dev-agent)"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span><span class="av" style="--ag:var(--monitor)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span></span><span class="dests"><span class="dst" style="--ag:var(--researcher)"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></span><span class="dst" style="--ag:var(--qa-agent)"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg></span></span><span class="ph">Une demande, une question, un bug, « lance les tests »…</span><button class="btn btn-primary go"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="nl">Nouvelle session</span></button></div></div><div class="tabs"><span class="seg"><span class="on">Tableau · 9</span><span>Recette · 1</span></span></div><div class="toolbar"><button class="tf on">Tous<span class="n">9</span></button><button class="tf" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="n">4</span></button><button class="tf" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idées<span class="n">2</span></button><button class="tf" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bugs<span class="n">3</span></button><span class="grow"></span><label class="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input class="input" placeholder="Rechercher un ticket…"></label><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Nouveau ticket</button></div><div class="board"><div class="col "><div class="ch">À trier<span class="n">2</span><span class="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#58</span><span class="age">12 min</span></div><div class="ctl">Le compteur de bugs reste à 0 après un retour bug</div><div class="cm"><span>Sessions live</span></div></div><div class="card " style="--t:var(--wi-idea)"><div class="ct"><span class="type" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</span><span class="cid">#61</span><span class="age">2 j</span></div><div class="ctl">Regrouper les sessions d’un même worktree</div><div class="cm"><span>sessions-live</span></div></div></div><div class="col "><div class="ch">Accepté<span class="n">2</span><span class="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span></div><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Exporter le journal des changements en Markdown</div><div class="cm"><span>Taille S</span><span>projects</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer un dev</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#52</span><span class="age">5 h</span></div><div class="ctl">La file de merge ne se rafraîchit pas après « Tout merger »</div><div class="cm"><span>Dashboard Projet</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer la correction</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div></div><div class="col "><div class="ch">En cours<span class="n">2</span></div><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#44</span><span class="age">1 h</span></div><div class="ctl">Filtre par modèle dans Stats</div><div class="cm"><span class="agent" style="--ag:var(--dev-agent)"><span class="pulse"></span><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>au travail · 12 min</span><span>Taille M</span></div></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#49</span><span class="age">3 h</span></div><div class="ctl">Le toast « Merge lancé » s’affiche deux fois</div><div class="cm"><span class="agent" style="--ag:var(--dev-agent)"><span class="pulse"></span><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>au travail · 40 min</span></div></div></div></div></div><div class="dp"><div class="dtop"><button class="btn btn-quiet xs"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer le détail</button><span class="grow"></span></div><div class="dhd"><div class="ct"><span class="type big" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><button class="stp">Accepté<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></div><h3>Exporter le journal des changements en Markdown</h3><div class="dmeta">Créé il y a 1 j · saisi à la main</div></div><div class="track"><span class="past">À trier</span><span class="now">Accepté</span><span>En cours</span><span>Prêt à merger</span><span>Livré</span></div><div class="dact"><span class="split "><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg>Archiver</button></div><div class="sec"><div class="sh"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span>Fiche</div><div class="fld"><span class="fl">Description</span><div class="fv">Un bouton « Exporter » sous le Journal des changements télécharge les versions affichées en Markdown, une section par version, les entrées dans leur ordre.</div></div><div class="fld"><span class="fl">Taille</span><div class="fv">S · une page, l’API et le front</div></div></div><div class="sec"><div class="sh">Liens</div><dl class="facts"><dt>Session</dt><dd class="muted">aucune pour l’instant</dd><dt>PR</dt><dd class="muted">aucune</dd></dl></div></div></div></div></div></div></section>
+<section class="plate"><h2>2 · Bureau 1280 px · menu ouvert depuis une carte</h2><p>Le chevron de #47 ouvert. Ici la personne a choisi <b>Fastlane</b> et <b>Un seul commit par travail</b> : le résumé gris montre ce qui part avec le ticket. « Lancer un dev » en bas lance avec ces réglages ; « Réglages par défaut » remet tout comme à l’ouverture.</p><div class="scroller"><div class="frame w1280 tall"><div class="dash"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div><div class="db folded"><div class="dl"><div class="lwrap"><div class="lch idle"><span class="avs"><span class="av on" style="--ag:var(--dev-agent)"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span><span class="av" style="--ag:var(--monitor)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span></span><span class="dests"><span class="dst" style="--ag:var(--researcher)"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></span><span class="dst" style="--ag:var(--qa-agent)"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg></span></span><span class="ph">Une demande, une question, un bug, « lance les tests »…</span><button class="btn btn-primary go"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="nl">Nouvelle session</span></button></div></div><div class="tabs"><span class="seg"><span class="on">Tableau · 9</span><span>Recette · 1</span></span></div><div class="toolbar"><button class="tf on">Tous<span class="n">9</span></button><button class="tf" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="n">4</span></button><button class="tf" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idées<span class="n">2</span></button><button class="tf" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bugs<span class="n">3</span></button><span class="grow"></span><label class="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input class="input" placeholder="Rechercher un ticket…"></label><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Nouveau ticket</button></div><div class="board"><div class="col "><div class="ch">À trier<span class="n">2</span><span class="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#58</span><span class="age">12 min</span></div><div class="ctl">Le compteur de bugs reste à 0 après un retour bug</div><div class="cm"><span>Sessions live</span></div></div><div class="card " style="--t:var(--wi-idea)"><div class="ct"><span class="type" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</span><span class="cid">#61</span><span class="age">2 j</span></div><div class="ctl">Regrouper les sessions d’un même worktree</div><div class="cm"><span>sessions-live</span></div></div></div><div class="col open"><div class="ch">Accepté<span class="n">2</span><span class="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span></div><div class="card sel lifted" style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Exporter le journal des changements en Markdown</div><div class="cm"><span>Taille S</span><span>projects</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer un dev</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="true" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><div class="lm " role="dialog" aria-label="Réglages du lancement"><p class="lnote">Pour ce lancement seulement : le bouton seul garde les réglages par défaut.</p><div class="grp"><span class="gl">Lane<code class="flag">--fastlane</code></span><span class="seg" role="radiogroup" aria-label="Lane"><span class="">Au choix de l’agent</span><span class="on">Fastlane</span><span class="">Blueprint</span></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Maquetter d’abord</label><code class="flag">--mockup</code><span class="oh">Voir l’écran, le valider, puis construire.</span></div><div class="msep"></div><div class="mrow"><span class="gl">Modèle</span><span class="select-wrap"><select class="select" aria-label="Modèle"><option>Opus (par défaut)</option></select></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch" checked>Un seul commit par travail</label><code class="flag">--single-commit</code><span class="oh">Dans Réglages : <b>désactivé</b>.</span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Sans test navigateur</label><code class="flag">--no-browser</code><span class="oh">Saute le test dans le navigateur à la fin.</span></div><div class="msep"></div><div class="lfoot"><div class="lcmd">Confié à <b>selo-ops/dev</b> : « #47 Exporter le journal des changements en Markdown » <b>--fastlane --single-commit</b></div><div class="lbtns"><button class="reset">Réglages par défaut</button><span class="grow"></span><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button></div></div></div></span></div></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#52</span><span class="age">5 h</span></div><div class="ctl">La file de merge ne se rafraîchit pas après « Tout merger »</div><div class="cm"><span>Dashboard Projet</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer la correction</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div></div><div class="col "><div class="ch">En cours<span class="n">2</span></div><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#44</span><span class="age">1 h</span></div><div class="ctl">Filtre par modèle dans Stats</div><div class="cm"><span class="agent" style="--ag:var(--dev-agent)"><span class="pulse"></span><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>au travail · 12 min</span><span>Taille M</span></div></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#49</span><span class="age">3 h</span></div><div class="ctl">Le toast « Merge lancé » s’affiche deux fois</div><div class="cm"><span class="agent" style="--ag:var(--dev-agent)"><span class="pulse"></span><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>au travail · 40 min</span></div></div></div><div class="col "><div class="ch">Prêt à merger<span class="n">1</span></div><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#41</span><span class="age">1 j</span></div><div class="ctl">Badge « Mise à jour disponible » dans l’en-tête</div><div class="cm"><span class="tg" style="--c:var(--land-ready)">Prêt</span><code>update-badge</code></div></div></div><div class="col "><div class="ch">Livré<span class="n">1</span></div><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#38</span><span class="age">3 j</span></div><div class="ctl">Journal des changements par version</div><div class="cm"><span>Version 0.94</span></div></div></div><div class="col arch"><span class="vt">Archivé · 6</span></div></div></div><div class="jstrip"><span class="ji"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></span><span class="vt">Journal</span></div></div></div></div></div></section>
+<section class="plate"><h2>3 · Bureau · détail d’un bug, menu ouvert, réglages par défaut</h2><p>Depuis le détail de #52, rien de changé : la lane reste « Au choix de l’agent », l’agent dev choisit comme aujourd’hui. Le menu s’aligne sur le bouton.</p><div class="scroller"><div class="frame w1280 tall"><div class="dash"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div><div class="db withd"><div class="dl"><div class="lwrap"><div class="lch idle"><span class="avs"><span class="av on" style="--ag:var(--dev-agent)"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span><span class="av" style="--ag:var(--monitor)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span></span><span class="dests"><span class="dst" style="--ag:var(--researcher)"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></span><span class="dst" style="--ag:var(--qa-agent)"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg></span></span><span class="ph">Une demande, une question, un bug, « lance les tests »…</span><button class="btn btn-primary go"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="nl">Nouvelle session</span></button></div></div><div class="tabs"><span class="seg"><span class="on">Tableau · 9</span><span>Recette · 1</span></span></div><div class="toolbar"><button class="tf on">Tous<span class="n">9</span></button><button class="tf" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="n">4</span></button><button class="tf" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idées<span class="n">2</span></button><button class="tf" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bugs<span class="n">3</span></button><span class="grow"></span><label class="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input class="input" placeholder="Rechercher un ticket…"></label><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Nouveau ticket</button></div><div class="board"><div class="col "><div class="ch">À trier<span class="n">2</span><span class="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#58</span><span class="age">12 min</span></div><div class="ctl">Le compteur de bugs reste à 0 après un retour bug</div><div class="cm"><span>Sessions live</span></div></div><div class="card " style="--t:var(--wi-idea)"><div class="ct"><span class="type" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</span><span class="cid">#61</span><span class="age">2 j</span></div><div class="ctl">Regrouper les sessions d’un même worktree</div><div class="cm"><span>sessions-live</span></div></div></div><div class="col "><div class="ch">Accepté<span class="n">2</span><span class="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span></div><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Exporter le journal des changements en Markdown</div><div class="cm"><span>Taille S</span><span>projects</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer un dev</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#52</span><span class="age">5 h</span></div><div class="ctl">La file de merge ne se rafraîchit pas après « Tout merger »</div><div class="cm"><span>Dashboard Projet</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer la correction</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div></div><div class="col "><div class="ch">En cours<span class="n">2</span></div><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#44</span><span class="age">1 h</span></div><div class="ctl">Filtre par modèle dans Stats</div><div class="cm"><span class="agent" style="--ag:var(--dev-agent)"><span class="pulse"></span><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>au travail · 12 min</span><span>Taille M</span></div></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#49</span><span class="age">3 h</span></div><div class="ctl">Le toast « Merge lancé » s’affiche deux fois</div><div class="cm"><span class="agent" style="--ag:var(--dev-agent)"><span class="pulse"></span><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>au travail · 40 min</span></div></div></div></div></div><div class="dp"><div class="dtop"><button class="btn btn-quiet xs"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer le détail</button><span class="grow"></span></div><div class="dhd"><div class="ct"><span class="type big" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#52</span><button class="stp">Accepté<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></div><h3>La file de merge ne se rafraîchit pas après « Tout merger »</h3><div class="dmeta">Créé il y a 1 j · saisi à la main</div></div><div class="track"><span class="past">À trier</span><span class="now">Accepté</span><span>En cours</span><span>Prêt à merger</span><span>Livré</span></div><div class="dact"><span class="split "><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer la correction</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="true" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><div class="lm " role="dialog" aria-label="Réglages du lancement"><p class="lnote">Pour ce lancement seulement : le bouton seul garde les réglages par défaut.</p><div class="grp"><span class="gl">Lane<code class="flag"></code></span><span class="seg" role="radiogroup" aria-label="Lane"><span class="on">Au choix de l’agent</span><span class="">Fastlane</span><span class="">Blueprint</span></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Maquetter d’abord</label><code class="flag">--mockup</code><span class="oh">Voir l’écran, le valider, puis construire.</span></div><div class="msep"></div><div class="mrow"><span class="gl">Modèle</span><span class="select-wrap"><select class="select" aria-label="Modèle"><option>Opus (par défaut)</option></select></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Un seul commit par travail</label><code class="flag">--single-commit</code><span class="oh">Dans Réglages : <b>désactivé</b>.</span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Sans test navigateur</label><code class="flag">--no-browser</code><span class="oh">Saute le test dans le navigateur à la fin.</span></div><div class="msep"></div><div class="lfoot"><div class="lcmd">Confié à <b>selo-ops/dev</b> : « #52 La file de merge ne se rafraîchit pas… » · l’agent choisit la lane</div><div class="lbtns"><button class="reset">Réglages par défaut</button><span class="grow"></span><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer la correction</button></div></div></div></span><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-archive"/></svg>Archiver</button></div><div class="sec"><div class="sh"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span>Fiche</div><div class="fld"><span class="fl">Étapes pour reproduire</span><div class="fv"><ol><li>Ouvrir le Dashboard Projet d’un projet avec deux PR prêtes.</li><li>« File de merge » › « Tout merger (2) ».</li></ol></div></div><div class="two"><div class="fld"><span class="fl">Attendu</span><div class="fv box">La file montre « Merge en cours ».</div></div><div class="fld"><span class="fl">Observé</span><div class="fv box">Les deux PR restent « Prêt » jusqu’au rechargement.</div></div></div></div></div></div></div></div></div></section>
+<section class="plate"><h2>4 · Bureau · le lanceur, menu ouvert : deux mises en page</h2><p>« Lancer… » ouvre la fenêtre « Nouvelle session » ; son chevron y passe les réglages choisis. <b>A (recommandé)</b> : « Voie », « Questions » et le grill restent sur la ligne, le menu ne garde que les détails du lancement, sans doublon. <b>B</b> : la voie passe dans le menu, la ligne s’allège.</p><div class="scroller"><div class="stack"><div class="frame" style="width:1180px;padding:16px;min-height:640px"><p class="offn" style="margin:0 0 8px">A · recommandé</p><div class="lch open"><div class="ta">ajouter un bouton pour exporter le journal des changements en markdown<span class="caret"></span></div><div class="lrow agents"><span class="ll">Agent</span><span class="ach on" style="--ag:var(--dev-agent)"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>selo-ops/dev</span></span><span class="ach" style="--ag:var(--monitor)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>selo-ops/bug-monitor</span></span><span class="lsep"></span><span class="ll">Session</span><span class="ach dchip" style="--ag:var(--researcher)"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Recherche</span></span><span class="ach dchip" style="--ag:var(--qa-agent)"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>Recette</span></span></div><div class="lrow opts"><span class="pill"><span class="pl">Voie</span><b>Rapide</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span><span class="pill"><span class="pl">Questions</span><b>Toutes</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span><label class="chk"><input type="checkbox" class="check">Commencer par un grill</label><span class="qk tk"><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Ticket</button></span><span class="split "><button class="btn btn-primary sm">Lancer…</button><button class="btn btn-primary sm chev" aria-haspopup="dialog" aria-expanded="true" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><div class="lm end" role="dialog" aria-label="Réglages du lancement"><p class="lnote">Pour ce lancement seulement : le bouton seul garde les réglages par défaut.</p><div class="mrow"><span class="gl">Modèle</span><span class="select-wrap"><select class="select" aria-label="Modèle"><option>Sonnet</option></select></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Un seul commit par travail</label><code class="flag">--single-commit</code><span class="oh">Dans Réglages : <b>désactivé</b>.</span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch" checked>Sans test navigateur</label><code class="flag">--no-browser</code><span class="oh">Saute le test dans le navigateur à la fin.</span></div><div class="msep"></div><div class="lfoot"><div class="lcmd">Ouvre « Nouvelle session » sur <b>Rapide</b>, avec <b>Sonnet</b> et <b>--no-browser</b></div><div class="lbtns"><button class="reset">Réglages par défaut</button><span class="grow"></span><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer…</button></div></div></div></span></div></div></div><div class="frame" style="width:1180px;padding:16px;min-height:820px"><p class="offn" style="margin:0 0 8px">B · la voie dans le menu</p><div class="lch open"><div class="ta">ajouter un bouton pour exporter le journal des changements en markdown<span class="caret"></span></div><div class="lrow agents"><span class="ll">Agent</span><span class="ach on" style="--ag:var(--dev-agent)"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg><span>selo-ops/dev</span></span><span class="ach" style="--ag:var(--monitor)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg><span>selo-ops/bug-monitor</span></span><span class="lsep"></span><span class="ll">Session</span><span class="ach dchip" style="--ag:var(--researcher)"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Recherche</span></span><span class="ach dchip" style="--ag:var(--qa-agent)"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>Recette</span></span></div><div class="lrow opts"><span class="pill"><span class="pl">Questions</span><b>Toutes</b><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span><span class="qk tk"><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Ticket</button></span><span class="split "><button class="btn btn-primary sm">Lancer…</button><button class="btn btn-primary sm chev" aria-haspopup="dialog" aria-expanded="true" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button><div class="lm end" role="dialog" aria-label="Réglages du lancement"><p class="lnote">Pour ce lancement seulement : le bouton seul garde les réglages par défaut.</p><div class="grp"><span class="gl">Lane<code class="flag">--blueprint</code></span><span class="seg" role="radiogroup" aria-label="Lane"><span class="">Au choix de l’agent</span><span class="">Fastlane</span><span class="on">Blueprint</span></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch" checked>Maquetter d’abord</label><code class="flag">--mockup</code><span class="oh">Voir l’écran, le valider, puis construire.</span></div><div class="msep"></div><div class="mrow"><span class="gl">Modèle</span><span class="select-wrap"><select class="select" aria-label="Modèle"><option>Opus (par défaut)</option></select></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Un seul commit par travail</label><code class="flag">--single-commit</code><span class="oh">Dans Réglages : <b>désactivé</b>.</span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Sans test navigateur</label><code class="flag">--no-browser</code><span class="oh">Saute le test dans le navigateur à la fin.</span></div><div class="msep"></div><div class="lfoot"><div class="lcmd">Ouvre « Nouvelle session » sur <b>Blueprint</b> avec <b>--mockup</b></div><div class="lbtns"><button class="reset">Réglages par défaut</button><span class="grow"></span><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer…</button></div></div></div></span></div></div></div></div></div></section>
+<section class="plate"><h2>5 · Bureau · les autres boutons de dev, fermés, et le cas désactivé</h2><p>Le même bouton double partout où un dev part vers l’agent dev. Sans agent dev, les deux parties sont grisées avec la raison d’aujourd’hui au survol : le menu ne s’ouvre pas.</p><div class="scroller"><div class="frame w1280"><div class="cat"><div class="spot"><h4>Bugs · ligne de la liste</h4><span class="where">bugs FR-11 · « Lancer »</span><div class="brow"><span class="bugdot"></span><span class="bt">Le toast « Merge lancé » s’affiche deux fois</span><span class="split "><button class="btn btn-quiet sm">Lancer</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div><div class="brow"><span class="bugdot"></span><span class="bt">La recherche des sessions ignore les accents</span><span class="split "><button class="btn btn-quiet sm">Lancer</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div><div class="spot"><h4>Bugs · détail</h4><span class="where">bugs FR-05 · « Lancer la correction »</span><div class="dact"><span class="split "><button class="btn btn-primary sm">Lancer la correction</button><button class="btn btn-primary sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span><button class="btn btn-quiet sm">Écarter</button></div></div><div class="spot"><h4>Sessions live · bug dans la conversation</h4><span class="where">sessions-live FR-107 · « Lancer la correction »</span><div class="bfix"><span class="bh"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug noté</span><span>Le compteur de bugs reste à 0 après un retour bug</span><div><span class="split "><button class="btn btn-primary sm">Lancer la correction</button><button class="btn btn-primary sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div></div><div class="spot"><h4>Tableau · carte, sans agent dev</h4><span class="where">workbench FR-44 · désactivé</span><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Exporter le journal des changements en Markdown</div><div class="cm"><span>Taille S</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm" disabled>Lancer un dev</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement" disabled><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div><span class="offn">Au survol : « Démarre l’agent dev du projet (selo-ops/dev dans Sessions live) pour lui confier un bug »</span></div><div class="spot"><h4>Hors du ticket</h4><span class="where">inchangés</span><span class="offn">« Lancer le merge », « Lancer la recette », « Demander… », « Noter le bug » ne lancent pas de dev : pas de chevron. Le « Lancer » d’une « Action suivante » a déjà son chevron « Où lancer ? » et sa commande porte sa lane : inchangé. « Lancer… » d’une idée et « Nouvelle session » ouvrent déjà la fenêtre complète.</span></div></div></div></div></section>
+<section class="plate"><h2>6 · Téléphone 360 px · carte fermée, puis menu ouvert</h2><p>La colonne « Accepté » : le bouton double tient sur la carte. Ouvert, le menu couvre la largeur de l’écran sous la carte (comme les autres menus de l’app sur téléphone) ; la lane se lit en trois segments courts.</p><div class="scroller"><div class="phones"><div class="frame w360"><div class="dash phone"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="lwrap"><div class="lch idle"><span class="avs"><span class="av on" style="--ag:var(--dev-agent)"><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg></span><span class="av" style="--ag:var(--monitor)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span></span><span class="dests"><span class="dst" style="--ag:var(--researcher)"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></span><span class="dst" style="--ag:var(--qa-agent)"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg></span></span><span class="ph">Une demande, une question, un bug, « lance les tests »…</span><button class="btn btn-primary go"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="nl">Nouvelle session</span></button></div></div><div class="stabs"><span class="stab">À trier · 2</span><span class="stab on">Accepté · 2</span><span class="stab">En cours · 2</span><span class="stab">Prêt…</span></div><div class="plist"><div class="card " style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Exporter le journal des changements en Markdown</div><div class="cm"><span>Taille S</span><span>projects</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer un dev</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div><div class="card " style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#52</span><span class="age">5 h</span></div><div class="ctl">La file de merge ne se rafraîchit pas après « Tout merger »</div><div class="cm"><span>Dashboard Projet</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer la correction</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div></div></div></div><div class="frame w360 tall"><div class="dash phone"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div><div class="stabs"><span class="stab">À trier · 2</span><span class="stab on">Accepté · 2</span><span class="stab">En cours · 2</span><span class="stab">Prêt…</span></div><div class="plist" style="position:relative"><div class="card sel" style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Exporter le journal des changements en Markdown</div><div class="cm"><span>Taille S</span><span>projects</span></div><div class="ca"><span class="split "><button class="btn btn-quiet sm">Lancer un dev</button><button class="btn btn-quiet sm chev" aria-haspopup="dialog" aria-expanded="true" aria-label="Réglages du lancement" title="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div><div class="lm" style="top:auto;margin-top:6px;position:relative;left:0;right:0" role="dialog" aria-label="Réglages du lancement"><p class="lnote">Pour ce lancement seulement : le bouton seul garde les réglages par défaut.</p><div class="grp"><span class="gl">Lane<code class="flag">--blueprint</code></span><span class="seg" role="radiogroup" aria-label="Lane"><span class="">Au choix de l’agent</span><span class="">Fastlane</span><span class="on">Blueprint</span></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch" checked>Maquetter d’abord</label><code class="flag">--mockup</code><span class="oh">Voir l’écran, le valider, puis construire.</span></div><div class="msep"></div><div class="mrow"><span class="gl">Modèle</span><span class="select-wrap"><select class="select" aria-label="Modèle"><option>Opus (par défaut)</option></select></span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Un seul commit par travail</label><code class="flag">--single-commit</code><span class="oh">Dans Réglages : <b>désactivé</b>.</span></div><div class="orow"><label class="switch"><input type="checkbox" role="switch">Sans test navigateur</label><code class="flag">--no-browser</code><span class="oh">Saute le test dans le navigateur à la fin.</span></div><div class="msep"></div><div class="lfoot"><div class="lcmd">Confié à <b>selo-ops/dev</b> : « #47 Exporter le journal… » <b>--blueprint --mockup</b></div><div class="lbtns"><button class="reset">Réglages par défaut</button><span class="grow"></span><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button></div></div></div></div></div></div></div></div></section>
+</main>
+</body></html>

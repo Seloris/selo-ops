@@ -3,7 +3,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
-import { agentModelSchema } from "../settings/settings.models.js";
+import { agentModelSchema, launchModelSchema } from "../settings/settings.models.js";
 import { TODO_ID } from "../todos/todos.file.js";
 import type { ExportRun } from "./sessions.export.js";
 
@@ -618,6 +618,19 @@ registry.registerPath({
   },
 });
 
+// `dev-agent` BR-12, `workbench` FR-53: the launch choices the person made in a dev launch button's menu, each absent while
+// untouched; `model` null for « Selon Claude Code ».
+export const devLaunchSchema = z
+  .strictObject({
+    lane: z.enum(["fastlane", "blueprint"]).optional(),
+    mockup: z.literal(true).optional(),
+    model: launchModelSchema.optional(),
+    singleCommit: z.literal(true).optional(),
+    noBrowser: z.literal(true).optional(),
+  })
+  .meta({ id: "DevLaunch" });
+export type DevLaunch = z.infer<typeof devLaunchSchema>;
+
 // `dev-agent` BR-10: a request bounded so that, the title before it, it reaches the dev agent whole (an event's work is
 // cut past 10 000 characters).
 export const devAgentWorkBodySchema = z
@@ -634,6 +647,7 @@ export const devAgentWorkBodySchema = z
       .optional(),
     // `ticket` BR-06: the ticket the work is, so that its session moves the ticket on the board.
     ticketId: z.number().int().positive().optional(),
+    launch: devLaunchSchema.optional(),
   })
   .meta({ id: "DevAgentWork" });
 export type DevAgentWork = z.infer<typeof devAgentWorkBodySchema>;

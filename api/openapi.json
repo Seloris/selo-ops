@@ -1617,12 +1617,62 @@
           "ticketId": {
             "type": "integer",
             "exclusiveMinimum": 0
+          },
+          "launch": {
+            "$ref": "#/components/schemas/DevLaunch"
           }
         },
         "required": [
           "request"
         ],
         "additionalProperties": false
+      },
+      "DevLaunch": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "type": "string",
+            "enum": [
+              "fastlane",
+              "blueprint"
+            ]
+          },
+          "mockup": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "model": {
+            "$ref": "#/components/schemas/LaunchModel"
+          },
+          "singleCommit": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "noBrowser": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "LaunchModel": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "opus",
+          "sonnet",
+          "haiku",
+          "fable",
+          null
+        ]
       },
       "FileSummary": {
         "type": "object",
@@ -2209,19 +2259,6 @@
           "isAutoMode"
         ],
         "additionalProperties": false
-      },
-      "LaunchModel": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "opus",
-          "sonnet",
-          "haiku",
-          "fable",
-          null
-        ]
       },
       "ProjectsResponse": {
         "type": "object",
@@ -9355,7 +9392,7 @@
     },
     "/v1/projects/{id}/tickets/{ticketId}/launch": {
       "post": {
-        "summary": "Hand a ticket to the project's dev agent",
+        "summary": "Hand a ticket to the project's dev agent, with the launch choices the person made",
         "parameters": [
           {
             "schema": {
@@ -9374,6 +9411,22 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "launch": {
+                    "$ref": "#/components/schemas/DevLaunch"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The ticket, « En cours »",

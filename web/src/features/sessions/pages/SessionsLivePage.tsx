@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { useCloseWorkbench, useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
+import { devLaunchDefaultsOf, type DevLaunch } from "../../workbench/ui/devLaunch.ts";
 import { useHandOffMutation, useLaunchQaMutation, useStartResearchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { useMultiAction } from "../../workbench/data/useMultiAction.ts";
@@ -763,9 +764,9 @@ export function SessionsLivePage() {
   // Ops' dev agent, as « Lancer la correction » of « Bugs » does (`bugs` FR-05, `dev-agent` BR-10).
   const seloOpsProject = bugs.data?.seloOpsProject ?? null;
   const handOff = useHandOffMutation(seloOpsProject?.id ?? null);
-  const handBugFix = (bug: Bug) =>
+  const handBugFix = (bug: Bug, launch: DevLaunch | undefined) =>
     handOff.mutate(
-      { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id } },
+      { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id }, ...(launch === undefined ? {} : { launch }) },
       {
         onSuccess: () => showToast({ title: t("bugs.fix.toast"), hint: t("bugs.fix.toastHint"), tone: "done" }),
         onError: (error) => showToast({ title: t("bugs.fix.failed", { reason: handOffErrorText(error instanceof WorkbenchFailure ? error.code : null) }), tone: "danger" }),
@@ -777,6 +778,7 @@ export function SessionsLivePage() {
     blockText: bugBlock === null ? null : fixBlockText(bugBlock),
     isPending: handOff.isPending,
     onFix: handBugFix,
+    launchDefaults: devLaunchDefaultsOf(cliLaunch.data),
   };
   // `dev-agent` BR-02: the dev agent of a project (`/v1/projects`' id), started when none is recorded, then opened.
   const startDevAgent = (projectId: string) => devAgent.mutate(projectId, { onSuccess: ({ sessionId }) => openSession(sessionId), onError: launchFailed });

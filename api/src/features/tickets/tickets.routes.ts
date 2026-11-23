@@ -1,13 +1,14 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { ticketInputSchema, ticketParamsSchema, ticketPatchSchema, ticketSuggestBodySchema } from "./tickets.schema.js";
+import { ticketInputSchema, ticketLaunchSchema, ticketParamsSchema, ticketPatchSchema, ticketSuggestBodySchema } from "./tickets.schema.js";
 import type { TicketService } from "./tickets.service.js";
 
 const project = { params: projectParamsSchema };
 const create = { params: projectParamsSchema, body: ticketInputSchema };
 const suggest = { params: projectParamsSchema, body: ticketSuggestBodySchema };
 const ticket = { params: ticketParamsSchema };
+const launch = { params: ticketParamsSchema, body: ticketLaunchSchema };
 const patch = { params: ticketParamsSchema, body: ticketPatchSchema };
 
 // Public, like the whole application (see app.ts).
@@ -28,9 +29,9 @@ export function ticketsRoutes({ tickets }: { tickets: TicketService }): Router {
     const { params, body } = inputOf<typeof patch>(res);
     res.json(tickets.update(params.id, params.ticketId, body));
   });
-  router.post("/v1/projects/:id/tickets/:ticketId/launch", validate(ticket), async (_req, res) => {
-    const { params } = inputOf<typeof ticket>(res);
-    res.json(await tickets.launch(params.id, params.ticketId));
+  router.post("/v1/projects/:id/tickets/:ticketId/launch", validate(launch), async (_req, res) => {
+    const { params, body } = inputOf<typeof launch>(res);
+    res.json(await tickets.launch(params.id, params.ticketId, body?.launch));
   });
   router.post("/v1/projects/:id/tickets/:ticketId/research", validate(ticket), async (_req, res) => {
     const { params } = inputOf<typeof ticket>(res);

@@ -1,0 +1,110 @@
+/* `workbench` FR-53: the main part and its chevron joined, as NextAction's launch button (sessions-live FR-66). */
+.split {
+  display: inline-flex;
+  flex: none;
+}
+
+.split > button {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split > div > button:first-child {
+  height: 100%;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.menu {
+  display: grid;
+  gap: 2px;
+  width: min(384px, calc(100vw - 32px));
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+
+.group {
+  display: grid;
+  gap: 6px;
+  padding: 6px 10px 8px;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.flag {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.76em;
+  color: var(--text-muted);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 2px 10px;
+  font-size: 0.9em;
+}
+
+.hint {
+  grid-column: 1 / -1;
+  margin: -2px 0 4px 46px;
+  font-size: 0.85em;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.model {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 6px;
+}
+
+.foot {
+  display: grid;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.summary {
+  margin: 0;
+  padding: 6px 9px;
+  font-family: var(--font-mono);
+  font-size: 0.76em;
+  line-height: 1.45;
+  color: var(--text-muted);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.summary b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.grow {
+  flex: 1;
+}
+

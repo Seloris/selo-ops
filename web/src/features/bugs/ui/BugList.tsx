@@ -1,7 +1,8 @@
 import { useId, type CSSProperties } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { Button } from "../../../shared/ui/Button.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
+import type { DevLaunch, DevLaunchDefaults } from "../../workbench/ui/devLaunch.ts";
+import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import { ageText, fixBlockText, statusColor, statusLabel, type Bug, type FixAvailability } from "./bugView.ts";
 import styles from "./BugList.module.css";
 
@@ -9,7 +10,9 @@ import styles from "./BugList.module.css";
 export interface RowFix {
   availabilityOf(bug: Bug): FixAvailability;
   isPending: boolean;
-  onFix(bug: Bug): void;
+  // `workbench` FR-53: the presets of the button's menu.
+  launchDefaults: DevLaunchDefaults | undefined;
+  onFix(bug: Bug, launch: DevLaunch | undefined): void;
 }
 
 // bugs FR-01: the bugs newest first, each with its status, project and age; a click opens its detail (FR-02). `workbench`
@@ -60,18 +63,16 @@ export function BugList({
                 focusable (aria-disabled) so keyboard, touch and screen-reader users still reach its reason. */}
             {fix !== undefined && availability !== "hidden" && (
               <span className={styles.fix}>
-                <Button
-                  size="sm"
-                  aria-disabled={blocked || undefined}
+                <DevLaunchButton
+                  label={t("bugs.fix.row")}
+                  ariaLabel={t("bugs.fix.rowLabel", { title: bug.title })}
+                  isBlocked={blocked}
                   title={reason}
-                  aria-label={t("bugs.fix.rowLabel", { title: bug.title })}
-                  aria-describedby={reason !== undefined ? `${reasonId}-${bug.id}` : undefined}
-                  onClick={() => {
-                    if (!blocked) fix.onFix(bug);
-                  }}
-                >
-                  {t("bugs.fix.row")}
-                </Button>
+                  describedBy={reason !== undefined ? `${reasonId}-${bug.id}` : undefined}
+                  defaults={fix.launchDefaults}
+                  summary={t("workbench.devLaunch.toAgent", { subject: bug.title })}
+                  onLaunch={(launch) => fix.onFix(bug, launch)}
+                />
                 {reason !== undefined && (
                   <span id={`${reasonId}-${bug.id}`} className={styles.srOnly}>
                     {reason}

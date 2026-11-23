@@ -1,0 +1,1 @@
+- Ajouté — Chaque bouton qui lance un dev (lanceur du Dashboard Projet, tickets, Bugs, fil du moniteur) a un chevron qui ouvre les réglages de ce lancement : lane, maquette d’abord, modèle, un seul commit, sans test navigateur.

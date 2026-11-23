@@ -2,6 +2,7 @@ import type { Agent, AgentKind, Session } from "../../sessions/data/sessionView.
 import { agentStateOf, type AgentState } from "../../sessions/ui/agentsStrip.ts";
 import type { NewSessionForm, SimpleCard } from "../../sessions/ui/newSession.ts";
 import type { Questions } from "../../settings/ui/settingsForm.ts";
+import type { DevLaunch } from "./devLaunch.ts";
 
 // `workbench` FR-36 to FR-41: the Dashboard Projet's launcher. Pure: no React.
 
@@ -25,14 +26,16 @@ export const VOIES: readonly SimpleCard[] = ["quick", "deliberate", "mockup", "o
 export const voieOf = (card: SimpleCard): SimpleCard => (VOIES.includes(card) ? card : "quick");
 
 // FR-37, `sessions-live` FR-108, FR-134: « Lancer… » opens the window in « Simple » on dev, every choice open to change;
-// « Plusieurs sujets » takes no grill; « Questions » untouched (null) is left to the window's preset (`sessions-live` FR-45).
-export const devPresetOf = ({ voie, text, questions, grill }: { voie: SimpleCard; text: string; questions: Questions | null; grill: boolean }): Partial<NewSessionForm> => ({
+// « Plusieurs sujets » takes no grill; « Questions » untouched (null) is left to the window's preset (`sessions-live` FR-45);
+// FR-53: the menu's single commit and no browser go to the window's command (`sessions-live` FR-47), its model apart.
+export const devPresetOf = ({ voie, text, questions, grill, launch }: { voie: SimpleCard; text: string; questions: Questions | null; grill: boolean; launch?: DevLaunch | undefined }): Partial<NewSessionForm> => ({
   mode: "simple",
   agent: "devAgent",
   card: voie,
   request: text,
   ...(questions === null ? {} : { questions }),
   grill: voie !== "orchestrate" && grill,
+  ...(launch?.singleCommit || launch?.noBrowser ? { launchDetails: { singleCommit: launch.singleCommit === true, noBrowser: launch.noBrowser === true } } : {}),
 });
 
 // FR-38, `sessions-live` FR-135: « Demander… » opens the window on « Recherche », the text as its question.

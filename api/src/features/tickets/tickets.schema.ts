@@ -2,7 +2,7 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { tokensSchema } from "../sessions/sessions.schema.js";
+import { devLaunchSchema, tokensSchema } from "../sessions/sessions.schema.js";
 import { SIZES } from "../todos/todos.file.js";
 
 // `ticket` BR-01: a project's tickets, `.planning/tickets.json` of its base checkout.
@@ -131,6 +131,8 @@ export const ticketSuggestionSchema = z
 export type TicketSuggestion = z.infer<typeof ticketSuggestionSchema>;
 
 export const ticketParamsSchema = projectParamsSchema.extend({ ticketId: z.string().regex(/^\d{1,6}$/).transform(Number) });
+// `dev-agent` BR-12: the launch choices of the button's menu (`workbench` FR-53); no body launches with the dev agent's own.
+export const ticketLaunchSchema = z.strictObject({ launch: devLaunchSchema.optional() }).optional();
 
 const problem = (description: string) => ({ description, content: { "application/problem+json": { schema: problemDetailsSchema } } });
 const json = (schema: z.ZodType, description: string) => ({ description, content: { "application/json": { schema } } });
@@ -161,8 +163,8 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/tickets/{ticketId}/launch",
-  summary: "Hand a ticket to the project's dev agent",
-  request: { params: ticketParams },
+  summary: "Hand a ticket to the project's dev agent, with the launch choices the person made",
+  request: { params: ticketParams, body: { required: false, content: { "application/json": { schema: ticketLaunchSchema } } } },
   responses: {
     200: json(ticketViewSchema, "The ticket, « En cours »"),
     404: problem("No such project or ticket"),

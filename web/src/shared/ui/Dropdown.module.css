@@ -38,6 +38,21 @@
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
+.primary,
+.trigger.primary svg {
+  color: var(--accent-text);
+}
+
+.primary {
+  background: var(--accent);
+  border-color: var(--btn-border);
+}
+
+.trigger.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.07);
+}
+
 .trigger:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -83,6 +98,14 @@
 .end {
   left: auto;
   right: 0;
+}
+
+/* `isFloating`: a popover in the top layer, placed by its trigger's box (the inline style). */
+.floating {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  color: var(--text);
 }
 
 /* On a phone the header wraps and the trigger may sit far from the right edge: the panel spans the screen, under it. */

@@ -95,7 +95,7 @@ describe("dev agent", () => {
       expect(slash(launched!.cwd)).toBe(root);
       expect(launched!.isAutoMode).toBe(true);
       expect(launched!.command.startsWith(`${DEV_AGENT_REQUEST}\n\n`)).toBe(true);
-      expect(launched!.command).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
+      expect(launched!.command).toContain("[--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
       expect(launched!.command).toContain("landing question");
       expect(launched!.command).toContain("never start a landing session");
       expect(await recorded()).toEqual({ [projectId]: { sessionId: DEV_ID, predecessors: [] } });
@@ -395,6 +395,20 @@ describe("dev agent", () => {
       expect(idea.status).toBe(202);
       expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Filtre: Ajoute un filtre", bugId: null } }, { work: { request: "Une idée", bugId: null } }] });
       expect(ctx.launches).toEqual([]);
+    });
+
+    it("keeps the launch choices the person made with the work (`dev-agent` BR-12), refusing an unknown lane with 400", async () => {
+      // Arrange
+      await recordDevAgent();
+
+      // Act
+      const chosen = await handOff({ request: "Exporte", launch: { lane: "fastlane", mockup: true, model: null, singleCommit: true, noBrowser: true } });
+      const bad = await handOff({ request: "Exporte", launch: { lane: "orchestrate" } });
+
+      // Assert
+      expect(chosen.status).toBe(202);
+      expect(bad.status).toBe(400);
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Exporte", bugId: null, launch: { lane: "fastlane", mockup: true, model: null, singleCommit: true, noBrowser: true } } }] });
     });
 
     it("refuses a project with no dev agent with 409 no_dev_agent, an empty request with 400, no such project with 404", async () => {

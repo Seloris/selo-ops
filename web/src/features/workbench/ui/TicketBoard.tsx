@@ -7,6 +7,8 @@ import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import { columnOf, COLUMNS, DONE_SHOWN, DRAG_COLUMNS, TICKET_TYPES, typeCounts, type Card, type TicketStatus, type TicketType } from "./board.ts";
 import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
 import { sizeBadge } from "./todoView.ts";
+import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
+import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
 import styles from "./Tickets.module.css";
 
@@ -26,6 +28,8 @@ export function TicketBoard({
   selected,
   now,
   launchingKey,
+  launchBlock,
+  launchDefaults,
   hasMoreDone,
   isMorePending,
   onMoreDone,
@@ -44,6 +48,9 @@ export function TicketBoard({
   selected: string | null;
   now: number;
   launchingKey: string | null;
+  // FR-44: no dev agent, its reason; both parts of the button disabled (FR-53).
+  launchBlock: string | null;
+  launchDefaults: DevLaunchDefaults | undefined;
   // « Livré »: more landed works to read.
   hasMoreDone: boolean;
   isMorePending: boolean;
@@ -51,7 +58,7 @@ export function TicketBoard({
   onSelect(key: string): void;
   onNew(status: "new" | "accepted"): void;
   onMove(card: Card, status: TicketStatus): void;
-  onLaunch(card: Card): void;
+  onLaunch(card: Card, launch: DevLaunch | undefined): void;
 }) {
   const [isArchiveOpen, setArchiveOpen] = useState(false);
   const [isDoneOpen, setDoneOpen] = useState(false);
@@ -130,9 +137,15 @@ export function TicketBoard({
         </button>
         {launch && (
           <span className={styles.cardActions}>
-            <Button size="sm" disabled={launchingKey !== null} onClick={() => onLaunch(c)}>
-              {t(c.type === "bug" ? "workbench.ticket.launchFix" : "workbench.ticket.launchDev")}
-            </Button>
+            <DevLaunchButton
+              label={t(c.type === "bug" ? "workbench.ticket.launchFix" : "workbench.ticket.launchDev")}
+              align="start"
+              disabled={launchingKey !== null || launchBlock !== null}
+              title={launchBlock ?? undefined}
+              defaults={launchDefaults}
+              summary={t("workbench.devLaunch.toAgent", { subject: c.number === null ? c.title : `#${String(c.number)} ${c.title}` })}
+              onLaunch={(launch) => onLaunch(c, launch)}
+            />
           </span>
         )}
       </div>

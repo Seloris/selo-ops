@@ -20,6 +20,7 @@ import { useOpenBugsFolderMutation } from "../data/useOpenBugsFolderMutation.ts"
 import { useSetBugStatusMutation } from "../data/useSetBugStatusMutation.ts";
 import { BugDetail, BugGone } from "../ui/BugDetail.tsx";
 import { useHandOffMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
+import { devLaunchDefaultsOf, type DevLaunch } from "../../workbench/ui/devLaunch.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { BugList } from "../ui/BugList.tsx";
 import { deleteErrorText, FILTERS, filterBugs, folderErrorText, filterCounts, fixAvailability, fixTextOf, readErrorText, staleText, statusErrorText, type Bug, type BugFilter } from "../ui/bugView.ts";
@@ -37,6 +38,8 @@ export function BugsPage() {
   const query = useBugsQuery();
   const setStatus = useSetBugStatusMutation();
   const cliLaunch = useCliLaunchQuery();
+  // `workbench` FR-53: the presets of the fix buttons' menu.
+  const launchDefaults = devLaunchDefaultsOf(cliLaunch.data);
   const now = useNow(30_000);
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<BugFilter>("open");
@@ -74,9 +77,9 @@ export function BugsPage() {
   };
   // bugs FR-08: a folder that cannot be opened says why in a toast.
   // bugs FR-05: the fix handed to the dev agent, which starts it as its child; the bug turns « lancé » at its start.
-  const handFix = (bug: Bug) =>
+  const handFix = (bug: Bug, launch: DevLaunch | undefined) =>
     handOff.mutate(
-      { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id } },
+      { request: fixTextOf(bug), origin: { kind: "bug", key: bug.id }, ...(launch === undefined ? {} : { launch }) },
       {
         onSuccess: () => showToast({ title: t("bugs.fix.toast"), hint: t("bugs.fix.toastHint"), tone: "done" }),
         onError: (error) => showToast({ title: t("bugs.fix.failed", { reason: handOffErrorText(error instanceof WorkbenchFailure ? error.code : null) }), tone: "danger" }),
@@ -155,7 +158,7 @@ export function BugsPage() {
                     bugs={shown}
                     selectedId={selectedId}
                     now={now}
-                    fix={{ availabilityOf: (bug) => fixAvailability(bug, data.seloOpsProject, block), isPending: handOff.isPending, onFix: handFix }}
+                    fix={{ availabilityOf: (bug) => fixAvailability(bug, data.seloOpsProject, block), isPending: handOff.isPending, launchDefaults, onFix: handFix }}
                     onSelect={select}
                   />
                 )}
@@ -168,7 +171,8 @@ export function BugsPage() {
                 bug={selected}
                 now={now}
                 fixAvailability={fixAvailability(selected, data.seloOpsProject, block)}
-                onFix={() => handFix(selected)}
+                onFix={(launch) => handFix(selected, launch)}
+                launchDefaults={launchDefaults}
                 isFixPending={handOff.isPending}
                 manage={{
                   isStatusPending: setStatus.isPending,

@@ -10,6 +10,8 @@ import { CopyIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
+import type { DevLaunch, DevLaunchDefaults } from "../../workbench/ui/devLaunch.ts";
+import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import { ageText, dateText, fixBlockText, STATUSES, statusColor, statusLabel, type Bug, type FixAvailability } from "./bugView.ts";
 import styles from "./BugDetail.module.css";
 
@@ -30,6 +32,7 @@ export function BugDetail({
   now,
   fixAvailability,
   onFix,
+  launchDefaults,
   isFixPending,
   manage,
   onCopyId,
@@ -38,7 +41,9 @@ export function BugDetail({
   bug: Bug;
   now: number;
   fixAvailability: FixAvailability;
-  onFix(): void;
+  onFix(launch: DevLaunch | undefined): void;
+  // `workbench` FR-53: the presets of the fix button's menu.
+  launchDefaults: DevLaunchDefaults | undefined;
   isFixPending: boolean;
   manage?: BugManagement;
   onCopyId(): void;
@@ -98,9 +103,16 @@ export function BugDetail({
       )}
       <div className={styles.actions}>
         {fixAvailability !== "hidden" && (
-          <Button variant="primary" size="sm" disabled={fixAvailability !== "ready" || isFixPending} onClick={onFix} title={fixAvailability !== "ready" ? fixBlockText(fixAvailability) : undefined} aria-describedby={fixAvailability !== "ready" ? fixReasonId : undefined}>
-            {t("bugs.fix.button")}
-          </Button>
+          <DevLaunchButton
+            label={t("bugs.fix.button")}
+            variant="primary"
+            disabled={fixAvailability !== "ready" || isFixPending}
+            title={fixAvailability !== "ready" ? fixBlockText(fixAvailability) : undefined}
+            describedBy={fixAvailability !== "ready" ? fixReasonId : undefined}
+            defaults={launchDefaults}
+            summary={t("workbench.devLaunch.toAgent", { subject: bug.title })}
+            onLaunch={onFix}
+          />
         )}
         {manage === undefined ? (
           <Link className={styles.link} to={`/bugs?${new URLSearchParams({ bug: bug.id }).toString()}`}>

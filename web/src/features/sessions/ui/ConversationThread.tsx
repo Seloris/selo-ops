@@ -5,6 +5,8 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
+import type { DevLaunch, DevLaunchDefaults } from "../../workbench/ui/devLaunch.ts";
+import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import type { ConversationMessage, ConversationPart } from "../data/conversation.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
 import { AttachmentPreview } from "./Attachments.tsx";
@@ -26,7 +28,9 @@ export interface BugFixes {
   // A hand-off under way: every button waits.
   isPending: boolean;
   // The fix handed to Selo Ops' dev agent (`dev-agent` BR-10).
-  onFix: (bug: Bug) => void;
+  onFix: (bug: Bug, launch: DevLaunch | undefined) => void;
+  // `workbench` FR-53: the presets of the fix button's menu.
+  launchDefaults: DevLaunchDefaults | undefined;
 }
 
 // sessions-live FR-67 to FR-70: the session's transcript as a read-only thread, oldest first, scrolling inside its tab.
@@ -118,10 +122,21 @@ function BugFix({ bug, fixes }: { bug: Bug; fixes: BugFixes }) {
   const isLaunched = bug.status === "launched";
   const reason = isLaunched ? null : fixes.blockText;
   const isDisabled = isLaunched || reason !== null || fixes.isPending;
-  const button = (
-    <Button variant={isLaunched ? "quiet" : "primary"} size="sm" disabled={isDisabled} aria-describedby={reason === null ? undefined : reasonId} onClick={() => fixes.onFix(bug)}>
-      {t(isLaunched ? "sessions.conversation.bugFixLaunched" : "sessions.conversation.bugFix")}
+  const button = isLaunched ? (
+    <Button variant="quiet" size="sm" disabled>
+      {t("sessions.conversation.bugFixLaunched")}
     </Button>
+  ) : (
+    <DevLaunchButton
+      label={t("sessions.conversation.bugFix")}
+      variant="primary"
+      align="start"
+      disabled={isDisabled}
+      describedBy={reason === null ? undefined : reasonId}
+      defaults={fixes.launchDefaults}
+      summary={t("workbench.devLaunch.toAgent", { subject: bug.title })}
+      onLaunch={(launch) => fixes.onFix(bug, launch)}
+    />
   );
   return (
     <div className={styles.bugFix}>

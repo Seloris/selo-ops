@@ -3,7 +3,7 @@ import type { Clock } from "../../shared/clock.js";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import type { SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
-import { sessionStateSchema, type Session, type SessionsResponse } from "./sessions.schema.js";
+import { devLaunchSchema, sessionStateSchema, type DevLaunch, type Session, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 // `session` BR-41, BR-42: an orchestrator's children's states, queued on the watch's tick and sent to it as one reply.
@@ -19,7 +19,7 @@ const childEventSchema = z.object({
 // `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
 const workEventSchema = z.object({
   // `ticket` BR-06: absent in a queue stored before tickets.
-  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional() }),
+  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), launch: devLaunchSchema.optional() }),
 });
 // A child event stored with an old `landing` key still parses: that key is dropped.
 const eventSchema = z.union([workEventSchema, childEventSchema]);
@@ -74,12 +74,20 @@ export const field = (label: string, text: string | null, max: number) => {
 };
 // The request is the whole work: cut only past what a launch's command takes.
 const WORK_MAX = 10_000;
+// `dev-agent` BR-12: the person's launch choices, in pilot's order of options, in place of the dev agent's own.
+function launchLines(launch: DevLaunch | undefined): string[] {
+  if (launch === undefined) return [];
+  const options = [launch.mockup && "--mockup", launch.lane && `--${launch.lane}`, launch.singleCommit && "--single-commit", launch.noBrowser && "--no-browser"].filter((o) => typeof o === "string");
+  const parts = [...(options.length === 0 ? [] : [`the options ${options.join(" ")}, in that order before --worktree`]), ...(launch.model === undefined ? [] : [`"model":${JSON.stringify(launch.model)} added to its body`])];
+  return parts.length === 0 ? [] : [`   Launch choices the person made, in place of your own: ${parts.join("; ")}. Choose the rest as your first rule says.`];
+}
 const eventLines = (e: OrchestratorEvent, index: number) =>
   "work" in e
     ? [
         `${String(index + 1)}. Work the person handed you through Selo Ops${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
         `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)} added to its body, so that Selo Ops moves ticket #${String(e.work.ticketId)} along with its session`}; then tell the person.`,
+        ...launchLines(e.work.launch),
       ].join("\n")
     : [
         `${String(index + 1)}. Child ${cut(e.sessionId, ID_MAX)} · state ${e.state}`,

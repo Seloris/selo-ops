@@ -54,8 +54,9 @@ import { useArchiveSessionsMutation } from "../../sessions/data/useArchiveSessio
 import { mergeArchiveToastOf } from "../../sessions/ui/sessionText.ts";
 import { agentName } from "../../sessions/ui/agentsStrip.ts";
 import type { AgentPicker } from "../../sessions/ui/NewSessionDialog.tsx";
-import { effectiveModel } from "../../settings/ui/launchModels.ts";
+import { effectiveModel, type LaunchModel } from "../../settings/ui/launchModels.ts";
 import { ProjectLauncher } from "../ui/ProjectLauncher.tsx";
+import { devLaunchDefaultsOf, type DevLaunch } from "../ui/devLaunch.ts";
 import { agentKeyOf, devPresetOf, isAgentGreyed, LAUNCHER_KINDS, pickedAgentOf, researchPresetOf, voieOf } from "../ui/launcher.ts";
 import { QaDetail, QaList } from "../ui/QaParts.tsx";
 import { bugDraftOf, freeQaBlock } from "../ui/qaView.ts";
@@ -122,7 +123,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const now = useNow(30_000);
   const [removing, setRemoving] = useState<LandingEntry | null>(null);
   // `workbench` FR-37, FR-38, FR-48: the « Nouvelle session » window on its preset; `onStarted` clears the launcher.
-  const [launching, setLaunching] = useState<{ preset: Partial<NewSessionForm>; onStarted?: () => void } | null>(null);
+  const [launching, setLaunching] = useState<{ preset: Partial<NewSessionForm>; model?: LaunchModel | undefined; onStarted?: () => void } | null>(null);
   // FR-46: « Nouveau ticket », in the column it was opened from, the launcher's text or a check's fiche in it.
   const [newTicket, setNewTicket] = useState<{ status: "new" | "accepted"; text: string; draft: TicketDraft | null } | null>(null);
   const [filter, setFilter] = useState<TicketType | "all">("all");
@@ -186,6 +187,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // FR-37: « Voie » is the window's card chosen last (`sessions-live` FR-49), set again when either changes it.
   const [voie, setVoie] = useState(() => voieOf(parsePrefs(readStored(PREFS_KEY)).card));
   const launchModels = launchModelsOf(cliLaunch.data);
+  // FR-53: the presets of a dev launch button's menu.
+  const launchDefaults = devLaunchDefaultsOf(cliLaunch.data);
   const modelOfAgent = (kind: AgentKind) => launchModels && effectiveModel(projectAgents.find((a) => a.kind === kind)?.model ?? "default", launchModels.sessionModel);
   const block = freeQaBlock(fixBlock);
   // `project` BR-11, `workbench` FR-03, FR-27: the PR detail's « Récap » card, its developer's recap (when the work is its
@@ -340,8 +343,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     );
 
   // `ticket` BR-06: handed to the dev agent, said in a toast; a refusal worded by its code.
-  const sendTicket = (id: number) =>
-    launchTicket.mutate(id, {
+  const sendTicket = (id: number, launch?: DevLaunch) =>
+    launchTicket.mutate({ ticketId: id, launch }, {
       onSuccess: () => showToast(t("workbench.ticket.launchToast", { id }), "done"),
       onError: (error) => showToast(t("workbench.ticket.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
     });
@@ -364,12 +367,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     if (card.ticket !== null) patchTicket(card.ticket.id, { status });
   };
   // FR-48: each action of a ticket's detail.
-  const act = (card: Card, action: TicketAction) => {
+  const act = (card: Card, action: TicketAction, choices?: DevLaunch) => {
     const ticket = card.ticket;
     if (ticket === null) return;
     if (action === "accept") patchTicket(ticket.id, { status: "accepted" });
     else if (action === "acceptDev") patchTicket(ticket.id, { type: "dev", status: "accepted" }, () => showToast(t("workbench.ticket.acceptedDev", { id: ticket.id }), "done"));
-    else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id);
+    else if (action === "launchDev" || action === "launchFix") sendTicket(ticket.id, choices);
     else if (action === "research") deepen(ticket.id);
     else if (action === "archive") patchTicket(ticket.id, { status: "archived" });
     else if (action === "restore") patchTicket(ticket.id, { status: "new" });
@@ -430,7 +433,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           onSearch={setSearch}
           selected={selectedKey}
           now={now}
-          launchingKey={launchTicket.isPending ? String(launchTicket.variables) : null}
+          launchingKey={launchTicket.isPending ? String(launchTicket.variables.ticketId) : null}
+          launchBlock={ticketLaunchBlock}
+          launchDefaults={launchDefaults}
           hasMoreDone={landed.hasNextPage}
           isMorePending={landed.isFetchingNextPage}
           onMoreDone={() => void landed.fetchNextPage()}
@@ -440,7 +445,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             setNewTicket({ status, text: "", draft: null });
           }}
           onMove={moveTo}
-          onLaunch={(card) => card.ticket !== null && sendTicket(card.ticket.id)}
+          onLaunch={(card, launch) => card.ticket !== null && sendTicket(card.ticket.id, launch)}
         />
       </>
     );
@@ -490,11 +495,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         card={card}
         now={now}
         launchBlock={ticketLaunchBlock}
+        launchDefaults={launchDefaults}
         isPending={isPending}
         pr={prOf(card)}
         sessions={sessions.data?.sessions}
         onClose={back}
-        onAction={(action) => act(card, action)}
+        onAction={(action, choices) => act(card, action, choices)}
         onStatus={(status) => moveTo(card, status)}
         onSave={(draft, onDone) => card.ticket !== null && draft.type !== null && patchTicket(card.ticket.id, { title: draft.title.trim(), type: draft.type, fields: draft.fields }, onDone)}
         onSize={(size) => card.ticket !== null && patchTicket(card.ticket.id, { size })}
@@ -578,6 +584,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               }}
               projectQuestions={settings.data?.effective.questions ?? "all"}
               models={launchModels ? { claudeCodeModel: launchModels.claudeCodeModel, presetOf: modelOfAgent } : null}
+              launchDefaults={launchDefaults}
               block={block}
               isPending={launchQa.isPending}
               error={null}
@@ -592,7 +599,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               }}
               onDev={(choice, onDone) => {
                 launch.reset();
-                setLaunching({ preset: devPresetOf(choice), onStarted: onDone });
+                setLaunching({ preset: devPresetOf(choice), model: choice.launch?.model, onStarted: onDone });
               }}
               onAsk={(text, onDone) => setLaunching({ preset: researchPresetOf(text), onStarted: onDone })}
               onRecette={sendRecette}
@@ -676,6 +683,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           error={projects.isError ? t("workbench.error.unknown") : null}
           folder={project?.root ?? null}
           preset={launching.preset}
+          presetModel={launching.model}
           models={launchModels}
           agents={agentPicker}
           prefs={parsePrefs(readStored(PREFS_KEY))}

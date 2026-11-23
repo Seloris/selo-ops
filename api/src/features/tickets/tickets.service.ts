@@ -7,7 +7,7 @@ import type { Clock } from "../../shared/clock.js";
 import type { BugsResponse } from "../bugs/bugs.schema.js";
 import type { Idea } from "../projects/projects.schema.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
-import type { DevAgentWork } from "../sessions/sessions.schema.js";
+import type { DevAgentWork, DevLaunch } from "../sessions/sessions.schema.js";
 import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js";
 import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
 import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
@@ -312,7 +312,7 @@ export function createTicketService({
     },
 
     // `ticket` BR-06: a dev or bug ticket handed to the dev agent once, with its number.
-    async launch(projectId: string, id: number): Promise<TicketView> {
+    async launch(projectId: string, id: number, launch?: DevLaunch): Promise<TicketView> {
       const root = projects.rootOf(projectId);
       const ticket = find(root, id);
       const key = keyOf(root, id);
@@ -321,7 +321,7 @@ export function createTicketService({
       launching.add(key);
       try {
         const origin = ticket.source?.kind === "bug" ? { origin: { kind: "bug" as const, key: ticket.source.key } } : {};
-        await devAgents.handOff(projectId, { title: `#${String(id)} ${ticket.title}`.slice(0, 80), request: requestOf(ticket), ticketId: id, ...origin });
+        await devAgents.handOff(projectId, { title: `#${String(id)} ${ticket.title}`.slice(0, 80), request: requestOf(ticket), ticketId: id, ...origin, ...(launch === undefined ? {} : { launch }) });
         try {
           return view(root, change(root, id, (t) => ({ ...t, handedAt: now(), status: "in_progress", isStatusManual: false, history: [...t.history, event("launched", t.status, "in_progress")] })));
         } catch (error) {

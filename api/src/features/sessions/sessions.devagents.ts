@@ -115,7 +115,7 @@ export function createDevAgents({
       const bugId = input.origin?.kind === "bug" ? input.origin.key : null;
       if (bugId !== null) bugs.assertFixable(bugId, projectId);
       const title = input.title?.trim() ?? "";
-      await orchestratorEvents.queueWork(devAgentId, { request: title === "" ? input.request : `${title}: ${input.request}`, bugId, ...(input.ticketId === undefined ? {} : { ticketId: input.ticketId }) });
+      await orchestratorEvents.queueWork(devAgentId, { request: title === "" ? input.request : `${title}: ${input.request}`, bugId, ...(input.ticketId === undefined ? {} : { ticketId: input.ticketId }), ...(input.launch === undefined ? {} : { launch: input.launch }) });
       return { devAgentId };
     },
 

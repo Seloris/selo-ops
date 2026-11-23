@@ -12,6 +12,8 @@ import { AgentIcon } from "../../sessions/ui/AgentControls.tsx";
 import type { RecetteMode, SimpleCard } from "../../sessions/ui/newSession.ts";
 import { launchModelOf, optionOf, presetModelOptions, type LaunchModel } from "../../settings/ui/launchModels.ts";
 import { QUESTIONS, type Questions } from "../../settings/ui/settingsForm.ts";
+import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
+import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { VOIES } from "./launcher.ts";
 import { MULTI_MAX } from "./multiAction.ts";
 import styles from "./ProjectLauncher.module.css";
@@ -40,6 +42,7 @@ export function ProjectLauncher({
   onVoie,
   projectQuestions,
   models,
+  launchDefaults,
   block,
   isPending,
   error,
@@ -58,6 +61,8 @@ export function ProjectLauncher({
   projectQuestions: Questions;
   // FR-41: each agent's own model, undefined while unread (no « Modèle » then).
   models: { claudeCodeModel: string | null; presetOf(kind: AgentKind): LaunchModel | undefined } | null;
+  // FR-53: the presets of « Lancer… »'s menu.
+  launchDefaults: DevLaunchDefaults | undefined;
   // `sessions-live` FR-60's reason, disabling every button but « Ticket ».
   block: string | null;
   isPending: boolean;
@@ -66,7 +71,8 @@ export function ProjectLauncher({
   // FR-37: « Ticket » opens « Nouveau ticket » in Auto, the text in it.
   onTicket(text: string, onDone: () => void): void;
   // `questions`: the one picked, null while untouched.
-  onDev(choice: { voie: SimpleCard; questions: Questions | null; grill: boolean; text: string }, onDone: () => void): void;
+  // `launch`: the menu's choices (FR-53), undefined for the defaults.
+  onDev(choice: { voie: SimpleCard; questions: Questions | null; grill: boolean; text: string; launch: DevLaunch | undefined }, onDone: () => void): void;
   onAsk(text: string, onDone: () => void): void;
   // `model`: the one picked, undefined while untouched.
   onRecette(choice: { mode: RecetteMode; text: string; model: LaunchModel | undefined }, onDone: () => void): void;
@@ -150,7 +156,8 @@ export function ProjectLauncher({
   // The agent's options, its line and its button (FR-37 to FR-39).
   let options: ReactNode = null;
   let hint: string | null = null;
-  let go: { label: string; reason: string | null; onClick: () => void };
+  // `launch`: « Lancer… »'s menu (FR-53), the dev agent's only.
+  let go: { label: string; reason: string | null; onClick: (launch?: DevLaunch) => void };
   if (picked === "devAgent") {
     const isOrchestrate = voie === "orchestrate";
     options = (
@@ -203,7 +210,7 @@ export function ProjectLauncher({
     go = {
       label: t("workbench.launcher.devGo"),
       reason: block ?? (hasText ? null : t("workbench.launcher.needText")),
-      onClick: () => onDev({ voie, questions, grill: !isOrchestrate && grill, text: trimmed }, done),
+      onClick: (launch) => onDev({ voie, questions, grill: !isOrchestrate && grill, text: trimmed, launch }, done),
     };
   } else if (picked === "researcher") {
     hint = t("workbench.launcher.researchHint", { label });
@@ -272,9 +279,25 @@ export function ProjectLauncher({
                 </Button>
               </div>
             )}
-            <Button variant="primary" disabled={go.reason !== null || isPending} title={go.reason ?? undefined} onClick={go.onClick}>
-              {go.label}
-            </Button>
+            {picked === "devAgent" ? (
+              // FR-53: Modèle, single commit and no browser alone, the lane being « Voie »; « Plusieurs sujets » starts an
+              // orchestrator, whose command takes none of them: the chevron stays shut.
+              <DevLaunchButton
+                label={go.label}
+                variant="primary"
+                size="md"
+                isDetailsOnly
+                disabled={go.reason !== null || isPending}
+                title={go.reason ?? undefined}
+                defaults={voie === "orchestrate" ? undefined : launchDefaults}
+                summary={t("workbench.devLaunch.toWindow", { voie: voieLabel(voie) })}
+                onLaunch={go.onClick}
+              />
+            ) : (
+              <Button variant="primary" disabled={go.reason !== null || isPending} title={go.reason ?? undefined} onClick={() => go.onClick()}>
+                {go.label}
+              </Button>
+            )}
           </div>
           {picked === "devAgent" && error !== null && (
             <p className={styles.error} role="alert">

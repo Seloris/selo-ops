@@ -44,8 +44,11 @@ export const useCreateTicketMutation = (projectId: string) =>
 export const useUpdateTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, ({ ticketId, patch }: { ticketId: number; patch: TicketPatch }) => api.PATCH("/v1/projects/{id}/tickets/{ticketId}", { ...ticketPath(projectId, ticketId), body: patch }));
 
+// `dev-agent` BR-12: with the launch choices of the button's menu, none for the defaults.
 export const useLaunchTicketMutation = (projectId: string) =>
-  useTicketMutation(projectId, (ticketId: number) => api.POST("/v1/projects/{id}/tickets/{ticketId}/launch", ticketPath(projectId, ticketId)));
+  useTicketMutation(projectId, ({ ticketId, launch }: { ticketId: number; launch?: components["schemas"]["DevLaunch"] | undefined }) =>
+    api.POST("/v1/projects/{id}/tickets/{ticketId}/launch", { ...ticketPath(projectId, ticketId), ...(launch === undefined ? {} : { body: { launch } }) }),
+  );
 
 // FR-49: a research of its own on an idea, recorded on it.
 export const useResearchTicketMutation = (projectId: string) =>

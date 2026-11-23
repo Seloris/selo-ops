@@ -4045,7 +4045,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hand a ticket to the project's dev agent */
+        /** Hand a ticket to the project's dev agent, with the launch choices the person made */
         post: {
             parameters: {
                 query?: never;
@@ -4056,7 +4056,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        launch?: components["schemas"]["DevLaunch"];
+                    };
+                };
+            };
             responses: {
                 /** @description The ticket, « En cours » */
                 200: {
@@ -4972,7 +4978,21 @@ export interface components {
                 key: string;
             };
             ticketId?: number;
+            launch?: components["schemas"]["DevLaunch"];
         };
+        DevLaunch: {
+            /** @enum {string} */
+            lane?: "fastlane" | "blueprint";
+            /** @enum {boolean} */
+            mockup?: true;
+            model?: components["schemas"]["LaunchModel"];
+            /** @enum {boolean} */
+            singleCommit?: true;
+            /** @enum {boolean} */
+            noBrowser?: true;
+        };
+        /** @enum {string|null} */
+        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         FileSummary: {
             isAvailable: boolean;
             files: {
@@ -5098,8 +5118,6 @@ export interface components {
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
         };
-        /** @enum {string|null} */
-        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
         };

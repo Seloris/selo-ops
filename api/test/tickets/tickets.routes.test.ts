@@ -157,6 +157,19 @@ describe("tickets", () => {
       expect([again.status, again.body.code]).toEqual([409, "already_launched"]);
     });
 
+    it("hands the launch choices the person made with the ticket (`dev-agent` BR-12)", async () => {
+      // Arrange
+      await recordDevAgent();
+      await create({ type: "dev", title: "Export", fields: { description: "En Markdown" } });
+
+      // Act
+      const launched = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`).send({ launch: { lane: "blueprint", model: "haiku" } });
+
+      // Assert
+      expect(launched.status).toBe(200);
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: En Markdown", bugId: null, ticketId: 1, launch: { lane: "blueprint", model: "haiku" } } }] });
+    });
+
     it("refuses an idea with 409 idea_not_accepted, and a project with no dev agent with 409 no_dev_agent", async () => {
       // Arrange
       await create({ type: "idea", title: "Raccourci" });
