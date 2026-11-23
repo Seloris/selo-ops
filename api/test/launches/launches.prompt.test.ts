@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { argLengthOf, BRIEF_REPLIES, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, fastlaneForcedOf, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
-import { bugAnalysisPromptOf, bugMonitorInstructionsOf, bugNotePromptOf } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
 
 // `session` BR-43: the exchange handed to an orchestrator, its newest part within its budget.
@@ -108,11 +108,10 @@ describe("BRIEF_REPLIES", () => {
   it("is in the instructions of the dev agent, the researcher and the bug monitor, the parts Selo Ops reads kept whole", () => {
     // Arrange
     const place = { apiUrl: API, projectId: "c--code-ledger-api", folder: "C:/code/ledger-api" };
-    const monitor = { apiUrl: API, bugsDir: "C:/code/selo-ops/.claude/local/bugs", root: "C:/code/selo-ops" };
-    const analysed = { sessionId: ID, project: "ledger-api", folder: "C:/code/ledger-api", request: "Ajoute un tag", recap: "Tag ajouté" };
+    const monitor = { apiUrl: API, bugsDir: "C:/code/selo-ops/.claude/local/bugs" };
 
     // Act
-    const texts = [devAgentInstructionsOf(place), researcherInstructionsOf({ isSeloOps: false }), bugMonitorInstructionsOf(monitor), bugNotePromptOf(monitor, "Le bouton reste gris"), bugAnalysisPromptOf(monitor, "Retour bug", "", analysed)];
+    const texts = [devAgentInstructionsOf(place), researcherInstructionsOf({ isSeloOps: false }), bugMonitorInstructionsOf(monitor)];
 
     // Assert
     for (const text of texts) expect(text).toContain(BRIEF_REPLIES);

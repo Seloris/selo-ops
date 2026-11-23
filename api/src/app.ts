@@ -45,7 +45,7 @@ import { createSessionLinkReader } from "./features/sessions/sessions.links.js";
 import { createInstalledPluginReader } from "./features/sessions/sessions.plugins.js";
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
-import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
+import { bugReporter, createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
@@ -210,9 +210,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(settingsRoutes({ settings }));
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
-  // The bug service queues fixes to the monitor, which launches through the launch service, which marks a bug's fix
-  // launched: the monitor is reached at call time, once built.
-  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix), wake: () => bugMonitors.wake() }, folderOpener, clock });
+  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, folderOpener, clock });
   const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId) => tickets.sessionLaunched(projectId, ticketId, sessionId) }, clock });
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
@@ -249,11 +247,11 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(ticketsRoutes({ tickets }));
   const qa = createQaService({ projects, sessions, launches, runs: qaRunRepository, handoffs: createQaHandoffRepository(db), devAgents, clock });
-  // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
+  // `sessions-live` FR-99: « Faire un retour » « Bug » handed to Selo Ops' dev agent.
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
-  app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
+  app.use(sessionsRoutes({ sessions, reportBug: bugReporter({ sessions, projects, root: bugMonitor.root, handOff: (projectId, work) => devAgents.handOff(projectId, work) }), devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos }));
-  app.use(bugsRoutes({ bugs, bugMonitor: bugMonitors }));
+  app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));
   if (webDir) app.use(webRoutes(webDir));
   app.use(errorHandler);

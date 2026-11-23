@@ -46,7 +46,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const app = await demoApp();
 
     // Act
-    const { bugs, skippedFiles, isBugMonitorOn, isCliLaunchOn, seloOpsProject } = bugsResponseSchema.parse((await request(app).get("/v1/bugs").expect(200)).body);
+    const { bugs, skippedFiles, isCliLaunchOn, seloOpsProject } = bugsResponseSchema.parse((await request(app).get("/v1/bugs").expect(200)).body);
     const sessions = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body).sessions;
     const sessionIds = new Set(sessions.map((s) => s.id));
 
@@ -54,7 +54,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(bugs.map((b) => [b.status, b.project === null])).toEqual([["open", false], ["open", true], ["launched", false], ["fixed", false], ["dismissed", false]]);
     expect(bugs.every((b) => sessionIds.has(b.sessionId))).toBe(true);
     expect(skippedFiles).toEqual(["20261101-090000-1.json"]);
-    expect([isBugMonitorOn, isCliLaunchOn]).toEqual([true, false]);
+    expect(isCliLaunchOn).toBe(false);
     // `bugs` FR-05: Selo Ops' own project found in the export.
     expect(seloOpsProject).not.toBeNull();
   });

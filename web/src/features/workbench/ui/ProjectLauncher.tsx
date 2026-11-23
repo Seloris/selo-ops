@@ -41,7 +41,6 @@ export function ProjectLauncher({
   projectQuestions,
   models,
   block,
-  monitorOff,
   isPending,
   error,
   onNewSession,
@@ -49,7 +48,6 @@ export function ProjectLauncher({
   onDev,
   onAsk,
   onRecette,
-  onBugNote,
 }: {
   agents: readonly LauncherAgent[];
   picked: AgentKind;
@@ -62,8 +60,6 @@ export function ProjectLauncher({
   models: { claudeCodeModel: string | null; presetOf(kind: AgentKind): LaunchModel | undefined } | null;
   // `sessions-live` FR-60's reason, disabling every button but « Ticket ».
   block: string | null;
-  // FR-40: the monitor's row switch off (`sessions-live` FR-103), worded.
-  monitorOff: string | null;
   isPending: boolean;
   error: string | null;
   onNewSession(): void;
@@ -74,7 +70,6 @@ export function ProjectLauncher({
   onAsk(text: string, onDone: () => void): void;
   // `model`: the one picked, undefined while untouched.
   onRecette(choice: { mode: RecetteMode; text: string; model: LaunchModel | undefined }, onDone: () => void): void;
-  onBugNote(choice: { text: string; model: LaunchModel | undefined }, onDone: () => void): void;
 }) {
   const [text, setText] = useState("");
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -152,7 +147,7 @@ export function ProjectLauncher({
     </label>
   );
 
-  // The agent's options, its line and its button (FR-37 to FR-40).
+  // The agent's options, its line and its button (FR-37 to FR-39).
   let options: ReactNode = null;
   let hint: string | null = null;
   let go: { label: string; reason: string | null; onClick: () => void };
@@ -213,7 +208,7 @@ export function ProjectLauncher({
   } else if (picked === "researcher") {
     hint = t("workbench.launcher.researchHint", { label });
     go = { label: t("workbench.launcher.researchGo"), reason: block ?? (hasText ? null : t("workbench.launcher.needText")), onClick: () => onAsk(trimmed, done) };
-  } else if (picked === "qaTester") {
+  } else {
     options = (
       <>
         <Segmented
@@ -234,10 +229,6 @@ export function ProjectLauncher({
       reason: block ?? (recetteMode === "targeted" && !hasText ? t("sessions.new.qaNeedText") : null),
       onClick: () => onRecette({ mode: recetteMode, text: trimmed, model }, done),
     };
-  } else {
-    options = modelChoice;
-    hint = t("workbench.launcher.bugHint", { label });
-    go = { label: t("workbench.launcher.bugGo"), reason: block ?? monitorOff ?? (hasText ? null : t("workbench.launcher.needText")), onClick: () => onBugNote({ text: trimmed, model }, done) };
   }
   // One tree whatever the state, so that the field keeps its focus when the first letter opens it.
   return (

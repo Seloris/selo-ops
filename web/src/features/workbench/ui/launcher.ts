@@ -5,11 +5,10 @@ import type { Questions } from "../../settings/ui/settingsForm.ts";
 
 // `workbench` FR-36 to FR-41: the Dashboard Projet's launcher. Pure: no React.
 
-// FR-36: the project's dev agent, « Recherche » and « Recette », the bug monitor in Selo Ops' own project only (as FR-01
-// finds it).
-export const launcherKinds = (hasBugMonitor: boolean): AgentKind[] => ["devAgent", "researcher", "qaTester", ...(hasBugMonitor ? (["bugMonitor"] as const) : [])];
+// FR-36: the project's dev agent, « Recherche » and « Recette ».
+export const LAUNCHER_KINDS: readonly AgentKind[] = ["devAgent", "researcher", "qaTester"];
 
-// FR-36: the agent picked last on the project, kept in this browser.
+// FR-36: the agent picked last on the project, kept in this browser; one no longer offered (the bug monitor) reads dev.
 export const agentKeyOf = (projectId: string) => `selo-ops/workbench/launcher-agent/${projectId}`;
 export const pickedAgentOf = (stored: unknown, kinds: readonly AgentKind[]): AgentKind => kinds.find((k) => k === stored) ?? "devAgent";
 

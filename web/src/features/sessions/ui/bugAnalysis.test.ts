@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import type { Session } from "../data/sessionView.ts";
-import { bugAnalysisErrorText, feedbackCommand, hasBugAnalysis, isBugMonitorOff } from "./bugAnalysis.ts";
+import type { Agent, Session } from "../data/sessionView.ts";
+import { bugAnalysisErrorText, feedbackCommand, hasBugAnalysis, missingDevAgentOf, noDevAgentText } from "./bugAnalysis.ts";
 
 const session = { isBugMonitor: false, isOutsideSelo: false, flow: "fastlane" };
 
@@ -17,11 +17,21 @@ describe("hasBugAnalysis", () => {
   });
 });
 
-describe("isBugMonitorOff", () => {
-  it("follows the monitor's row switch, whatever the other agents", () => {
-    expect(isBugMonitorOff([{ kind: "bugMonitor", isEnabled: true }, { kind: "devAgent", isEnabled: false }])).toBe(false);
-    expect(isBugMonitorOff([{ kind: "bugMonitor", isEnabled: false }, { kind: "devAgent", isEnabled: true }])).toBe(true);
-    expect(isBugMonitorOff([])).toBe(false);
+describe("missingDevAgentOf", () => {
+  const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "selo-ops", targetId: "C--code-selo-ops", kind: "devAgent", sessionId: null, isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null, ...overrides });
+
+  it("finds Selo Ops' own dev agent while it has no session, whatever the other agents", () => {
+    expect(missingDevAgentOf("C--code-selo-ops", [agent({ kind: "bugMonitor" }), agent()])).toMatchObject({ kind: "devAgent", projectId: "selo-ops" });
+    expect(missingDevAgentOf("C--code-selo-ops", [agent({ sessionId: "dev-1" }), agent({ targetId: "other" })])).toBeNull();
+  });
+
+  it("blocks nothing while Selo Ops' project or its row is unknown: the API says why", () => {
+    expect(missingDevAgentOf(null, [agent()])).toBeNull();
+    expect(missingDevAgentOf("C--code-selo-ops", [])).toBeNull();
+  });
+
+  it("names the dev agent to start", () => {
+    expect(noDevAgentText("selo-ops")).toBe("Démarre l’agent dev de Selo Ops (selo-ops/dev dans Sessions live) pour lui confier un bug");
   });
 });
 
@@ -41,27 +51,20 @@ describe("feedbackCommand", () => {
 
 describe("bugAnalysisErrorText", () => {
   it("says a refusal in the page's words", () => {
-    expect(bugAnalysisErrorText("bug_monitor_off", "The bug monitor is disabled")).toBe("Active l’agent bug-monitor dans Sessions live");
-    expect(bugAnalysisErrorText("cli_launch_off", "")).toBe("Active le mode CLI dans Réglages");
-    expect(bugAnalysisErrorText("is_bug_monitor", "")).toBe("Le moniteur de bugs ne s’analyse pas lui-même.");
-    expect(bugAnalysisErrorText("not_found", "")).toBe("Cette session n’est plus dans la liste.");
-    expect(bugAnalysisErrorText("bug_monitor_unnamed", "")).toBe("Claude Code n’a pas nommé le moniteur de bugs qu’il démarrait : réessaie dans un instant");
-    expect(bugAnalysisErrorText("checkout_not_found", "")).toBe("Le dépôt de Selo Ops n’est dans aucun projet : l’analyse ne peut pas y démarrer.");
-  });
-
-  it("says a failed start of the analysis session as « Autre »'s launch does", () => {
-    expect(bugAnalysisErrorText("claude_not_found", "")).toBe("Claude Code est introuvable sur cette machine.");
-    expect(bugAnalysisErrorText("launch_timeout", "")).toBe("Claude Code n’a pas répondu en 30 s : la session n’est pas lancée.");
-    expect(bugAnalysisErrorText("launch_failed", "spawn EPERM")).toBe("Claude Code n’a pas pu démarrer la session. spawn EPERM");
+    expect(bugAnalysisErrorText("is_bug_monitor", "", "x")).toBe("Le moniteur de bugs ne s’analyse pas lui-même.");
+    expect(bugAnalysisErrorText("not_found", "", "x")).toBe("Cette session n’est plus dans la liste.");
+    expect(bugAnalysisErrorText("checkout_not_found", "", "x")).toBe("Le dépôt de Selo Ops n’est dans aucun projet : le bug ne peut pas être confié à son agent dev.");
+    expect(bugAnalysisErrorText("no_dev_agent", "The project has no dev agent", "Démarre l’agent dev")).toBe("Démarre l’agent dev");
   });
 
   it("holds the texts of a « Bug » send", () => {
-    expect(t("sessions.bugAnalysis.hint")).toBe("Une session d’analyse démarre sous le moniteur de bugs : elle lira cette session et notera ses bugs dans « Bugs ».");
-    expect(t("sessions.bugAnalysis.sent")).toBe("Analyse lancée sous le moniteur de bugs : ses bugs apparaîtront dans « Bugs »");
+    expect(t("sessions.bugAnalysis.hint")).toBe("L’agent dev de Selo Ops reçoit cette session et ton retour : il cherche le bug et lance sa correction.");
+    expect(t("sessions.bugAnalysis.send")).toBe("Confier à l’agent dev");
+    expect(t("sessions.bugAnalysis.sent")).toBe("Retour confié à l’agent dev : il lance la correction");
   });
 
   it("keeps any other failure's own words", () => {
-    expect(bugAnalysisErrorText(null, "Failed to fetch")).toBe("Failed to fetch");
-    expect(bugAnalysisErrorText("internal", "")).toBe("L’API ne répond pas.");
+    expect(bugAnalysisErrorText(null, "Failed to fetch", "x")).toBe("Failed to fetch");
+    expect(bugAnalysisErrorText("internal", "", "x")).toBe("L’API ne répond pas.");
   });
 });

@@ -161,7 +161,7 @@ export const sessionSchema = z
     isOrchestrator: z.boolean(),
     // `bug-monitor` BR-01: the session is the recorded bug monitor, always pinned (sessions-live FR-42).
     isBugMonitor: z.boolean(),
-    // `bug-monitor` BR-08: the session is an analysis session Selo Ops started for « Faire un retour » « Bug ».
+    // `bug-monitor` BR-03: an analysis session once recorded under the monitor (read only), for its thread's fix buttons.
     isBugAnalysis: z.boolean(),
     // `dev-agent` BR-01: the session is a project's recorded dev agent, always pinned (sessions-live FR-42).
     isDevAgent: z.boolean(),
@@ -350,8 +350,10 @@ export type ReplyBody = z.infer<typeof replyBodySchema>;
 export const consultBodySchema = z.object({ runId: z.string().min(1).max(200) });
 
 export const BUG_ANALYSIS_MAX = 2000;
-// `bug-monitor` BR-08: the person's text, trimmed before the length check; blank or left out, none.
+// `sessions-live` FR-99: the person's text, trimmed before the length check; blank or left out, none.
 export const bugAnalysisBodySchema = z.object({ text: z.string().trim().max(BUG_ANALYSIS_MAX).optional() });
+// `dev-agent` BR-10: the dev agent a work was handed to.
+export const handedWorkSchema = z.object({ devAgentId: z.string() }).meta({ id: "HandedWork" });
 
 // `session` BR-33: the stamp names a file, so it is a UUID, nothing else.
 export const waitParamsSchema = z.object({ id: z.string().min(1), stamp: z.uuid() });
@@ -570,16 +572,14 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/sessions/{id}/bug-analysis",
-  summary: "Send a session to the bug monitor for analysis, with the person's optional text: starts an analysis session under the monitor, the monitor started first when none is recorded",
+  summary: "Report a bug on a session, with the person's optional text: handed to Selo Ops' own project's dev agent as a work, which finds the bug, reproduces it and fixes it; no session started here",
   request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: bugAnalysisBodySchema } } } },
   responses: {
-    204: { description: "The analysis session started" },
+    202: { description: "The work handed to Selo Ops' dev agent", content: { "application/json": { schema: handedWorkSchema } } },
     400: problem("The text is longer than 2000 characters"),
     404: problem("The export lists no such session (not_found), or no project holds Selo Ops' checkout (checkout_not_found)"),
-    409: problem("« Lancer les sessions en CLI » turned off meanwhile (cli_launch_off)"),
-    422: problem("The session is the bug monitor (is_bug_monitor), the monitor's row switch is off (bug_monitor_off) or « Lancer les sessions en CLI » is off (cli_launch_off)"),
-    502: problem("Claude Code was not found (claude_not_found), failed to start the monitor or the session (launch_failed), its own words as the detail, or started the monitor without naming it (bug_monitor_unnamed)"),
-    504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
+    409: problem("Selo Ops' own project has no dev agent (no_dev_agent)"),
+    422: problem("The session is the bug monitor (is_bug_monitor)"),
   },
 });
 
@@ -607,12 +607,12 @@ export const bugMonitorSessionSchema = z.object({ sessionId: z.string() }).meta(
 registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/bug-monitor",
-  summary: "Selo Ops' bug monitor, from its row: the recorded one, else one started in Selo Ops' checkout, whatever « Moniteur de bugs : écoute des sessions »",
+  summary: "Selo Ops' bug monitor, from its row: the recorded one, else one started in Selo Ops' checkout while « Moniteur de bugs : écoute des sessions » is on",
   request: { params: sessionParamsSchema },
   responses: {
     200: { description: "The recorded or new monitor's session id", content: { "application/json": { schema: bugMonitorSessionSchema } } },
     404: problem("No such project, or a project other than Selo Ops' own"),
-    409: problem("The monitor's row switch is off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off)"),
+    409: problem("The monitor's row switch is off (agent_disabled), « Lancer les sessions en CLI » is off (cli_launch_off), or none is recorded while « Moniteur de bugs : écoute des sessions » is off (bug_monitor_not_listening)"),
     502: problem("Claude Code was not found (claude_not_found), failed to start the session (launch_failed), its own words as the detail, or started it without naming it (bug_monitor_unnamed)"),
     504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
   },
@@ -637,7 +637,6 @@ export const devAgentWorkBodySchema = z
   })
   .meta({ id: "DevAgentWork" });
 export type DevAgentWork = z.infer<typeof devAgentWorkBodySchema>;
-export const handedWorkSchema = z.object({ devAgentId: z.string() }).meta({ id: "HandedWork" });
 
 registry.registerPath({
   method: "post",
@@ -662,7 +661,7 @@ registry.registerPath({
     204: { description: "Switched" },
     400: problem("The kind is neither bugMonitor nor devAgent, or neither isEnabled nor model is given"),
     404: problem("No such project, or the bug monitor of a project other than Selo Ops' own"),
-    409: problem("The stop or the resume was refused, « Lancer les sessions en CLI » being off (cli_launch_off) among others"),
+    409: problem("The stop or the resume was refused, « Lancer les sessions en CLI » being off (cli_launch_off) among others, or the bug monitor switched on while « Moniteur de bugs : écoute des sessions » is off, its switch saved (bug_monitor_not_listening)"),
     502: problem("Claude Code failed to stop, resume or start the session"),
     504: problem("Claude Code did not answer within 30 s"),
   },

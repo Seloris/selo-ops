@@ -1,6 +1,6 @@
 # Ticket
 
-What holds for a project's tickets on every page: its terms and its rules. Pages cite these `BR` ids, never restate them; the Dashboard Projet's board shows them (`workbench` FR-42 to FR-50).
+What holds for a project's tickets on every page: its terms and its rules. Pages cite these `BR` ids, never restate them; the Dashboard Projet's board shows them (`workbench` FR-42 to FR-49, FR-52).
 
 ## Glossary
 

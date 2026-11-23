@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_PROMPT_MAX } from "../../src/features/launches/launches.prompt.js";
-import { BUG_EVENTS_TITLE, bugAnalysisPromptOf, bugAnalysisRequestOf, bugEventsPromptOf, bugMonitorInstructionsOf, FRESH_START_HOUR, FRESH_START_TOKENS, isFreshStartDue, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { BUG_EVENTS_TITLE, bugAnalysisRequestOf, bugEventsPromptOf, bugMonitorInstructionsOf, bugReportOf, FRESH_START_HOUR, FRESH_START_TOKENS, isFreshStartDue, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestrators.js";
 
 // `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events, both restating the bug
 // list's folder, an entry's keys, the rules and where to read a session.
 
-const place = { bugsDir: "C:/code/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000", root: "C:\\code\\selo-ops" };
+const place = { bugsDir: "C:/code/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000" };
 const SESSION_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
 const event = (overrides: Partial<BugEvent> = {}): BugEvent => ({
   sessionId: SESSION_ID,
@@ -25,7 +24,7 @@ const restatesTheRules = (prompt: string) => {
   for (const status of ['"open"', '"launched"', '"fixed"', '"dismissed"']) expect(prompt).toContain(status);
   expect(prompt).toContain("{YYYYMMDD-HHmmss}-{n}");
   expect(prompt).toContain("is not added again");
-  expect(prompt).toContain("fix nothing yourself, start no session: every fix goes to Selo Ops' dev agent, commit nothing");
+  expect(prompt).toContain("fix nothing yourself, hand nothing on, start no session, commit nothing");
   expect(prompt).toContain("\"open\" or \"launched\" is not added again");
   // `bug-monitor` BR-05: Selo Ops' and selo's bugs only, the analysed session's id kept for the fix.
   expect(prompt).toContain("Look for functional bugs of Selo Ops or selo only, whatever the session's project");
@@ -84,119 +83,57 @@ describe("bugEventsPromptOf", () => {
   });
 });
 
-describe("the fix requests of a sent bug", () => {
-  const fix = (bugId: string) => ({ kind: "fix" as const, bugId, file: `${place.bugsDir}/${bugId}.json` });
-
-  it("hands each fix to Selo Ops' dev agent, with the bug and the session to read, starting no session", () => {
+// `bug-monitor` BR-07: the monitor only watches and records; every bug's handling lies with the dev agent.
+describe("a monitor that takes no request", () => {
+  it("names no fix request, no hand-off and no analysis, in its first prompt and in its events'", () => {
     // Act
-    const prompt = bugMonitorInstructionsOf(place);
+    const prompts = [bugMonitorInstructionsOf(place), bugEventsPromptOf(place, [event()]).prompt];
 
     // Assert
-    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/dev-agent/work`);
-    expect(prompt).toContain('{"request":"{fixPrompt} Read the session {sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.","origin":{"kind":"bug","key":"{bug id}"}}');
-    expect(prompt).not.toContain("/sessions,");
-    expect(prompt).toContain("whose `root` is C:/code/selo-ops");
-    expect(prompt).not.toContain("project.folder");
-  });
-
-  it("lists the session events, then the fix requests under their own heading, under the same title", () => {
-    // Act
-    const { prompt, sent } = bugEventsPromptOf(place, [event(), fix("20261117-101500-1"), event({ sessionId: "other" })]);
-
-    // Assert
-    expect(sent).toBe(3);
-    expect(prompt.startsWith(`${BUG_EVENTS_TITLE}\n`)).toBe(true);
-    const events = prompt.indexOf("Events, oldest first:");
-    const fixes = prompt.indexOf("Fix requests, oldest first:");
-    expect(events).toBeGreaterThan(0);
-    expect(fixes).toBeGreaterThan(events);
-    expect(prompt).toContain("2. Session other · project ledger-api");
-    expect(prompt.slice(fixes)).toContain(`1. Bug 20261117-101500-1 · file ${place.bugsDir}/20261117-101500-1.json`);
-  });
-
-  it("has no events heading when only fix requests are queued", () => {
-    // Act
-    const { prompt, sent } = bugEventsPromptOf(place, [fix("20261117-101500-1")]);
-
-    // Assert
-    expect(sent).toBe(1);
-    expect(prompt).not.toContain("Events, oldest first:");
-    expect(prompt).toContain("Fix requests, oldest first:");
-  });
-
-  it("sends only a prefix of the queue when the bound cuts it", () => {
-    // Arrange
-    const events = [...Array.from({ length: 30 }, () => event({ request: huge("r"), recap: huge("c") })), fix("20261117-101500-1")];
-
-    // Act
-    const { prompt, sent } = bugEventsPromptOf(place, events);
-
-    // Assert
-    expect(sent).toBeLessThan(30);
-    expect(prompt).not.toContain("Fix requests");
+    for (const prompt of prompts) {
+      expect(prompt).toContain("you take no request, and triage, fix, hand on or start nothing");
+      expect(prompt).not.toMatch(/fix requests?/i);
+      expect(prompt).not.toContain("dev-agent/work");
+      expect(prompt).not.toContain("analysis requests");
+      expect(prompt).not.toContain("AskUserQuestion");
+    }
   });
 });
 
-describe("the analysis session (`bug-monitor` BR-08)", () => {
-  const request = bugAnalysisRequestOf({ id: SESSION_ID, name: null, request: "Ajoute un tag" });
+// `sessions-live` FR-99, `dev-agent` BR-10: « Faire un retour » « Bug », a work for Selo Ops' dev agent.
+describe("bugReportOf", () => {
+  const session = { id: SESSION_ID, name: null, request: "Ajoute un tag" };
 
   it("is named by the session's name, else its request", () => {
     // Act, Assert
-    expect(request).toBe(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :`);
-    expect(bugAnalysisRequestOf({ id: SESSION_ID, name: "Tags", request: "Ajoute un tag" })).toBe(`Retour bug sur la session ${SESSION_ID} (« Tags ») :`);
+    expect(bugAnalysisRequestOf(session)).toBe(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :`);
+    expect(bugAnalysisRequestOf({ ...session, name: "Tags" })).toBe(`Retour bug sur la session ${SESSION_ID} (« Tags ») :`);
   });
 
-  it("opens with the request and the person's text, then the session as read and the monitor's steps, starting no session", () => {
+  it("opens with the header and the person's text, then the session as read, then what the dev agent does", () => {
     // Act
-    const prompt = bugAnalysisPromptOf(place, request, "Le bouton reste gris", event());
+    const work = bugReportOf(session, "Le bouton reste gris", event());
 
     // Assert
-    expect(prompt.startsWith(`${request}\nLe bouton reste gris\n\n`)).toBe(true);
-    expect(prompt).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
-    expect(prompt).toContain("their text above, when there is one, is your lead");
-    expect(prompt).toContain("fix nothing yourself, start no session: a fix the person accepts goes to Selo Ops' dev agent (step 6), commit nothing");
-    expect(prompt).not.toContain("fix requests");
-    expect(prompt).toContain("Look for functional bugs of Selo Ops or selo only, whatever the session's project");
-    expect(prompt).toContain("Never a defect of another project's own application");
-    // The person's lead never widens the scope: a retour on the project's own app adds no entry, and the person is told.
-    expect(prompt).toContain("when it points only to a defect of another project's own application, not of Selo Ops or selo, add no entry and tell them so");
-    expect(prompt).toContain(`${place.bugsDir}/{id}.json`);
+    expect(work.startsWith(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :\nLe bouton reste gris\n\n`)).toBe(true);
+    expect(work).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
+    expect(work).toContain("Read that session and its conversation through Selo Ops");
+    expect(work).toContain("find the bug of Selo Ops or selo it shows, whatever the session's project");
+    expect(work).toContain("reproduce it, then fix it in Selo Ops' checkout");
+    expect(work).toContain("A defect of another project's own application is not yours: leave it unfixed and say so to the person");
   });
 
-  it("proposes each simple bug's fix through the question tool, handed on yes to Selo Ops' dev agent", () => {
-    // Act
-    const prompt = bugAnalysisPromptOf(place, request, "", event());
-
-    // Assert
-    expect(prompt).toContain("judged simple: its fix on one page or one component, adding no page, entity nor business rule");
-    expect(prompt).toContain("through the AskUserQuestion tool, never in your text alone");
-    expect(prompt).toContain("A bug not simple gets no question");
-    // Session cb5c5252: the question came before any explanation, given only after the answer.
-    expect(prompt).toContain("first explain each new bug to the person in your text, in a few lines: its id, what goes wrong, its cause and its consequences; only then");
-    expect(prompt.indexOf("first explain each new bug")).toBeLessThan(prompt.indexOf("AskUserQuestion"));
-    expect(prompt).toContain("After their answer, whichever it is, do not repeat that explanation: only say what you did");
-    expect(prompt).toContain("« Confier la correction de « {title} » à l'agent dev ? »");
-    expect(prompt).toContain(`POST ${place.apiUrl}/v1/projects/{project id}/dev-agent/work`);
-    expect(prompt).toContain('"origin":{"kind":"bug","key":"{bug id}"}');
-    expect(prompt).toContain("An answer no_dev_agent: tell the person to start Selo Ops' dev agent");
-    expect(prompt).not.toContain("parentSessionId");
-    // A fix prompt keeps code as it is: its backticks never reach a shell's double quotes.
-    expect(prompt).toContain("--data-binary @- <<'EOF', the body as plain JSON");
-    expect(prompt).toContain("so that the shell expands nothing of it");
-    expect(prompt).not.toContain("never type that id yourself");
-  });
-
-  it("stays within the first prompt's size whatever the session's fields", () => {
-    // Act
-    const prompt = bugAnalysisPromptOf(place, bugAnalysisRequestOf({ id: huge("i"), name: huge("n"), request: "" }), "x".repeat(2000), event({ request: huge("r"), recap: huge("c"), project: huge("p"), folder: huge("f") }));
-
-    // Assert
-    expect(prompt.length).toBeLessThanOrEqual(FIRST_PROMPT_MAX);
-  });
-
-  it("is no longer announced to the monitor", () => {
+  it("leaves no text line for a blank text", () => {
     // Act, Assert
-    expect(bugMonitorInstructionsOf(place)).not.toContain("analysis requests");
+    expect(bugReportOf(session, "", event()).startsWith(`Retour bug sur la session ${SESSION_ID} (« Ajoute un tag ») :\n\n1. Session`)).toBe(true);
+  });
+
+  it("stays within what a work's request takes whatever the session's fields", () => {
+    // Act
+    const work = bugReportOf({ id: huge("i"), name: huge("n"), request: "" }, "x".repeat(2000), event({ request: huge("r"), recap: huge("c"), project: huge("p"), folder: huge("f") }));
+
+    // Assert
+    expect(work.length).toBeLessThanOrEqual(9_900);
   });
 });
 

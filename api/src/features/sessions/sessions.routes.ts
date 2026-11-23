@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { Agents } from "./sessions.agents.js";
-import type { BugMonitor } from "./sessions.bugmonitor.js";
+import type { bugReporter } from "./sessions.bugmonitor.js";
 import type { DevAgents } from "./sessions.devagents.js";
 import type { ProjectLogoService } from "./sessions.logos.js";
 import { agentParamsSchema, agentSwitchBodySchema, bugAnalysisBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
@@ -24,13 +24,14 @@ const logo = { body: projectLogoChangeSchema };
 // Public, like the whole application (see app.ts).
 export function sessionsRoutes({
   sessions,
-  bugMonitor,
+  reportBug,
   devAgents,
   agents,
   logos,
 }: {
   sessions: SessionService;
-  bugMonitor: Pick<BugMonitor, "analyse">;
+  // `sessions-live` FR-99: « Faire un retour » « Bug », handed to Selo Ops' dev agent.
+  reportBug: ReturnType<typeof bugReporter>;
   devAgents: Pick<DevAgents, "open" | "handOff">;
   agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset" | "openBugMonitor">;
   logos: ProjectLogoService;
@@ -55,8 +56,7 @@ export function sessionsRoutes({
   });
   router.post("/v1/sessions/:id/bug-analysis", validate(bugAnalysis), async (_req, res) => {
     const { params, body } = inputOf<typeof bugAnalysis>(res);
-    await bugMonitor.analyse(params.id, body.text);
-    res.status(204).end();
+    res.status(202).json(await reportBug(params.id, body.text));
   });
   router.put("/v1/projects/:id/agents/:kind", validate(agentSwitch), async (_req, res) => {
     const { params, body } = inputOf<typeof agentSwitch>(res);

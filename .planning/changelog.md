@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.95 — 2026-11-23
+
+- Modifié — Le moniteur de bugs ne fait plus que surveiller les sessions terminées et noter leurs bugs, et seulement quand « Moniteur de bugs : écoute des sessions » est activé ; « Faire un retour » « Bug » confie désormais la session à l'agent dev de Selo Ops, qui cherche le bug et lance sa correction, et « Noter le bug » et « Analyser avec bug-monitor » disparaissent du Dashboard Projet. ([blueprint](blueprints/2026-11-23-bug-monitor-monitoring-only.md))
+
 ## 0.94 — 2026-11-23
 
 - Ajouté — Un réglage « Forcer pilot en fastlane » dans « Réglages » fait passer par la fastlane chaque session pilot que Selo Ops lance ; éteint par défaut.

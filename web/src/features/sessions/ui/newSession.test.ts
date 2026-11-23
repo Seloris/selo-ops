@@ -8,6 +8,7 @@ import {
   canOrchestrateFrom,
   commandOf,
   folderOf,
+  launchFailureText,
   launchNameOf,
   launchTitleOf,
   nextLaunchOf,
@@ -483,10 +484,9 @@ describe("« Ajouter une sous-session » (sessions-live FR-102, `session` BR-38)
     expect(commandOf({ ...f, request: "x" })).toBe("/selo-flow:pilot x — fastlane — worktree --questions all");
   });
 
-  it("opens on the agent itself for a dev agent or the bug monitor, the bug monitor offered too", () => {
+  it("opens on the agent itself for a dev agent, never offered on the bug monitor", () => {
     expect(subSessionPresetOf(orchestrator({ isDevAgent: true }))).toEqual({ mode: "simple", agent: "devAgent" });
-    expect(subSessionPresetOf(orchestrator({ isOrchestrator: false, isBugMonitor: true }))).toEqual({ mode: "simple", agent: "bugMonitor" });
-    expect(canAddSubSession(orchestrator({ isOrchestrator: false, isBugMonitor: true }))).toBe(true);
+    expect(canAddSubSession(orchestrator({ isOrchestrator: false, isBugMonitor: true }))).toBe(false);
   });
 });
 
@@ -494,13 +494,12 @@ describe("« Agent » (sessions-live FR-108)", () => {
   const p = project("C--code-selo-ops", "C:/code/selo-ops");
   const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "selo-ops", targetId: "C--code-selo-ops", kind: "devAgent", sessionId: "dev-1", isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null, ...overrides });
 
-  it("offers the project's dev agent, « Recherche » and « Recette », then its bug monitor when it has one, named after the project", () => {
+  it("offers the project's dev agent, « Recherche » and « Recette », named after the project, never its bug monitor", () => {
     const choices = agentChoicesOf(p, [agent({ kind: "bugMonitor", sessionId: "mon-1" }), agent(), agent({ targetId: "other", sessionId: "x" })]);
     expect(choices.map((c) => [c.agent.kind, c.label, c.isReady])).toEqual([
       ["devAgent", "C--code-selo-ops/dev", true],
       ["researcher", "C--code-selo-ops/recherche", true],
       ["qaTester", "C--code-selo-ops/recette", true],
-      ["bugMonitor", "C--code-selo-ops/bug-monitor", true],
     ]);
   });
 
@@ -518,19 +517,19 @@ describe("« Agent » (sessions-live FR-108)", () => {
   });
 
   it("starts under the chosen agent's session, else under the orchestrator named, else under none", () => {
-    const choices = agentChoicesOf(p, [agent(), agent({ kind: "bugMonitor", sessionId: null })]);
+    const choices = agentChoicesOf(p, [agent()]);
     const parent = { sessionId: "orch-1", label: "orch" };
     expect(parentOf(simple({ agent: "devAgent", parent }), choices)).toEqual({ sessionId: "dev-1", label: "C--code-selo-ops/dev" });
-    expect(parentOf(simple({ agent: "bugMonitor" }), choices)).toBeNull();
+    expect(parentOf(simple({ agent: "devAgent" }), agentChoicesOf(p, [agent({ sessionId: null })]))).toBeNull();
     expect(parentOf(simple({ parent }), choices)).toEqual(parent);
     expect(parentOf(simple(), choices)).toBeNull();
   });
 
   it("waits for a chosen agent's session before starting", () => {
-    const choices = agentChoicesOf(p, [agent(), agent({ kind: "bugMonitor", sessionId: null })]);
+    const choices = agentChoicesOf(p, [agent({ sessionId: null })]);
     expect(canStartUnder(simple(), choices)).toBe(true);
-    expect(canStartUnder(simple({ agent: "devAgent" }), choices)).toBe(true);
-    expect(canStartUnder(simple({ agent: "bugMonitor" }), choices)).toBe(false);
+    expect(canStartUnder(simple({ agent: "devAgent" }), choices)).toBe(false);
+    expect(canStartUnder(simple({ agent: "devAgent" }), agentChoicesOf(p, [agent()]))).toBe(true);
   });
 });
 
@@ -615,5 +614,15 @@ describe("a recette's request (sessions-live FR-136, workbench FR-39, FR-41)", (
   it("tests the text as written in « Ciblée », leaves it aside in « Libre »", () => {
     expect(recetteOf("targeted", "  lance les tests  ", undefined)).toEqual({ mode: "targeted", request: "lance les tests" });
     expect(recetteOf("free", "ignoré", "haiku")).toEqual({ mode: "free", model: "haiku" });
+  });
+});
+
+describe("launchFailureText", () => {
+  it("says the monitor's listening is off in the page's words alone, not the API's", () => {
+    expect(launchFailureText("bug_monitor_not_listening", "Turn on listening")).toBe("Active « Moniteur de bugs : écoute des sessions » dans Réglages");
+  });
+
+  it("keeps Claude Code's words after the reason", () => {
+    expect(launchFailureText("claude_not_found", "spawn claude ENOENT")).toMatch(/ spawn claude ENOENT$/);
   });
 });

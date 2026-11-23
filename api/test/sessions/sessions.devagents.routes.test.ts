@@ -6,7 +6,6 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
-import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
@@ -431,26 +430,6 @@ describe("dev agent", () => {
       expect((await queued())[DEV_ID]).toEqual([{ work: { request: "Corrige", bugId: open.id } }]);
       expect(notOpen.body.code).toBe("bug_not_open");
       expect(elsewhere.status).toBe(422);
-    });
-
-    it("takes the body the bug monitor's instructions give, for a bug the person sent it (`bug-monitor` BR-07)", async () => {
-      // Arrange: the monitor fills the body its first prompt gives; the send left the bug open.
-      const seloOpsId = seloOps();
-      await recordDevAgent(seloOpsId);
-      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: true } }).expect(200);
-      const bug = buildBug();
-      ctx.bugs.write(`${bug.id}.json`, bug);
-      await request(ctx.app).post(`/v1/bugs/${bug.id}/send`).expect(200);
-      const prompt = bugMonitorInstructionsOf({ bugsDir: ctx.bugs.dir, apiUrl: "http://127.0.0.1:3000", root: slash(ctx.code.repo(BUG_MONITOR_ROOT)) });
-      const [, url, template] = /POST http:\/\/127\.0\.0\.1:3000(\/v1\/projects\/\{project id\}\/dev-agent\/work), Content-Type: application\/json, body (\{"request".*?\}\}) \(with curl/.exec(prompt)!;
-      const body = template!.replace("{fixPrompt}", "Corrige le tri.").replace("{sessionId}", "4f0d").replace("{bug id}", bug.id);
-
-      // Act
-      const res = await request(ctx.app).post(url!.replace("{project id}", seloOpsId)).send(JSON.parse(body) as object);
-
-      // Assert
-      expect(res.status).toBe(202);
-      expect((await queued())[DEV_ID]).toEqual([{ work: { request: expect.stringContaining("Corrige le tri. Read the session 4f0d") as unknown, bugId: bug.id } }]);
     });
 
     it("starts each child the dev agent launches at once, 201, whatever runs", async () => {

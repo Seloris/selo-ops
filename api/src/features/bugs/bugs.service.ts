@@ -5,9 +5,7 @@ import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
-import type { BugMonitor } from "../sessions/sessions.bugmonitor.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import { isAgentDisabled } from "../sessions/sessions.agents.js";
 import type { FolderOpener } from "./bugs.opener.js";
 import { BUG_ID_PATTERN, bugFixSessionSchema, bugSchema, type Bug, type BugsResponse, type BugStatus } from "./bugs.schema.js";
 
@@ -22,14 +20,12 @@ interface Entry {
 const FIX_SESSIONS = "bugFixSessions";
 const fixSessionsSchema = z.record(z.string(), bugFixSessionSchema);
 
-// `bugs` FR-01 to FR-06, `bug-monitor` BR-06 to BR-09: the monitor's bug list, read on each request; a bug sent to the
-// monitor, its status set by hand, its fix launched from Selo Ops.
+// `bugs` FR-01 to FR-06, `bug-monitor` BR-06 to BR-09: the monitor's bug list, read on each request; a bug's status set by hand, its fix launched from Selo Ops.
 export function createBugService({
   bugsDir,
   root,
   appSettings,
   projects,
-  monitor,
   folderOpener,
   clock,
 }: {
@@ -38,7 +34,6 @@ export function createBugService({
   root: string;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "write">;
   projects: Pick<ProjectService, "projectIdOf">;
-  monitor: Pick<BugMonitor, "queueFix" | "wake">;
   folderOpener: FolderOpener;
   clock: Clock;
 }) {
@@ -107,7 +102,7 @@ export function createBugService({
   };
 
   const fixSessions = async () => fixSessionsSchema.safeParse(await appSettings.read(FIX_SESSIONS)).data ?? {};
-  // A status set by hand, a send or a deletion ends the fix session's tie: the detail never names an older session.
+  // A status set by hand or a deletion ends the fix session's tie: the detail never names an older session.
   const dropFixSession = async (id: string) => {
     const { [id]: dropped, ...rest } = await fixSessions();
     if (dropped !== undefined) await appSettings.write(FIX_SESSIONS, rest);
@@ -127,7 +122,6 @@ export function createBugService({
       return {
         bugs,
         skippedFiles: skippedFiles.sort(),
-        isBugMonitorOn: !(await isAgentDisabled(appSettings, projectId, "bugMonitor")),
         isCliLaunchOn: await appSettings.isCliLaunch(),
         seloOpsProject: projectId === null ? null : { id: projectId, folder: root, devAgentId: (await devAgentsByProjectOf(appSettings))[projectId] ?? null },
       };
@@ -199,20 +193,6 @@ export function createBugService({
       mkdirSync(bugsDir, { recursive: true });
       write(join(bugsDir, `${bug.id}.json`), `${JSON.stringify(bug, null, 2)}\n`);
       return bug;
-    },
-
-    // `bug-monitor` BR-07: the bug stays open, so that the monitor's hand-off to the dev agent passes `bugs` FR-05's check;
-    // it turns « lancé » when its fix session starts (BR-09). BR-16: the monitor woken first, a failed start refusing it.
-    async send(id: string): Promise<Bug> {
-      const isRowOn = !(await isAgentDisabled(appSettings, projects.projectIdOf(root), "bugMonitor"));
-      const isCliLaunchOn = await appSettings.isCliLaunch();
-      const entry = entryById(id);
-      if (entry.bug.status !== "open") throw new ConflictError("bug_not_open", `Bug ${id} is ${entry.bug.status}, not open`);
-      if (!isRowOn) throw new BusinessRuleError("bug_monitor_off", "The bug monitor is switched off");
-      if (!isCliLaunchOn) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      await monitor.wake();
-      await monitor.queueFix({ bugId: id, file: entry.file });
-      return entry.bug;
     },
   };
 }

@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The bug monitor's bug list, newest first (an unreadable entry left out and named, a missing folder empty), and whether a bug can be sent to it */
+        /** The bug monitor's bug list, newest first (an unreadable entry left out and named, a missing folder empty) */
         get: {
             parameters: {
                 query?: never;
@@ -187,190 +187,6 @@ export interface paths {
                 };
                 /** @description The file explorer could not be started (bugs_folder_open_failed) */
                 502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/bugs/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Notes a bug from the Dashboard Projet: starts an analysis session on the person's text alone, under the monitor (started first when none is recorded), on the model chosen */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["BugNote"];
-                };
-            };
-            responses: {
-                /** @description The analysis session started */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description An empty text or one longer than 2000 characters, or an unknown model */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No project holds Selo Ops' checkout (checkout_not_found) */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description « Lancer les sessions en CLI » turned off meanwhile (cli_launch_off) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The monitor's row switch (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Claude Code was not found (claude_not_found), failed to start the monitor or the session (launch_failed), its own words as the detail, or started the monitor without naming it (bug_monitor_unnamed) */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Claude Code did not start the session within 30 s (launch_timeout) */
-                504: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/bugs/{id}/send": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sends an open bug to the bug monitor: a fix request is queued with its events, which the monitor hands to the dev agent; the bug stays open */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The bug, still open */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Bug"];
-                    };
-                };
-                /** @description The id is not a bug id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such bug in the list, or no project holds Selo Ops' checkout (checkout_not_found) */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The bug is not open (bug_not_open) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The monitor's row switch (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Claude Code failed to start the monitor (launch_failed), or started it without naming it (bug_monitor_unnamed) */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Claude Code did not start the monitor within 30 s (launch_timeout) */
-                504: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1120,7 +936,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a session to the bug monitor for analysis, with the person's optional text: starts an analysis session under the monitor, the monitor started first when none is recorded */
+        /** Report a bug on a session, with the person's optional text: handed to Selo Ops' own project's dev agent as a work, which finds the bug, reproduces it and fixes it; no session started here */
         post: {
             parameters: {
                 query?: never;
@@ -1138,12 +954,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The analysis session started */
-                204: {
+                /** @description The work handed to Selo Ops' dev agent */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["HandedWork"];
+                    };
                 };
                 /** @description The text is longer than 2000 characters */
                 400: {
@@ -1163,7 +981,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » turned off meanwhile (cli_launch_off) */
+                /** @description Selo Ops' own project has no dev agent (no_dev_agent) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1172,26 +990,8 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The session is the bug monitor (is_bug_monitor), the monitor's row switch is off (bug_monitor_off) or « Lancer les sessions en CLI » is off (cli_launch_off) */
+                /** @description The session is the bug monitor (is_bug_monitor) */
                 422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Claude Code was not found (claude_not_found), failed to start the monitor or the session (launch_failed), its own words as the detail, or started the monitor without naming it (bug_monitor_unnamed) */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Claude Code did not start the session within 30 s (launch_timeout) */
-                504: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1290,7 +1090,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Selo Ops' bug monitor, from its row: the recorded one, else one started in Selo Ops' checkout, whatever « Moniteur de bugs : écoute des sessions » */
+        /** Selo Ops' bug monitor, from its row: the recorded one, else one started in Selo Ops' checkout while « Moniteur de bugs : écoute des sessions » is on */
         post: {
             parameters: {
                 query?: never;
@@ -1320,7 +1120,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The monitor's row switch is off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off) */
+                /** @description The monitor's row switch is off (agent_disabled), « Lancer les sessions en CLI » is off (cli_launch_off), or none is recorded while « Moniteur de bugs : écoute des sessions » is off (bug_monitor_not_listening) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1486,7 +1286,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The stop or the resume was refused, « Lancer les sessions en CLI » being off (cli_launch_off) among others */
+                /** @description The stop or the resume was refused, « Lancer les sessions en CLI » being off (cli_launch_off) among others, or the bug monitor switched on while « Moniteur de bugs : écoute des sessions » is off, its switch saved (bug_monitor_not_listening) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4777,7 +4577,6 @@ export interface components {
         BugsResponse: {
             bugs: components["schemas"]["BugEntry"][];
             skippedFiles: string[];
-            isBugMonitorOn: boolean;
             isCliLaunchOn: boolean;
             seloOpsProject: {
                 id: string;
@@ -4837,12 +4636,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        BugNote: {
-            text: string;
-            model?: components["schemas"]["LaunchModel"];
-        };
-        /** @enum {string|null} */
-        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         PendingBuilds: {
             pending: components["schemas"]["PendingBuild"][];
         };
@@ -5103,14 +4896,14 @@ export interface components {
         AgentKind: "bugMonitor" | "devAgent" | "researcher" | "qaTester";
         /** @enum {string|null} */
         AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
+        HandedWork: {
+            devAgentId: string;
+        };
         DevAgent: {
             sessionId: string;
         };
         BugMonitorSession: {
             sessionId: string;
-        };
-        HandedWork: {
-            devAgentId: string;
         };
         DevAgentWork: {
             title?: string;
@@ -5255,6 +5048,8 @@ export interface components {
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
         };
+        /** @enum {string|null} */
+        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
         };

@@ -159,7 +159,7 @@ describe("createLaunchService", () => {
 
     // The bug monitor's own prompt quotes a pilot launch call: it is no work, the monitor is no dev agent's child.
     it("stays free when the skill is only quoted in the command, as the bug monitor's instructions do", async () => {
-      const command = bugMonitorInstructionsOf({ bugsDir: "C:/WS/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000", root: "C:/WS/webapp-factory" });
+      const command = bugMonitorInstructionsOf({ bugsDir: "C:/WS/selo-ops/.claude/local/bugs", apiUrl: "http://127.0.0.1:3000" });
       expect(command).toContain("/selo-flow:pilot");
       expect(await launchIn({ state: recorded, command })).not.toHaveBeenCalled();
     });

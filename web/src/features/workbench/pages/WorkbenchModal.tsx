@@ -14,7 +14,6 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Toast, type ToastTone } from "../../../shared/ui/Toast.tsx";
-import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { useChangelogLinksQuery } from "../../projects/data/useChangelogLinksQuery.ts";
 import { useProjectChangelogQuery } from "../../projects/data/useProjectChangelogQuery.ts";
 import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
@@ -40,7 +39,6 @@ import {
   useLaunchLandingMutation,
   useLaunchTrainMutation,
   useLaunchQaMutation,
-  useNoteBugMutation,
   useOpenWorktreeMutation,
   useQaRunQuery,
   useQaRunsQuery,
@@ -55,11 +53,10 @@ import { useSessionFlags } from "../../sessions/data/useSessionFlags.ts";
 import { useArchiveSessionsMutation } from "../../sessions/data/useArchiveSessionsMutation.ts";
 import { mergeArchiveToastOf } from "../../sessions/ui/sessionText.ts";
 import { agentName } from "../../sessions/ui/agentsStrip.ts";
-import { bugAnalysisErrorText, isBugMonitorOff } from "../../sessions/ui/bugAnalysis.ts";
 import type { AgentPicker } from "../../sessions/ui/NewSessionDialog.tsx";
-import { effectiveModel, pickedOrPreset } from "../../settings/ui/launchModels.ts";
+import { effectiveModel } from "../../settings/ui/launchModels.ts";
 import { ProjectLauncher } from "../ui/ProjectLauncher.tsx";
-import { agentKeyOf, devPresetOf, isAgentGreyed, launcherKinds, pickedAgentOf, researchPresetOf, voieOf } from "../ui/launcher.ts";
+import { agentKeyOf, devPresetOf, isAgentGreyed, LAUNCHER_KINDS, pickedAgentOf, researchPresetOf, voieOf } from "../ui/launcher.ts";
 import { QaDetail, QaList } from "../ui/QaParts.tsx";
 import { bugDraftOf, freeQaBlock } from "../ui/qaView.ts";
 import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
@@ -93,9 +90,6 @@ const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
 // `isInline`: in Sessions live, in the zone of the session's detail, the list usable beside it.
 export function WorkbenchModal({ projectId, isInline = false, onClose }: { projectId: string; isInline?: boolean; onClose: () => void }) {
   const [params, setParams] = useSearchParams();
-  // `workbench` FR-36, FR-50: the bug monitor, in Selo Ops' own project only (`bugs` FR-05).
-  const bugs = useBugsQuery();
-  const hasBugs = bugs.data !== undefined && bugs.data.seloOpsProject?.id === projectId;
   const tab = segmentOf(params.get("tab"));
   const landings = useLandingsQuery(projectId);
   const tickets = useTicketsQuery(projectId);
@@ -184,19 +178,16 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const ticketLaunchBlock = devAgentId === null ? t("workbench.ticket.noDevAgent", { project: project?.name ?? "" }) : null;
   // `workbench` FR-24, FR-36 to FR-41: the launcher on the project.
   const startResearch = useStartResearchMutation();
-  const noteBug = useNoteBugMutation();
   const agentMutation = useAgentMutation();
   const projectAgents = sessions.data?.agents.filter((a) => a.targetId === projectId) ?? [];
-  const kinds = launcherKinds(hasBugs);
   const agentKey = agentKeyOf(projectId);
   const [storedAgent, setStoredAgent] = useState<unknown>(() => readStored(agentKey));
-  const pickedAgent = pickedAgentOf(storedAgent, kinds);
+  const pickedAgent = pickedAgentOf(storedAgent, LAUNCHER_KINDS);
   // FR-37: « Voie » is the window's card chosen last (`sessions-live` FR-49), set again when either changes it.
   const [voie, setVoie] = useState(() => voieOf(parsePrefs(readStored(PREFS_KEY)).card));
   const launchModels = launchModelsOf(cliLaunch.data);
   const modelOfAgent = (kind: AgentKind) => launchModels && effectiveModel(projectAgents.find((a) => a.kind === kind)?.model ?? "default", launchModels.sessionModel);
   const block = freeQaBlock(fixBlock);
-  const monitorOff = isBugMonitorOff(sessions.data?.agents ?? []) ? t("sessions.bugAnalysis.monitorOff") : null;
   // `project` BR-11, `workbench` FR-03, FR-27: the PR detail's « Récap » card, its developer's recap (when the work is its
   // newest) and landing session from the sessions read; no « Voir la PR » where it sits.
   const recapOf = (work: Work, files: RecapFacts["files"]) => {
@@ -217,20 +208,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         onError: (error) => showToast(t("workbench.qa.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
       },
     );
-  // FR-40, FR-50, `bug-monitor` BR-15: the bug monitor's model unless changed, since a note naming none takes « Modèle des sessions ».
-  const sendBugNote: ComponentProps<typeof ProjectLauncher>["onBugNote"] = ({ text, model }, onDone) => {
-    const sent = pickedOrPreset(model, modelOfAgent("bugMonitor"));
-    noteBug.mutate(
-      { text, ...(sent === undefined ? {} : { model: sent }) },
-      {
-        onSuccess: () => {
-          onDone();
-          showToast(t("workbench.launcher.bugToast", { label: agentName(project?.name ?? "", "bugMonitor") }), "done");
-        },
-        onError: (error) => showToast(t("workbench.launcher.bugFailed", { reason: bugAnalysisErrorText(codeOf(error), error.message) }), "danger"),
-      },
-    );
-  };
   // `sessions-live` FR-108, FR-135, FR-136: the window's agents; a research or a recette closes it, a refusal stays in it.
   const agentPicker: AgentPicker = {
     list: sessions.data?.agents ?? [],
@@ -506,7 +483,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const pane = () => {
     if (selectedCard === null) return tickets.data ? <Gone text={t("workbench.ticket.gone")} backLabel={t("workbench.ticket.backToBoard")} onBack={back} /> : <LoadingState>{t("workbench.page.loading")}</LoadingState>;
     const card = selectedCard.title === "" && landedPr.data?.pr ? { ...selectedCard, title: landedPr.data.pr.subject } : selectedCard;
-    const isPending = updateTicket.isPending || launchTicket.isPending || researchTicket.isPending || noteBug.isPending;
+    const isPending = updateTicket.isPending || launchTicket.isPending || researchTicket.isPending;
     return (
       <TicketDetail
         key={card.key}
@@ -514,7 +491,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         now={now}
         launchBlock={ticketLaunchBlock}
         isPending={isPending}
-        canAnalyse={hasBugs}
         pr={prOf(card)}
         sessions={sessions.data?.sessions}
         onClose={back}
@@ -522,12 +498,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         onStatus={(status) => moveTo(card, status)}
         onSave={(draft, onDone) => card.ticket !== null && draft.type !== null && patchTicket(card.ticket.id, { title: draft.title.trim(), type: draft.type, fields: draft.fields }, onDone)}
         onSize={(size) => card.ticket !== null && patchTicket(card.ticket.id, { size })}
-        onAnalyse={() => {
-          const ticket = card.ticket;
-          if (ticket === null) return;
-          const text = [ticket.title, ...Object.values(ticket.fields)].join("\n\n").slice(0, 2000);
-          sendBugNote({ text, model: undefined }, () => undefined);
-        }}
       />
     );
   };
@@ -588,7 +558,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         <div className={styles.segments}>
           <div className={styles.multi}>
             <ProjectLauncher
-              agents={kinds.map((kind) => ({
+              agents={LAUNCHER_KINDS.map((kind) => ({
                 kind,
                 label: agentName(project?.name ?? "", kind),
                 isGreyed: isAgentGreyed(
@@ -609,8 +579,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               projectQuestions={settings.data?.effective.questions ?? "all"}
               models={launchModels ? { claudeCodeModel: launchModels.claudeCodeModel, presetOf: modelOfAgent } : null}
               block={block}
-              monitorOff={monitorOff}
-              isPending={launchQa.isPending || noteBug.isPending}
+              isPending={launchQa.isPending}
               error={null}
               onNewSession={() => {
                 launch.reset();
@@ -627,7 +596,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               }}
               onAsk={(text, onDone) => setLaunching({ preset: researchPresetOf(text), onStarted: onDone })}
               onRecette={sendRecette}
-              onBugNote={sendBugNote}
             />
           </div>
           <div className={styles.tabs}>

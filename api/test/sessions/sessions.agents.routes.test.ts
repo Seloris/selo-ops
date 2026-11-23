@@ -184,26 +184,22 @@ describe("agents", () => {
       await vi.waitFor(() => expect(ctx.launches).toHaveLength(1));
     });
 
-    it("switched off, stops the bug monitor's session and refuses a « Bug » analysis under it, as « Moniteur de bugs » off", async () => {
+    it("switched off, stops the bug monitor's session", async () => {
       // Arrange
       const watch = ctx.watch();
       await watch.tick();
       await vi.waitFor(async () => expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID }));
       file(AGENT_ID, seloOps, "working");
-      file(CHILD_ID, ledger, "job-done");
 
       // Act
       await toggle(seloOpsId, "bugMonitor", false).expect(204);
-      const analysis = await request(ctx.app).post(`/v1/sessions/${CHILD_ID}/bug-analysis`).send({}).expect(422);
 
       // Assert
       expect(ctx.stops).toEqual([AGENT_JOB]);
-      expect(analysis.body).toMatchObject({ code: "bug_monitor_off" });
     });
 
-    it("switched on with no monitor recorded, starts it, listening off", async () => {
+    it("switched on with no monitor recorded, starts it while listening", async () => {
       // Arrange
-      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
       await toggle(seloOpsId, "bugMonitor", false).expect(204);
 
       // Act
@@ -212,6 +208,40 @@ describe("agents", () => {
       // Assert
       expect(ctx.launches).toHaveLength(1);
       expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID });
+    });
+
+    // `bug-monitor` BR-02: listening off, nothing starts nor resumes the monitor.
+    it("switched on while listening is off, saves the switch, then refuses with 409 bug_monitor_not_listening, starting none", async () => {
+      // Arrange
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
+      await toggle(seloOpsId, "bugMonitor", false).expect(204);
+
+      // Act
+      const res = await toggle(seloOpsId, "bugMonitor", true).expect(409);
+
+      // Assert
+      expect(res.body).toMatchObject({ code: "bug_monitor_not_listening" });
+      expect(ctx.launches).toEqual([]);
+      expect(await read("bugMonitorState")).toBeUndefined();
+      expect(await read("disabledAgents")).toEqual({});
+    });
+
+    it("switched on while listening is off, leaves its stopped session stopped, refused with 409 bug_monitor_not_listening", async () => {
+      // Arrange
+      const watch = ctx.watch();
+      await watch.tick();
+      await vi.waitFor(async () => expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID }));
+      file(AGENT_ID, seloOps, "stopped");
+      await toggle(seloOpsId, "bugMonitor", false).expect(204);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
+
+      // Act
+      const res = await toggle(seloOpsId, "bugMonitor", true).expect(409);
+
+      // Assert
+      expect(res.body).toMatchObject({ code: "bug_monitor_not_listening" });
+      expect(ctx.resumes).toEqual([]);
+      expect(ctx.launches).toHaveLength(1);
     });
 
     it("answers 404 for the bug monitor of a project other than Selo Ops' own, and 400 for an unknown agent", async () => {
@@ -258,18 +288,28 @@ describe("agents", () => {
   describe("POST /v1/projects/:id/bug-monitor", () => {
     const open = (projectId: string) => request(ctx.app).post(`/v1/projects/${projectId}/bug-monitor`);
 
-    it("starts the monitor when none is recorded, listening off, and gives the recorded one after", async () => {
-      // Arrange
-      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
-
+    it("starts the monitor when none is recorded, listening, and gives the recorded one after, listening off too", async () => {
       // Act
       const first = await open(seloOpsId).expect(200);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
       const second = await open(seloOpsId).expect(200);
 
       // Assert
       expect(first.body).toEqual({ sessionId: AGENT_ID });
       expect(second.body).toEqual({ sessionId: AGENT_ID });
       expect(ctx.launches).toHaveLength(1);
+    });
+
+    it("refuses with 409 bug_monitor_not_listening when none is recorded and listening is off, starting none", async () => {
+      // Arrange
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
+
+      // Act
+      const res = await open(seloOpsId).expect(409);
+
+      // Assert
+      expect(res.body).toMatchObject({ code: "bug_monitor_not_listening" });
+      expect(ctx.launches).toEqual([]);
     });
 
     it("refuses while its row's switch is off, and answers 404 for a project other than Selo Ops' own", async () => {
@@ -305,13 +345,12 @@ describe("agents", () => {
       expect(ctx.resumes).toEqual([]);
     });
 
-    it("archives the bug monitor's session and starts a new one itself, listening off", async () => {
+    it("archives the bug monitor's session and starts a new one itself, listening", async () => {
       // Arrange
       const watch = ctx.watch();
       await watch.tick();
       await vi.waitFor(async () => expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID }));
       file(AGENT_ID, seloOps, "turn-ended");
-      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
       ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-3a7c", sessionId: NEXT_ID }));
 
       // Act
@@ -321,6 +360,23 @@ describe("agents", () => {
       expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([AGENT_ID]);
       expect(await read("bugMonitorState")).toMatchObject({ sessionId: NEXT_ID, predecessors: [AGENT_ID] });
       expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("archives and forgets the bug monitor's session listening off, starting none", async () => {
+      // Arrange
+      const watch = ctx.watch();
+      await watch.tick();
+      await vi.waitFor(async () => expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID }));
+      file(AGENT_ID, seloOps, "turn-ended");
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { bugMonitor: false } }).expect(200);
+
+      // Act
+      await reset(seloOpsId, "bugMonitor").expect(204);
+
+      // Assert
+      expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([AGENT_ID]);
+      expect(await read("bugMonitorState")).toMatchObject({ sessionId: null, predecessors: [AGENT_ID] });
+      expect(ctx.launches).toHaveLength(1);
     });
 
     it("keeps the old dev agent, archived nothing, when the new one fails to start", async () => {

@@ -68,7 +68,7 @@ import { FilesWindow } from "../ui/FilesWindow.tsx";
 import { useSaveNoteMutation } from "../data/useSaveNoteMutation.ts";
 import { useBugAnalysisMutation } from "../data/useBugAnalysisMutation.ts";
 import { BugAnalysisDialog, type FeedbackKind } from "../ui/BugAnalysisDialog.tsx";
-import { bugAnalysisErrorText, feedbackCommand, isBugMonitorOff } from "../ui/bugAnalysis.ts";
+import { bugAnalysisErrorText, feedbackCommand, missingDevAgentOf, noDevAgentText } from "../ui/bugAnalysis.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
@@ -99,7 +99,7 @@ import { CategoryLine } from "../ui/CategoryLine.tsx";
 import { CATEGORY_AGENT, categoryAutoText, categoryBadges, categoryCalmText, categoryCount, categoryKey, isRecetteFull, splitCategories, UNFOLDED_KEY, type CategoryGroup } from "../ui/categories.ts";
 import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
-import { PREFS_KEY, canOrchestrateFrom, launchErrorKey, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
+import { PREFS_KEY, canOrchestrateFrom, launchFailureText, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
 import { launchChoiceOf, type LaunchPlace } from "../ui/launchChoice.ts";
 import { launchedNextOf, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "../ui/nextLaunched.ts";
 import { SessionCards } from "../ui/SessionCards.tsx";
@@ -691,7 +691,7 @@ export function SessionsLivePage() {
           { projectId: project.id, body: { folder, command, title, isAutoMode, source: { sessionId: s.id, runId: s.runId } } },
           {
             onSuccess: () => done({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
-            onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
+            onError: (error) => fail(launchFailureText(error instanceof LaunchFailure ? error.code : null, error.message)),
           },
         );
       },
@@ -699,9 +699,13 @@ export function SessionsLivePage() {
     );
   };
 
-  // sessions-live FR-99: « Bug » sends the session to the bug monitor (`bug-monitor` BR-08); « Autre » starts a new
+  // sessions-live FR-99: « Bug » hands the session to Selo Ops' dev agent (`dev-agent` BR-10); « Autre » starts a new
   // session in the checkout holding its folder, the person's text after the session's reference, in the « Mode auto »
   // FR-61 last remembered (`session` BR-24). A refused or failed send keeps the dialog, its reason under the button.
+  // « Bug » is disabled while Selo Ops' own project's dev agent has no session recorded, its reason naming that agent.
+  const seloOpsId = bugs.data?.seloOpsProject?.id ?? null;
+  const noDevAgent = noDevAgentText(projectsQuery.data?.projects.find((p) => p.id === seloOpsId)?.name ?? "selo-ops");
+  const bugReportOff = missingDevAgentOf(seloOpsId, query.data?.agents ?? []) === null ? null : noDevAgent;
   const sendFeedback = (s: Session, kind: FeedbackKind, text: string, model?: LaunchModel) => {
     setFeedbackSend({ sessionId: s.id, isPending: true, error: null });
     const fail = (error: string) => setFeedbackSend((cur) => (cur?.sessionId === s.id ? { sessionId: s.id, isPending: false, error } : cur));
@@ -715,7 +719,7 @@ export function SessionsLivePage() {
         { id: s.id, text },
         {
           onSuccess: () => sent({ title: t("sessions.bugAnalysis.sent") }),
-          onError: (error) => fail(error instanceof ActionFailure ? bugAnalysisErrorText(error.code, error.message) : errorText(error)),
+          onError: (error) => fail(error instanceof ActionFailure ? bugAnalysisErrorText(error.code, error.message, noDevAgent) : errorText(error)),
         },
       );
       return;
@@ -729,7 +733,7 @@ export function SessionsLivePage() {
           { projectId: project.id, body: { folder, command, title, isAutoMode, ...(model === undefined ? {} : { model }) } },
           {
             onSuccess: () => sent({ title: t("sessions.toast.launched", { project: project.name }), hint: t("sessions.toast.launchedHint") }),
-            onError: (error) => fail([t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" ")),
+            onError: (error) => fail(launchFailureText(error instanceof LaunchFailure ? error.code : null, error.message)),
           },
         );
       },
@@ -753,7 +757,7 @@ export function SessionsLivePage() {
       return next;
     });
   const launchFailed = (error: Error) =>
-    showToast({ title: t("sessions.toast.failed"), hint: [t(launchErrorKey(error instanceof LaunchFailure ? error.code : null)), error.message].filter(Boolean).join(" "), tone: "danger" });
+    showToast({ title: t("sessions.toast.failed"), hint: launchFailureText(error instanceof LaunchFailure ? error.code : null, error.message), tone: "danger" });
   // sessions-live FR-107: in the bug monitor's or an analysis session's thread, an « ouvert » bug's fix is handed to Selo
   // Ops' dev agent, as « Lancer la correction » of « Bugs » does (`bugs` FR-05, `dev-agent` BR-10).
   const seloOpsProject = bugs.data?.seloOpsProject ?? null;
@@ -790,7 +794,12 @@ export function SessionsLivePage() {
   };
   // sessions-live FR-103: each project's agents, switched off, on and reset from their rows.
   const agentFailed = (error: Error) =>
-    showToast({ title: t("sessions.toast.failed"), hint: error instanceof ActionFailure && error.code === "agent_disabled" ? t("sessions.agent.disabledError") : errorText(error), tone: "danger" });
+    showToast({
+      title: t("sessions.toast.failed"),
+      // `bug-monitor` BR-02: « Activer » on the monitor while its listening is off, the switch saved, the monitor not started.
+      hint: !(error instanceof ActionFailure) ? errorText(error) : error.code === "agent_disabled" ? t("sessions.agent.disabledError") : error.code === "bug_monitor_not_listening" ? t("sessions.agent.notListening") : errorText(error),
+      tone: "danger",
+    });
   const agentList = query.data?.agents ?? [];
   const agentActions: AgentActions = {
     agents: agentList,
@@ -1632,9 +1641,7 @@ export function SessionsLivePage() {
           key={analysisFor.id}
           isPending={feedbackSend?.sessionId === analysisFor.id && feedbackSend.isPending}
           error={feedbackSend?.sessionId === analysisFor.id ? feedbackSend.error : null}
-          bugOff={
-            isBugMonitorOff(agentList) ? t("sessions.bugAnalysis.monitorOff") : null
-          }
+          bugOff={bugReportOff}
           models={launchModels}
           onSend={(kind, text, model) => sendFeedback(analysisFor, kind, text, model)}
           onClose={() => setAnalysisFor(null)}

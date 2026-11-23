@@ -5,7 +5,7 @@ import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
-import { ArchiveIcon, BugIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, SearchIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, SearchIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
 import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import { columnLabel } from "./TicketBoard.tsx";
 import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
@@ -31,7 +31,7 @@ const ACTION_ICONS: Record<TicketAction, ReactNode> = {
   restore: <UnarchiveIcon />,
 };
 
-// `workbench` FR-48 to FR-50, FR-52: one detail for the three types: its head (type, number, status menu, title), its
+// `workbench` FR-48, FR-49, FR-52: one detail for the three types: its head (type, number, status menu, title), its
 // sessions, the track of the statuses, the actions of its status, its fiche, then its links and its history; a card of its
 // own (`ticket` BR-08) its head alone; `pr` the PR's own detail below (FR-03, FR-27).
 export function TicketDetail({
@@ -39,7 +39,6 @@ export function TicketDetail({
   now,
   launchBlock,
   isPending,
-  canAnalyse,
   pr,
   sessions,
   onClose,
@@ -47,7 +46,6 @@ export function TicketDetail({
   onStatus,
   onSave,
   onSize,
-  onAnalyse,
 }: {
   card: Card;
   // FR-52: the export's sessions, undefined while not read.
@@ -56,15 +54,12 @@ export function TicketDetail({
   // Why « Lancer un dev » or « Lancer la correction » cannot go (no dev agent).
   launchBlock: string | null;
   isPending: boolean;
-  // FR-50: « Analyser avec bug-monitor », Selo Ops' own project only.
-  canAnalyse: boolean;
   pr: ReactNode;
   onClose(): void;
   onAction(action: TicketAction): void;
   onStatus(status: TicketStatus): void;
   onSave(draft: TicketDraft, onDone: () => void): void;
   onSize(size: TodoSize): void;
-  onAnalyse(): void;
 }) {
   const [isStatusOpen, setStatusOpen] = useState(false);
   const [draft, setDraft] = useState<TicketDraft | null>(null);
@@ -153,12 +148,6 @@ export function TicketDetail({
               {t(`workbench.ticket.action.${action}` as MessageKey)}
             </Button>
           ))}
-          {canAnalyse && card.type === "bug" && card.status !== "done" && card.status !== "archived" && (
-            <Button size="sm" variant="quiet" disabled={isPending} onClick={onAnalyse}>
-              <BugIcon />
-              {t("workbench.ticket.action.analyse")}
-            </Button>
-          )}
         </div>
       )}
       {ticket !== null && draft !== null && (

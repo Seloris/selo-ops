@@ -3,8 +3,8 @@ import { api } from "../../../api/client.ts";
 import { actionFailureOf } from "./actionFailure.ts";
 import { sessionsKeys } from "./sessionsKeys.ts";
 
-// sessions-live FR-99, `bug-monitor` BR-08: a session sent to the bug monitor, with the person's text (empty: none); an
-// analysis session starts under the monitor, listed at once.
+// sessions-live FR-99: a session's bug, with the person's text (empty: none), handed to Selo Ops' own project's dev agent
+// as a work (`dev-agent` BR-10), which finds and fixes it.
 export function useBugAnalysisMutation() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -1,6 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bugSchema, bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
@@ -12,8 +12,8 @@ import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { buildBug, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
-// `bugs` FR-01, FR-03, `bug-monitor` BR-06, BR-07: the monitor's bug list (a temporary folder) and a bug sent to it,
-// queued with its events (a fake launcher here, never `claude`).
+// `bugs` FR-01, FR-03, `bug-monitor` BR-06, BR-07: the monitor's bug list (a temporary folder) and the fixes launched
+// from it (a fake launcher here, never `claude`).
 
 const slash = (path: string) => path.replace(/\\/g, "/");
 type State = { sessionId: string | null; events: Record<string, unknown>[] };
@@ -35,15 +35,14 @@ describe("bugs", () => {
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "bugMonitorState"));
     return (row?.value ?? { sessionId: null, events: [] }) as State;
   };
-  const send = (id: string) => request(ctx.app).post(`/v1/bugs/${id}/send`);
 
   describe("GET /v1/bugs", () => {
-    it("is empty when the folder is missing, the CLI mode off and the monitor's row switch on by default", async () => {
+    it("is empty when the folder is missing, and the CLI mode off", async () => {
       // Act
       const res = await request(ctx.app).get("/v1/bugs").expect(200);
 
       // Assert
-      expect(bugsResponseSchema.parse(res.body)).toEqual({ bugs: [], skippedFiles: [], isBugMonitorOn: true, isCliLaunchOn: false, seloOpsProject: null });
+      expect(bugsResponseSchema.parse(res.body)).toEqual({ bugs: [], skippedFiles: [], isCliLaunchOn: false, seloOpsProject: null });
     });
 
     it("answers 503 with the folder when the bug list's folder exists but cannot be read", async () => {
@@ -58,7 +57,7 @@ describe("bugs", () => {
       expect(res.body.detail).toBe(ctx.bugs.dir);
     });
 
-    it("lists the entries newest first, with the switches' state and Selo Ops' own project", async () => {
+    it("lists the entries newest first, with the CLI mode and Selo Ops' own project", async () => {
       // Arrange
       const older = buildBug({ id: "20261116-090000-1", createdAt: "2026-11-16T09:00:00.000Z" });
       const newer = buildBug({ id: "20261117-090000-1", createdAt: "2026-11-17T09:00:00.000Z", project: null });
@@ -76,7 +75,6 @@ describe("bugs", () => {
       expect(body).toEqual({
         bugs: [{ ...newer, fixSession: null }, { ...older, fixSession: null }],
         skippedFiles: [],
-        isBugMonitorOn: true,
         isCliLaunchOn: false,
         seloOpsProject: { id: rootKeyOf(seloOps), folder: expect.any(String) as unknown, devAgentId: null },
       });
@@ -338,155 +336,40 @@ describe("bugs", () => {
     });
   });
 
-  describe("POST /v1/bugs/{id}/send", () => {
-    // `bug-monitor` BR-16: a fix request wakes the monitor, started in Selo Ops' checkout when none is recorded.
-    let seloOps: string;
-    beforeEach(() => {
-      seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
-      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
-    });
-
-    it("refuses an id that is not a bug id", async () => {
-      // Act, Assert
-      expect((await send("..%2F..%2Fsecret").expect(400)).body.code).toBe("validation_failed");
-      expect((await send("abc").expect(400)).body.code).toBe("validation_failed");
-    });
-
-    it("answers 404 for a bug not in the list, or whose file is unreadable", async () => {
+  // `bug-monitor` BR-07: the monitor takes no request; nothing sends it a bug nor notes one through it.
+  describe("the monitor's requests, gone", () => {
+    it("answers 404 for a bug's send and for a bug note", async () => {
       // Arrange
-      await switches(true, true);
-      ctx.bugs.write("20261117-090000-2.json", "{ not json");
-      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-
-      // Act, Assert
-      expect((await send("20261117-090000-1").expect(404)).body.code).toBe("not_found");
-      expect((await send("20261117-090000-2").expect(404)).body.code).toBe("not_found");
-      error.mockRestore();
-    });
-
-    it("answers 409 for a bug that is not open", async () => {
-      // Arrange
-      await switches(true, true);
-      const bug = buildBug({ status: "launched" });
-      seed(bug);
-
-      // Act, Assert
-      expect((await send(bug.id).expect(409)).body.code).toBe("bug_not_open");
-    });
-
-    it("sends a bug that has no project", async () => {
-      // Arrange
-      await switches(true, true);
-      const bug = buildBug({ project: null });
-      seed(bug);
-
-      // Act
-      const res = await send(bug.id).expect(200);
-
-      // Assert
-      expect(bugSchema.parse(res.body).status).toBe("open");
-      expect((await state()).events).toEqual([expect.objectContaining({ kind: "fix", bugId: bug.id })]);
-    });
-
-    it.each([
-      ["bug_monitor_off", false, true],
-      ["cli_launch_off", true, false],
-    ] as const)("answers 422 %s, the bug left open and nothing queued nor started", async (code, isRowOn, cliLaunch) => {
-      // Arrange
-      await switches(true, cliLaunch);
-      if (!isRowOn) await request(ctx.app).put(`/v1/projects/${rootKeyOf(seloOps)}/agents/bugMonitor`).send({ isEnabled: false }).expect(204);
       const bug = buildBug();
       seed(bug);
 
-      // Act
-      const res = await send(bug.id).expect(422);
-
-      // Assert
-      expect(res.body.code).toBe(code);
+      // Act, Assert
+      await request(ctx.app).post(`/v1/bugs/${bug.id}/send`).expect(404);
+      await request(ctx.app).post("/v1/bugs/notes").send({ text: "Bug" }).expect(404);
       expect(ctx.bugs.read(`${bug.id}.json`)).toEqual(bug);
-      expect((await state()).events).toEqual([]);
       expect(ctx.launches).toEqual([]);
     });
 
-    it("queues the fix request and leaves the bug open, for the monitor's hand-off to pass its check", async () => {
-      // Arrange
+    it("drops a fix request queued before, unsent, and sends the events beside it", async () => {
+      // Arrange: a state written while bugs were sent to the monitor.
       await switches(true, true);
-      const bug = buildBug();
-      seed(bug, { severity: "high" });
-
-      // Act
-      const res = await send(bug.id).expect(200);
-
-      // Assert
-      expect(bugSchema.parse(res.body)).toEqual(bug);
-      expect(ctx.bugs.read(`${bug.id}.json`)).toEqual({ ...bug, severity: "high" });
-      expect((await state()).events).toEqual([{ kind: "fix", bugId: bug.id, file: expect.stringContaining(`${bug.id}.json`) as unknown }]);
-    });
-
-    it("leaves the file untouched when the queue's write fails", async () => {
-      // Arrange: the database refuses any write of the monitor's state.
-      await switches(true, true);
-      const bug = buildBug();
-      const text = `${JSON.stringify({ ...bug, severity: "high" }, null, 4)}
-`;
-      ctx.bugs.write(`${bug.id}.json`, text);
-      await ctx.db.execute(sql`create function refuse_bug_state() returns trigger language plpgsql as $$ begin raise exception 'refused'; end $$`);
-      await ctx.db.execute(sql`create trigger refuse_bug_state before insert or update on app_settings for each row when (new.key = 'bugMonitorState') execute function refuse_bug_state()`);
-      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-
-      try {
-        // Act
-        const res = await send(bug.id);
-
-        // Assert
-        expect(res.status).toBe(500);
-        expect(readFileSync(join(ctx.bugs.dir, `${bug.id}.json`), "utf8")).toBe(text);
-        expect((await state()).events).toEqual([]);
-      } finally {
-        error.mockRestore();
-        await ctx.db.execute(sql`drop trigger refuse_bug_state on app_settings`);
-        await ctx.db.execute(sql`drop function refuse_bug_state()`);
-      }
-    });
-
-    it("keeps the monitor recorded and its events of before when it queues a request", async () => {
-      // Arrange
-      await switches(true, true);
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
       const before = { sessionId: "4f0d", project: "ledger-api", folder: "C:/code/ledger-api", request: "Ajoute un tag", recap: null };
-      await createAppSettingsRepository(ctx.db).write("bugMonitorState", { sessionId: LAUNCHED_SESSION_ID, events: [before] });
-      const bug = buildBug();
-      seed(bug);
+      const fix = { kind: "fix", bugId: "20261117-090000-1", file: "C:/bugs/20261117-090000-1.json" };
+      await createAppSettingsRepository(ctx.db).write("bugMonitorState", { sessionId: LAUNCHED_SESSION_ID, events: [fix, before] });
+      ctx.seed.session(buildSessionFile({ sessionId: LAUNCHED_SESSION_ID, root: seloOps, current: buildRun({ phase: "turn-ended", request: "monitor" }) }));
 
       // Act
-      await send(bug.id).expect(200);
-
-      // Assert
-      const after = await state();
-      expect(after.sessionId).toBe(LAUNCHED_SESSION_ID);
-      expect(after.events).toEqual([before, expect.objectContaining({ kind: "fix", bugId: bug.id })]);
-    });
-
-    it("starts the monitor when none is recorded, listening off, and hands it the request in the prompt of its events", async () => {
-      // Arrange
-      await switches(false, true);
-      const bug = buildBug();
-      seed(bug);
-      await send(bug.id).expect(200);
-
-      // Act: the send started the monitor, which the export then lists with its turn ended.
-      expect(ctx.launches).toHaveLength(1);
-      expect((await state()).sessionId).toBe(LAUNCHED_SESSION_ID);
-      ctx.seed.session(buildSessionFile({ sessionId: LAUNCHED_SESSION_ID, root: seloOps, current: buildRun({ phase: "turn-ended", request: "monitor" }) }));
       await ctx.watch().tick();
       await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
       await vi.waitFor(async () => expect((await state()).events).toEqual([]));
 
       // Assert
       const [sent] = ctx.resumes;
-      expect(sent!.sessionId).toBe(LAUNCHED_SESSION_ID);
       expect(sent!.prompt.startsWith(`${BUG_EVENTS_TITLE}\n`)).toBe(true);
-      expect(sent!.prompt).toContain("Fix requests, oldest first:");
-      expect(sent!.prompt).toContain(`1. Bug ${bug.id}`);
+      expect(sent!.prompt).toContain("1. Session 4f0d · project ledger-api");
+      expect(sent!.prompt).not.toContain("20261117-090000-1");
     });
   });
 });

@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { DropdownCheck, DropdownNote } from "../../../shared/ui/Dropdown.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Field } from "../../../shared/ui/Field.tsx";
-import { BackIcon, BlueprintIcon, BugIcon, ChatIcon, CloseIcon, DomainIcon, ImageIcon, PageIcon, PlusIcon, PromptIcon, RobotIcon, TerminalIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
+import { BackIcon, BlueprintIcon, ChatIcon, CloseIcon, DomainIcon, ImageIcon, PageIcon, PlusIcon, PromptIcon, RobotIcon, TerminalIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
@@ -111,7 +111,7 @@ export interface AgentPicker {
   list: readonly Agent[];
   // FR-60's reason, worded, while activating waits for the CLI mode.
   off: string | null;
-  // « Activer l’agent » (`dev-agent` BR-06, `bug-monitor` BR-12); rejects with the reason it failed.
+  // « Activer l’agent » (`dev-agent` BR-06); rejects with the reason it failed.
   onActivate(agent: Agent): Promise<unknown>;
   // FR-135, FR-136: a research or a recette of the project, started at once without the recap; the page closes the window
   // and says so; rejects with the refusal's reason, worded, kept in the window.
@@ -431,7 +431,7 @@ export function NewSessionDialog({
               title={off ?? (c.isReady ? undefined : t(isAwaited ? "sessions.new.agentStarting" : "sessions.new.agentOffHint"))}
               onClick={() => pickAgent(c)}
             >
-              {kind === "bugMonitor" ? <BugIcon /> : <RobotIcon />}
+              <RobotIcon />
               {c.label}
               {!c.isReady && <span className={styles.skill}>{t(isAwaited ? "sessions.new.agentStarting" : "sessions.new.agentOff")}</span>}
             </button>

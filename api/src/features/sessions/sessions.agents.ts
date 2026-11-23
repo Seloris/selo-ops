@@ -22,6 +22,8 @@ export const quietly = (action: Promise<void>) =>
   });
 // `researcher` BR-03: Claude Code's file-writing tools, refused at a research's start.
 export const READ_ONLY = ["Edit", "Write", "NotebookEdit"];
+// `bug-monitor` BR-02: the monitor neither started nor resumed while « Moniteur de bugs : écoute des sessions » is off.
+export const NOT_LISTENING = "bug_monitor_not_listening";
 // The destinations that are no agent.
 const isTaskKind = (kind: AgentKind) => kind === "researcher" || kind === "qaTester";
 
@@ -59,7 +61,7 @@ export function createAgents({
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   projects: Pick<ProjectService, "projectIdsHolding" | "projectIdOf" | "rootOf">;
   sessions: Pick<SessionService, "list" | "stop" | "reply" | "archive">;
-  bugMonitor: { root: string; recordedId: () => Promise<string | null>; forget: (old: string | null) => Promise<unknown>; wake: () => Promise<string>; resumePrompt: string };
+  bugMonitor: { root: string; recordedId: () => Promise<string | null>; forget: (old: string | null) => Promise<unknown>; wake: () => Promise<string>; resumePrompt: string; isListening: () => Promise<boolean> };
   devAgents: { recorded: () => Promise<Record<string, string>>; open: (projectId: string) => Promise<unknown>; replace: (projectId: string, old: string | null) => Promise<unknown> };
   // `researcher` BR-05: the proposals waiting, by project id.
   pendingProposals: () => Promise<Map<string, number>>;
@@ -143,6 +145,8 @@ export function createAgents({
         return;
       }
       if (session?.state === "stopped" && session.canReply) {
+        // `bug-monitor` BR-02: the switch saved, the monitor left stopped while the listening is off.
+        if (kind === "bugMonitor" && !(await bugMonitor.isListening())) throw new ConflictError(NOT_LISTENING, "« Moniteur de bugs : écoute des sessions » is off");
         const prompt = kind === "bugMonitor" ? bugMonitor.resumePrompt : `${AGENT_RESUME_TITLE}${DEV_AGENT_REMINDER}`;
         // A reply already on its way resumes it as well.
         await sessions.reply(sessionId, { prompt, runId: session.runId }).catch((error: unknown) => {
@@ -171,7 +175,7 @@ export function createAgents({
 
     // `bug-monitor` BR-12, `dev-agent` BR-06: a new session started, the old one archived (stopped first), never resumed;
     // the dev agent's new one started first, so that a failed start loses nothing; the bug monitor's once the old one is
-    // forgotten, its events kept for the new one (BR-04).
+    // forgotten, its events kept for the new one (BR-04), and only while listening (BR-02).
     async reset(projectId: string, kind: AgentKind): Promise<void> {
       check(projectId, kind);
       if (await isAgentDisabled(appSettings, projectId, kind)) throw new AppError(409, "agent_disabled", "The agent is disabled");
@@ -181,7 +185,7 @@ export function createAgents({
       if (old !== null) await quietly(sessions.archive(old));
       if (kind === "bugMonitor") {
         await bugMonitor.forget(old);
-        await bugMonitor.wake();
+        if (await bugMonitor.isListening()) await bugMonitor.wake();
       }
     },
   };

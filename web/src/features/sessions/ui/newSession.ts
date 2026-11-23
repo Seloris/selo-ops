@@ -246,13 +246,12 @@ export const orchestratePresetOf = (s: Session): Partial<NewSessionForm> => ({
   exchange: { sessionId: s.id, label: titleText(s) },
 });
 
-// FR-102: « Ajouter une sous-session » on an orchestrator (`session` BR-39), a dev agent or the bug monitor included, not
-// archived.
-export const canAddSubSession = (s: Session) => (s.isOrchestrator || s.isBugMonitor) && !s.isArchived;
-// FR-102, FR-108: the window opens in « Simple », an agent chosen in « Agent », any other orchestrator named as the parent;
-// nothing of it is remembered (FR-49).
+// FR-102: « Ajouter une sous-session » on an orchestrator (`session` BR-39), a dev agent included, not archived.
+export const canAddSubSession = (s: Session) => s.isOrchestrator && !s.isArchived;
+// FR-102, FR-108: the window opens in « Simple », a dev agent chosen in « Agent », any other orchestrator named as the
+// parent; nothing of it is remembered (FR-49).
 export const subSessionPresetOf = (s: Session): Partial<NewSessionForm> =>
-  s.isDevAgent ? { mode: "simple", agent: "devAgent" } : s.isBugMonitor ? { mode: "simple", agent: "bugMonitor" } : { mode: "simple", parent: { sessionId: s.id, label: titleText(s) } };
+  s.isDevAgent ? { mode: "simple", agent: "devAgent" } : { mode: "simple", parent: { sessionId: s.id, label: titleText(s) } };
 
 export type AgentKind = Agent["kind"];
 // FR-108: one choice of « Agent »; `isReady` once its session is recorded and it is switched on, else greyed.
@@ -262,13 +261,12 @@ export interface AgentChoice {
   isReady: boolean;
 }
 
-// FR-108: the project's dev agent, « Recherche » and « Recette », then its bug monitor when it has one; an agent the list
-// does not hold yet (a project with no session listed) is offered never launched, so that it can be activated;
-// « Recherche » and « Recette » are never greyed, each launch a session of its own (FR-135, FR-136).
+// FR-108: the project's dev agent, « Recherche » and « Recette », never its bug monitor; an agent the list does not hold
+// yet (a project with no session listed) is offered never launched, so that it can be activated; « Recherche » and
+// « Recette » are never greyed, each launch a session of its own (FR-135, FR-136).
 export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[]): AgentChoice[] {
   const own = (kind: AgentKind): Agent => agents.find((a) => a.targetId === project.id && a.kind === kind) ?? { projectId: "", targetId: project.id, kind, sessionId: null, isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null };
-  const hasMonitor = agents.some((a) => a.targetId === project.id && a.kind === "bugMonitor");
-  return [own("devAgent"), own("researcher"), own("qaTester"), ...(hasMonitor ? [own("bugMonitor")] : [])].map((agent) => ({
+  return [own("devAgent"), own("researcher"), own("qaTester")].map((agent) => ({
     label: agentName(project.name, agent.kind),
     agent,
     isReady: isTaskKind(agent.kind) || (agent.sessionId !== null && agent.isEnabled),
@@ -402,5 +400,11 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
   exchange_no_room: "sessions.recap.error.exchangeNoRoom",
   attachment_unknown: "sessions.attach.unknown",
   attachment_not_in_command: "sessions.attach.notInCommand",
+  // FR-103, `bug-monitor` BR-02: the monitor's row clicked while its listening is off, none recorded.
+  bug_monitor_not_listening: "sessions.agent.notListening",
 };
 export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";
+// FR-62: the page's reason, then the API's detail (Claude Code's words); a refusal of Selo Ops itself is said alone.
+const OWN_REFUSALS = new Set(["bug_monitor_not_listening"]);
+export const launchFailureText = (code: string | null, message: string): string =>
+  [t(launchErrorKey(code)), OWN_REFUSALS.has(code ?? "") ? "" : message].filter(Boolean).join(" ");

@@ -1,21 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { Agent, Session } from "../../sessions/data/sessionView.ts";
-import { devPresetOf, isAgentGreyed, launcherKinds, pickedAgentOf, researchPresetOf, voieOf } from "./launcher.ts";
+import { devPresetOf, isAgentGreyed, LAUNCHER_KINDS, pickedAgentOf, researchPresetOf, voieOf } from "./launcher.ts";
 
 const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "p", targetId: "p", kind: "devAgent", sessionId: "dev-1", isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null, ...overrides });
 
 describe("the launcher's agents (workbench FR-36)", () => {
-  it("offers dev, researcher and qa-tester, and the bug monitor in Selo Ops' own project only", () => {
-    expect(launcherKinds(false)).toEqual(["devAgent", "researcher", "qaTester"]);
-    expect(launcherKinds(true)).toEqual(["devAgent", "researcher", "qaTester", "bugMonitor"]);
+  it("offers dev, researcher and qa-tester, never the bug monitor", () => {
+    expect(LAUNCHER_KINDS).toEqual(["devAgent", "researcher", "qaTester"]);
   });
 
   it("picks dev the first time, then the agent picked last on the project while it is offered", () => {
-    expect(pickedAgentOf(undefined, launcherKinds(false))).toBe("devAgent");
-    expect(pickedAgentOf("qaTester", launcherKinds(false))).toBe("qaTester");
-    expect(pickedAgentOf("bugMonitor", launcherKinds(false))).toBe("devAgent");
-    expect(pickedAgentOf("bugMonitor", launcherKinds(true))).toBe("bugMonitor");
-    expect(pickedAgentOf(42, launcherKinds(true))).toBe("devAgent");
+    expect(pickedAgentOf(undefined, LAUNCHER_KINDS)).toBe("devAgent");
+    expect(pickedAgentOf("qaTester", LAUNCHER_KINDS)).toBe("qaTester");
+    expect(pickedAgentOf("bugMonitor", LAUNCHER_KINDS)).toBe("devAgent");
+    expect(pickedAgentOf(42, LAUNCHER_KINDS)).toBe("devAgent");
   });
 
   it("greys an agent off, closed or never started, not one whose session is open, never « Recherche » nor « Recette »", () => {
@@ -57,7 +55,7 @@ describe("dev's « Voie » and « Lancer… » (workbench FR-37)", () => {
   });
 });
 
-describe("researcher, qa-tester and bug-monitor (workbench FR-38 to FR-41)", () => {
+describe("researcher and qa-tester (workbench FR-38, FR-39, FR-41)", () => {
   it("opens the window on the researcher, the text as its question", () => {
     expect(researchPresetOf("Pourquoi ?")).toEqual({ agent: "researcher", request: "Pourquoi ?" });
   });

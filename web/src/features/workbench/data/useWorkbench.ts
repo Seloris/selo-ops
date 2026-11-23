@@ -337,15 +337,3 @@ export function useStartResearchMutation() {
     },
   });
 }
-
-// `workbench` FR-40, `bug-monitor` BR-15: a bug noted for Selo Ops' bug monitor, its analysis session listed once read again.
-export function useNoteBugMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: components["schemas"]["BugNote"]) => {
-      const { error } = await api.POST("/v1/bugs/notes", { body });
-      if (error !== undefined) throw failureOf(error);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: sessionsKeys.list() }),
-  });
-}
