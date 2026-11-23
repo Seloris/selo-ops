@@ -206,7 +206,7 @@ export function createTicketService({
     for (const bug of sources.bugs) {
       const status = BUG_STATUS[bug.status] ?? "new";
       add({ kind: "bug", key: bug.id }, (id) =>
-        blank(id, { type: "bug", status, title: bug.title.slice(0, 200), fields: { description: bug.description.slice(0, 4000), evidence: bug.evidence.slice(0, 8000) }, intake: "import", source: { kind: "bug", key: bug.id }, createdAt: bug.createdAt, history: [event("created", null, status)] }),
+        blank(id, { type: "bug", status, title: bug.title.slice(0, 200), fields: { observed: bug.description.slice(0, 2000), evidence: bug.evidence.slice(0, 8000) }, intake: "import", source: { kind: "bug", key: bug.id }, createdAt: bug.createdAt, history: [event("created", null, status)] }),
       );
     }
     let isChanged = added.length > 0;
@@ -351,6 +351,8 @@ export function createTicketService({
       const body = ticket.fields.text ?? ticket.fields.description;
       const text = `Approfondis cette idée (ticket #${String(id)}) : ${ticket.title}${body ? `\n\n${body}` : ""}`.slice(0, 2000);
       const { agentSessionId } = await research(projectId, text);
+      // A research Claude Code did not start is recorded as failed: nothing to link (`researcher` BR-06).
+      if (agentSessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the research without naming its session");
       return view(root, change(root, id, (t) => ({ ...t, researchSessionId: agentSessionId, history: [...t.history, event("research", null, agentSessionId)] })));
     },
 
