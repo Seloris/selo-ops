@@ -2,6 +2,12 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.92 — 2026-11-23
+
+- Modifié — Les agents lancés par Selo Ops (agent dev, Recherche, Recette, moniteur de bugs) répondent beaucoup plus court : la réponse d'abord, en quelques lignes, sans récit des étapes.
+- Ajouté — Une fois un merge terminé, « Archiver le merge » dans le détail de la session de merge et « Archiver les sessions mergées » dans « File de merge » du Dashboard Projet archivent d'un clic les sessions mergées et terminées, épinglées et arrêtées mises à part. ([blueprint](blueprints/2026-11-23-archive-landed-sessions.md))
+- Modifié — Toute session « Arrêtée », orchestrateurs et agent dev compris, se reprend d'un clic sur « Reprendre », et un message envoyé à une session arrêtée la relance avec ce message ; un bouton « Revue de code » lance la revue de code d'une session sans passer par Claude Code.
+
 ## 0.91 — 2026-11-23
 
 - Corrigé — « Tout merger » ne s'arrête plus sur une branche en conflit qu'il a su résoudre : il la merge et poursuit avec les suivantes dans la même session, sans qu'il faille relancer le merge.
