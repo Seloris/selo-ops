@@ -12,6 +12,7 @@ import {
   launchTitleOf,
   nextLaunchOf,
   isNewWorktree,
+  isRawForm,
   offersNewWorktree,
   mockupChoiceOf,
   orchestratePresetOf,
@@ -440,6 +441,28 @@ describe("« Réfléchir » (sessions-live FR-45, FR-47)", () => {
     expect(commandOf(f)).toBe("/selo-flow:grill Un export CSV ?");
     expect(isNewWorktree(f)).toBe(false);
     expect(canOpen(simple({ card: "grill", resume: { kind: "blueprint", file: "b.md", isWorktreeOnly: false } }))).toBe(false);
+  });
+});
+
+describe("« Claude Code brut » (sessions-live FR-143)", () => {
+  it("gives the request alone in « Simple », with no worktree, questions nor grill, and needs a request", () => {
+    const f = simple({ card: "raw", request: " Range le dossier ", newWorktree: true, grill: true, questions: "none" });
+    expect(commandOf(f)).toBe("Range le dossier");
+    expect(isNewWorktree(f)).toBe(false);
+    expect(isRawForm(f)).toBe(true);
+    expect(canOpen(simple({ card: "raw" }))).toBe(false);
+  });
+
+  it("gives the request and its files alone in « Avancé », as « Session libre »", () => {
+    const f = form({ skill: "raw", request: "x", touches: ["a.md"], noBrowser: true, newWorktree: true });
+    expect(commandOf(f)).toBe("x @a.md");
+    expect(isRawForm(f)).toBe(true);
+    expect(isRawForm(form({ skill: "free", card: "raw" }))).toBe(false);
+    expect(isRawForm(simple({ card: "quick", skill: "raw" }))).toBe(false);
+  });
+
+  it("is never remembered: the next window opens on « Rapide »", () => {
+    expect(parsePrefs({ card: "raw" }).card).toBe("quick");
   });
 });
 

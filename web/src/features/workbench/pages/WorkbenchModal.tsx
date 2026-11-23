@@ -319,7 +319,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     );
   // `workbench` FR-37, FR-48: the session started closes the window; a failed start keeps it open.
   // `sessions-live` FR-108: a session started under the agent chosen; the launcher's text clears once it starts.
-  const startSession = ({ project: target, folder, command, title, isAutoMode, isOrchestrator, parentSessionId, name, model, attachments }: LaunchRequest) =>
+  const startSession = ({ project: target, folder, command, title, isAutoMode, isRaw, isOrchestrator, parentSessionId, name, model, attachments }: LaunchRequest) =>
     launch.mutate(
       {
         projectId: target.id,
@@ -328,6 +328,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           command,
           title,
           isAutoMode,
+          ...(isRaw === true ? { isRaw } : {}),
           isOrchestrator: isOrchestrator === true,
           ...(parentSessionId === undefined ? {} : { parentSessionId }),
           ...(name === undefined ? {} : { name }),

@@ -412,7 +412,8 @@
 .window [data-skill="grill"],
 .window [data-skill="review"],
 .window [data-skill="try"] { --lane: var(--text-muted); }
-.window [data-skill="free"] { --lane: var(--lane-free); }
+.window [data-skill="free"],
+.window [data-skill="raw"] { --lane: var(--lane-free); }
 
 .chip {
   display: inline-flex;

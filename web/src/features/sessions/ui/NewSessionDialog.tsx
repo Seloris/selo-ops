@@ -35,6 +35,7 @@ import {
   isNewWorktree,
   isOrchestratorForm,
   isPilotCard,
+  isRawForm,
   isRequestOptional,
   launchNameOf,
   launchTitleOf,
@@ -73,7 +74,7 @@ import styles from "./NewSessionDialog.module.css";
 const skillKey = (skill: SkillId, part: "label" | "when") => `sessions.new.skill.${skill}.${part}` as MessageKey;
 // sessions-live FR-46: the selo skill beside each choice, as a session's type of work reads it (FR-29).
 const skillName = (skill: SkillId) =>
-  skill === "free" ? t("sessions.lane.free") : skill === "autonomous" ? t("sessions.lane.pilotAutonomous") : skill === "orchestrate" ? t("sessions.lane.orchestrator") : skill;
+  skill === "free" ? t("sessions.lane.free") : skill === "raw" ? "claude" : skill === "autonomous" ? t("sessions.lane.pilotAutonomous") : skill === "orchestrate" ? t("sessions.lane.orchestrator") : skill;
 const LANES: PilotLane[] = ["agent", "fastlane", "blueprint"];
 // `hint`: a card whose hint is another choice's.
 type Card = { value: SimpleCard; skill: string; icon: ReactNode; hint?: MessageKey };
@@ -96,6 +97,7 @@ const CARD_GROUPS: { group: MessageKey; isSmall: boolean; cards: Card[] }[] = [
       { value: "deliberate", skill: "pilot › blueprint", icon: <BlueprintIcon /> },
       { value: "mockup", skill: "pilot › mockup", icon: <ImageIcon /> },
       { value: "orchestrate", skill: t("sessions.lane.orchestrator"), icon: <TreeIcon />, hint: "sessions.new.skill.orchestrate.when" },
+      { value: "raw", skill: "claude", icon: <PromptIcon />, hint: "sessions.new.skill.raw.when" },
     ],
   },
 ];
@@ -207,6 +209,7 @@ export function NewSessionDialog({
   // FR-90, FR-96: the free session's exchange after the request, then an orchestrator's Selo Ops instructions
   // (`session` BR-39), said in the foot and the recap.
   const isOrchestrator = isOrchestratorForm(form);
+  const isRaw = isRawForm(form);
   const exchange = attachedExchange(form);
   const shownCommand = shownCommandOf(sent);
   // FR-61: « Modèle des orchestrateurs » for an orchestrator, « Modèle des sessions » otherwise.
@@ -269,10 +272,12 @@ export function NewSessionDialog({
     setForm(next);
     setCopied(null);
     // FR-49: only the choice the person changed is remembered, so that a preset's (FR-96, FR-102) never is.
-    if (next.mode !== form.mode || next.card !== form.card || next.newWorktree !== form.newWorktree)
+    // FR-143: « Claude Code brut » never replaces the card remembered.
+    const isCardChanged = next.card !== form.card && next.card !== "raw";
+    if (next.mode !== form.mode || isCardChanged || next.newWorktree !== form.newWorktree)
       onPrefs({
         ...(next.mode !== form.mode ? { mode: next.mode } : {}),
-        ...(next.card !== form.card ? { card: next.card } : {}),
+        ...(isCardChanged ? { card: next.card } : {}),
         ...(next.newWorktree !== form.newWorktree ? { newWorktree: next.newWorktree } : {}),
       });
   };
@@ -296,6 +301,7 @@ export function NewSessionDialog({
         title: launchTitleOf(project, form),
         isAutoMode,
         isOrchestrator,
+        ...(isRaw ? { isRaw } : {}),
         ...(exchange ? { freeSessionId: exchange.sessionId } : {}),
         ...(parent ? { parentSessionId: parent.sessionId } : {}),
         ...(launchName === undefined ? {} : { name: launchName }),
@@ -929,7 +935,7 @@ export function NewSessionDialog({
               <Recap
                 models={models && presetModel !== undefined && model !== undefined ? { options: presetModelOptions(models.claudeCodeModel, presetModel), value: optionOf(model) } : null}
                 onModel={(value) => setPickedModel(launchModelOf(value))}
-                projectName={project.name} parentLabel={parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
+                projectName={project.name} parentLabel={parent?.label ?? null} folder={target ?? project.root} isNewWorktree={isNewWorktree(form)} command={shownCommand} isAutoMode={isAutoMode} isRaw={isRaw} name={name} launch={launch} onAutoMode={changeAutoMode} onName={setName} onStart={start} />
             ) : (
               <div className={styles.body}>
                 {agentField}
@@ -992,6 +998,7 @@ function Recap({
   isNewWorktree,
   command,
   isAutoMode,
+  isRaw,
   name,
   launch,
   onAutoMode,
@@ -1009,6 +1016,8 @@ function Recap({
   isNewWorktree: boolean;
   command: string;
   isAutoMode: boolean;
+  // FR-143: bypass mode shown in the place of « Mode auto ».
+  isRaw: boolean;
   name: string;
   launch: LaunchState;
   onAutoMode(on: boolean): void;
@@ -1042,11 +1051,18 @@ function Recap({
         <RobotIcon />
         {t("sessions.recap.how")}
       </p>
-      <div className={styles.option}>
-        <Switch label={t("sessions.recap.autoMode")} checked={isAutoMode} disabled={launch.isPending} onChange={onAutoMode} />
-        <code className={styles.flag}>--permission-mode auto</code>
-        <span className={styles.hint}>{t("sessions.recap.autoModeHint")}</span>
-      </div>
+      {isRaw ? (
+        <div className={styles.option}>
+          <span className={styles.optionName}>{t("sessions.recap.raw")}</span>
+          <code className={styles.flag}>--permission-mode bypassPermissions</code>
+        </div>
+      ) : (
+        <div className={styles.option}>
+          <Switch label={t("sessions.recap.autoMode")} checked={isAutoMode} disabled={launch.isPending} onChange={onAutoMode} />
+          <code className={styles.flag}>--permission-mode auto</code>
+          <span className={styles.hint}>{t("sessions.recap.autoModeHint")}</span>
+        </div>
+      )}
       {models !== null && (
         <div className={styles.model}>
           <Field label={t("sessions.recap.model")} error={null}>

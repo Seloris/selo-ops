@@ -28,6 +28,8 @@ export interface LaunchInput {
   command: string;
   // Claude Code's auto mode instead of the person's own permission settings.
   isAutoMode: boolean;
+  // sessions-live FR-143: plain Claude Code, bypass mode and selo-flow off, in place of the auto mode.
+  isRaw?: boolean;
   // `session` BR-50: the model alias `--model` takes, null for none (Claude Code's own `model` setting, else its default).
   model: string | null;
   // `researcher` BR-03: Claude Code's tools refused to the session (`--disallowedTools`), none by default.
@@ -68,15 +70,21 @@ export function remoteControlNameOf(project: string, request: string): string {
 
 // Claude Code moves a background session to a worktree of its own before its first edit unless told otherwise: the
 // session edits the folder it starts in, as the person chose it.
-const NO_ISOLATION = JSON.stringify({ worktree: { bgIsolation: "none" } });
+const ISOLATION = { worktree: { bgIsolation: "none" } };
+const NO_ISOLATION = JSON.stringify(ISOLATION);
+
+// sessions-live FR-143: selo-flow off (its skills and hooks), selo-feed's export kept so the session is listed; the
+// one-time bypass warning skipped, since a background session has no one to accept it.
+// shortcut: the plugin's key is the one selo's marketplace gives it here (`selo`); upgrade if a project names it otherwise.
+const RAW = JSON.stringify({ ...ISOLATION, enabledPlugins: { "selo-flow@selo": false }, skipDangerousModePermissionPrompt: true });
 
 // `--bg` picks the session id itself and ignores `--session-id`.
-export function launchArgsOf({ name, command, isAutoMode, model, disallowedTools = [] }: Omit<LaunchInput, "cwd">): string[] {
+export function launchArgsOf({ name, command, isAutoMode, isRaw = false, model, disallowedTools = [] }: Omit<LaunchInput, "cwd">): string[] {
   return [
     "--bg",
     ...["--remote-control", name],
-    ...["--settings", NO_ISOLATION],
-    ...(isAutoMode ? ["--permission-mode", "auto"] : []),
+    ...["--settings", isRaw ? RAW : NO_ISOLATION],
+    ...(isRaw ? ["--permission-mode", "bypassPermissions"] : isAutoMode ? ["--permission-mode", "auto"] : []),
     ...(model === null ? [] : ["--model", model]),
     // `--disallowedTools` is variadic: as a separate argument it would take the command as one more tool, the session
     // then starting idle with no prompt (« Bloquée au démarrage », a research never answered).

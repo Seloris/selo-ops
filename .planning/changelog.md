@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.90 — 2026-11-23
+
+- Ajouté — « Nouvelle session » propose « Claude Code brut » : ta demande part telle quelle à Claude Code seul, sans workflow selo et sans aucune demande de permission.
+
 ## 0.89 — 2026-11-23
 
 - Modifié — Le moniteur de bugs ne travaille plus que sur demande : « Noter le bug », « Faire un retour » « Bug » ou un clic sur sa ligne dans Sessions live le démarrent s'il ne tourne pas. L'analyse de chaque session « Job done » devient un réglage à part, « Moniteur de bugs : écoute des sessions », et l'agent s'allume et s'éteint depuis sa ligne. ([blueprint](blueprints/2026-11-23-bug-monitor-listening.md))

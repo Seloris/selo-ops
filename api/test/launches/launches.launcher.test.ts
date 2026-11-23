@@ -61,6 +61,15 @@ describe("launchArgsOf", () => {
     // Assert
     expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", NO_ISOLATION, "--permission-mode", "auto", "/selo-flow:pilot Ajoute un tag"]);
   });
+
+  it("starts « Claude Code brut » in bypass mode, selo-flow off and the bypass warning skipped, « Mode auto » ignored", () => {
+    // Act
+    const args = launchArgsOf({ ...input, command: "Ajoute un tag", isAutoMode: true, isRaw: true });
+
+    // Assert
+    const raw = '{"worktree":{"bgIsolation":"none"},"enabledPlugins":{"selo-flow@selo":false},"skipDangerousModePermissionPrompt":true}';
+    expect(args).toEqual(["--bg", "--remote-control", "ledger-api · Ajoute un tag", "--settings", raw, "--permission-mode", "bypassPermissions", "Ajoute un tag"]);
+  });
 });
 
 describe("launchArgsOf with a model", () => {

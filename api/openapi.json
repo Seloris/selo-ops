@@ -2156,6 +2156,9 @@
           "isAutoMode": {
             "type": "boolean"
           },
+          "isRaw": {
+            "type": "boolean"
+          },
           "source": {
             "type": "object",
             "properties": {

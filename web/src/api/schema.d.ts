@@ -5241,6 +5241,7 @@ export interface components {
             command: string;
             title: string;
             isAutoMode: boolean;
+            isRaw?: boolean;
             source?: {
                 sessionId: string;
                 runId: string;

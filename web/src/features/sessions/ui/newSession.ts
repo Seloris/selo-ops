@@ -28,8 +28,9 @@ export const recetteOf = (mode: RecetteMode, text: string, model: LaunchModel | 
 export type Mode = "simple" | "advanced";
 // sessions-live FR-45: « Réfléchir » — « Question / recherche » the request alone, « Me faire challenger » the grill;
 // « Développer » — « Rapide », « Prendre le temps », « Maquetter d'abord » the pilot on a lane, « Plusieurs sujets » an
-// orchestrator (FR-90).
-export type SimpleCard = "question" | "grill" | "quick" | "deliberate" | "mockup" | "orchestrate";
+// orchestrator (FR-90), « Claude Code brut » plain Claude Code (FR-143).
+export type SimpleCard = "question" | "grill" | "quick" | "deliberate" | "mockup" | "orchestrate" | "raw";
+// FR-49, FR-143: the cards remembered; « Claude Code brut » never is.
 const SIMPLE_CARDS: SimpleCard[] = ["question", "grill", "quick", "deliberate", "mockup", "orchestrate"];
 // The pilot's lane flag each « Développer » card gives.
 const PILOT_FLAGS: Partial<Record<SimpleCard, string>> = { quick: "fastlane", deliberate: "blueprint", mockup: "mockup" };
@@ -39,12 +40,13 @@ export const isPilotCard = (card: SimpleCard) => PILOT_FLAGS[card] !== undefined
 // sessions-live FR-46: what the « Avancé » mode offers, in its groups and order.
 // `autonomous`: « Confier à l'agent », the pilot with `--questions none`; `pilot`: « Laisser selo choisir la voie ».
 // `orchestrate`: « Orchestrer », the request alone, Selo Ops adding its orchestrator instructions (FR-90).
-export type SkillId = "autonomous" | "orchestrate" | "pilot" | "fastlane" | "mockup" | "blueprint" | "build" | "grill" | "review" | "try" | "free";
+// `raw`: « Claude Code brut », the request alone, run by plain Claude Code (FR-143).
+export type SkillId = "autonomous" | "orchestrate" | "pilot" | "fastlane" | "mockup" | "blueprint" | "build" | "grill" | "review" | "try" | "free" | "raw";
 export type SkillGroup = "do" | "check" | "free";
 export const SKILL_GROUPS: { group: SkillGroup; skills: SkillId[] }[] = [
   { group: "do", skills: ["autonomous", "orchestrate", "pilot", "fastlane", "mockup", "blueprint", "build"] },
   { group: "check", skills: ["grill", "review", "try"] },
-  { group: "free", skills: ["free"] },
+  { group: "free", skills: ["free", "raw"] },
 ];
 
 export type PilotLane = "agent" | "fastlane" | "blueprint";
@@ -205,6 +207,8 @@ function pilotCommand(f: NewSessionForm): string {
 }
 
 // FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).
+// FR-143: plain Claude Code, in bypass mode with selo-flow off (`session` BR-24).
+export const isRawForm = (f: NewSessionForm) => (f.mode === "advanced" ? f.skill === "raw" : f.card === "raw");
 export const isOrchestratorForm = (f: NewSessionForm) => (f.mode === "advanced" ? f.skill === "orchestrate" : f.card === "orchestrate");
 // FR-96, FR-133: a blueprint in the request's place.
 const replacesRequest = (f: NewSessionForm) => (f.mode === "simple" ? isPilotCard(f.card) && f.resume?.kind === "blueprint" : usesBlueprint(f));
@@ -294,7 +298,7 @@ const simpleCommand = (f: NewSessionForm) => (hasGrill(f) ? `${grillOf(f)} — o
 export function commandOf(f: NewSessionForm): string {
   if (f.mode === "simple") return simpleCommand(f);
   const subject = usesBlueprint(f) ? (f.blueprintFile ?? "") : withAttachments(f, [f.request.trim(), ...f.touches.map((file) => `@${file}`)]);
-  if (f.skill === "free" || f.skill === "orchestrate") return subject;
+  if (f.skill === "free" || f.skill === "orchestrate" || f.skill === "raw") return subject;
   // FR-47: « Confier à l'agent » goes to the end with no question.
   const questions = f.skill === "autonomous" ? ["--questions none"] : [];
   return joined([`/selo-flow:${seloSkillOf(f.skill)}`, subject, ...flagsOf(f).map((flag) => `— ${flag}`), ...questions]);
@@ -360,6 +364,8 @@ export interface LaunchRequest {
   command: string;
   title: string;
   isAutoMode: boolean;
+  // FR-143: « Claude Code brut », bypass mode and selo-flow off, « Mode auto » then ignored.
+  isRaw?: boolean;
   // FR-90: an orchestrator, its instructions added by Selo Ops after the command (`session` BR-39).
   isOrchestrator?: boolean;
   // FR-96: the free session whose exchange the session starts from (`session` BR-43).

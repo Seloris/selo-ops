@@ -188,6 +188,21 @@ describe("POST /v1/projects/:id/sessions", () => {
     expect(ctx.launches[0]?.isAutoMode).toBe(true);
   });
 
+  it("passes « Claude Code brut » on, and nothing of it otherwise", async () => {
+    // Arrange
+    const { root, id } = seedProject();
+    await turnCliOn();
+
+    // Act
+    const res = await launch(id, body(root, { command: "Ajoute un tag", isRaw: true }));
+    await launch(id, body(root));
+
+    // Assert
+    expect(res.status).toBe(201);
+    expect(ctx.launches[0]?.isRaw).toBe(true);
+    expect(ctx.launches[1]).not.toHaveProperty("isRaw");
+  });
+
   it("starts the session in a worktree of the project, as the export spells its folder", async () => {
     // Arrange
     const { root, id } = seedProject();

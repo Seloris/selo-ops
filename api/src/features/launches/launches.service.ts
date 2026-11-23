@@ -143,7 +143,7 @@ export function createLaunchService({
     try {
       const { request, options } = exchange === null ? { request: input.command, options: null } : optionsApart(input.command);
       const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
-      ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, model, ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
+      ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, ...(input.isRaw === true ? { isRaw: true } : {}), model, ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
     } catch (error) {
       // The detail is Claude Code's own words alone: the page gives the cause in its own language (FR-62).
       if (error instanceof LaunchError && error.code === "missing-binary") throw new AppError(502, "claude_not_found", error.detail ?? "");
