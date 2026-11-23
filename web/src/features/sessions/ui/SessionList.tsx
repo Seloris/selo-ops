@@ -53,6 +53,8 @@ export interface SessionActions {
   onOpenBugs: () => void;
   // sessions-live FR-103: the agents' switch and reset, on their rows.
   agents: AgentActions;
+  // sessions-live FR-141: by landed session, the landing shown as a compact line under its row (`landingLinesOf`).
+  landingLines: ReadonlyMap<string, Session>;
 }
 
 // sessions-live FR-91: the list's trees — each row's depth and children —, the parents folded, and their fold.
@@ -208,6 +210,8 @@ export function SessionList({
           )}
           <InlineReplyField session={s} place="row" reply={actions.inlineReply} />
         </div>
+        {/* FR-141: the release train that landed it, a line of its own card, no child of it. */}
+        {actions.landingLines.has(s.id) && <AttachedLine session={actions.landingLines.get(s.id)!} depth={depth} now={now} selectedId={selectedId} actions={actions} pickedIds={pickedIds} />}
         {tree && (childCount > 0 || archivedCount > 0) && (
           <div className={styles.foldRow}>
             <FoldButton

@@ -142,6 +142,18 @@ export function landingLineOf(s: Session, sessions: readonly Session[]): Landing
   return by ? { kind: "landed", session: by } : null;
 }
 
+// sessions-live FR-141: by landed session, its landing not archived when that landing's parent is another session (a
+// release train under its dev agent): a compact line under the landed session's row, outside the tree (no count, no rank).
+export function landingLinesOf(sessions: readonly Session[]): Map<string, Session> {
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const lines = new Map<string, Session>();
+  for (const s of sessions) {
+    const landing = s.landedBy === null ? undefined : byId.get(s.landedBy);
+    if (landing?.isLanding && !landing.isArchived && landing.parentId !== s.id) lines.set(s.id, landing);
+  }
+  return lines;
+}
+
 export interface Counts {
   open: number;
   projects: number;

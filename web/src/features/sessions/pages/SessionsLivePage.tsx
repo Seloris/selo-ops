@@ -36,6 +36,7 @@ import {
   isLaunch,
   isOpen,
   landingLineOf,
+  landingLinesOf,
   openCountByProject,
   unfoldedSessions,
   type Block,
@@ -321,6 +322,7 @@ export function SessionsLivePage() {
   const clampedSide = (width: number) => (isFullscreen ? clampColumns(MIN_LIST_COLUMN, width, workWidth() + MIN_LIST_COLUMN + GRIP_COLUMN) : clampColumns(listWidth, width, workWidth())).side;
 
   const sessions = useMemo(() => withLocalNextLaunches(query.data?.sessions ?? [], localLaunches), [query.data, localLaunches]);
+  const landingLines = useMemo(() => landingLinesOf(sessions), [sessions]);
   const projects = useMemo(() => query.data?.projects ?? [], [query.data]);
   const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
@@ -911,6 +913,7 @@ export function SessionsLivePage() {
     monitorBugs: monitorCount(bugs.data),
     onOpenBugs: () => void navigate("/bugs"),
     agents: agentActions,
+    landingLines,
   };
 
   // The checked projects; null while none is unchecked (every project, the ones to come included).

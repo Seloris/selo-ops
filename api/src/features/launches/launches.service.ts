@@ -169,8 +169,10 @@ export function createLaunchService({
     // `dev-agent` BR-08: selo work of a project with a dev agent, started with no parent, goes under it, not free in its checkout.
     // shortcut: any command naming a work skill counts, the person's own « Nouvelle session » included; upgrade if seen.
     const isFreeWork = !isDevAgent && !input.parentSessionId && input.source === undefined && input.landing === undefined && WORK_COMMAND.test(input.command);
-    const devAgentParent = isFreeWork ? await devAgentOf(projectId) : null;
-    const parentId = input.parentSessionId || input.source?.sessionId || devAgentParent || undefined;
+    // `session` BR-56: a release train goes under the dev agent before any parent its launch names, which it then sends its
+    // events to (BR-41); with no dev agent, or one switched off, the named parent.
+    const devAgentParent = isFreeWork || isTrain ? await devAgentOf(projectId) : null;
+    const parentId = (isTrain ? devAgentParent : null) || input.parentSessionId || input.source?.sessionId || devAgentParent || undefined;
     if (sessionId !== null && parentId !== undefined) {
       try {
         await parents.save({ sessionId, parentId, how: input.parentSessionId || devAgentParent ? "named" : "next", linkedAt: clock.now() });
@@ -197,7 +199,7 @@ export function createLaunchService({
     }
     // `session` BR-47: the landing, the session it lands, that one looked up at later reads while the export does not
     // show it, and the session that developed the work, its parent on the list, the launcher's link above kept for its
-    // events (BR-41); a train one record per entry, its parent the one its launch named (BR-56); the session started
+    // events (BR-41); a train one record per entry, its parent the dev agent's or the one its launch named (BR-56); the session started
     // whatever the record does.
     if (sessionId !== null) {
       for (const [index, e] of landed.entries()) {

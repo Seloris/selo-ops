@@ -972,6 +972,56 @@ describe("dev agent", () => {
           expect(unknown.status).toBe(404);
           expect(ctx.launches).toEqual([]);
         });
+
+        // `session` BR-56: a train naming no parent goes under the project's dev agent, which it sends its events to.
+        it("records the project's dev agent as the train's named parent, its « Job done » queued for the dev agent", async () => {
+          // Arrange
+          await arrange();
+          twoEntries();
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7e3a", sessionId: TRAIN_ID }));
+          await launchTrain([WORKTREE, OTHER]).expect(201);
+          const train = file(TRAIN_ID, "working");
+          const watch = ctx.watch();
+          await watch.tick();
+
+          // Act
+          const during = await list();
+          move(train, "job-done");
+          await watch.tick();
+
+          // Assert
+          expect(await ctx.db.select({ parentId: sessionParents.parentId, how: sessionParents.how }).from(sessionParents).where(eq(sessionParents.sessionId, TRAIN_ID))).toEqual([{ parentId: DEV_ID, how: "named" }]);
+          expect(during.find((s) => s.id === TRAIN_ID)).toMatchObject({ isLanding: true, parentId: DEV_ID });
+          expect((await queued())[DEV_ID]?.filter((e) => e.sessionId === TRAIN_ID)).toEqual([expect.objectContaining({ state: "job-done" })]);
+        });
+
+        it("records no parent for a train while the dev agent is switched off", async () => {
+          // Arrange
+          await arrange();
+          twoEntries();
+          await ctx.db.insert(appSettings).values({ key: "disabledAgents", value: { [projectId]: ["devAgent"] } });
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7e3a", sessionId: TRAIN_ID }));
+
+          // Act
+          await launchTrain([WORKTREE, OTHER]).expect(201);
+
+          // Assert
+          expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, TRAIN_ID))).toEqual([]);
+        });
+
+        it("leaves a single landing launched with no parent as it was, under no dev agent", async () => {
+          // Arrange
+          await arrange();
+          twoEntries();
+          const LANDING_ID = "6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936";
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+
+          // Act
+          await request(ctx.app).post(`/v1/projects/${projectId}/landings/${OTHER}/launch`).expect(201);
+
+          // Assert
+          expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, LANDING_ID))).toEqual([]);
+        });
       });
 
       // `dev-agent` BR-03: parallel children's entries wait for « Tout merger », never sent as a train.

@@ -52,11 +52,16 @@ export function SessionCards({
   const cards = sessions.flatMap((s, i) => {
     if (depthOf(s) > 0) return [];
     const next = sessions.findIndex((o, j) => j > i && depthOf(o) === 0);
-    return [{ s, subSessions: sessions.slice(i + 1, next === -1 ? undefined : next) }];
+    // sessions-live FR-141: the release train that landed it, one line of its card, first.
+    const tree = sessions.slice(i + 1, next === -1 ? undefined : next);
+    // Not when the card's tree holds it already (a train under a session of that tree): one line, one key.
+    const line = actions.landingLines.get(s.id);
+    const train = line && !tree.some((o) => o.id === line.id) ? line : undefined;
+    return [{ s, train, subSessions: [...(train ? [train] : []), ...tree] }];
   });
   return (
     <ul className={styles.grid}>
-      {cards.map(({ s, subSessions }) => {
+      {cards.map(({ s, train, subSessions }) => {
         const awaited = awaitedOf(s);
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
         const next = nextCommand(s);
@@ -134,7 +139,7 @@ export function SessionCards({
             </button>
             {subSessions.length > 0 && (
               <div className={styles.command}>
-                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} />
+                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, c === train ? 0 : depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} />
               </div>
             )}
             {hasNotifySwitch(s, actions.flags) && (

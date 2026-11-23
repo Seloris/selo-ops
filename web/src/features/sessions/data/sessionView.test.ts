@@ -5,6 +5,7 @@ import {
   type Agent,
   isLaunch,
   landingLineOf,
+  landingLinesOf,
   landedVersionOf,
   treeGuides,
   treeCards,
@@ -899,6 +900,31 @@ describe("landingLineOf (sessions-live FR-105)", () => {
     const s = buildSession({ landingEntry: { worktree: "size-guide", status: "failed" } });
     expect(landingLineOf(s, [s])).toEqual({ kind: "entry", worktree: "size-guide", status: "failed" });
     expect(landingLineOf(buildSession(), [])).toBeNull();
+  });
+});
+
+describe("landingLinesOf (sessions-live FR-141)", () => {
+  const agent = buildSession({ id: "agent", isDevAgent: true, isOrchestrator: true });
+  const train = buildSession({ id: "train", isLanding: true, parentId: "agent", state: "working" });
+  const first = buildSession({ id: "first", landedBy: "train" });
+  const second = buildSession({ id: "second", landedBy: "train" });
+
+  it("shows a train under each session it lands, nested once under its dev agent, counted nowhere else", () => {
+    const sessions = [agent, train, first, second];
+    const lines = landingLinesOf(sessions);
+    expect([...lines.entries()].map(([id, l]) => [id, l.id])).toEqual([["first", "train"], ["second", "train"]]);
+    const { sessions: rows, nodes } = nestSessions(sessions);
+    expect(rows.filter((s) => s.id === "train")).toHaveLength(1);
+    expect(nodes.get("train")?.depth).toBe(1);
+    expect(nodes.get("first")?.childCount).toBe(0);
+    expect(nodes.get("second")?.childCount).toBe(0);
+  });
+
+  it("shows none once the train is archived, nor for a landing under the session it lands", () => {
+    expect(landingLinesOf([agent, { ...train, isArchived: true }, first]).size).toBe(0);
+    const landing = buildSession({ id: "land", isLanding: true, parentId: "dev" });
+    expect(landingLinesOf([buildSession({ id: "dev", landedBy: "land" }), landing]).size).toBe(0);
+    expect(landingLinesOf([buildSession({ landedBy: "gone" })]).size).toBe(0);
   });
 });
 
