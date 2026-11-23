@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { isPinned, type InstalledPlugin, type Session } from "../data/sessionView.ts";
+import { ActionFailure } from "../data/actionFailure.ts";
 import {
   actionErrorText,
   ageDisplay,
   archiveConfirmOf,
   bulkArchiveConfirmOf,
+  mergeArchiveToastOf,
   awaitedOf,
   blockerHint,
   blockerLabel,
@@ -875,5 +877,17 @@ describe("an agent's states (`dev-agent` BR-09, `bug-monitor` BR-13)", () => {
     expect(stateLabel(waiting)).toBe("En attente");
     expect(stateLabel(buildSession({ state: "turn-ended" }))).toBe("Tour terminé");
     expect(stateLabel(buildSession({ state: "stopped", isStopped: true }))).toBe("Arrêtée");
+  });
+});
+
+describe("mergeArchiveToastOf (sessions-live FR-144, workbench FR-51)", () => {
+  it("counts the sessions archived", () => {
+    expect(mergeArchiveToastOf({ done: ["a", "b"], failed: [] })).toEqual({ title: "2 sessions archivées", hint: "Elles quittent la liste ; tu les retrouves dans « Archivées », en bas de la page.", isFailed: false });
+    expect(mergeArchiveToastOf({ done: ["a"], failed: [] })).toEqual({ title: "1 session archivée", hint: "Elle quitte la liste ; tu la retrouves dans « Archivées », en bas de la page.", isFailed: false });
+  });
+
+  it("counts the failures, the first one's reason as hint", () => {
+    const toast = mergeArchiveToastOf({ done: ["a"], failed: [{ id: "b", error: new ActionFailure(null, "Disque plein") }, { id: "c", error: new Error("x") }] });
+    expect(toast).toEqual({ title: "Archivées : 1 · en échec : 2", hint: "Disque plein", isFailed: true });
   });
 });

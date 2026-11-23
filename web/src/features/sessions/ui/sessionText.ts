@@ -4,6 +4,8 @@ import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isTodo, landingWorktreeOf, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
+import { ActionFailure } from "../data/actionFailure.ts";
+import type { BulkArchiveResult } from "../data/useArchiveSessionsMutation.ts";
 
 // The words and tones a session shows, shared by its row, its card and its detail.
 
@@ -334,6 +336,14 @@ export function bulkArchiveConfirmOf(sessions: Session[], isPinned: (s: Session)
   };
 }
 
+// sessions-live FR-79, FR-144, workbench FR-51: the toasts of an archive of several sessions; a failure's hint is the
+// first failure's reason alone.
+export function mergeArchiveToastOf({ done, failed }: BulkArchiveResult): { title: string; hint: string; isFailed: boolean } {
+  const [first] = failed;
+  if (!first) return { title: tn("sessions.toast.bulkArchived", done.length), hint: t(done.length === 1 ? "sessions.toast.archivedHint" : "sessions.toast.bulkArchivedHint"), isFailed: false };
+  return { title: t("sessions.toast.bulkPartial", { done: done.length, failed: failed.length }), hint: archiveErrorText(first.error), isFailed: true };
+}
+
 // The codes a stop, or an archive that stops, answers with (`session` BR-26); any other code keeps the problem's detail.
 const ACTION_ERRORS: ReadonlySet<string> = new Set(["stop_timeout", "claude_not_found", "stop_failed", "not_cli_session", "already_stopped", "no_job_id", "session_closed"]);
 
@@ -342,6 +352,9 @@ export function actionErrorText(code: string | null, detail: string): string {
   if (code !== null && ACTION_ERRORS.has(code)) return t(`sessions.stopError.${code}` as MessageKey, { detail });
   return detail || t("sessions.toast.failedUnknown");
 }
+
+// sessions-live FR-64, FR-65: why an action failed, from any error.
+export const archiveErrorText = (error: Error) => (error instanceof ActionFailure ? actionErrorText(error.code, error.message) : error.message || t("sessions.toast.failedUnknown"));
 
 // sessions-live FR-19: the version of the plugin that wrote the session's export file.
 export const writtenByText = (s: Session) =>

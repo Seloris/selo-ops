@@ -13,7 +13,7 @@ import { isReply, multiActionStates, multiErrorText, type MultiAction } from "..
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
-import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { t } from "../../../shared/lib/i18n/index.ts";
 import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { useNow } from "../../../shared/lib/useNow.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
@@ -37,6 +37,8 @@ import {
   isOpen,
   landingLineOf,
   landingLinesOf,
+  mergeArchiveBatchesOf,
+  mergedSessionsOf,
   openCountByProject,
   unfoldedSessions,
   type Block,
@@ -114,7 +116,7 @@ import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
-import { actionErrorText, age, archiveConfirmOf, bulkArchiveConfirmOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
+import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
 import { frontOf, type Front } from "../ui/detailSwitch.ts";
 import { comboOf, shortcutOf, shortcutParts } from "../../settings/ui/shortcut.ts";
@@ -334,6 +336,8 @@ export function SessionsLivePage() {
   const logos = logosQuery.data;
   const projectLogo = useCallback((id: string) => <LogoTile logo={logoOf(projectName(id), logos?.[id])} size="xs" name={projectName(id)} />, [logos, projectName]);
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
+  // sessions-live FR-144, `session` BR-58: what « Archiver le merge » takes, for a landing session.
+  const mergedOfSelected = selected?.isLanding ? mergedSessionsOf(sessions, flags.isPinned, selected) : [];
   // sessions-live FR-130: the researcher whose panel shows in the detail's place, while no session does.
   const researcherId = params.get("researcher");
   const researcherAgent = selected === null && researcherId !== null ? query.data?.agents.find((a) => a.kind === "researcher" && a.targetId === researcherId) : undefined;
@@ -500,7 +504,7 @@ export function SessionsLivePage() {
   };
 
   // A stop refused or failed says why in the page's words (sessions-live FR-64, FR-65).
-  const errorText = (error: Error) => (error instanceof ActionFailure ? actionErrorText(error.code, error.message) : error.message || t("sessions.toast.failedUnknown"));
+  const errorText = archiveErrorText;
   const failed = (error: Error) => showToast({ title: t("sessions.toast.failed"), hint: errorText(error), tone: "danger" });
 
   const archiveNow = (id: string) =>
@@ -1119,22 +1123,35 @@ export function SessionsLivePage() {
   // stay picked, the mode on, so that they can be tried again.
   const archivePicked = (list: Session[]) =>
     archiveMany.mutate(
-      list.map((s) => s.id),
+      [list.map((s) => s.id)],
       {
-        onSuccess: ({ done, failed: failures }) => {
+        onSuccess: (result) => {
           setBulkAsked(null);
-          const [first] = failures;
+          const [first] = result.failed;
           if (!first) {
             setPicked(null);
-            showToast({ title: tn("sessions.toast.bulkArchived", done.length), hint: t(done.length === 1 ? "sessions.toast.archivedHint" : "sessions.toast.bulkArchivedHint") });
+            const toast = mergeArchiveToastOf(result);
+            showToast({ title: toast.title, hint: toast.hint });
             return;
           }
+          const { done, failed: failures } = result;
           setPicked(new Set(failures.map((f) => f.id)));
           showToast({
             title: t("sessions.toast.bulkPartial", { done: done.length, failed: failures.length }),
             hint: t("sessions.toast.bulkPartialHint", { reason: errorText(first.error) }),
             tone: "danger",
           });
+        },
+      },
+    );
+  // sessions-live FR-144: the merged sessions of a landing, archived at once, no confirmation.
+  const archiveMerge = (list: Session[]) =>
+    archiveMany.mutate(
+      mergeArchiveBatchesOf(list),
+      {
+        onSuccess: (result) => {
+          const toast = mergeArchiveToastOf(result);
+          showToast({ title: toast.title, hint: toast.hint, ...(toast.isFailed ? { tone: "danger" as const } : {}) });
         },
       },
     );
@@ -1498,6 +1515,7 @@ export function SessionsLivePage() {
             subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
             landing={{ line: landingLineOf(selected, sessions), entryTo: workbenchEntryOf(selected) }}
+            archiveMerge={mergedOfSelected.length === 0 ? null : { count: mergedOfSelected.length, isPending: archiveMany.isPending, onArchive: () => archiveMerge(mergedOfSelected) }}
             recapCard={
               recap !== null &&
               recapProjectId !== null && (

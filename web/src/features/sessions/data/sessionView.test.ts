@@ -6,6 +6,8 @@ import {
   isLaunch,
   landingLineOf,
   landingLinesOf,
+  mergeArchiveBatchesOf,
+  mergedSessionsOf,
   landedVersionOf,
   treeGuides,
   treeCards,
@@ -1071,5 +1073,45 @@ describe("research and recette sessions (`researcher` BR-05, sessions-live FR-09
     // Assert
     expect(ids(block!.sessions)).toEqual(["m", "d", "q"]);
     expect(isAlwaysPinned(sessions[1]!)).toBe(true);
+  });
+});
+
+describe("mergedSessionsOf (`session` BR-58)", () => {
+  const notPinned = () => false;
+  const ids = (list: Session[]) => list.map((s) => s.id);
+  const agent = buildSession({ id: "agent", isDevAgent: true, isOrchestrator: true, state: "turn-ended" });
+  const train = buildSession({ id: "train", isLanding: true, parentId: "agent", state: "job-done" });
+  const first = buildSession({ id: "first", landedBy: "train", state: "job-done" });
+  const second = buildSession({ id: "second", landedBy: "train", state: "turn-ended" });
+
+  it("keeps a done landing and each work it landed, a train's included, never its dev agent", () => {
+    const sessions = [agent, train, first, second];
+    expect(ids(mergedSessionsOf(sessions, notPinned))).toEqual(["train", "first", "second"]);
+    expect(ids(mergedSessionsOf(sessions, notPinned, train))).toEqual(["train", "first", "second"]);
+  });
+
+  it("drops archived, pinned, unfinished or « Arrêtée » sessions, each on its own", () => {
+    const sessions = [train, { ...first, isArchived: true }, { ...second, state: "awaiting-answer" as const }, buildSession({ id: "stopped", landedBy: "train", state: "stopped" }), buildSession({ id: "run", landedBy: "train", state: "working" })];
+    expect(ids(mergedSessionsOf(sessions, notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, first], (s) => s.id === "train"))).toEqual(["first"]);
+  });
+
+  it("keeps a landed session whose entry is still « Prêt » or « Échec », or whose landing has not ended", () => {
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "ready" } }], notPinned))).toEqual(["train"]);
+    expect(ids(mergedSessionsOf([train, { ...first, landingEntry: { worktree: "w", status: "failed" } }], notPinned))).toEqual(["train"]);
+    expect(mergedSessionsOf([{ ...train, state: "working" }, first], notPinned)).toEqual([]);
+    expect(mergedSessionsOf([{ ...train, state: "stopped" }, first], notPinned)).toEqual([]);
+    expect(mergedSessionsOf([buildSession({ landedBy: "gone", state: "job-done" })], notPinned)).toEqual([]);
+  });
+
+  it("scopes the detail's to its landing", () => {
+    const other = buildSession({ id: "other", isLanding: true, state: "job-done" });
+    const sessions = [train, first, other, buildSession({ id: "third", landedBy: "other", state: "job-done" })];
+    expect(ids(mergedSessionsOf(sessions, notPinned, other))).toEqual(["other", "third"]);
+    expect(ids(mergedSessionsOf(sessions, notPinned))).toEqual(["train", "first", "other", "third"]);
+  });
+
+  it("archives the works before their landings", () => {
+    expect(mergeArchiveBatchesOf([train, first, second])).toEqual([["first", "second"], ["train"]]);
   });
 });

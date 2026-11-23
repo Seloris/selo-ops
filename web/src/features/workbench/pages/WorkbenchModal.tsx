@@ -50,7 +50,10 @@ import {
 } from "../data/useWorkbench.ts";
 import { useCreateTicketMutation, useLaunchTicketMutation, useResearchTicketMutation, useSuggestTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
 import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
-import type { AgentKind } from "../../sessions/data/sessionView.ts";
+import { mergeArchiveBatchesOf, mergedSessionsOf, type AgentKind } from "../../sessions/data/sessionView.ts";
+import { useSessionFlags } from "../../sessions/data/useSessionFlags.ts";
+import { useArchiveSessionsMutation } from "../../sessions/data/useArchiveSessionsMutation.ts";
+import { mergeArchiveToastOf } from "../../sessions/ui/sessionText.ts";
 import { agentName } from "../../sessions/ui/agentsStrip.ts";
 import { bugAnalysisErrorText, isBugMonitorOff } from "../../sessions/ui/bugAnalysis.ts";
 import type { AgentPicker } from "../../sessions/ui/NewSessionDialog.tsx";
@@ -112,6 +115,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const journalId = useId();
   const navigate = useNavigate();
   const sessions = useSessionsQuery();
+  const flags = useSessionFlags();
+  const archiveMany = useArchiveSessionsMutation();
   const settings = useProjectSettingsQuery(projectId);
   const launchLanding = useLaunchLandingMutation(projectId);
   const launchTrain = useLaunchTrainMutation(projectId);
@@ -288,6 +293,18 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       onSuccess: () => showToast(t("workbench.train.toast", { count: worktrees.length }), "done"),
       onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
     });
+  // `workbench` FR-51: the project's merged sessions (`session` BR-58), archived at once, no confirmation.
+  const merged = mergedSessionsOf(sessions.data?.sessions.filter((s) => s.projectId === projectId) ?? [], flags.isPinned);
+  const archiveMerged = () =>
+    archiveMany.mutate(
+      mergeArchiveBatchesOf(merged),
+      {
+        onSuccess: (result) => {
+          const toast = mergeArchiveToastOf(result);
+          showToast(toast.title, toast.isFailed ? "danger" : "done", toast.hint);
+        },
+      },
+    );
   // `workbench` FR-06: a folder that cannot be opened says why in a toast.
   const openWorktree = (e: LandingEntry) => openFolder.mutate(e.worktree, { onError: (error) => showToast(t("workbench.detail.openFailed", { reason: errorText(codeOf(error)) }), "danger") });
   // `workbench` FR-07: removed, the detail closes; a failed removal keeps the question with its error.
@@ -422,6 +439,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
             isLandingRunning={landings.data.isLandingRunning}
             isTrainPending={launchTrain.isPending || launchLanding.isPending}
             onTrain={startTrain}
+            archive={{ count: merged.length, isPending: archiveMany.isPending, onArchive: archiveMerged }}
             actionsOf={(e) => <LaunchButton launch={launchAvailability(e, landings.data?.isLandingRunning)} isPending={launchLanding.isPending} onLaunch={() => startLanding(e.worktree)} />}
           />
         )}

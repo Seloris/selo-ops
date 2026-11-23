@@ -255,6 +255,7 @@ export function LandingQueue({
   isLandingRunning,
   isTrainPending,
   onTrain,
+  archive,
 }: {
   running: RunningLanding;
   waiting: LandingEntry[];
@@ -262,11 +263,13 @@ export function LandingQueue({
   isLandingRunning: boolean;
   isTrainPending: boolean;
   onTrain(worktrees: string[]): void;
+  // FR-51: the project's merged sessions to archive (`session` BR-58).
+  archive: { count: number; isPending: boolean; onArchive(): void };
 }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [isOpen, setOpen] = useState(false);
   const count = queueCount(running, waiting);
-  if (count === 0) {
+  if (count === 0 && archive.count === 0) {
     // An emptied queue never reopens its pop-up on the next entry.
     if (isOpen) setOpen(false);
     return null;
@@ -287,7 +290,7 @@ export function LandingQueue({
         trigger={
           <>
             {running !== null && <StatusDot tone="pulse" />}
-            {t("workbench.queue.indicator", { count })}
+            {count === 0 ? t("workbench.queue.title") : t("workbench.queue.indicator", { count })}
           </>
         }
         size="sm"
@@ -305,6 +308,11 @@ export function LandingQueue({
               {t("workbench.queue.title")}
             </h3>
             <span className={styles.queueActions}>
+              {archive.count > 0 && (
+                <Button size="sm" disabled={archive.isPending} onClick={archive.onArchive}>
+                  {t("workbench.queue.archive", { count: archive.count })}
+                </Button>
+              )}
               {waiting.length > 0 && (
                 <Button variant="primary" size="sm" disabled={isLandingRunning || isTrainPending} title={isLandingRunning ? t("workbench.launch.running") : undefined} onClick={() => onTrain(train)}>
                   {t(isSelection ? "workbench.train.selection" : "workbench.train.all", { count: train.length })}

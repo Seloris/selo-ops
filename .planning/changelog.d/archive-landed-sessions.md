@@ -1,0 +1,1 @@
+- Ajouté — Une fois un merge terminé, « Archiver le merge » dans le détail de la session de merge et « Archiver les sessions mergées » dans « File de merge » du Dashboard Projet archivent d'un clic les sessions mergées et terminées, épinglées et arrêtées mises à part. ([blueprint](blueprints/2026-11-23-archive-landed-sessions.md))

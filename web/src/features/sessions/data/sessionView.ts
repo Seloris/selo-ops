@@ -154,6 +154,24 @@ export function landingLinesOf(sessions: readonly Session[]): Map<string, Sessio
   return lines;
 }
 
+// `session` BR-58: a session ended in « Job done » or « Tour terminé ».
+const isEnded = (s: Session) => stateOf(s) === "job-done" || stateOf(s) === "turn-ended";
+
+// `session` BR-58: the merged sessions the archive of a merge takes (sessions-live FR-144 with `landing`, workbench FR-51
+// without): a landing ended so, and each session it landed whose entry is gone, each one ended itself, neither archived
+// nor pinned.
+export function mergedSessionsOf(sessions: readonly Session[], isPinned: (s: Session) => boolean, landing?: Session): Session[] {
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const endedLanding = (s: Session | undefined) => s !== undefined && s.isLanding && isEnded(s);
+  const isMerged = (s: Session) => (s.isLanding ? isEnded(s) : s.landedBy !== null && s.landingEntry === null && endedLanding(byId.get(s.landedBy)));
+  const inScope = (s: Session) => landing === undefined || s.id === landing.id || s.landedBy === landing.id;
+  return sessions.filter((s) => inScope(s) && isMerged(s) && isEnded(s) && !s.isArchived && !isPinned(s));
+}
+
+// sessions-live FR-144, workbench FR-51: the works archived before their landings, so that FR-121's cascade never
+// races a landing's own archive: a landing archived by these buttons is its own archive.
+export const mergeArchiveBatchesOf = (merged: readonly Session[]): string[][] => [merged.filter((s) => !s.isLanding).map((s) => s.id), merged.filter((s) => s.isLanding).map((s) => s.id)];
+
 export interface Counts {
   open: number;
   projects: number;

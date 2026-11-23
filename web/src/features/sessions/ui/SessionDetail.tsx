@@ -74,6 +74,7 @@ export function SessionDetail({
   subSessions,
   parent,
   landing,
+  archiveMerge,
   recapCard,
   newSessionOff,
   onOrchestrateFrom,
@@ -129,6 +130,8 @@ export function SessionDetail({
   // sessions-live FR-105: the landing line, and what opens the project's Dashboard Projet on the entry (null while the
   // project is not known).
   landing: { line: LandingLine; entryTo: (() => void) | null };
+  // sessions-live FR-144: « Archiver le merge ({n}) » of a landing session, null when {n} is 0.
+  archiveMerge: { count: number; isPending: boolean; onArchive: () => void } | null;
   // sessions-live FR-116: the « Récap » card of the work it developed or lands, at the top of the centre; null when none.
   recapCard: ReactNode;
   // sessions-live FR-60: why a new session cannot start, null when it can.
@@ -616,6 +619,12 @@ export function SessionDetail({
           <button type="button" className={styles.launchedBy} onClick={() => landingSession && actions.onOpen(landingSession.id)}>
             {t(`sessions.detail.landing.${landing.line.kind}`, { title: titleText(landing.line.session) })}
           </button>
+        )}
+        {archiveMerge !== null && (
+          <Button size="sm" disabled={archiveMerge.isPending} onClick={archiveMerge.onArchive}>
+            <ArchiveIcon />
+            {t("sessions.detail.landing.archive", { count: archiveMerge.count })}
+          </Button>
         )}
         {s.landingVersion !== null && (
           <span className={styles.mono}>{t(s.landingVersion.isPlanned ? "sessions.detail.landing.versionPlanned" : "sessions.detail.landing.version", { version: s.landingVersion.version })}</span>

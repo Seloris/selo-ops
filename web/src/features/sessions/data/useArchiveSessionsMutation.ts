@@ -8,24 +8,27 @@ export interface BulkArchiveResult {
   failed: { id: string; error: Error }[];
 }
 
-// sessions-live FR-79: each session archived as on its own (a CLI one stopped first, FR-65), all at once since a stop
-// takes up to 30 s; one failing leaves the others archived.
+// sessions-live FR-79: each session archived as on its own (a CLI one stopped first, FR-65), each batch all at once since
+// a stop takes up to 30 s, the batches in order (sessions-live FR-144: a merge's landings after the works they landed);
+// one failing leaves the others archived.
 export function useArchiveSessionsMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (ids: string[]): Promise<BulkArchiveResult> => {
-      const results = await Promise.allSettled(
-        ids.map(async (id) => {
-          const { error } = await api.PUT("/v1/sessions/{id}/archive", { params: { path: { id } } });
-          if (error !== undefined) throw actionFailureOf(error);
-        }),
-      );
+    mutationFn: async (batches: string[][]): Promise<BulkArchiveResult> => {
       const result: BulkArchiveResult = { done: [], failed: [] };
-      results.forEach((r, i) => {
-        const id = ids[i] ?? "";
-        if (r.status === "fulfilled") result.done.push(id);
-        else result.failed.push({ id, error: r.reason instanceof Error ? r.reason : new ActionFailure(null, String(r.reason)) });
-      });
+      for (const ids of batches) {
+        const results = await Promise.allSettled(
+          ids.map(async (id) => {
+            const { error } = await api.PUT("/v1/sessions/{id}/archive", { params: { path: { id } } });
+            if (error !== undefined) throw actionFailureOf(error);
+          }),
+        );
+        results.forEach((r, i) => {
+          const id = ids[i] ?? "";
+          if (r.status === "fulfilled") result.done.push(id);
+          else result.failed.push({ id, error: r.reason instanceof Error ? r.reason : new ActionFailure(null, String(r.reason)) });
+        });
+      }
       return result;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: sessionsKeys.list() }),
