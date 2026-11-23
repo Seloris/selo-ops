@@ -18,6 +18,7 @@ import { ticketOfText, type TicketChoice } from "./launcher.ts";
 import { MULTI_MAX } from "./multiAction.ts";
 import { launchSummaryOf, type CreateThen, type NewTicket, type Suggestion } from "./NewTicketDialog.tsx";
 import { fieldsOf, isDraftValid, proposedKeys, TicketForm, type TicketDraft } from "./TicketForm.tsx";
+import { intakeTokensText } from "./ticketTokens.ts";
 import { TYPE_COLOR, TYPE_ICON, typeLabel } from "./TicketParts.tsx";
 import styles from "./ProjectLauncher.module.css";
 
@@ -161,6 +162,8 @@ export function ProjectLauncher({
   };
 
   const isProposed = phase === "proposed" && suggestion !== null;
+  // FR-37: the analysis' tokens beside its proposal, as the ticket's detail shows them (FR-49).
+  const analysisTokens = isProposed ? intakeTokensText(suggestion.tokens ?? undefined) : null;
   // The ticket the buttons create: the fiche proposed, or the text under the type chosen by hand (FR-37).
   const manual = choice === "auto" ? null : { ...ticketOfText(trimmed, choice), type: choice };
   const shownType: TicketType | null = isProposed ? draft.type : manual?.type ?? null;
@@ -422,6 +425,11 @@ export function ProjectLauncher({
               {(["auto", ...TICKET_TYPES] as const).map(typeChip)}
             </div>
             {isProposed && suggestion.reason !== "" && <span className={styles.reason}>{t("workbench.ticket.reason", { reason: suggestion.reason })}</span>}
+            {analysisTokens !== null && (
+              <span className={styles.reason} title={analysisTokens.hint}>
+                {analysisTokens.label}
+              </span>
+            )}
             {!isProposed && !isAnalysing && (
               <>
                 <span className={styles.sep} aria-hidden="true" />
