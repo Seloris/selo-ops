@@ -142,10 +142,6 @@ export const landingEntrySchema = z
     reason: z.string().nullable(),
     // git records no worktree at its folder.
     isOrphan: z.boolean(),
-    // `workbench` FR-04: the person's « Merger » already sent for this commit.
-    isRequested: z.boolean(),
-    // `dev-agent` BR-07: the last event sent to the dev agent for this commit, `now` or `ask`; null before any.
-    lastSent: z.enum(["now", "ask"]).nullable(),
     // `session` BR-49, `workbench` FR-11: a landing session already launched for this commit.
     isLaunched: z.boolean(),
     // `session` BR-47: the session whose commits hold the entry's commit; null when the export shows none.
@@ -165,9 +161,6 @@ export const landingsResponseSchema = z
     runningLanding: z.object({ sessionId: z.string(), worktree: z.string(), worktrees: z.array(z.string()) }).nullable(),
   })
   .meta({ id: "LandingsResponse" });
-
-// `workbench` FR-34: the land events added to the dev agent's queue (0 when they all wait there already), and whether the dev agent « Arrêtée » was resumed.
-export const relaunchResponseSchema = z.object({ count: z.number().int(), isResumed: z.boolean() }).meta({ id: "RelaunchResponse" });
 
 // `project` BR-08: one idea of `.planning/ideas.md`, in the file's order.
 export const ideaSchema = z
@@ -334,31 +327,6 @@ registry.registerPath({
   responses: {
     200: { description: "The entries", content: { "application/json": { schema: landingsResponseSchema } } },
     404: problem("No such project"),
-  },
-});
-
-registry.registerPath({
-  method: "post",
-  path: "/v1/projects/{id}/landings/relaunch",
-  summary: "Send the project's dev agent again the land events of every « Prêt » entry waiting, resuming it when it is stopped",
-  request: { params: projectParamsSchema },
-  responses: {
-    200: { description: "The land events added, one per entry waiting not already in the queue, and whether the dev agent was resumed", content: { "application/json": { schema: relaunchResponseSchema } } },
-    404: problem("No such project"),
-    409: problem("No dev agent recorded (no_dev_agent), the dev agent switched off (agent_disabled), a landing session of the project running (landing_running), or no « Prêt » entry waiting (nothing_waiting)"),
-  },
-});
-
-registry.registerPath({
-  method: "post",
-  path: "/v1/projects/{id}/landings/{worktree}/land",
-  summary: "Send the person's yes to land a « Prêt » entry to the project's dev agent",
-  request: { params: landingParamsSchema },
-  responses: {
-    204: { description: "The yes queued for the dev agent, or already queued for this commit (nothing queued again)" },
-    400: problem("Not a worktree name"),
-    404: problem("No such project, or no entry for that worktree"),
-    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto while the last event sent was not `ask` (landing_mode_auto), or no dev agent recorded (no_dev_agent)"),
   },
 });
 

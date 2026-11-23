@@ -5,7 +5,6 @@ export type LandingEntry = components["schemas"]["LandingEntry"];
 export type RunningLanding = components["schemas"]["LandingsResponse"]["runningLanding"];
 export type Tab = "landings" | "todos" | "ideas" | "qa" | "bugs";
 export type EntryStatus = "ready" | "landing" | "failed" | "orphan";
-export type SeloMode = "manual" | "supervised" | "auto";
 
 // `workbench` FR-01: « Tableau » on opening and for any address but « Recette » (the former segments' names included,
 // their links opening the board).
@@ -23,23 +22,6 @@ export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status
 // Each status in its own token (web CLAUDE.md, Design), in its tag and its dot.
 export const statusColor = (status: EntryStatus) => `var(--land-${status})`;
 
-// `workbench` FR-04: « Merger » for a « Prêt » entry not orphan while the mode is not « Auto », or whose last event was
-// `ask` (`dev-agent` BR-07), and not launched from the page (FR-11); disabled while no dev agent is recorded, and once asked; switched off, its yes kept; hidden
-// while the mode is not known yet.
-export type LandAvailability = "hidden" | "noAgent" | "agentOff" | "requested" | "ready";
-
-export function landAvailability(
-  e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested" | "lastSent" | "isLaunched">,
-  mode: SeloMode | null,
-  agent: { sessionId: string | null; isEnabled: boolean } | undefined,
-): LandAvailability {
-  if (statusOf(e) !== "ready" || e.isLaunched || mode === null || (mode === "auto" && e.lastSent !== "ask")) return "hidden";
-  if (agent?.sessionId == null) return "noAgent";
-  // Switched off, its note says the yes is kept, asked or not.
-  if (!agent.isEnabled) return "agentOff";
-  return e.isRequested ? "requested" : "ready";
-}
-
 // `workbench` FR-11: « Lancer le merge » for a « Prêt » entry not orphan, whatever the mode and the dev agent; disabled
 // once a landing session was launched for its commit, or while another landing session of the project runs (`session` BR-49).
 export type LaunchAvailability = "hidden" | "launched" | "running" | "ready";
@@ -51,8 +33,8 @@ export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" |
 export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
   entries.filter((e) => statusOf(e) === "ready" && !e.isLaunched).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
 
-// `workbench` FR-35: the release train « Tout merger » or « Merger la sélection » starts: the checked entries still waiting
-// once two are, else every waiting one, in the queue's order.
+// `workbench` FR-35: what « Tout merger » or « Merger la sélection » lands: the checked entries still waiting once two are,
+// else every waiting one, in the queue's order; a single one is landed on its own (FR-11).
 export function trainOf<E extends Pick<LandingEntry, "worktree">>(waiting: E[], checked: ReadonlySet<string>): string[] {
   const picked = waiting.filter((e) => checked.has(e.worktree)).map((e) => e.worktree);
   return picked.length >= 2 ? picked : waiting.map((e) => e.worktree);
@@ -61,20 +43,6 @@ export function trainOf<E extends Pick<LandingEntry, "worktree">>(waiting: E[], 
 // `workbench` FR-25: the indicator's count, the worktrees landing now and the entries waiting.
 export const queueCount = (running: RunningLanding, waiting: readonly unknown[]) => (running?.worktrees.length ?? 0) + waiting.length;
 
-// `workbench` FR-34: « Relancer l'agent dev » while an entry waits, disabled with its reason while a landing runs or the dev
-// agent is missing or switched off; hidden while nothing waits.
-export type RelaunchAvailability = "hidden" | "running" | "noAgent" | "agentOff" | "ready";
-
-export function relaunchAvailability(waiting: number, isLandingRunning: boolean, agent: { sessionId: string | null; isEnabled: boolean } | undefined): RelaunchAvailability {
-  if (waiting === 0) return "hidden";
-  if (isLandingRunning) return "running";
-  if (agent?.sessionId == null) return "noAgent";
-  return agent.isEnabled ? "ready" : "agentOff";
-}
-
-// `workbench` FR-04: « Demandé à l'agent dev » on a « Prêt » entry whose « Merger » was sent.
-export const isAsked = (e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested">) => e.isRequested && statusOf(e) === "ready";
-
 // `workbench` FR-10: every failure in the page's own words, by the problem's code.
 const REFUSALS: Record<string, MessageKey> = {
   not_found: "workbench.error.notFound",
@@ -82,7 +50,6 @@ const REFUSALS: Record<string, MessageKey> = {
   landing_not_ready: "workbench.error.notReady",
   landing_orphan: "workbench.error.orphan",
   worktree_not_recorded: "workbench.error.notRecorded",
-  landing_mode_auto: "workbench.error.modeAuto",
   no_dev_agent: "workbench.error.noAgent",
   landing_remove_failed: "workbench.error.removeFailed",
   worktree_folder_missing: "workbench.error.folderMissing",
@@ -93,7 +60,6 @@ const REFUSALS: Record<string, MessageKey> = {
   launch_failed: "workbench.error.launchFailed",
   launch_timeout: "workbench.error.launchTimeout",
   landing_running: "workbench.error.landingRunning",
-  nothing_waiting: "workbench.error.nothingWaiting",
   agent_disabled: "workbench.error.agentOff",
   already_queued: "workbench.error.alreadyQueued",
   bug_not_open: "workbench.error.bugNotOpen",

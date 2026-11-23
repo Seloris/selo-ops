@@ -2099,7 +2099,7 @@ export interface paths {
                         "application/json": components["schemas"]["LaunchedSession"];
                     };
                 };
-                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command) */
+                /** @description A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2108,7 +2108,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description No such project, no such free session, no such bug, or no landing entry for that worktree */
+                /** @description No such project, no such free session, or no such bug */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2117,7 +2117,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running); for a release train, an entry not « Prêt » (landing_not_ready) or orphan (landing_orphan), the detail naming its worktree */
+                /** @description « Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2542,126 +2542,6 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/landings/relaunch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Send the project's dev agent again the land events of every « Prêt » entry waiting, resuming it when it is stopped */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The land events added, one per entry waiting not already in the queue, and whether the dev agent was resumed */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["RelaunchResponse"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No dev agent recorded (no_dev_agent), the dev agent switched off (agent_disabled), a landing session of the project running (landing_running), or no « Prêt » entry waiting (nothing_waiting) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/projects/{id}/landings/{worktree}/land": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Send the person's yes to land a « Prêt » entry to the project's dev agent */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    worktree: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The yes queued for the dev agent, or already queued for this commit (nothing queued again) */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Not a worktree name */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, or no entry for that worktree */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto while the last event sent was not `ask` (landing_mode_auto), or no dev agent recorded (no_dev_agent) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5276,7 +5156,6 @@ export interface components {
             name?: string;
             bugId?: string;
             ticketId?: number;
-            landing?: string | string[];
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
         };
@@ -5451,15 +5330,8 @@ export interface components {
             status: "ready" | "landing" | "failed";
             reason: string | null;
             isOrphan: boolean;
-            isRequested: boolean;
-            /** @enum {string|null} */
-            lastSent: "now" | "ask" | null;
             isLaunched: boolean;
             sessionId: string | null;
-        };
-        RelaunchResponse: {
-            count: number;
-            isResumed: boolean;
         };
         LaunchTrain: {
             worktrees: string[];

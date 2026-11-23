@@ -59,14 +59,6 @@ export function landRoutes({ land }: { land: LandService }): Router {
   router.get("/v1/projects/:id/landings", validate(project), async (_req, res) => {
     res.json(await land.landings(inputOf<typeof project>(res).params.id));
   });
-  router.post("/v1/projects/:id/landings/relaunch", validate(project), async (_req, res) => {
-    res.json(await land.relaunch(inputOf<typeof project>(res).params.id));
-  });
-  router.post("/v1/projects/:id/landings/:worktree/land", validate(landing), async (_req, res) => {
-    const { params } = inputOf<typeof landing>(res);
-    await land.land(params.id, params.worktree);
-    res.status(204).end();
-  });
   router.post("/v1/projects/:id/landings/train", validate(train), async (_req, res) => {
     const { params, body } = inputOf<typeof train>(res);
     res.status(201).json(await land.launchTrain(params.id, body.worktrees));

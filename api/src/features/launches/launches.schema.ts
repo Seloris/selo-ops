@@ -45,8 +45,7 @@ export const launchSessionSchema = z
     model: launchModelSchema.optional(),
     // `session` BR-55: the files attached to the request, each one's reference already in the command.
     attachments: attachmentIdsSchema.optional(),
-  })
-  .meta({ id: "LaunchSession" });
+  });
 
 export const launchedSessionSchema = z
   .object({
@@ -58,6 +57,10 @@ export const launchedSessionSchema = z
     folder: z.string(),
   })
   .meta({ id: "LaunchedSession" });
+
+// `session` BR-24: the launch the API takes from a session or the page: no landing, which only the Dashboard Projet's
+// « Lancer le merge » and « Tout merger » start (`workbench` FR-11, FR-35), so that no agent lands on its own.
+export const publicLaunchSessionSchema = launchSessionSchema.omit({ landing: true }).meta({ id: "LaunchSession" });
 
 export type LaunchSession = z.infer<typeof launchSessionSchema>;
 export type LaunchedSession = z.infer<typeof launchedSessionSchema>;
@@ -71,12 +74,12 @@ registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/sessions",
   summary: "Start a Claude Code session in the background, Remote Control on, the command as its first prompt",
-  request: { params: launchParamsSchema, body: { content: { "application/json": { schema: launchSessionSchema } } } },
+  request: { params: launchParamsSchema, body: { content: { "application/json": { schema: publicLaunchSessionSchema } } } },
   responses: {
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
-    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)"),
-    404: problem("No such project, no such free session, no such bug, or no landing entry for that worktree"),
-    409: problem("« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running); for a release train, an entry not « Prêt » (landing_not_ready) or orphan (landing_orphan), the detail naming its worktree"),
+    400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)"),
+    404: problem("No such project, no such free session, or no such bug"),
+    409: problem("« Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open)"),
     422: problem("A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)"),
     502: problem("Claude Code was not found, or failed to start the session: its own words as the detail"),
     504: problem("Claude Code did not return within 30 s"),

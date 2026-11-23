@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
-import { launchParamsSchema, launchSessionSchema } from "./launches.schema.js";
+import { launchParamsSchema, publicLaunchSessionSchema } from "./launches.schema.js";
 import type { LaunchService } from "./launches.service.js";
 
-const launchInput = { params: launchParamsSchema, body: launchSessionSchema };
+const launchInput = { params: launchParamsSchema, body: publicLaunchSessionSchema };
 
 // Public, like the whole application (see app.ts).
 export function launchesRoutes({ launches }: { launches: LaunchService }): Router {

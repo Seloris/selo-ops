@@ -125,18 +125,6 @@ export function useHandOffMutation(projectId: string | null) {
 
 const path = (projectId: string, worktree: string) => ({ params: { path: { id: projectId, worktree } } });
 
-// `workbench` FR-04: the person's yes sent to the dev agent, the list read again so that the entry reads asked at once.
-export function useLandMutation(projectId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (worktree: string) => {
-      const { error } = await api.POST("/v1/projects/{id}/landings/{worktree}/land", path(projectId, worktree));
-      if (error !== undefined) throw failureOf(error);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),
-  });
-}
-
 // `workbench` FR-35: the release train of several entries started (`session` BR-56), the list read again so that they read
 // launched at once.
 export function useLaunchTrainMutation(projectId: string) {
@@ -145,19 +133,6 @@ export function useLaunchTrainMutation(projectId: string) {
     mutationFn: async (worktrees: string[]) => {
       const { error } = await api.POST("/v1/projects/{id}/landings/train", { params: { path: { id: projectId } }, body: { worktrees } });
       if (error !== undefined) throw failureOf(error);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),
-  });
-}
-
-// `workbench` FR-34: the land events sent again to the dev agent, how many, and whether its stopped session was resumed.
-export function useRelaunchDevAgentMutation(projectId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async () => {
-      const { data, error } = await api.POST("/v1/projects/{id}/landings/relaunch", { params: { path: { id: projectId } } });
-      if (error !== undefined) throw failureOf(error);
-      return data;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),
   });

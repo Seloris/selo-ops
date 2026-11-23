@@ -101,14 +101,6 @@ describe("relayedOf", () => {
     // Assert
     expect(relayed).toEqual([CHILD_ID, "other"]);
   });
-
-  it("gives none when the prompt also has a landing to ask the person about", () => {
-    // Act
-    const relayed = relayedOf([event(), { land: { worktree: "tag", sha: "abc1234", branch: "tag", subject: "feat(tag): add", how: "ask" } }]);
-
-    // Assert
-    expect(relayed).toEqual([]);
-  });
 });
 
 // `session` BR-41: only the states that ask the orchestrator for an action are events.

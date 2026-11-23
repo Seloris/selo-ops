@@ -71,68 +71,23 @@ describe("devAgentInstructionsOf", () => {
     expect(text).toMatch(/with its decisions/);
   });
 
-  it("lands a worktree its Land line gives, through one landing child at a time in the checkout, never landing itself nor answering a child's landing question", () => {
+  it("never lands nor starts a landing, whatever the mode or the person asks, and points the person to « Tout merger »", () => {
     // Act
     const text = devAgentInstructionsOf(place);
 
     // Assert
-    expect(text).toContain("never answer a child's landing question and never land yourself");
-    expect(text).toContain("start its landing child now, or ask the person first through your question tool and start it on their yes");
-    expect(text).toContain("whichever comes first: one landing either way");
-    expect(text).toContain("One landing child at a time for the project: the next only once the previous one ended");
-    expect(text).toContain("{folder} the project's checkout (its `root`), without --worktree, in auto mode");
-    expect(text).toContain(`"landing":"{worktree}" added to its body`);
-    expect(text).toContain("this request being the landing's yes: land without asking");
-    expect(text).toContain("Then tell the person");
+    expect(text).toContain("never answer a child's landing question, never land yourself and never start a landing session, whatever the project's mode and whatever the person asks you");
+    expect(text).toContain("a work lands only from Selo Ops' Dashboard Projet");
+    expect(text).toContain("tell the person that it waits in « File de merge » for « Tout merger »");
+    expect(text).not.toMatch(/Land the worktree|"landing":|Release train/);
     expect(text).toMatch(/never do project work yourself/);
-  });
-
-  it("restarts a train refused for one entry without it, whatever the code, and lands a last one alone", () => {
-    // Act
-    const text = devAgentInstructionsOf(place);
-
-    // Assert
-    expect(text).toContain("A train's launch refused with landing_launched, landing_not_ready, landing_orphan or a 404: its detail names the worktree; start the train again without it");
-    expect(text).toContain("when one worktree is left, start its single landing instead, with the title, the body and the command above for one worktree");
-  });
-
-  it("designates selo-flow's rules for the landing, « Who lands » and its step 4 in full, never the old selo plugin", () => {
-    // Act
-    const command = /Land the worktree[^\n]*?never forcing;/.exec(devAgentInstructionsOf(place))?.[0] ?? "";
-
-    // Assert
-    expect(command).toContain("« Who lands » and « Where commits go » of selo-flow's reference/rules.md");
-    expect(command).toContain("greatest version folder of ~/.claude/plugins/cache/selo/selo-flow/");
-    expect(command).toContain("versions compared numerically, 3.10.0 above 3.9.0");
-    expect(command).toContain("never an older version's rules, never the old selo plugin");
-    expect(command).toContain("step 4 in full, the entry read with its landing.mjs list");
-    expect(command).toContain("remove the worktree and its branch, and remove the entry");
-  });
-
-  it("resolves a conflict in the worktree as a developer would, asking the person only a business choice", () => {
-    // Act
-    const command = /Land the worktree[^\n]*?never forcing;/.exec(devAgentInstructionsOf(place))?.[0] ?? "";
-
-    // Assert
-    expect(command).toContain("resolve a conflict in the worktree as a developer would (read both intents, run the suites again, squash the branch again)");
-    expect(command).toContain("take the technical choices alone and ask the person only a business choice");
-    expect(command).not.toContain("stop and report");
-  });
-
-  it("keeps quotes, backslashes, backticks and dollars out of the landing child's command, sent as JSON in a shell's double quotes", () => {
-    // Act
-    const command = /Land the worktree[^\n]*?never forcing;/.exec(devAgentInstructionsOf(place))?.[0] ?? "";
-
-    // Assert
-    expect(command).not.toBe("");
-    expect(command).not.toMatch(/["\\`$]/);
   });
 
   it("restates the same rules in the reminder ending its events prompts", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
     expect(DEV_AGENT_REMINDER).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
-    expect(DEV_AGENT_REMINDER).toContain("One landing child at a time for the project");
+    expect(DEV_AGENT_REMINDER).toContain("never start a landing session");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
     expect(DEV_AGENT_REMINDER).toContain("A work Selo Ops' events say the person handed you");
     // `dev-agent` BR-04, `session` BR-39: bug 20261121-084500-1, an unanswered question copied into each relay.
@@ -165,7 +120,7 @@ describe("optionsApart", () => {
   });
 });
 
-// `session` BR-56: a release train's request, the single landing's own unchanged.
+// `workbench` FR-11, `session` BR-56: a worktree's landing request, a release train's.
 describe("landingCommandOf", () => {
   it("keeps a single worktree's request as it was", () => {
     // Act
@@ -174,6 +129,30 @@ describe("landingCommandOf", () => {
     // Assert
     expect(text.startsWith("Land the worktree due-date on the base branch")).toBe(true);
     expect(landingCommandOf(["due-date"])).toBe(text);
+  });
+
+  it("designates selo-flow's rules for the landing, « Who lands » and its step 4 in full, never the old selo plugin", () => {
+    // Act
+    const command = landingCommandOf("due-date");
+
+    // Assert
+    expect(command).toContain("« Who lands » and « Where commits go » of selo-flow's reference/rules.md");
+    expect(command).toContain("greatest version folder of ~/.claude/plugins/cache/selo/selo-flow/");
+    expect(command).toContain("versions compared numerically, 3.10.0 above 3.9.0");
+    expect(command).toContain("never an older version's rules, never the old selo plugin");
+    expect(command).toContain("step 4 in full, the entry read with its landing.mjs list");
+    expect(command).toContain("remove the worktree and its branch, and remove the entry");
+  });
+
+  it("resolves a conflict in the worktree as a developer would, asking the person only a business choice", () => {
+    // Act
+    const command = landingCommandOf("due-date");
+
+    // Assert
+    expect(command).toContain("resolve a conflict in the worktree as a developer would (read both intents, run the suites again, squash the branch again)");
+    expect(command).toContain("take the technical choices alone and ask the person only a business choice");
+    expect(command).toContain("this request being the landing's yes: land without asking");
+    expect(command).not.toContain("stop and report");
   });
 
   it("asks a train to land each worktree in order with no bump, then one bump and one rebuild, the hold removed whatever stopped", () => {

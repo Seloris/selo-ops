@@ -20,7 +20,7 @@ import { createQaHandoffRepository, createQaRunRepository } from "./features/qa/
 import { qaRoutes } from "./features/qa/qa.routes.js";
 import { createQaService } from "./features/qa/qa.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
-import { createLandService, type SeloMode } from "./features/projects/projects.land.js";
+import { createLandService } from "./features/projects/projects.land.js";
 import { createJournalService } from "./features/projects/projects.journal.js";
 import { createLandingReader } from "./features/projects/projects.landings.js";
 import type { Pusher } from "./features/push/push.pusher.js";
@@ -46,8 +46,8 @@ import { createInstalledPluginReader } from "./features/sessions/sessions.plugin
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
-import { createAgents, isAgentDisabled } from "./features/sessions/sessions.agents.js";
-import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
+import { createAgents } from "./features/sessions/sessions.agents.js";
+import { createDevAgents, devAgentIdsOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
@@ -220,19 +220,11 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
   app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce });
-  // `settings` BR-08: a project file that cannot be read lands on the person's yes, as `manual`.
-  const modeOf = (projectId: string): SeloMode => {
-    try {
-      return settings.readProject(projectId).effective.mode;
-    } catch {
-      return "manual";
-    }
-  };
-  // `dev-agent` BR-07, `workbench` FR-04, FR-11: the queue is reached at call time, once built.
-  const land = createLandService({ appSettings, projects, devAgentsByProject: () => devAgentsByProjectOf(appSettings), modeOf, queueLand: (devAgentId, l) => orchestratorEvents.queueLand(devAgentId, l), launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, isDevAgentOff: (projectId) => isAgentDisabled(appSettings, projectId, "devAgent"), relaunchLands: (devAgentId, lands) => orchestratorEvents.relaunchLands(devAgentId, lands), clock });
+  // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
+  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession });
   app.use(landRoutes({ land }));
   app.use(launchesRoutes({ launches }));
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: (list) => land.pending(list) }, clock, debounce: eventDebounce });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, clock, debounce: eventDebounce });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
   // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.

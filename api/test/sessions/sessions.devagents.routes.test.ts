@@ -1,13 +1,14 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { fileURLToPath } from "node:url";
+import { eq, inArray, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import { bugMonitorInstructionsOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { AGENT_RESUME_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -97,8 +98,7 @@ describe("dev agent", () => {
       expect(launched!.command.startsWith(`${DEV_AGENT_REQUEST}\n\n`)).toBe(true);
       expect(launched!.command).toContain("[--fastlane|--blueprint] [--no-browser] --worktree --questions none");
       expect(launched!.command).toContain("landing question");
-      // `session` BR-47: its landing child shows under the session that developed the work, still its own child.
-      expect(launched!.command).toContain("still your own child");
+      expect(launched!.command).toContain("never start a landing session");
       expect(await recorded()).toEqual({ [projectId]: { sessionId: DEV_ID, predecessors: [] } });
       expect(await ctx.db.select().from(sessionOrchestrators)).toEqual([{ sessionId: DEV_ID, request: DEV_AGENT_REQUEST, launchedAt: ctx.clock.now() }]);
       expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: DEV_ID, name: DEV_NAME, updatedAt: ctx.clock.now() }]);
@@ -481,7 +481,7 @@ describe("dev agent", () => {
   });
 
   describe("its landing events", () => {
-    // `dev-agent` BR-07: a « Prêt » landing entry selo wrote for one of the project's worktrees (`project` BR-07).
+    // A « Prêt » landing entry selo wrote for one of the project's worktrees (`project` BR-07).
     const FREE_ID = "9b3e5a10-4d7c-4e28-b6f1-2a8c0d9e7f53";
     const WORKTREE = "tag-filter";
     const worktree = () => `${root}/.claude/worktrees/${WORKTREE}`;
@@ -503,10 +503,8 @@ describe("dev agent", () => {
       mkdirSync(join(root, ".claude"), { recursive: true });
       writeFileSync(join(root, ".claude", "settings.local.json"), JSON.stringify({ env: { SELO_MODE: value } }));
     };
-    const landsQueued = async () => Object.values(await queued()).flat().filter((e) => "land" in e);
-    const landings = async () => (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body.entries as { worktree: string; isRequested: boolean; lastSent: string | null }[];
-    // The dev agent's next run, so that a later batch may go to it.
-    const nextRun = () => ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ id: "run-2", phase: "turn-ended", request: DEV_AGENT_REQUEST }) }));
+    const landsQueued = async () => Object.values(await queued()).flat().filter((e) => "land" in e || "train" in e);
+    const landings = async () => (await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body.entries as { worktree: string; isLaunched: boolean }[];
     // The dev agent recorded and seen idle, the worktree listed.
     const arrange = async () => {
       await open().expect(200);
@@ -514,377 +512,70 @@ describe("dev agent", () => {
       seedWorktree();
     };
 
-    it("asks the dev agent to land a « Prêt » entry already there when Selo Ops starts, asking the person first in mode manual", async () => {
+    // `dev-agent` BR-03, `workbench` FR-11, FR-35: a « Prêt » entry waits for the person's click, whatever the mode.
+    it.each(["manual", "supervised", "auto"])("queues no event and starts nothing for a « Prêt » entry in mode %s", async (value) => {
       // Arrange
       await arrange();
+      mode(value);
       entry();
 
       // Act
       await ctx.watch().tick();
-
-      // Assert
-      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-      const [resumed] = ctx.resumes;
-      expect(resumed!.sessionId).toBe(DEV_ID);
-      expect(resumed!.prompt.startsWith(EVENTS_TITLE)).toBe(true);
-      expect(resumed!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: ask the person first`);
-    });
-
-    it("tells it to land at once in mode auto", async () => {
-      // Arrange
-      await arrange();
-      mode("auto");
-      entry();
-
-      // Act
-      await ctx.watch().tick();
-
-      // Assert
-      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-      expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: SELO_MODE auto: start its landing child now`);
-    });
-
-    it("sends it once per worktree and commit, across a new watch, and again for a new commit", async () => {
-      // Arrange
-      await arrange();
-      entry();
-      await ctx.watch().tick();
-      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-      await vi.waitFor(async () => expect(await queued()).toEqual({}));
-      ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ id: "run-2", phase: "turn-ended", request: DEV_AGENT_REQUEST }) }));
-
-      // Act
-      const next = ctx.watch();
-      await next.tick();
-      await next.tick();
-      expect(ctx.resumes).toHaveLength(1);
-      entry({ sha: "e5f6a7b" });
-      await next.tick();
-
-      // Assert
-      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(2));
-      expect(ctx.resumes[1]!.prompt).toContain("commit e5f6a7b");
-    });
-
-    it("sends an entry of a worktree git records though the export does not list it", async () => {
-      // Arrange
-      await open().expect(200);
-      file(DEV_ID, "turn-ended");
-      gitRecord();
-      entry();
-
-      // Act
-      await ctx.watch().tick();
-
-      // Assert
-      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-      expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: ask the person first`);
-    });
-
-    it("sends an entry sent `ask` its `now` once when the project switches to mode auto", async () => {
-      // Arrange
-      await arrange();
-      entry();
-      await ctx.watch().tick();
-      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-      await vi.waitFor(async () => expect(await queued()).toEqual({}));
-      nextRun();
-      mode("auto");
-
-      // Act
-      const watch = ctx.watch();
-      await watch.tick();
-      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(2));
-      await vi.waitFor(async () => expect(await queued()).toEqual({}));
-      await watch.tick();
-
-      // Assert
-      expect(ctx.resumes[1]!.prompt).toContain(`commit a1b2c3d: SELO_MODE auto: start its landing child now`);
-      expect(ctx.resumes).toHaveLength(2);
-      expect((await landings())[0]).toMatchObject({ worktree: WORKTREE, lastSent: "now" });
-    });
-
-    it("sends nothing for an entry landing, failed or orphan, nor for an unreadable file", async () => {
-      // Arrange
-      await arrange();
-      seedWorktree("other");
-      entry({ status: "landing" });
-      entry({ worktree: "other", path: `${root}/.claude/worktrees/other`, status: "failed", reason: "conflict" });
-      entry({ worktree: "gone", path: `${root}/.claude/worktrees/gone` });
-      writeFileSync(join(root, ".git", "selo", "landings", "broken.json"), "not json");
-
-      // Act
       await ctx.watch().tick();
 
       // Assert
       expect(await landsQueued()).toEqual([]);
       expect(ctx.resumes).toEqual([]);
+      expect(ctx.launches.filter((l) => l.name.includes("Land"))).toEqual([]);
+      expect((await landings())[0]).toEqual(expect.not.objectContaining({ isRequested: expect.anything() }));
     });
 
-    it("queues nothing and starts nothing when the project has no dev agent", async () => {
+    it("drops the land and train events of a queue stored before, never sent, its other events sent", async () => {
       // Arrange
-      seedWorktree();
-      entry();
+      await arrange();
+      const stale = { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter" };
+      await ctx.db.insert(appSettings).values({
+        key: "orchestratorEvents",
+        value: {
+          [DEV_ID]: [
+            { land: { ...stale, how: "now" } },
+            { train: { entries: [stale], how: "now" } },
+            { work: { request: "Corrige le tri des tags", bugId: null } },
+            { sessionId: CHILD_ID, state: "awaiting-answer", request: "Ajoute un tag", question: null, recap: null },
+          ],
+        },
+      });
 
       // Act
       await ctx.watch().tick();
 
       // Assert
-      expect(await queued()).toEqual({});
-      expect(ctx.launches).toEqual([]);
-      expect(ctx.resumes).toEqual([]);
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      const { prompt } = ctx.resumes[0]!;
+      expect(prompt).toContain("Corrige le tri des tags");
+      expect(prompt).toContain(CHILD_ID);
+      expect(prompt).not.toMatch(/Landing entry|Release train of|Land: worktree/);
+      await vi.waitFor(async () => expect(await queued()).toEqual({}));
     });
 
-    describe("POST /v1/projects/:id/landings/:worktree/land", () => {
-      const land = (name = WORKTREE) => request(ctx.app).post(`/v1/projects/${projectId}/landings/${name}/land`);
+    it("forgets the stores of the land events once migrated", async () => {
+      // Arrange
+      const keys = ["devAgentLandsSent", "devAgentLandsRequested", "devAgentTrainHolds"];
+      for (const key of keys) await ctx.db.insert(appSettings).values({ key, value: [] });
+      const migrations = fileURLToPath(new URL("../../drizzle/", import.meta.url));
+      const migration = readdirSync(migrations).find((f) => f.endsWith("_drop_dev_agent_lands.sql"));
 
-      it("sends the person's yes to the dev agent as an event of its own, kept while it is switched off", async () => {
-        // Arrange
-        await arrange();
-        entry();
-        await request(ctx.app).put(`/v1/projects/${projectId}/agents/devAgent`).send({ isEnabled: false });
+      // Act
+      await ctx.db.execute(sql.raw(readFileSync(join(migrations, migration ?? "missing.sql"), "utf8")));
 
-        // Act
-        await land().expect(204);
-
-        // Assert
-        expect(await landsQueued()).toContainEqual({ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "yes" } });
-      });
-
-      it("sends the yes once per commit, a second « Lander » doing nothing, the entry read as requested until its commit changes", async () => {
-        // Arrange
-        await arrange();
-        entry();
-
-        // Act
-        await land().expect(204);
-        await land().expect(204);
-        const requested = await landings();
-        entry({ sha: "e5f6a7b" });
-        const resquashed = await landings();
-
-        // Assert
-        expect((await landsQueued()).filter((e) => JSON.stringify(e).includes(`"how":"yes"`))).toHaveLength(1);
-        expect(requested[0]).toMatchObject({ worktree: WORKTREE, isRequested: true });
-        expect(resquashed[0]).toMatchObject({ worktree: WORKTREE, isRequested: false });
-      });
-
-      it("keeps « Lander » in mode auto for an entry whose last event was `ask`", async () => {
-        // Arrange
-        await arrange();
-        entry();
-        await ctx.watch().tick();
-        await vi.waitFor(async () => expect((await landings())[0]?.lastSent).toBe("ask"));
-        mode("auto");
-
-        // Act
-        await land().expect(204);
-
-        // Assert
-        expect(await landsQueued()).toContainEqual({ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "yes" } });
-      });
-
-      it("answers 404 for a worktree with no entry, 400 for no worktree name", async () => {
-        // Arrange
-        await arrange();
-
-        // Act, Assert
-        await land("nope").expect(404);
-        await land("%2E%2E").expect(400);
-      });
-
-      it.each([
-        ["an entry not « Prêt »", "landing_not_ready", WORKTREE, (e: typeof entry) => e({ status: "failed" })],
-        ["an orphan entry", "landing_orphan", "gone", (e: typeof entry) => e({ worktree: "gone", path: `${root}/.claude/worktrees/gone` })],
-        ["mode auto", "landing_mode_auto", WORKTREE, (e: typeof entry) => { e(); mode("auto"); }],
-      ])("answers 409 for %s", async (_label, code, name, given) => {
-        // Arrange
-        await arrange();
-        given(entry);
-
-        // Act
-        const res = await land(name);
-
-        // Assert
-        expect(res.status).toBe(409);
-        expect(res.body.code).toBe(code);
-      });
-
-      it("answers 409 no_dev_agent while none is recorded", async () => {
-        // Arrange
-        seedWorktree();
-        entry();
-
-        // Act
-        const res = await land();
-
-        // Assert
-        expect(res.status).toBe(409);
-        expect(res.body.code).toBe("no_dev_agent");
-      });
-    });
-
-    // `workbench` FR-34: « Relancer l'agent dev » sends the land events again, one per entry waiting.
-    describe("POST /v1/projects/:id/landings/relaunch", () => {
-      const relaunch = () => request(ctx.app).post(`/v1/projects/${projectId}/landings/relaunch`);
-      const OTHER = { worktree: "size-guide", branch: "size-guide", sha: "e5f6a7b" };
-      const other = () => ({ ...OTHER, path: `${root}/.claude/worktrees/size-guide` });
-
-      it("queues again the land event already sent for each entry waiting, once however often it is clicked, and the tick adds none", async () => {
-        // Arrange
-        await arrange();
-        entry();
-        await ctx.watch().tick();
-        await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-        await vi.waitFor(async () => expect(await queued()).toEqual({}));
-
-        // Act
-        const res = await relaunch().expect(200);
-        const again = await relaunch().expect(200);
-        await ctx.watch().tick();
-
-        // Assert
-        expect(res.body).toEqual({ count: 1, isResumed: false });
-        expect(again.body).toEqual({ count: 0, isResumed: false });
-        expect(await landsQueued()).toEqual([{ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "ask" } }]);
-      });
-
-      it("records an entry the tick never sent as sent, so that the next tick queues no second event", async () => {
-        // Arrange
-        await arrange();
-        entry();
-
-        // Act
-        await relaunch().expect(200);
-        await ctx.watch().tick();
-
-        // Assert
-        expect(await landsQueued()).toHaveLength(1);
-        const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "devAgentLandsSent"));
-        expect(row?.value).toEqual([`${projectId}:${WORKTREE}@a1b2c3d:ask`]);
-      });
-
-      it("sends the person's yes again for an entry they said yes to with « Merger », never a question again", async () => {
-        // Arrange
-        await arrange();
-        entry();
-        await request(ctx.app).post(`/v1/projects/${projectId}/landings/${WORKTREE}/land`).expect(204);
-        await vi.waitFor(async () => expect(await landsQueued()).toHaveLength(1));
-        await ctx.db.delete(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
-
-        // Act
-        await relaunch().expect(200);
-
-        // Assert
-        expect(await landsQueued()).toEqual([{ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "yes" } }]);
-      });
-
-      it("tells it to land at once in mode auto, and never for an entry whose landing session was launched", async () => {
-        // Arrange
-        await arrange();
-        mode("auto");
-        seedWorktree(OTHER.worktree);
-        entry();
-        entry(other());
-        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: "6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936" }));
-        await request(ctx.app).post(`/v1/projects/${projectId}/landings/${OTHER.worktree}/launch`).expect(201);
-        file("6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936", "job-done");
-
-        // Act
-        const res = await relaunch().expect(200);
-
-        // Assert
-        expect(res.body.count).toBe(1);
-        expect(await landsQueued()).toEqual([{ land: { worktree: WORKTREE, sha: "a1b2c3d", branch: WORKTREE, subject: "feat(home): tag filter", how: "now" } }]);
-      });
-
-      it("resumes a dev agent the person stopped, as « Reprendre » does, then sends it the land event", async () => {
-        // Arrange
-        await arrange();
-        entry();
-        await request(ctx.app).post(`/v1/sessions/${DEV_ID}/stop`).expect(204);
-
-        // Act
-        const res = await relaunch().expect(200);
-
-        // Assert
-        expect(res.body).toEqual({ count: 1, isResumed: true });
-        expect(ctx.resumes).toHaveLength(1);
-        expect(ctx.resumes[0]!.prompt.startsWith(AGENT_RESUME_TITLE)).toBe(true);
-        expect(await landsQueued()).toHaveLength(1);
-      });
-
-      it("sends the land events to a dev agent whose turn ended on a question, which the tick alone keeps them behind", async () => {
-        // Arrange
-        await arrange();
-        file(DEV_ID, "awaiting-answer", { current: buildRun({ phase: "awaiting-answer", request: DEV_AGENT_REQUEST, question: "Je supprime les worktrees mergés ?" }) });
-        entry();
-        const watch = ctx.watch();
-        await watch.tick();
-        expect(ctx.resumes).toEqual([]);
-
-        // Act
-        const res = await relaunch().expect(200);
-        await watch.tick();
-
-        // Assert
-        expect(res.body).toEqual({ count: 1, isResumed: false });
-        await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-        expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: ask the person first`);
-      });
-
-      it("keeps the events behind a question a dev agent at work asks after the relaunch", async () => {
-        // Arrange
-        await open().expect(200);
-        const dev = file(DEV_ID, "working");
-        seedWorktree();
-        entry();
-        await relaunch().expect(200);
-        move(dev, "awaiting-answer", { current: buildRun({ phase: "awaiting-answer", request: DEV_AGENT_REQUEST, question: "Je supprime les worktrees mergés ?" }) });
-
-        // Act
-        await ctx.watch().tick();
-
-        // Assert
-        expect(ctx.resumes).toEqual([]);
-        expect(await landsQueued()).toHaveLength(1);
-      });
-
-      it.each([
-        ["no entry waiting", "nothing_waiting", async () => arrange()],
-        ["the dev agent switched off", "agent_disabled", async () => {
-          await arrange();
-          entry();
-          await request(ctx.app).put(`/v1/projects/${projectId}/agents/devAgent`).send({ isEnabled: false });
-        }],
-        ["no dev agent recorded", "no_dev_agent", async () => {
-          seedWorktree();
-          entry();
-        }],
-        ["a landing session of the project running", "landing_running", async () => {
-          await arrange();
-          seedWorktree(OTHER.worktree);
-          entry();
-          entry(other());
-          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: "6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936" }));
-          await request(ctx.app).post(`/v1/projects/${projectId}/landings/${OTHER.worktree}/launch`).expect(201);
-        }],
-      ])("answers 409 for %s, queuing nothing", async (_label, code, given) => {
-        // Arrange
-        await given();
-
-        // Act
-        const res = await relaunch();
-
-        // Assert
-        expect(res.status).toBe(409);
-        expect(res.body.code).toBe(code);
-        expect(await landsQueued()).toEqual([]);
-      });
+      // Assert
+      expect(await ctx.db.select().from(appSettings).where(inArray(appSettings.key, keys))).toEqual([]);
     });
 
     describe("the landing session", () => {
       const LANDING_ID = "6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936";
+      // `workbench` FR-11: the only way a single landing starts.
+      const launchFromPage = () => request(ctx.app).post(`/v1/projects/${projectId}/landings/${WORKTREE}/launch`).expect(201);
 
       it("records the session it lands at the launch, looked up later while the export does not show it", async () => {
         // Arrange
@@ -893,10 +584,7 @@ describe("dev agent", () => {
         ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
 
         // Act
-        await request(ctx.app)
-          .post(`/v1/projects/${projectId}/sessions`)
-          .send({ folder: root, command: "Land the worktree tag-filter", title: "Land tag-filter", isAutoMode: true, landing: WORKTREE, parentSessionId: DEV_ID })
-          .expect(201);
+        await launchFromPage();
         file(LANDING_ID, "working");
         const before = await list();
         ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done", commits: [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] }) }));
@@ -911,55 +599,6 @@ describe("dev agent", () => {
       // `session` BR-47: the session that developed the work, found at the launch, is the landing's parent on the list.
       const developing = (extra: Partial<SessionFile> = {}) =>
         ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done" }), ...extra }));
-      const launchAsDevAgent = () =>
-        request(ctx.app)
-          .post(`/v1/projects/${projectId}/sessions`)
-          .send({ folder: root, command: "Land the worktree tag-filter", title: "Land tag-filter", isAutoMode: true, landing: WORKTREE, parentSessionId: DEV_ID })
-          .expect(201);
-
-      it("shows a landing the dev agent launched under the session that developed the work, its events still going to the dev agent", async () => {
-        // Arrange
-        await arrange();
-        entry();
-        developing();
-        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
-        await launchAsDevAgent();
-        const landing = file(LANDING_ID, "working");
-        const watch = ctx.watch();
-        await watch.tick();
-
-        // Act
-        const during = await list();
-        move(landing, "job-done");
-        await watch.tick();
-
-        // Assert
-        expect(during.find((s) => s.id === LANDING_ID)?.parentId).toBe(FREE_ID);
-        expect(await ctx.db.select({ developingSessionId: sessionLandings.developingSessionId }).from(sessionLandings)).toEqual([{ developingSessionId: FREE_ID }]);
-        expect(await ctx.db.select({ parentId: sessionParents.parentId }).from(sessionParents).where(eq(sessionParents.sessionId, LANDING_ID))).toEqual([{ parentId: DEV_ID }]);
-        // `session` BR-44: the developing session keeps its own state while its landing works.
-        expect(during.find((s) => s.id === FREE_ID)?.state).toBe("job-done");
-        const events = await queued();
-        expect(events[DEV_ID]?.filter((e) => e.sessionId === LANDING_ID)).toEqual([expect.objectContaining({ sessionId: LANDING_ID, state: "job-done" })]);
-        expect(events[FREE_ID]).toBeUndefined();
-      });
-
-      it("leaves a landing the dev agent launched under the dev agent when no session developed the work", async () => {
-        // Arrange
-        await arrange();
-        entry();
-        ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: `${root}/.claude/worktrees/other`, current: buildRun({ phase: "job-done", commits: [{ sha: "e5f6a7b", subject: "feat: other" }] }) }));
-        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
-
-        // Act
-        await launchAsDevAgent();
-        file(LANDING_ID, "working");
-        const sessions = await list();
-
-        // Assert
-        expect(sessions.find((s) => s.id === LANDING_ID)?.parentId).toBe(DEV_ID);
-        expect(await ctx.db.select({ developingSessionId: sessionLandings.developingSessionId }).from(sessionLandings)).toEqual([{ developingSessionId: null }]);
-      });
 
       // `session` BR-40: the developing session, a named child of the dev agent, stays listed while its landing runs.
       it("archives a consulted developing session in « Job done » only once the landing shown under it is done", async () => {
@@ -969,7 +608,7 @@ describe("dev agent", () => {
         await launchChild(DEV_ID, FREE_ID);
         const dev = file(FREE_ID, "working", { current: buildRun({ phase: "working", commits: [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] }) });
         ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
-        await launchAsDevAgent();
+        await launchFromPage();
         const landing = file(LANDING_ID, "working");
         const watch = ctx.watch();
         await watch.tick();
@@ -1035,10 +674,7 @@ describe("dev agent", () => {
         entry({ changelog: "Added — Tag filter." });
         writeFileSync(join(root, "VERSION"), "0.9\n");
         ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
-        await request(ctx.app)
-          .post(`/v1/projects/${projectId}/sessions`)
-          .send({ folder: root, command: "Land the worktree tag-filter", title: "Land tag-filter", isAutoMode: true, landing: WORKTREE, parentSessionId: DEV_ID })
-          .expect(201);
+        await launchFromPage();
         file(LANDING_ID, "working");
         ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done", commits: [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] }) }));
 
@@ -1096,7 +732,7 @@ describe("dev agent", () => {
           expect((await landings())[0]).toMatchObject({ worktree: WORKTREE, isLaunched: true });
         });
 
-        it("refuses a second landing session for the same commit, from the page or a dev agent, until a re-squash", async () => {
+        it("refuses a second landing session for the same commit until a re-squash", async () => {
           // Arrange
           seedWorktree();
           entry();
@@ -1105,31 +741,14 @@ describe("dev agent", () => {
 
           // Act
           const again = await launchLanding();
-          const fromAgent = await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "Land", title: "Land", isAutoMode: true, landing: WORKTREE });
           entry({ sha: "e5f6a7b" });
           const resquashed = await landings();
 
           // Assert
           expect(again.status).toBe(409);
           expect(again.body.code).toBe("landing_launched");
-          expect(fromAgent.status).toBe(409);
-          expect(fromAgent.body.code).toBe("landing_launched");
           expect(ctx.launches).toHaveLength(1);
           expect(resquashed[0]).toMatchObject({ isLaunched: false });
-        });
-
-        it("sends the dev agent no land event for an entry whose landing session was launched", async () => {
-          // Arrange
-          await arrange();
-          entry();
-          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
-          await launchLanding().expect(201);
-
-          // Act
-          await ctx.watch().tick();
-
-          // Assert
-          expect(await landsQueued()).toEqual([]);
         });
 
         it.each([
@@ -1221,17 +840,25 @@ describe("dev agent", () => {
         });
       });
 
-      it("refuses a launch naming a worktree with no entry", async () => {
+      // `session` BR-24: only the Dashboard Projet starts a landing (`workbench` FR-11, FR-35), so that no agent can.
+      it("refuses a landing named in a session's launch, a single one or a train", async () => {
+        // Arrange
+        seedWorktree();
+        entry();
+        const launch = (landing: unknown) => request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "Land", title: "Land", isAutoMode: true, landing });
+
         // Act
-        const res = await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "Land", title: "Land", isAutoMode: true, landing: "nope" });
+        const single = await launch(WORKTREE);
+        const train = await launch([WORKTREE, "nope"]);
 
         // Assert
-        expect(res.status).toBe(404);
+        expect(single.status).toBe(400);
+        expect(train.status).toBe(400);
         expect(ctx.launches).toEqual([]);
       });
     });
 
-    // `session` BR-56, `workbench` FR-35, `dev-agent` BR-11: several « Prêt » entries landed by one session, one bump.
+    // `session` BR-56, `workbench` FR-35: several « Prêt » entries landed by one session, one bump.
     describe("a release train", () => {
       const TRAIN_ID = "7e3a1c58-2d9b-4f60-8b14-a5c2e0d9f731";
       const OTHER = "size-guide";
@@ -1347,111 +974,34 @@ describe("dev agent", () => {
         });
       });
 
-      describe("the dev agent's held landings (dev-agent BR-11)", () => {
+      // `dev-agent` BR-03: parallel children's entries wait for « Tout merger », never sent as a train.
+      it("queues no land nor train while two of the dev agent's children work, nor once they ended, in mode auto", async () => {
+        // Arrange
         const CHILD_2 = "2f9c4b61-7a0e-4d38-95b2-e1c7a8d3f046";
-        const landPrompts = () => ctx.resumes.map((r) => r.prompt).filter((p) => /Land: worktree|Release train of/.test(p));
-        // A child of the dev agent at work in its own worktree, no entry yet.
-        const childIn = async (sessionId: string, name: string, phase: ExportRun["phase"] = "working") => {
-          seedWorktree(name);
-          await launchChild(DEV_ID, sessionId);
-          return file(sessionId, phase, { root: pathOf(name), repo: `${root}/.git` });
-        };
+        await arrange();
+        mode("auto");
+        seedWorktree(OTHER);
+        seedWorktree(THIRD);
+        await launchChild(DEV_ID, CHILD_ID);
+        const first = file(CHILD_ID, "working", { root: pathOf(OTHER), repo: `${root}/.git` });
+        await launchChild(DEV_ID, CHILD_2);
+        const second = file(CHILD_2, "working", { root: pathOf(THIRD), repo: `${root}/.git` });
+        entry();
+        const watch = ctx.watch();
+        await watch.tick();
 
-        it("holds the land events while two children work, then sends one train of the « Prêt » entries once none works", async () => {
-          // Arrange
-          await arrange();
-          const first = await childIn(CHILD_ID, OTHER);
-          const second = await childIn(CHILD_2, THIRD);
-          entry();
-          const watch = ctx.watch();
+        // Act
+        entry({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b" });
+        entry({ worktree: THIRD, path: pathOf(THIRD), branch: THIRD, sha: "c9d0e1f" });
+        move(first, "job-done");
+        move(second, "job-done");
+        await watch.tick();
+        await watch.tick();
 
-          // Act
-          await watch.tick();
-          const held = landPrompts();
-          entry({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b", readyAt: "2026-01-01T09:00:00.000Z" });
-          move(first, "job-done", { root: pathOf(OTHER), repo: `${root}/.git` });
-          await watch.tick();
-          const oneLeft = landPrompts();
-          move(second, "awaiting-answer", { root: pathOf(THIRD), repo: `${root}/.git` });
-          await watch.tick();
-          // The dev agent's next run, so that the batch holding the train goes to it.
-          await vi.waitFor(() => expect(ctx.resumes.length).toBeGreaterThan(0));
-          nextRun();
-          await watch.tick();
-
-          // Assert
-          expect(held).toEqual([]);
-          expect(oneLeft).toEqual([]);
-          await vi.waitFor(() => expect(ctx.resumes.some((r) => r.prompt.includes("Release train of"))).toBe(true));
-          const prompt = ctx.resumes.find((r) => r.prompt.includes("Release train of"))!.prompt;
-          expect(prompt).toContain(`worktrees ${OTHER}, ${WORKTREE}`);
-          expect(prompt).toContain("ask the person first");
-          expect(landPrompts().filter((p) => p.includes("Land: worktree"))).toEqual([]);
-        });
-
-        it("lands two parallel children's own entries as one train, the first entry held while the other child works", async () => {
-          // Arrange
-          await arrange();
-          const first = await childIn(CHILD_ID, OTHER);
-          const second = await childIn(CHILD_2, THIRD);
-          const watch = ctx.watch();
-          await watch.tick();
-
-          // Act: the first child registers its entry and ends, the other one works on.
-          entry({ worktree: OTHER, path: pathOf(OTHER), branch: OTHER, sha: "e5f6a7b", readyAt: "2026-01-01T09:00:00.000Z" });
-          move(first, "job-done", { root: pathOf(OTHER), repo: `${root}/.git` });
-          await watch.tick();
-          const held = landPrompts();
-          entry({ worktree: THIRD, path: pathOf(THIRD), branch: THIRD, sha: "c3d4e5f", readyAt: "2026-01-01T11:00:00.000Z" });
-          move(second, "job-done", { root: pathOf(THIRD), repo: `${root}/.git` });
-          await watch.tick();
-          await vi.waitFor(() => expect(ctx.resumes.length).toBeGreaterThan(0));
-          nextRun();
-          await watch.tick();
-
-          // Assert
-          expect(held).toEqual([]);
-          await vi.waitFor(() => expect(ctx.resumes.some((r) => r.prompt.includes("Release train of"))).toBe(true));
-          expect(ctx.resumes.find((r) => r.prompt.includes("Release train of"))!.prompt).toContain(`worktrees ${OTHER}, ${THIRD}`);
-          expect(landPrompts().filter((p) => p.includes("Land: worktree"))).toEqual([]);
-        });
-
-        it("sends the train 60 minutes after the first held entry while the children still work, then nothing again", async () => {
-          // Arrange
-          await arrange();
-          mode("auto");
-          await childIn(CHILD_ID, OTHER);
-          await childIn(CHILD_2, THIRD);
-          entry();
-          const watch = ctx.watch();
-          await watch.tick();
-
-          // Act
-          ctx.clock.set(new Date(ctx.clock.now().getTime() + 59 * 60_000).toISOString());
-          await watch.tick();
-          const before = ctx.resumes.length;
-          ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000).toISOString());
-          await watch.tick();
-
-          // Assert: a single entry goes as BR-07 says.
-          expect(before).toBe(0);
-          await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-          expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: SELO_MODE auto`);
-        });
-
-        it("sends each entry as today while a single child works", async () => {
-          // Arrange
-          await arrange();
-          await childIn(CHILD_ID, OTHER);
-          entry();
-
-          // Act
-          await ctx.watch().tick();
-
-          // Assert
-          await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
-          expect(ctx.resumes[0]!.prompt).toContain(`Land: worktree ${WORKTREE}, branch ${WORKTREE}, commit a1b2c3d: ask the person first`);
-        });
+        // Assert
+        expect(await landsQueued()).toEqual([]);
+        expect(ctx.resumes.map((r) => r.prompt).filter((p) => /Land: worktree|Release train of/.test(p))).toEqual([]);
+        expect(ctx.launches.filter((l) => l.name.includes("Land"))).toEqual([]);
       });
     });
   });

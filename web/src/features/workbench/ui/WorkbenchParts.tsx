@@ -2,7 +2,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { components } from "../../../api/schema.d.ts";
 import { diffRows } from "../../../shared/lib/diffRows.ts";
-import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Checkbox } from "../../../shared/ui/Checkbox.tsx";
 import { DiffTable } from "../../../shared/ui/DiffTable.tsx";
@@ -15,7 +15,7 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
 import { startsFolded, type PrFile } from "./prFiles.ts";
-import { isAsked, queueCount, statusColor, statusLabel, statusOf, trainOf, type LandAvailability, type LandingEntry, type LaunchAvailability, type RelaunchAvailability, type RunningLanding } from "./workbenchView.ts";
+import { queueCount, statusColor, statusLabel, statusOf, trainOf, type LandingEntry, type LaunchAvailability, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 export const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
@@ -23,9 +23,6 @@ export const sessionLink = (sessionId: string) => `/?session=${encodeURIComponen
 // `workbench` FR-03 to FR-07: one entry's facts, its body as Claude's Markdown, and its actions.
 export function EntryDetail({
   entry,
-  land,
-  isLandPending,
-  onLand,
   launch,
   isLaunchPending,
   onLaunch,
@@ -41,9 +38,6 @@ export function EntryDetail({
   recap: ReactNode;
   // The files its branch changes against its merge base; `data` null when git no longer has the branch.
   files: { data: PrFile[] | null | undefined; isPending: boolean; error: string | null };
-  land: LandAvailability;
-  isLandPending: boolean;
-  onLand(): void;
   launch: LaunchAvailability;
   isLaunchPending: boolean;
   onLaunch(): void;
@@ -54,7 +48,6 @@ export function EntryDetail({
   // FR-33: the diff explorer on the PR's changes, on that file, or on the first one when null.
   onExplore(file: string | null): void;
 }) {
-  const reasonId = useId();
   const status = statusOf(entry);
   return (
     <article className={styles.detail}>
@@ -66,8 +59,7 @@ export function EntryDetail({
         <dd>
           <Tag size="sm" color={statusColor(status)}>
             {statusLabel(status)}
-          </Tag>{" "}
-          {isAsked(entry) && <Tag size="sm">{t("workbench.land.requested")}</Tag>}
+          </Tag>
         </dd>
         <dt>{t("workbench.detail.branch")}</dt>
         <dd className={styles.detailMono}>{entry.branch}</dd>
@@ -83,7 +75,7 @@ export function EntryDetail({
         </section>
       )}
       <div className={styles.actions}>
-        <LandButtons entry={entry} land={land} isLandPending={isLandPending} onLand={onLand} launch={launch} isLaunchPending={isLaunchPending} onLaunch={onLaunch} reasonId={reasonId} />
+        <LaunchButton launch={launch} isPending={isLaunchPending} onLaunch={onLaunch} />
         <SessionLink sessionId={entry.sessionId} />
         <Button size="sm" variant="quiet" onClick={onOpenFolder}>
           {t("workbench.detail.openFolder")}
@@ -92,11 +84,6 @@ export function EntryDetail({
           {t("workbench.remove.button")}
         </Button>
       </div>
-      {(land === "noAgent" || land === "agentOff") && (
-        <p id={reasonId} className={styles.reason}>
-          {t(land === "noAgent" ? "workbench.land.noAgent" : "workbench.land.agentOff")}
-        </p>
-      )}
       {entry.status === "failed" && entry.reason !== null && (
         <p className={styles.launched}>
           <span className={styles.launchedText}>{t("workbench.detail.reason", { reason: entry.reason })}</span>
@@ -241,96 +228,40 @@ function PrFileBlock({ file, onExplore }: { file: PrFile; onExplore(): void }) {
   );
 }
 
-// `workbench` FR-04, FR-11: « Merger » and « Lancer le merge », in an entry's detail and on its row of the landing queue (FR-25);
-// `reasonId`: the detail's note of a missing or switched-off dev agent, said on hover where there is none.
-export function LandButtons({
-  entry,
-  land,
-  isLandPending,
-  onLand,
-  launch,
-  isLaunchPending,
-  onLaunch,
-  reasonId,
-}: {
-  entry: LandingEntry;
-  land: LandAvailability;
-  isLandPending: boolean;
-  onLand(): void;
-  launch: LaunchAvailability;
-  isLaunchPending: boolean;
-  onLaunch(): void;
-  reasonId?: string;
-}) {
-  const hasReason = land === "noAgent" || land === "agentOff";
+// `workbench` FR-11: « Lancer le merge », in an entry's detail and on its row of the landing queue (FR-25).
+export function LaunchButton({ launch, isPending, onLaunch }: { launch: LaunchAvailability; isPending: boolean; onLaunch(): void }) {
+  if (launch === "hidden") return null;
   return (
-    <>
-      {land !== "hidden" && (
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={land === "noAgent" || land === "requested" || isAsked(entry) || isLandPending}
-          title={land === "noAgent" ? t("workbench.land.noAgent") : land === "agentOff" && reasonId === undefined ? t("workbench.land.agentOff") : undefined}
-          aria-describedby={hasReason ? reasonId : undefined}
-          onClick={onLand}
-        >
-          {t("workbench.land.button")}
-        </Button>
-      )}
-      {launch !== "hidden" && (
-        <Button
-          variant={land === "hidden" || land === "noAgent" ? "primary" : "quiet"}
-          size="sm"
-          disabled={launch === "launched" || launch === "running" || isLaunchPending}
-          title={launch === "launched" ? t("workbench.launch.launched") : launch === "running" ? t("workbench.launch.running") : undefined}
-          onClick={onLaunch}
-        >
-          {t("workbench.launch.button")}
-        </Button>
-      )}
-    </>
-  );
-}
-
-// `workbench` FR-34: « Relancer l'agent dev ({n}) », its reason on hover while disabled.
-const RELAUNCH_REASONS: Record<Exclude<RelaunchAvailability, "hidden" | "ready">, MessageKey> = {
-  running: "workbench.launch.running",
-  noAgent: "workbench.land.noAgent",
-  agentOff: "workbench.relaunch.agentOff",
-};
-
-export function RelaunchButton({ availability, count, isPending, onRelaunch }: { availability: RelaunchAvailability; count: number; isPending: boolean; onRelaunch(): void }) {
-  if (availability === "hidden") return null;
-  const reason = availability === "ready" ? undefined : t(RELAUNCH_REASONS[availability]);
-  return (
-    <Button size="sm" variant="quiet" disabled={availability !== "ready" || isPending} title={reason} onClick={onRelaunch}>
-      {t("workbench.relaunch.button", { count })}
+    <Button
+      variant="quiet"
+      size="sm"
+      disabled={launch === "launched" || launch === "running" || isPending}
+      title={launch === "launched" ? t("workbench.launch.launched") : launch === "running" ? t("workbench.launch.running") : undefined}
+      onClick={onLaunch}
+    >
+      {t("workbench.launch.button")}
     </Button>
   );
 }
 
 // `workbench` FR-25: « File de merge », an indicator while a landing runs or an entry waits, its count; a click opens its
 // pop-up: the landing running now (a release train's worktrees, `session` BR-56), then the entries waiting, oldest first, each
-// with its state, « en attente » in mode « Auto », its land buttons otherwise. FR-35: each waiting entry's checkbox and, while
-// two or more wait, « Tout merger » or « Merger la sélection », whatever the mode.
+// with its state and its « Lancer le merge », whatever the mode. FR-35: each waiting entry's checkbox and, while one or more
+// wait, « Tout merger » or « Merger la sélection », whatever the mode.
 export function LandingQueue({
   running,
   waiting,
-  isAuto,
   actionsOf,
   isLandingRunning,
   isTrainPending,
   onTrain,
-  relaunch,
 }: {
   running: RunningLanding;
   waiting: LandingEntry[];
-  isAuto: boolean;
   actionsOf(entry: LandingEntry): ReactNode;
   isLandingRunning: boolean;
   isTrainPending: boolean;
   onTrain(worktrees: string[]): void;
-  relaunch: ReactNode;
 }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [isOpen, setOpen] = useState(false);
@@ -374,12 +305,11 @@ export function LandingQueue({
               {t("workbench.queue.title")}
             </h3>
             <span className={styles.queueActions}>
-              {waiting.length >= 2 && (
+              {waiting.length > 0 && (
                 <Button variant="primary" size="sm" disabled={isLandingRunning || isTrainPending} title={isLandingRunning ? t("workbench.launch.running") : undefined} onClick={() => onTrain(train)}>
                   {t(isSelection ? "workbench.train.selection" : "workbench.train.all", { count: train.length })}
                 </Button>
               )}
-              {relaunch}
             </span>
           </div>
           <ol className={styles.queueList}>
@@ -401,9 +331,8 @@ export function LandingQueue({
                 <Tag size="sm" color={statusColor(statusOf(e))}>
                   {statusLabel(statusOf(e))}
                 </Tag>
-                {isAsked(e) && <Tag size="sm">{t("workbench.land.requested")}</Tag>}
                 <span className={styles.queueSubject}>{e.subject}</span>
-                {isAuto ? <Tag size="sm">{t("workbench.queue.waiting")}</Tag> : <span className={styles.actions}>{actionsOf(e)}</span>}
+                <span className={styles.actions}>{actionsOf(e)}</span>
               </li>
             ))}
           </ol>

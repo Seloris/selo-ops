@@ -132,8 +132,8 @@ function slotsOf({ base, worktrees }: Checkouts, slots: SlotReader): ProjectSlot
     .sort((a, b) => a.number - b.number);
 }
 
-// An entry as the projects read it; the land service adds what Selo Ops sent for it (`dev-agent` BR-07).
-export type ReadEntry = Omit<LandingEntry, "isRequested" | "lastSent" | "isLaunched">;
+// An entry as the projects read it; the land service adds whether its landing was launched (`session` BR-49).
+export type ReadEntry = Omit<LandingEntry, "isLaunched">;
 export interface ReadLandings {
   entries: ReadEntry[];
   skippedFiles: string[];
@@ -298,16 +298,10 @@ export function createProjectService({
       const { entries, skippedFiles } = landingsFor(id);
       return { entries, skippedFiles };
     },
-    // `session` BR-47, `dev-agent` BR-07: one entry, by the worktree it names.
+    // `session` BR-47: one entry, by the worktree it names.
     landingEntry: (id: string, worktree: string): ReadEntry => entryOf(id, worktree).entry,
     // `session` BR-47: the session that developed an entry's work, whatever its project, at the landing's launch.
     developingSession: (entry: { path: string; sha: string }): string | null => developingSessionOf(checkoutsOf().sessions, entry.path, entry.sha),
-    // `dev-agent` BR-07: the « Prêt » entries, not orphan, of the projects named, the export read once, their sessions not
-    // looked up.
-    readyLandings: (ids: ReadonlySet<string>): { projectId: string; entries: ReadEntry[] }[] =>
-      checkoutsOf()
-        .groups.filter((g) => ids.has(keyOf(g.base.root)))
-        .map((g) => ({ projectId: keyOf(g.base.root), entries: landingsOf(g, landings, []).entries.filter((e) => e.status === "ready" && !e.isOrphan) })),
     // `workbench` FR-07: the entry's file only, the worktree and its branch kept.
     removeLanding: (id: string, worktree: string): void => {
       const { group } = entryOf(id, worktree);

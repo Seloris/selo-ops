@@ -2199,23 +2199,6 @@
             "type": "integer",
             "exclusiveMinimum": 0
           },
-          "landing": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
-                },
-                "minItems": 2,
-                "maxItems": 50
-              }
-            ]
-          },
           "model": {
             "$ref": "#/components/schemas/LaunchModel"
           },
@@ -3077,20 +3060,6 @@
           "isOrphan": {
             "type": "boolean"
           },
-          "isRequested": {
-            "type": "boolean"
-          },
-          "lastSent": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "now",
-              "ask",
-              null
-            ]
-          },
           "isLaunched": {
             "type": "boolean"
           },
@@ -3116,25 +3085,8 @@
           "status",
           "reason",
           "isOrphan",
-          "isRequested",
-          "lastSent",
           "isLaunched",
           "sessionId"
-        ]
-      },
-      "RelaunchResponse": {
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": "integer"
-          },
-          "isResumed": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "count",
-          "isResumed"
         ]
       },
       "LaunchTrain": {
@@ -7459,7 +7411,7 @@
             }
           },
           "400": {
-            "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)",
+            "description": "A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7469,7 +7421,7 @@
             }
           },
           "404": {
-            "description": "No such project, no such free session, no such bug, or no landing entry for that worktree",
+            "description": "No such project, no such free session, or no such bug",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7479,7 +7431,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), a landing session was already launched for that worktree's commit (landing_launched), or another landing session of the project runs (landing_running); for a release train, an entry not « Prêt » (landing_not_ready) or orphan (landing_orphan), the detail naming its worktree",
+            "description": "« Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7861,114 +7813,6 @@
           },
           "404": {
             "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/projects/{id}/landings/relaunch": {
-      "post": {
-        "summary": "Send the project's dev agent again the land events of every « Prêt » entry waiting, resuming it when it is stopped",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The land events added, one per entry waiting not already in the queue, and whether the dev agent was resumed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RelaunchResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "No dev agent recorded (no_dev_agent), the dev agent switched off (agent_disabled), a landing session of the project running (landing_running), or no « Prêt » entry waiting (nothing_waiting)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/projects/{id}/landings/{worktree}/land": {
-      "post": {
-        "summary": "Send the person's yes to land a « Prêt » entry to the project's dev agent",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
-            },
-            "required": true,
-            "name": "worktree",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "The yes queued for the dev agent, or already queued for this commit (nothing queued again)"
-          },
-          "400": {
-            "description": "Not a worktree name",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, or no entry for that worktree",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), a project in mode auto while the last event sent was not `ask` (landing_mode_auto), or no dev agent recorded (no_dev_agent)",
             "content": {
               "application/problem+json": {
                 "schema": {

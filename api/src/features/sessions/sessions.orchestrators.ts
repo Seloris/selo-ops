@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, ConflictError } from "../../shared/errors.js";
-import { landingCommandOf, trainTitleOf } from "../launches/launches.prompt.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import type { SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { sessionStateSchema, type Session, type SessionsResponse } from "./sessions.schema.js";
@@ -17,38 +16,28 @@ const childEventSchema = z.object({
   question: z.string().nullable(),
   recap: z.string().nullable(),
 });
-// `dev-agent` BR-07: a worktree to land, from its landing entry (`project` BR-07), and what to do with it.
-const landEventSchema = z.object({
-  land: z.object({ worktree: z.string(), sha: z.string(), branch: z.string(), subject: z.string(), how: z.enum(["now", "ask", "yes"]) }),
-});
-// `dev-agent` BR-11: the « Prêt » entries held while its children worked, to land as one release train (`session` BR-56),
-// oldest first.
-const trainEventSchema = z.object({
-  train: z.object({ entries: z.array(z.object({ worktree: z.string(), sha: z.string(), branch: z.string(), subject: z.string() })), how: z.enum(["now", "ask"]) }),
-});
 // `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
 const workEventSchema = z.object({
   // `ticket` BR-06: absent in a queue stored before tickets.
   work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional() }),
 });
-// A queue stored before the land events (a child's `landing` branch) still parses: that key is dropped.
-const eventSchema = z.union([landEventSchema, trainEventSchema, workEventSchema, childEventSchema]);
+// A child event stored with an old `landing` key still parses: that key is dropped.
+const eventSchema = z.union([workEventSchema, childEventSchema]);
 export type ChildEvent = z.infer<typeof childEventSchema>;
-export type LandEvent = z.infer<typeof landEventSchema>;
-export type TrainEvent = z.infer<typeof trainEventSchema>;
 export type WorkEvent = z.infer<typeof workEventSchema>;
 export type OrchestratorEvent = z.infer<typeof eventSchema>;
-// Each orchestrator's events not sent yet, oldest first, kept across restarts.
-const queueSchema = z.record(z.string(), z.array(eventSchema));
+// A land or train event a dev agent was once sent (`dev-agent` BR-03: it never lands now), still in a stored queue.
+const isLandEvent = (e: unknown) => typeof e === "object" && e !== null && ("land" in e || "train" in e);
+// Each orchestrator's events not sent yet, oldest first, kept across restarts; a stored land or train event is dropped,
+// never sent, the others kept.
+const queueSchema = z.record(z.string(), z.preprocess((events) => (Array.isArray(events) ? events.filter((e) => !isLandEvent(e)) : events), z.array(eventSchema)));
 type Queue = z.infer<typeof queueSchema>;
 
 // `session` BR-48: per orchestrator, the children its last events prompt gave as waiting on the person.
 export const RELAYS_KEY = "orchestratorRelays";
 export const relaysSchema = z.record(z.string(), z.array(z.string()));
 export const RELAYED_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission", "awaiting-commit"]);
-// A landing to ask about (`dev-agent` BR-07) is a question of the orchestrator's own: none recorded, so it stays.
-export const relayedOf =(events: OrchestratorEvent[]) =>
-  events.some((e) => ("land" in e && e.land.how === "ask") || ("train" in e && e.train.how === "ask")) ? [] : events.flatMap((e) => (!("sessionId" in e) || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
+export const relayedOf = (events: OrchestratorEvent[]) => events.flatMap((e) => (!("sessionId" in e) || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
 
 // `session` BR-41: only the states that ask for an action; « Arrêtée » only on an error, never by Selo Ops' stop (BR-26).
 const EVENT_STATES = new Set<Session["state"]>(["job-done", "awaiting-answer", "awaiting-permission", "awaiting-commit", "turn-ended"]);
@@ -83,12 +72,6 @@ export const field = (label: string, text: string | null, max: number) => {
   const flat = (text ?? "").replace(/\s+/g, " ").trim();
   return `   ${label}: ${flat === "" ? "(none)" : cut(flat, max)}`;
 };
-// `dev-agent` BR-03, BR-07: what the dev agent does with a worktree to land.
-const LAND_HOW: Record<LandEvent["land"]["how"], string> = {
-  now: "SELO_MODE auto: start its landing child now, as your landing rule says.",
-  ask: "ask the person first, through your question tool, whether to land it; start its landing child on their yes, or on Selo Ops' event of their « Lander », whichever comes first, one landing either way.",
-  yes: "the person said yes from Selo Ops' « Lander »: start its landing child now, as your landing rule says (it answers your question about it, if you asked one), one landing either way.",
-};
 // The request is the whole work: cut only past what a launch's command takes.
 const WORK_MAX = 10_000;
 const eventLines = (e: OrchestratorEvent, index: number) =>
@@ -97,18 +80,6 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
         `${String(index + 1)}. Work the person handed you through Selo Ops${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
         `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)} added to its body, so that Selo Ops moves ticket #${String(e.work.ticketId)} along with its session`}; then tell the person.`,
-      ].join("\n")
-    : "train" in e
-    ? [
-        `${String(index + 1)}. Release train of ${String(e.train.entries.length)} landing entries · ready`,
-        ...e.train.entries.map((t) => `   - worktree ${cut(t.worktree, ID_MAX)}, branch ${cut(t.branch, ID_MAX)}, commit ${cut(t.sha, ID_MAX)}: ${cut(t.subject.replace(/\s+/g, " ").trim(), REQUEST_MAX)}`),
-        `   Release train: worktrees ${e.train.entries.map((t) => cut(t.worktree, ID_MAX)).join(", ")}: ${LAND_HOW[e.train.how]} One landing child lands them all: its title ${trainTitleOf(e.train.entries.map((t) => t.worktree))}, "landing":${JSON.stringify(e.train.entries.map((t) => t.worktree))} added to its body, its command: ${landingCommandOf(e.train.entries.map((t) => t.worktree))}`,
-      ].join("\n")
-    : "land" in e
-    ? [
-        `${String(index + 1)}. Landing entry ${cut(e.land.worktree, ID_MAX)} · ready`,
-        field("Subject", e.land.subject, REQUEST_MAX),
-        `   Land: worktree ${cut(e.land.worktree, ID_MAX)}, branch ${cut(e.land.branch, ID_MAX)}, commit ${cut(e.land.sha, ID_MAX)}: ${LAND_HOW[e.land.how]}`,
       ].join("\n")
     : [
         `${String(index + 1)}. Child ${cut(e.sessionId, ID_MAX)} · state ${e.state}`,
@@ -139,19 +110,7 @@ export interface DevAgentEvents {
   // `dev-agent` BR-06: switched off, sent nothing, its events kept.
   disabledIds: () => Promise<Set<string>>;
   footer: string;
-  // `dev-agent` BR-07, BR-11: each « Prêt » entry of a project with a recorded dev agent, or a train of them, read on every
-  // tick with its list; sent once all of its `keys` are.
-  pendingLands: (list: SessionsResponse) => Promise<{ keys: string[]; devAgentId: string; event: LandEvent | TrainEvent }[]>;
 }
-
-// `dev-agent` BR-07: the landing entries already sent, `{project}:{worktree}@{sha}:{now|ask}`.
-export const LANDS_SENT = "devAgentLandsSent";
-// A key stored before the mode joined it (`…@{sha}`) counts as sent `ask`, so that a switch to `auto` still sends its `now`.
-export const sentKeysOf = (keys: string[]) => new Set(keys.map((k) => (/:(now|ask)$/.test(k) ? k : `${k}:ask`)));
-// shortcut: only the newest keys are kept, so an entry older than the last 1 000 sent could be sent again; the dev agent's
-// one landing per worktree and commit absorbs it; upgrade if seen.
-export const LANDS_SENT_MAX = 1_000;
-export const sentSchema = z.array(z.string());
 
 const eventOf = (s: Session): ChildEvent => ({ sessionId: s.id, state: s.state, request: s.request || null, question: s.question, recap: s.recap });
 export const messageOf = (error: unknown) => (error instanceof AppError ? `${error.code} ${error.message}` : error instanceof Error ? error.message : String(error));
@@ -171,10 +130,6 @@ export function storeOf<T>(appSettings: Pick<AppSettingsRepository, "read" | "wr
     return next;
   };
 }
-
-// `workbench` FR-34: the same land, worktree, commit and how, already waiting in a queue.
-const isQueued = (events: OrchestratorEvent[], land: LandEvent["land"]) =>
-  events.some((e) => "land" in e && e.land.worktree === land.worktree && e.land.sha === land.sha && e.land.how === land.how);
 
 // Only the events sent, still first in the queue: those queued meanwhile stay.
 export const afterSent = <E>(kept: E[], sent: E[]): E[] => (JSON.stringify(kept.slice(0, sent.length)) === JSON.stringify(sent) ? kept.slice(sent.length) : kept);
@@ -271,57 +226,13 @@ export function createOrchestratorEvents({
   debounce?: EventDebounce | undefined;
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
-  const sent = storeOf(appSettings, LANDS_SENT, sentSchema, []);
   const relays = storeOf(appSettings, RELAYS_KEY, relaysSchema, {});
 
-  // `dev-agent` BR-07: the entries not sent yet, an entry already there when Selo Ops starts included.
-  const freshLands = async (list: SessionsResponse) => {
-    const pending = await devAgents.pendingLands(list);
-    if (pending.length === 0) return [];
-    const done = sentKeysOf(await sent((keys) => keys));
-    return pending.filter((p) => p.keys.some((k) => !done.has(k)));
-  };
   // An orchestrator with no event left leaves the queue.
   const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
   const inFlight = new Set<string>();
-  // `workbench` FR-34: the dev agents the person relaunched, sent their next batch past a question their turn ended on.
-  const relaunched = new Set<string>();
 
   return {
-    // `workbench` FR-04: the person's yes from the Dashboard Projet, an event of its own, kept while the dev agent is off.
-    queueLand: (devAgentId: string, land: LandEvent["land"]) => update((queue) => ({ ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { land }] })),
-
-    // `workbench` FR-34, `dev-agent` BR-07: the person's relaunch: each land not already waiting in the queue is added and
-    // recorded as sent, so that the tick adds no second one; a dev agent « Arrêtée » that can take a reply is resumed as
-    // « Reprendre » does (`sessions-live` FR-125), its events then sent by the tick; one at work gets them once its turn ends.
-    async relaunchLands(devAgentId: string, lands: { key: string; land: LandEvent["land"] }[]): Promise<{ added: number; isResumed: boolean }> {
-      let added = 0;
-      await update((queue) => {
-        const waiting = queue[devAgentId] ?? [];
-        const fresh = lands.filter((l) => !isQueued(waiting, l.land)).map((l) => ({ land: l.land }));
-        added = fresh.length;
-        return { ...queue, [devAgentId]: [...waiting, ...fresh] };
-      });
-      await sent((before) => [...before, ...lands.map((l) => l.key).filter((k) => !before.includes(k))].slice(-LANDS_SENT_MAX));
-      const session = (await sessions.list()).sessions.find((s) => s.id === devAgentId);
-      // A question its turn ended on is passed for the events waiting now, all of them sent again; never a later question.
-      if (session?.state === "awaiting-answer" && session.canReply) {
-        relaunched.add(devAgentId);
-        return { added: lands.length, isResumed: false };
-      }
-      if (session?.state !== "stopped" || !session.canReply) return { added, isResumed: false };
-      try {
-        await sessions.reply(devAgentId, { prompt: `${AGENT_RESUME_TITLE}${devAgents.footer}`, runId: session.runId });
-        return { added, isResumed: true };
-      } catch (error) {
-        // A reply already on its way resumes it as well (as `dev-agent` BR-06's switch-on reads it).
-        if (error instanceof ConflictError && error.code === "reply_in_progress") return { added, isResumed: true };
-        // The events stay queued: the tick sends them once it can be resumed.
-        console.error(`dev agent ${devAgentId} not resumed for its relaunch:`, messageOf(error));
-        return { added, isResumed: false };
-      }
-    },
-
     // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off; a bug's fix refused while one waits unsent,
     // checked and added in one change of the store, so that two hand-offs at once never both pass.
     queueWork: (devAgentId: string, work: WorkEvent["work"]) =>
@@ -369,18 +280,9 @@ export function createOrchestratorEvents({
               const parentId = parentNow.get(s.id) ?? (s.isLanding ? null : s.parentId);
               return parentId !== null && ids.has(parentId) && !embedded.has(s.id) && !s.isBugMonitor && isEvent(s) ? [{ parentId, event: eventOf(s) }] : [];
             });
-            // `dev-agent` BR-07: a failure never costs the tick its children's events, sent once per state change.
-            const lands = await freshLands(list).catch((error: unknown) => {
-              console.error("dev agent landings failed:", messageOf(error));
-              return [];
-            });
-            for (const { devAgentId, event } of lands) added.push({ parentId: devAgentId, event });
             const queue = await update((before) => {
               const next: Queue = { ...before };
-              // `workbench` FR-34: a relaunch holds only while the events it queued wait.
-              for (const id of relaunched) if (before[id] === undefined) relaunched.delete(id);
-              // `workbench` FR-34: a land a relaunch queued meanwhile is never queued twice.
-              for (const { parentId, event } of added) if (!("land" in event) || !isQueued(next[parentId] ?? [], event.land)) next[parentId] = [...(next[parentId] ?? []), event];
+              for (const { parentId, event } of added) next[parentId] = [...(next[parentId] ?? []), event];
               for (const id of Object.keys(next)) {
                 // `dev-agent` BR-04: kept while closed, or unlisted between two reads, until Selo Ops forgets it (BR-02).
                 if (devAgentIds.has(id)) continue;
@@ -398,8 +300,6 @@ export function createOrchestratorEvents({
               }
               return next;
             });
-            // Recorded once queued: a lost landing is worse than a second one.
-            if (lands.length > 0) await sent((before) => [...before, ...lands.flatMap((l) => l.keys)].slice(-LANDS_SENT_MAX));
             // The CLI mode off keeps them, quietly: a reply would refuse.
             if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
             const isReady = await sender.readiness();
@@ -407,16 +307,10 @@ export function createOrchestratorEvents({
               const isDevAgent = devAgentIds.has(id);
               // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
               const orchestrator: Recipient | undefined = byId.get(id) ?? (isDevAgent && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
-              // `workbench` FR-34: the person's relaunch moves the queue past a question its turn ended on (`session` BR-42).
-              const isPastQuestion = relaunched.has(id) && orchestrator?.state === "awaiting-answer";
-              if (orchestrator === undefined || disabledIds.has(id) || !isReady(isPastQuestion ? { ...orchestrator, state: "turn-ended" } : orchestrator, events)) continue;
+              if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator, events)) continue;
               const { prompt, sent } = eventsPromptOf(events, isDevAgent ? devAgents.footer : "");
               const sentEvents = events.slice(0, sent);
-              void sender.send(orchestrator, prompt, () => {
-                // Only the relaunch this batch passed: one made while it was on its way still holds.
-                if (isPastQuestion) relaunched.delete(id);
-                return Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) }))]);
-              });
+              void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) }))]));
             }
           } catch (error) {
             console.error("orchestrator events failed:", messageOf(error));

@@ -26,7 +26,7 @@ type DevAgentsState = z.infer<typeof stateSchema>;
 export const devAgentIdsOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Set<string>> =>
   new Set(Object.values(await devAgentsByProjectOf(appSettings)));
 
-// `dev-agent` BR-07: each project's recorded dev agent, by `/v1/projects` id.
+// `dev-agent` BR-01: each project's recorded dev agent, by `/v1/projects` id.
 export const devAgentsByProjectOf = async (appSettings: Pick<AppSettingsRepository, "read">): Promise<Record<string, string>> =>
   Object.fromEntries(Object.entries(stateSchema.safeParse(await appSettings.read(STATE)).data ?? {}).map(([projectId, a]) => [projectId, a.sessionId]));
 

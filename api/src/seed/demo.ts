@@ -631,8 +631,6 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const whisperDir = join(folders.scratchDir, "whisper");
   mkdirSync(whisperDir, { recursive: true });
   const appSettings = createAppSettingsRepository(db);
-  // `workbench` FR-04: size-guide's « Merger » already sent, so that it reads « Demandé à l'agent dev ».
-  await appSettings.write("devAgentLandsRequested", [`${keyOf(`${ROOT}/atelier-web`)}:size-guide@3e8f1a6`]);
   for (const [which, name] of [["whisperProgram", "whisper-cli.exe"], ["whisperModel", "ggml-demo.bin"]] as const) {
     writeFileSync(join(whisperDir, name), "");
     await appSettings.setWhisperPath(which, join(whisperDir, name));

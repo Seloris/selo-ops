@@ -37,10 +37,8 @@ import {
   useLandedPrQuery,
   useLandedPrsQuery,
   useLandingsQuery,
-  useLandMutation,
   useLaunchLandingMutation,
   useLaunchTrainMutation,
-  useRelaunchDevAgentMutation,
   useLaunchQaMutation,
   useNoteBugMutation,
   useOpenWorktreeMutation,
@@ -69,8 +67,8 @@ import { NewTicketDialog, type NewTicket } from "../ui/NewTicketDialog.tsx";
 import { TicketBoard } from "../ui/TicketBoard.tsx";
 import { TicketDetail } from "../ui/TicketDetail.tsx";
 import type { TicketDraft } from "../ui/TicketForm.tsx";
-import { EntryDetail, Gone, LandButtons, LandedDetail, LandingQueue, RelaunchButton } from "../ui/WorkbenchParts.tsx";
-import { errorText, landAvailability, launchAvailability, relaunchAvailability, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
+import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton } from "../ui/WorkbenchParts.tsx";
+import { errorText, launchAvailability, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -115,10 +113,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const navigate = useNavigate();
   const sessions = useSessionsQuery();
   const settings = useProjectSettingsQuery(projectId);
-  const land = useLandMutation(projectId);
   const launchLanding = useLaunchLandingMutation(projectId);
   const launchTrain = useLaunchTrainMutation(projectId);
-  const relaunch = useRelaunchDevAgentMutation(projectId);
   const remove = useRemoveLandingMutation(projectId);
   const openFolder = useOpenWorktreeMutation(projectId);
   const launch = useLaunchSessionMutation();
@@ -280,30 +276,18 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     setJournalFolded(!isJournalFolded);
   };
 
-  // `workbench` FR-04: the yes sent says so; a refusal is worded by its code.
-  const sendLand = (e: LandingEntry) =>
-    land.mutate(e.worktree, {
-      onSuccess: () => showToast(t("workbench.land.toast"), "done"),
-      onError: (error) => showToast(t("workbench.land.failed", { reason: errorText(codeOf(error)) }), "danger"),
-    });
   // `workbench` FR-11: the landing session started says so; a refusal is worded by its code.
-  const startLanding = (e: LandingEntry) =>
-    launchLanding.mutate(e.worktree, {
+  const startLanding = (worktree: string) =>
+    launchLanding.mutate(worktree, {
       onSuccess: () => showToast(t("workbench.launch.toast"), "done"),
       onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
     });
-  // `workbench` FR-35: the release train started says so; a refusal is worded by its code, as FR-11's.
+  // `workbench` FR-35: the release train started says so, a single entry landed on its own (FR-11); a refusal is worded by
+  // its code, as FR-11's.
   const startTrain = (worktrees: string[]) =>
-    launchTrain.mutate(worktrees, {
+    worktrees.length === 1 ? startLanding(worktrees[0] ?? "") : launchTrain.mutate(worktrees, {
       onSuccess: () => showToast(t("workbench.train.toast", { count: worktrees.length }), "done"),
       onError: (error) => showToast(t("workbench.launch.failed", { reason: errorText(codeOf(error)) }), "danger"),
-    });
-  // `workbench` FR-34: the land events sent again say how many, and the stopped session resumed; a refusal is worded by its code.
-  const relaunchDevAgent = () =>
-    relaunch.mutate(undefined, {
-      onSuccess: ({ count, isResumed }) =>
-        showToast(count === 0 ? t("workbench.relaunch.alreadyQueued") : tn("workbench.relaunch.toast", count), "done", isResumed ? t("workbench.relaunch.resumed") : undefined),
-      onError: (error) => showToast(t("workbench.relaunch.failed", { reason: errorText(codeOf(error)) }), "danger"),
     });
   // `workbench` FR-06: a folder that cannot be opened says why in a toast.
   const openWorktree = (e: LandingEntry) => openFolder.mutate(e.worktree, { onError: (error) => showToast(t("workbench.detail.openFailed", { reason: errorText(codeOf(error)) }), "danger") });
@@ -435,22 +419,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           <LandingQueue
             running={landings.data.runningLanding}
             waiting={waiting}
-            isAuto={mode === "auto"}
             isLandingRunning={landings.data.isLandingRunning}
-            isTrainPending={launchTrain.isPending}
+            isTrainPending={launchTrain.isPending || launchLanding.isPending}
             onTrain={startTrain}
-            relaunch={<RelaunchButton availability={relaunchAvailability(waiting.length, landings.data.isLandingRunning, agent)} count={waiting.length} isPending={relaunch.isPending} onRelaunch={relaunchDevAgent} />}
-            actionsOf={(e) => (
-              <LandButtons
-                entry={e}
-                land={landAvailability(e, mode, agent)}
-                isLandPending={land.isPending}
-                onLand={() => sendLand(e)}
-                launch={launchAvailability(e, landings.data?.isLandingRunning)}
-                isLaunchPending={launchLanding.isPending}
-                onLaunch={() => startLanding(e)}
-              />
-            )}
+            actionsOf={(e) => <LaunchButton launch={launchAvailability(e, landings.data?.isLandingRunning)} isPending={launchLanding.isPending} onLaunch={() => startLanding(e.worktree)} />}
           />
         )}
         {cards.length === 0 && <EmptyState>{t("workbench.ticket.empty")}</EmptyState>}
@@ -486,12 +458,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       return (
         <EntryDetail
           entry={e}
-          land={landAvailability(e, mode, agent)}
-          isLandPending={land.isPending}
-          onLand={() => sendLand(e)}
           launch={launchAvailability(e, landings.data?.isLandingRunning)}
           isLaunchPending={launchLanding.isPending}
-          onLaunch={() => startLanding(e)}
+          onLaunch={() => startLanding(e.worktree)}
           onOpenFolder={() => openWorktree(e)}
           onRemove={() => {
             remove.reset();
