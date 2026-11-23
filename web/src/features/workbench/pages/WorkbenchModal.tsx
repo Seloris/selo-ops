@@ -516,6 +516,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         isPending={isPending}
         canAnalyse={hasBugs}
         pr={prOf(card)}
+        sessions={sessions.data?.sessions}
         onClose={back}
         onAction={(action) => act(card, action)}
         onStatus={(status) => moveTo(card, status)}

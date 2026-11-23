@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import type { components } from "../../../api/schema.d.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
@@ -9,10 +10,12 @@ import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction,
 import { columnLabel } from "./TicketBoard.tsx";
 import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { intakeTokensText } from "./ticketTokens.ts";
-import { TypeChip, typeLabel } from "./TicketParts.tsx";
+import { TicketSessions, TypeChip, typeLabel } from "./TicketParts.tsx";
+import { linksOf } from "./ticketSessions.ts";
 import { sizeBadge, SIZES, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
 
+type Session = components["schemas"]["Session"];
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
 const TRACK: readonly TicketStatus[] = ["new", "accepted", "in_progress", "ready", "done"];
 const sessionLink = (id: string) => `/?session=${encodeURIComponent(id)}`;
@@ -28,9 +31,9 @@ const ACTION_ICONS: Record<TicketAction, ReactNode> = {
   restore: <UnarchiveIcon />,
 };
 
-// `workbench` FR-48 to FR-50: one detail for the three types: its head (type, number, status menu, title), the track of the
-// statuses, the actions of its status, its fiche, then its links and its history; a card of its own (`ticket` BR-08) its
-// head alone; `pr` the PR's own detail below (FR-03, FR-27).
+// `workbench` FR-48 to FR-50, FR-52: one detail for the three types: its head (type, number, status menu, title), its
+// sessions, the track of the statuses, the actions of its status, its fiche, then its links and its history; a card of its
+// own (`ticket` BR-08) its head alone; `pr` the PR's own detail below (FR-03, FR-27).
 export function TicketDetail({
   card,
   now,
@@ -38,6 +41,7 @@ export function TicketDetail({
   isPending,
   canAnalyse,
   pr,
+  sessions,
   onClose,
   onAction,
   onStatus,
@@ -46,6 +50,8 @@ export function TicketDetail({
   onAnalyse,
 }: {
   card: Card;
+  // FR-52: the export's sessions, undefined while not read.
+  sessions: readonly Session[] | undefined;
   now: number;
   // Why « Lancer un dev » or « Lancer la correction » cannot go (no dev agent).
   launchBlock: string | null;
@@ -122,6 +128,7 @@ export function TicketDetail({
           </p>
         )}
       </header>
+      {ticket !== null && <TicketSessions links={linksOf(ticket)} sessions={sessions} linkOf={sessionLink} />}
       {card.status !== "archived" && (
         <ol className={styles.track} aria-label={t("workbench.ticket.track")}>
           {TRACK.map((status, index) => (
@@ -223,16 +230,6 @@ export function TicketDetail({
                 <dd>« {ticket.rawText} »</dd>
               </>
             )}
-            <dt>{t("workbench.ticket.session")}</dt>
-            <dd>
-              {ticket.sessionId === null ? (
-                <span className={styles.muted}>{t("workbench.ticket.noSession")}</span>
-              ) : (
-                <Link className={styles.link} to={sessionLink(ticket.sessionId)}>
-                  {t("workbench.detail.session")}
-                </Link>
-              )}
-            </dd>
             <dt>{t("workbench.ticket.pr")}</dt>
             <dd>{card.entry !== null ? <code>{card.entry.worktree}</code> : card.landed !== null ? <code>{card.landed.sha.slice(0, 7)}</code> : <span className={styles.muted}>{t("workbench.ticket.noPr")}</span>}</dd>
           </dl>

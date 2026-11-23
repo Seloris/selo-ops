@@ -9,6 +9,9 @@ import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.
 import { useMultiAction } from "../../workbench/data/useMultiAction.ts";
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
+import { useTicketsQuery } from "../../workbench/data/useTickets.ts";
+import { SessionTicket } from "../../workbench/ui/TicketParts.tsx";
+import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
 import { isReply, multiActionStates, multiErrorText, type MultiAction } from "../../workbench/ui/multiAction.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
@@ -368,6 +371,10 @@ export function SessionsLivePage() {
   // sessions-live FR-116: the « Récap » card of the work the session developed or lands, on the project holding its folder.
   const recapProjectId = selected !== null && projectsQuery.data ? (projectOfFolder(selected.folder, projectsQuery.data.projects)?.id ?? null) : null;
   const recap = useSessionRecap(selected, sessions, recapProjectId);
+  // sessions-live FR-145: the ticket the session is linked to (`ticket` BR-11), from its project's tickets, the Dashboard
+  // Projet's cache; none while they cannot be read.
+  const projectTickets = useTicketsQuery(recapProjectId);
+  const selectedTicket = selected === null ? null : ticketOfSession(projectTickets.data?.tickets ?? [], selected.id);
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
   const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected), hasScreen: selected.hasScreen }) : [];
@@ -1525,6 +1532,10 @@ export function SessionsLivePage() {
                   onOpenSession={actions.onOpen}
                 />
               )
+            }
+            ticket={
+              selectedTicket !== null &&
+              recapProjectId !== null && <SessionTicket ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />
             }
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}

@@ -569,6 +569,79 @@
   white-space: nowrap;
 }
 
+/* sessions-live FR-145: the ticket a session is linked to, at the top of its detail. */
+.sessionTicket {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+  cursor: pointer;
+}
+
+.sessionTicket b {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+
+.oneLine {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.88em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* FR-52: the sessions a ticket is linked to, under its head. */
+.ticketSessions {
+  display: grid;
+  /* minmax(0, …): a long title ellipsizes instead of widening the detail. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticketSession {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+}
+
+.sessionTicket:hover,
+a.ticketSession:hover {
+  border-color: var(--text-muted);
+}
+
+.ticketSession[data-gone] {
+  color: var(--text-muted);
+}
+
+.sessionState {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
 /* « Nouveau ticket » (FR-46, FR-47). */
 .dialogBody,
 .form {

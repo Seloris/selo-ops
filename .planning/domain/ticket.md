@@ -24,5 +24,6 @@ What holds for a project's tickets on every page: its terms and its rules. Pages
 - **BR-08** — A landing entry or a landed work no ticket recorded the session of shows on the board as a Dev card of its own, with no number, its origin « session », its title the entry's subject.
 - **BR-09** — A ticket keeps its history: created (with its status), type switched, status moved, edited, launched, its session, its landing, its research, each with its date.
 - **BR-10** — « Approfondir (recherche) » on an idea starts a research (`researcher` BR-06) on the idea's title and text, its session recorded on the ticket, once or again.
+- **BR-11** — A session is linked to a ticket when the ticket recorded it: its dev session (BR-06), its research (BR-10), and those of its earlier launches its history keeps (BR-09); a session several tickets recorded is linked to the one that recorded it last.
 
 Retired:

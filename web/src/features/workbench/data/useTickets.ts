@@ -11,12 +11,14 @@ const failureOf = (error: { code?: string }) => new WorkbenchFailure(error.code 
 export const ticketsKey = (projectId: string) => [...workbenchKeys.all, "tickets", projectId] as const;
 const ticketPath = (projectId: string, ticketId: number) => ({ params: { path: { id: projectId, ticketId: String(ticketId) } } });
 
-// FR-42: read again every 5 s; a failed refresh keeps the last ones read.
-export function useTicketsQuery(projectId: string) {
+// FR-42: read again every 5 s; a failed refresh keeps the last ones read. Null: not read (`sessions-live` FR-145: no
+// session's detail open, or its project not known).
+export function useTicketsQuery(projectId: string | null) {
   return useQuery({
-    queryKey: ticketsKey(projectId),
+    queryKey: ticketsKey(projectId ?? ""),
+    enabled: projectId !== null,
     queryFn: async () => {
-      const { data, error } = await api.GET("/v1/projects/{id}/tickets", { params: { path: { id: projectId } } });
+      const { data, error } = await api.GET("/v1/projects/{id}/tickets", { params: { path: { id: projectId ?? "" } } });
       if (error !== undefined) throw failureOf(error);
       return data;
     },
