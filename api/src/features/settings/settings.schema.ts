@@ -23,6 +23,7 @@ export const SETTING_KEYS = [
   "SELO_MODEL_RUNNER",
   "SELO_MODEL_EXPLORER",
   "SELO_ROUTING",
+  "SELO_SINGLE_COMMIT",
   "SELO_MODE",
   "SELO_QUESTIONS",
 ] as const;
@@ -47,6 +48,7 @@ export const settingValuesSchema = z
     SELO_MODEL_RUNNER: valueSchema,
     SELO_MODEL_EXPLORER: valueSchema,
     SELO_ROUTING: valueSchema,
+    SELO_SINGLE_COMMIT: valueSchema,
     // `settings` BR-09: derived from the old keys while the file holds none.
     SELO_MODE: valueSchema,
     SELO_QUESTIONS: valueSchema,
@@ -120,6 +122,7 @@ export const settingChangesSchema = z
     SELO_MODEL_RUNNER: change(modelSchema),
     SELO_MODEL_EXPLORER: change(modelSchema),
     SELO_ROUTING: change(z.literal("on")),
+    SELO_SINGLE_COMMIT: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
     seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange, ticketModel: ticketModelSchema.optional() }).optional(),

@@ -95,6 +95,8 @@
   "settings.work.label": "Pendant le travail",
   "settings.routing.label": "Router mes demandes vers pilot",
   "settings.routing.desc": "Une demande de changement tapée sans commande lance /selo-flow:pilot, qui choisit la voie. Une commande /selo-flow:…, une question ou une suite de travail ne change pas.",
+  "settings.singleCommit.label": "Un seul commit par travail",
+  "settings.singleCommit.desc": "Le travail est commité une seule fois, à la fin, au lieu d'un commit par étape ou par composant. Sur la branche de base, ses fichiers restent modifiés jusqu'à ce commit final : une autre session qui doit y toucher attend, puis s'arrête. Un worktree évite cette attente.",
   "settings.mode.label": "Mode",
   "settings.mode.manual": "Manuel",
   "settings.mode.supervised": "Supervisé",

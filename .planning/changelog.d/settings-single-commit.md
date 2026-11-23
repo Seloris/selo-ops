@@ -1,0 +1,1 @@
+- Ajouté — « Réglages » propose « Un seul commit par travail » : selo commite tout le travail une seule fois, à la fin, au lieu d'un commit par étape ou par composant.

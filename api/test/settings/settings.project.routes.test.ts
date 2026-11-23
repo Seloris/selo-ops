@@ -337,6 +337,7 @@ describe("project settings routes", () => {
       ["an unknown mode", { SELO_MODE: "turbo", SELO_QUESTIONS: null }],
       ["a missing key", { SELO_MODE: "auto" }],
       ["another key", { SELO_MODE: null, SELO_QUESTIONS: null, SELO_ROUTING: "on" }],
+      ["the single commit key", { SELO_MODE: null, SELO_QUESTIONS: null, SELO_SINGLE_COMMIT: "on" }],
     ])("returns 400 for %s", async (_case, body) => {
       // Act
       const res = await save(body);

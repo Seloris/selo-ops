@@ -43,14 +43,14 @@ describe("settings routes", () => {
 
     it("returns the SELO_ values as the file holds them, an unknown one included", async () => {
       // Arrange
-      ctx.settings.write(JSON.stringify({ env: { SELO_MODELS: "turbo", SELO_MODEL_REVIEWER: "fable", SELO_ROUTING: "on", OTHER: "x" } }));
+      ctx.settings.write(JSON.stringify({ env: { SELO_MODELS: "turbo", SELO_MODEL_REVIEWER: "fable", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", OTHER: "x" } }));
 
       // Act
       const settings = await read();
 
       // Assert
       expect(settings.state).toBe("ok");
-      expect(settings.values).toMatchObject({ SELO_MODELS: "turbo", SELO_MODEL_REVIEWER: "fable", SELO_ROUTING: "on", SELO_MODE: null, SELO_QUESTIONS: null });
+      expect(settings.values).toMatchObject({ SELO_MODELS: "turbo", SELO_MODEL_REVIEWER: "fable", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_MODE: null, SELO_QUESTIONS: null });
       expect(settings.values).not.toHaveProperty("OTHER");
     });
 
@@ -160,15 +160,25 @@ describe("settings routes", () => {
     it("removes the key of a setting brought back to its default", async () => {
       // Arrange
       ctx.settings.write(
-        JSON.stringify({ env: { SELO_MODELS: "lean", SELO_ROUTING: "on", SELO_MODE: "auto", SELO_QUESTIONS: "none", SELO_MODEL_RUNNER: "sonnet" } }),
+        JSON.stringify({ env: { SELO_MODELS: "lean", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_MODE: "auto", SELO_QUESTIONS: "none", SELO_MODEL_RUNNER: "sonnet" } }),
       );
 
       // Act
-      const res = await save({ SELO_MODELS: null, SELO_ROUTING: null, SELO_MODE: null, SELO_QUESTIONS: null, SELO_MODEL_RUNNER: null });
+      const res = await save({ SELO_MODELS: null, SELO_ROUTING: null, SELO_SINGLE_COMMIT: null, SELO_MODE: null, SELO_QUESTIONS: null, SELO_MODEL_RUNNER: null });
 
       // Assert
       expect(res.status).toBe(200);
       expect(fileJson()).toEqual({ env: {} });
+    });
+
+    it("writes one commit per work", async () => {
+      // Act
+      const res = await save({ SELO_SINGLE_COMMIT: "on" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body).values).toMatchObject({ SELO_SINGLE_COMMIT: "on" });
+      expect(fileJson()).toEqual({ env: { SELO_SINGLE_COMMIT: "on" } });
     });
 
     it("writes the mode and the questions", async () => {
@@ -342,6 +352,7 @@ describe("settings routes", () => {
       ["an unknown preset", { SELO_MODELS: "turbo" }],
       ["a default value", { SELO_MODELS: "standard" }],
       ["routing set to off", { SELO_ROUTING: "off" }],
+      ["single commit set to off", { SELO_SINGLE_COMMIT: "off" }],
       ["mode set to manual", { SELO_MODE: "manual" }],
       ["questions set to all", { SELO_QUESTIONS: "all" }],
       ["an unknown mode", { SELO_MODE: "ask" }],

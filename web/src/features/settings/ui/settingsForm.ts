@@ -18,11 +18,12 @@ export type Questions = Levels["questions"];
 export const MODES: Mode[] = ["manual", "supervised", "auto"];
 export const QUESTIONS: Questions[] = ["none", "unforeseen", "business", "all"];
 
-// The window's choices: the preset, each role's model ("" follows the preset), routing, the mode and questions, then Selo Ops' own.
+// The window's choices: the preset, each role's model ("" follows the preset), routing, one commit per work, the mode and questions, then Selo Ops' own.
 export interface SettingsChoices {
   preset: string;
   roles: Record<Role, string>;
   isRouting: boolean;
+  isSingleCommit: boolean;
   mode: Mode;
   questions: Questions;
   // app FR-13: « Lancer les sessions en CLI » (`settings` BR-05).
@@ -88,6 +89,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     preset: presetOf(values.SELO_MODELS, catalog),
     roles: Object.fromEntries(catalog.roles.map((role) => [role, set(values[roleKey(role)]) ?? ""])) as Record<Role, string>,
     isRouting: values.SELO_ROUTING === "on",
+    isSingleCommit: values.SELO_SINGLE_COMMIT === "on",
     mode: modeOf(values.SELO_MODE),
     questions: questionsOf(values.SELO_QUESTIONS),
     isCliLaunch: seloOps.cliLaunch,
@@ -138,6 +140,7 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
     if (current.roles[role] !== initial.roles[role]) changes[roleKey(role)] = current.roles[role] === "" ? null : current.roles[role];
   }
   if (current.isRouting !== initial.isRouting) changes.SELO_ROUTING = current.isRouting ? "on" : null;
+  if (current.isSingleCommit !== initial.isSingleCommit) changes.SELO_SINGLE_COMMIT = current.isSingleCommit ? "on" : null;
   // `settings` BR-03: « Manuel » and « Toutes » leave `env`.
   if (current.mode !== initial.mode) changes.SELO_MODE = current.mode === "manual" ? null : current.mode;
   if (current.questions !== initial.questions) changes.SELO_QUESTIONS = current.questions === "all" ? null : current.questions;

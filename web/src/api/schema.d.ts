@@ -5628,6 +5628,7 @@ export interface components {
             SELO_MODEL_RUNNER: string | null;
             SELO_MODEL_EXPLORER: string | null;
             SELO_ROUTING: string | null;
+            SELO_SINGLE_COMMIT: string | null;
             SELO_MODE: string | null;
             SELO_QUESTIONS: string | null;
         };
@@ -5695,6 +5696,8 @@ export interface components {
             SELO_MODEL_EXPLORER?: "opus" | "sonnet" | "haiku" | "fable" | null;
             /** @enum {string|null} */
             SELO_ROUTING?: "on" | null;
+            /** @enum {string|null} */
+            SELO_SINGLE_COMMIT?: "on" | null;
             /** @enum {string|null} */
             SELO_MODE?: "supervised" | "auto" | null;
             /** @enum {string|null} */

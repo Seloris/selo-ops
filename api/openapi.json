@@ -4066,6 +4066,12 @@
               "null"
             ]
           },
+          "SELO_SINGLE_COMMIT": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "SELO_MODE": {
             "type": [
               "string",
@@ -4087,6 +4093,7 @@
           "SELO_MODEL_RUNNER",
           "SELO_MODEL_EXPLORER",
           "SELO_ROUTING",
+          "SELO_SINGLE_COMMIT",
           "SELO_MODE",
           "SELO_QUESTIONS"
         ]
@@ -4411,6 +4418,15 @@
             ]
           },
           "SELO_ROUTING": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "on"
+            ]
+          },
+          "SELO_SINGLE_COMMIT": {
             "type": [
               "string",
               "null"

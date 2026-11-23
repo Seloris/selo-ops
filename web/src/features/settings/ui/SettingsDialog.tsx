@@ -297,6 +297,13 @@ export function SettingsDialog({
             </span>
             <span className={styles.desc}>{t("settings.routing.desc")}</span>
           </div>
+          <div className={styles.option}>
+            <Switch label={t("settings.singleCommit.label")} checked={choices.isSingleCommit} disabled={isUnreadable} onChange={(isSingleCommit) => setChoices((c) => ({ ...c, isSingleCommit }))} />
+            <span className={styles.flag}>
+              SELO_SINGLE_COMMIT = <b>{choices.isSingleCommit ? "on" : "off"}</b>
+            </span>
+            <span className={styles.desc}>{t("settings.singleCommit.desc")}</span>
+          </div>
           <div className={`${styles.option} ${styles.choice}`}>
             <span className={styles.name}>{t("settings.mode.label")}</span>
             <Segmented label={t("settings.mode.label")} value={choices.mode} onChange={(mode) => setChoices((c) => ({ ...c, mode }))} options={MODES.map((m) => ({ value: m, label: t(`settings.mode.${m}`) }))} />

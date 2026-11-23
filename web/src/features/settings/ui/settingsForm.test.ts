@@ -20,6 +20,7 @@ const empty: SettingValues = {
   SELO_MODEL_RUNNER: null,
   SELO_MODEL_EXPLORER: null,
   SELO_ROUTING: null,
+  SELO_SINGLE_COMMIT: null,
   SELO_MODE: null,
   SELO_QUESTIONS: null,
 };
@@ -71,6 +72,15 @@ describe("changesOf", () => {
       SELO_ROUTING: "on",
       SELO_MODE: null,
     });
+  });
+
+  it("reads one commit per work as on only for `on`, and removes its key when switched off (settings BR-02, BR-03)", () => {
+    expect(choicesOf({ ...empty, SELO_SINGLE_COMMIT: "on" }, catalog, off).isSingleCommit).toBe(true);
+    expect(choicesOf({ ...empty, SELO_SINGLE_COMMIT: "ON" }, catalog, off).isSingleCommit).toBe(false);
+    const initial = choicesOf(empty, catalog, off);
+    expect(changesOf(initial, { ...initial, isSingleCommit: true }, catalog)).toEqual({ SELO_SINGLE_COMMIT: "on" });
+    const on = choicesOf({ ...empty, SELO_SINGLE_COMMIT: "on" }, catalog, off);
+    expect(changesOf(on, { ...on, isSingleCommit: false }, catalog)).toEqual({ SELO_SINGLE_COMMIT: null });
   });
 
   it("reads the mode and the questions, an unknown value as its default (settings BR-02)", () => {
@@ -233,11 +243,12 @@ describe("presetSummary", () => {
 describe("previewOf", () => {
   it("lists the keys env will hold, each marked new, changed or kept", () => {
     const values = { ...empty, SELO_MODELS: "lean", SELO_MODE: "auto", SELO_MODEL_EXPLORER: "gpt" };
-    const preview = previewOf(values, { SELO_MODELS: null, SELO_MODEL_REVIEWER: "fable", SELO_MODE: "auto", SELO_ROUTING: "on", SELO_QUESTIONS: "none" });
+    const preview = previewOf(values, { SELO_MODELS: null, SELO_MODEL_REVIEWER: "fable", SELO_MODE: "auto", SELO_ROUTING: "on", SELO_SINGLE_COMMIT: "on", SELO_QUESTIONS: "none" });
     expect(preview).toEqual([
       { key: "SELO_MODEL_REVIEWER", value: "fable", mark: "add" },
       { key: "SELO_MODEL_EXPLORER", value: "gpt", mark: "same" },
       { key: "SELO_ROUTING", value: "on", mark: "add" },
+      { key: "SELO_SINGLE_COMMIT", value: "on", mark: "add" },
       { key: "SELO_MODE", value: "auto", mark: "same" },
       { key: "SELO_QUESTIONS", value: "none", mark: "add" },
     ]);
