@@ -181,7 +181,9 @@
   cursor: pointer;
 }
 
+/* Pinned to its column: an item with no icon (null) would otherwise put its label in the 16px icon slot. */
 .item .label {
+  grid-column: 2;
   white-space: normal;
 }
 
