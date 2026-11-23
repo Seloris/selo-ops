@@ -1,1 +1,0 @@
-- Ajouté — Un réglage « Forcer pilot en fastlane » dans « Réglages » fait passer par la fastlane chaque session pilot que Selo Ops lance ; éteint par défaut.

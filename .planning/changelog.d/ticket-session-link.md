@@ -1,1 +1,0 @@
-- Ajouté — Le détail d'une session lancée depuis un ticket affiche « Ticket #{n} », qui ouvre ce ticket dans le Dashboard Projet, et le détail d'un ticket liste ses sessions (dev, recherche, lancements précédents), chacune ouvrant la session dans Sessions live. ([blueprint](blueprints/2026-11-23-ticket-session-link.md))
