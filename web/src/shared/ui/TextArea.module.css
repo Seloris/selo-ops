@@ -8,6 +8,8 @@
 
 /* On one line, a control's height, never resized. */
 .area[rows="1"] {
+  /* The height the resize handle wrote inline while on several lines never holds on one line. */
+  height: auto !important;
   min-height: var(--control-h);
   resize: none;
   overflow: hidden;
