@@ -251,6 +251,79 @@
   color: var(--text-muted);
 }
 
+/* FR-37: Claude's proposal, its own card under the entry: the item surface, a raised shadow, the type's stripe at its left. */
+.proposal {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 12px 19px;
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-radius: var(--item-radius);
+  box-shadow: var(--shadow-raised);
+}
+
+.proposal::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  content: "";
+  background: var(--stripe);
+  border-radius: var(--item-radius) 0 0 var(--item-radius);
+}
+
+.proposalHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.proposalTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.proposalTitle svg {
+  width: 15px;
+  height: 15px;
+  color: var(--stripe);
+}
+
+.modelPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  font-size: 0.78em;
+  color: var(--text-muted);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.modelPill svg {
+  width: 12px;
+  height: 12px;
+}
+
+.proposalTypes {
+  margin-left: auto;
+}
+
+.proposalFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: var(--border-width) solid var(--border);
+}
+
 .error {
   margin: 0;
   font-size: 0.85em;

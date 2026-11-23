@@ -35,8 +35,8 @@ const EMPTY_DRAFT: TicketDraft = { type: null, title: "", fields: {} };
 
 // `workbench` FR-24, FR-36 to FR-41: the Dashboard Projet's « Nouveau ticket » entry. The ticket first: « Auto » or a
 // type chosen by hand, then « Créer le ticket » or the dev launch button that creates it and hands it to the dev agent at
-// once; Auto analyses first, inline, the second click confirming. The sessions after: « Recherche », « Recette » and
-// « Session libre… ». No key launches it. `onDone` clears the text and closes it.
+// once; Auto analyses first (« Analyser le prompt »), its proposal in a card of its own under the entry. The sessions
+// after: « Recherche », « Recette » and « Session libre… ». No key launches it. `onDone` clears the text and closes it.
 export function ProjectLauncher({
   fieldRef,
   sessions,
@@ -233,6 +233,35 @@ export function ProjectLauncher({
     </label>
   );
 
+  const modelName = t(`workbench.ticket.model.${ticketModel}` as MessageKey);
+  // FR-37: the buttons of a type chosen by hand, or of the proposal's type; an idea is created, never launched.
+  const canCreate = ticket !== null;
+  const createLabel = t(`workbench.ticket.create.${shownType ?? "none"}` as MessageKey);
+  const ticketButtons =
+    shownType === "idea" ? (
+      <Button variant="primary" size="sm" disabled={!canCreate || isBusy} onClick={() => create({ launch: false, research: isDeep })}>
+        <PlusIcon />
+        {createLabel}
+      </Button>
+    ) : (
+      <>
+        <Button size="sm" disabled={!canCreate || isBusy} onClick={() => create({ launch: false, research: false })}>
+          <PlusIcon />
+          {createLabel}
+        </Button>
+        <DevLaunchButton
+          label={t(shownType === "bug" ? "workbench.ticket.launchFix" : "workbench.ticket.launchDev")}
+          icon={<PlayIcon />}
+          variant="primary"
+          disabled={!canCreate || isBusy || launchBlock !== null}
+          title={launchBlock ?? undefined}
+          defaults={launchDefaults}
+          summary={launchSummaryOf(shownType === "bug" ? "bug" : "dev", ticket?.title ?? "", devAgent)}
+          onLaunch={(choices) => create({ launch: true, research: false, choices })}
+        />
+      </>
+    );
+
   // The line under the chips and its buttons, by what is chosen (FR-37 to FR-39).
   let line: ReactNode;
   let buttons: ReactNode;
@@ -266,32 +295,53 @@ export function ProjectLauncher({
         {t("workbench.launcher.qaGo")}
       </Button>
     );
-  } else {
-    // A ticket: Auto before its proposal (or while it runs), the proposal, or a type chosen by hand.
-    const isAutoTyping = choice === "auto" && !isProposed;
+  } else if (isProposed) {
+    // FR-37: the entry folds to the text sent, frozen; the proposal and its buttons sit in their own card below.
+    line = (
+      <span className={styles.hint}>
+        <SparkIcon />
+        {t("workbench.launcher.analysed")}
+      </span>
+    );
+    buttons = (
+      <Button size="sm" variant="quiet" disabled={isCreating} onClick={() => setPhase("typing")}>
+        {t("workbench.ticket.reanalyse")}
+      </Button>
+    );
+  } else if (choice === "auto") {
+    // FR-37: Auto before its proposal (or while it runs): « Analyser le prompt » alone.
     line = isAnalysing ? (
       <>
-        <LoadingState>{t("workbench.ticket.analysing", { model: t(`workbench.ticket.model.${ticketModel}` as MessageKey) })}</LoadingState>
+        <LoadingState>{t("workbench.ticket.analysing", { model: modelName })}</LoadingState>
         <button type="button" className={styles.link} onClick={toManual}>
           {t("workbench.ticket.toManual")}
-        </button>
-      </>
-    ) : isProposed ? (
-      <>
-        {shownType === "idea" && deep}
-        <button type="button" className={styles.link} onClick={() => setPhase("typing")}>
-          {t("workbench.ticket.reanalyse")}
         </button>
       </>
     ) : (
       <>
         {note !== null ? (
           <span className={styles.hint}>{note}</span>
-        ) : isAutoTyping ? (
+        ) : (
           <span className={styles.hint}>
             <SparkIcon />
             {t("workbench.launcher.autoHint")}
           </span>
+        )}
+        {fullForm}
+      </>
+    );
+    buttons = (
+      <Button variant="primary" size="sm" disabled={!hasText || isBusy} onClick={analyse}>
+        <SparkIcon />
+        {t("workbench.launcher.analyse")}
+      </Button>
+    );
+  } else {
+    // A type chosen by hand.
+    line = (
+      <>
+        {note !== null ? (
+          <span className={styles.hint}>{note}</span>
         ) : shownType === "bug" ? (
           <span className={styles.hint}>
             <BugIcon />
@@ -302,34 +352,7 @@ export function ProjectLauncher({
         {fullForm}
       </>
     );
-    const canCreate = isAutoTyping ? hasText : ticket !== null;
-    const createLabel = t(isAutoTyping ? "workbench.launcher.create" : (`workbench.ticket.create.${shownType ?? "none"}` as MessageKey));
-    // FR-37: Auto analyses on either button first; an idea is created, never launched.
-    buttons =
-      shownType === "idea" ? (
-        <Button variant="primary" size="sm" disabled={!canCreate || isBusy} onClick={() => create({ launch: false, research: isDeep })}>
-          <PlusIcon />
-          {createLabel}
-        </Button>
-      ) : (
-        <>
-          <Button size="sm" disabled={!canCreate || isBusy} onClick={() => (isAutoTyping ? analyse() : create({ launch: false, research: false }))}>
-            <PlusIcon />
-            {createLabel}
-          </Button>
-          <DevLaunchButton
-            label={t(shownType === "bug" ? "workbench.ticket.launchFix" : "workbench.ticket.launchDev")}
-            icon={<PlayIcon />}
-            variant="primary"
-            disabled={!canCreate || isBusy || launchBlock !== null}
-            title={launchBlock ?? undefined}
-            // Auto: the menu waits for the proposal, the click that confirms.
-            defaults={isAutoTyping ? undefined : launchDefaults}
-            summary={launchSummaryOf(shownType === "bug" ? "bug" : "dev", ticket?.title ?? "", devAgent)}
-            onLaunch={(choices) => (isAutoTyping ? analyse() : create({ launch: true, research: false, choices }))}
-          />
-        </>
-      );
+    buttons = ticketButtons;
   }
 
   const typeChip = (value: TicketChoice) => {
@@ -406,7 +429,7 @@ export function ProjectLauncher({
         <TextArea
           ref={fieldRef}
           aria-label={t("workbench.launcher.label")}
-          rows={shown ? 3 : 1}
+          rows={shown && !isProposed ? 3 : 1}
           value={text}
           maxLength={MULTI_MAX}
           placeholder={t("workbench.launcher.placeholder")}
@@ -431,30 +454,25 @@ export function ProjectLauncher({
       )}
       {shown && (
         <>
-          <div className={styles.chips}>
-            <span className={styles.chipsLabel}>{t("workbench.launcher.ticket")}</span>
-            <div className={styles.group} role="group" aria-label={t("workbench.launcher.ticket")}>
-              {(["auto", ...TICKET_TYPES] as const).map(typeChip)}
+          {!isProposed && (
+            <div className={styles.chips}>
+              <span className={styles.chipsLabel}>{t("workbench.launcher.ticket")}</span>
+              <div className={styles.group} role="group" aria-label={t("workbench.launcher.ticket")}>
+                {(["auto", ...TICKET_TYPES] as const).map(typeChip)}
+              </div>
+              {!isAnalysing && (
+                <>
+                  <span className={styles.sep} aria-hidden="true" />
+                  <span className={styles.chipsLabel}>{t("workbench.launcher.session")}</span>
+                  <div className={styles.group} role="group" aria-label={t("workbench.launcher.session")}>
+                    {sessions.map(sessionChip)}
+                    {freeChip}
+                  </div>
+                </>
+              )}
+              <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: MULTI_MAX })}</span>
             </div>
-            {isProposed && suggestion.reason !== "" && <span className={styles.reason}>{t("workbench.ticket.reason", { reason: suggestion.reason })}</span>}
-            {analysisTokens !== null && (
-              <span className={styles.reason} title={analysisTokens.hint}>
-                {analysisTokens.label}
-              </span>
-            )}
-            {!isProposed && !isAnalysing && (
-              <>
-                <span className={styles.sep} aria-hidden="true" />
-                <span className={styles.chipsLabel}>{t("workbench.launcher.session")}</span>
-                <div className={styles.group} role="group" aria-label={t("workbench.launcher.session")}>
-                  {sessions.map(sessionChip)}
-                  {freeChip}
-                </div>
-              </>
-            )}
-            <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: MULTI_MAX })}</span>
-          </div>
-          {isProposed && session === null && <TicketForm draft={draft} onChange={setDraft} suggested={{ type: suggestion.type, reason: suggestion.reason, keys: proposedKeys(suggestion, draft) }} disabled={isCreating} isTypeShown={false} />}
+          )}
           <div className={styles.actions}>
             <div className={styles.line}>{line}</div>
             <div className={styles.buttons}>
@@ -462,6 +480,39 @@ export function ProjectLauncher({
               {buttons}
             </div>
           </div>
+          {isProposed && (
+            // FR-37: Claude's proposal in its own card, the type's stripe at its left edge, the board moved down.
+            <section className={styles.proposal} style={{ "--stripe": TYPE_COLOR[shownType ?? suggestion.type] } as CSSProperties} aria-label={t("workbench.launcher.proposal")}>
+              <div className={styles.proposalHead}>
+                <h3 className={styles.proposalTitle}>
+                  <SparkIcon />
+                  {t("workbench.launcher.proposal")}
+                </h3>
+                <span className={styles.modelPill}>
+                  <SparkIcon />
+                  {modelName}
+                </span>
+                <div className={`${styles.group} ${styles.proposalTypes}`} role="group" aria-label={t("workbench.launcher.ticket")}>
+                  {TICKET_TYPES.map(typeChip)}
+                </div>
+              </div>
+              {(suggestion.reason !== "" || analysisTokens !== null) && (
+                <div className={styles.proposalHead}>
+                  {suggestion.reason !== "" && <span className={styles.reason}>{t("workbench.ticket.reason", { reason: suggestion.reason })}</span>}
+                  {analysisTokens !== null && (
+                    <span className={styles.reason} title={analysisTokens.hint}>
+                      {analysisTokens.label}
+                    </span>
+                  )}
+                </div>
+              )}
+              <TicketForm draft={draft} onChange={setDraft} suggested={{ type: suggestion.type, reason: suggestion.reason, keys: proposedKeys(suggestion, draft) }} disabled={isCreating} isTypeShown={false} />
+              <div className={styles.proposalFoot}>
+                {shownType === "idea" && deep}
+                <div className={styles.buttons}>{ticketButtons}</div>
+              </div>
+            </section>
+          )}
           {error !== null && session === null && (
             <p className={styles.error} role="alert">
               {error}

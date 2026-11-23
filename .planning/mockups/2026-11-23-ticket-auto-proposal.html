@@ -1,0 +1,1462 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposition Auto à part</title>
+<meta name="selo:mockup" content="validated">
+<meta name="description" content="Selo Ops, ticket #132 : « Analyser le prompt » en Auto, et quatre façons de mettre à part la proposition de Claude sous l’entrée « Nouveau ticket ».">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/* ---------- selo recipes (skins/recipes.css) ---------- */
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- web/src/shared/ui/theme/base.css ---------- */
+/* The page under the skin: reads the skin's tokens only (the selo plugin's skins/recipes.css, page section). */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- web/src/shared/ui/theme/overrides.css ---------- */
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count and the « Bugs » page (sessions-live FR-100, bugs FR-01): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status on the bugs page (bugs FR-01), in its tag, its dot and its selected row's outline: coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --researcher-soft, --qa-agent, --qa-agent-soft   a researcher's and a qa-tester's row, pill, card and icon (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --researcher-soft: rgba(162,60,166,.09);
+    --qa-agent: #0e6e80;
+    --qa-agent-soft: rgba(14,110,128,.09);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --researcher-soft: rgba(220,134,221,.15);
+    --qa-agent: #3fb3c4;
+    --qa-agent-soft: rgba(63,179,196,.15);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --researcher-soft: rgba(162,60,166,.09);
+  --qa-agent: #0e6e80;
+  --qa-agent-soft: rgba(14,110,128,.09);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --researcher-soft: rgba(220,134,221,.15);
+  --qa-agent: #3fb3c4;
+  --qa-agent-soft: rgba(63,179,196,.15);
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » coral, « Orphelin » slate; no state colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+/* ---------- mockup ---------- */
+/* Mockup frame */
+.page { max-width: 1340px; margin: 0 auto; padding: 32px 16px 64px; display: grid; gap: 36px; }
+.intro h1 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.7em; font-weight: var(--title-weight); }
+.intro p, .intro li { color: var(--text-muted); max-width: 900px; }
+.intro b, .plate p b { color: var(--text); font-weight: 600; }
+.plate > h2 { margin: 0 0 4px; font-size: 1.1em; font-weight: 600; }
+.plate > p { margin: 0 0 12px; color: var(--text-muted); font-size: 0.92em; max-width: 960px; }
+.scroller { overflow-x: auto; padding-bottom: 6px; }
+.frame { position: relative; flex: none; background-color: var(--bg); background-image: var(--bg-image); border: var(--border-width) solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.w1280 { width: 1280px; padding: 16px; }
+.w360 { width: 360px; min-height: 720px; }
+.phones { display: flex; gap: 20px; align-items: flex-start; }
+.duo { display: flex; gap: 20px; align-items: flex-start; }
+.duo .ns { width: 560px; }
+code, kbd { font-family: var(--font-mono); }
+.muted { color: var(--text-muted); }
+.grow { flex: 1; }
+.i { width: 16px; height: 16px; flex: none; }
+kbd { padding: 1px 6px; font-size: 0.72em; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: 6px; white-space: nowrap; }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 0.86em; gap: 6px; }
+.btn.xs { height: 28px; padding: 0 10px; font-size: 0.82em; gap: 5px; }
+.btn.xs .i { width: 14px; height: 14px; }
+.seg { display: inline-flex; align-items: center; gap: 2px; height: calc(var(--control-h) - 4px); padding: 3px; background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.seg span { display: inline-flex; align-items: center; height: 100%; padding: 0 12px; font-size: 0.87em; font-weight: 500; white-space: nowrap; color: var(--text-muted); border-radius: calc(var(--radius-control) - 3px); }
+.seg span.on { font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); }
+
+/* The Dashboard Projet, copied from the page (Modal « wide », workbench FR-01) */
+.dash { display: flex; flex-direction: column; min-height: 520px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.dh { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: var(--border-width) solid var(--border); }
+.logo { display: grid; place-items: center; width: 32px; height: 32px; flex: none; font-weight: 700; color: #fff; background: var(--logo); border-radius: var(--radius-logo); }
+.dt { flex: 1; min-width: 0; }
+.dt h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); line-height: 1.2; }
+.dt .sub { margin-top: 4px; font-size: 0.85em; color: var(--text-muted); }
+.db { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.dl { min-width: 0; }
+.lwrap { padding: 16px 24px 0; }
+.tabs { padding: 16px 24px 0; overflow-x: auto; white-space: nowrap; }
+.content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 24px 24px; }
+.detail { display: grid; place-items: center; min-height: 160px; font-size: 0.9em; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); }
+.queue { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 14px; font-size: 0.88em; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.queue .qt { font-weight: 600; }
+.queue .qi { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); }
+.prs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); align-content: start; }
+.pr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: var(--item-pad); background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.pr .ps { font-family: var(--font-mono); font-size: 0.86em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr .pm { grid-column: 2 / -1; font-size: 0.8em; color: var(--text-muted); }
+.tg { height: 22px; display: inline-flex; align-items: center; padding: 0 9px; font-size: 0.78em; font-weight: 500; color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: var(--radius-pill); }
+.jr { padding: 18px 20px; border-left: var(--border-width) solid var(--border); font-size: 0.88em; display: grid; gap: 8px; align-content: start; }
+.jh { display: flex; align-items: center; gap: 8px; font-size: 1.05em; }
+.ji { display: grid; place-items: center; width: 28px; height: 28px; color: var(--hue-changelog); background: color-mix(in srgb, var(--hue-changelog) 16%, transparent); border-radius: var(--radius-pill); }
+.jd { margin-top: 6px; font-size: 0.85em; font-weight: 600; color: var(--hue-changelog); }
+.je { color: var(--text-muted); line-height: 1.4; }
+.je .k { margin-right: 6px; font-weight: 600; color: var(--c); }
+
+/* ---------- The launcher (new) ---------- */
+.lch { background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.lch.idle { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 6px 0 10px; cursor: text; }
+.lch.idle:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.lch .ph { flex: 1; min-width: 0; color: var(--text-muted); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lch .go { height: 38px; gap: 7px; }
+.avs { display: inline-flex; flex: none; }
+.av { display: grid; place-items: center; width: 26px; height: 26px; margin-left: -6px; color: var(--ag); background: color-mix(in srgb, var(--ag) 18%, var(--pop-bg)); border: 2px solid var(--pop-bg); border-radius: 50%; }
+.av:first-child { margin-left: 0; }
+.av .i { width: 13px; height: 13px; }
+.av.off { color: var(--text-muted); background: var(--surface-2); }
+/* Open: the text, then the agent line, then the options line */
+.lch.open { display: grid; gap: 10px; padding: 12px 12px 10px; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.ta { min-height: 2.9em; line-height: 1.45; overflow-wrap: anywhere; }
+.caret { display: inline-block; width: 1.5px; height: 1.1em; margin-left: 1px; vertical-align: -0.18em; background: var(--accent); }
+.lrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.lrow.agents { padding-top: 10px; border-top: var(--border-width) solid var(--border); }
+.ll { margin-right: 2px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.ach { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; font: inherit; font-size: 0.84em; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.ach .i { width: 14px; height: 14px; color: var(--ag); }
+.ach:hover { background: var(--surface-2); }
+.ach.off { color: var(--text-muted); border-style: dashed; }
+.ach.off .i { color: var(--text-muted); }
+.ach.none { padding: 0 10px; color: var(--text-muted); }
+.ach.on { font-weight: 600; background: color-mix(in srgb, var(--ag) 16%, transparent); border-color: var(--ag); box-shadow: inset 0 0 0 var(--border-width) var(--ag); }
+.auto { padding: 0 6px; height: 16px; display: inline-flex; align-items: center; font-size: 0.72em; font-weight: 600; letter-spacing: 0.02em; color: var(--ag); border: var(--border-width) solid color-mix(in srgb, var(--ag) 50%, transparent); border-radius: var(--radius-pill); }
+.why { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; font-size: 0.8em; color: var(--text-muted); }
+.why .i { width: 13px; height: 13px; color: var(--ag); }
+.pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px 0 10px; font: inherit; font-size: 0.84em; color: var(--text); background: transparent; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.pill:hover, .pill.open { background: var(--surface-2); }
+.pill .pl { color: var(--text-muted); }
+.pill b { font-weight: 600; }
+.pill .i { width: 13px; height: 13px; color: var(--text-muted); }
+.ldot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--c); }
+.chk { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 6px; font-size: 0.84em; cursor: pointer; }
+.chk .check { width: 16px; height: 16px; }
+.chk .i { width: 14px; height: 14px; color: var(--lane-free); }
+.note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82em; color: var(--text-muted); }
+.note .i { width: 14px; height: 14px; }
+.qk { display: inline-flex; align-items: center; gap: 6px; }
+.ql { font-size: 0.8em; color: var(--text-muted); }
+.lrow.opts { position: relative; }
+/* the « Voie » menu, under its pill */
+.menu { position: absolute; z-index: 4; top: 36px; left: 0; width: 470px; display: grid; gap: 2px; padding: 6px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.mi { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 16px; align-items: center; gap: 10px; padding: 8px 10px; border-radius: calc(var(--radius-control) - 3px); font-size: 0.88em; }
+.mi:hover, .mi.on { background: var(--surface-2); }
+.mt { display: grid; } .mt span { font-size: 0.86em; color: var(--text-muted); }
+.mi code { font-size: 0.78em; color: var(--text-muted); }
+.mi .ck { color: var(--accent); }
+
+/* ---------- « Nouvelle session », copied from the window (sessions-live FR-45, FR-108) ---------- */
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.stage { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; }
+.ns { width: 720px; display: flex; flex-direction: column; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.nh { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: var(--border-width) solid var(--border); }
+.nh h3 { margin: 0; font-family: var(--font-display); font-size: 1.25em; font-weight: var(--title-weight); }
+.np { display: flex; align-items: center; gap: 10px; padding: 12px 20px 0; }
+.np .in { font-size: 0.88em; color: var(--text-muted); }
+.np .select-wrap { width: 180px; } .np .select { height: 34px; }
+.np .path { font-family: var(--font-mono); font-size: 0.8em; color: var(--text-muted); }
+.nb { display: grid; gap: 14px; padding: 14px 20px 16px; }
+.nf { display: grid; gap: 6px; }
+.lab { font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; height: calc(var(--control-h) - 8px); padding: 0 11px; font: inherit; font-size: 0.84em; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.chip .i { width: 14px; height: 14px; color: var(--ag); }
+.chip.off { color: var(--text-muted); border-style: dashed; } .chip.off .i { color: var(--text-muted); }
+.chip[aria-pressed="true"] { font-weight: 600; background: var(--surface-2); border-color: var(--ag, var(--lane-free)); box-shadow: inset 0 0 0 var(--border-width) var(--ag, var(--lane-free)); }
+.chip .sk { font-family: var(--font-mono); font-size: 0.82em; font-weight: 500; color: var(--text-muted); }
+.chip[aria-pressed="true"] .sk { color: var(--ag); }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 1px 10px; padding: 10px 12px; font: inherit; text-align: left; color: var(--text); background: var(--item-bg); border: var(--item-border); border-radius: var(--radius-control); }
+.pc .pi { grid-row: span 3; display: grid; place-items: center; width: 32px; height: 32px; color: var(--lane-pilot); background: var(--surface-2); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.pc .pn { font-weight: 600; font-size: 0.94em; }
+.pc .ph2 { font-size: 0.8em; line-height: 1.35; color: var(--text-muted); }
+.pc .pk { margin-top: 2px; font-family: var(--font-mono); font-size: 0.72em; color: var(--lane-pilot); }
+.pc.sm { padding: 6px 12px; } .pc.sm .pi { width: 26px; height: 26px; } .pc.sm .pi, .pc.sm .pk { color: var(--lane-free); } .pc.sm .ph2 { display: none; }
+.pc[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--control-border-on); box-shadow: inset 0 0 0 var(--border-width) var(--control-border-on); }
+.pc[aria-pressed="true"] .pi { color: var(--accent); }
+.ta2 { height: auto; min-height: 64px; padding: 10px 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.opt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.opt .switch { height: 30px; font-size: 0.9em; }
+.opt .on2 { font-size: 0.9em; font-weight: 500; }
+.flag { font-size: 0.78em; color: var(--text-muted); }
+.hint { margin: 0; flex: 1 1 260px; font-size: 0.8em; color: var(--text-muted); }
+.wide { flex-basis: 100%; }
+.nfoot { display: grid; gap: 10px; padding: 12px 20px 16px; border-top: var(--border-width) solid var(--border); }
+.cmd { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: var(--control-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.cmd code { flex: 1; min-width: 0; font-size: 0.8em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.frow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.fh { flex: 1 1 14em; font-size: 0.84em; color: var(--text-muted); }
+.fh b { color: var(--text); font-weight: 600; }
+
+/* ---------- Phone ---------- */
+.dash.phone { min-height: 720px; border: 0; border-radius: 0; box-shadow: none; }
+.phone .dh { padding: 14px 16px; gap: 10px; }
+.phone .dt h2 { font-size: 1.08em; }
+.phone .lwrap { padding: 12px 16px 0; }
+.phone .tabs { padding: 12px 16px 0; }
+.phone .content { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 20px; }
+.phone .lch.idle { gap: 8px; height: 48px; padding-left: 8px; }
+.phone .lch .go { width: 38px; padding: 0; justify-content: center; }
+.phone .lch.open .go { width: auto; padding: 0 14px; }
+.phone .ach span:not(.auto) { display: none; }
+.phone .ach.on span:not(.auto) { display: inline; }
+.phone .ach { padding: 0 8px; }
+.phone .why { flex-basis: 100%; margin-left: 0; }
+.phone .lch.open { padding: 10px; }
+.ns.phone { width: 100%; height: 100%; border-radius: 0; border: 0; }
+.w360 .stage { padding: 0; place-items: stretch; }
+.ns.phone .nh { padding: 12px 16px; }
+.ns.phone .np, .ns.phone .nb, .ns.phone .nfoot { padding-left: 16px; padding-right: 16px; }
+.ns.phone .nb { flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+.ns.phone .cards { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.ns.phone .pc .ph2 { display: none; }
+.ns.phone .chip span.sk { display: none; }
+.ns.phone .hint { display: none; }
+.ns.phone .frow .btn { flex: 1; justify-content: center; }
+
+.w1280.tall .dash { min-height: 1060px; }
+.w360.tall, .w360.tall .dash { min-height: 900px; }
+.lrow .go { margin-left: auto; }
+.nh h3 { white-space: nowrap; }
+.w360 .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ns.phone { min-width: 0; min-height: 0; }
+.ns.phone .nh { gap: 8px; }
+.av.on { width: 30px; height: 30px; color: var(--ag); background: color-mix(in srgb, var(--ag) 26%, var(--pop-bg)); border-color: var(--ag); z-index: 1; }
+
+
+/* ---------- Tickets (new) ---------- */
+/* Proposed for overrides.css: one token per ticket type, never a state colour (no amber, rose, accent). */
+:root { --wi-dev: var(--lane-blueprint); --wi-idea: var(--hue-ideas); --wi-bug: var(--bug-open); }
+.w1280.tall2 .dash { min-height: 900px; }
+.db.folded { grid-template-columns: minmax(0, 1fr) 44px; }
+.jstrip { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 18px; border-left: var(--border-width) solid var(--border); }
+.jstrip .ji { width: 30px; height: 30px; }
+.jstrip .vt { writing-mode: vertical-rl; font-size: 0.8em; font-weight: 600; color: var(--text-muted); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 24px 0; }
+.toolbar .search { width: 240px; }
+.toolbar .search .input { height: 34px; }
+.tf { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; font: inherit; font-size: 0.84em; font-weight: 500; color: var(--text-muted); background: transparent; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); white-space: nowrap; }
+.tf .i { width: 14px; height: 14px; color: var(--t, var(--text-muted)); }
+.tf.on { color: var(--text); font-weight: 600; background: var(--surface-2); border-color: var(--t, var(--text-muted)); }
+.tf .n { font-size: 0.9em; color: var(--text-muted); }
+.queue.q2 { margin: 12px 24px 0; }
+/* the board: five columns, « Archivé » folded to a strip */
+.board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 40px; gap: 10px; padding: 14px 24px 24px; align-items: start; }
+.col { display: grid; gap: 8px; align-content: start; min-height: 420px; padding: 8px; background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.ch { display: flex; align-items: center; gap: 7px; padding: 2px 4px 4px; font-size: 0.86em; font-weight: 600; }
+.ch .n { font-weight: 500; color: var(--text-muted); }
+.ch .add { margin-left: auto; display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-muted); border-radius: var(--radius-pill); }
+.ch .add:hover { background: var(--surface-2); }
+.ch .add .i { width: 14px; height: 14px; }
+.ch .hint2 { margin-left: auto; font-size: 0.78em; font-weight: 500; color: var(--text-muted); }
+.col.arch { min-height: 420px; padding: 10px 0; justify-items: center; align-content: start; }
+.col.arch .vt { writing-mode: vertical-rl; font-size: 0.82em; font-weight: 600; color: var(--text-muted); }
+.cempty { padding: 14px 8px; font-size: 0.8em; text-align: center; color: var(--text-muted); border: var(--border-width) dashed var(--border); border-radius: var(--item-radius); }
+.more { padding: 4px; font-size: 0.8em; text-align: center; color: var(--text-muted); }
+/* a ticket's card: its type first, in its own colour, at its left edge too */
+.card { position: relative; display: grid; gap: 6px; padding: 9px 10px 9px 13px; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); box-shadow: var(--shadow-raised); overflow: hidden; }
+.card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--t); }
+.card:hover { border-color: color-mix(in srgb, var(--t) 50%, var(--border)); }
+.card.sel { box-shadow: 0 0 0 2px var(--t); }
+.card.done { opacity: 1; }
+.card.done .ctl { color: var(--text-muted); }
+.ct { display: flex; align-items: center; gap: 6px; }
+.type { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px 0 5px; font-size: 0.74em; font-weight: 600; color: var(--t); background: color-mix(in srgb, var(--t) 14%, transparent); border-radius: var(--radius-pill); }
+.type .i { width: 12px; height: 12px; }
+.type.big { height: 26px; padding: 0 10px 0 8px; font-size: 0.84em; gap: 6px; }
+.type.big .i { width: 15px; height: 15px; }
+.cid { font-family: var(--font-mono); font-size: 0.72em; color: var(--text-muted); }
+.ct .age { margin-left: auto; font-size: 0.74em; color: var(--text-muted); }
+.ctl { font-size: 0.88em; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.cm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.75em; color: var(--text-muted); }
+.cm code { font-size: 0.95em; }
+.cm .tg { height: 19px; padding: 0 7px; font-size: 0.95em; }
+.mini { display: inline-flex; align-items: center; gap: 4px; }
+.mini .i { width: 12px; height: 12px; }
+.agent { display: inline-flex; align-items: center; gap: 5px; color: var(--ag); font-weight: 500; }
+.agent .i { width: 12px; height: 12px; }
+.pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--working); box-shadow: 0 0 0 3px color-mix(in srgb, var(--working) 25%, transparent); }
+.ca { display: flex; gap: 6px; }
+/* detail beside the board, in the Journal's place */
+.db.withd { grid-template-columns: minmax(0, 1fr) 520px; }
+.db.withd .board { grid-template-columns: repeat(3, 210px); overflow: hidden; }
+.dp { display: grid; align-content: start; gap: 16px; padding: 16px 22px 24px; border-left: var(--border-width) solid var(--border); background: color-mix(in srgb, var(--surface-2) 30%, transparent); }
+.dtop { display: flex; align-items: center; gap: 8px; }
+.dtop .grow { flex: 1; }
+.dhd { display: grid; gap: 8px; }
+.dhd h3 { margin: 0; font-family: var(--font-display); font-size: 1.25em; font-weight: var(--title-weight); line-height: 1.3; overflow-wrap: anywhere; }
+.dmeta { font-size: 0.82em; color: var(--text-muted); }
+.stp { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 10px; font: inherit; font-size: 0.82em; font-weight: 600; color: var(--text); background: transparent; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.stp .i { width: 13px; height: 13px; color: var(--text-muted); }
+/* the status track, the same for every type */
+.track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.track span { display: grid; gap: 5px; font-size: 0.72em; color: var(--text-muted); }
+.track span::before { content: ""; height: 4px; border-radius: 2px; background: var(--border); }
+.track span.past::before { background: color-mix(in srgb, var(--text) 45%, transparent); }
+.track span.now { color: var(--text); font-weight: 600; }
+.track span.now::before { background: var(--text); }
+.dact { display: flex; flex-wrap: wrap; gap: 8px; }
+.sec { display: grid; gap: 8px; }
+.sh { display: flex; align-items: center; gap: 8px; font-size: 0.8em; font-weight: 600; letter-spacing: 0.02em; color: var(--text-muted); text-transform: uppercase; }
+.sh::after { content: ""; flex: 1; height: var(--border-width); background: var(--border); }
+.sh .type { text-transform: none; letter-spacing: 0; }
+.fld { display: grid; gap: 3px; }
+.fl { font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.fv { font-size: 0.9em; line-height: 1.45; overflow-wrap: anywhere; }
+.fv ol, .fv ul { margin: 0; padding-left: 20px; }
+.fv.box { padding: 8px 10px; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px; font-size: 0.85em; }
+.facts dt { color: var(--text-muted); } .facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts a, .lnk { color: var(--text); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.hist { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.82em; color: var(--text-muted); }
+.hist li { display: flex; gap: 8px; } .hist b { color: var(--text); font-weight: 500; }
+.hist .when { margin-left: auto; white-space: nowrap; }
+.deep { display: grid; gap: 8px; padding: 12px; background: color-mix(in srgb, var(--researcher) 8%, var(--item-bg)); border: var(--border-width) solid color-mix(in srgb, var(--researcher) 35%, var(--border)); border-radius: var(--item-radius); }
+.deep .dh2 { display: flex; align-items: center; gap: 8px; font-size: 0.86em; font-weight: 600; color: var(--researcher); }
+.deep .dh2 .i { width: 15px; height: 15px; }
+.deep p { margin: 0; font-size: 0.86em; color: var(--text-muted); }
+/* the new ticket window */
+.ns.nt { width: 720px; }
+.nh .seg { margin-left: auto; }
+.seg span .i { width: 13px; height: 13px; margin-right: 5px; }
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tchip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 10px; font: inherit; font-size: 0.88em; font-weight: 500; color: var(--text); background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.tchip .i { width: 15px; height: 15px; color: var(--t); }
+.tchip[aria-pressed="true"] { font-weight: 600; background: color-mix(in srgb, var(--t) 14%, transparent); border-color: var(--t); box-shadow: inset 0 0 0 var(--border-width) var(--t); }
+.sugg { display: inline-flex; align-items: center; gap: 4px; height: 17px; padding: 0 6px; font-size: 0.72em; font-weight: 600; color: var(--t); border: var(--border-width) solid color-mix(in srgb, var(--t) 55%, transparent); border-radius: var(--radius-pill); }
+.sugg .i { width: 11px; height: 11px; }
+.reason { display: flex; align-items: center; gap: 6px; font-size: 0.8em; color: var(--text-muted); }
+.reason .i { width: 13px; height: 13px; color: var(--wi-bug); }
+.ai { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 0.86em; font-weight: 500; color: var(--text-muted); }
+.ai .i { width: 11px; height: 11px; }
+.inp { display: flex; align-items: center; min-height: var(--control-h); padding: 0 12px; font-size: 0.9em; color: var(--text); background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.inp.ml { align-items: flex-start; padding: 8px 12px; line-height: 1.45; }
+.inp.ph { color: var(--text-muted); opacity: 0.85; }
+.inp ol { margin: 0; padding-left: 18px; }
+.raw { padding: 8px 12px; font-size: 0.86em; line-height: 1.45; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.raw b { color: var(--text); font-weight: 500; }
+.sk { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--text) 10%, var(--surface-2)), var(--surface-2)); }
+.skw { display: grid; gap: 8px; padding: 12px; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); }
+.spin { width: 16px; height: 16px; flex: none; border: 2px solid var(--border); border-top-color: var(--text); border-radius: 50%; }
+.busy { display: flex; align-items: center; gap: 10px; font-size: 0.88em; }
+.mdl { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; font-size: 0.76em; font-weight: 500; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.mdl .i { width: 12px; height: 12px; }
+.optl { display: flex; align-items: center; gap: 8px; font-size: 0.86em; }
+.optl .check { width: 16px; height: 16px; }
+.optl .i { width: 14px; height: 14px; color: var(--researcher); }
+/* the launcher's « Ticket » button, in the place of « Idée » and « À faire » */
+.lrow .tk .i { color: var(--text-muted); }
+/* phone */
+.phone .toolbar { padding: 10px 16px 0; }
+.phone .toolbar .search { width: auto; flex: 1; }
+.phone .queue.q2 { margin: 10px 16px 0; }
+.stabs { display: flex; gap: 6px; padding: 12px 16px 0; overflow: hidden; white-space: nowrap; }
+.stab { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; font-size: 0.82em; font-weight: 500; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.stab.on { font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); border-color: transparent; }
+.plist { display: grid; gap: 8px; padding: 12px 16px 20px; }
+.fab { position: absolute; right: 16px; bottom: 16px; width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 50%; box-shadow: var(--shadow-pop); }
+.phone .dp { padding: 12px 16px 20px; border-left: 0; background: none; }
+.phone .two { grid-template-columns: 1fr; }
+.ns.nt.phone { width: 100%; }
+.ns.phone .tchip { height: 32px; }
+.tag-new { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; margin-left: 6px; font-size: 0.7em; font-weight: 600; color: var(--accent-soft-text); background: var(--accent-soft); border-radius: var(--radius-pill); vertical-align: 2px; }
+.map { width: 100%; max-width: 960px; border-collapse: collapse; font-size: 0.86em; }
+.map th, .map td { padding: 6px 10px; text-align: left; border-bottom: var(--border-width) solid var(--border); }
+.map th { font-weight: 600; color: var(--text-muted); }
+.map td:first-child { color: var(--text-muted); }
+.phone .lch.idle .go .nl { display: none; }
+
+.dests { display: inline-flex; gap: 4px; flex: none; padding-left: 8px; margin-left: -4px; border-left: var(--border-width) solid var(--border); }
+.dst { display: grid; place-items: center; width: 24px; height: 24px; color: var(--ag); background: color-mix(in srgb, var(--ag) 14%, transparent); border-radius: 6px; }
+.dst .i { width: 13px; height: 13px; }
+.lsep { width: var(--border-width); height: 20px; margin: 0 4px; background: var(--border); }
+.ach.dchip { border-radius: var(--radius-control); }
+.phone .ach.dchip span { display: none; }
+
+/* ---------- Launch menu (new, ticket #123) ---------- */
+/* The split button: its main part launches with today's defaults, its chevron opens the launch settings.
+   Joined as NextAction's .split (sessions-live FR-66) already joins « Lancer dans une nouvelle session » and its chevron. */
+.split { display: inline-flex; align-items: stretch; position: relative; }
+.split > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split > .chev { margin-left: -1px; padding: 0 7px; gap: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; box-shadow: inset var(--border-width) 0 0 color-mix(in srgb, currentColor 24%, transparent); }
+.split > .chev .i { width: 14px; height: 14px; }
+.split > .btn-quiet.chev[aria-expanded="true"] { background: color-mix(in srgb, var(--surface-2), var(--text) 12%); }
+.split > .btn-primary.chev[aria-expanded="true"] { filter: brightness(0.9); }
+.split > .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.split.md > .chev { padding: 0 10px; }
+
+/* The menu: Dropdown's panel (pop-bg, border, shadow-pop, blur), holding controls instead of items. */
+.lm { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 384px; display: grid; gap: 2px; padding: 6px; font-size: 15px; font-weight: 400; text-align: left; color: var(--text); background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); white-space: normal; }
+.lm.end { left: auto; right: 0; }
+.lm .lnote { margin: 0; padding: 6px 10px 2px; font-size: 0.85em; color: var(--text-muted); }
+.lm .grp { display: grid; gap: 6px; padding: 6px 10px 8px; }
+.lm .gl { display: flex; align-items: center; gap: 8px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.lm .gl .flag { margin-left: auto; font-family: var(--font-mono); }
+.lm .seg { display: flex; height: 34px; }
+.lm .seg span { flex: 1; justify-content: center; padding: 0 8px; }
+.lm .seg span.off { opacity: 0.45; }
+.lm .orow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 2px 10px; }
+.lm .orow .switch { height: 32px; font-size: 0.9em; }
+.lm .orow .flag { font-family: var(--font-mono); font-size: 0.76em; color: var(--text-muted); }
+.lm .orow .oh { grid-column: 1 / -1; margin: -4px 0 4px 46px; font-size: 0.8em; line-height: 1.35; color: var(--text-muted); }
+.lm .orow .oh b { color: var(--text); font-weight: 500; }
+.lm .mrow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 4px 10px 6px; }
+.lm .mrow .gl { white-space: nowrap; }
+.lm .mrow .select { height: 34px; font-size: 0.9em; }
+.lm .msep { height: var(--border-width); margin: 4px 6px; background: var(--border); }
+.lm .lfoot { display: grid; gap: 8px; padding: 6px 10px 6px; }
+.lm .lcmd { padding: 6px 9px; font-family: var(--font-mono); font-size: 0.76em; line-height: 1.45; color: var(--text-muted); background: var(--control-bg); border: var(--border-width) solid var(--border); border-radius: calc(var(--radius-control) - 4px); overflow-wrap: anywhere; }
+.lm .lcmd b { color: var(--text); font-weight: 500; }
+.lm .lbtns { display: flex; align-items: center; gap: 8px; }
+.lm .lbtns .grow { flex: 1; }
+.lm .reset { padding: 0; font: inherit; font-size: 0.84em; color: var(--text-muted); background: none; border: 0; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
+.lm .why2 { display: flex; gap: 6px; padding: 0 10px 4px; font-size: 0.78em; color: var(--text-muted); }
+.lm .why2 .i { width: 13px; height: 13px; flex: none; margin-top: 1px; }
+
+/* Plates of this mockup */
+.ca { position: relative; }
+.col.open { position: relative; z-index: 5; }
+.card.lifted { overflow: visible; }
+.card .split .btn { height: 30px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.pills .lab2 { font-size: 0.8em; color: var(--text-muted); }
+.cat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.spot { display: grid; gap: 10px; align-content: start; padding: 14px 16px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.spot h4 { margin: 0; font-size: 0.86em; font-weight: 600; }
+.spot .where { font-size: 0.78em; color: var(--text-muted); }
+.brow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--item-bg); border: var(--item-border); border-radius: var(--item-radius); font-size: 0.86em; }
+.brow .bt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bugdot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--bug-open); }
+.bfix { display: grid; gap: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--bug-open) 8%, var(--item-bg)); border: var(--border-width) solid color-mix(in srgb, var(--bug-open) 35%, var(--border)); border-radius: var(--item-radius); font-size: 0.88em; }
+.bfix .bh { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--bug-open); }
+.bfix .bh .i { width: 14px; height: 14px; }
+.offn { font-size: 0.78em; color: var(--text-muted); }
+.lchw { position: relative; }
+.lrow .split { margin-left: auto; }
+.lrow .split .btn { height: 38px; }
+.dact .split .btn { height: 32px; }
+/* phone: the menu spans the screen under its trigger (Dropdown.module.css, max-width 600px) */
+.w360 .lm { position: absolute; left: 16px; right: 16px; width: auto; }
+.phone .card .ca { justify-content: flex-start; }
+.ph-scrim { position: absolute; inset: 0; z-index: 25; background: transparent; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 0.86em; color: var(--text-muted); }
+.legend b { color: var(--text); font-weight: 600; }
+.spot > * { min-width: 0; }
+.split { flex: none; }
+.w360 .lm .flag { display: none; }
+.w360 .lm .orow .oh { margin-top: -2px; }
+.stack { display: grid; gap: 20px; }
+
+/* ---------- Merged entry (new, ticket #111) ---------- */
+.board.b3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.board.b3 .col { min-height: 220px; }
+.toolbar .hl { box-shadow: 0 0 0 3px var(--focus); }
+.toolbar .gone { font-size: 0.8em; color: var(--text-muted); border: var(--border-width) dashed var(--border); border-radius: var(--radius-pill); padding: 5px 10px; }
+.tdots { display: inline-flex; gap: 4px; flex: none; }
+.tdots span { display: grid; place-items: center; width: 24px; height: 24px; color: var(--t); background: color-mix(in srgb, var(--t) 14%, transparent); border-radius: var(--radius-pill); }
+.tdots .i { width: 13px; height: 13px; }
+.lch .sess { flex: none; height: 38px; }
+.lch .tchip { height: 30px; font-size: 0.84em; }
+.ach.dchip.on { font-weight: 600; background: color-mix(in srgb, var(--ag) 16%, transparent); border-color: var(--ag); box-shadow: inset 0 0 0 var(--border-width) var(--ag); }
+.cnt { margin-left: auto; font-size: 0.78em; color: var(--text-muted); }
+.acts { position: relative; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.acts .split { margin-left: 0; }
+.acts .big { height: 38px; }
+.lnk2 { padding: 0; font: inherit; font-size: 0.84em; color: var(--text-muted); background: none; border: 0; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; }
+.rv { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: start; gap: 8px 12px; padding-top: 10px; border-top: var(--border-width) solid var(--border); }
+.rv .fl { padding-top: 8px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.tip { position: absolute; z-index: 5; right: 0; top: calc(100% + 8px); width: 320px; padding: 8px 10px; font-size: 0.8em; line-height: 1.4; color: var(--text-muted); background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); }
+.phone .tchip.ico { padding: 0 8px; }
+.phone .tchip.ico span { display: none; }
+.phone .tchip.ico[aria-pressed="true"] span { display: inline; }
+.lrow.pbtns { justify-content: flex-end; gap: 8px; }
+.lrow.pbtns .split { margin-left: 0; }
+.lrow.pbtns .btn { height: 38px; }
+.pros, .cons { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.86em; }
+.cons { color: var(--text-muted); }
+.verdict { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.vline { margin: 0 0 12px; font-size: 0.95em; }
+
+/* ---------- Ticket #132: the Auto proposal set apart ---------- */
+.lch.frozen { border-color: var(--control-border); box-shadow: none; }
+.lch.frozen .ta { min-height: 0; color: var(--text-muted); }
+.form2 { display: grid; gap: 10px; }
+.prob { outline: 2px dashed color-mix(in srgb, var(--wi-bug) 60%, transparent); outline-offset: 4px; border-radius: var(--radius-control); }
+.probnote { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; font-size: 0.8em; color: var(--text-muted); }
+.probnote .i { width: 13px; height: 13px; color: var(--wi-bug); }
+.btn .spin { width: 14px; height: 14px; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+.new1 { box-shadow: 0 0 0 3px var(--focus); border-radius: var(--radius-control); }
+/* A · the proposal in its own card under the entry, its type at its left edge like a board card */
+.pcard { position: relative; display: grid; gap: 12px; margin-top: 10px; padding: 14px 16px 12px 19px; background: var(--item-bg); border: var(--item-border); border-radius: var(--radius-control); box-shadow: var(--shadow-raised); }
+.pcard::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--t); border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.phd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.phd h4 { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 0.95em; font-weight: 600; }
+.phd h4 .i { width: 15px; height: 15px; color: var(--t); }
+.phd .grow { flex: 1; }
+.pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: var(--border-width) solid var(--border); }
+.pfoot .acts .big, .pfoot .split .btn { height: 36px; }
+/* B · a pop-up anchored under the entry, over the board */
+.anch { position: relative; }
+.pop { position: absolute; z-index: 6; top: calc(100% + 10px); right: 0; width: 660px; display: grid; gap: 12px; padding: 14px 16px 12px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.pop::before { content: ""; position: absolute; top: -7px; right: 80px; width: 12px; height: 12px; background: var(--pop-bg); border-left: var(--border-width) solid var(--border); border-top: var(--border-width) solid var(--border); transform: rotate(45deg); }
+.dim { opacity: 0.4; }
+.xbtn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--text-muted); background: none; border: 0; border-radius: var(--radius-control); }
+/* C · the « Nouveau ticket » window over the dashboard */
+.frame.tallw { min-height: 860px; }
+.stage .ns.nt { max-height: 100%; }
+/* D · the ticket sheet, a draft, in the detail's place */
+.draft { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; font-size: 0.74em; font-weight: 600; color: var(--text-muted); border: var(--border-width) dashed var(--border); border-radius: var(--radius-pill); }
+.card.ghost { border-style: dashed; box-shadow: 0 0 0 2px var(--t); }
+.card.ghost .ctl { color: var(--text-muted); font-style: italic; }
+.dp .acts { margin-left: 0; }
+/* phone */
+.phone .pcard { padding: 12px 12px 10px 15px; }
+.phone .pfoot { justify-content: flex-end; }
+.phone .pop { left: 0; right: 0; width: auto; }
+.phone .pop::before { right: 40px; }
+.sheet { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; background: var(--pop-bg); }
+.sheet .nb { flex: 1; overflow: hidden; }
+.optl { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-right: 10px; font-weight: 700; color: var(--accent-soft-text); background: var(--accent-soft); border-radius: var(--radius-pill); }
+.plate.opt > h2 { display: flex; align-items: center; }
+.reco { display: grid; gap: 8px; padding: 14px 16px; background: var(--item-bg); border: var(--item-border); border-radius: var(--radius-control); }
+.reco p { margin: 0; font-size: 0.9em; }
+.rejected { opacity: 0.5; }
+.verdict-tag { display: inline-flex; align-items: center; height: 22px; margin-left: 10px; padding: 0 9px; font-size: 0.7em; font-weight: 600; color: var(--text-muted); border: var(--border-width) dashed var(--border); border-radius: var(--radius-pill); }
+.verdict-tag.on { color: var(--accent-soft-text); background: var(--accent-soft); border: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3.5" r="0.5"/><path d="M9 13v1M15 13v1"/><path d="M2 13v3M22 13v3"/></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol><symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></symbol><symbol id="i-bug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 10v10M9 4l1.5 2M15 4l-1.5 2M4 10h4M16 10h4M4 15h4M16 15h4"/></symbol><symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14l11-7z"/></symbol><symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol><symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol><symbol id="i-q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17h.01"/></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol><symbol id="i-blueprint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></symbol><symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></symbol><symbol id="i-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 7 9h3l-4 6h12l-4-6h3z"/><path d="M12 15v6"/></symbol><symbol id="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol><symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5"/><path d="M12 17h7"/></symbol></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></symbol><symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol><symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol><symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-branch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></symbol><symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12V6M9 12V4M13 12V5M17 12V8"/><path d="M5 12v2a7 7 0 0 0 14 0v-6"/></symbol></defs></svg>
+<main class="page">
+<header class="intro"><h1>Nouveau ticket · Auto : « Analyser le prompt » et la proposition mise à part · ticket #132</h1>
+<p class="vline"><b>Option retenue : A · carte sous l’entrée.</b> B, C et D sont écartées, gardées pour mémoire.</p>
+<p>Deux retouches à l’entrée « Nouveau ticket » du Dashboard Projet (#111). <b>1)</b> En Auto, le bouton de lancement dit <b>« Analyser le prompt »</b> : avant l’analyse, il n’y a rien à lancer. <b>2)</b> La proposition de Claude (le type choisi, sa raison, la fiche) se distingue mal de la zone de saisie. Quatre façons de la montrer, chacune avec 1) appliqué, à choisir :</p>
+<ul class="legend">
+<li><b>A</b> · une carte sous l’entrée</li>
+<li><b>B</b> · un pop-up ancré sous l’entrée</li>
+<li><b>C</b> · la fenêtre « Nouveau ticket » (« Fiche complète… ») qui s’ouvre</li>
+<li><b>D</b> · la fiche du ticket, en brouillon, à la place du détail</li>
+</ul>
+</header>
+
+<!-- ============ 0 · TODAY ============ -->
+<section class="plate"><h2>0 · Aujourd’hui · Bureau · la proposition Auto dans l’entrée</h2><p>Ce que fait la page aujourd’hui (dessiné d’après le code : <code>ProjectLauncher</code>, <code>TicketForm</code>). En Auto, « Lancer un dev » lance d’abord l’analyse ; la proposition s’affiche <b>dans le même cadre</b> que le texte : mêmes champs, même fond, même bordure verte de saisie. On ne voit pas où finit ce qu’on a écrit et où commence ce que Claude propose.</p>
+<div class="scroller"><div class="frame" style="width:1180px;padding:16px"><div class="lch open prob">
+<div class="ta">exporter le journal des changements en markdown, une section par version, les entrées dans leur ordre</div>
+<div class="lrow agents"><span class="ll">Ticket</span><button class="tchip" style="--t:var(--text)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Auto</button><button class="tchip" aria-pressed="true" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="sugg" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>suggéré</span></button><button class="tchip" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="tchip" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</button><span class="reason" style="margin-left:8px"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Pourquoi : une fonction nouvelle sur une page existante.</span><span class="cnt">103 / 2000</span></div>
+<div class="form2"><div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal des changements en Markdown</div></div><div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » sous le Journal des changements télécharge les versions affichées en Markdown, une section par version, les entrées dans leur ordre.</div></div></div>
+<div class="lrow opts"><button class="lnk2">Modifier et relancer</button><span class="acts"><button class="btn btn-quiet sm big"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Créer le ticket dev</button><span class="split"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button><button class="btn btn-primary sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></span></div>
+</div><p class="probnote"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Pointillé : le texte saisi, les puces, la proposition et les boutons forment un seul bloc.</p></div></div></section>
+
+<!-- ============ 1 · CHANGE 1, SHARED ============ -->
+<section class="plate"><h2>1 · Commun à A, B, C, D · Auto en écriture : « Analyser le prompt »</h2><p>En Auto, avant l’analyse, un seul bouton principal : <b>« Analyser le prompt »</b>, icône étincelle, <b>sans chevron</b> (le menu de lancement n’a rien à régler tant que le type n’est pas connu). « Créer le ticket » disparaît en Auto : il lançait lui aussi l’analyse, deux boutons pour la même chose. Une fois la proposition là, « Créer le ticket dev » et « Lancer un dev » avec son chevron reviennent (A à D). En Dev, Idée ou Bug choisis à la main, rien ne change.</p>
+<div class="scroller"><div class="stack">
+<div class="frame" style="width:1180px;padding:16px"><p class="offn" style="margin:0 0 8px">Auto, texte tapé</p><div class="lch open">
+<div class="ta">exporter le journal des changements en markdown, une section par version, les entrées dans leur ordre<span class="caret"></span></div>
+<div class="lrow agents"><span class="ll">Ticket</span><button class="tchip" aria-pressed="true" style="--t:var(--text)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Auto</button><button class="tchip" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</button><button class="tchip" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="tchip" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</button><span class="lsep"></span><span class="ll">Session</span><span class="ach dchip" style="--ag:var(--researcher)"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Recherche</span></span><span class="ach dchip" style="--ag:var(--qa-agent)"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>Recette</span></span><span class="ach dchip" style="--ag:var(--lane-free)"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg><span>Session libre…</span></span><span class="cnt">103 / 2000</span></div>
+<div class="lrow opts"><span class="note"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Auto : Claude propose le type, le titre et la fiche ; tu relis avant que le ticket parte.</span><button class="lnk2">Fiche complète…</button><span class="acts"><button class="btn btn-primary sm big new1"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Analyser le prompt</button></span></div>
+</div></div>
+<div class="frame" style="width:1180px;padding:16px"><p class="offn" style="margin:0 0 8px">Analyse en cours</p><div class="lch open">
+<div class="ta">exporter le journal des changements en markdown, une section par version, les entrées dans leur ordre</div>
+<div class="lrow agents"><span class="ll">Ticket</span><button class="tchip" aria-pressed="true" style="--t:var(--text)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Auto</button><button class="tchip" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</button><button class="tchip" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="tchip" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</button></div>
+<div class="lrow opts"><span class="busy"><span class="spin"></span>Analyse en cours avec <span class="mdl"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Haiku</span>…</span><button class="lnk2">Passer en manuel</button><span class="acts"><button class="btn btn-primary sm big" disabled><span class="spin"></span>Analyser le prompt</button></span></div>
+</div></div>
+<div class="phones">
+<div class="frame w360" style="min-height:0"><div class="dash phone" style="min-height:0"><div class="lwrap" style="padding:16px"><div class="lch open">
+<div class="ta">exporter le journal des changements en markdown<span class="caret"></span></div>
+<div class="lrow agents"><button class="tchip ico" aria-pressed="true" style="--t:var(--text)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span>Auto</span></button><button class="tchip ico" style="--t:var(--wi-dev)" aria-label="Dev"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg></button><button class="tchip ico" style="--t:var(--wi-idea)" aria-label="Idée"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></button><button class="tchip ico" style="--t:var(--wi-bug)" aria-label="Bug"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></button><span class="lsep"></span><span class="ach dchip" style="--ag:var(--researcher)"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Recherche</span></span><span class="ach dchip" style="--ag:var(--qa-agent)"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg><span>Recette</span></span></div>
+<div class="lrow pbtns"><button class="btn btn-primary sm new1"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Analyser le prompt</button></div>
+<button class="lnk2" style="justify-self:start">Fiche complète…</button>
+</div></div></div></div>
+</div>
+</div></div></section>
+
+<!-- ============ A · CARD ============ -->
+<section class="plate opt chosen"><h2><span class="optl">A</span>Carte sous l’entrée · Bureau 1280 px<span class="verdict-tag on">Retenue</span></h2><p>L’analyse finie, l’entrée se replie sur le texte envoyé (grisé, figé, sa bordure de saisie éteinte). La proposition vient dessous dans <b>sa propre carte</b> : fond de carte, ombre, et le <b>liseré du type</b> à gauche comme une carte du tableau. En tête « Proposition de Claude », le modèle, les types (le suggéré marqué) et la raison ; puis la fiche, modifiable ; en pied les boutons. « Modifier et relancer » rouvre le texte. Rien ne couvre le tableau : il descend.</p>
+<div class="scroller"><div class="frame w1280"><div class="dash"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div>
+<div class="lwrap"><div class="lch open frozen">
+<div class="ta">exporter le journal des changements en markdown, une section par version, les entrées dans leur ordre</div>
+<div class="lrow opts"><span class="note"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Analysé en Auto</span><span class="acts"><button class="btn btn-quiet sm">Modifier et relancer</button></span></div>
+</div>
+<div class="pcard" style="--t:var(--wi-dev)">
+<div class="phd"><h4><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Proposition de Claude</h4><span class="mdl"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Haiku</span><span class="grow"></span><button class="tchip" style="--t:var(--wi-dev)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="sugg" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>suggéré</span></button><button class="tchip" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="tchip" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</button></div>
+<span class="reason"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Pourquoi : une fonction nouvelle sur une page existante.</span>
+<div class="form2"><div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal des changements en Markdown</div></div><div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » sous le Journal des changements télécharge les versions affichées en Markdown, une section par version, les entrées dans leur ordre.</div></div></div>
+<div class="pfoot"><span class="fh">Créé dans « En cours » et confié à <b>selo-ops/dev</b> avec « Lancer un dev ».</span><span class="acts"><button class="btn btn-quiet sm big"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Créer le ticket dev</button><span class="split"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button><button class="btn btn-primary sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></span></div>
+</div></div>
+<div class="tabs"><span class="seg"><span class="on">Tableau · 9</span><span>Recette · 1</span></span></div>
+<div class="toolbar"><button class="tf on">Tous<span class="n">9</span></button><button class="tf" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="n">4</span></button><button class="tf" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idées<span class="n">2</span></button><button class="tf" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bugs<span class="n">3</span></button><span class="grow"></span><label class="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input class="input" placeholder="Rechercher un ticket…"></label></div>
+<div class="board b3">
+<div class="col"><div class="ch">À trier<span class="n">2</span><span class="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span></div><div class="card" style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#58</span><span class="age">12 min</span></div><div class="ctl">Le compteur de bugs reste à 0 après un retour bug</div><div class="cm"><span>Sessions live</span></div></div></div>
+<div class="col"><div class="ch">Accepté<span class="n">1</span><span class="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span></div><div class="card" style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Filtre par modèle dans Stats</div><div class="cm"><span>Taille S</span><span>stats</span></div></div></div>
+<div class="col"><div class="ch">En cours<span class="n">1</span></div><div class="card" style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#49</span><span class="age">3 h</span></div><div class="ctl">Le toast « Merge lancé » s’affiche deux fois</div><div class="cm"><span class="agent" style="--ag:var(--dev-agent)"><span class="pulse"></span><svg class="i" aria-hidden="true"><use href="#i-robot"/></svg>au travail · 40 min</span></div></div></div>
+</div></div></div></div></section>
+
+<section class="plate opt chosen"><h2><span class="optl">A</span>Carte sous l’entrée · une Idée proposée, et le téléphone 360 px<span class="verdict-tag on">Retenue</span></h2><p>Une <b>Idée</b> : liseré et icône de l’idée, un seul bouton « Créer l’idée » et la case « Approfondir (recherche) dès la création » ; une idée ne se lance pas. Au téléphone, la carte prend la largeur, ses boutons sur leur ligne.</p>
+<div class="scroller"><div class="duo">
+<div class="frame" style="width:760px;padding:16px"><div class="lch open frozen">
+<div class="ta">et si le journal des changements pouvait s’abonner en RSS ?</div>
+<div class="lrow opts"><span class="note"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Analysé en Auto</span><span class="acts"><button class="btn btn-quiet sm">Modifier et relancer</button></span></div>
+</div>
+<div class="pcard" style="--t:var(--wi-idea)">
+<div class="phd"><h4><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Proposition de Claude</h4><span class="mdl"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Haiku</span><span class="grow"></span><button class="tchip" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</button><button class="tchip" style="--t:var(--wi-idea)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée<span class="sugg" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>suggéré</span></button><button class="tchip" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</button></div>
+<span class="reason"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Pourquoi : une piste à creuser, pas encore une demande.</span>
+<div class="form2"><div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Flux RSS du journal des changements</div></div><div class="nf"><span class="lab">L’idée<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">S’abonner au journal des changements d’un projet depuis un lecteur RSS.</div></div></div>
+<div class="pfoot"><label class="chk"><input class="check" type="checkbox">Approfondir (recherche) dès la création</label><span class="acts"><button class="btn btn-primary sm big"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Créer l’idée</button></span></div>
+</div></div>
+<div class="frame w360"><div class="dash phone"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="lwrap" style="padding:16px 16px 0"><div class="lch open frozen">
+<div class="ta">exporter le journal des changements en markdown</div>
+<div class="lrow opts"><span class="note"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Analysé</span><span class="acts"><button class="btn btn-quiet xs">Modifier et relancer</button></span></div>
+</div>
+<div class="pcard" style="--t:var(--wi-dev)">
+<div class="phd"><h4><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Proposition de Claude</h4></div>
+<div class="phd"><button class="tchip ico" style="--t:var(--wi-dev)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><span>Dev</span><span class="sugg" style="--t:var(--wi-dev)">suggéré</span></button><button class="tchip ico" style="--t:var(--wi-idea)" aria-label="Idée"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></button><button class="tchip ico" style="--t:var(--wi-bug)" aria-label="Bug"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></button></div>
+<div class="form2"><div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal en Markdown</div></div><div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » télécharge les versions affichées en Markdown.</div></div></div>
+<div class="pfoot"><button class="btn btn-quiet sm">Créer</button><span class="split"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button><button class="btn btn-primary sm chev" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div>
+</div></div>
+</div></div>
+</div></div></section>
+
+<!-- ============ B · POP-UP ============ -->
+<section class="plate opt rejected"><h2><span class="optl">B</span>Pop-up ancré sous l’entrée · Bureau 1280 px<span class="verdict-tag">Écartée</span></h2><p>L’analyse finie, la proposition s’ouvre dans un <b>pop-up</b> qui part du bouton « Analyser le prompt », par-dessus le tableau (assombri), comme le menu de lancement d’une carte. L’entrée reste visible au-dessus, figée. Échap ou « × » ferme le pop-up et rend le texte, modifiable ; rien n’est créé. Les boutons sont dans le pop-up.</p>
+<div class="scroller"><div class="frame w1280" style="min-height:720px"><div class="dash"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div>
+<div class="lwrap"><div class="anch"><div class="lch open frozen">
+<div class="ta">exporter le journal des changements en markdown, une section par version, les entrées dans leur ordre</div>
+<div class="lrow opts"><span class="note"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Analysé en Auto</span><span class="acts"><button class="btn btn-primary sm big" aria-expanded="true"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Analyser le prompt</button></span></div>
+</div>
+<div class="pop" role="dialog" aria-label="Proposition de Claude">
+<div class="phd" style="--t:var(--wi-dev)"><h4><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Proposition de Claude</h4><span class="mdl"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Haiku</span><span class="grow"></span><button class="xbtn" aria-label="Fermer"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="tchips"><button class="tchip" style="--t:var(--wi-dev)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="sugg" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>suggéré</span></button><button class="tchip" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="tchip" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</button></div>
+<span class="reason"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Pourquoi : une fonction nouvelle sur une page existante.</span>
+<div class="form2"><div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal des changements en Markdown</div></div><div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » sous le Journal des changements télécharge les versions affichées en Markdown, une section par version, les entrées dans leur ordre.</div></div></div>
+<div class="pfoot"><button class="lnk2">Modifier et relancer</button><span class="acts"><button class="btn btn-quiet sm big"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Créer le ticket dev</button><span class="split"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button><button class="btn btn-primary sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></span></div>
+</div></div></div>
+<div class="dim">
+<div class="tabs"><span class="seg"><span class="on">Tableau · 9</span><span>Recette · 1</span></span></div>
+<div class="toolbar"><button class="tf on">Tous<span class="n">9</span></button><button class="tf" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="n">4</span></button><button class="tf" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idées<span class="n">2</span></button><button class="tf" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bugs<span class="n">3</span></button><span class="grow"></span><label class="search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input class="input" placeholder="Rechercher un ticket…"></label></div>
+<div class="board b3">
+<div class="col"><div class="ch">À trier<span class="n">2</span></div><div class="card" style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#58</span><span class="age">12 min</span></div><div class="ctl">Le compteur de bugs reste à 0 après un retour bug</div></div></div>
+<div class="col"><div class="ch">Accepté<span class="n">1</span></div><div class="card" style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Filtre par modèle dans Stats</div></div></div>
+<div class="col"><div class="ch">En cours<span class="n">1</span></div><div class="card" style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#49</span><span class="age">3 h</span></div><div class="ctl">Le toast « Merge lancé » s’affiche deux fois</div></div></div>
+</div></div></div></div></div></section>
+
+<!-- ============ C · WINDOW ============ -->
+<section class="plate opt rejected"><h2><span class="optl">C</span>La fenêtre « Nouveau ticket » s’ouvre · Bureau 1280 px<span class="verdict-tag">Écartée</span></h2><p>L’analyse tourne dans l’entrée ; dès qu’il y a une proposition, la fenêtre <b>« Nouveau ticket »</b> d’aujourd’hui (celle de « Fiche complète… ») s’ouvre dessus, en Auto, déjà remplie : « Ton texte » en tête, le type suggéré et sa raison, la fiche. L’entrée se vide derrière ; « Annuler » rend le texte à l’entrée. Pas de nouvelle fenêtre à construire. Ses boutons gardent les mots de la fenêtre : « Créer le ticket dev », « Créer et lancer un dev » avec son chevron.</p>
+<div class="scroller"><div class="frame w1280 tallw"><div class="dash dim"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div>
+<div class="lwrap"><div class="lch idle"><span class="tdots"><span style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg></span><span style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></span><span style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span></span><span class="ph">Nouveau ticket : un dev, une idée, un bug… à créer ou à lancer tout de suite</span><button class="btn btn-primary go"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="nl">Nouveau ticket</span></button></div></div>
+<div class="board b3"><div class="col"></div><div class="col"></div><div class="col"></div></div></div>
+<div class="scrim"></div>
+<div class="stage"><div class="ns nt" role="dialog" aria-label="Nouveau ticket">
+<div class="nh"><h3>Nouveau ticket</h3><span class="seg"><span class="on"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Auto</span><span>Manuel</span></span><button class="xbtn" aria-label="Annuler"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="nb">
+<div class="raw"><b>Ton texte :</b> exporter le journal des changements en markdown, une section par version, les entrées dans leur ordre <a class="lnk">Modifier et relancer</a></div>
+<div class="nf"><span class="lab">Type</span><div class="tchips"><button class="tchip" style="--t:var(--wi-dev)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev<span class="sugg" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>suggéré</span></button><button class="tchip" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="tchip" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</button></div><span class="reason"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Pourquoi : une fonction nouvelle sur une page existante.</span></div>
+<div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal des changements en Markdown</div></div>
+<div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » sous le Journal des changements télécharge les versions affichées en Markdown, une section par version, les entrées dans leur ordre.</div></div>
+</div>
+<div class="nfoot"><div class="frow"><span class="fh">Créé dans « À trier ».</span><button class="btn btn-quiet">Annuler</button><button class="btn btn-quiet"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Créer le ticket dev</button><span class="split md"><button class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Créer et lancer un dev</button><button class="btn btn-primary chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div>
+</div></div>
+</div></div></section>
+
+<!-- ============ D · TICKET SHEET (DRAFT) ============ -->
+<section class="plate opt rejected"><h2><span class="optl">D</span>La fiche du ticket, en brouillon · Bureau 1280 px<span class="verdict-tag">Écartée</span></h2><p>Dès qu’il y a une proposition, le <b>détail d’un ticket</b> s’ouvre à droite (la place du détail d’une carte), en <b>brouillon</b> : pas encore de numéro ni de statut, une carte fantôme en pointillé dans « À trier » montre où il ira. Même gabarit que le détail : type, titre, actions, puis la fiche, modifiable. « Abandonner » ferme le brouillon et rend le texte. L’entrée se vide.</p>
+<div class="scroller"><div class="frame w1280"><div class="dash"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">Mode : Manuel</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Fermer</button></div>
+<div class="db withd"><div class="dl">
+<div class="lwrap"><div class="lch idle"><span class="tdots"><span style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg></span><span style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></span><span style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></span></span><span class="ph">Nouveau ticket…</span><button class="btn btn-primary go"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="nl">Nouveau ticket</span></button></div></div>
+<div class="tabs"><span class="seg"><span class="on">Tableau · 9</span><span>Recette · 1</span></span></div>
+<div class="board b3">
+<div class="col"><div class="ch">À trier<span class="n">2</span></div><div class="card ghost" style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="draft">brouillon</span></div><div class="ctl">Exporter le journal des changements en Markdown</div></div><div class="card" style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#58</span><span class="age">12 min</span></div><div class="ctl">Le compteur de bugs reste à 0 après un retour bug</div></div></div>
+<div class="col"><div class="ch">Accepté<span class="n">1</span></div><div class="card" style="--t:var(--wi-dev)"><div class="ct"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="cid">#47</span><span class="age">1 j</span></div><div class="ctl">Filtre par modèle dans Stats</div></div></div>
+<div class="col"><div class="ch">En cours<span class="n">1</span></div><div class="card" style="--t:var(--wi-bug)"><div class="ct"><span class="type" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</span><span class="cid">#49</span><span class="age">3 h</span></div><div class="ctl">Le toast « Merge lancé » s’affiche deux fois</div></div></div>
+</div></div>
+<div class="dp">
+<div class="dtop"><button class="btn btn-quiet xs"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Abandonner</button><span class="grow"></span><span class="draft">Brouillon · pas encore de numéro</span></div>
+<div class="dhd"><div class="ct"><span class="type big" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="sugg" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>suggéré</span></div><h3>Exporter le journal des changements en Markdown</h3><div class="dmeta">Proposé par Haiku · Pourquoi : une fonction nouvelle sur une page existante.</div></div>
+<div class="dact"><span class="acts"><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Créer le ticket dev</button><span class="split"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button><button class="btn btn-primary sm chev" aria-haspopup="dialog" aria-expanded="false" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></span></div>
+<div class="sec"><div class="sh">Type</div><div class="tchips"><button class="tchip" style="--t:var(--wi-dev)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</button><button class="tchip" style="--t:var(--wi-idea)"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Idée</button><button class="tchip" style="--t:var(--wi-bug)"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg>Bug</button></div></div>
+<div class="sec"><div class="sh"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span>Fiche</div>
+<div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal des changements en Markdown</div></div>
+<div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » sous le Journal des changements télécharge les versions affichées en Markdown, une section par version, les entrées dans leur ordre.</div></div>
+</div>
+<div class="sec"><div class="sh">Liens</div><dl class="facts"><dt>Texte saisi</dt><dd>« exporter le journal des changements en markdown, une section par version, les entrées dans leur ordre » <a class="lnk">Modifier et relancer</a></dd></dl></div>
+</div></div></div></div></div></section>
+
+<!-- ============ PHONE B, C, D ============ -->
+<section class="plate opt rejected"><h2><span class="optl">B</span><span class="optl">C</span><span class="optl">D</span>Téléphone 360 px<span class="verdict-tag">Écartée</span></h2><p>Au téléphone, le pop-up B s’étire sous l’entrée sur toute la largeur. C et D couvrent l’écran (la fenêtre, le détail) : au téléphone ils se ressemblent ; seuls le titre et les mots des boutons changent.</p>
+<div class="scroller"><div class="phones">
+<div class="frame w360"><div class="dash phone"><div class="dh"><span class="logo" style="--logo:var(--logo-1)">S</span><div class="dt"><h2>Dashboard Projet · selo-ops</h2><div class="sub">B · pop-up</div></div><button class="btn btn-quiet sm"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="lwrap" style="padding:16px 16px 0"><div class="anch"><div class="lch open frozen">
+<div class="ta">exporter le journal des changements en markdown</div>
+<div class="lrow pbtns"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Analyser le prompt</button></div>
+</div>
+<div class="pop">
+<div class="phd"><h4><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Proposition de Claude</h4><span class="grow"></span><button class="xbtn" aria-label="Fermer"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="tchips"><button class="tchip ico" style="--t:var(--wi-dev)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><span>Dev</span><span class="sugg" style="--t:var(--wi-dev)">suggéré</span></button><button class="tchip ico" style="--t:var(--wi-idea)" aria-label="Idée"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></button><button class="tchip ico" style="--t:var(--wi-bug)" aria-label="Bug"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></button></div>
+<div class="form2"><div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal en Markdown</div></div><div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » télécharge les versions affichées en Markdown.</div></div></div>
+<div class="pfoot" style="justify-content:flex-end"><button class="btn btn-quiet sm">Créer</button><span class="split"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button><button class="btn btn-primary sm chev" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div>
+</div></div></div></div></div>
+<div class="frame w360"><div class="dash phone"><div class="sheet">
+<div class="nh"><h3>Nouveau ticket</h3><span class="seg"><span class="on"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Auto</span><span>Manuel</span></span></div>
+<div class="nb">
+<div class="raw"><b>Ton texte :</b> exporter le journal des changements en markdown <a class="lnk">Modifier et relancer</a></div>
+<div class="nf"><span class="lab">Type</span><div class="tchips"><button class="tchip ico" style="--t:var(--wi-dev)" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><span>Dev</span><span class="sugg" style="--t:var(--wi-dev)">suggéré</span></button><button class="tchip ico" style="--t:var(--wi-idea)" aria-label="Idée"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></button><button class="tchip ico" style="--t:var(--wi-bug)" aria-label="Bug"><svg class="i" aria-hidden="true"><use href="#i-bug"/></svg></button></div><span class="reason"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Pourquoi : une fonction nouvelle.</span></div>
+<div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal en Markdown</div></div>
+<div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » télécharge les versions affichées en Markdown.</div></div>
+</div>
+<div class="nfoot"><div class="frow"><button class="btn btn-quiet sm">Annuler</button><button class="btn btn-quiet sm">Créer</button><span class="split"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Créer et lancer</button><button class="btn btn-primary sm chev" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div></div>
+</div></div></div>
+<div class="frame w360"><div class="dash phone"><div class="sheet"><div class="dp" style="border:0;flex:1">
+<div class="dtop"><button class="btn btn-quiet xs"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Abandonner</button><span class="grow"></span><span class="draft">Brouillon</span></div>
+<div class="dhd"><div class="ct"><span class="type big" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span><span class="sugg" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>suggéré</span></div><h3>Exporter le journal en Markdown</h3><div class="dmeta">Proposé par Haiku · une fonction nouvelle.</div></div>
+<div class="dact"><button class="btn btn-quiet sm">Créer</button><span class="split"><button class="btn btn-primary sm"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Lancer un dev</button><button class="btn btn-primary sm chev" aria-label="Réglages du lancement"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></button></span></div>
+<div class="sec"><div class="sh"><span class="type" style="--t:var(--wi-dev)"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Dev</span>Fiche</div>
+<div class="nf"><span class="lab">Titre<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp">Exporter le journal en Markdown</div></div>
+<div class="nf"><span class="lab">Description<span class="ai"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>proposé</span></span><div class="inp ml">Un bouton « Exporter » télécharge les versions affichées en Markdown.</div></div>
+</div></div></div></div></div>
+</div></div></section>
+
+<!-- ============ RECOMMENDATION ============ -->
+<section class="plate"><h2>Lequel ?</h2><div class="reco">
+<p><b>A · carte</b> : le plus proche d’aujourd’hui, rien ne couvre le tableau ; la séparation tient au fond, à l’ombre et au liseré du type. Le tableau descend le temps de relire.</p>
+<p><b>B · pop-up</b> : le plus net visuellement, mais il cache le tableau et un clic à côté peut le fermer par erreur ; à protéger (fermer seulement par Échap ou « × »).</p>
+<p><b>C · fenêtre</b> : rien de neuf à construire (la fenêtre sait déjà afficher une proposition Auto) ; mais on quitte l’entrée pour une fenêtre à chaque ticket Auto, ce que #111 voulait éviter.</p>
+<p><b>D · fiche en brouillon</b> : la plus riche, et on voit où ira le ticket ; mais un « brouillon » est un état nouveau à construire. Le créer pour de vrai à l’analyse changerait les règles de #111.</p>
+<p><b>Choisi : A</b>, la carte sous l’entrée (validé le 2026-11-23). B, C et D restent ici comme alternatives écartées.</p>
+</div></section>
+</main>
+</body>
+</html>

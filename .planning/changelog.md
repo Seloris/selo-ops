@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.102 — 2026-11-23
+
+- Modifié — En mode « Auto », l'entrée « Nouveau ticket » du Dashboard Projet propose un seul bouton « Analyser le prompt » ; la proposition de Claude (type, raison, titre, fiche, boutons) s'affiche ensuite dans sa propre carte sous le texte envoyé, figé, avec « Modifier et relancer ».
+
 ## 0.101 — 2026-11-23
 
 - Corrigé — Un lien d'artifact claude.ai dans une conversation s'ouvre directement dans un nouvel onglet, sans la fenêtre « claude.ai ne peut pas être affiché dans Selo Ops ».
