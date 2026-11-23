@@ -1,6 +1,5 @@
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
-import type { SeloSettings } from "../../settings/ui/settingsForm.ts";
-import { isLaunch, type Session } from "../data/sessionView.ts";
+import { isLaunch, type Agent, type Session } from "../data/sessionView.ts";
 import { launchErrorKey } from "./newSession.ts";
 import { titleText } from "./sessionText.ts";
 
@@ -11,8 +10,8 @@ export const BUG_ANALYSIS_MAX = 2000;
 // session outside selo has it.
 export const hasBugAnalysis = (s: Pick<Session, "isBugMonitor" | "isOutsideSelo" | "flow">) => !s.isBugMonitor && !s.isOutsideSelo && !isLaunch(s);
 
-// sessions-live FR-99: « Bug » waits on « Moniteur de bugs » (`settings` BR-05); « Autre » does not.
-export const isBugMonitorOff = (settings: SeloSettings | undefined) => settings?.seloOps.bugMonitor !== true;
+// sessions-live FR-99, workbench FR-40: « Bug » waits on the monitor's row switch (`bug-monitor` BR-12); « Autre » does not.
+export const isBugMonitorOff = (agents: readonly Pick<Agent, "kind" | "isEnabled">[]) => agents.some((a) => a.kind === "bugMonitor" && !a.isEnabled);
 
 // sessions-live FR-99, `session` BR-24: « Autre »'s first prompt, the origin session named first so that a text
 // starting with a dash never reads as an option of Claude Code.
@@ -25,7 +24,7 @@ const ERRORS: Record<string, MessageKey> = {
   is_bug_monitor: "sessions.bugAnalysis.error.isMonitor",
   bug_monitor_off: "sessions.bugAnalysis.monitorOff",
   cli_launch_off: "sessions.new.cliOff",
-  bug_monitor_not_started: "sessions.bugAnalysis.error.notStarted",
+  bug_monitor_unnamed: "sessions.bugAnalysis.error.unnamed",
   checkout_not_found: "sessions.bugAnalysis.error.noCheckout",
 };
 // The analysis session's launch failing (`bug-monitor` BR-08): said as « Autre »'s launch says it, Claude Code's words after.

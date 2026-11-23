@@ -33,6 +33,7 @@ export const bugsResponseSchema = z
   .object({
     bugs: z.array(bugSchema.extend({ fixSession: bugFixSessionSchema.nullable() }).meta({ id: "BugEntry" })),
     skippedFiles: z.array(z.string()),
+    // The monitor's row switch (`bug-monitor` BR-12), not its listening.
     isBugMonitorOn: z.boolean(),
     isCliLaunchOn: z.boolean(),
     // `bugs` FR-05: its dev agent (`dev-agent` BR-10), which every fix is handed to; null when none is recorded.
@@ -101,15 +102,15 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/bugs/notes",
-  summary: "Notes a bug from the Dashboard Projet: starts an analysis session on the person's text alone, under the recorded monitor, on the model chosen",
+  summary: "Notes a bug from the Dashboard Projet: starts an analysis session on the person's text alone, under the monitor (started first when none is recorded), on the model chosen",
   request: { body: { content: { "application/json": { schema: bugNoteBodySchema } } } },
   responses: {
     204: { description: "The analysis session started" },
     400: problem("An empty text or one longer than 2000 characters, or an unknown model"),
     404: problem("No project holds Selo Ops' checkout (checkout_not_found)"),
-    409: problem("No bug monitor is recorded yet (bug_monitor_not_started)"),
-    422: problem("« Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off"),
-    502: problem("Claude Code was not found (claude_not_found) or failed to start the session (launch_failed), its own words as the detail"),
+    409: problem("« Lancer les sessions en CLI » turned off meanwhile (cli_launch_off)"),
+    422: problem("The monitor's row switch (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off"),
+    502: problem("Claude Code was not found (claude_not_found), failed to start the monitor or the session (launch_failed), its own words as the detail, or started the monitor without naming it (bug_monitor_unnamed)"),
     504: problem("Claude Code did not start the session within 30 s (launch_timeout)"),
   },
 });
@@ -122,8 +123,10 @@ registry.registerPath({
   responses: {
     200: { description: "The bug, still open", content: { "application/json": { schema: bugSchema } } },
     400: problem("The id is not a bug id"),
-    404: problem("No such bug in the list"),
+    404: problem("No such bug in the list, or no project holds Selo Ops' checkout (checkout_not_found)"),
     409: problem("The bug is not open (bug_not_open)"),
-    422: problem("« Moniteur de bugs » (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off"),
+    422: problem("The monitor's row switch (bug_monitor_off) or « Lancer les sessions en CLI » (cli_launch_off) is off"),
+    502: problem("Claude Code failed to start the monitor (launch_failed), or started it without naming it (bug_monitor_unnamed)"),
+    504: problem("Claude Code did not start the monitor within 30 s (launch_timeout)"),
   },
 });

@@ -10,7 +10,7 @@ import type { ExportRun, SessionFile } from "../../src/features/sessions/session
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLinks, sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
-import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
+import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `bug-monitor` BR-01 to BR-04: one « Moniteur de bugs » session started in Selo Ops' checkout while both switches are
@@ -230,12 +230,68 @@ describe("bug monitor", () => {
       await watch.tick();
 
       // Assert
-      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], analyses: [], delivered: [], startedAt: ctx.clock.now().toISOString() });
+      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], analyses: [], delivered: [], startedAt: ctx.clock.now().toISOString(), failedAt: null });
       expect(ctx.stops).toEqual([]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
       expect(ctx.launches).toHaveLength(1);
       expect(ctx.resumes).toEqual([]);
       expect((await state()).sessionId).toBe(MONITOR_ID);
+    });
+  });
+
+  // `bug-monitor` BR-02, BR-03, BR-12: « Moniteur de bugs : écoute des sessions » and the row's switch, apart.
+  describe("its listening and its row's switch", () => {
+    it("starts no monitor and queues no event while listening is off, its row on", async () => {
+      // Arrange
+      await switches(false);
+      const other = file(OTHER_ID, ledger, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(other, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.launches).toEqual([]);
+      expect(await state()).toMatchObject({ sessionId: null, events: [] });
+    });
+
+    it("starts no monitor and queues no event while its row's switch is off, listening on", async () => {
+      // Arrange
+      await switches(true);
+      await request(ctx.app).put(`/v1/projects/${rootKeyOf(seloOps)}/agents/bugMonitor`).send({ isEnabled: false }).expect(204);
+      const other = file(OTHER_ID, ledger, "working");
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(other, "job-done");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.launches).toEqual([]);
+      expect(await state()).toMatchObject({ sessionId: null, events: [] });
+    });
+
+    it("sends the events queued before listening went off, and queues no new one", async () => {
+      // Arrange
+      const { monitor, other, watch } = await start("working");
+      const second = file(SECOND_ID, ledger, "working");
+      await watch.tick();
+      move(other, "job-done");
+      await watch.tick();
+
+      // Act
+      await switches(false);
+      move(second, "job-done");
+      move(monitor, "turn-ended");
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+
+      // Assert
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Session ${OTHER_ID}`);
+      expect(ctx.resumes[0]!.prompt).not.toContain(SECOND_ID);
     });
   });
 
@@ -439,7 +495,7 @@ describe("bug monitor", () => {
     // The day after the monitor's start, past 04:00 local time, whatever the machine's time zone.
     const nextDay = () => ctx.clock.set(new Date(2026, 0, 2, 4, 0, 1).toISOString());
 
-    it("archives the idle monitor after 04:00 on the next day, and the watch starts a new one", async () => {
+    it("archives the idle monitor after 04:00 on the next day and starts a new one itself", async () => {
       // Arrange
       const { watch } = await start("turn-ended");
       ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9999", sessionId: NEXT_MONITOR_ID }));
@@ -447,13 +503,27 @@ describe("bug monitor", () => {
       // Act
       nextDay();
       await watch.tick();
-      await vi.waitFor(async () => expect((await state()).sessionId).toBeNull());
-      await watch.tick();
       await recorded(NEXT_MONITOR_ID);
 
       // Assert
       expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([MONITOR_ID]);
       expect(ctx.launches).toHaveLength(2);
+    });
+
+    it("leaves the idle monitor as it is while listening is off", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      await switches(false);
+
+      // Act
+      nextDay();
+      await watch.tick();
+      await watch.tick();
+
+      // Assert
+      expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
+      expect(ctx.launches).toHaveLength(1);
+      expect((await state()).sessionId).toBe(MONITOR_ID);
     });
 
     it("keeps a monitor at work, or with an event pending, as it is", async () => {

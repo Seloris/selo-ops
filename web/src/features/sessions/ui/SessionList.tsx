@@ -4,9 +4,9 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { AGENT_ORDER, agentOf, agentRankOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
+import { AGENT_ORDER, agentOf, agentRankOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
-import { agentClassOf, agentHint, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
+import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
@@ -252,7 +252,7 @@ function AgentRow({ entry, name, now, actions }: { entry: AgentEntry; name: stri
   return (
     <li className={styles.card}>
       <div className={`${styles.row} ${styles.agentRow} ${agentKindClass(agent.kind, styles)} ${entry.isTodo ? styles.warn : styles.dim}`}>
-        <button type="button" className={styles.main} disabled={!canOpen(agent)} onClick={() => actions.agents.onOpen(agent)}>
+        <button type="button" className={styles.main} disabled={!canOpenAgent(agent)} onClick={() => actions.agents.onOpen(agent)}>
           <span className={styles.dot} role="img" aria-label={label} title={label}>
             <StatusDot tone={tone} />
           </span>
@@ -354,9 +354,6 @@ function RowActions({ session: s, actions }: { session: Session; actions: Sessio
     </span>
   );
 }
-
-// sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (`dev-agent` BR-02).
-const canOpen = (a: Agent) => a.sessionId !== null || (a.kind === "devAgent" && a.isEnabled);
 
 // sessions-live FR-82: the state's dot, in its badge's place below 480 px of list.
 function CompactDot({ session: s }: { session: Session }) {

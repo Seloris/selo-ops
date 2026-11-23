@@ -212,7 +212,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
   // The bug service queues fixes to the monitor, which launches through the launch service, which marks a bug's fix
   // launched: the monitor is reached at call time, once built.
-  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, folderOpener, clock });
+  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix), wake: () => bugMonitors.wake() }, folderOpener, clock });
   const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId) => tickets.sessionLaunched(projectId, ticketId, sessionId) }, clock });
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });

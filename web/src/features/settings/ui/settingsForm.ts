@@ -27,7 +27,7 @@ export interface SettingsChoices {
   questions: Questions;
   // app FR-13: « Lancer les sessions en CLI » (`settings` BR-05).
   isCliLaunch: boolean;
-  // app FR-13: « Moniteur de bugs » (`bug-monitor` BR-02).
+  // app FR-13: « Moniteur de bugs : écoute des sessions » (`bug-monitor` BR-03).
   isBugMonitor: boolean;
   // app FR-13: « Modèle des sessions » and « Modèle des orchestrateurs » (`settings` BR-11, BR-12).
   sessionModel: LaunchModel;

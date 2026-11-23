@@ -1,13 +1,13 @@
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
-import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import { AppError, BusinessRuleError, NotFoundError } from "../../shared/errors.js";
 import type { SessionLauncher } from "../launches/launches.launcher.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { LaunchModel } from "../settings/settings.models.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
-import { isBugMonitorOn } from "./sessions.agents.js";
+import { isAgentDisabled } from "./sessions.agents.js";
 import { afterSent, AGENT_RESUME_TITLE, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
@@ -59,6 +59,8 @@ const stateSchema = z.object({
   delivered: z.array(z.string()).default([]),
   // BR-14: when Selo Ops started the recorded monitor; null for one recorded before it was kept, never fresh-started daily.
   startedAt: z.iso.datetime().nullable().default(null),
+  // BR-16: when the last start failed, `wake` refusing with its error for a minute after it.
+  failedAt: z.iso.datetime().nullable().default(null),
 });
 type BugMonitorState = z.infer<typeof stateSchema>;
 
@@ -289,7 +291,7 @@ export function createBugMonitor({
   clock: Clock;
   debounce?: EventDebounce | undefined;
 }) {
-  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], analyses: [], delivered: [], startedAt: null });
+  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], analyses: [], delivered: [], startedAt: null, failedAt: null });
 
   const toSuccessor = successorMover({ links, launcher, names, parents });
   // `bug-monitor` BR-10, BR-11: the recorded monitor's job goes on in another session after a `/clear`: that successor
@@ -304,29 +306,62 @@ export function createBugMonitor({
   };
   const place = { bugsDir: config.bugsDir, apiUrl, root: config.root };
   const inFlight = new Set<string>();
+  const isRowOn = async () => !(await isAgentDisabled(appSettings, projects.projectIdOf(config.root), "bugMonitor"));
 
-  // `bug-monitor` BR-08, BR-15: an analysis session started at once, the recorded monitor named as its parent
-  // (`session` BR-38), while « Moniteur de bugs » and the CLI mode are on.
-  const startAnalysis = async (command: string, title: string, model?: LaunchModel): Promise<void> => {
-    if (!(await isBugMonitorOn(appSettings, projects.projectIdOf(config.root)))) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
-    if (!(await appSettings.isCliLaunch())) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-    const { sessionId: monitorId } = await update((state) => state);
-    if (monitorId === null) throw new ConflictError("bug_monitor_not_started", "The bug monitor has not started yet");
+  // `bug-monitor` BR-01, BR-02: through the launch, as any CLI session; a monitor that cannot be kept (`keptSessionIdOf`)
+  // is not recorded.
+  const launchMonitor = async (): Promise<string> => {
     const projectId = projects.projectIdOf(config.root);
     if (projectId === null) throw new AppError(404, "checkout_not_found", "No project of the export holds Selo Ops' checkout");
+    const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_ROLE, isAutoMode: true }, { isBugMonitor: true });
+    const sessionId = keptSessionIdOf(launched);
+    if (sessionId === null) throw new AppError(502, "bug_monitor_unnamed", "Claude Code started the bug monitor without naming its session or its job");
+    await update((state) => ({ ...state, sessionId, startedAt: clock.now().toISOString() }));
+    // `session` BR-37: written to the store directly, the monitor not being listed yet; a failure leaves it unnamed.
+    await names.save({ sessionId, name: BUG_MONITOR_NAME, updatedAt: clock.now() }).catch((error: unknown) => console.error("bug monitor not named:", messageOf(error)));
+    return sessionId;
+  };
+  // `bug-monitor` BR-16: the recorded monitor, else one started; one start at a time (a launch takes up to 30 s), a
+  // concurrent caller awaiting the same one. A failed start refuses every caller with its error for a minute: an unnamed
+  // one may still run, so that the watch and the requests never start one per call. shortcut: an unnamed monitor is not
+  // followed, another starts a minute later; upgrade if seen.
+  let starting: Promise<string> | null = null;
+  let lastError: unknown = null;
+  const wake = async (): Promise<string> => {
+    const { sessionId, failedAt } = await update((state) => state);
+    if (sessionId !== null) return sessionId;
+    if (starting === null && lastError !== null && failedAt !== null && clock.now().getTime() < Date.parse(failedAt) + RETRY_MS) throw lastError;
+    starting ??= launchMonitor()
+      .catch(async (error: unknown) => {
+        lastError = error;
+        await update((state) => ({ ...state, failedAt: clock.now().toISOString() })).catch((failure: unknown) => console.error("bug monitor failed start not recorded:", messageOf(failure)));
+        throw error;
+      })
+      .finally(() => {
+        starting = null;
+      });
+    return starting;
+  };
+
+  // `bug-monitor` BR-08, BR-15, BR-16: an analysis session started at once, the monitor, woken first, named as its parent
+  // (`session` BR-38), while its row's switch and the CLI mode are on.
+  const startAnalysis = async (command: string, title: string, model?: LaunchModel): Promise<void> => {
+    if (!(await isRowOn())) throw new BusinessRuleError("bug_monitor_off", "The bug monitor is switched off");
+    if (!(await appSettings.isCliLaunch())) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    const projectId = projects.projectIdOf(config.root);
+    if (projectId === null) throw new AppError(404, "checkout_not_found", "No project of the export holds Selo Ops' checkout");
+    const monitorId = await wake();
     const launched = await launches.launch(projectId, { folder: config.root, command, title, isAutoMode: true, parentSessionId: monitorId, ...(model === undefined ? {} : { model }) });
     const analysisId = launched.sessionId;
     // BR-03: never an event; one Claude Code did not name cannot be told apart.
     if (analysisId !== null) await update((state) => ({ ...state, analyses: [...state.analyses, analysisId] }));
   };
-  // One start at a time, whatever the watch: a launch takes up to 30 s.
-  let isStarting = false;
-
   return {
     // sessions-live FR-103, `bug-monitor` BR-12: the row's agent, its reset and the prompt resuming it switched on again.
     root: config.root,
     recordedId: () => bugMonitorIdOf(appSettings),
-    // The old monitor never an event (BR-03); a new one starts on the next tick and gets the events not sent (BR-02).
+    wake,
+    // The old monitor never an event (BR-03); the next one gets the events not sent (BR-02).
     forget: (old: string | null) => update((state) => (state.sessionId === old ? { ...state, sessionId: null, predecessors: old === null ? state.predecessors : [...state.predecessors, old] } : state)),
     resumePrompt: `${AGENT_RESUME_TITLE}\n\n${bugMonitorInstructionsOf(place)}`,
 
@@ -353,7 +388,6 @@ export function createBugMonitor({
     // `fresh`: the agents' reset of the monitor (BR-12), reached at call time (BR-14).
     watch(fresh?: () => Promise<unknown>) {
       const presence = presenceOf(clock);
-      let startAt = 0;
       const sender = eventSender({ sessions, stops, clock, inFlight, label: "bug monitor", debounce });
       const fixLegacyName = legacyNameFixer(names, clock);
       // BR-14: one reset at a time; a failed one tried again a minute later, never on every tick.
@@ -372,32 +406,17 @@ export function createBugMonitor({
         }
       };
 
-      // `bug-monitor` BR-01: through the launch, as any CLI session; not awaited by the tick.
-      const start = async () => {
-        if (isStarting || clock.now().getTime() < startAt) return;
-        isStarting = true;
-        try {
-          const projectId = projects.projectIdOf(config.root);
-          if (projectId === null) throw new Error(`the export lists no project for ${config.root}`);
-          const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_ROLE, isAutoMode: true }, { isBugMonitor: true });
-          // shortcut: a monitor that cannot be kept (`keptSessionIdOf`) is not followed, and another starts a minute later;
-          // upgrade if seen.
-          const sessionId = keptSessionIdOf(launched);
-          if (sessionId === null) {
-            startAt = clock.now().getTime() + RETRY_MS;
-            return;
-          }
-          await update((state) => ({ ...state, sessionId, startedAt: clock.now().toISOString() }));
-          presence.reset();
-          // `session` BR-37: written to the store directly, the monitor not being listed yet; a failure leaves it unnamed.
-          await names.save({ sessionId, name: BUG_MONITOR_NAME, updatedAt: clock.now() }).catch((error: unknown) => console.error("bug monitor not named:", messageOf(error)));
-        } catch (error) {
-          startAt = clock.now().getTime() + RETRY_MS;
+      // `bug-monitor` BR-02: not awaited by the tick; a failure logged once, `wake` refusing with it until its retry.
+      let logged: unknown = null;
+      const start = () => {
+        void wake().catch((error: unknown) => {
+          if (error === logged) return;
+          logged = error;
           console.error("bug monitor not started:", messageOf(error));
-        } finally {
-          isStarting = false;
-        }
+        });
       };
+      // The monitor the missing reads were counted for: a new one, whoever started it, starts from none.
+      let counted: string | null = null;
 
       return {
         async tick(list: SessionsResponse, changed: Session[]): Promise<void> {
@@ -406,12 +425,18 @@ export function createBugMonitor({
             // `bug-monitor` BR-10: before the missing reads are counted, so that a predecessor gone never starts another;
             // whatever the switches, so that a monitor cleared while off is still the one once on (BR-02).
             if (await follow().catch((error: unknown) => console.error("bug monitor successor not recorded:", messageOf(error)))) presence.reset(true);
-            // `bug-monitor` BR-12: its row's switch off reads as « Moniteur de bugs » off.
-            const isMonitorOn = await isBugMonitorOn(appSettings, projects.projectIdOf(config.root));
-            const isOn = isMonitorOn && (await appSettings.isCliLaunch());
+            // `bug-monitor` BR-03, BR-12: events while listening and its row's switch are on; anything sent, or started,
+            // while its row's switch and the CLI mode are.
+            const isRowOnNow = await isRowOn();
+            const isListening = isRowOnNow && (await appSettings.isBugMonitor());
+            const isOn = isRowOnNow && (await appSettings.isCliLaunch());
             const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
             let monitor: Recipient | undefined;
             const state = await update((before) => {
+              if (before.sessionId !== counted) {
+                presence.reset();
+                counted = before.sessionId;
+              }
               const found = list.sessions.find((s) => s.id === before.sessionId);
               // `bug-monitor` BR-11: a successor with no run yet is not listed, yet is there.
               const runlessRoot = found === undefined && before.sessionId !== null ? sessions.runlessRootOf(before.sessionId) : null;
@@ -424,19 +449,21 @@ export function createBugMonitor({
               const isMonitor = (id: string) => id === before.sessionId || before.predecessors.includes(id) || before.analyses.includes(id);
               // BR-03: a run sent or queued already is no event, its state entering « Job done » again (a reply's stop lifted).
               const known = new Set([...before.delivered, ...before.events.flatMap((e) => runKeyOf(e) ?? [])]);
-              const added = isMonitorOn ? changed.filter((s) => s.state === "job-done" && !isMonitor(s.id)).map((s) => eventOf(s, projectNames)).filter((e) => !known.has(runKeyOf(e) ?? "")) : [];
+              const added = isListening ? changed.filter((s) => s.state === "job-done" && !isMonitor(s.id)).map((s) => eventOf(s, projectNames)).filter((e) => !known.has(runKeyOf(e) ?? "")) : [];
               return { ...before, sessionId, events: [...before.events, ...added] };
             });
             if (state.sessionId !== null) await fixLegacyName(state.sessionId, BUG_MONITOR_ROLE, () => BUG_MONITOR_NAME).catch((error: unknown) => console.error("bug monitor not renamed:", messageOf(error)));
-            // `bug-monitor` BR-02: switched off, the recorded monitor stays as it is and is sent nothing.
+            // `bug-monitor` BR-02: switched off, the recorded monitor stays as it is and is sent nothing; started by the
+            // watch only while listening, else on request (BR-16).
             if (!isOn) return;
             if (state.sessionId === null) {
-              void start();
+              if (isListening) start();
               return;
             }
-            // BR-14: idle, nothing pending nor on its way, past its context or its day: started fresh through BR-12's reset.
+            // BR-14: listening, idle, nothing pending nor on its way, past its context or its day: started fresh through
+            // BR-12's reset.
             const listed = list.sessions.find((s) => s.id === state.sessionId);
-            if (fresh !== undefined && listed !== undefined && state.events.length === 0 && !inFlight.has(listed.id) && isFreshStartDue(listed, state.startedAt === null ? null : new Date(state.startedAt), clock.now())) {
+            if (isListening && fresh !== undefined && listed !== undefined && state.events.length === 0 && !inFlight.has(listed.id) && isFreshStartDue(listed, state.startedAt === null ? null : new Date(state.startedAt), clock.now())) {
               void freshStart(fresh);
               return;
             }

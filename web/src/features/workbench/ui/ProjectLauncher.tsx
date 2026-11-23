@@ -62,7 +62,7 @@ export function ProjectLauncher({
   models: { claudeCodeModel: string | null; presetOf(kind: AgentKind): LaunchModel | undefined } | null;
   // `sessions-live` FR-60's reason, disabling every button but « Ticket ».
   block: string | null;
-  // `settings` BR-05: « Moniteur de bugs » off, worded.
+  // FR-40: the monitor's row switch off (`sessions-live` FR-103), worded.
   monitorOff: string | null;
   isPending: boolean;
   error: string | null;

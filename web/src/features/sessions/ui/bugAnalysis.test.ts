@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import type { Session } from "../data/sessionView.ts";
-import type { SeloSettings } from "../../settings/ui/settingsForm.ts";
 import { bugAnalysisErrorText, feedbackCommand, hasBugAnalysis, isBugMonitorOff } from "./bugAnalysis.ts";
 
 const session = { isBugMonitor: false, isOutsideSelo: false, flow: "fastlane" };
-const settings = (cliLaunch: boolean, bugMonitor: boolean) => ({ seloOps: { cliLaunch, bugMonitor } }) as SeloSettings;
 
 describe("hasBugAnalysis", () => {
   it("is on a session of the export", () => {
@@ -20,10 +18,10 @@ describe("hasBugAnalysis", () => {
 });
 
 describe("isBugMonitorOff", () => {
-  it("is off until « Moniteur de bugs » reads on", () => {
-    expect(isBugMonitorOff(settings(true, true))).toBe(false);
-    expect(isBugMonitorOff(settings(true, false))).toBe(true);
-    expect(isBugMonitorOff(undefined)).toBe(true);
+  it("follows the monitor's row switch, whatever the other agents", () => {
+    expect(isBugMonitorOff([{ kind: "bugMonitor", isEnabled: true }, { kind: "devAgent", isEnabled: false }])).toBe(false);
+    expect(isBugMonitorOff([{ kind: "bugMonitor", isEnabled: false }, { kind: "devAgent", isEnabled: true }])).toBe(true);
+    expect(isBugMonitorOff([])).toBe(false);
   });
 });
 
@@ -43,11 +41,11 @@ describe("feedbackCommand", () => {
 
 describe("bugAnalysisErrorText", () => {
   it("says a refusal in the page's words", () => {
-    expect(bugAnalysisErrorText("bug_monitor_off", "« Moniteur de bugs » is off")).toBe("Active « Moniteur de bugs » dans Réglages");
+    expect(bugAnalysisErrorText("bug_monitor_off", "The bug monitor is disabled")).toBe("Active l’agent bug-monitor dans Sessions live");
     expect(bugAnalysisErrorText("cli_launch_off", "")).toBe("Active le mode CLI dans Réglages");
     expect(bugAnalysisErrorText("is_bug_monitor", "")).toBe("Le moniteur de bugs ne s’analyse pas lui-même.");
     expect(bugAnalysisErrorText("not_found", "")).toBe("Cette session n’est plus dans la liste.");
-    expect(bugAnalysisErrorText("bug_monitor_not_started", "The bug monitor has not started yet")).toBe("Le moniteur de bugs n’a pas encore démarré : réessaie dans un instant");
+    expect(bugAnalysisErrorText("bug_monitor_unnamed", "")).toBe("Claude Code n’a pas nommé le moniteur de bugs qu’il démarrait : réessaie dans un instant");
     expect(bugAnalysisErrorText("checkout_not_found", "")).toBe("Le dépôt de Selo Ops n’est dans aucun projet : l’analyse ne peut pas y démarrer.");
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Agent, Session } from "../data/sessionView.ts";
-import { agentEntriesOf, agentHint, agentName, autoUnfoldOf, parseFolded, stripSummary, toggleFolded } from "./agentsStrip.ts";
+import { agentEntriesOf, agentHint, canOpenAgent, agentName, autoUnfoldOf, parseFolded, stripSummary, toggleFolded } from "./agentsStrip.ts";
 
 
 const session = (overrides: Partial<Session> = {}): Session =>
@@ -127,5 +127,15 @@ describe("agentName and agentHint (sessions-live FR-103)", () => {
     const [never] = agentEntriesOf("p-ledger", three(), []);
     expect(agentHint(off!)).toBe("Rien ne lui est envoyé et il ne démarre pas tant qu’il est désactivé");
     expect(agentHint(never!)).toBe("Clique pour le démarrer");
+  });
+});
+
+describe("canOpenAgent", () => {
+  it("opens a row with a session, starts the dev agent or the bug monitor when it has none and is switched on", () => {
+    expect(canOpenAgent(agent({ kind: "bugMonitor", sessionId: null }))).toBe(true);
+    expect(canOpenAgent(agent({ kind: "devAgent", sessionId: null }))).toBe(true);
+    expect(canOpenAgent(agent({ kind: "bugMonitor", sessionId: null, isEnabled: false }))).toBe(false);
+    expect(canOpenAgent(agent({ kind: "qaTester", sessionId: null }))).toBe(false);
+    expect(canOpenAgent(agent({ kind: "qaTester", sessionId: "q1" }))).toBe(true);
   });
 });

@@ -32,7 +32,7 @@ export function sessionsRoutes({
   sessions: SessionService;
   bugMonitor: Pick<BugMonitor, "analyse">;
   devAgents: Pick<DevAgents, "open" | "handOff">;
-  agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset">;
+  agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset" | "openBugMonitor">;
   logos: ProjectLogoService;
 }): Router {
   const router = Router();
@@ -45,6 +45,9 @@ export function sessionsRoutes({
   });
   router.post("/v1/projects/:id/dev-agent", validate(byId), async (_req, res) => {
     res.json(await devAgents.open(inputOf<typeof byId>(res).params.id));
+  });
+  router.post("/v1/projects/:id/bug-monitor", validate(byId), async (_req, res) => {
+    res.json(await agents.openBugMonitor(inputOf<typeof byId>(res).params.id));
   });
   router.post("/v1/projects/:id/dev-agent/work", validate(work), async (_req, res) => {
     const { params, body } = inputOf<typeof work>(res);

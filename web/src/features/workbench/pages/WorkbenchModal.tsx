@@ -191,7 +191,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const launchModels = launchModelsOf(cliLaunch.data);
   const modelOfAgent = (kind: AgentKind) => launchModels && effectiveModel(projectAgents.find((a) => a.kind === kind)?.model ?? "default", launchModels.sessionModel);
   const block = freeQaBlock(fixBlock);
-  const monitorOff = isBugMonitorOff(cliLaunch.data) ? t("sessions.bugAnalysis.monitorOff") : null;
+  const monitorOff = isBugMonitorOff(sessions.data?.agents ?? []) ? t("sessions.bugAnalysis.monitorOff") : null;
   // `project` BR-11, `workbench` FR-03, FR-27: the PR detail's « Récap » card, its developer's recap (when the work is its
   // newest) and landing session from the sessions read; no « Voir la PR » where it sits.
   const recapOf = (work: Work, files: RecapFacts["files"]) => {
@@ -230,7 +230,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const agentPicker: AgentPicker = {
     list: sessions.data?.agents ?? [],
     off: block,
-    monitorOff,
     onActivate: (a) => agentMutation.mutateAsync({ agent: a, isEnabled: true }),
     onResearch: (target, text) =>
       startResearch.mutateAsync({ projectId: target.id, text }).then(

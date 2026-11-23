@@ -38,12 +38,12 @@ describe("bugs", () => {
   const send = (id: string) => request(ctx.app).post(`/v1/bugs/${id}/send`);
 
   describe("GET /v1/bugs", () => {
-    it("is empty when the folder is missing, with both switches off", async () => {
+    it("is empty when the folder is missing, the CLI mode off and the monitor's row switch on by default", async () => {
       // Act
       const res = await request(ctx.app).get("/v1/bugs").expect(200);
 
       // Assert
-      expect(bugsResponseSchema.parse(res.body)).toEqual({ bugs: [], skippedFiles: [], isBugMonitorOn: false, isCliLaunchOn: false, seloOpsProject: null });
+      expect(bugsResponseSchema.parse(res.body)).toEqual({ bugs: [], skippedFiles: [], isBugMonitorOn: true, isCliLaunchOn: false, seloOpsProject: null });
     });
 
     it("answers 503 with the folder when the bug list's folder exists but cannot be read", async () => {
@@ -339,6 +339,13 @@ describe("bugs", () => {
   });
 
   describe("POST /v1/bugs/{id}/send", () => {
+    // `bug-monitor` BR-16: a fix request wakes the monitor, started in Selo Ops' checkout when none is recorded.
+    let seloOps: string;
+    beforeEach(() => {
+      seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+    });
+
     it("refuses an id that is not a bug id", async () => {
       // Act, Assert
       expect((await send("..%2F..%2Fsecret").expect(400)).body.code).toBe("validation_failed");
@@ -384,9 +391,10 @@ describe("bugs", () => {
     it.each([
       ["bug_monitor_off", false, true],
       ["cli_launch_off", true, false],
-    ] as const)("answers 422 %s, the bug left open and nothing queued", async (code, bugMonitor, cliLaunch) => {
+    ] as const)("answers 422 %s, the bug left open and nothing queued nor started", async (code, isRowOn, cliLaunch) => {
       // Arrange
-      await switches(bugMonitor, cliLaunch);
+      await switches(true, cliLaunch);
+      if (!isRowOn) await request(ctx.app).put(`/v1/projects/${rootKeyOf(seloOps)}/agents/bugMonitor`).send({ isEnabled: false }).expect(204);
       const bug = buildBug();
       seed(bug);
 
@@ -397,6 +405,7 @@ describe("bugs", () => {
       expect(res.body.code).toBe(code);
       expect(ctx.bugs.read(`${bug.id}.json`)).toEqual(bug);
       expect((await state()).events).toEqual([]);
+      expect(ctx.launches).toEqual([]);
     });
 
     it("queues the fix request and leaves the bug open, for the monitor's hand-off to pass its check", async () => {
@@ -457,18 +466,16 @@ describe("bugs", () => {
       expect(after.events).toEqual([before, expect.objectContaining({ kind: "fix", bugId: bug.id })]);
     });
 
-    it("hands a queued request to a new monitor, kept across a restart, in the prompt of its events", async () => {
+    it("starts the monitor when none is recorded, listening off, and hands it the request in the prompt of its events", async () => {
       // Arrange
-      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
-      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
-      await switches(true, true);
+      await switches(false, true);
       const bug = buildBug();
       seed(bug);
       await send(bug.id).expect(200);
 
-      // Act: a new watch starts the monitor, which the export then lists with its turn ended.
-      await ctx.watch().tick();
-      await vi.waitFor(async () => expect((await state()).sessionId).toBe(LAUNCHED_SESSION_ID));
+      // Act: the send started the monitor, which the export then lists with its turn ended.
+      expect(ctx.launches).toHaveLength(1);
+      expect((await state()).sessionId).toBe(LAUNCHED_SESSION_ID);
       ctx.seed.session(buildSessionFile({ sessionId: LAUNCHED_SESSION_ID, root: seloOps, current: buildRun({ phase: "turn-ended", request: "monitor" }) }));
       await ctx.watch().tick();
       await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));

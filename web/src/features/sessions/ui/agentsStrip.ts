@@ -107,10 +107,13 @@ export const parseFolded = (value: unknown): string[] => (Array.isArray(value) ?
 export const toggleFolded = (folded: readonly string[], projectKey: string): string[] =>
   folded.includes(projectKey) ? folded.filter((k) => k !== projectKey) : [...folded, projectKey];
 
+// FR-103: a click on an agent row opens its session, or starts the dev agent or the bug monitor when it has none (`bug-monitor` BR-02).
+export const canOpenAgent = (a: Agent) => a.sessionId !== null || ((a.kind === "devAgent" || a.kind === "bugMonitor") && a.isEnabled);
+
 // FR-103: an agent's context line when no session of its shows.
 export function agentHint(entry: AgentEntry): string {
-  const { agent, state } = entry;
+  const { state } = entry;
   if (state === "disabled") return t("sessions.agent.hintDisabled");
   if (state === "closed") return t("sessions.agent.hintClosed");
-  return t(agent.kind === "bugMonitor" ? "sessions.agent.hintMonitor" : "sessions.agent.hintDev");
+  return t("sessions.agent.hintDev");
 }

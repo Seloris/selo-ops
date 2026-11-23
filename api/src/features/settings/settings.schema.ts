@@ -61,6 +61,7 @@ const waitSecondsSchema = z.number().int().min(WAIT_SECONDS_MIN).max(WAIT_SECOND
 export const seloOpsSettingsSchema = z
   .object({
     cliLaunch: z.boolean(),
+    // « Moniteur de bugs : écoute des sessions » (`bug-monitor` BR-03), its key kept from when it switched the monitor.
     bugMonitor: z.boolean(),
     phone: z.boolean(),
     waitSeconds: waitSecondsSchema,

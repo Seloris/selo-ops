@@ -77,6 +77,7 @@ import { useFetchProjects, useProjectsQuery } from "../../projects/data/useProje
 import { BlockedCommand } from "../ui/BlockedCommand.tsx";
 import { NewSessionDialog, type AgentPicker } from "../ui/NewSessionDialog.tsx";
 import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessionMutation.ts";
+import { useBugMonitorMutation } from "../data/useBugMonitorMutation.ts";
 import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useAgentMutation } from "../data/useAgentMutation.ts";
 import type { AgentActions } from "../ui/AgentControls.tsx";
@@ -282,6 +283,7 @@ export function SessionsLivePage() {
   const launch = useLaunchSessionMutation();
   // `dev-agent` BR-02: started by a click on its row while it has none (sessions-live FR-103).
   const devAgent = useDevAgentMutation();
+  const bugMonitor = useBugMonitorMutation();
   const agentMutation = useAgentMutation();
   const startResearch = useStartResearchMutation();
   const startRecette = useLaunchQaMutation();
@@ -753,6 +755,8 @@ export function SessionsLivePage() {
   };
   // `dev-agent` BR-02: the dev agent of a project (`/v1/projects`' id), started when none is recorded, then opened.
   const startDevAgent = (projectId: string) => devAgent.mutate(projectId, { onSuccess: ({ sessionId }) => openSession(sessionId), onError: launchFailed });
+  // `bug-monitor` BR-02: Selo Ops' bug monitor, the same way.
+  const startBugMonitor = (projectId: string) => bugMonitor.mutate(projectId, { onSuccess: ({ sessionId }) => openSession(sessionId), onError: launchFailed });
   // sessions-live FR-130: the researcher's panel, in the detail's place, its project (`/v1/projects`' id) in the address.
   const openResearcher = (targetId: string) => {
     setFiltersOpen(false);
@@ -781,6 +785,7 @@ export function SessionsLivePage() {
       if (agent.kind === "researcher") openResearcher(agent.targetId);
       else if (agent.sessionId !== null) openSession(agent.sessionId);
       else if (agent.kind === "devAgent" && agent.isEnabled) startDevAgent(agent.targetId);
+      else if (agent.kind === "bugMonitor" && agent.isEnabled) startBugMonitor(agent.targetId);
     },
     onAsk: (agent) => openResearcher(agent.targetId),
     onRecette: (agent) => openWorkbench(agent.targetId, "qa"),
@@ -794,7 +799,6 @@ export function SessionsLivePage() {
   const agentPicker: AgentPicker = {
     list: agentList,
     off: newSessionOffText,
-    monitorOff: isBugMonitorOff(cliLaunch.data) ? t("sessions.bugAnalysis.monitorOff") : null,
     onActivate: (agent) => agentMutation.mutateAsync({ agent, isEnabled: true }),
     onModel: (agent, model) => agentMutation.mutateAsync({ agent, model }),
     // FR-135, FR-136: started at once, the window closed; a refusal stays in it, worded as the Dashboard Projet's.
@@ -1597,11 +1601,7 @@ export function SessionsLivePage() {
           isPending={feedbackSend?.sessionId === analysisFor.id && feedbackSend.isPending}
           error={feedbackSend?.sessionId === analysisFor.id ? feedbackSend.error : null}
           bugOff={
-            isBugMonitorOff(cliLaunch.data)
-              ? t("sessions.bugAnalysis.monitorOff")
-              : agentList.some((a) => a.kind === "bugMonitor" && !a.isEnabled)
-                ? t("sessions.bugAnalysis.monitorDisabled")
-                : null
+            isBugMonitorOff(agentList) ? t("sessions.bugAnalysis.monitorOff") : null
           }
           models={launchModels}
           onSend={(kind, text, model) => sendFeedback(analysisFor, kind, text, model)}

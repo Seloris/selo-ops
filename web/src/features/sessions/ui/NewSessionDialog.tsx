@@ -109,8 +109,6 @@ export interface AgentPicker {
   list: readonly Agent[];
   // FR-60's reason, worded, while activating waits for the CLI mode.
   off: string | null;
-  // While « Moniteur de bugs » is off (`settings` BR-05), the bug monitor never starts: its reason, worded.
-  monitorOff: string | null;
   // « Activer l’agent » (`dev-agent` BR-06, `bug-monitor` BR-12); rejects with the reason it failed.
   onActivate(agent: Agent): Promise<unknown>;
   // FR-135, FR-136: a research or a recette of the project, started at once without the recap; the page closes the window
@@ -414,7 +412,7 @@ export function NewSessionDialog({
           const kind = c.agent.kind;
           const isAwaited = awaited === kind;
           // FR-108: « Recherche » and « Recette » never greyed, yet off with FR-60’s reasons.
-          const off = isTaskKind(kind) ? agents.off : c.isReady ? null : (agents.off ?? (kind === "bugMonitor" ? agents.monitorOff : null));
+          const off = isTaskKind(kind) ? agents.off : c.isReady ? null : agents.off;
           return (
             <button
               key={kind}

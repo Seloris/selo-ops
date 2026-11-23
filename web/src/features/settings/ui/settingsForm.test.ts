@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { t } from "../../../shared/lib/i18n/index.ts";
 import { QUESTIONS, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
@@ -105,13 +106,18 @@ describe("changesOf", () => {
     expect(changesOf(on, { ...on, isCliLaunch: false }, catalog)).toEqual({ seloOps: { cliLaunch: false } });
   });
 
-  it("saves « Moniteur de bugs » with Selo Ops' own settings (app FR-13)", () => {
+  it("saves « Moniteur de bugs : écoute des sessions » with Selo Ops' own settings (app FR-13)", () => {
     const initial = choicesOf(empty, catalog, { ...off, cliLaunch: true });
     expect(initial.isBugMonitor).toBe(false);
     expect(changesOf(initial, { ...initial, isBugMonitor: true }, catalog)).toEqual({ seloOps: { bugMonitor: true } });
     const on = choicesOf(empty, catalog, { ...off, cliLaunch: true, bugMonitor: true });
     expect(on.isBugMonitor).toBe(true);
     expect(changesOf(on, { ...on, isBugMonitor: false }, catalog)).toEqual({ seloOps: { bugMonitor: false } });
+  });
+
+  it("words « Moniteur de bugs : écoute des sessions » as the listening it is (app FR-13, `bug-monitor` BR-03)", () => {
+    expect(t("settings.bugMonitor.label")).toBe("Moniteur de bugs : écoute des sessions");
+    expect(t("settings.bugMonitor.desc")).toBe("Le moniteur de bugs analyse chaque session « Job done » et note les bugs trouvés ; éteint, il ne travaille que sur demande.");
   });
 
   it("saves « Modèle des sessions » and « Modèle des orchestrateurs », « Selon Claude Code » as null (app FR-13)", () => {

@@ -7,7 +7,7 @@ import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../..
 import type { ProjectService } from "../projects/projects.service.js";
 import type { BugMonitor } from "../sessions/sessions.bugmonitor.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import { isBugMonitorOn } from "../sessions/sessions.agents.js";
+import { isAgentDisabled } from "../sessions/sessions.agents.js";
 import type { FolderOpener } from "./bugs.opener.js";
 import { BUG_ID_PATTERN, bugFixSessionSchema, bugSchema, type Bug, type BugsResponse, type BugStatus } from "./bugs.schema.js";
 
@@ -36,9 +36,9 @@ export function createBugService({
   bugsDir: string;
   // Selo Ops' own checkout, where every fix runs (`bug-monitor` BR-06).
   root: string;
-  appSettings: Pick<AppSettingsRepository, "isBugMonitor" | "isCliLaunch" | "read" | "write">;
+  appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "write">;
   projects: Pick<ProjectService, "projectIdOf">;
-  monitor: Pick<BugMonitor, "queueFix">;
+  monitor: Pick<BugMonitor, "queueFix" | "wake">;
   folderOpener: FolderOpener;
   clock: Clock;
 }) {
@@ -127,7 +127,7 @@ export function createBugService({
       return {
         bugs,
         skippedFiles: skippedFiles.sort(),
-        isBugMonitorOn: await isBugMonitorOn(appSettings, projectId),
+        isBugMonitorOn: !(await isAgentDisabled(appSettings, projectId, "bugMonitor")),
         isCliLaunchOn: await appSettings.isCliLaunch(),
         seloOpsProject: projectId === null ? null : { id: projectId, folder: root, devAgentId: (await devAgentsByProjectOf(appSettings))[projectId] ?? null },
       };
@@ -202,14 +202,15 @@ export function createBugService({
     },
 
     // `bug-monitor` BR-07: the bug stays open, so that the monitor's hand-off to the dev agent passes `bugs` FR-05's check;
-    // it turns « lancé » when its fix session starts (BR-09).
+    // it turns « lancé » when its fix session starts (BR-09). BR-16: the monitor woken first, a failed start refusing it.
     async send(id: string): Promise<Bug> {
-      const isMonitorOn = await isBugMonitorOn(appSettings, projects.projectIdOf(root));
+      const isRowOn = !(await isAgentDisabled(appSettings, projects.projectIdOf(root), "bugMonitor"));
       const isCliLaunchOn = await appSettings.isCliLaunch();
       const entry = entryById(id);
       if (entry.bug.status !== "open") throw new ConflictError("bug_not_open", `Bug ${id} is ${entry.bug.status}, not open`);
-      if (!isMonitorOn) throw new BusinessRuleError("bug_monitor_off", "« Moniteur de bugs » is off");
+      if (!isRowOn) throw new BusinessRuleError("bug_monitor_off", "The bug monitor is switched off");
       if (!isCliLaunchOn) throw new BusinessRuleError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+      await monitor.wake();
       await monitor.queueFix({ bugId: id, file: entry.file });
       return entry.bug;
     },

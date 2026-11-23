@@ -56,6 +56,11 @@ describe("POST /v1/sessions/{id}/bug-analysis", () => {
     await seedMonitor();
     seedSession();
   };
+  // One answer per launch, in order.
+  const answerLaunches = (...ids: string[]) => {
+    let n = 0;
+    ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: `bg-${String(n)}`, sessionId: ids[n++] ?? null }));
+  };
   const analyse = (id: string, body: Record<string, unknown> = {}) => request(ctx.app).post(`/v1/sessions/${id}/bug-analysis`).send(body);
 
   it("starts one analysis session in Selo Ops' checkout, in auto mode, the monitor as its parent, nothing queued", async () => {
@@ -119,13 +124,82 @@ describe("POST /v1/sessions/{id}/bug-analysis", () => {
     for (const launch of ctx.launches) expect(launch.command.startsWith(`Retour bug sur la session ${SESSION_ID} (« Tags ») :\n\n`)).toBe(true);
   });
 
-  it("answers 409 bug_monitor_not_started while no monitor is recorded, nothing started", async () => {
+  // `bug-monitor` BR-16: a request wakes the monitor, « Moniteur de bugs : écoute des sessions » left off.
+  it("starts the monitor first when none is recorded, then the analysis under it, listening left off", async () => {
+    // Arrange
+    await switches(false, true);
+    seedSession();
+    answerLaunches(MONITOR_ID, ANALYSIS_ID);
+
+    // Act
+    await analyse(SESSION_ID).expect(204);
+
+    // Assert
+    expect(ctx.launches).toHaveLength(2);
+    expect(ctx.launches[0]!.command).toContain("You are Selo Ops' bug monitor");
+    expect(await state()).toMatchObject({ sessionId: MONITOR_ID, analyses: [ANALYSIS_ID] });
+    expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId])).toEqual([[ANALYSIS_ID, MONITOR_ID]]);
+    expect((await request(ctx.app).get("/v1/settings").expect(200)).body).toMatchObject({ seloOps: { bugMonitor: false } });
+  });
+
+  it("starts one monitor for two requests at once, each analysis under it", async () => {
+    // Arrange
+    await switches(false, true);
+    seedSession();
+    answerLaunches(MONITOR_ID, ANALYSIS_ID, SUCCESSOR_ID);
+
+    // Act
+    await Promise.all([analyse(SESSION_ID).expect(204), analyse(SESSION_ID).expect(204)]);
+
+    // Assert
+    expect(ctx.launches.filter((l) => l.command.includes("You are Selo Ops' bug monitor"))).toHaveLength(1);
+    expect(ctx.launches).toHaveLength(3);
+    expect((await ctx.db.select().from(sessionParents)).map((p) => p.parentId)).toEqual([MONITOR_ID, MONITOR_ID]);
+  });
+
+  it("refuses the request with the failed start's reason, no monitor recorded, nothing else started", async () => {
+    // Arrange
+    await switches(false, true);
+    seedSession();
+    ctx.answerLaunch(() => Promise.reject(new Error("boom")));
+
+    // Act, Assert
+    expect((await analyse(SESSION_ID).expect(502)).body.code).toBe("launch_failed");
+    expect(ctx.launches).toHaveLength(1);
+    expect((await state()).sessionId).toBeNull();
+  });
+
+  it("refuses the request when Claude Code starts the monitor without naming its job, no monitor recorded", async () => {
+    // Arrange
+    await switches(false, true);
+    seedSession();
+    ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: null, sessionId: MONITOR_ID }));
+
+    // Act, Assert
+    expect((await analyse(SESSION_ID).expect(502)).body.code).toBe("bug_monitor_unnamed");
+    expect((await state()).sessionId).toBeNull();
+  });
+
+  it("refuses a second request within a minute of an unnamed start, starting no other monitor", async () => {
+    // Arrange: the unnamed monitor may still run (BR-16).
+    await switches(false, true);
+    seedSession();
+    ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: null, sessionId: MONITOR_ID }));
+    await analyse(SESSION_ID).expect(502);
+
+    // Act, Assert
+    expect((await analyse(SESSION_ID).expect(502)).body.code).toBe("bug_monitor_unnamed");
+    expect(ctx.launches).toHaveLength(1);
+  });
+
+  it("answers 422 bug_monitor_off while its row's switch is off, nothing started", async () => {
     // Arrange
     await switches(true, true);
     seedSession();
+    await request(ctx.app).put(`/v1/projects/${rootKeyOf(seloOps)}/agents/bugMonitor`).send({ isEnabled: false }).expect(204);
 
     // Act, Assert
-    expect((await analyse(SESSION_ID).expect(409)).body.code).toBe("bug_monitor_not_started");
+    expect((await analyse(SESSION_ID).expect(422)).body.code).toBe("bug_monitor_off");
     expect(ctx.launches).toEqual([]);
   });
 
@@ -191,17 +265,14 @@ describe("POST /v1/sessions/{id}/bug-analysis", () => {
     expect(ctx.launches).toEqual([]);
   });
 
-  it.each([
-    ["bug_monitor_off", false, true],
-    ["cli_launch_off", true, false],
-  ] as const)("answers 422 %s, nothing started", async (code, bugMonitor, cliLaunch) => {
+  it("answers 422 cli_launch_off, nothing started", async () => {
     // Arrange
-    await switches(bugMonitor, cliLaunch);
+    await switches(true, false);
     await seedMonitor();
     seedSession();
 
     // Act, Assert
-    expect((await analyse(SESSION_ID).expect(422)).body.code).toBe(code);
+    expect((await analyse(SESSION_ID).expect(422)).body.code).toBe("cli_launch_off");
     expect(ctx.launches).toEqual([]);
   });
 
@@ -301,25 +372,34 @@ describe("POST /v1/sessions/{id}/bug-analysis", () => {
       expect(ctx.launches.map((l) => l.model)).toEqual([null, "haiku"]);
     });
 
-    it("answers 409 bug_monitor_not_started while no monitor is recorded, nothing started", async () => {
+    it("starts the monitor first when none is recorded, then the note's analysis under it, listening left off", async () => {
       // Arrange
-      await switches(true, true);
+      await switches(false, true);
+      answerLaunches(MONITOR_ID, ANALYSIS_ID);
 
-      // Act, Assert
-      expect((await note({ text: "Bug" }).expect(409)).body.code).toBe("bug_monitor_not_started");
-      expect(ctx.launches).toEqual([]);
+      // Act
+      await note({ text: "Bug" }).expect(204);
+
+      // Assert
+      expect(ctx.launches).toHaveLength(2);
+      expect(ctx.launches[1]!.command.startsWith("Bug noté depuis le Dashboard Projet :")).toBe(true);
+      expect(await state()).toMatchObject({ sessionId: MONITOR_ID, analyses: [ANALYSIS_ID] });
     });
 
-    it.each([
-      ["bug_monitor_off", false, true],
-      ["cli_launch_off", true, false],
-    ] as const)("answers 422 %s, nothing started", async (code, bugMonitor, cliLaunch) => {
+    it("answers 422 bug_monitor_off while its row's switch is off, and cli_launch_off while the CLI mode is off, nothing started", async () => {
       // Arrange
-      await switches(bugMonitor, cliLaunch);
       await seedMonitor();
+      await switches(true, false);
+      const cliOff = await note({ text: "Bug" }).expect(422);
+      await switches(true, true);
+      await request(ctx.app).put(`/v1/projects/${rootKeyOf(seloOps)}/agents/bugMonitor`).send({ isEnabled: false }).expect(204);
 
-      // Act, Assert
-      expect((await note({ text: "Bug" }).expect(422)).body.code).toBe(code);
+      // Act
+      const rowOff = await note({ text: "Bug" }).expect(422);
+
+      // Assert
+      expect(cliOff.body.code).toBe("cli_launch_off");
+      expect(rowOff.body.code).toBe("bug_monitor_off");
       expect(ctx.launches).toEqual([]);
     });
 

@@ -46,9 +46,6 @@ const modelIn = (models: AgentModels, projectId: string, kind: AgentKind): Agent
   return model === undefined ? "default" : model;
 };
 export const agentModelOf = async (appSettings: Pick<AppSettingsRepository, "read">, projectId: string, kind: AgentKind): Promise<AgentModel> => modelIn(await agentModelsOf(appSettings), projectId, kind);
-// `bug-monitor` BR-02, BR-12: « Moniteur de bugs » on, and its row's switch too.
-export const isBugMonitorOn = async (appSettings: Pick<AppSettingsRepository, "read" | "isBugMonitor">, projectId: string | null): Promise<boolean> =>
-  (await appSettings.isBugMonitor()) && !(await isAgentDisabled(appSettings, projectId, "bugMonitor"));
 
 export function createAgents({
   appSettings,
@@ -62,7 +59,7 @@ export function createAgents({
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   projects: Pick<ProjectService, "projectIdsHolding" | "projectIdOf" | "rootOf">;
   sessions: Pick<SessionService, "list" | "stop" | "reply" | "archive">;
-  bugMonitor: { root: string; recordedId: () => Promise<string | null>; forget: (old: string | null) => Promise<unknown>; resumePrompt: string };
+  bugMonitor: { root: string; recordedId: () => Promise<string | null>; forget: (old: string | null) => Promise<unknown>; wake: () => Promise<string>; resumePrompt: string };
   devAgents: { recorded: () => Promise<Record<string, string>>; open: (projectId: string) => Promise<unknown>; replace: (projectId: string, old: string | null) => Promise<unknown> };
   // `researcher` BR-05: the proposals waiting, by project id.
   pendingProposals: () => Promise<Map<string, number>>;
@@ -125,7 +122,7 @@ export function createAgents({
     },
 
     // `bug-monitor` BR-12, `dev-agent` BR-06: off, its session stopped and nothing sent nor started; on, started again:
-    // its stopped session resumed, else a new one (the bug monitor's on the watch's next tick).
+    // its stopped session resumed, else a new one.
     async setEnabled(projectId: string, kind: AgentKind, isEnabled: boolean): Promise<void> {
       check(projectId, kind);
       await update((state) => {
@@ -137,6 +134,7 @@ export function createAgents({
       const sessionId = await recordedOf(projectId, kind);
       if (sessionId === null) {
         if (isEnabled && kind === "devAgent") await devAgents.open(projectId);
+        if (isEnabled && kind === "bugMonitor") await bugMonitor.wake();
         return;
       }
       const session = (await sessions.list()).sessions.find((s) => s.id === sessionId);
@@ -164,9 +162,16 @@ export function createAgents({
       });
     },
 
-    // `bug-monitor` BR-12, `dev-agent` BR-06: a new session started (the bug monitor's on the watch's next tick), the old
-    // one archived (stopped first), never resumed; the dev agent's new one started first, so that a failed start loses
-    // nothing.
+    // sessions-live FR-103, `bug-monitor` BR-02: a click on the monitor's row, the recorded one, else one started.
+    async openBugMonitor(projectId: string): Promise<{ sessionId: string }> {
+      check(projectId, "bugMonitor");
+      if (await isAgentDisabled(appSettings, projectId, "bugMonitor")) throw new AppError(409, "agent_disabled", "The bug monitor is switched off");
+      return { sessionId: await bugMonitor.wake() };
+    },
+
+    // `bug-monitor` BR-12, `dev-agent` BR-06: a new session started, the old one archived (stopped first), never resumed;
+    // the dev agent's new one started first, so that a failed start loses nothing; the bug monitor's once the old one is
+    // forgotten, its events kept for the new one (BR-04).
     async reset(projectId: string, kind: AgentKind): Promise<void> {
       check(projectId, kind);
       if (await isAgentDisabled(appSettings, projectId, kind)) throw new AppError(409, "agent_disabled", "The agent is disabled");
@@ -174,7 +179,10 @@ export function createAgents({
       const old = await recordedOf(projectId, kind);
       if (kind === "devAgent") await devAgents.replace(projectId, old);
       if (old !== null) await quietly(sessions.archive(old));
-      if (kind === "bugMonitor") await bugMonitor.forget(old);
+      if (kind === "bugMonitor") {
+        await bugMonitor.forget(old);
+        await bugMonitor.wake();
+      }
     },
   };
 }

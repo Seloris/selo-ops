@@ -652,7 +652,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     writeFileSync(join(whisperDir, name), "");
     await appSettings.setWhisperPath(which, join(whisperDir, name));
   }
-  // `bugs` FR-05: « Moniteur de bugs » on, « Lancer les sessions en CLI » off, so that « Lancer la correction » shows why it
+  // `bugs` FR-05: « Moniteur de bugs : écoute des sessions » on, « Lancer les sessions en CLI » off, so that « Lancer la correction » shows why it
   // waits until the person turns the CLI mode on; the demo never starts a monitor, it records one of its sessions.
   await appSettings.setBugMonitor(true);
   await appSettings.write("bugMonitorState", { sessionId: BUG_MONITOR, events: [] });
