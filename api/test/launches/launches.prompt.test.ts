@@ -165,7 +165,9 @@ describe("landingCommandOf", () => {
     expect(text).toContain(".claude/local/rebuild.hold");
     expect(text).toContain("chore(release): {next}");
     expect(text).toContain("node scripts/rebuild-dist.mjs when .claude/local/rebuild.pending exists");
-    expect(text).toMatch(/conflict[^.]*stops the train on it/);
+    // ticket #116: a conflict resolved lands its branch and the train goes on, never left for a later merge.
+    expect(text).toContain("register its entry again with landing.mjs add), then land it as above and go on with the worktrees after it, in this same run");
+    expect(text).toContain("only a conflict you cannot resolve (a suite still red after fixing) stops the train on it");
     expect(text).toContain("whatever stopped it");
   });
 });
