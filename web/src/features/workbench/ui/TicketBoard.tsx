@@ -1,7 +1,6 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
-import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { ArchiveIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
@@ -36,6 +35,7 @@ export function TicketBoard({
   onMoreDone,
   onSelect,
   onNew,
+  onNewEntry,
   onMove,
   onLaunch,
   onDelete,
@@ -59,6 +59,8 @@ export function TicketBoard({
   onMoreDone(): void;
   onSelect(key: string): void;
   onNew(status: "new" | "accepted"): void;
+  // FR-45: the phone's round button goes to the « Nouveau ticket » entry.
+  onNewEntry(): void;
   onMove(card: Card, status: TicketStatus): void;
   onLaunch(card: Card, launch: DevLaunch | undefined): void;
   // FR-54: asks to delete a ticket's card, a work of its own having none.
@@ -225,12 +227,6 @@ export function TicketBoard({
           <SearchIcon />
           <TextInput aria-label={t("workbench.ticket.search")} placeholder={t("workbench.ticket.search")} value={search} onChange={(event) => onSearch(event.target.value)} />
         </label>
-        <span className={styles.newButton}>
-          <Button size="sm" variant="primary" onClick={() => onNew("new")}>
-            <PlusIcon />
-            {t("workbench.ticket.new")}
-          </Button>
-        </span>
       </div>
       <div className={styles.phoneTabs} role="group" aria-label={t("workbench.ticket.columns")}>
         {COLUMNS.map((status) => (
@@ -242,7 +238,7 @@ export function TicketBoard({
       <div className={styles.board} data-archive-open={isArchiveOpen || undefined}>
         {COLUMNS.map(column)}
       </div>
-      <button type="button" className={styles.fab} aria-label={t("workbench.ticket.new")} title={t("workbench.ticket.new")} onClick={() => onNew("new")}>
+      <button type="button" className={styles.fab} aria-label={t("workbench.ticket.new")} title={t("workbench.ticket.new")} onClick={onNewEntry}>
         <PlusIcon />
       </button>
     </div>

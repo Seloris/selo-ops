@@ -13,7 +13,7 @@ import type { TicketFields, TicketTokens, TicketType } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel } from "./TicketBoard.tsx";
-import { fieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
+import { fieldsOf, isDraftValid, proposedKeys, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { MULTI_MAX } from "./multiAction.ts";
 import styles from "./Tickets.module.css";
 
@@ -28,6 +28,17 @@ export interface Suggestion {
   model: string;
   tokens: TicketTokens | null;
 }
+// `launch`: handed to the dev agent at once (`ticket` BR-06), with the menu's choices (`choices`, FR-53).
+export interface CreateThen {
+  launch: boolean;
+  research: boolean;
+  choices?: DevLaunch | undefined;
+}
+// FR-53: the grey line of a create-and-launch menu: what is created, then handed to whom.
+export const launchSummaryOf = (type: "dev" | "bug", title: string, agent: string) => {
+  const line = title.trim();
+  return t(`workbench.ticket.launchSummary.${type}` as MessageKey, { agent, title: line.length <= 60 ? line : `${line.slice(0, 59).trimEnd()}…` });
+};
 export interface NewTicket {
   type: TicketType;
   title: string;
@@ -57,6 +68,7 @@ export function NewTicketDialog({
   error,
   launchBlock,
   launchDefaults,
+  agent,
   onSuggest,
   onCreate,
   onClose,
@@ -68,10 +80,12 @@ export function NewTicketDialog({
   isPending: boolean;
   error: string | null;
   launchBlock: string | null;
+  // FR-53: « Créer et lancer »'s menu; `agent`, « {projet}/dev », for its grey line.
   launchDefaults: DevLaunchDefaults | undefined;
+  agent: string;
   // Resolves the suggestion, or rejects with the refusal's words.
   onSuggest(text: string): Promise<Suggestion>;
-  onCreate(ticket: NewTicket, then: { launch: boolean; research: boolean; choices?: DevLaunch | undefined }): void;
+  onCreate(ticket: NewTicket, then: CreateThen): void;
   onClose(): void;
 }) {
   const [mode, setModeState] = useState<Mode>(() => (initial.draft !== null ? "manual" : readStored(MODE_KEY) === "manual" ? "manual" : "auto"));
@@ -112,7 +126,7 @@ export function NewTicketDialog({
   };
   const isForm = mode === "manual" || phase === "proposed";
   const isAuto = mode === "auto" && suggestion !== null && phase === "proposed";
-  const create = (then: { launch: boolean; research: boolean; choices?: DevLaunch | undefined }) => {
+  const create = (then: CreateThen) => {
     if (draft.type === null) return;
     onCreate(
       {
@@ -127,7 +141,7 @@ export function NewTicketDialog({
       then,
     );
   };
-  const keys = new Set(suggestion === null ? [] : ["title", ...Object.keys(suggestion.fields)].filter((k) => (k === "title" ? draft.title === suggestion.title : draft.fields[k as keyof TicketFields] === suggestion.fields[k as keyof TicketFields])));
+  const keys = suggestion === null ? new Set<string>() : proposedKeys(suggestion, draft);
 
   const footer = (
     <div className={styles.dialogFoot}>
@@ -151,7 +165,7 @@ export function NewTicketDialog({
               disabled={isPending || !isDraftValid(draft) || launchBlock !== null}
               title={launchBlock ?? undefined}
               defaults={launchDefaults}
-              summary={t("workbench.devLaunch.toAgent", { subject: draft.title.trim() })}
+              summary={launchSummaryOf(draft.type, draft.title, agent)}
               onLaunch={(choices) => create({ launch: true, research: false, choices })}
             />
           )}

@@ -1,8 +1,8 @@
-/* `workbench` FR-24: at rest one line of 52 px, the agents, the field, « Nouvelle session ». */
+/* `workbench` FR-24: at rest one line of 52 px: the ticket types, the sessions, the field, « Session libre… », « Nouveau ticket ». */
 .rest {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 52px;
 }
 
@@ -11,31 +11,57 @@
   min-width: 0;
 }
 
-/* At rest the avatars stack on one line, the one chosen above the others. */
-.rest .avatars {
+.restChips {
+  display: inline-flex;
   flex: none;
-  flex-wrap: nowrap;
-  gap: 0;
+  align-items: center;
+  gap: 8px;
 }
 
-.rest .agent {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
+.types,
+.dests {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dests {
+  padding-left: 8px;
+  border-left: var(--border-width) solid var(--border);
+}
+
+/* A type's round dot, a session's square tile, each in its own colour. */
+.typeDot,
+.tile {
+  --agent: var(--text-muted);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
   padding: 0;
+  color: var(--chip, var(--agent));
+  background: color-mix(in srgb, var(--chip, var(--agent)) 14%, transparent);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
 }
 
-.rest .agent + .agent {
-  margin-left: -6px;
+.tile {
+  border-radius: var(--radius-control);
 }
 
-.rest .agent[aria-pressed="true"] {
-  z-index: 1;
+.typeDot svg,
+.tile svg {
+  width: 14px;
+  height: 14px;
+}
+
+.restFree {
+  flex: none;
 }
 
 .open {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 .fieldBox {
@@ -43,91 +69,114 @@
   gap: 4px;
 }
 
-.count {
-  justify-self: end;
-  font-size: 0.8em;
-  font-variant-numeric: tabular-nums;
+/* FR-36: « Ticket » (Auto, Dev, Idée, Bug), then « Session » (Recherche, Recette, Session libre…). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding-top: 10px;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.chipsLabel {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
   color: var(--text-muted);
 }
 
-.avatars,
-.agents {
+.group {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-/* FR-36: each agent in its own colour, filled when chosen, greyed while asleep, off or never started. */
-.agent {
+.chip {
   --agent: var(--text-muted);
-  --agent-soft: var(--surface-2);
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: calc(var(--control-h) - 6px);
-  height: calc(var(--control-h) - 6px);
-  padding: 0 8px;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px 0 10px;
   font: inherit;
-  font-size: 0.87em;
+  font-size: 0.84em;
   font-weight: 500;
   white-space: nowrap;
-  color: var(--agent);
+  color: var(--text);
   background: var(--item-bg);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
 
-.agent[aria-pressed="true"] {
-  font-weight: 600;
-  background: var(--agent-soft);
-  border-color: var(--agent);
+.chip svg {
+  width: 15px;
+  height: 15px;
+  color: var(--chip, var(--agent));
 }
 
-.agent[data-greyed] {
+.chip[aria-pressed="true"] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--chip, var(--agent)) 14%, transparent);
+  border-color: var(--chip, var(--agent));
+  box-shadow: inset 0 0 0 var(--border-width) var(--chip, var(--agent));
+}
+
+.chip:disabled {
+  cursor: default;
   opacity: 0.55;
 }
 
-.agent svg {
-  width: 15px;
-  height: 15px;
-}
-
-.dev {
-  --agent: var(--dev-agent);
-  --agent-soft: var(--dev-agent-soft);
+.dest {
+  border-radius: var(--radius-control);
 }
 
 .researcher {
   --agent: var(--researcher);
-  --agent-soft: var(--researcher-soft);
 }
 
 .qa {
   --agent: var(--qa-agent);
-  --agent-soft: var(--qa-agent-soft);
 }
 
-.monitor {
-  --agent: var(--monitor);
-  --agent-soft: var(--monitor-soft);
+.free {
+  --agent: var(--lane-free);
 }
 
-.agentName {
-  color: var(--text);
-}
-
-.agentLine {
-  display: flex;
-  flex-wrap: wrap;
+.suggested {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  height: 17px;
+  padding: 0 6px;
+  font-size: 0.82em;
+  font-weight: 600;
+  color: var(--chip);
+  border: var(--border-width) solid color-mix(in srgb, var(--chip) 55%, transparent);
+  border-radius: var(--radius-pill);
 }
 
-.agentLabel {
-  font-size: 0.85em;
-  font-weight: 600;
+.chip .suggested svg {
+  width: 11px;
+  height: 11px;
+}
+
+.reason {
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.sep {
+  width: var(--border-width);
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.count {
+  margin-left: auto;
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -135,16 +184,59 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px 12px;
 }
 
-.options {
+.line {
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+  min-width: 0;
+}
+
+.buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82em;
+  color: var(--text-muted);
+}
+
+.hint svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.link {
+  padding: 0;
+  font: inherit;
+  font-size: 0.84em;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86em;
 }
 
 .pill {
@@ -159,39 +251,25 @@
   color: var(--text-muted);
 }
 
-.hint {
-  flex: 1 1 14em;
-  font-size: 0.85em;
-  color: var(--text-muted);
-}
-
-.quick {
-  display: flex;
-  gap: 8px;
-}
-
 .error {
   margin: 0;
   font-size: 0.85em;
   color: var(--danger);
 }
 
-/* FR-36, FR-37: below 640 px « Agent » names the agent chosen alone, without its label; « Idée » and « À faire » under the options. */
+/* Below 640 px: no type dots nor « Session libre… » at rest, « Nouveau ticket » a round « + »; once open, the chips keep
+   their icon alone but the one chosen, the buttons on their own line. */
 @media (max-width: 639px) {
-  .agentLabel {
+  .types,
+  .restFree {
     display: none;
   }
 
-  .agent:not([aria-pressed="true"]) .agentName {
-    display: none;
+  .dests {
+    padding-left: 0;
+    border-left: 0;
   }
 
-  .quick {
-    order: 1;
-    width: 100%;
-  }
-
-  /* « Nouvelle session » keeps its « + » alone, its name said to assistive tech. */
   .newLabel {
     position: absolute;
     width: 1px;
@@ -200,19 +278,21 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-}
 
-/* `workbench` FR-36: « Recherche » and « Recette », destinations: square tiles after the agents. */
-.agent[data-dest] {
-  border-radius: var(--radius-control);
-}
+  .chipsLabel,
+  .count {
+    display: none;
+  }
 
-.rest .dests {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: 8px;
-}
+  .chip {
+    padding: 0 8px;
+  }
 
-.rest .dests .agent + .agent {
-  margin-left: 0;
+  .chip:not([aria-pressed="true"]) .chipName {
+    display: none;
+  }
+
+  .buttons {
+    width: 100%;
+  }
 }

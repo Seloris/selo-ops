@@ -136,7 +136,6 @@ export function NewSessionDialog({
   error,
   folder,
   preset,
-  presetModel: launcherModel,
   prefs,
   onPrefs,
   onCopy,
@@ -156,8 +155,6 @@ export function NewSessionDialog({
   folder: string | null;
   // FR-96: the form « Orchestrer la suite » opens on, over the choices remembered, which it leaves as they are.
   preset?: Partial<NewSessionForm> | undefined;
-  // `workbench` FR-53: the recap's « Modèle » the Dashboard Projet launcher's menu chose, undefined for the preset.
-  presetModel?: LaunchModel | undefined;
   // FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last.
   prefs: NewSessionPrefs;
   // Only the choices changed: the page merges them into what the browser keeps.
@@ -184,7 +181,7 @@ export function NewSessionDialog({
   // FR-61: the recap's name, empty at each window, kept across « Retour ».
   const [name, setName] = useState("");
   // FR-61: the recap's « Modèle », preset at each window until the person picks one; kept across « Retour ».
-  const [pickedModel, setPickedModel] = useState<LaunchModel | undefined>(launcherModel);
+  const [pickedModel, setPickedModel] = useState<LaunchModel | undefined>(undefined);
   // FR-61: the recap stands in for the form, which keeps its state behind it for « Retour ».
   const [isRecap, setRecap] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);

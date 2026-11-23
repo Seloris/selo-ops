@@ -102,7 +102,6 @@ export interface NewSessionForm {
   // FR-133: the paths of the files attached to the request and stored (`session` BR-55).
   attachments: string[];
   // `workbench` FR-53: the Dashboard Projet launcher's menu, for a pilot card of « Simple », apart from « Avancé »'s.
-  launchDetails: { singleCommit: boolean; noBrowser: boolean };
 }
 
 export const EMPTY_FORM: NewSessionForm = {
@@ -128,7 +127,6 @@ export const EMPTY_FORM: NewSessionForm = {
   agent: null,
   grill: false,
   attachments: [],
-  launchDetails: { singleCommit: false, noBrowser: false },
 };
 
 // sessions-live FR-49, FR-61, FR-95: the mode, the « Simple » card, « Nouveau worktree » and « Mode auto » chosen last,
@@ -206,9 +204,7 @@ function pilotCommand(f: NewSessionForm): string {
   const mockup = mockupFile === null ? [] : [`— mockup ${mockupFile}`];
   const flags = lane === "mockup" ? (mockupFile === null ? ["— mockup"] : mockup) : [...mockup, `— ${lane}`];
   const worktree = isNewWorktree(f) ? ["— worktree"] : [];
-  // `workbench` FR-53: the launcher's menu, in pilot's order of options.
-  const details = [...(f.launchDetails.singleCommit ? ["— single commit"] : []), ...(f.launchDetails.noBrowser ? ["— no browser"] : [])];
-  return joined(["/selo-flow:pilot", request, ...flags, ...details, ...worktree, questions]);
+  return joined(["/selo-flow:pilot", request, ...flags, ...worktree, questions]);
 }
 
 // FR-90: an orchestrator, whose instructions Selo Ops adds after its request (`session` BR-39).

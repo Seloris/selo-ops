@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentProps } from "react";
+import { useId, useRef, useState, type ComponentProps } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -54,17 +54,17 @@ import { useArchiveSessionsMutation } from "../../sessions/data/useArchiveSessio
 import { mergeArchiveToastOf } from "../../sessions/ui/sessionText.ts";
 import { agentName } from "../../sessions/ui/agentsStrip.ts";
 import type { AgentPicker } from "../../sessions/ui/NewSessionDialog.tsx";
-import { effectiveModel, type LaunchModel } from "../../settings/ui/launchModels.ts";
+import { effectiveModel } from "../../settings/ui/launchModels.ts";
 import { ProjectLauncher } from "../ui/ProjectLauncher.tsx";
 import { devLaunchDefaultsOf, type DevLaunch } from "../ui/devLaunch.ts";
-import { agentKeyOf, devPresetOf, isAgentGreyed, LAUNCHER_KINDS, pickedAgentOf, researchPresetOf, voieOf } from "../ui/launcher.ts";
+import { freePresetOf, researchPresetOf, TICKET_CHOICE_KEY, ticketChoiceOf } from "../ui/launcher.ts";
 import { QaDetail, QaList } from "../ui/QaParts.tsx";
 import { bugDraftOf, freeQaBlock } from "../ui/qaView.ts";
 import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
 import { RecapCard } from "../ui/RecapCard.tsx";
 import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
 import { cardsOf, filterCards, selectedKeyOf, type Card, type TicketAction, type TicketStatus, type TicketType } from "../ui/board.ts";
-import { NewTicketDialog, type NewTicket } from "../ui/NewTicketDialog.tsx";
+import { NewTicketDialog, type CreateThen, type NewTicket } from "../ui/NewTicketDialog.tsx";
 import { TicketBoard } from "../ui/TicketBoard.tsx";
 import { TicketDetail } from "../ui/TicketDetail.tsx";
 import type { TicketDraft } from "../ui/TicketForm.tsx";
@@ -126,9 +126,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-54: the card whose ticket the person asked to delete, from the board or its detail.
   const [deleting, setDeleting] = useState<Card | null>(null);
   // `workbench` FR-37, FR-38: the « Nouvelle session » window on its preset; `onStarted` clears the launcher.
-  const [launching, setLaunching] = useState<{ preset: Partial<NewSessionForm>; model?: LaunchModel | undefined; onStarted?: () => void } | null>(null);
+  const [launching, setLaunching] = useState<{ preset: Partial<NewSessionForm>; onStarted?: () => void } | null>(null);
   // FR-46: « Nouveau ticket », in the column it was opened from, the launcher's text or a check's fiche in it.
-  const [newTicket, setNewTicket] = useState<{ status: "new" | "accepted"; text: string; draft: TicketDraft | null } | null>(null);
+  const [newTicket, setNewTicket] = useState<{ status: "new" | "accepted"; text: string; draft: TicketDraft | null; onCreated?: () => void } | null>(null);
   const [filter, setFilter] = useState<TicketType | "all">("all");
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -184,11 +184,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const startResearch = useStartResearchMutation();
   const agentMutation = useAgentMutation();
   const projectAgents = sessions.data?.agents.filter((a) => a.targetId === projectId) ?? [];
-  const agentKey = agentKeyOf(projectId);
-  const [storedAgent, setStoredAgent] = useState<unknown>(() => readStored(agentKey));
-  const pickedAgent = pickedAgentOf(storedAgent, LAUNCHER_KINDS);
-  // FR-37: « Voie » is the window's card chosen last (`sessions-live` FR-49), set again when either changes it.
-  const [voie, setVoie] = useState(() => voieOf(parsePrefs(readStored(PREFS_KEY)).card));
+  // FR-36: the entry's « Auto » or type chosen last, kept in this browser; FR-45: its field, which the phone's round button focuses.
+  const [ticketChoice, setTicketChoice] = useState(() => ticketChoiceOf(readStored(TICKET_CHOICE_KEY)));
+  const entryRef = useRef<HTMLTextAreaElement>(null);
+  const devAgentName = agentName(project?.name ?? "", "devAgent");
   const launchModels = launchModelsOf(cliLaunch.data);
   // FR-53: the presets of a dev launch button's menu.
   const launchDefaults = devLaunchDefaultsOf(cliLaunch.data);
@@ -396,11 +395,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     else if (action === "archive") patchTicket(ticket.id, { status: "archived" });
     else patchTicket(ticket.id, { status: "new" });
   };
-  // FR-46, FR-49, FR-53: created in its column, then launched with its choices or deepened at once when asked, its detail opened.
-  const create = (input: NewTicket, then: { launch: boolean; research: boolean; choices?: DevLaunch | undefined }) =>
+  // FR-37, FR-46, FR-49: created in its column, then launched (with the menu's choices) or deepened at once when asked,
+  // its detail opened; `onDone` clears the entry once created.
+  const create = (input: NewTicket, then: CreateThen, onDone?: () => void) =>
     createTicket.mutate(input, {
       onSuccess: (ticket) => {
         setNewTicket(null);
+        onDone?.();
         select(String(ticket.id));
         showToast(t("workbench.ticket.createdToast", { id: ticket.id }), "done");
         if (then.launch) sendTicket(ticket.id, then.choices);
@@ -457,6 +458,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           onNew={(status) => {
             createTicket.reset();
             setNewTicket({ status, text: "", draft: null });
+          }}
+          onNewEntry={() => {
+            entryRef.current?.scrollIntoView({ block: "center" });
+            entryRef.current?.focus();
           }}
           onMove={moveTo}
           onLaunch={(card, launch) => card.ticket !== null && sendTicket(card.ticket.id, launch)}
@@ -581,42 +586,34 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         <div className={styles.segments}>
           <div className={styles.multi}>
             <ProjectLauncher
-              agents={LAUNCHER_KINDS.map((kind) => ({
-                kind,
-                label: agentName(project?.name ?? "", kind),
-                isGreyed: isAgentGreyed(
-                  projectAgents.find((a) => a.kind === kind),
-                  sessions.data?.sessions ?? [],
-                ),
-              }))}
-              picked={pickedAgent}
-              onPick={(kind) => {
-                writeStored(agentKey, kind);
-                setStoredAgent(kind);
+              fieldRef={entryRef}
+              sessions={(["researcher", "qaTester"] as const).map((kind) => ({ kind, label: agentName(project?.name ?? "", kind) }))}
+              choice={ticketChoice}
+              onChoice={(next) => {
+                writeStored(TICKET_CHOICE_KEY, next);
+                setTicketChoice(next);
               }}
-              voie={voie}
-              onVoie={(card) => {
-                writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), card });
-                setVoie(card);
-              }}
-              projectQuestions={settings.data?.effective.questions ?? "all"}
+              ticketModel={cliLaunch.data?.seloOps.ticketModel ?? "haiku"}
               models={launchModels ? { claudeCodeModel: launchModels.claudeCodeModel, presetOf: modelOfAgent } : null}
               launchDefaults={launchDefaults}
+              launchBlock={ticketLaunchBlock}
+              devAgent={devAgentName}
               block={block}
               isPending={launchQa.isPending}
-              error={null}
-              onNewSession={() => {
-                launch.reset();
-                setLaunching({ preset: {} });
-              }}
-              onTicket={(text, onDone) => {
+              isCreating={createTicket.isPending}
+              error={newTicket === null && createTicket.isError ? errorText(codeOf(createTicket.error)) : null}
+              onSuggest={suggest}
+              onCreate={(input, then, onDone) => {
                 createTicket.reset();
-                setNewTicket({ status: "new", text, draft: null });
-                onDone();
+                create(input, then, onDone);
               }}
-              onDev={(choice, onDone) => {
+              onFullForm={(text, draft, onDone) => {
+                createTicket.reset();
+                setNewTicket({ status: "new", text, draft, onCreated: onDone });
+              }}
+              onFreeSession={(text, onDone) => {
                 launch.reset();
-                setLaunching({ preset: devPresetOf(choice), model: choice.launch?.model, onStarted: onDone });
+                setLaunching({ preset: freePresetOf(text), onStarted: onDone });
               }}
               onAsk={(text, onDone) => setLaunching({ preset: researchPresetOf(text), onStarted: onDone })}
               onRecette={sendRecette}
@@ -690,8 +687,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           error={createTicket.isError ? errorText(codeOf(createTicket.error)) : null}
           launchBlock={ticketLaunchBlock}
           launchDefaults={launchDefaults}
+          agent={devAgentName}
           onSuggest={suggest}
-          onCreate={create}
+          onCreate={(input, then) => create(input, then, newTicket.onCreated)}
           onClose={() => setNewTicket(null)}
         />
       )}
@@ -701,13 +699,11 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           error={projects.isError ? t("workbench.error.unknown") : null}
           folder={project?.root ?? null}
           preset={launching.preset}
-          presetModel={launching.model}
           models={launchModels}
           agents={agentPicker}
           prefs={parsePrefs(readStored(PREFS_KEY))}
           onPrefs={(changed) => {
             writeStored(PREFS_KEY, { ...parsePrefs(readStored(PREFS_KEY)), ...changed });
-            if (changed.card !== undefined) setVoie(voieOf(changed.card));
           }}
           onCopy={copyText}
           launch={{ isPending: launch.isPending, error: launch.error === null ? null : { code: launch.error instanceof LaunchFailure ? launch.error.code : null, message: launch.error.message } }}

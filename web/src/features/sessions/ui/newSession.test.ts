@@ -122,9 +122,6 @@ describe("commandOf in « Simple » (sessions-live FR-45, FR-47, FR-95)", () => 
     expect(canOpen(simple({ card: "orchestrate", request: " " }))).toBe(false);
   });
 
-  it("adds the launcher menu's single commit and no browser after the lane, before `— worktree` (workbench FR-53)", () => {
-    expect(commandOf(simple({ request: "x", newWorktree: true, launchDetails: { singleCommit: true, noBrowser: true } }))).toBe("/selo-flow:pilot x — fastlane — single commit — no browser — worktree --questions all");
-  });
 
   it("ignores what only « Avancé » sets", () => {
     expect(commandOf(simple({ skill: "fastlane", request: "x", iterate: true, noBrowser: true, touches: ["a.md"], mockupFile: "m.html" }))).toBe("/selo-flow:pilot x — fastlane --questions all");

@@ -1,67 +1,43 @@
 import { describe, expect, it } from "vitest";
-import type { Agent, Session } from "../../sessions/data/sessionView.ts";
-import { devPresetOf, isAgentGreyed, LAUNCHER_KINDS, pickedAgentOf, researchPresetOf, voieOf } from "./launcher.ts";
+import { freePresetOf, researchPresetOf, ticketChoiceOf, ticketOfText } from "./launcher.ts";
 
-const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "p", targetId: "p", kind: "devAgent", sessionId: "dev-1", isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null, ...overrides });
-
-describe("the launcher's agents (workbench FR-36)", () => {
-  it("offers dev, researcher and qa-tester, never the bug monitor", () => {
-    expect(LAUNCHER_KINDS).toEqual(["devAgent", "researcher", "qaTester"]);
-  });
-
-  it("picks dev the first time, then the agent picked last on the project while it is offered", () => {
-    expect(pickedAgentOf(undefined, LAUNCHER_KINDS)).toBe("devAgent");
-    expect(pickedAgentOf("qaTester", LAUNCHER_KINDS)).toBe("qaTester");
-    expect(pickedAgentOf("bugMonitor", LAUNCHER_KINDS)).toBe("devAgent");
-    expect(pickedAgentOf(42, LAUNCHER_KINDS)).toBe("devAgent");
-  });
-
-  it("greys an agent off, closed or never started, not one whose session is open, never « Recherche » nor « Recette »", () => {
-    const open = { id: "dev-1", isArchived: false, isClosed: false, isStopped: false, state: "working", pendingProposals: 0 } as unknown as Session;
-    expect(isAgentGreyed(undefined, [])).toBe(true);
-    expect(isAgentGreyed(agent({ sessionId: null }), [])).toBe(true);
-    expect(isAgentGreyed(agent({ kind: "researcher", isEnabled: false }), [])).toBe(false);
-    expect(isAgentGreyed(agent({ kind: "devAgent", isEnabled: false, sessionId: "dev-1" }), [])).toBe(true);
-    expect(isAgentGreyed(agent(), [])).toBe(true);
-    expect(isAgentGreyed(agent(), [open])).toBe(false);
+describe("the entry's ticket choice (workbench FR-36)", () => {
+  it("reads « Auto » the first time, then the choice kept, « Auto » for anything else", () => {
+    expect(ticketChoiceOf(undefined)).toBe("auto");
+    expect(ticketChoiceOf("bug")).toBe("bug");
+    expect(ticketChoiceOf("idea")).toBe("idea");
+    expect(ticketChoiceOf("manual")).toBe("auto");
+    expect(ticketChoiceOf(42)).toBe("auto");
   });
 });
 
-describe("dev's « Voie » and « Lancer… » (workbench FR-37)", () => {
-  it("follows the window's card chosen last, « Rapide » for a card that is no « Voie »", () => {
-    expect(voieOf("deliberate")).toBe("deliberate");
-    expect(voieOf("orchestrate")).toBe("orchestrate");
-    expect(voieOf("question")).toBe("quick");
-    expect(voieOf("grill")).toBe("quick");
+describe("a ticket from the text, type chosen by hand (workbench FR-37)", () => {
+  it("takes the first line as the title and the whole text in the type's first field", () => {
+    expect(ticketOfText("  Export du journal\nune section par version  ", "dev")).toEqual({ title: "Export du journal", fields: { description: "Export du journal\nune section par version" } });
+    expect(ticketOfText("Regrouper\nles sessions", "idea")).toEqual({ title: "Regrouper", fields: { text: "Regrouper\nles sessions" } });
+    expect(ticketOfText("Toast double\nquand on merge", "bug")).toEqual({ title: "Toast double", fields: { observed: "Toast double\nquand on merge" } });
   });
 
-  it("opens the window in « Simple » on dev, the card, the text, its questions and the grill", () => {
-    expect(devPresetOf({ voie: "mockup", text: "Trier", questions: "business", grill: true })).toEqual({
-      mode: "simple",
-      agent: "devAgent",
-      card: "mockup",
-      request: "Trier",
-      questions: "business",
-      grill: true,
-    });
+  it("leaves the fiche empty when the text is its one line", () => {
+    expect(ticketOfText(" Filtre par modèle ", "dev")).toEqual({ title: "Filtre par modèle", fields: {} });
   });
 
-  it("leaves an untouched « Questions » to the window's preset", () => {
-    expect(devPresetOf({ voie: "quick", text: "a", questions: null, grill: false })).not.toHaveProperty("questions");
-  });
-
-  it("leaves the grill out under « Plusieurs sujets »", () => {
-    expect(devPresetOf({ voie: "orchestrate", text: "a", questions: "all", grill: true })).toMatchObject({ card: "orchestrate", grill: false });
-  });
-
-  it("carries the menu's single commit and no browser, never its model (FR-53)", () => {
-    expect(devPresetOf({ voie: "quick", text: "a", questions: null, grill: false, launch: { noBrowser: true, model: "haiku" } })).toMatchObject({ launchDetails: { singleCommit: false, noBrowser: true } });
-    expect(devPresetOf({ voie: "quick", text: "a", questions: null, grill: false, launch: { model: "haiku" } })).not.toHaveProperty("launchDetails");
+  it("cuts a title beyond 200 characters, the whole text kept in the fiche", () => {
+    const long = "a".repeat(250);
+    const { title, fields } = ticketOfText(long, "dev");
+    expect(title).toHaveLength(200);
+    expect(title.endsWith("…")).toBe(true);
+    expect(fields).toEqual({ description: long });
   });
 });
 
-describe("researcher and qa-tester (workbench FR-38, FR-39, FR-41)", () => {
+describe("the sessions of the entry (workbench FR-37, FR-38)", () => {
   it("opens the window on the researcher, the text as its question", () => {
     expect(researchPresetOf("Pourquoi ?")).toEqual({ agent: "researcher", request: "Pourquoi ?" });
+  });
+
+  it("opens « Session libre… » on the text, empty without one", () => {
+    expect(freePresetOf("Trier")).toEqual({ request: "Trier" });
+    expect(freePresetOf("")).toEqual({});
   });
 });

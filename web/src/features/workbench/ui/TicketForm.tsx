@@ -19,6 +19,9 @@ export const isDraftValid = (d: TicketDraft) => d.type !== null && d.title.trim(
 // Only the fields of its type are sent, emptied ones left out.
 export const fieldsOf = (d: TicketDraft): TicketFields =>
   Object.fromEntries((d.type === null ? [] : FIELDS_OF[d.type]).flatMap((k) => (d.fields[k]?.trim() ? [[k, d.fields[k].trim()]] : [])));
+// FR-47: the title and fields still as Claude proposed them, marked « proposé ».
+export const proposedKeys = (s: { title: string; fields: TicketFields }, d: TicketDraft): ReadonlySet<string> =>
+  new Set(["title", ...Object.keys(s.fields)].filter((k) => (k === "title" ? d.title === s.title : d.fields[k as keyof TicketFields] === s.fields[k as keyof TicketFields])));
 // An edit sends every field of its type, an emptied one as "" so that the API clears it (it merges the others).
 export const editedFieldsOf = (d: TicketDraft): TicketFields => Object.fromEntries((d.type === null ? [] : FIELDS_OF[d.type]).map((k) => [k, d.fields[k]?.trim() ?? ""]));
 
@@ -29,11 +32,14 @@ export function TicketForm({
   onChange,
   suggested,
   disabled = false,
+  isTypeShown = true,
 }: {
   draft: TicketDraft;
   onChange(draft: TicketDraft): void;
   suggested: { type: TicketType; reason: string; keys: ReadonlySet<string> } | null;
   disabled?: boolean;
+  // FR-37: the « Nouveau ticket » entry shows the type in its own chips.
+  isTypeShown?: boolean;
 }) {
   const proposed = (key: string) =>
     suggested?.keys.has(key) ? (
@@ -65,24 +71,26 @@ export function TicketForm({
   };
   return (
     <div className={styles.form}>
-      <div className={styles.formField}>
-        <span className={styles.label}>{t("workbench.ticket.typeLabel")}</span>
-        <div className={styles.typeChips} role="group" aria-label={t("workbench.ticket.typeLabel")}>
-          {TICKET_TYPES.map((type) => (
-            <button key={type} type="button" className={styles.typeChoice} style={{ "--t": TYPE_COLOR[type] } as CSSProperties} aria-pressed={draft.type === type} disabled={disabled} onClick={() => onChange({ ...draft, type })}>
-              {TYPE_ICON[type]}
-              {typeLabel(type)}
-              {suggested?.type === type && (
-                <span className={styles.suggested}>
-                  <SparkIcon />
-                  {t("workbench.ticket.suggested")}
-                </span>
-              )}
-            </button>
-          ))}
+      {isTypeShown && (
+        <div className={styles.formField}>
+          <span className={styles.label}>{t("workbench.ticket.typeLabel")}</span>
+          <div className={styles.typeChips} role="group" aria-label={t("workbench.ticket.typeLabel")}>
+            {TICKET_TYPES.map((type) => (
+              <button key={type} type="button" className={styles.typeChoice} style={{ "--t": TYPE_COLOR[type] } as CSSProperties} aria-pressed={draft.type === type} disabled={disabled} onClick={() => onChange({ ...draft, type })}>
+                {TYPE_ICON[type]}
+                {typeLabel(type)}
+                {suggested?.type === type && (
+                  <span className={styles.suggested}>
+                    <SparkIcon />
+                    {t("workbench.ticket.suggested")}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+          {suggested !== null && suggested.reason !== "" && <span className={styles.reason}>{t("workbench.ticket.reason", { reason: suggested.reason })}</span>}
         </div>
-        {suggested !== null && suggested.reason !== "" && <span className={styles.reason}>{t("workbench.ticket.reason", { reason: suggested.reason })}</span>}
-      </div>
+      )}
       {draft.type !== null && (
         <>
           <label className={styles.formField}>

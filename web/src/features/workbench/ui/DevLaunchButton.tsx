@@ -12,7 +12,7 @@ import styles from "./DevLaunchButton.module.css";
 
 // `workbench` FR-53: a dev launch button made double: its main part launches with the defaults (`launch` undefined), its
 // chevron opens the launch settings of this launch only, reset at each opening. `isDetailsOnly`: Modèle, single commit
-// and no browser alone (the launcher's « Lancer… », FR-37, whose line holds the lane). `isBlocked`: focusable, its reason
+// and no browser alone (an « Action suivante », sessions-live FR-149, whose command holds the lane). `isBlocked`: focusable, its reason
 // read (`bugs` FR-11), the menu shut; `disabled`: both parts disabled. `place`: an « Action suivante » (sessions-live
 // FR-149), launched where FR-66 says, « Modèle » held in this session.
 export function DevLaunchButton({
@@ -122,22 +122,18 @@ export function DevLaunchButton({
               </>
             )}
             <DropdownNote>{t("workbench.devLaunch.note")}</DropdownNote>
-            {!isDetailsOnly && (
-              <>
-                <div className={styles.group}>
-                  <span className={styles.name}>
-                    {t("workbench.devLaunch.lane")}
-                    {form.lane !== "agent" && <code className={styles.flag}>--{form.lane}</code>}
-                  </span>
-                  <Segmented label={t("workbench.devLaunch.lane")} options={lanes} value={form.lane} onChange={(lane) => set({ lane })} />
-                </div>
-                <div className={styles.row}>
-                  <Switch label={t("workbench.devLaunch.mockup")} checked={form.mockup} onChange={(mockup) => set({ mockup })} />
-                  <code className={styles.flag}>--mockup</code>
-                  <span className={styles.hint}>{t("workbench.devLaunch.mockupHint")}</span>
-                </div>
-              </>
-            )}
+            <div className={styles.group}>
+              <span className={styles.name}>
+                {t("workbench.devLaunch.lane")}
+                {form.lane !== "agent" && <code className={styles.flag}>--{form.lane}</code>}
+              </span>
+              <Segmented label={t("workbench.devLaunch.lane")} options={lanes} value={form.lane} onChange={(lane) => set({ lane })} />
+            </div>
+            <div className={styles.row}>
+              <Switch label={t("workbench.devLaunch.mockup")} checked={form.mockup} onChange={(mockup) => set({ mockup })} />
+              <code className={styles.flag}>--mockup</code>
+              <span className={styles.hint}>{t("workbench.devLaunch.mockupHint")}</span>
+            </div>
             <label className={styles.model}>
               <span className={styles.name}>{t("workbench.devLaunch.model")}</span>
               <Select

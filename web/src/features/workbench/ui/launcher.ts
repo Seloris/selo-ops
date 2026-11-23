@@ -1,42 +1,26 @@
-import type { Agent, AgentKind, Session } from "../../sessions/data/sessionView.ts";
-import { agentStateOf, type AgentState } from "../../sessions/ui/agentsStrip.ts";
-import type { NewSessionForm, SimpleCard } from "../../sessions/ui/newSession.ts";
-import type { Questions } from "../../settings/ui/settingsForm.ts";
-import type { DevLaunch } from "./devLaunch.ts";
+import type { NewSessionForm } from "../../sessions/ui/newSession.ts";
+import { FIELDS_OF, TICKET_TYPES, type TicketFields, type TicketType } from "./board.ts";
+import { TITLE_MAX } from "./todoView.ts";
 
-// `workbench` FR-36 to FR-41: the Dashboard Projet's launcher. Pure: no React.
+// `workbench` FR-24, FR-36 to FR-41: the Dashboard Projet's « Nouveau ticket » entry. Pure: no React.
 
-// FR-36: the project's dev agent, « Recherche » and « Recette ».
-export const LAUNCHER_KINDS: readonly AgentKind[] = ["devAgent", "researcher", "qaTester"];
+// FR-36: « Auto » or a type chosen by hand, the choice made last kept in this browser, « Auto » the first time.
+export type TicketChoice = "auto" | TicketType;
+export const TICKET_CHOICE_KEY = "selo-ops/workbench/entry-ticket";
+export const ticketChoiceOf = (stored: unknown): TicketChoice => TICKET_TYPES.find((type) => type === stored) ?? "auto";
 
-// FR-36: the agent picked last on the project, kept in this browser; one no longer offered (the bug monitor) reads dev.
-export const agentKeyOf = (projectId: string) => `selo-ops/workbench/launcher-agent/${projectId}`;
-export const pickedAgentOf = (stored: unknown, kinds: readonly AgentKind[]): AgentKind => kinds.find((k) => k === stored) ?? "devAgent";
-
-// FR-36: greyed while off, closed or never started (`sessions-live` FR-103), still chosen by a click.
-const GREYED: ReadonlySet<AgentState> = new Set(["disabled", "neverLaunched", "closed"]);
-export function isAgentGreyed(agent: Agent | undefined, sessions: readonly Session[]): boolean {
-  if (agent === undefined) return true;
-  const session = agent.sessionId === null ? undefined : sessions.find((s) => s.id === agent.sessionId && !s.isArchived);
-  return GREYED.has(agentStateOf(agent, session));
+// FR-37: a type chosen by hand creates at once: the first line as the title (cut to 200 characters), the whole text
+// in the type's first field when it says more than that line.
+export function ticketOfText(text: string, type: TicketType): { title: string; fields: TicketFields } {
+  const trimmed = text.trim();
+  const line = (trimmed.split(/\r?\n/)[0] ?? "").trim();
+  const title = line.length <= TITLE_MAX ? line : `${line.slice(0, TITLE_MAX - 1).trimEnd()}…`;
+  const first = type === "bug" ? "observed" : FIELDS_OF[type][0];
+  return { title, fields: trimmed === title || first === undefined ? {} : { [first]: trimmed } };
 }
-
-// FR-37: « Voie », the window's « Développer » cards; another card remembered (FR-49) reads « Rapide ».
-export const VOIES: readonly SimpleCard[] = ["quick", "deliberate", "mockup", "orchestrate"];
-export const voieOf = (card: SimpleCard): SimpleCard => (VOIES.includes(card) ? card : "quick");
-
-// FR-37, `sessions-live` FR-108, FR-134: « Lancer… » opens the window in « Simple » on dev, every choice open to change;
-// « Plusieurs sujets » takes no grill; « Questions » untouched (null) is left to the window's preset (`sessions-live` FR-45);
-// FR-53: the menu's single commit and no browser go to the window's command (`sessions-live` FR-47), its model apart.
-export const devPresetOf = ({ voie, text, questions, grill, launch }: { voie: SimpleCard; text: string; questions: Questions | null; grill: boolean; launch?: DevLaunch | undefined }): Partial<NewSessionForm> => ({
-  mode: "simple",
-  agent: "devAgent",
-  card: voie,
-  request: text,
-  ...(questions === null ? {} : { questions }),
-  grill: voie !== "orchestrate" && grill,
-  ...(launch?.singleCommit || launch?.noBrowser ? { launchDetails: { singleCommit: launch.singleCommit === true, noBrowser: launch.noBrowser === true } } : {}),
-});
 
 // FR-38, `sessions-live` FR-135: « Demander… » opens the window on « Recherche », the text as its question.
 export const researchPresetOf = (text: string): Partial<NewSessionForm> => ({ agent: "researcher", request: text });
+
+// FR-37: « Session libre… » opens the window on the project, the text as its request.
+export const freePresetOf = (text: string): Partial<NewSessionForm> => (text === "" ? {} : { request: text });

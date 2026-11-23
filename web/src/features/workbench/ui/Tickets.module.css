@@ -811,10 +811,6 @@ a.ticketSession:hover {
     margin-left: 0;
   }
 
-  .newButton {
-    display: none;
-  }
-
   .phoneTabs {
     display: flex;
     gap: 6px;

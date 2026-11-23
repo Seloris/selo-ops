@@ -7,7 +7,7 @@ What holds for a recette, a QA session Selo Ops starts for a project to test it 
 | Business term | Identifier | Business meaning |
 |---|---|---|
 | `Recette` | `qaRun` | One QA session Selo Ops starts for a project, testing it in a browser and ending with a report; its type of work reads « recette » (`session` BR-22). |
-| `Recette` (destination) | `qaTester` | The launcher's entry beside the project's agents (`workbench` FR-36), and the « Recette » category of the sessions list (`sessions-live` FR-137), that starts a recette: no session, switch nor reset of its own, only its model (`settings` BR-12) and the project's latest recette. |
+| `Recette` (destination) | `qaTester` | The « Nouveau ticket » entry's session beside the ticket types (`workbench` FR-36), and the « Recette » category of the sessions list (`sessions-live` FR-137), that starts a recette: no session, switch nor reset of its own, only its model (`settings` BR-12) and the project's latest recette. |
 | `Ciblée` | `targeted` | A recette testing what the person's text names. |
 | `Libre` | `free` | A recette testing the whole app from its page specs, for about 30 minutes. |
 | `Rapport` | `qa-report` | The recette's verdicts, one check per thing tested, in its session's last message. |
