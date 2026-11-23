@@ -238,6 +238,11 @@ export function SettingsDialog({
             <span className={styles.flag}>{t("settings.bugMonitor.where")}</span>
             <span className={styles.desc}>{t("settings.bugMonitor.desc")}</span>
           </div>
+          <div className={styles.option}>
+            <Switch label={t("settings.forceFastlane.label")} checked={choices.isFastlaneForced} onChange={(isFastlaneForced) => setChoices((c) => ({ ...c, isFastlaneForced }))} />
+            <span className={styles.flag}>{t("settings.forceFastlane.where")}</span>
+            <span className={styles.desc}>{t("settings.forceFastlane.desc")}</span>
+          </div>
           {/* app FR-13, `settings` BR-11, BR-12: Selo Ops' own, the same for every browser. */}
           <div className={styles.model}>
             <span className={styles.name}>{t("settings.sessionModel.label")}</span>

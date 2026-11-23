@@ -57,6 +57,26 @@ describe("POST /v1/projects/:id/sessions", () => {
     expect(ctx.launches).toEqual([{ cwd: root, name: "ledger-api · Ajoute un tag", command: "/selo-flow:pilot Ajoute un tag", isAutoMode: false, model: "opus" }]);
   });
 
+  // `settings` BR-15: « Forcer pilot en fastlane ».
+  it("starts a pilot command on the fastlane while « Forcer pilot en fastlane » is on, and as asked while it is off", async () => {
+    // Arrange
+    const { root, id } = seedProject();
+    await turnCliOn();
+
+    // Act
+    await launch(id, body(root, { command: "/selo-flow:pilot Ajoute un tag --blueprint --worktree --questions none" }));
+    await request(ctx.app).patch("/v1/settings").send({ seloOps: { forceFastlane: true } });
+    await launch(id, body(root, { command: "/selo-flow:pilot Ajoute un tag --blueprint --worktree --questions none" }));
+    await launch(id, body(root, { command: "/selo-flow:pilot Ajoute un tag --worktree" }));
+
+    // Assert
+    expect(ctx.launches.map((l) => l.command)).toEqual([
+      "/selo-flow:pilot Ajoute un tag --blueprint --worktree --questions none",
+      "/selo-flow:pilot Ajoute un tag --fastlane --worktree --questions none",
+      "/selo-flow:pilot Ajoute un tag --fastlane --worktree",
+    ]);
+  });
+
   describe("attachments (`session` BR-55)", () => {
     const PDF = Buffer.from("%PDF-1.4\n%%EOF\n");
     const upload = async () => attachmentSchema.parse((await request(ctx.app).post("/v1/attachments").set("X-File-Name", "spec.pdf").send(PDF).expect(201)).body);

@@ -16,3 +16,5 @@ export const ticketModelSchema = z.enum(TICKET_MODELS).meta({ id: "TicketModel" 
 export type TicketModel = z.infer<typeof ticketModelSchema>;
 export const TICKET_MODEL_KEY = "ticketModel";
 export const ticketModelOf = (stored: unknown): TicketModel => (stored === "sonnet" ? "sonnet" : "haiku");
+// `settings` BR-15: « Forcer pilot en fastlane », off while never set.
+export const FORCE_FASTLANE_KEY = "forceFastlane";

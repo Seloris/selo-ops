@@ -6,12 +6,13 @@ import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import type { BugService } from "../bugs/bugs.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { FORCE_FASTLANE_KEY } from "../settings/settings.models.js";
 import { LaunchError, remoteControlNameOf, type SessionLauncher } from "./launches.launcher.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
-import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
+import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, fastlaneForcedOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
 
 // `dev-agent` BR-08: a selo skill that does project work.
@@ -120,6 +121,8 @@ export function createLaunchService({
     if (taken !== undefined) throw new ConflictError("landing_launched", `A landing session was already launched for the commit of ${taken.worktree}`);
     // So that two landings never write the project's checkout at once.
     if (landed.length > 0 && (await runningLandingSession(projectId)) !== null) throw new ConflictError("landing_running", "Another landing session of this project is running");
+    // `settings` BR-15: what Claude Code runs; the command as asked stays for the records and checks.
+    const launchCommand = (await appSettings.read(FORCE_FASTLANE_KEY)) === true ? fastlaneForcedOf(input.command) : input.command;
     const instructionsOf = isDevAgent ? devAgentInstructionsOf : orchestratorInstructionsOf;
     const instructions = input.isOrchestrator === true ? instructionsOf({ apiUrl, projectId, folder: target.root }) : null;
     // `session` BR-43: the free session's exchange after the request (before a selo command's options), then the
@@ -129,7 +132,7 @@ export function createLaunchService({
       const { folder, page } = await sessions.lastExchange(input.freeSessionId);
       if (!projects.holdsCheckout(projectId, folder)) throw new AppError(400, "exchange_other_project", "The free session belongs to another project");
       if (page === null) throw new AppError(400, "exchange_unreadable", "The free session's exchange cannot be read");
-      const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(input.command) - argLengthOf(instructions ?? "") - 6);
+      const budget = Math.min(EXCHANGE_MAX, FIRST_PROMPT_MAX - argLengthOf(launchCommand) - argLengthOf(instructions ?? "") - 6);
       // Below this, no text of the exchange would fit beside its header.
       if (budget < EXCHANGE_MIN) throw new AppError(400, "exchange_no_room", "The request leaves no room for the free session's exchange");
       exchange = exchangeOf({ apiUrl, sessionId: input.freeSessionId, messages: page.messages, before: page.before, budget });
@@ -141,7 +144,7 @@ export function createLaunchService({
     let id: string | null;
     let sessionId: string | null;
     try {
-      const { request, options } = exchange === null ? { request: input.command, options: null } : optionsApart(input.command);
+      const { request, options } = exchange === null ? { request: launchCommand, options: null } : optionsApart(launchCommand);
       const command = [request, exchange, options, instructions].filter((part) => part !== null).join("\n\n");
       ({ id, sessionId } = await launcher.launch({ cwd: target.root, name, command, isAutoMode: input.isAutoMode, ...(input.isRaw === true ? { isRaw: true } : {}), model, ...(disallowedTools === undefined ? {} : { disallowedTools }) }));
     } catch (error) {

@@ -123,6 +123,33 @@ describe("« Action suivante » launched", () => {
     expect((await listed(file.sessionId))?.nextLaunches).toEqual([{ command: COMMAND, place: "here", launchedAt: ctx.clock.now().toISOString() }]);
   });
 
+  // `settings` BR-15: « Forcer pilot en fastlane » on, the « Action suivante » sent here is forced; a free reply is not.
+  it("sends an « Action suivante » pilot command on the fastlane while « Forcer pilot en fastlane » is on", async () => {
+    // Arrange
+    const { file, run } = await seedSession();
+    await request(ctx.app).patch("/v1/settings").send({ seloOps: { forceFastlane: true } }).expect(200);
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "/selo-flow:pilot Ajoute un tag --blueprint", runId: run.id, isNextAction: true });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.resumes.map((r) => r.prompt)).toEqual(["/selo-flow:pilot Ajoute un tag --fastlane"]);
+  });
+
+  it("sends a free reply as typed while « Forcer pilot en fastlane » is on", async () => {
+    // Arrange
+    const { file, run } = await seedSession();
+    await request(ctx.app).patch("/v1/settings").send({ seloOps: { forceFastlane: true } }).expect(200);
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "/selo-flow:pilot Ajoute un tag --blueprint", runId: run.id });
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.resumes.map((r) => r.prompt)).toEqual(["/selo-flow:pilot Ajoute un tag --blueprint"]);
+  });
+
   it("offers no other reply on a run whose « Action suivante » was sent as its reply, even once the API forgot the reply", async () => {
     // Arrange: a fresh API knows the reply only from its record.
     const { file, run } = await seedSession();

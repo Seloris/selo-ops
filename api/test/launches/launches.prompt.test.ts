@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argLengthOf, BRIEF_REPLIES, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
+import { argLengthOf, BRIEF_REPLIES, DEV_AGENT_REMINDER, devAgentInstructionsOf, exchangeOf, fastlaneForcedOf, landingCommandOf, optionsApart, orchestratorInstructionsOf, qaCommandOf, researcherInstructionsOf } from "../../src/features/launches/launches.prompt.js";
 import { bugAnalysisPromptOf, bugMonitorInstructionsOf, bugNotePromptOf } from "../../src/features/sessions/sessions.bugmonitor.js";
 import type { ConversationMessage } from "../../src/features/sessions/sessions.schema.js";
 
@@ -139,6 +139,34 @@ describe("optionsApart", () => {
     ["Why — in short — autonomous", "Why — in short — autonomous", null],
   ])("splits %s", (command, request, options) => {
     expect(optionsApart(command)).toEqual({ request, options });
+  });
+});
+
+// `settings` BR-15: « Forcer pilot en fastlane » on, the pilot command Selo Ops launches.
+describe("fastlaneForcedOf", () => {
+  it.each([
+    ["/selo-flow:pilot Fix it", "/selo-flow:pilot Fix it --fastlane"],
+    ["/selo-flow:pilot Fix it --worktree --questions none", "/selo-flow:pilot Fix it --fastlane --worktree --questions none"],
+    ["/selo-flow:pilot Fix it --blueprint --no-browser --worktree --questions none", "/selo-flow:pilot Fix it --fastlane --no-browser --worktree --questions none"],
+    ["/selo-flow:pilot Fix it — blueprint — worktree — autonomous", "/selo-flow:pilot Fix it --fastlane — worktree — autonomous"],
+    ["/selo-flow:pilot Fix it — mockup .planning/mockups/a.html — worktree — questions none", "/selo-flow:pilot Fix it — mockup .planning/mockups/a.html --fastlane — worktree — questions none"],
+    ["/selo-flow:pilot Fix it --mockup --worktree", "/selo-flow:pilot Fix it --mockup --fastlane --worktree"],
+    ["/selo-flow:pilot Fix it --worktree --mockup .planning/mockups/a.html", "/selo-flow:pilot Fix it --worktree --mockup .planning/mockups/a.html --fastlane"],
+    ["/selo-flow:pilot Fix it --until-blueprint --single-commit --worktree", "/selo-flow:pilot Fix it --fastlane --until-blueprint --single-commit --worktree"],
+    ["/selo-flow:grill Fix it — once settled, run with its answers: /selo-flow:pilot Fix it — blueprint --questions none", "/selo-flow:grill Fix it — once settled, run with its answers: /selo-flow:pilot Fix it --fastlane --questions none"],
+  ])("forces %s onto the fastlane", (command, forced) => {
+    expect(fastlaneForcedOf(command)).toBe(forced);
+  });
+
+  it.each([
+    "/selo-flow:pilot Fix it --fastlane --worktree --questions none",
+    "/selo-flow:pilot Fix it — fastlane — autonomous",
+    "/selo-flow:pilot .planning/blueprints/2026-10-21-due-date.md --questions none",
+    "/selo-flow:fastlane Fix it --blueprint",
+    "/selo-flow:blueprint Fix it",
+    "Pourquoi --blueprint ?",
+  ])("leaves %s as it was", (command) => {
+    expect(fastlaneForcedOf(command)).toBe(command);
   });
 });
 

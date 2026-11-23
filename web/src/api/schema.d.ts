@@ -5643,6 +5643,7 @@ export interface components {
             orchestratorModel: components["schemas"]["AgentModel"];
             switchShortcut: string | null;
             ticketModel: components["schemas"]["TicketModel"];
+            forceFastlane: boolean;
         };
         /** @enum {string} */
         TicketModel: "haiku" | "sonnet";
@@ -5713,6 +5714,7 @@ export interface components {
                 orchestratorModel?: components["schemas"]["AgentModel"];
                 switchShortcut?: string | null;
                 ticketModel?: components["schemas"]["TicketModel"];
+                forceFastlane?: boolean;
             };
         };
         StatsResponse: {

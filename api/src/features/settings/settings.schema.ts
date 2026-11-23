@@ -75,6 +75,8 @@ export const seloOpsSettingsSchema = z
     switchShortcut: z.string().nullable(),
     // `settings` BR-14: « Modèle de saisie », Haiku while never set.
     ticketModel: ticketModelSchema,
+    // `settings` BR-15: « Forcer pilot en fastlane », off while never set.
+    forceFastlane: z.boolean(),
   })
   .meta({ id: "SeloOpsSettings" });
 
@@ -125,7 +127,7 @@ export const settingChangesSchema = z
     SELO_SINGLE_COMMIT: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange, ticketModel: ticketModelSchema.optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange, ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

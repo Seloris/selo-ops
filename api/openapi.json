@@ -4141,6 +4141,9 @@
           },
           "ticketModel": {
             "$ref": "#/components/schemas/TicketModel"
+          },
+          "forceFastlane": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -4153,7 +4156,8 @@
           "sessionModel",
           "orchestratorModel",
           "switchShortcut",
-          "ticketModel"
+          "ticketModel",
+          "forceFastlane"
         ]
       },
       "TicketModel": {
@@ -4506,6 +4510,9 @@
               },
               "ticketModel": {
                 "$ref": "#/components/schemas/TicketModel"
+              },
+              "forceFastlane": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false

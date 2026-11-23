@@ -3,7 +3,7 @@ import { isFile } from "../../shared/files.js";
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
-import { MODELS, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
+import { FORCE_FASTLANE_KEY, MODELS, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
 import {
   DEFAULT_PRESET,
   LEGACY_KEYS,
@@ -92,6 +92,7 @@ export function createSettingsService({
       orchestratorModel: await appSettings.orchestratorModel(),
       switchShortcut: await appSettings.switchShortcut(),
       ticketModel: ticketModelOf(await appSettings.read(TICKET_MODEL_KEY)),
+      forceFastlane: (await appSettings.read(FORCE_FASTLANE_KEY)) === true,
     };
     // `settings` BR-11: read only, never written.
     const model = read.state === "ok" ? read.root.model : undefined;
@@ -174,6 +175,7 @@ export function createSettingsService({
       if (seloOps?.orchestratorModel !== undefined) await appSettings.setOrchestratorModel(seloOps.orchestratorModel);
       if (seloOps?.switchShortcut !== undefined) await appSettings.setSwitchShortcut(seloOps.switchShortcut);
       if (seloOps?.ticketModel !== undefined) await appSettings.write(TICKET_MODEL_KEY, seloOps.ticketModel);
+      if (seloOps?.forceFastlane !== undefined) await appSettings.write(FORCE_FASTLANE_KEY, seloOps.forceFastlane);
       return toSettings(read);
     },
   };

@@ -377,7 +377,22 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, ticketModel: "haiku" });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, ticketModel: "haiku", forceFastlane: false });
+    });
+
+    // `settings` BR-15: « Forcer pilot en fastlane ».
+    it("saves « Forcer pilot en fastlane » in Selo Ops' data and reads it back, the file left untouched", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+
+      // Act
+      const on = await save({ seloOps: { forceFastlane: true } });
+      const off = await save({ seloOps: { forceFastlane: false } });
+
+      // Assert
+      expect(settingsSchema.parse(on.body).seloOps.forceFastlane).toBe(true);
+      expect(settingsSchema.parse(off.body).seloOps.forceFastlane).toBe(false);
+      expect(ctx.settings.read()).toBe('{"env":{}}');
     });
 
     // `settings` BR-14: « Modèle de saisie ».

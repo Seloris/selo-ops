@@ -12,7 +12,7 @@ export const argLengthOf = (text: string) => text.length + (text.match(/["\\]/g)
 
 // The options a selo command ends with, as the « Nouvelle session » window writes them (sessions-live FR-46, FR-47), or
 // in their `--` form.
-const OPTION = String.raw` (?:— |--)(?:mockup(?: \S+)?|fastlane|blueprint|until[ -]blueprint|iterate|stage \d+|no[ -]browser|worktree(?: \S+)?|questions (?:none|unforeseen|business|all)|autonomous)`;
+const OPTION = String.raw` (?:— |--)(?:mockup(?: \S+)?|fastlane|blueprint|until[ -]blueprint|iterate|stage \d+|no[ -]browser|single[ -]commit|worktree(?: \S+)?|questions (?:none|unforeseen|business|all)|autonomous)`;
 const WITH_OPTIONS = new RegExp(String.raw`^(/selo-flow:\S+[\s\S]*?)((?:${OPTION})+)$`);
 
 // `session` BR-43: a selo command's request and its trailing options apart, so that the exchange goes between them and
@@ -20,6 +20,25 @@ const WITH_OPTIONS = new RegExp(String.raw`^(/selo-flow:\S+[\s\S]*?)((?:${OPTION
 export function optionsApart(command: string): { request: string; options: string | null } {
   const match = WITH_OPTIONS.exec(command);
   return match?.[1] !== undefined && match[2] !== undefined ? { request: match[1], options: match[2].trimStart() } : { request: command, options: null };
+}
+
+// `settings` BR-15: a pilot command on a request, a grill's hand-off to one included; never a blueprint resumed.
+const PILOT_ON_REQUEST = /^\s*(?:\/selo-flow:grill\b[\s\S]*? — once settled, run with its answers: )?\/selo-flow:pilot\s+(?!\.planning\/blueprints\/)\S/;
+const LANE_OPTION = / (?:— |--)(fastlane|blueprint)(?= |$)/;
+const MOCKUP_OPTION = / (?:— |--)mockup(?: (?!— |--)\S+)?/;
+
+// `settings` BR-15: the pilot command forced onto the fastlane: its --blueprint replaced by --fastlane, else --fastlane put
+// after its --mockup, where pilot reads the lane; any other command, or one already on the fastlane, as it was.
+export function fastlaneForcedOf(command: string): string {
+  if (!PILOT_ON_REQUEST.test(command)) return command;
+  const { request, options } = optionsApart(command.trimEnd());
+  const tail = options === null ? "" : ` ${options}`;
+  const lane = LANE_OPTION.exec(tail);
+  if (lane?.[1] === "fastlane") return command;
+  if (lane !== null) return `${request}${tail.replace(LANE_OPTION, " --fastlane")}`;
+  const mockup = MOCKUP_OPTION.exec(tail);
+  const at = mockup === null ? 0 : mockup.index + mockup[0].length;
+  return `${request.trimEnd()}${tail.slice(0, at)} --fastlane${tail.slice(at)}`;
 }
 
 // The end of a text costing `budget` at most, never starting inside a surrogate pair.

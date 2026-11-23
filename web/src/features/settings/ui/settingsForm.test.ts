@@ -26,7 +26,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, ticketModel: "haiku" as const };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, ticketModel: "haiku" as const, forceFastlane: false };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -123,6 +123,14 @@ describe("changesOf", () => {
     const on = choicesOf(empty, catalog, { ...off, cliLaunch: true, bugMonitor: true });
     expect(on.isBugMonitor).toBe(true);
     expect(changesOf(on, { ...on, isBugMonitor: false }, catalog)).toEqual({ seloOps: { bugMonitor: false } });
+  });
+
+  it("saves « Forcer pilot en fastlane » with Selo Ops' own settings, off by default (app FR-13, `settings` BR-15)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial.isFastlaneForced).toBe(false);
+    expect(changesOf(initial, { ...initial, isFastlaneForced: true }, catalog)).toEqual({ seloOps: { forceFastlane: true } });
+    const on = choicesOf(empty, catalog, { ...off, forceFastlane: true });
+    expect(changesOf(on, { ...on, isFastlaneForced: false }, catalog)).toEqual({ seloOps: { forceFastlane: false } });
   });
 
   it("words « Moniteur de bugs : écoute des sessions » as the listening it is (app FR-13, `bug-monitor` BR-03)", () => {

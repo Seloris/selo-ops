@@ -4,6 +4,8 @@ import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import { LaunchError, type SessionLauncher } from "../launches/launches.launcher.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { FORCE_FASTLANE_KEY } from "../settings/settings.models.js";
+import { fastlaneForcedOf } from "../launches/launches.prompt.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
 import { bugAnalysisIdsOf, bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
@@ -971,7 +973,9 @@ export function createSessionService({
     async reply(id: string, { prompt, runId, isNextAction, attachments: attached = [] }: ReplyBody): Promise<void> {
       // `session` BR-55: checked before anything stops the session.
       const references = attachments.referencesOf(attached);
-      const resumePrompt = references.length === 0 ? prompt : `${prompt}\n\n${references.join(" ")}`;
+      // `settings` BR-15: an « Action suivante » launched here is a pilot command Selo Ops launches too.
+      const sent = isNextAction === true && (await appSettings.read(FORCE_FASTLANE_KEY)) === true ? fastlaneForcedOf(prompt) : prompt;
+      const resumePrompt = references.length === 0 ? sent : `${sent}\n\n${references.join(" ")}`;
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
       if (replying.has(id) || repliedRun.get(id) === runId) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
