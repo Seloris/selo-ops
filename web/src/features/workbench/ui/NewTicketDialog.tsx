@@ -9,7 +9,7 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Modal } from "../../../shared/ui/Modal.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
-import type { TicketFields, TicketType } from "./board.ts";
+import type { TicketFields, TicketTokens, TicketType } from "./board.ts";
 import { columnLabel } from "./TicketBoard.tsx";
 import { fieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { MULTI_MAX } from "./multiAction.ts";
@@ -24,6 +24,7 @@ export interface Suggestion {
   title: string;
   fields: TicketFields;
   model: string;
+  tokens: TicketTokens | null;
 }
 export interface NewTicket {
   type: TicketType;
@@ -33,6 +34,7 @@ export interface NewTicket {
   intake: Mode;
   rawText?: string;
   suggestedType?: TicketType;
+  intakeTokens?: TicketTokens;
 }
 
 // A text kept for a manual entry: its first words as the title, the whole text in the type's first field.
@@ -116,7 +118,7 @@ export function NewTicketDialog({
         status,
         intake: isAuto ? "auto" : "manual",
         ...(text.trim() === "" ? {} : { rawText: text.trim() }),
-        ...(isAuto && suggestion !== null ? { suggestedType: suggestion.type } : {}),
+        ...(isAuto && suggestion !== null ? { suggestedType: suggestion.type, ...(suggestion.tokens === null ? {} : { intakeTokens: suggestion.tokens }) } : {}),
       },
       then,
     );

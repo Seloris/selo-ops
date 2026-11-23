@@ -2006,6 +2006,8 @@
   "workbench.ticket.pr": "PR",
   "workbench.ticket.noPr": "aucune",
   "workbench.ticket.history": "Historique",
+  "workbench.ticket.intakeTokens": "Analyse auto : {count} tokens",
+  "workbench.ticket.intakeTokensHint": "{total} tokens : {kinds}",
   "workbench.ticket.event.created": "Créé",
   "workbench.ticket.event.type": "Type",
   "workbench.ticket.event.status": "Statut",

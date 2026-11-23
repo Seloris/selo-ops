@@ -185,19 +185,35 @@ describe("tickets", () => {
   });
 
   describe("suggest (BR-03)", () => {
+    const TOKENS = { input: 1200, cacheRead: 0, cacheWrite: 4800, output: 150 };
     const suggest = (text: string) => request(ctx.app).post(`/v1/projects/${id}/tickets/suggest`).send({ text }).then((r) => r);
 
     it("answers the run's suggestion on « Modèle de saisie », Haiku while never set", async () => {
       // Act
       const pending = suggest("quand je fais un retour bug le compteur reste à 0");
       await expect.poll(() => ctx.todoRuns.length).toBe(1);
-      ctx.todoRuns[0]?.resolve({ answer: 'Voici : {"type":"bug","reason":"Un écart.","title":"Compteur à 0","fields":{"expected":"1","observed":"0"}}', model: "haiku", durationMs: 5, tokens: null });
+      ctx.todoRuns[0]?.resolve({ answer: 'Voici : {"type":"bug","reason":"Un écart.","title":"Compteur à 0","fields":{"expected":"1","observed":"0"}}', model: "haiku", durationMs: 5, tokens: TOKENS });
       const res = await pending;
 
       // Assert
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ type: "bug", reason: "Un écart.", title: "Compteur à 0", fields: { expected: "1", observed: "0" }, model: "haiku" });
+      expect(res.body).toEqual({ type: "bug", reason: "Un écart.", title: "Compteur à 0", fields: { expected: "1", observed: "0" }, model: "haiku", tokens: TOKENS });
       expect(ctx.todoRuns[0]?.input.model).toBe("haiku");
+    });
+
+    it("keeps the analysis' tokens on a ticket created in Auto, none on a manual one, refusing a negative count", async () => {
+      // Act
+      const auto = await create({ type: "bug", title: "Compteur à 0", intake: "auto", rawText: "le compteur reste à 0", suggestedType: "bug", intakeTokens: TOKENS });
+      const manual = await create({ type: "bug", title: "Compteur à 1" });
+      const manualWithTokens = await create({ type: "bug", title: "Compteur à 2", intake: "manual", intakeTokens: TOKENS });
+      const refused = await create({ type: "bug", title: "X", intake: "auto", intakeTokens: { ...TOKENS, output: -1 } });
+
+      // Assert
+      expect([auto.status, manual.status, manualWithTokens.status, refused.status]).toEqual([201, 201, 201, 400]);
+      const tickets = await list();
+      expect(tickets.find((t) => t.id === 1)?.intakeTokens).toEqual(TOKENS);
+      expect(tickets.find((t) => t.id === 2)?.intakeTokens).toBeUndefined();
+      expect(tickets.find((t) => t.id === 3)?.intakeTokens).toBeUndefined();
     });
 
     it("answers 502 suggest_failed on an answer out of shape", async () => {

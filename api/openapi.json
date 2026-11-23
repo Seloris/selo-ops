@@ -4845,6 +4845,9 @@
               }
             ]
           },
+          "intakeTokens": {
+            "$ref": "#/components/schemas/Tokens"
+          },
           "source": {
             "$ref": "#/components/schemas/TicketSource"
           },
@@ -5124,6 +5127,34 @@
           },
           "suggestedType": {
             "$ref": "#/components/schemas/TicketType"
+          },
+          "intakeTokens": {
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cacheRead": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cacheWrite": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "output": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "input",
+              "cacheRead",
+              "cacheWrite",
+              "output"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -5179,6 +5210,19 @@
           },
           "model": {
             "type": "string"
+          },
+          "tokens": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tokens"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
           }
         },
         "required": [
@@ -5186,7 +5230,8 @@
           "reason",
           "title",
           "fields",
-          "model"
+          "model",
+          "tokens"
         ]
       },
       "TicketSuggestInput": {

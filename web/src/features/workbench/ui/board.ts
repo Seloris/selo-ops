@@ -8,6 +8,7 @@ export type Ticket = components["schemas"]["Ticket"];
 export type TicketType = Ticket["type"];
 export type TicketStatus = Ticket["status"];
 export type TicketFields = Ticket["fields"];
+export type TicketTokens = NonNullable<Ticket["intakeTokens"]>;
 type LandedPr = components["schemas"]["LandedPr"];
 
 export const TICKET_TYPES: readonly TicketType[] = ["dev", "idea", "bug"];

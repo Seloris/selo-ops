@@ -1,0 +1,1 @@
+- Ajouté — Le détail d'un ticket saisi en Auto se termine par le nombre de tokens qu'a coûté son analyse automatique, le détail par type au survol ; un ticket sans analyse automatique n'affiche rien.

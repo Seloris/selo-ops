@@ -2,6 +2,7 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
+import { tokensSchema } from "../sessions/sessions.schema.js";
 import { SIZES } from "../todos/todos.file.js";
 
 // `ticket` BR-01: a project's tickets, `.planning/tickets.json` of its base checkout.
@@ -63,6 +64,8 @@ export const ticketSchema = z
     intake: z.enum(["auto", "manual", "import"]),
     rawText: z.string().nullable(),
     suggestedType: ticketTypeSchema.nullable(),
+    // The tokens of the analysis whose suggestion wrote it; optional so that tickets stored before it still parse.
+    intakeTokens: tokensSchema.optional(),
     source: ticketSourceSchema.nullable(),
     createdAt: z.string(),
     // `ticket` BR-06: handed to the dev agent, then the session that works on it.
@@ -89,6 +92,8 @@ const titleSchema = z
   .max(200)
   .regex(/^[^\r\n]*$/, "One line");
 
+const count = z.number().int().nonnegative();
+
 // `workbench` FR-46: a ticket created from « Nouveau ticket ».
 export const ticketInputSchema = z
   .strictObject({
@@ -99,6 +104,8 @@ export const ticketInputSchema = z
     intake: z.enum(["auto", "manual"]).optional(),
     rawText: z.string().trim().max(2000).optional(),
     suggestedType: ticketTypeSchema.optional(),
+    // The suggestion's tokens, sent back by the window that asked for it.
+    intakeTokens: z.strictObject({ input: count, cacheRead: count, cacheWrite: count, output: count }).optional(),
   })
   .meta({ id: "TicketInput" });
 export type TicketInput = z.infer<typeof ticketInputSchema>;
@@ -119,7 +126,7 @@ export type TicketPatch = z.infer<typeof ticketPatchSchema>;
 // `ticket` BR-03: the text typed in Auto.
 export const ticketSuggestBodySchema = z.strictObject({ text: z.string().trim().min(1).max(2000) }).meta({ id: "TicketSuggestInput" });
 export const ticketSuggestionSchema = z
-  .object({ type: ticketTypeSchema, reason: z.string(), title: z.string(), fields: ticketFieldsSchema, model: z.string() })
+  .object({ type: ticketTypeSchema, reason: z.string(), title: z.string(), fields: ticketFieldsSchema, model: z.string(), tokens: tokensSchema.nullable() })
   .meta({ id: "TicketSuggestion" });
 export type TicketSuggestion = z.infer<typeof ticketSuggestionSchema>;
 

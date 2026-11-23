@@ -25,7 +25,7 @@ const answerSchema = z.object({
 });
 
 // Anything but one object of that shape reads as no suggestion; the title kept to one line.
-export function parseSuggestion(answer: string, model: string): TicketSuggestion | null {
+export function parseSuggestion(answer: string, model: string): Omit<TicketSuggestion, "tokens"> | null {
   const json = /\{[\s\S]*\}/.exec(answer)?.[0];
   if (json === undefined) return null;
   try {

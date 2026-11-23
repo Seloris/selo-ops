@@ -5,6 +5,7 @@ import { appended, readTodos, writeTodos, type TodoItem } from "../features/todo
 // The demo never starts Claude Code: its estimator answers a fixed size after 2 s, long enough to show « Estimation… ».
 const DEMO_ESTIMATE_DELAY_MS = 2000;
 const INTAKE_MARK = intakePromptOf("").slice(0, 40);
+const DEMO_INTAKE_TOKENS = { input: 9, cacheRead: 12_480, cacheWrite: 3_215, output: 286 };
 const DEMO_SUGGESTION = JSON.stringify({
   type: "bug",
   reason: "Un comportement observé différent de l’attendu.",
@@ -25,7 +26,8 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
         const timer = setTimeout(() => {
           signal.removeEventListener("abort", onAbort);
           // `ticket` BR-03: Auto's suggestion, always a bug with its fiche, as the validated mockup shows it.
-          resolve({ answer: prompt.startsWith(INTAKE_MARK) ? DEMO_SUGGESTION : '{"size":"M","weekly":3,"fiveHour":30}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: null });
+          const isIntake = prompt.startsWith(INTAKE_MARK);
+          resolve({ answer: isIntake ? DEMO_SUGGESTION : '{"size":"M","weekly":3,"fiveHour":30}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: isIntake ? DEMO_INTAKE_TOKENS : null });
         }, delayMs);
         signal.addEventListener("abort", onAbort, { once: true });
       }),

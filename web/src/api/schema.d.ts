@@ -5697,6 +5697,7 @@ export interface components {
             intake: "auto" | "manual" | "import";
             rawText: string | null;
             suggestedType: components["schemas"]["TicketType"] & (string | null);
+            intakeTokens?: components["schemas"]["Tokens"];
             source: components["schemas"]["TicketSource"];
             createdAt: string;
             handedAt: string | null;
@@ -5753,6 +5754,12 @@ export interface components {
             intake?: "auto" | "manual";
             rawText?: string;
             suggestedType?: components["schemas"]["TicketType"];
+            intakeTokens?: {
+                input: number;
+                cacheRead: number;
+                cacheWrite: number;
+                output: number;
+            };
         };
         TicketPatch: {
             title?: string;
@@ -5768,6 +5775,7 @@ export interface components {
             title: string;
             fields: components["schemas"]["TicketFields"];
             model: string;
+            tokens: components["schemas"]["Tokens"] & (Record<string, never> | null);
         };
         TicketSuggestInput: {
             text: string;

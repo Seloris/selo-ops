@@ -8,6 +8,7 @@ import { ArchiveIcon, BugIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameI
 import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import { columnLabel } from "./TicketBoard.tsx";
 import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
+import { intakeTokensText } from "./ticketTokens.ts";
 import { TypeChip, typeLabel } from "./TicketParts.tsx";
 import { sizeBadge, SIZES, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
@@ -65,6 +66,7 @@ export function TicketDetail({
   const nowIndex = TRACK.indexOf(card.status);
   const age = (iso: string) => formatAge(now - new Date(iso).getTime(), AGE_UNITS);
   const isLaunch = (a: TicketAction) => a === "launchDev" || a === "launchFix";
+  const intakeTokens = intakeTokensText(ticket?.intakeTokens);
 
   return (
     <article className={styles.detail}>
@@ -249,6 +251,11 @@ export function TicketDetail({
               </li>
             ))}
           </ul>
+          {intakeTokens !== null && (
+            <p className={styles.muted} title={intakeTokens.hint}>
+              {intakeTokens.label}
+            </p>
+          )}
         </section>
       )}
     </article>

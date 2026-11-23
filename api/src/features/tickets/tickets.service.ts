@@ -278,6 +278,8 @@ export function createTicketService({
           intake: input.intake ?? "manual",
           rawText: input.rawText ?? null,
           suggestedType: input.suggestedType ?? null,
+          // BR-03: only a ticket created from a suggestion keeps its tokens.
+          ...(input.intakeTokens !== undefined && input.intake === "auto" && input.suggestedType !== undefined ? { intakeTokens: input.intakeTokens } : {}),
           history: [event("created", null, status)],
         });
         return { next: doc.next + 1, entries: [...doc.entries, ticket] };
@@ -364,10 +366,10 @@ export function createTicketService({
       const signal = AbortSignal.timeout(intakeTimeoutMs);
       estimateRuns.add(sessionId);
       try {
-        const { answer } = await runner.run({ cwd: tmpdir(), prompt: intakePromptOf(text), sessionId, signal, model });
+        const { answer, tokens } = await runner.run({ cwd: tmpdir(), prompt: intakePromptOf(text), sessionId, signal, model });
         const suggestion = parseSuggestion(answer, model);
         if (suggestion === null) throw new AppError(502, "suggest_failed", "The run answered out of shape");
-        return suggestion;
+        return { ...suggestion, tokens };
       } catch (error) {
         if (error instanceof AppError) throw error;
         if (signal.aborted) throw new AppError(504, "suggest_timeout", "No suggestion within 20 s");
