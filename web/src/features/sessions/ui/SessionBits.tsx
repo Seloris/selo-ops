@@ -168,14 +168,14 @@ export function AgentMark({ session }: { session: Session }) {
         <BugIcon />
       </span>
     );
-  // FR-129: the researcher's and the qa-tester's, in their own colours.
-  if (session.isResearcher)
+  // FR-129: a research's and a recette's, in their own colours.
+  if (session.isResearch)
     return (
       <span className={`${styles.monitor} ${styles.researcher}`}>
         <SearchIcon />
       </span>
     );
-  if (session.isQaTester)
+  if (session.isRecette)
     return (
       <span className={`${styles.monitor} ${styles.qaTester}`}>
         <CheckIcon />

@@ -1,0 +1,1 @@
+ALTER TABLE "qa_runs" ADD COLUMN "worktree" text;

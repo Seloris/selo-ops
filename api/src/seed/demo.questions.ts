@@ -4,7 +4,7 @@ import { createQuestionRepository } from "../features/questions/questions.reposi
 import type { Proposal } from "../features/questions/questions.schema.js";
 import type { Question } from "../features/questions/questions.table.js";
 
-// The demo never starts Claude Code: its questions are seeded, answered by ledger-api's researcher (asleep), which the
+// The demo never starts Claude Code: its questions are seeded, answered by a research session of ledger-api, which the
 // demo never wakes (the CLI mode is off).
 const DEMO_MODEL = "claude-sonnet-5-5";
 interface Tokens {
@@ -24,7 +24,7 @@ const columnsOf = (tokens: Tokens | null) => ({
 const proposal = (kind: Proposal["kind"], title: string, text: string, settled: Pick<Proposal, "status" | "settledAt"> = { status: "waiting", settledAt: null }): Proposal => ({ kind, title, text, bugId: null, ...settled });
 
 // The questions the browser tests read: an answered and a failed one on a blueprint, an answered one on all the specs, and
-// an answered one on the project kept without its tokens; the project's researcher's proposals under two of them.
+// an answered one on the project kept without its tokens; the proposals under two of them.
 export async function seedQuestions(db: Database, now: number, projectId: string, researcherId: string): Promise<void> {
   const repo = createQuestionRepository(db);
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);

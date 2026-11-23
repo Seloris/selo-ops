@@ -471,17 +471,17 @@ describe("« Agent » (sessions-live FR-108)", () => {
   const p = project("C--code-selo-ops", "C:/code/selo-ops");
   const agent = (overrides: Partial<Agent> = {}): Agent => ({ projectId: "selo-ops", targetId: "C--code-selo-ops", kind: "devAgent", sessionId: "dev-1", isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null, ...overrides });
 
-  it("offers the project's dev agent, researcher and qa-tester, then its bug monitor when it has one, named after the project", () => {
+  it("offers the project's dev agent, « Recherche » and « Recette », then its bug monitor when it has one, named after the project", () => {
     const choices = agentChoicesOf(p, [agent({ kind: "bugMonitor", sessionId: "mon-1" }), agent(), agent({ targetId: "other", sessionId: "x" })]);
     expect(choices.map((c) => [c.agent.kind, c.label, c.isReady])).toEqual([
       ["devAgent", "C--code-selo-ops/dev", true],
-      ["researcher", "C--code-selo-ops/researcher", true],
-      ["qaTester", "C--code-selo-ops/qa-tester", true],
+      ["researcher", "C--code-selo-ops/recherche", true],
+      ["qaTester", "C--code-selo-ops/recette", true],
       ["bugMonitor", "C--code-selo-ops/bug-monitor", true],
     ]);
   });
 
-  it("never greys the researcher nor the qa-tester, asleep or never started: their launch wakes them (FR-135, FR-136)", () => {
+  it("never greys « Recherche » nor « Recette »: each launch is a session of its own (FR-135, FR-136)", () => {
     const choices = agentChoicesOf(p, [agent({ kind: "researcher", sessionId: null, isEnabled: false })]);
     expect(choices.filter((c) => c.agent.kind !== "devAgent").map((c) => c.isReady)).toEqual([true, true]);
     expect(canStartUnder(simple({ agent: "researcher" }), choices)).toBe(true);

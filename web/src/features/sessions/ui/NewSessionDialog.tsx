@@ -64,7 +64,7 @@ import { ActionFailure } from "../data/actionFailure.ts";
 import type { Agent } from "../data/sessionView.ts";
 import { actionErrorText } from "./sessionText.ts";
 import { effectiveModel, launchModelOf, optionOf, pickedOrPreset, presetModelOptions, recapPreset, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
-import { isSleeperKind } from "./agentsStrip.ts";
+import { isTaskKind } from "./agentsStrip.ts";
 import { MULTI_MAX } from "../../workbench/ui/multiAction.ts";
 import { AttachButton, AttachmentDrop } from "./Attachments.tsx";
 import { useAttachments, type UploadAttachment } from "./useAttachments.ts";
@@ -235,12 +235,12 @@ export function NewSessionDialog({
     if (presetFor !== null || preset?.questions === undefined) setForm((f) => ({ ...f, questions: projectQuestions.questions }));
   }
 
-  // FR-135, FR-136: the researcher or the qa-tester chosen reduces the form to its text, started at once, without the recap.
-  const sleeper = form.agent !== null && isSleeperKind(form.agent) ? (agentChoices.find((c) => c.agent.kind === form.agent) ?? null) : null;
+  // FR-135, FR-136: « Recherche » or « Recette » chosen reduces the form to its text, started at once, without the recap.
+  const sleeper = form.agent !== null && isTaskKind(form.agent) ? (agentChoices.find((c) => c.agent.kind === form.agent) ?? null) : null;
   const [recetteMode, setRecetteMode] = useState<RecetteMode>("targeted");
   const [recetteModel, setRecetteModel] = useState<LaunchModel | undefined>(undefined);
   const [agentStart, setAgentStart] = useState<{ isPending: boolean; error: string | null }>({ isPending: false, error: null });
-  // `workbench` FR-41: the qa-tester's own model, sent only when the person changed it.
+  // `workbench` FR-41: « Modèle du qa-tester », sent only when the person changed it.
   const qaPreset = models && sleeper ? effectiveModel(sleeper.agent.model, models.sessionModel) : undefined;
   const agentText = form.request.trim();
   const isQa = sleeper?.agent.kind === "qaTester";
@@ -407,8 +407,8 @@ export function NewSessionDialog({
         {agentChoices.map((c) => {
           const kind = c.agent.kind;
           const isAwaited = awaited === kind;
-          // FR-108: the researcher and the qa-tester never greyed, yet off with FR-60's reasons, their launch waking them.
-          const off = isSleeperKind(kind) ? agents.off : c.isReady ? null : (agents.off ?? (kind === "bugMonitor" ? agents.monitorOff : null));
+          // FR-108: « Recherche » and « Recette » never greyed, yet off with FR-60’s reasons.
+          const off = isTaskKind(kind) ? agents.off : c.isReady ? null : (agents.off ?? (kind === "bugMonitor" ? agents.monitorOff : null));
           return (
             <button
               key={kind}
@@ -742,7 +742,7 @@ export function NewSessionDialog({
     </>
   );
 
-  // ---- The researcher or the qa-tester chosen (FR-135, FR-136) ----
+  // ---- « Recherche » or « Recette » chosen (FR-135, FR-136) ----
 
   const sleeperForm = sleeper && (
     <>

@@ -55,23 +55,20 @@ describe("agentEntriesOf (sessions-live FR-103)", () => {
     expect(entries[0]?.agent.kind).toBe("bugMonitor");
   });
 
-  it("reads « En veille » for a researcher switched off, « Désactivé » for a dev agent, « Jamais lancé » for one never started", () => {
+  it("reads « Disponible » for « Recherche » and « Recette », « Désactivé » for a dev agent, « Jamais lancé » for one never started", () => {
     // Act
     const entries = agentEntriesOf("p-ledger", [...three({ devAgent: { isEnabled: false } }), agent({ kind: "bugMonitor" })], []);
 
     // Assert
-    expect(entries.map((e) => e.state)).toEqual(["neverLaunched", "disabled", "asleep", "asleep"]);
+    expect(entries.map((e) => e.state)).toEqual(["neverLaunched", "disabled", "available", "available"]);
   });
 
-  it("reads « À valider » while a proposal waits, the researcher asleep, and counts it « à traiter »", () => {
-    // Arrange
-    const asleep = session({ id: "r1", isResearcher: true, isClosed: true, isStopped: true, proposalCount: 2 });
-
+  it("reads « À valider » on « Recherche » while a proposal of the project waits, counted « à traiter » on its research alone", () => {
     // Act
-    const [, researcher] = agentEntriesOf("p-ledger", three({ researcher: { sessionId: "r1", pendingProposals: 2 } }), [asleep]);
+    const [, researcher] = agentEntriesOf("p-ledger", three({ researcher: { pendingProposals: 2 } }), []);
 
     // Assert
-    expect(researcher).toMatchObject({ state: "to-validate", isTodo: true });
+    expect(researcher).toMatchObject({ state: "to-validate", isTodo: false });
   });
 
   it("reads its open session's state", () => {
@@ -81,24 +78,24 @@ describe("agentEntriesOf (sessions-live FR-103)", () => {
 });
 
 describe("stripSummary (sessions-live FR-128)", () => {
-  it("says « au calme » with the agents asleep", () => {
-    expect(stripSummary(agentEntriesOf("p-ledger", three(), []))).toBe("au calme · 2 en veille");
+  it("says « au calme » with nothing at work nor waiting", () => {
+    expect(stripSummary(agentEntriesOf("p-ledger", three(), []))).toBe("au calme");
   });
 
   it("counts those at work and those to validate", () => {
     // Arrange
-    const agents = three({ devAgent: { sessionId: "d1" }, researcher: { sessionId: "r1", pendingProposals: 1, isEnabled: true }, qaTester: { sessionId: "q1", isEnabled: true } });
-    const sessions = [session({ id: "d1", isDevAgent: true, state: "working" }), session({ id: "r1", isResearcher: true, proposalCount: 1 }), session({ id: "q1", isQaTester: true, state: "awaiting-answer" })];
+    const agents = three({ devAgent: { sessionId: "d1" }, researcher: { pendingProposals: 1 } });
+    const sessions = [session({ id: "d1", isDevAgent: true, state: "working" })];
 
     // Act / Assert
-    expect(stripSummary(agentEntriesOf("p-ledger", agents, sessions))).toBe("1 au travail · 2 à valider");
+    expect(stripSummary(agentEntriesOf("p-ledger", agents, sessions))).toBe("1 au travail · 1 à valider");
   });
 });
 
 describe("autoUnfoldOf (sessions-live FR-128)", () => {
   it("unfolds for an agent « à traiter »", () => {
-    const entries = agentEntriesOf("p-ledger", three({ researcher: { pendingProposals: 1 } }), []);
-    expect(autoUnfoldOf(entries, [])).toBe("researcher");
+    const sessions = [session({ id: "d1", isDevAgent: true, state: "awaiting-answer" })];
+    expect(autoUnfoldOf(agentEntriesOf("p-ledger", three({ devAgent: { sessionId: "d1" } }), sessions), sessions)).toBe("devAgent");
   });
 
   it("unfolds for a sub-session of the dev agent waiting on the person, at any depth", () => {
@@ -130,14 +127,14 @@ describe("fold choice (sessions-live FR-128)", () => {
 
 describe("agentName and agentHint (sessions-live FR-103, FR-132)", () => {
   it("names an agent after its project", () => {
-    expect(agentName("ledger", "qaTester")).toBe("ledger/qa-tester");
+    expect(agentName("ledger", "qaTester")).toBe("ledger/recette");
   });
 
-  it("gives the researcher's proposals, else how to wake it", () => {
+  it("gives « Recherche »'s proposals, else what a question does", () => {
     const [, waiting] = agentEntriesOf("p-ledger", three({ researcher: { pendingProposals: 2 } }), []);
     const [, asleep] = agentEntriesOf("p-ledger", three(), []);
     expect(agentHint(waiting!, NOW)).toBe("2 propositions attendent ton oui");
-    expect(agentHint(asleep!, NOW)).toBe("Réveille-le en lui posant une question");
+    expect(agentHint(asleep!, NOW)).toBe("Chaque question lance sa propre session de recherche");
   });
 
   it("gives the qa-tester's recette running, else its last one's counts", () => {

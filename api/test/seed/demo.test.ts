@@ -346,7 +346,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(Object.values(settings.values).every((v) => v === null)).toBe(true);
   });
 
-  it("seeds an answered and a failed question on a blueprint, the researcher's proposals two waiting and one settled of each outcome, and its asleep agents", async () => {
+  it("seeds an answered and a failed question on a blueprint, their proposals two waiting and one settled of each outcome, on a research session, and a recette session", async () => {
     // Arrange
     const app = await demoApp();
     const projects = projectsResponseSchema.parse((await request(app).get("/v1/projects")).body).projects;
@@ -358,16 +358,18 @@ describe("demo", { timeout: 30_000 }, () => {
     const listed = await request(app).get(`/v1/projects/${project?.id ?? ""}/questions`).query({ path: file });
     const all = questionsResponseSchema.parse((await request(app).get(`/v1/projects/${project?.id ?? ""}/questions`).query({ kind: "all" })).body).questions;
     const asked = await request(app).post(`/v1/projects/${project?.id ?? ""}/questions`).send({ path: file, preset: "explain" });
-    const agents = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body).agents;
+    const { agents, sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
 
     // Assert
     expect(project?.blueprints.map((b) => b.file)).toContain(file);
     expect(questionsResponseSchema.parse(listed.body).questions.map((q) => q.state).sort()).toEqual(["answered", "failed"]);
     expect(all.flatMap((q) => q.proposals.map((p) => p.status)).sort()).toEqual(["accepted", "accepted", "refused", "waiting", "waiting"]);
-    // The demo's CLI mode is off: no researcher wakes.
+    // The demo's CLI mode is off: no research starts.
     expect(asked.status).toBe(409);
-    expect(agents.find((a) => a.targetId === project?.id && a.kind === "researcher")).toMatchObject({ isEnabled: false, pendingProposals: 2 });
-    expect(agents.find((a) => a.targetId === harbor?.id && a.kind === "qaTester")).toMatchObject({ isEnabled: false, lastRecette: { state: "reported" } });
+    expect(agents.find((a) => a.targetId === project?.id && a.kind === "researcher")).toMatchObject({ sessionId: null, pendingProposals: 2 });
+    expect(sessions.filter((s) => s.isResearch).map((s) => s.pendingProposals)).toEqual([2]);
+    expect(sessions.filter((s) => s.isRecette)).toHaveLength(1);
+    expect(agents.find((a) => a.targetId === harbor?.id && a.kind === "qaTester")).toMatchObject({ sessionId: null, lastRecette: { state: "reported" } });
   });
 
   it("gives the stats every flow, two models, an undated part and weeks under all", async () => {

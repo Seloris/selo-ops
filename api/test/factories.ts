@@ -285,6 +285,7 @@ export function buildQaRun(overrides: Partial<QaRun> = {}): QaRun {
     outcome: null,
     isMalformed: false,
     report: null,
+    worktree: null,
     ...overrides,
   };
 }

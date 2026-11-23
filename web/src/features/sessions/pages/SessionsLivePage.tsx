@@ -1115,7 +1115,7 @@ export function SessionsLivePage() {
     return listed && entry ? () => openWorkbench(listed.id, "landings", entry.worktree) : null;
   };
 
-  // `researcher` BR-05: an agent « à traiter » whose session the block does not hold (a researcher asleep) counts too.
+  // An agent « à traiter » whose session the block does not hold counts too.
   const agentsTodoOutside = (b: Block) => strips.get(b.key)?.entries.filter((e) => e.isTodo && !b.sessions.some((s) => s.id === e.session?.id)).length ?? 0;
   const blockHeader = (b: Block, project: Project | undefined) => {
     if (b.kind === "project" && project) {

@@ -150,36 +150,27 @@ export const DEV_AGENT_REMINDER = `
 Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, you ask the person a question only through your question tool, never in your text, you never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered (it stays where you asked it), a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, and:
 ${DEV_AGENT_RULES}`;
 
-// `researcher` BR-01: its role and its name « {project}/researcher » (`session` BR-37).
-export const RESEARCHER_ROLE = "researcher";
-export const researcherNameOf = (project: string): string => `${project}/${RESEARCHER_ROLE}`;
-// `researcher` BR-03: the fenced block of its reply to a question, read by Selo Ops.
+// `researcher` BR-03: the fenced block of a research's reply, read by Selo Ops.
 export const RESEARCH_ANSWER_FENCE = "research-answer";
 
-// `researcher` BR-03: its first prompt; `isSeloOps`: Selo Ops' own project, the only one whose proposals may be « Bug ».
+// `researcher` BR-03: a research's instructions, before its question; `isSeloOps`: Selo Ops' own project, the only one
+// whose proposals may be « Bug ».
 export const researcherInstructionsOf = ({ isSeloOps }: { isSeloOps: boolean }): string =>
-  `Selo Ops' researcher instructions: you are this project's researcher (« ${RESEARCHER_ROLE} »), the person's one interlocutor for its questions and research. Selo Ops sends you the project's questions one at a time, each in its own prompt naming its id.
+  `Selo Ops' research instructions: you answer one question of the person about this project, given below with its id.
 - You only read and search: read and search the project's files, and search the web when the question needs it. Never write or edit a file, never start a session, never commit, never run a command that changes anything.
 - Answer in French, in Markdown, without preamble.
-- Your reply to a question ends with one fenced block \`\`\`${RESEARCH_ANSWER_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
+- Your reply ends with one fenced block \`\`\`${RESEARCH_ANSWER_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
   {"questionId": "{the question's id}", "answer": "Markdown: your answer", "proposals": [{"kind": ${isSeloOps ? `"development" | "idea" | "bug"` : `"development" | "idea"`}, "title": "…", "text": "…"}]}
   "proposals" is empty when the answer suffices. "development" when you found development to do (a change, a fix, a feature): its text states the work so that a developer can start it; else "idea" for an idea worth noting${isSeloOps ? `, or "bug" for a defect of Selo Ops or selo` : `; a defect of this project is a "development"`}. Selo Ops reads that block: a missing key, another id or another shape is a reply it cannot read.`;
 
-// `qa` BR-06: the qa-tester's role and name « {project}/qa-tester » (`session` BR-37).
-export const QA_TESTER_ROLE = "qa-tester";
-export const qaTesterNameOf = (project: string): string => `${project}/${QA_TESTER_ROLE}`;
-// Its first prompt, before its recette's when a recette wakes it.
-export const QA_TESTER_INSTRUCTIONS = `Selo Ops' qa-tester instructions: you are this project's qa-tester (« ${QA_TESTER_ROLE} »). Selo Ops sends you the project's recettes one at a time, each in its own prompt with its rules; you run each one alone to the end. Without a recette, reply in one short French line that you wait for one.`;
-
-// `qa` BR-01: a recette's name « {project}/qa » (`session` BR-37).
-export const QA_ROLE = "qa";
-export const qaNameOf = (project: string): string => `${project}/${QA_ROLE}`;
-export const QA_WORKTREE = "qa";
+// `qa` BR-03: the worktrees recettes run in, one per recette running at once, so their number is the cap (`qa` BR-01).
+export const QA_WORKTREES = ["qa", "qa-2"] as const;
+export type QaWorktree = (typeof QA_WORKTREES)[number];
 // `qa` BR-04: the fenced block of the report, read by Selo Ops from the recette's last message.
 export const QA_REPORT_FENCE = "qa-report";
 
-// `qa` BR-01 to BR-04: a recette's first prompt, selo's browser test, ` --worktree qa` last since `try` reads it at the end.
-export function qaCommandOf({ mode, request }: { mode: "targeted" | "free"; request: string | null }): string {
+// `qa` BR-01 to BR-04: a recette's first prompt, selo's browser test, ` --worktree {worktree}` last since `try` reads it at the end.
+export function qaCommandOf({ mode, request, worktree }: { mode: "targeted" | "free"; request: string | null; worktree: QaWorktree }): string {
   const what =
     mode === "targeted"
       ? `Recette « Ciblée »: test what the person's text below names, and nothing else.\nThe person's text:\n${request ?? ""}`
@@ -188,12 +179,12 @@ export function qaCommandOf({ mode, request }: { mode: "targeted" | "free"; requ
 
 The recette's rules, which come before the skill's own:
 - You run alone to the end: ask the person nothing (no question tool), edit no file of the project, commit nothing, start no session.
-- You test the base branch as committed (base_branch of selo.yaml), in the project's worktree « ${QA_WORKTREE} » (the option below), on its slot, never in the base checkout. Once in it, bring it to the base branch: git merge --ff-only refs/heads/{base branch}. If the person's text names another worktree of the project, that worktree wins over the option below: test it instead, as it is, entered in place of « ${QA_WORKTREE} ».
+- You test the base branch as committed (base_branch of selo.yaml), in the project's worktree « ${worktree} » (the option below), on its slot, never in the base checkout. Once in it, bring it to the base branch: git merge --ff-only refs/heads/{base branch}. If the person's text names another worktree of the project, that worktree wins over the option below: test it instead, as it is, entered in place of « ${worktree} ».
 - A check you cannot run (the app not starting, no test account, the slot busy past selo's wait, no browser, the worktree not brought up to date) is « Bloqué », its reason in « observed ».
 - Your last message ends with your report, right before the done footer: a summary in French, then one fenced block \`\`\`${QA_REPORT_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
   {"summary": "…", "checks": [{"title": "…", "verdict": "passed" | "failed" | "blocked", "steps": ["…"], "expected": "…", "observed": "…", "evidence": "Markdown: screenshots' paths, console errors, text read", "severity": "blocker" | "major" | "minor" | null}]}
   One check per thing tested; "severity" for a "failed" check only, null otherwise. Selo Ops reads that block: a missing key or another shape is a report it cannot read.
- --worktree ${QA_WORKTREE}`;
+ --worktree ${worktree}`;
 }
 
 // `workbench` FR-32: what a « KO » check hands the dev agent, within its work's 9 900 characters (`dev-agent` BR-10).

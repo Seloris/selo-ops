@@ -22,7 +22,7 @@ const WORK_COMMAND = /^\s*(?:\/selo-flow:grill\b[\s\S]*? — once settled, run w
 interface LaunchFlags {
   isDevAgent?: boolean;
   isBugMonitor?: boolean;
-  // `researcher` BR-01, `qa` BR-06: a sleeping agent's own launch, on its model (`session` BR-50).
+  // `researcher` BR-06, `qa` BR-01: a research's or a recette's launch, on its kind's model (`settings` BR-12, `session` BR-50).
   agent?: "researcher" | "qaTester";
   disallowedTools?: string[];
 }

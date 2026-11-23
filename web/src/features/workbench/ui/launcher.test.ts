@@ -18,11 +18,12 @@ describe("the launcher's agents (workbench FR-36)", () => {
     expect(pickedAgentOf(42, launcherKinds(true))).toBe("devAgent");
   });
 
-  it("greys an agent asleep, off, closed or never started, not one whose session is open", () => {
-    const open = { id: "dev-1", isArchived: false, isClosed: false, isStopped: false, state: "working", proposalCount: 0 } as unknown as Session;
+  it("greys an agent off, closed or never started, not one whose session is open, never « Recherche » nor « Recette »", () => {
+    const open = { id: "dev-1", isArchived: false, isClosed: false, isStopped: false, state: "working", pendingProposals: 0 } as unknown as Session;
     expect(isAgentGreyed(undefined, [])).toBe(true);
     expect(isAgentGreyed(agent({ sessionId: null }), [])).toBe(true);
-    expect(isAgentGreyed(agent({ kind: "researcher", isEnabled: false }), [])).toBe(true);
+    expect(isAgentGreyed(agent({ kind: "researcher", isEnabled: false }), [])).toBe(false);
+    expect(isAgentGreyed(agent({ kind: "devAgent", isEnabled: false, sessionId: "dev-1" }), [])).toBe(true);
     expect(isAgentGreyed(agent(), [])).toBe(true);
     expect(isAgentGreyed(agent(), [open])).toBe(false);
   });

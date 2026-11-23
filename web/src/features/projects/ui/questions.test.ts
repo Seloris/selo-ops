@@ -87,8 +87,8 @@ describe("failureText", () => {
     expect(failureText(question({ state: "failed", error: "interrupted" }))).toBe("Interrompue");
   });
 
-  it("words the researcher's failures", () => {
-    expect(failureText(question({ state: "failed", error: "malformed" }))).toBe("La réponse du researcher n’a pas la forme attendue");
+  it("words a research's failures", () => {
+    expect(failureText(question({ state: "failed", error: "malformed" }))).toBe("La réponse de la recherche n’a pas la forme attendue");
   });
 
   it("adds Claude Code's own words", () => {
@@ -98,7 +98,7 @@ describe("failureText", () => {
 
 describe("askErrorText", () => {
   it("says why a question was refused, in French", () => {
-    expect(askErrorText(409)).toBe("« Lancer les sessions en CLI » est désactivé : le researcher ne peut pas démarrer.");
+    expect(askErrorText(409)).toBe("« Lancer les sessions en CLI » est désactivé : la recherche ne peut pas démarrer.");
     expect(askErrorText(404)).toBe("Ce fichier n’est plus dans le projet.");
     expect(askErrorText(null)).toBe("Selo Ops ne répond pas.");
   });

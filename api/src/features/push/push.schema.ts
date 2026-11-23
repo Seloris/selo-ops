@@ -22,7 +22,7 @@ const sessionIds = z.array(z.string().min(1).max(200)).max(2_000);
 // app FR-05, FR-07, sessions-live FR-42: the states that notify, the flagged sessions and those of them whose switch is on.
 export const notifyChoiceSchema = z
   .object({
-    // `to-validate`: « Proposition à valider », a researcher whose proposal waits (`researcher` BR-05).
+    // `to-validate`: « Proposition à valider », a research whose proposal waits (`researcher` BR-05).
     states: z.array(z.union([sessionStateSchema, z.literal("to-validate")])).max(20),
     flagged: sessionIds,
     // Kept only for a flagged session or a kept agent (`dev-agent` BR-01, `researcher` BR-01).

@@ -5,7 +5,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { qaHandoffs, qaRuns } from "../../src/features/qa/qa.table.js";
 import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/qa.schema.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
-import { sessionArchives, sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildQaRun, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -56,7 +56,7 @@ describe("qa routes", () => {
     return run;
   };
 
-  // The qa-tester's session in the export, in `phase` on run `runId`, its transcript's last message of Claude `text`.
+  // A recette's own session in the export, in `phase` on run `runId`, its transcript's last message of Claude `text`.
   const qaTester = (runId: string, phase: ExportRun["phase"], text: string | null) => {
     const lines = text === null ? [] : [{ type: "assistant", timestamp: "2026-01-01T09:00:00.000Z", message: { id: `msg_${runId}`, role: "assistant", content: [{ type: "text", text }] } }];
     const transcriptPath = ctx.seed.transcript("qa-tester", LAUNCHED_SESSION_ID, [{ type: "user", timestamp: "2026-01-01T08:59:00.000Z", message: { role: "user", content: "/selo-flow:try" } }, ...lines]);
@@ -64,7 +64,7 @@ describe("qa routes", () => {
   };
 
   describe("POST /v1/projects/:id/qa-runs", () => {
-    it("wakes the qa-tester: started in auto mode in the checkout, named « {project}/qa-tester », the recette as its first prompt, and records it", async () => {
+    it("starts its own session: in auto mode in the checkout, the recette as its first prompt, testing in « qa », and records it", async () => {
       // Act
       const res = await launch({ mode: "targeted", request: "Le code promo du panier" });
 
@@ -76,12 +76,10 @@ describe("qa routes", () => {
       expect(started?.command.startsWith("/selo-flow:try Recette « Ciblée »")).toBe(true);
       expect(started?.command).toContain("Le code promo du panier");
       expect(started?.command.endsWith(" --worktree qa")).toBe(true);
-      expect(await ctx.db.select().from(sessionNames)).toEqual([expect.objectContaining({ sessionId: LAUNCHED_SESSION_ID, name: "ledger-api/qa-tester" })]);
       const rows = await ctx.db.select().from(qaRuns);
-      expect(rows).toEqual([expect.objectContaining({ agentSessionId: LAUNCHED_SESSION_ID, projectId, mode: "targeted", request: "Le code promo du panier", outcome: null })]);
+      expect(rows).toEqual([expect.objectContaining({ agentSessionId: LAUNCHED_SESSION_ID, sentFromRunId: null, projectId, mode: "targeted", request: "Le code promo du panier", outcome: null, worktree: "qa" })]);
       expect(rows[0]?.sessionId).not.toBe(LAUNCHED_SESSION_ID);
-      const [awake] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "awakeAgents"));
-      expect(awake?.value).toEqual({ [projectId]: ["qaTester"] });
+      expect(ctx.resumes).toEqual([]);
     });
 
     it("starts a free recette of the whole app, its 30 minutes in its prompt, with no request", async () => {
@@ -106,20 +104,28 @@ describe("qa routes", () => {
       expect(await ctx.db.select().from(sessionParents)).toEqual([]);
     });
 
-    it("refuses a second recette with 409 while one is « En cours »", async () => {
+    it("runs a second recette at once in « qa-2 », in a session of its own, and refuses a third with 409", async () => {
       // Arrange
+      let calls = 0;
+      ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: `bg-${String(++calls)}`, sessionId: `recette-${String(calls)}` }));
       await launch({ mode: "free" }).expect(201);
 
       // Act
-      const res = await launch({ mode: "free" });
+      const second = await launch({ mode: "targeted", request: "Le total" });
+      const third = await launch({ mode: "free" });
 
       // Assert
-      expect(res.status).toBe(409);
-      expect((res.body as ProblemDetails).code).toBe("qa_running");
-      expect(await ctx.db.select().from(qaRuns)).toHaveLength(1);
+      expect(second.status).toBe(201);
+      expect(ctx.launches[1]?.command.endsWith(" --worktree qa-2")).toBe(true);
+      expect(third.status).toBe(409);
+      expect((third.body as ProblemDetails).code).toBe("qa_running");
+      expect((await ctx.db.select().from(qaRuns)).map((r) => [r.agentSessionId, r.worktree]).sort()).toEqual([
+        ["recette-1", "qa"],
+        ["recette-2", "qa-2"],
+      ]);
     });
 
-    it("settles the recette from the qa-tester's reply, keeps its report, puts it back to sleep, and resumes it for the next one", async () => {
+    it("settles the recette from its session's reply, keeps its report, and frees its worktree for the next one", async () => {
       // Arrange
       await launch({ mode: "free" }).expect(201);
       qaTester("run-a", "turn-ended", reportText(REPORT));
@@ -133,10 +139,10 @@ describe("qa routes", () => {
       const runs = await list();
       const settled = runs.find((r) => r.request === null);
       expect(settled).toMatchObject({ sessionId: LAUNCHED_SESSION_ID, state: "reported", counts: { passed: 1, failed: 1, blocked: 1 } });
-      expect(runs.find((r) => r.request === "Le total")?.state).toBe("running");
-      expect(ctx.stops).toEqual(["bg-1234"]);
-      expect(ctx.resumes).toHaveLength(1);
-      expect(ctx.resumes[0]?.prompt).toContain("Le total");
+      expect(ctx.launches).toHaveLength(2);
+      expect(ctx.launches[1]?.command.endsWith(" --worktree qa")).toBe(true);
+      expect(ctx.stops).toEqual([]);
+      expect(ctx.resumes).toEqual([]);
       const body = qaRunDetailSchema.parse((await detail(settled?.id ?? "").expect(200)).body);
       expect(body.report?.checks).toHaveLength(3);
     });
@@ -154,7 +160,7 @@ describe("qa routes", () => {
       expect(run).toMatchObject({ state: "no-report", isMalformed: false });
     });
 
-    it("settles « Sans rapport » only once the qa-tester is missing from two reads in a row past the grace", async () => {
+    it("settles « Sans rapport » only once its session is missing from two reads in a row past the grace", async () => {
       // Arrange
       await launch({ mode: "free" }).expect(201);
       ctx.clock.set("2026-01-01T10:00:00.000Z");
@@ -194,15 +200,9 @@ describe("qa routes", () => {
 
     // `qa` BR-07, `workbench` FR-41: a recette naming a model.
     describe("its model", () => {
-      const NEW_QA = "7a4c2e91-5b3d-4f08-9c6a-1e2d3f4b5c6d";
       const setModel = (model: string | null) => request(ctx.app).put(`/v1/projects/${projectId}/agents/qaTester`).send({ model }).expect(204);
-      const settleFirst = async () => {
-        await launch({ mode: "free" }).expect(201);
-        qaTester("run-model", "turn-ended", reportText(REPORT));
-        await ctx.watch().tick();
-      };
 
-      it("starts the qa-tester on the model named, « Modèle du qa-tester » left as it is", async () => {
+      it("starts the recette on the model named, « Modèle du qa-tester » left as it is", async () => {
         // Act
         await launch({ mode: "free", model: "sonnet" }).expect(201);
 
@@ -220,58 +220,6 @@ describe("qa routes", () => {
 
         // Assert
         expect(ctx.launches.map((l) => l.model)).toEqual(["haiku"]);
-      });
-
-      it("resumes the qa-tester, with no option, for a recette naming its own model", async () => {
-        // Arrange
-        await setModel("haiku");
-        await settleFirst();
-
-        // Act
-        const res = await launch({ mode: "targeted", request: "Le total", model: "haiku" });
-        expect(res.status).toBe(201);
-
-        // Assert
-        expect(ctx.launches).toHaveLength(1);
-        expect(ctx.resumes).toHaveLength(1);
-        expect(Object.keys(ctx.resumes[0] ?? {}).sort()).toEqual(["cwd", "prompt", "sessionId"]);
-      });
-
-      it("starts a new qa-tester on another model than its own, the old one archived, never resumed with an option", async () => {
-        // Arrange
-        await settleFirst();
-        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9999", sessionId: NEW_QA }));
-
-        // Act
-        const res = await launch({ mode: "targeted", request: "Le total", model: "sonnet" });
-
-        // Assert
-        expect(res.status).toBe(201);
-        expect(ctx.resumes).toEqual([]);
-        expect(ctx.launches.map((l) => l.model)).toEqual(["opus", "sonnet"]);
-        const [state] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "qaTesters"));
-        expect(state?.value).toEqual({ [projectId]: { sessionId: NEW_QA, predecessors: [], model: "sonnet" } });
-        expect((await ctx.db.select().from(qaRuns)).find((r) => r.request === "Le total")?.agentSessionId).toBe(NEW_QA);
-        expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([LAUNCHED_SESSION_ID]);
-      });
-
-      it.each([
-        ["naming the agent's own model", { model: "opus" }],
-        ["naming none", {}],
-      ])("runs the recette after an override on the agent's own model again, %s: a new qa-tester, the override's archived", async (_name, body) => {
-        // Arrange
-        await launch({ mode: "free", model: "sonnet" }).expect(201);
-        qaTester("run-override", "turn-ended", reportText(REPORT));
-        await ctx.watch().tick();
-        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9999", sessionId: NEW_QA }));
-
-        // Act
-        await launch({ mode: "free", ...body }).expect(201);
-
-        // Assert
-        expect(ctx.resumes).toEqual([]);
-        expect(ctx.launches.map((l) => l.model)).toEqual(["sonnet", "opus"]);
-        expect((await ctx.db.select().from(sessionArchives)).map((a) => a.sessionId)).toEqual([LAUNCHED_SESSION_ID]);
       });
 
       it("refuses an unknown model with 400", async () => {

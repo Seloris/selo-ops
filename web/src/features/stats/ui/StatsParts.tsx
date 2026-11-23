@@ -172,7 +172,7 @@ export function TopSessions({ sessions, ageOf, onOpen }: { sessions: Stats["topS
   return (
     <ol className={styles.top}>
       {sessions.map((s) => {
-        const work = { isOutsideSelo: false, isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isResearcher: false, isQaTester: false, isLanding: false, flow: s.flow, skill: s.skill, mode: s.mode, substep: null, trail: [] };
+        const work = { isOutsideSelo: false, isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isResearch: false, isRecette: false, isLanding: false, flow: s.flow, skill: s.skill, mode: s.mode, substep: null, trail: [] };
         // `session` BR-53: a landing reads « Merge {worktree} », known here by its request alone.
         const request = mergeTitleOf(s.request) ?? runRequestText(s);
         return (

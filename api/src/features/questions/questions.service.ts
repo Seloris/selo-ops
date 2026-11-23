@@ -9,13 +9,13 @@ import { lastFencedBlockOf } from "../qa/qa.service.js";
 import { messageOf } from "../sessions/sessions.orchestrators.js";
 import type { Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
-import { quietly, READ_ONLY, type Sleepers } from "../sessions/sessions.sleepers.js";
+import { quietly, READ_ONLY } from "../sessions/sessions.agents.js";
 import { promptOf, type TargetKind } from "./questions.prompt.js";
 import type { QuestionOutcome, QuestionRepository, QuestionScope } from "./questions.repository.js";
 import { proposalKindSchema, type AskQuestion, type Proposal, type QuestionDto, type Research } from "./questions.schema.js";
 import type { Question } from "./questions.table.js";
 
-// `question` BR-04: unanswered this long into its turn, a question fails and the researcher is stopped.
+// `question` BR-04: unanswered this long into its turn, a question fails and its session is stopped.
 export const TURN_TIMEOUT_MS = 15 * 60_000;
 
 // `researcher` BR-03: its reply's fixed shape; a « Bug » outside Selo Ops reads as the « Développement » it is there.
@@ -69,7 +69,6 @@ const failure = (error: string, errorDetail: string | null, at: Date): QuestionO
 export function createQuestionService({
   questions,
   projects,
-  sleepers,
   launches,
   sessions,
   appSettings,
@@ -81,7 +80,6 @@ export function createQuestionService({
 }: {
   questions: QuestionRepository;
   projects: { questionTarget(id: string, path: string | null, isSpecs: boolean): QuestionTarget };
-  sleepers: Pick<Sleepers, "wake" | "sleep" | "recordedOf" | "replace">;
   launches: Pick<LaunchService, "launch">;
   sessions: Pick<SessionService, "lastExchange" | "stop">;
   appSettings: { isCliLaunch(): Promise<boolean> };
@@ -92,47 +90,70 @@ export function createQuestionService({
   seloOps: () => { id: string; name: string; folder: string } | null;
   clock: Clock;
 }) {
-  // One drive at a time per project: an ask and the watch's tick never send two questions.
-  const drives = new Map<string, Promise<void>>();
   // One settling at a time per question: its proposals are written back whole, and a double « Oui » hands its work once.
   const settlings = new Map<string, Promise<unknown>>();
 
-  // `researcher` BR-02: the oldest question « En file » sent to the researcher, woken, while none is « En cours » and it is
-  // not at work; one that cannot be sent fails, and the next one is tried.
-  const driveNow = async (projectId: string): Promise<void> => {
-    for (;;) {
-      // A running research holds it too: the researcher reads « En cours » meanwhile (`researcher` BR-06).
-      if ((await questions.listRunning()).some((q) => q.projectId === projectId)) return;
-      const next = await questions.oldestQueued(projectId);
-      if (next === undefined) return;
-      try {
-        const target = projects.questionTarget(projectId, next.path, next.targetKind === "specs");
-        const prompt = promptOf({ id: next.id, kind: next.targetKind as TargetKind, folder: target.root, path: next.path, preset: next.preset as "explain" | null, text: next.text });
-        const { sessionId, fromRunId } = await sleepers.wake(projectId, "researcher", prompt);
-        await questions.start(next.id, { agentSessionId: sessionId, sentFromRunId: fromRunId, startedAt: clock.now() });
-        return;
-      } catch (error) {
-        // Still answering a question deleted meanwhile, or a reply on its way: tried again on the next tick.
-        if (error instanceof ConflictError && (error.code === "agent_busy" || error.code === "reply_in_progress")) return;
-        await questions.finish(next.id, failure("agent-failed", messageOf(error), clock.now()));
-      }
+  // `researcher` BR-06: a question started as its own research session, in the project's checkout, read-only, on « Modèle
+  // du researcher »; one that cannot start fails.
+  // A question being started: the watch's tick never starts one an ask is starting.
+  const starting = new Set<string>();
+  const start = async (q: Question): Promise<void> => {
+    if (starting.has(q.id)) return;
+    starting.add(q.id);
+    try {
+      const target = projects.questionTarget(q.projectId, q.path, q.targetKind === "specs");
+      const prompt = promptOf({ id: q.id, kind: q.targetKind as TargetKind, folder: target.root, path: q.path, preset: q.preset as "explain" | null, text: q.text });
+      const launched = await launches.launch(
+        q.projectId,
+        { folder: target.root, command: `${researcherInstructionsOf({ isSeloOps: seloOps()?.id === q.projectId })}\n\n${prompt}`, title: q.text ?? q.path ?? "Question", isAutoMode: true },
+        { agent: "researcher", disallowedTools: READ_ONLY },
+      );
+      if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the research without naming its session");
+      await questions.start(q.id, { agentSessionId: launched.sessionId, sentFromRunId: null, startedAt: clock.now() });
+    } catch (error) {
+      await questions.finish(q.id, failure("agent-failed", messageOf(error), clock.now()));
+    } finally {
+      starting.delete(q.id);
     }
   };
-  const drive = (projectId: string): Promise<void> => {
-    const next = (drives.get(projectId) ?? Promise.resolve()).then(() => driveNow(projectId));
-    const kept = next.catch((error: unknown) => console.error("question not sent:", messageOf(error)));
-    drives.set(projectId, kept);
-    return kept;
+
+  const insertAndStart = async (projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch">): Promise<QuestionDto> => {
+    if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    const question: Question = {
+      id: randomUUID(),
+      projectId,
+      ...fields,
+      state: "queued",
+      answer: null,
+      error: null,
+      errorDetail: null,
+      model: null,
+      durationMs: null,
+      inputTokens: null,
+      cacheReadTokens: null,
+      cacheWriteTokens: null,
+      outputTokens: null,
+      runSessionId: null,
+      agentSessionId: null,
+      sentFromRunId: null,
+      startedAt: null,
+      proposals: [],
+      askedAt: clock.now(),
+      answeredAt: null,
+    };
+    await questions.insert(question);
+    await start(question);
+    return toDto((await questions.find(question.id)) ?? question);
   };
 
-  // `question` BR-04, `researcher` BR-03: the researcher's reply read once its turn ended, else a failure 15 minutes in.
+  // `question` BR-04, `researcher` BR-03: the research's reply read once its turn ended, else a failure 15 minutes in.
   const settle = async (q: Question, session: Session | undefined): Promise<boolean> => {
     const now = clock.now();
     const startedAt = q.startedAt ?? q.askedAt;
     const hasReplied = session !== undefined && session.runId !== q.sentFromRunId && ENDED.has(session.state);
     if (!hasReplied) {
       if (now.getTime() - startedAt.getTime() < TURN_TIMEOUT_MS) return false;
-      if (q.agentSessionId !== null) await quietly(sessions.stop(q.agentSessionId)).catch((error: unknown) => console.error("researcher not stopped:", messageOf(error)));
+      if (q.agentSessionId !== null) await quietly(sessions.stop(q.agentSessionId)).catch((error: unknown) => console.error("research not stopped:", messageOf(error)));
       await questions.finish(q.id, failure("timeout", null, now));
       return true;
     }
@@ -178,94 +199,24 @@ export function createQuestionService({
       return (await questions.list(projectId, scope)).map(toDto);
     },
 
-    // `question` BR-01, `researcher` BR-02: queued, then sent to the researcher, woken; refused while the CLI mode is off.
+    // `question` BR-01, `researcher` BR-06: each question its own research session, started at once; refused while the CLI
+    // mode is off.
     async ask(projectId: string, input: AskQuestion): Promise<QuestionDto> {
       const path = input.path ?? null;
       const target = projects.questionTarget(projectId, path, input.kind === "specs");
-      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      const question: Question = {
-        id: randomUUID(),
-        projectId,
-        targetKind: target.kind,
-        path,
-        preset: input.preset ?? null,
-        text: input.text ?? null,
-        state: "queued",
-        answer: null,
-        error: null,
-        errorDetail: null,
-        model: null,
-        durationMs: null,
-        inputTokens: null,
-        cacheReadTokens: null,
-        cacheWriteTokens: null,
-        outputTokens: null,
-        runSessionId: null,
-        isResearch: false,
-        agentSessionId: null,
-        sentFromRunId: null,
-        startedAt: null,
-        proposals: [],
-        askedAt: clock.now(),
-        answeredAt: null,
-      };
-      await questions.insert(question);
-      await drive(projectId);
-      return toDto((await questions.find(question.id)) ?? question);
+      return insertAndStart(projectId, { targetKind: target.kind, path, preset: input.preset ?? null, text: input.text ?? null, isResearch: false });
     },
 
-    // `researcher` BR-06: a question on the whole project sent to its own sub-session of the researcher, read-only, on
-    // « Modèle du researcher », the researcher started first when none is recorded, its switch left as it is.
+    // `researcher` BR-06: a question on the whole project, from the launcher (`sessions-live` FR-135).
     async research(projectId: string, input: Research): Promise<QuestionDto> {
-      const { root } = projects.questionTarget(projectId, null, false);
-      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
-      const researcherId = (await sleepers.recordedOf(projectId, "researcher")) ?? (await sleepers.replace(projectId, "researcher"));
-      const id = randomUUID();
-      const prompt = promptOf({ id, kind: "project", folder: root, path: null, preset: null, text: input.text });
-      const launched = await launches.launch(
-        projectId,
-        { folder: root, command: `${researcherInstructionsOf({ isSeloOps: seloOps()?.id === projectId })}\n\n${prompt}`, title: input.text, isAutoMode: true, parentSessionId: researcherId },
-        { agent: "researcher", disallowedTools: READ_ONLY },
-      );
-      if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the research without naming its session");
-      const now = clock.now();
-      const question: Question = {
-        id,
-        projectId,
-        targetKind: "project",
-        path: null,
-        preset: null,
-        text: input.text,
-        state: "running",
-        answer: null,
-        error: null,
-        errorDetail: null,
-        model: null,
-        durationMs: null,
-        inputTokens: null,
-        cacheReadTokens: null,
-        cacheWriteTokens: null,
-        outputTokens: null,
-        proposals: [],
-        answeredAt: null,
-        runSessionId: null,
-        isResearch: true,
-        agentSessionId: launched.sessionId,
-        sentFromRunId: null,
-        startedAt: now,
-        askedAt: now,
-      };
-      await questions.insert(question);
-      return toDto(question);
+      projects.questionTarget(projectId, null, false);
+      return insertAndStart(projectId, { targetKind: "project", path: null, preset: null, text: input.text, isResearch: true });
     },
 
-    // `question` BR-06: « En file », out of the queue; « En cours », its answer left unread.
-    // `researcher` BR-02: the researcher put back to sleep once the one it answered goes and none waits.
+    // `question` BR-06: its answer left unread when it is « En cours ».
     async remove(id: string): Promise<void> {
-      const q = await questions.find(id);
-      if (q === undefined) throw new NotFoundError("Question", id);
+      if ((await questions.find(id)) === undefined) throw new NotFoundError("Question", id);
       await questions.remove(id);
-      if (q.state === "running" && !q.isResearch && !(await questions.queuedProjectIds()).includes(q.projectId)) await sleepers.sleep(q.projectId, "researcher");
     },
 
     // `researcher` BR-04: « Oui » hands a « Développement » to the dev agent, notes an « Idée » or a « Bug »; « Non » refuses
@@ -309,21 +260,24 @@ export function createQuestionService({
       return counts;
     },
 
-    // On the watch's tick: each question « En cours » settled when its reply is there; then each project's next question
-    // sent, and the researcher put back to sleep once a question settled and none waits (`researcher` BR-02).
+    // `researcher` BR-05: the research sessions whose proposals wait, with their count.
+    async pendingBySession(): Promise<Map<string, number>> {
+      const counts = new Map<string, number>();
+      for (const q of await questions.listWithProposals()) {
+        const waiting = q.proposals.filter((p) => p.status === "waiting").length;
+        if (waiting > 0 && q.agentSessionId !== null) counts.set(q.agentSessionId, (counts.get(q.agentSessionId) ?? 0) + waiting);
+      }
+      return counts;
+    },
+
+    // On the watch's tick: each question « En cours » settled when its reply is there; a question still « En file » (asked
+    // before each one got its own session) started.
     watch() {
       return {
         async tick(list: SessionsResponse): Promise<void> {
           try {
-            const settledProjects = new Set<string>();
-            for (const q of await questions.listRunning()) {
-              const session = list.sessions.find((s) => s.id === q.agentSessionId);
-              // A research leaves the researcher's switch as it is (`researcher` BR-06).
-              if ((await settle(q, session)) && !q.isResearch) settledProjects.add(q.projectId);
-            }
-            const queued = new Set(await questions.queuedProjectIds());
-            for (const projectId of queued) await drive(projectId);
-            for (const projectId of settledProjects) if (!queued.has(projectId)) await sleepers.sleep(projectId, "researcher");
+            for (const q of await questions.listRunning()) await settle(q, list.sessions.find((s) => s.id === q.agentSessionId));
+            for (const q of await questions.listQueued()) await start(q);
           } catch (error) {
             console.error("questions failed:", messageOf(error));
           }

@@ -532,11 +532,15 @@
           "isDevAgent": {
             "type": "boolean"
           },
-          "isResearcher": {
+          "isResearch": {
             "type": "boolean"
           },
-          "isQaTester": {
+          "isRecette": {
             "type": "boolean"
+          },
+          "pendingProposals": {
+            "type": "integer",
+            "minimum": 0
           },
           "isLanding": {
             "type": "boolean"
@@ -928,8 +932,9 @@
           "isBugMonitor",
           "isBugAnalysis",
           "isDevAgent",
-          "isResearcher",
-          "isQaTester",
+          "isResearch",
+          "isRecette",
+          "pendingProposals",
           "isLanding",
           "landingOf",
           "landedBy",

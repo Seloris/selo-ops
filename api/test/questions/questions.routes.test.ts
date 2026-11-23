@@ -15,8 +15,8 @@ import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildExportBlueprint, buildExportSheet, buildProjectFile, buildQuestion, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
-// `question` BR-01 to BR-06, `researcher` BR-01 to BR-05: a question asked of a project, answered by its researcher (a
-// fake launcher here, never `claude`), its proposals settled by the person.
+// `question` BR-01 to BR-06, `researcher` BR-03 to BR-06: a question asked of a project, answered by its own research
+// session (a fake launcher here, never `claude`), its proposals settled by the person.
 
 const slash = (path: string) => path.replace(/\\/g, "/");
 const BLUEPRINT = ".planning/blueprints/2026-01-01-due-date.md";
@@ -57,7 +57,7 @@ describe("questions", () => {
   const tick = async () => ctx.watch().tick();
 
   describe("POST /v1/projects/{id}/questions", () => {
-    it("wakes the researcher: started in the checkout in auto mode, named « {project}/researcher », read-only, its instructions then the question as its first prompt", async () => {
+    it("starts its own research session: in the checkout, in auto mode, read-only, its instructions then the question as its first prompt", async () => {
       // Act
       const res = await ask({ path: BLUEPRINT, preset: "explain" });
 
@@ -68,12 +68,10 @@ describe("questions", () => {
       expect(ctx.launches).toHaveLength(1);
       const [started] = ctx.launches;
       expect(started).toMatchObject({ cwd: root, isAutoMode: true, disallowedTools: ["Edit", "Write", "NotebookEdit"] });
-      expect(started?.command.startsWith("Selo Ops' researcher instructions")).toBe(true);
+      expect(started?.command.startsWith("Selo Ops' research instructions")).toBe(true);
       expect(started?.command).toContain(`question ${question.id}`);
       expect(started?.command).toContain(BLUEPRINT);
       expect(started?.command).not.toContain('"bug"');
-      expect(await read("researchers")).toEqual({ [id]: { sessionId: RESEARCHER, predecessors: [] } });
-      expect(await read("awakeAgents")).toEqual({ [id]: ["researcher"] });
       expect(await rowOf(question.id)).toMatchObject({ state: "running", agentSessionId: RESEARCHER, sentFromRunId: null });
     });
 
@@ -103,16 +101,32 @@ describe("questions", () => {
       expect(ctx.launches).toHaveLength(0);
     });
 
-    it("queues a second question « En file » while the first one is « En cours »", async () => {
+    it("starts a second question at once in a session of its own while the first one runs", async () => {
       // Arrange
-      await ask({ text: "Première" }).expect(202);
+      let launched = 0;
+      ctx.answerLaunch(() => Promise.resolve({ id: null, sessionId: `research-${String((launched += 1))}` }));
+      const first = questionSchema.parse((await ask({ text: "Première" })).body);
 
       // Act
-      const res = await ask({ text: "Seconde" });
+      const second = questionSchema.parse((await ask({ text: "Seconde" })).body);
 
       // Assert
-      expect(questionSchema.parse(res.body).state).toBe("queued");
+      expect([first.state, second.state]).toEqual(["running", "running"]);
+      expect(ctx.launches).toHaveLength(2);
+      expect((await rowOf(first.id))?.agentSessionId).toBe("research-1");
+      expect((await rowOf(second.id))?.agentSessionId).toBe("research-2");
+    });
+
+    it("starts a question left « En file » from before on the watch's tick", async () => {
+      // Arrange
+      await createQuestionRepository(ctx.db).insert(buildQuestion({ projectId: id, text: "Ancienne", state: "queued" }));
+
+      // Act
+      await tick();
+
+      // Assert
       expect(ctx.launches).toHaveLength(1);
+      expect((await rowsOf())[0]).toMatchObject({ state: "running", agentSessionId: RESEARCHER });
     });
 
     it("fails the question « agent-failed » when the researcher cannot be started", async () => {
@@ -152,10 +166,9 @@ describe("questions", () => {
   });
 
   describe("the researcher's reply", () => {
-    it("answers the question from its fixed shape, with its proposals waiting, its model and tokens, then sends the next one", async () => {
+    it("answers the question from its fixed shape, with its proposals waiting, its model and tokens", async () => {
       // Arrange
       const first = questionSchema.parse((await ask({ text: "Première" })).body);
-      const second = questionSchema.parse((await ask({ text: "Seconde" })).body);
       const proposals = [{ kind: "development", title: "Ajouter un index", text: "Indexer les factures par date." }];
       researcher({ id: "run-a" }, answerText({ questionId: first.id, answer: "**Oui.**", proposals }));
 
@@ -169,13 +182,10 @@ describe("questions", () => {
         model: "claude-opus-5-5",
         proposals: [{ ...proposals[0], status: "waiting", settledAt: null, bugId: null }],
       });
-      expect(ctx.resumes).toHaveLength(1);
-      expect(ctx.resumes[0]).toMatchObject({ sessionId: RESEARCHER });
-      expect(ctx.resumes[0]?.prompt).toContain(`question ${second.id}`);
-      expect(await rowOf(second.id)).toMatchObject({ state: "running", sentFromRunId: "run-a" });
+      expect(ctx.resumes).toHaveLength(0);
     });
 
-    it("waits while the reply is not a later run of the researcher", async () => {
+    it("waits while the research session is at work", async () => {
       // Arrange
       const first = questionSchema.parse((await ask({ text: "Première" })).body);
       researcher({ id: "run-a", phase: "working" }, null);
@@ -187,7 +197,7 @@ describe("questions", () => {
       expect((await rowOf(first.id))?.state).toBe("running");
     });
 
-    it("puts the researcher back to sleep once no question waits", async () => {
+    it("neither resumes nor stops the research session once it answered", async () => {
       // Arrange
       const first = questionSchema.parse((await ask({ text: "Seule" })).body);
       researcher({ id: "run-a" }, answerText({ questionId: first.id, answer: "Fait.", proposals: [] }));
@@ -197,8 +207,8 @@ describe("questions", () => {
 
       // Assert
       expect((await rowOf(first.id))?.state).toBe("answered");
-      expect(await read("awakeAgents")).toEqual({});
-      expect(ctx.stops).toEqual(["bg-1234"]);
+      expect(ctx.resumes).toHaveLength(0);
+      expect(ctx.stops).toEqual([]);
     });
 
     it.each([
@@ -371,7 +381,7 @@ describe("questions", () => {
   });
 
   describe("« À valider »", () => {
-    it("counts the researcher's proposals waiting on its agent, and pushes « Proposition à valider » once", async () => {
+    it("counts the proposals waiting on the research session and on « Recherche », and pushes « Proposition à valider » once", async () => {
       // Arrange
       await request(ctx.app).put("/v1/notify").send({ states: ["to-validate"], flagged: [], notify: [] }).expect(200);
       await request(ctx.app).post("/v1/push/devices").send({ endpoint: "https://push.example.com/1", keys: { p256dh: "k", auth: "a" } }).expect((r) => expect(r.status).toBeLessThan(300));
@@ -386,8 +396,9 @@ describe("questions", () => {
       await watch.tick();
 
       // Assert
-      const agents = sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).agents;
-      expect(agents.find((a) => a.targetId === id && a.kind === "researcher")).toMatchObject({ sessionId: RESEARCHER, pendingProposals: 1 });
+      const listed = sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body);
+      expect(listed.sessions.find((s) => s.id === RESEARCHER)).toMatchObject({ isResearch: true, isRecette: false, pendingProposals: 1 });
+      expect(listed.agents.find((a) => a.targetId === id && a.kind === "researcher")).toMatchObject({ sessionId: null, pendingProposals: 1 });
       const pushed = ctx.pushes.filter((p) => JSON.stringify(p.payload).includes("Proposition à valider"));
       expect(pushed).toHaveLength(1);
     });
@@ -412,7 +423,7 @@ describe("questions", () => {
   });
 
   describe("DELETE /v1/questions/{id}", () => {
-    it("takes a queued question out of the queue", async () => {
+    it("deletes a question", async () => {
       // Arrange
       await ask({ text: "Première" }).expect(202);
       const second = questionSchema.parse((await ask({ text: "Seconde" })).body);
@@ -425,7 +436,7 @@ describe("questions", () => {
       expect((await rowsOf()).map((r) => r.text)).toEqual(["Première"]);
     });
 
-    it("deletes a running question, its answer left unread, and puts the researcher back to sleep when none waits", async () => {
+    it("deletes a running question, its answer left unread", async () => {
       // Arrange
       const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
       await request(ctx.app).delete(`/v1/questions/${first.id}`).expect(204);
@@ -436,7 +447,6 @@ describe("questions", () => {
 
       // Assert
       expect(await rowsOf()).toHaveLength(0);
-      expect(await read("awakeAgents")).toEqual({});
     });
 
     it("returns 404 for an unknown question", async () => {

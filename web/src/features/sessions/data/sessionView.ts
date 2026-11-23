@@ -2,9 +2,7 @@ import type { components } from "../../../api/schema.d.ts";
 
 // What the page derives from the API's list: order, buckets, filters, groups and counts. Pure: no React.
 
-// `proposalCount`: a researcher's proposals waiting for the person's yes (`researcher` BR-05), set from its agent by
-// `withProposals` when the list is read, so that every reader of the list agrees on « À valider ».
-export type Session = components["schemas"]["Session"] & { proposalCount?: number };
+export type Session = components["schemas"]["Session"];
 export type SessionWait = components["schemas"]["SessionWait"];
 export type Project = components["schemas"]["Project"];
 export type InstalledPlugin = components["schemas"]["InstalledPlugin"];
@@ -14,25 +12,24 @@ export type Grouping = "project" | "status" | "none";
 
 // `session` BR-02: what a session reads; an agent's own states (`dev-agent` BR-09, `bug-monitor` BR-13) stay on the page,
 // the API keeping its raw state for the rules that act on it (resume, events).
-export type ShownState = SessionState | "paused" | "waiting" | "asleep" | "to-validate";
+export type ShownState = SessionState | "paused" | "waiting" | "to-validate";
 
-type AgentFlags = "isBugMonitor" | "isDevAgent" | "isResearcher" | "isQaTester";
+type AgentFlags = "isBugMonitor" | "isDevAgent";
 
-// `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause », the researcher and the
-// qa-tester « En veille » (`researcher` BR-02); its open session whose turn ended, « En attente »; an error of its own
-// stays « Arrêtée »; `researcher` BR-05: a researcher whose proposal waits, « À valider » in place of the three resting ones.
-export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "proposalCount" | AgentFlags>): ShownState {
+// `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
+// ended, « En attente »; an error of its own stays « Arrêtée »; `researcher` BR-05: a research whose proposal waits,
+// « À valider » once its turn or its job is over.
+export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "isResearch" | "pendingProposals" | AgentFlags>): ShownState {
   const shown = agentOwnStateOf(s);
-  return s.isResearcher && (s.proposalCount ?? 0) > 0 && VALIDATABLE.has(shown) ? "to-validate" : shown;
+  return s.isResearch && s.pendingProposals > 0 && VALIDATABLE.has(shown) ? "to-validate" : shown;
 }
 
 // `researcher` BR-05: the states « À valider » replaces.
-export const VALIDATABLE: ReadonlySet<string> = new Set<ShownState>(["asleep", "paused", "waiting"]);
+const VALIDATABLE: ReadonlySet<string> = new Set<ShownState>(["turn-ended", "job-done", "awaiting-commit", "stopped"]);
 
 function agentOwnStateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | AgentFlags>): ShownState {
-  const isSleeper = s.isResearcher || s.isQaTester;
-  if (!s.isBugMonitor && !s.isDevAgent && !isSleeper) return s.state;
-  if (s.isStopped) return isSleeper ? "asleep" : "paused";
+  if (!s.isBugMonitor && !s.isDevAgent) return s.state;
+  if (s.isStopped) return "paused";
   return s.state === "turn-ended" && isOpen(s) ? "waiting" : s.state;
 }
 
@@ -50,7 +47,6 @@ export const STATE_ORDER: Record<ShownState, number> = {
   waiting: 10,
   "job-done": 11,
   paused: 12,
-  asleep: 13,
 };
 
 const BUCKET: Record<ShownState, Bucket> = {
@@ -65,7 +61,6 @@ const BUCKET: Record<ShownState, Bucket> = {
   "turn-ended": "rest",
   waiting: "rest",
   paused: "rest",
-  asleep: "rest",
   "job-done": "done",
 };
 
@@ -76,13 +71,13 @@ export const bucketOf = (state: ShownState): Bucket => BUCKET[state];
 export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
 export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClosed && !s.isArchived;
 // sessions-live FR-42: a project's agents are always pinned (FR-103).
-export const isAlwaysPinned = (s: Pick<Session, AgentFlags>) => s.isBugMonitor || s.isDevAgent || s.isResearcher || s.isQaTester;
+export const isAlwaysPinned = (s: Pick<Session, AgentFlags>) => s.isBugMonitor || s.isDevAgent;
 // sessions-live FR-42: a stored pin, or a session always pinned.
 export const isPinned = (s: Session, pinnedIds: ReadonlySet<string>) => isAlwaysPinned(s) || pinnedIds.has(s.id);
 // `session` BR-35, BR-36: a session Selo Ops launched that the export has not seen yet.
 export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
-// `session` BR-04; a researcher put to sleep (closed) whose proposal waits is « à traiter » too (`researcher` BR-05).
-export const isTodo = (s: Session) => (isOpen(s) || (!s.isArchived && (s.proposalCount ?? 0) > 0)) && bucketOf(stateOf(s)) === "todo";
+// `session` BR-04; a research done (closed) whose proposal waits is « à traiter » too (`researcher` BR-05).
+export const isTodo = (s: Session) => (isOpen(s) || (!s.isArchived && s.pendingProposals > 0)) && bucketOf(stateOf(s)) === "todo";
 
 // The age a row shows: since the archive for an archived session, since the last update otherwise.
 export const ageMs = (s: Session, now: number) => now - Date.parse(s.isArchived && s.archivedAt ? s.archivedAt : s.updatedAt);
@@ -378,21 +373,13 @@ export type AgentKind = Agent["kind"];
 export const AGENT_ORDER: readonly AgentKind[] = ["bugMonitor", "devAgent", "researcher", "qaTester"];
 
 // The kind of agent a session is, null for any other session.
-export const agentKindOfSession = (s: Pick<Session, AgentFlags>): AgentKind | null =>
-  s.isBugMonitor ? "bugMonitor" : s.isDevAgent ? "devAgent" : s.isResearcher ? "researcher" : s.isQaTester ? "qaTester" : null;
+export const agentKindOfSession = (s: Pick<Session, AgentFlags>): AgentKind | null => (s.isBugMonitor ? "bugMonitor" : s.isDevAgent ? "devAgent" : null);
 
 // Its place in FR-103's order, after every agent for any other session.
 export const agentRankOf = (s: Pick<Session, AgentFlags>) => {
   const kind = agentKindOfSession(s);
   return kind === null ? AGENT_ORDER.length : AGENT_ORDER.indexOf(kind);
 };
-
-// `researcher` BR-05: each researcher's session given its waiting proposals, read from its agent.
-export function withProposals<T extends { sessions: Session[]; agents: Agent[] }>(list: T): T {
-  const counts = new Map(list.agents.filter((a) => a.kind === "researcher" && a.sessionId !== null && a.pendingProposals > 0).map((a) => [a.sessionId, a.pendingProposals]));
-  if (counts.size === 0) return list;
-  return { ...list, sessions: list.sessions.map((s) => (counts.has(s.id) ? { ...s, proposalCount: counts.get(s.id) } : s)) };
-}
 
 // sessions-live FR-103: the agent a session is, undefined for any other session.
 export const agentOf = (s: Pick<Session, "id">, agents: Agent[]) => agents.find((a) => a.sessionId === s.id);

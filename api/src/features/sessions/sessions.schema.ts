@@ -165,9 +165,11 @@ export const sessionSchema = z
     isBugAnalysis: z.boolean(),
     // `dev-agent` BR-01: the session is a project's recorded dev agent, always pinned (sessions-live FR-42).
     isDevAgent: z.boolean(),
-    // `researcher` BR-01, `qa` BR-06: the session is a project's recorded researcher or qa-tester, always pinned.
-    isResearcher: z.boolean(),
-    isQaTester: z.boolean(),
+    // `session` BR-22: the session answers a question (`researcher` BR-06) or runs a recette (`qa` BR-01).
+    isResearch: z.boolean(),
+    isRecette: z.boolean(),
+    // `researcher` BR-05: a research's proposals waiting for the person's yes; 0 for any other session.
+    pendingProposals: z.number().int().nonnegative(),
     // `session` BR-47: Selo Ops launched the session as the landing of a worktree's work, and the session it lands, null
     // until the export shows it.
     isLanding: z.boolean(),
@@ -293,9 +295,9 @@ export const agentSchema = z
     isEnabled: z.boolean(),
     // `settings` BR-12: « default » while never set.
     model: agentModelSchema,
-    // `researcher` BR-04, BR-05: the researcher's proposals waiting for the person's yes; 0 for the other kinds.
+    // `researcher` BR-05: « Recherche »'s proposals waiting for the person's yes, the project's; 0 for the other kinds.
     pendingProposals: z.number().int().nonnegative(),
-    // sessions-live FR-132: the qa-tester's latest recette; null for the other kinds and before its first one.
+    // sessions-live FR-132: « Recette »'s latest, the project's; null for the other kinds and before its first one.
     lastRecette: z
       .object({
         mode: z.enum(["targeted", "free"]),

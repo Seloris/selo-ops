@@ -1,13 +1,13 @@
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
-import { AGENT_ORDER, agentKindOfSession, isOpen, isTodo, stateOf, VALIDATABLE, type Agent, type AgentKind, type Session, type ShownState } from "../data/sessionView.ts";
+import { AGENT_ORDER, agentKindOfSession, isOpen, isTodo, stateOf, type Agent, type AgentKind, type Session, type ShownState } from "../data/sessionView.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { age, toneOf } from "./sessionText.ts";
 
 // sessions-live FR-103, FR-128, FR-132: a project's agents under its « Agents » line. Pure: no React.
 
-const ROLES: Record<AgentKind, string> = { bugMonitor: "bug-monitor", devAgent: "dev", researcher: "researcher", qaTester: "qa-tester" };
+const ROLES: Record<AgentKind, string> = { bugMonitor: "bug-monitor", devAgent: "dev", researcher: "recherche", qaTester: "recette" };
 
-// sessions-live FR-103: « {projet}/dev », « {projet}/researcher »…, wherever an agent shows.
+// sessions-live FR-103: « {projet}/dev », « {projet}/recherche »…, wherever an agent or a destination shows.
 export const agentName = (projectName: string, kind: AgentKind) => `${projectName}/${ROLES[kind]}`;
 
 // sessions-live FR-98, FR-109, FR-129: each agent's stripe and tint, the class of the same name in the caller's module.
@@ -15,11 +15,12 @@ const KIND_CLASSES: Record<AgentKind, string> = { bugMonitor: "monitor", devAgen
 export const agentKindClass = (kind: AgentKind | null, styles: Readonly<Record<string, string>>) => (kind === null ? "" : (styles[KIND_CLASSES[kind]] ?? ""));
 export const agentClassOf = (s: Session, styles: Readonly<Record<string, string>>) => agentKindClass(agentKindOfSession(s), styles);
 
-// `researcher` BR-02, `qa` BR-06: the agents asleep by default.
-export const isSleeperKind = (kind: AgentKind) => kind === "researcher" || kind === "qaTester";
+// `researcher` BR-06, `qa` BR-01: « Recherche » and « Recette », the launcher's destinations beside the agents: no session,
+// switch nor reset of their own, each launch a session of its own.
+export const isTaskKind = (kind: AgentKind) => kind === "researcher" || kind === "qaTester";
 
-// What an agent's row reads: its open session's state, else its own.
-export type AgentState = ShownState | "disabled" | "neverLaunched" | "closed";
+// What an agent's row reads: its open session's state, else its own; « Disponible » for a destination.
+export type AgentState = ShownState | "disabled" | "neverLaunched" | "closed" | "available";
 
 export interface AgentEntry {
   agent: Agent;
@@ -30,17 +31,12 @@ export interface AgentEntry {
   isTodo: boolean;
 }
 
-// FR-103: its open session's state, else « En veille » for a researcher or a qa-tester switched off, « Désactivé »,
-// « Jamais lancé » or « Fermé »; « À valider » in place of « En veille », « En pause » or « En attente » while a proposal
-// waits (`researcher` BR-05).
+// FR-103: its open session's state, else « Désactivé », « Jamais lancé » or « Fermé »; a destination reads « À valider »
+// while a proposal of the project waits (`researcher` BR-05), else « Disponible ».
 export function agentStateOf(agent: Agent, session: Session | undefined): AgentState {
-  const state = agentOwnStateOf(agent, session);
-  return agent.kind === "researcher" && agent.pendingProposals > 0 && VALIDATABLE.has(state) ? "to-validate" : state;
-}
-
-function agentOwnStateOf(agent: Agent, session: Session | undefined): AgentState {
+  if (isTaskKind(agent.kind)) return agent.pendingProposals > 0 ? "to-validate" : "available";
   if (session !== undefined && isOpen(session)) return stateOf(session);
-  if (!agent.isEnabled) return isSleeperKind(agent.kind) ? "asleep" : "disabled";
+  if (!agent.isEnabled) return "disabled";
   return agent.sessionId === null ? "neverLaunched" : "closed";
 }
 
@@ -52,7 +48,8 @@ export function agentEntriesOf(projectKey: string, agents: readonly Agent[], ses
     .map((agent) => {
       const session = agent.sessionId === null ? undefined : sessions.find((s) => s.id === agent.sessionId && !s.isArchived);
       const state = agentStateOf(agent, session);
-      return { agent, session, state, isTodo: state === "to-validate" || (session !== undefined && isTodo(session)) };
+      // A destination's proposals count on their research sessions, never twice.
+      return { agent, session, state, isTodo: session !== undefined && isTodo(session) };
     });
 }
 
@@ -60,6 +57,7 @@ const STATE_KEYS: Partial<Record<AgentState, MessageKey>> = {
   disabled: "sessions.agent.disabled",
   neverLaunched: "sessions.agent.neverLaunched",
   closed: "sessions.agent.closed",
+  available: "sessions.agent.available",
 };
 
 // sessions-live FR-10: its open session's dot, amber while a proposal waits, else a hollow grey.
@@ -67,16 +65,11 @@ export const agentToneOf = (e: AgentEntry): DotTone => (e.state === "to-validate
 
 export const agentStateText = (state: AgentState) => t(STATE_KEYS[state] ?? (`sessions.state.${state}` as MessageKey));
 
-// FR-128: the folded line's summary, « au calme · 1 en veille », « 1 au travail · 2 à valider ».
+// FR-128: the folded line's summary, « au calme », « 1 au travail · 2 à valider ».
 export function stripSummary(entries: readonly AgentEntry[]): string {
   const working = entries.filter((e) => e.state === "working" || e.state === "starting").length;
-  const todo = entries.filter((e) => e.isTodo).length;
-  const asleep = entries.filter((e) => e.state === "asleep").length;
-  return [
-    working > 0 ? t("sessions.agents.working", { count: working }) : t("sessions.agents.calm"),
-    todo > 0 && t("sessions.agents.toValidate", { count: todo }),
-    asleep > 0 && t("sessions.agents.asleep", { count: asleep }),
-  ]
+  const todo = entries.filter((e) => e.isTodo || e.state === "to-validate").length;
+  return [working > 0 ? t("sessions.agents.working", { count: working }) : t("sessions.agents.calm"), todo > 0 && t("sessions.agents.toValidate", { count: todo })]
     .filter((part): part is string => typeof part === "string")
     .join(" · ");
 }
@@ -112,14 +105,10 @@ export const parseFolded = (value: unknown): string[] => (Array.isArray(value) ?
 export const toggleFolded = (folded: readonly string[], projectKey: string): string[] =>
   folded.includes(projectKey) ? folded.filter((k) => k !== projectKey) : [...folded, projectKey];
 
-// FR-132: the researcher's and the qa-tester's context line; the others' when no session of theirs is open. null: the
-// researcher at work with nothing waiting, its session's own line.
+// FR-132: « Recherche »'s and « Recette »'s context line; the agents' when no session of theirs is open.
 export function agentHint(entry: AgentEntry, now: number): string | null {
   const { agent, state } = entry;
-  if (agent.kind === "researcher") {
-    if (agent.pendingProposals > 0) return tn("sessions.agent.proposalsWaiting", agent.pendingProposals);
-    return entry.session !== undefined && isOpen(entry.session) ? null : t("sessions.agent.hintResearcher");
-  }
+  if (agent.kind === "researcher") return agent.pendingProposals > 0 ? tn("sessions.agent.proposalsWaiting", agent.pendingProposals) : t("sessions.agent.hintResearcher");
   if (agent.kind === "qaTester") {
     const last = agent.lastRecette;
     if (last === null) return t("sessions.agent.hintQa");

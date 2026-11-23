@@ -23,7 +23,6 @@ import {
   sortSessions,
   nestSessions,
   unfoldedSessions,
-  withProposals,
   type Project,
   type Session,
 } from "./sessionView.ts";
@@ -63,8 +62,9 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isBugMonitor: false,
     isBugAnalysis: false,
     isDevAgent: false,
-    isResearcher: false,
-    isQaTester: false,
+    isResearch: false,
+    isRecette: false,
+    pendingProposals: 0,
     isLanding: false,
     landingOf: null,
     landedBy: null,
@@ -992,49 +992,30 @@ describe("an agent's states (`dev-agent` BR-09, `bug-monitor` BR-13)", () => {
   });
 });
 
-describe("researcher and qa-tester (`researcher` BR-02, BR-05, sessions-live FR-09)", () => {
-  it("reads « En veille » for a researcher or a qa-tester Selo Ops stopped", () => {
-    expect(stateOf(buildSession({ isResearcher: true, state: "stopped", isStopped: true }))).toBe("asleep");
-    expect(stateOf(buildSession({ isQaTester: true, state: "stopped", isStopped: true }))).toBe("asleep");
-    expect(isTodo(buildSession({ isQaTester: true, state: "stopped", isStopped: true }))).toBe(false);
-  });
-
-  it("reads « À valider » for a researcher whose proposal waits, « à traiter » even asleep", () => {
+describe("research and recette sessions (`researcher` BR-05, sessions-live FR-09)", () => {
+  it("reads « À valider » for a research done whose proposal waits, « à traiter » even closed", () => {
     // Arrange
-    const asleep = buildSession({ isResearcher: true, state: "stopped", isStopped: true, isClosed: true, proposalCount: 1 });
+    const done = buildSession({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 1 });
 
     // Act / Assert
-    expect(stateOf(asleep)).toBe("to-validate");
-    expect(isTodo(asleep)).toBe(true);
-    expect(countsOf([asleep]).todo).toBe(1);
+    expect(stateOf(done)).toBe("to-validate");
+    expect(isTodo(done)).toBe(true);
+    expect(countsOf([done]).todo).toBe(1);
   });
 
-  it("keeps a researcher's other states over « À valider »: it replaces only « En veille », « En pause » and « En attente »", () => {
-    expect(stateOf(buildSession({ isResearcher: true, state: "working", proposalCount: 1 }))).toBe("working");
-    expect(stateOf(buildSession({ isResearcher: true, state: "awaiting-answer", proposalCount: 1 }))).toBe("awaiting-answer");
-    expect(stateOf(buildSession({ isResearcher: true, state: "turn-ended", proposalCount: 1 }))).toBe("to-validate");
-  });
-
-  it("gives each researcher's session its agent's waiting proposals", () => {
-    // Arrange
-    const list = {
-      sessions: [buildSession({ id: "r" }), buildSession({ id: "o" })],
-      agents: [{ projectId: "p", targetId: "t", kind: "researcher" as const, sessionId: "r", isEnabled: true, model: null, pendingProposals: 3, lastRecette: null }],
-    };
-
-    // Act
-    const { sessions } = withProposals(list);
-
-    // Assert
-    expect(sessions.map((s) => s.proposalCount)).toEqual([3, undefined]);
+  it("keeps a research's other states over « À valider », and never pins it", () => {
+    expect(stateOf(buildSession({ isResearch: true, state: "working", pendingProposals: 1 }))).toBe("working");
+    expect(stateOf(buildSession({ isResearch: true, state: "awaiting-answer", pendingProposals: 1 }))).toBe("awaiting-answer");
+    expect(stateOf(buildSession({ isResearch: true, state: "turn-ended", pendingProposals: 1 }))).toBe("to-validate");
+    expect(stateOf(buildSession({ isRecette: true, state: "stopped", isStopped: true }))).toBe("stopped");
+    expect(isAlwaysPinned(buildSession({ isResearch: true }))).toBe(false);
   });
 
   it("puts the agents' trees first in FR-103's order, then the others", () => {
     // Arrange
     const sessions = [
-      buildSession({ id: "q", isQaTester: true, state: "awaiting-answer" }),
-      buildSession({ id: "x", state: "awaiting-answer" }),
-      buildSession({ id: "r", isResearcher: true }),
+      buildSession({ id: "q", state: "awaiting-answer" }),
+      buildSession({ id: "m", isBugMonitor: true }),
       buildSession({ id: "d", isDevAgent: true, state: "turn-ended" }),
     ];
 
@@ -1042,7 +1023,7 @@ describe("researcher and qa-tester (`researcher` BR-02, BR-05, sessions-live FR-
     const [block] = groupSessions(sessions, "project", { projectIds: null, search: "" }, byId);
 
     // Assert
-    expect(ids(block!.sessions)).toEqual(["d", "r", "q", "x"]);
-    expect(isAlwaysPinned(sessions[0]!)).toBe(true);
+    expect(ids(block!.sessions)).toEqual(["m", "d", "q"]);
+    expect(isAlwaysPinned(sessions[1]!)).toBe(true);
   });
 });

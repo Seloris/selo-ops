@@ -62,14 +62,14 @@ const QA_TESTER_RUN = "e5b8a1c6-7f0d-4c25-9a69-1b4f2c7d5ea8";
 export async function seedQaRuns(db: Database, projectId: string, now: number, qaTesterId: string): Promise<void> {
   const runs = createQaRunRepository(db);
   const ago = (seconds: number) => new Date(now - seconds * 1000);
-  const legacy = { agentSessionId: null, sentFromRunId: null, outcome: null, isMalformed: false, report: null };
+  const legacy = { agentSessionId: null, sentFromRunId: null, outcome: null, isMalformed: false, report: null, worktree: null };
   await runs.save({ ...legacy, sessionId: QA_RUNNING, projectId, mode: "free", request: null, launchedAt: ago(600) });
   await runs.save({ ...legacy, sessionId: QA_REPORTED, projectId, mode: "free", request: null, launchedAt: ago(5400) });
   await runs.save({ ...legacy, sessionId: QA_MALFORMED, projectId, mode: "targeted", request: "Le code promo reste appliqué après un retour au panier", launchedAt: ago(9000) });
   await runs.save({ ...legacy, sessionId: QA_NO_REPORT, projectId, mode: "targeted", request: "Tester la connexion avec le compte livreur", launchedAt: ago(14400) });
   await runs.save({
     sessionId: QA_TESTER_RUN, projectId, mode: "targeted", request: "Le tri des arrêts suit l’ordre de passage", launchedAt: ago(2700),
-    agentSessionId: qaTesterId, sentFromRunId: null, outcome: "reported", isMalformed: false,
+    agentSessionId: qaTesterId, sentFromRunId: null, outcome: "reported", isMalformed: false, worktree: "qa",
     report: { summary: "Le tri des arrêts suit l’ordre de passage ; un KO mineur sur le libellé.", checks: [REPORT.checks[0]!, REPORT.checks[3]!] as QaCheck[] },
   });
   // The minor « KO » handed already, the others still to hand.

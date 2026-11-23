@@ -16,17 +16,18 @@ export interface QuestionRepository {
   list(projectId: string, scope: QuestionScope): Promise<Question[]>;
   find(id: string): Promise<Question | undefined>;
   insert(question: Question): Promise<void>;
-  // `researcher` BR-02: the project's oldest question « En file », and every question « En cours ».
-  oldestQueued(projectId: string): Promise<Question | undefined>;
+  // Every question « En cours », and those still « En file », oldest first (`researcher` BR-06).
   listRunning(): Promise<Question[]>;
-  queuedProjectIds(): Promise<string[]>;
+  listQueued(): Promise<Question[]>;
+  // `researcher` BR-06: the sessions that answered or answer a question, read as research sessions.
+  agentSessionIds(): Promise<Set<string>>;
   // Only a question still queued: one deleted meanwhile stays deleted.
   start(id: string, sent: Pick<Question, "agentSessionId" | "sentFromRunId" | "startedAt">): Promise<void>;
   // Only a question still queued or running: one deleted meanwhile stays deleted.
   finish(id: string, outcome: QuestionOutcome): Promise<void>;
   setProposals(id: string, proposals: Proposal[]): Promise<void>;
   // `researcher` BR-05: the answered questions with proposals.
-  listWithProposals(): Promise<Pick<Question, "projectId" | "proposals">[]>;
+  listWithProposals(): Promise<Pick<Question, "projectId" | "agentSessionId" | "proposals">[]>;
   remove(id: string): Promise<void>;
   // The session ids of the old headless runs, kept out of the sessions outside selo (`session` BR-12).
   runSessionIds(): Promise<Set<string>>;
@@ -57,10 +58,10 @@ export function createQuestionRepository(db: Database): QuestionRepository {
     insert: async (question) => {
       await db.insert(questions).values(question);
     },
-    oldestQueued: async (projectId) =>
-      (await db.select().from(questions).where(and(eq(questions.projectId, projectId), eq(questions.state, "queued"))).orderBy(asc(questions.askedAt)).limit(1))[0],
     listRunning: () => db.select().from(questions).where(and(eq(questions.state, "running"), isNotNull(questions.agentSessionId))),
-    queuedProjectIds: async () => [...new Set((await db.select({ projectId: questions.projectId }).from(questions).where(eq(questions.state, "queued"))).map((r) => r.projectId))],
+    listQueued: () => db.select().from(questions).where(eq(questions.state, "queued")).orderBy(asc(questions.askedAt)),
+    agentSessionIds: async () =>
+      new Set((await db.select({ id: questions.agentSessionId }).from(questions).where(isNotNull(questions.agentSessionId))).flatMap((r) => (r.id === null ? [] : [r.id]))),
     start: async (id, sent) => {
       await db
         .update(questions)
@@ -75,7 +76,7 @@ export function createQuestionRepository(db: Database): QuestionRepository {
     setProposals: async (id, proposals) => {
       await db.update(questions).set({ proposals }).where(eq(questions.id, id));
     },
-    listWithProposals: () => db.select({ projectId: questions.projectId, proposals: questions.proposals }).from(questions).where(eq(questions.state, "answered")),
+    listWithProposals: () => db.select({ projectId: questions.projectId, agentSessionId: questions.agentSessionId, proposals: questions.proposals }).from(questions).where(eq(questions.state, "answered")),
     remove: async (id) => {
       await db.delete(questions).where(eq(questions.id, id));
     },

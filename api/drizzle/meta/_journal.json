@@ -253,6 +253,13 @@
       "when": 1795262432098,
       "tag": "0035_question_research",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795422956410,
+      "tag": "0036_qa_run_worktree",
+      "breakpoints": true
     }
   ]
 }

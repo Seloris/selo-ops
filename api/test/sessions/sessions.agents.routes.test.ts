@@ -54,7 +54,7 @@ describe("agents", () => {
   };
 
   describe("GET /v1/sessions", () => {
-    it("lists each project's agents, the bug monitor in Selo Ops' own project alone, never launched, on by default but the researcher and qa-tester asleep", async () => {
+    it("lists each project's agents, the bug monitor in Selo Ops' own project alone, never launched, on by default, then « Recherche » and « Recette » with no session", async () => {
       // Arrange
       file(CHILD_ID, ledger, "working");
       file(NEXT_ID, seloOps, "working");
@@ -70,17 +70,17 @@ describe("agents", () => {
         expect.arrayContaining([
           row(anyKey, seloOpsId, "bugMonitor", true),
           row(anyKey, seloOpsId, "devAgent", true),
-          row(anyKey, seloOpsId, "researcher", false),
-          row(anyKey, seloOpsId, "qaTester", false),
+          row(anyKey, seloOpsId, "researcher", true),
+          row(anyKey, seloOpsId, "qaTester", true),
           row(ledgerKey, ledgerId, "devAgent", true),
-          row(ledgerKey, ledgerId, "researcher", false),
-          row(ledgerKey, ledgerId, "qaTester", false),
+          row(ledgerKey, ledgerId, "researcher", true),
+          row(ledgerKey, ledgerId, "qaTester", true),
         ]),
       );
       expect(listed).toHaveLength(7);
     });
 
-    it("gives the qa-tester its latest recette", async () => {
+    it("gives « Recette » the project's latest recette", async () => {
       // Arrange
       file(CHILD_ID, ledger, "working");
       await ctx.db.insert(qaRuns).values(buildQaRun({ projectId: ledgerId, agentSessionId: AGENT_ID, outcome: "reported", report: { summary: "ok", checks: [] } }));
@@ -209,42 +209,35 @@ describe("agents", () => {
     });
   });
 
-  describe("the researcher's and the qa-tester's switch (`researcher` BR-02, `qa` BR-06)", () => {
-    it("switched on, wakes the researcher on its own model with its instructions alone; switched off, stops it", async () => {
+  describe("« Recherche » and « Recette » (`researcher` BR-06, `qa` BR-01)", () => {
+    it("keeps their model, and has no switch nor reset: 404, nothing started", async () => {
       // Arrange
+      file(CHILD_ID, ledger, "working");
+
+      // Act
       await request(ctx.app).put(`/v1/projects/${ledgerId}/agents/researcher`).send({ model: "haiku" }).expect(204);
-
-      // Act
-      await toggle(ledgerId, "researcher", true).expect(204);
-      file(AGENT_ID, ledger, "turn-ended");
-      const on = await agents();
-      await toggle(ledgerId, "researcher", false).expect(204);
+      const toggled = await toggle(ledgerId, "qaTester", true);
+      const reseted = await reset(ledgerId, "researcher");
 
       // Assert
-      expect(ctx.launches).toHaveLength(1);
-      expect(ctx.launches[0]).toMatchObject({ model: "haiku", isAutoMode: true });
-      expect(ctx.launches[0]?.command.startsWith("Selo Ops' researcher instructions")).toBe(true);
-      expect(on.find((a) => a.targetId === ledgerId && a.kind === "researcher")).toMatchObject({ sessionId: AGENT_ID, isEnabled: true, model: "haiku" });
-      expect((await agents()).find((a) => a.targetId === ledgerId && a.kind === "researcher")?.isEnabled).toBe(false);
-      expect(ctx.stops).toEqual([AGENT_JOB]);
-    });
-
-    it("switched on, wakes the qa-tester with its instructions alone, on « Modèle des sessions » by default", async () => {
-      // Act
-      await toggle(ledgerId, "qaTester", true).expect(204);
-
-      // Assert
-      expect(ctx.launches[0]?.command.startsWith("Selo Ops' qa-tester instructions")).toBe(true);
-      expect(await read("awakeAgents")).toEqual({ [ledgerId]: ["qaTester"] });
-    });
-
-    it("refuses to reset the researcher while it sleeps", async () => {
-      // Act
-      const res = await reset(ledgerId, "researcher");
-
-      // Assert
-      expect(res.status).toBe(409);
+      expect((await agents()).find((a) => a.targetId === ledgerId && a.kind === "researcher")).toMatchObject({ sessionId: null, isEnabled: true, model: "haiku" });
+      expect(toggled.status).toBe(404);
+      expect(reseted.status).toBe(404);
       expect(ctx.launches).toHaveLength(0);
+    });
+
+    it("keeps the dev agent's model stored beside theirs", async () => {
+      // Arrange
+      file(CHILD_ID, ledger, "working");
+      await request(ctx.app).put(`/v1/projects/${ledgerId}/agents/qaTester`).send({ model: "opus" }).expect(204);
+      await request(ctx.app).put(`/v1/projects/${ledgerId}/agents/devAgent`).send({ model: "haiku" }).expect(204);
+
+      // Act
+      const listed = await agents();
+
+      // Assert
+      expect(listed.find((a) => a.targetId === ledgerId && a.kind === "devAgent")?.model).toBe("haiku");
+      expect(listed.find((a) => a.targetId === ledgerId && a.kind === "qaTester")?.model).toBe("opus");
     });
   });
 

@@ -1,7 +1,7 @@
 import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { Agent, Session } from "../data/sessionView.ts";
-import { agentName, isSleeperKind } from "./agentsStrip.ts";
+import { agentName, isTaskKind } from "./agentsStrip.ts";
 import { titleText } from "./sessionText.ts";
 import type { Questions } from "../../settings/ui/settingsForm.ts";
 import type { LaunchModel } from "../../settings/ui/launchModels.ts";
@@ -258,16 +258,16 @@ export interface AgentChoice {
   isReady: boolean;
 }
 
-// FR-108: the project's dev agent, researcher and qa-tester, then its bug monitor when it has one; an agent the list does
-// not hold yet (a project with no session listed) is offered never launched, so that it can be activated; the researcher
-// and the qa-tester are never greyed, their launch waking them (FR-135, FR-136).
+// FR-108: the project's dev agent, « Recherche » and « Recette », then its bug monitor when it has one; an agent the list
+// does not hold yet (a project with no session listed) is offered never launched, so that it can be activated;
+// « Recherche » and « Recette » are never greyed, each launch a session of its own (FR-135, FR-136).
 export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[]): AgentChoice[] {
   const own = (kind: AgentKind): Agent => agents.find((a) => a.targetId === project.id && a.kind === kind) ?? { projectId: "", targetId: project.id, kind, sessionId: null, isEnabled: true, model: "default", pendingProposals: 0, lastRecette: null };
   const hasMonitor = agents.some((a) => a.targetId === project.id && a.kind === "bugMonitor");
   return [own("devAgent"), own("researcher"), own("qaTester"), ...(hasMonitor ? [own("bugMonitor")] : [])].map((agent) => ({
     label: agentName(project.name, agent.kind),
     agent,
-    isReady: isSleeperKind(agent.kind) || (agent.sessionId !== null && agent.isEnabled),
+    isReady: isTaskKind(agent.kind) || (agent.sessionId !== null && agent.isEnabled),
   }));
 }
 
@@ -276,13 +276,13 @@ export function agentChoicesOf(project: ProjectOverview, agents: readonly Agent[
 export function parentOf(f: NewSessionForm, choices: readonly AgentChoice[]): Exchange | null {
   if (f.agent === null) return f.parent;
   // FR-135, FR-136: a research or a recette, never a sub-session the window starts.
-  if (isSleeperKind(f.agent)) return null;
+  if (isTaskKind(f.agent)) return null;
   const choice = choices.find((c) => c.agent.kind === f.agent);
   return choice?.isReady && choice.agent.sessionId !== null ? { sessionId: choice.agent.sessionId, label: choice.label } : null;
 }
 
 // FR-108: a sub-session asked of an agent waits for its session, so that it never starts as a session of its own.
-export const canStartUnder = (f: NewSessionForm, choices: readonly AgentChoice[]) => f.agent === null || isSleeperKind(f.agent) || parentOf(f, choices) !== null;
+export const canStartUnder = (f: NewSessionForm, choices: readonly AgentChoice[]) => f.agent === null || isTaskKind(f.agent) || parentOf(f, choices) !== null;
 
 // FR-134: the grill first, on a request (a blueprint resumed has none to grill), under the three pilot cards.
 const hasGrill = (f: NewSessionForm) => f.mode === "simple" && f.grill && isPilotCard(f.card) && f.resume?.kind !== "blueprint";

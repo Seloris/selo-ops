@@ -20,9 +20,11 @@ export function createdText(iso: string, now: number): string {
 export const stateLabel = (s: Session) => t(`sessions.state.${stateOf(s)}` as MessageKey);
 
 // `session` BR-22: an autonomous pilot reads « pilot autonome », an orchestrator (BR-39) « orchestrateur » whatever its flow,
-// a project's dev agent and the bug monitor's free run « agent ».
-function flowLabel(s: Pick<Session, "flow" | "mode" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearcher" | "isQaTester" | "isLanding">): string {
-  if (s.isDevAgent || s.isResearcher || s.isQaTester) return t("sessions.lane.agent");
+// a project's dev agent and the bug monitor's free run « agent », a research « recherche », a recette « recette ».
+function flowLabel(s: Pick<Session, "flow" | "mode" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "isLanding">): string {
+  if (s.isDevAgent) return t("sessions.lane.agent");
+  if (s.isResearch) return t("sessions.lane.research");
+  if (s.isRecette) return t("sessions.lane.recette");
   if (s.isOrchestrator) return t("sessions.lane.orchestrator");
   if (s.isLanding) return t("sessions.lane.landing");
   if (s.flow === "free") return t(s.isBugMonitor ? "sessions.lane.agent" : "sessions.lane.free");
@@ -36,7 +38,7 @@ export const LOOP_SUBSTEPS: ReadonlySet<string | null> = new Set([null, "code"])
 export const isIterating = (s: Pick<Session, "mode" | "substep" | "trail">): boolean =>
   s.mode === "iterate" && LOOP_SUBSTEPS.has(s.substep) && s.trail.every((e) => LOOP_SUBSTEPS.has(e.substep));
 
-type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearcher" | "isQaTester" | "isLanding" | "flow" | "skill" | "mode" | "substep" | "trail">;
+type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "isLanding" | "flow" | "skill" | "mode" | "substep" | "trail">;
 
 // `session` BR-22: the run's flow, then the skill running when it is another, or « itération » in a fastlane's loop;
 // a session outside selo (`session` BR-12) reads « hors selo ».
@@ -53,10 +55,13 @@ export const originLabel = (s: Pick<Session, "origin">): string | null => (s.ori
 const LANES: ReadonlySet<string> = new Set(["free", "fastlane", "blueprint", "pilot"]);
 
 // sessions-live FR-29: the type of work in its lane's colour, the help's, a mockup or a fastlane's loop in its flow's, an
-// orchestrator in the launch picker's, a dev agent's « agent » in the free lane's, a landing in cyan; neutral outside selo or for an unknown flow.
+// orchestrator in the launch picker's, a dev agent's « agent » in the free lane's, a landing in cyan, a research and a recette
+// in their own colours; neutral outside selo or for an unknown flow.
 export function laneColor(s: WorkOf): string | undefined {
   if (s.isOutsideSelo) return undefined;
   if (s.isDevAgent) return "var(--lane-free)";
+  if (s.isResearch) return "var(--researcher)";
+  if (s.isRecette) return "var(--qa-agent)";
   if (s.isOrchestrator) return "var(--lane-pilot)";
   if (s.isLanding) return "var(--lane-landing)";
   if (isIterating(s)) return "var(--lane-iterate)";
@@ -123,7 +128,7 @@ export function blockerTone(b: Session["blockers"][number]): DotTone {
 
 // sessions-live FR-10: one colour per meaning; a closed or archived session waits on nobody, whatever its state.
 export function toneOf(s: Session): DotTone {
-  // A closed researcher whose proposal waits is « à traiter » too (`researcher` BR-05).
+  // A closed research whose proposal waits is « à traiter » too (`researcher` BR-05).
   if (isTodo(s)) return s.state === "stopped" && stateOf(s) === "stopped" ? "danger" : "warn";
   if (!isOpen(s)) return "off";
   const state = stateOf(s);
@@ -150,7 +155,7 @@ export function awaitedOf(s: Session): Awaited | null {
   if (bucketOf(shown) !== "todo") return null;
   // `researcher` BR-05: its proposals wait for the person's yes.
   if (shown === "to-validate") {
-    const text = tn("sessions.agent.proposalsWaiting", s.proposalCount ?? 0);
+    const text = tn("sessions.agent.proposalsWaiting", s.pendingProposals);
     return { kind: "question", label: t("sessions.awaited.proposals"), text, full: text, isCode: false };
   }
   if (s.state === "awaiting-answer") {
@@ -214,7 +219,6 @@ export function calmText(s: Session): string {
   const state = stateOf(s);
   if (state === "waiting") return t("sessions.calm.waiting");
   if (state === "paused") return t("sessions.calm.paused");
-  if (state === "asleep") return t("sessions.calm.asleep");
   if (state === "turn-ended") return t("sessions.calm.turnEnded");
   if (s.state === "job-done") return t("sessions.calm.jobDone");
   return t("sessions.calm.none");

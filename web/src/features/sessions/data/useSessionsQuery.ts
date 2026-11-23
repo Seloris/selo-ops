@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, problemMessage } from "../../../api/client.ts";
-import { withProposals } from "./sessionView.ts";
 import { sessionsKeys } from "./sessionsKeys.ts";
 
 // sessions-live FR-02: the export is read again every 5 s.
@@ -15,7 +14,7 @@ export function useSessionsQuery({ inBackground = false }: { inBackground?: bool
     queryFn: async () => {
       const { data, error } = await api.GET("/v1/sessions");
       if (error !== undefined) throw new Error(problemMessage(error));
-      return withProposals(data);
+      return data;
     },
     refetchInterval: REFRESH_MS,
   });

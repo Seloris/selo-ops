@@ -45,7 +45,6 @@ import { createOutsideSessionReader } from "./features/sessions/sessions.outside
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
 import { createAgents, isAgentDisabled } from "./features/sessions/sessions.agents.js";
-import { createSleepers, sleeperIdsOf, sleepersByProjectOf } from "./features/sessions/sessions.sleepers.js";
 import { createDevAgents, devAgentIdsOf, devAgentsByProjectOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
@@ -143,6 +142,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const attachments = createAttachmentService({ dir: attachmentsDir });
   app.use(attachmentsRoutes({ attachments }));
   const questionRepository = createQuestionRepository(db);
+  const qaRunRepository = createQaRunRepository(db);
   const sessionLinks = createSessionLinkRepository(db);
   const sessionLaunches = createSessionLaunchRepository(db);
   const sessionNextLaunches = createSessionNextLaunchRepository(db);
@@ -186,6 +186,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     slots,
     landingReader,
     landingLinks: sessionLandings,
+    // `session` BR-22, `researcher` BR-05: the questions are reached at call time, once built.
+    tasks: async () => ({ research: await questionRepository.agentSessionIds(), recette: await qaRunRepository.agentSessionIds(), proposals: await questions.pendingBySession() }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(isProcessAlive === undefined ? {} : { isProcessAlive }),
     clock,
@@ -210,17 +212,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, folderOpener, clock });
   const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, clock });
 
-  // `researcher` BR-05: the questions and the agents are reached at call time, once built.
-  const push = createPushService({
-    appSettings,
-    devices: createPushDeviceRepository(db),
-    pusher,
-    keptAgents: async () => new Set([...(await sleeperIdsOf(appSettings, "researcher")), ...(await sleeperIdsOf(appSettings, "qaTester"))]),
-    toValidate: async () => {
-      const researchers = await sleepersByProjectOf(appSettings, "researcher");
-      return new Set([...(await questions.pendingProposals()).keys()].flatMap((projectId) => researchers[projectId] ?? []));
-    },
-  });
+  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
   app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
   app.use(buildsRoutes({ builds }));
@@ -239,18 +231,17 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(launchesRoutes({ launches }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER, pendingLands: (list) => land.pending(list) }, clock, debounce: eventDebounce });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });
-  const sleepers = createSleepers({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, sessions, seloOpsRoot: bugMonitor.root, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
   // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.
   const seloOps = () => {
     const id = projects.projectIdOf(bugMonitor.root);
     return id === null ? null : { id, name: projects.launchTarget(id, bugMonitor.root).name, folder: bugMonitor.root };
   };
-  const questions = createQuestionService({ questions: questionRepository, projects, sleepers, launches, sessions, appSettings, devAgents, ideas: todos, bugs, seloOps, clock });
+  const questions = createQuestionService({ questions: questionRepository, projects, launches, sessions, appSettings, devAgents, ideas: todos, bugs, seloOps, clock });
   app.use(questionsRoutes({ questions }));
-  const qa = createQaService({ projects, sessions, sleepers, runs: createQaRunRepository(db), handoffs: createQaHandoffRepository(db), devAgents, clock });
+  const qa = createQaService({ projects, sessions, launches, runs: qaRunRepository, handoffs: createQaHandoffRepository(db), devAgents, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
-  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, sleepers, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
+  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
   app.use(sessionsRoutes({ sessions, bugMonitor: bugMonitors, devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs, bugMonitor: bugMonitors }));
@@ -269,7 +260,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       if (projectId !== null) await agents.reset(projectId, "bugMonitor");
     });
     const devAgentWatch = devAgents.watch();
-    const sleeperWatch = sleepers.watch();
     const questionWatch = questions.watch();
     const qaWatch = qa.watch();
     return {
@@ -278,8 +268,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         const changed = await pushes.tick(list);
         // `dev-agent` BR-02, BR-05: its successor and its forgetting first, so that its events go to the right session.
         await devAgentWatch.tick(list);
-        // `researcher` BR-02, `qa` BR-06: the same for the researchers and qa-testers, then their answers and recettes.
-        await sleeperWatch.tick(list);
+        // `researcher` BR-06, `qa` BR-05: the researches' answers and the recettes' reports.
         await questionWatch.tick(list);
         await qaWatch.tick(list);
         await events.tick(list, changed);

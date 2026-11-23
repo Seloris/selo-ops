@@ -4568,8 +4568,9 @@ export interface components {
             isBugMonitor: boolean;
             isBugAnalysis: boolean;
             isDevAgent: boolean;
-            isResearcher: boolean;
-            isQaTester: boolean;
+            isResearch: boolean;
+            isRecette: boolean;
+            pendingProposals: number;
             isLanding: boolean;
             landingOf: string | null;
             landedBy: string | null;

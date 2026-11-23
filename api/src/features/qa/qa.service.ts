@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
-import { ConflictError, NotFoundError } from "../../shared/errors.js";
-import { QA_REPORT_FENCE, qaCommandOf, qaFixRequestOf, qaTesterNameOf } from "../launches/launches.prompt.js";
+import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import { QA_REPORT_FENCE, QA_WORKTREES, qaCommandOf, qaFixRequestOf } from "../launches/launches.prompt.js";
+import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import { presenceOf } from "../sessions/sessions.bugmonitor.js";
 import type { DevAgents } from "../sessions/sessions.devagents.js";
 import { messageOf } from "../sessions/sessions.orchestrators.js";
 import type { Agent, ConversationMessage, Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
-import type { Sleepers } from "../sessions/sessions.sleepers.js";
 import type { QaHandoffRepository, QaRunRepository } from "./qa.repository.js";
 import { QA_SEVERITIES, qaCheckSchema, type LaunchQa, type QaCheck, type QaRunDetail, type QaRunView } from "./qa.schema.js";
 import type { QaRun } from "./qa.table.js";
@@ -57,7 +57,7 @@ export function reportOf(messages: ConversationMessage[]): { report: QaReport | 
 const ENDED = new Set<Session["state"]>(["job-done", "stopped"]);
 // Still at work: no last message to read yet.
 const AT_WORK = new Set<Session["state"]>(["working", "starting"]);
-// `qa` BR-05, BR-06: the qa-tester's turn that ended, its reply there to read.
+// `qa` BR-05: the recette's turn that ended, its reply there to read.
 const REPLIED = new Set<Session["state"]>(["turn-ended", "job-done", "awaiting-commit", "stopped"]);
 // A just-launched session is listed only once its first run is in the export: unlisted, it is gone only past this.
 const UNLISTED_GRACE_MS = 5 * 60_000;
@@ -70,7 +70,7 @@ const countsOf = (report: QaReport | null) => {
 export function createQaService({
   projects,
   sessions,
-  sleepers,
+  launches,
   runs,
   handoffs,
   devAgents,
@@ -78,7 +78,7 @@ export function createQaService({
 }: {
   projects: Pick<ProjectService, "rootOf" | "launchTarget">;
   sessions: Pick<SessionService, "list" | "lastExchange">;
-  sleepers: Pick<Sleepers, "wake" | "sleep">;
+  launches: Pick<LaunchService, "launch">;
   runs: QaRunRepository;
   handoffs: QaHandoffRepository;
   devAgents: Pick<DevAgents, "handOff">;
@@ -87,7 +87,7 @@ export function createQaService({
   // The report of a session's state at one update: past recettes are polled every 5 s, their transcripts read once.
   // shortcut: never pruned, one entry per recette and update; upgrade if the API runs for months.
   const reports = new Map<string, { report: QaReport | null; isMalformed: boolean }>();
-  // One launch at a time per project, so that two clicks never send two recettes.
+  // One launch at a time per project, so that two clicks never take the same worktree.
   const launching = new Set<string>();
 
   const readNow = async (sessionId: string): Promise<{ report: QaReport | null; isMalformed: boolean }> => {
@@ -109,7 +109,7 @@ export function createQaService({
   };
 
   // `qa` BR-05: a well-formed report wins whatever the state; else « Sans rapport » once ended or gone for good, « En cours »
-  // otherwise. A qa-tester's recette reads what its settling kept (BR-06).
+  // otherwise. A recette with its session recorded reads what its settling kept.
   const viewOf = async (run: QaRun, session: Session | undefined): Promise<{ view: QaRunView; report: QaReport | null }> => {
     const base = { id: run.sessionId, sessionId: run.agentSessionId ?? run.sessionId, mode: run.mode, request: run.request, launchedAt: run.launchedAt.toISOString() };
     if (run.agentSessionId !== null) {
@@ -134,17 +134,26 @@ export function createQaService({
     viewOf(run, run.agentSessionId !== null ? undefined : (await sessions.list()).sessions.find((s) => s.id === run.sessionId));
 
   return {
-    // `qa` BR-01, BR-06: sent to the project's qa-tester, woken (started in the checkout, in auto mode, when it has none),
-    // one recette at a time per project; refused while the CLI mode is off.
+    // `qa` BR-01, BR-03: its own session, in the project's checkout, in auto mode, on « Modèle du qa-tester » or the model
+    // named (BR-07), testing in a worktree no running recette of the project holds; refused when both are held, or while the
+    // CLI mode is off (the launch's own refusal).
     async launch(projectId: string, input: LaunchQa) {
       const root = projects.rootOf(projectId);
-      if (launching.has(projectId) || (await runs.listUnsettled()).some((r) => r.projectId === projectId)) throw new ConflictError("qa_running", "A recette of this project is running");
+      if (launching.has(projectId)) throw new ConflictError("qa_running", "A recette of this project is starting");
       launching.add(projectId);
       try {
+        const held = new Set((await runs.listUnsettled()).filter((r) => r.projectId === projectId).map((r) => r.worktree ?? "qa"));
+        const worktree = QA_WORKTREES.find((w) => !held.has(w));
+        if (worktree === undefined) throw new ConflictError("qa_running", `${String(QA_WORKTREES.length)} recettes of this project are running`);
         const request = input.mode === "targeted" ? input.request : null;
-        const { sessionId, fromRunId } = await sleepers.wake(projectId, "qaTester", qaCommandOf({ mode: input.mode, request }), input.model);
-        await runs.save({ sessionId: randomUUID(), projectId, mode: input.mode, request, launchedAt: clock.now(), agentSessionId: sessionId, sentFromRunId: fromRunId, outcome: null, isMalformed: false, report: null });
-        return { id: null, sessionId, name: qaTesterNameOf(projects.launchTarget(projectId, root).name), folder: root };
+        const launched = await launches.launch(
+          projectId,
+          { folder: root, command: qaCommandOf({ mode: input.mode, request, worktree }), title: request ?? "Recette libre", isAutoMode: true, ...(input.model === undefined ? {} : { model: input.model }) },
+          { agent: "qaTester" },
+        );
+        if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the recette without naming its session");
+        await runs.save({ sessionId: randomUUID(), projectId, mode: input.mode, request, launchedAt: clock.now(), agentSessionId: launched.sessionId, sentFromRunId: null, outcome: null, isMalformed: false, report: null, worktree });
+        return launched;
       } finally {
         launching.delete(projectId);
       }
@@ -159,7 +168,7 @@ export function createQaService({
       return Promise.all(rows.map(async (row) => (await viewOf(row, byId.get(row.sessionId))).view));
     },
 
-    // sessions-live FR-132: each project's latest recette of its qa-tester.
+    // sessions-live FR-132: each project's latest recette.
     async lastRecettes(): Promise<Map<string, NonNullable<Agent["lastRecette"]>>> {
       const latest = new Map<string, NonNullable<Agent["lastRecette"]>>();
       for (const run of await runs.listOfAgents()) {
@@ -193,8 +202,8 @@ export function createQaService({
       }
     },
 
-    // `qa` BR-05, BR-06: on the watch's tick, each recette of a qa-tester settled once its reply ended, the session stopped
-    // or gone for good (missing two reads in a row past the grace), its report kept; then the qa-tester put back to sleep.
+    // `qa` BR-05: on the watch's tick, each recette settled once its reply ended, its session stopped or gone for good
+    // (missing two reads in a row past the grace), its report kept.
     watch() {
       const presences = new Map<string, ReturnType<typeof presenceOf>>();
       const presenceFor = (key: string) => presences.get(key) ?? presences.set(key, presenceOf(clock)).get(key)!;
@@ -203,7 +212,7 @@ export function createQaService({
           try {
             for (const run of await runs.listUnsettled()) {
               const session = list.sessions.find((s) => s.id === run.agentSessionId);
-              // Only its absence counts: an archived qa-tester is read as present.
+              // Only its absence counts: an archived session is read as present.
               const isMissing = presenceFor(run.sessionId).isForgotten(session && { isArchived: false }, false);
               const isGone = isMissing && clock.now().getTime() - run.launchedAt.getTime() >= UNLISTED_GRACE_MS;
               const hasReplied = session !== undefined && session.runId !== run.sentFromRunId && REPLIED.has(session.state);
@@ -211,7 +220,6 @@ export function createQaService({
               const read = hasReplied ? await readNow(session.id) : { report: null, isMalformed: false };
               await runs.settle(run.sessionId, { outcome: read.report === null ? "no-report" : "reported", isMalformed: read.isMalformed, report: read.report });
               presences.delete(run.sessionId);
-              await sleepers.sleep(run.projectId, "qaTester");
             }
           } catch (error) {
             console.error("recettes failed:", messageOf(error));

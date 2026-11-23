@@ -5,15 +5,16 @@ import type { Questions } from "../../settings/ui/settingsForm.ts";
 
 // `workbench` FR-36 to FR-41: the Dashboard Projet's launcher. Pure: no React.
 
-// FR-36: the project's agents, the bug monitor in Selo Ops' own project only (as FR-01 finds it).
+// FR-36: the project's dev agent, « Recherche » and « Recette », the bug monitor in Selo Ops' own project only (as FR-01
+// finds it).
 export const launcherKinds = (hasBugMonitor: boolean): AgentKind[] => ["devAgent", "researcher", "qaTester", ...(hasBugMonitor ? (["bugMonitor"] as const) : [])];
 
 // FR-36: the agent picked last on the project, kept in this browser.
 export const agentKeyOf = (projectId: string) => `selo-ops/workbench/launcher-agent/${projectId}`;
 export const pickedAgentOf = (stored: unknown, kinds: readonly AgentKind[]): AgentKind => kinds.find((k) => k === stored) ?? "devAgent";
 
-// FR-36: greyed while asleep, off, closed or never started (`sessions-live` FR-103), still chosen by a click.
-const GREYED: ReadonlySet<AgentState> = new Set(["asleep", "disabled", "neverLaunched", "closed"]);
+// FR-36: greyed while off, closed or never started (`sessions-live` FR-103), still chosen by a click.
+const GREYED: ReadonlySet<AgentState> = new Set(["disabled", "neverLaunched", "closed"]);
 export function isAgentGreyed(agent: Agent | undefined, sessions: readonly Session[]): boolean {
   if (agent === undefined) return true;
   const session = agent.sessionId === null ? undefined : sessions.find((s) => s.id === agent.sessionId && !s.isArchived);
@@ -35,5 +36,5 @@ export const devPresetOf = ({ voie, text, questions, grill }: { voie: SimpleCard
   grill: voie !== "orchestrate" && grill,
 });
 
-// FR-38, `sessions-live` FR-135: « Demander… » opens the window on the researcher, the text as its question.
+// FR-38, `sessions-live` FR-135: « Demander… » opens the window on « Recherche », the text as its question.
 export const researchPresetOf = (text: string): Partial<NewSessionForm> => ({ agent: "researcher", request: text });

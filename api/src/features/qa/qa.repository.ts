@@ -7,9 +7,11 @@ export interface QaRunRepository {
   // Newest first.
   listByProject(projectId: string): Promise<QaRun[]>;
   find(projectId: string, sessionId: string): Promise<QaRun | null>;
-  // `qa` BR-06: the qa-testers' recettes not settled yet, and all of theirs newest first.
+  // `qa` BR-05: the recettes with a session record not settled yet, and all of them newest first.
   listUnsettled(): Promise<QaRun[]>;
   listOfAgents(): Promise<QaRun[]>;
+  // The sessions of the recettes, read as recette sessions (`session` BR-22).
+  agentSessionIds(): Promise<Set<string>>;
   settle(sessionId: string, outcome: Pick<QaRun, "outcome" | "isMalformed" | "report">): Promise<void>;
 }
 
@@ -29,6 +31,8 @@ export function createQaRunRepository(db: Database): QaRunRepository {
     find: async (projectId, sessionId) => (await db.select().from(qaRuns).where(and(eq(qaRuns.projectId, projectId), eq(qaRuns.sessionId, sessionId))))[0] ?? null,
     listUnsettled: () => db.select().from(qaRuns).where(and(isNotNull(qaRuns.agentSessionId), isNull(qaRuns.outcome))),
     listOfAgents: () => db.select().from(qaRuns).where(isNotNull(qaRuns.agentSessionId)).orderBy(desc(qaRuns.launchedAt)),
+    agentSessionIds: async () =>
+      new Set((await db.select({ id: qaRuns.agentSessionId }).from(qaRuns).where(isNotNull(qaRuns.agentSessionId))).flatMap((r) => (r.id === null ? [] : [r.id]))),
     settle: async (sessionId, outcome) => {
       await db
         .update(qaRuns)

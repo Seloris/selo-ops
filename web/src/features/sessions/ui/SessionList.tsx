@@ -6,7 +6,7 @@ import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shar
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { AGENT_ORDER, agentOf, agentRankOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Agent, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
-import { agentClassOf, agentHint, agentKindClass, agentName, agentStateOf, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
+import { agentClassOf, agentHint, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { AgeLabel, AgentMark, AwaitedIcon, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
@@ -155,7 +155,7 @@ export function SessionList({
               <AgentMark session={s} />
               {titleText(s)}
             </span>
-            <RowContext session={s} now={now} hint={researcherHint(s, actions.agents.agents, now)} />
+            <RowContext session={s} now={now} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
@@ -351,8 +351,8 @@ function RowActions({ session: s, actions }: { session: Session; actions: Sessio
   );
 }
 
-// sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (`dev-agent` BR-02); the
-// researcher's opens its panel (FR-130).
+// sessions-live FR-103: an agent's row opens its session, else starts the dev agent switched on (`dev-agent` BR-02);
+// « Recherche »'s opens its panel (FR-130).
 const canOpen = (a: Agent) => a.sessionId !== null || a.kind === "researcher" || (a.kind === "devAgent" && a.isEnabled);
 
 // sessions-live FR-82: the state's dot, in its badge's place below 480 px of list.
@@ -365,26 +365,10 @@ function CompactDot({ session: s }: { session: Session }) {
   );
 }
 
-// sessions-live FR-132: the researcher's or the qa-tester's context line on its session's row, null for another session.
-function researcherHint(s: Session, agents: Agent[], now: number): string | null {
-  const agent = agentOf(s, agents);
-  if (agent === undefined || (agent.kind !== "researcher" && agent.kind !== "qaTester")) return null;
-  const state = agentStateOf(agent, s);
-  return agentHint({ agent, session: s, state, isTodo: false }, now);
-}
-
 // sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet;
-// FR-74: the time left of its oldest wait « en attente »; FR-132: `hint`, the researcher's or the qa-tester's own line when
-// nothing is awaited.
-function RowContext({ session, now, hint }: { session: Session; now: number; hint: string | null }) {
+// FR-74: the time left of its oldest wait « en attente ».
+function RowContext({ session, now }: { session: Session; now: number }) {
   const context = rowContext(session);
-  if (context.kind !== "awaited" && hint !== null) {
-    return (
-      <span className={`${styles.context} ${styles.calm}`}>
-        <span className={styles.text}>{hint}</span>
-      </span>
-    );
-  }
   if (context.kind === "awaited") {
     const { kind, text } = context.awaited;
     const left = session.waits.map((w) => timeLeft(w, now)).find((ms) => ms !== null);
