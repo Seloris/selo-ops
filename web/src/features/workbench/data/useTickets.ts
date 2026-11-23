@@ -1,0 +1,60 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, problemMessage } from "../../../api/client.ts";
+import type { components } from "../../../api/schema.d.ts";
+import { WorkbenchFailure, workbenchKeys } from "./useWorkbench.ts";
+
+// `workbench` FR-42 to FR-53, `ticket` BR-01 to BR-10: the board's tickets.
+
+type TicketInput = components["schemas"]["TicketInput"];
+type TicketPatch = components["schemas"]["TicketPatch"];
+const failureOf = (error: { code?: string }) => new WorkbenchFailure(error.code ?? null, problemMessage(error));
+export const ticketsKey = (projectId: string) => [...workbenchKeys.all, "tickets", projectId] as const;
+const ticketPath = (projectId: string, ticketId: number) => ({ params: { path: { id: projectId, ticketId: String(ticketId) } } });
+
+// FR-42: read again every 5 s; a failed refresh keeps the last ones read.
+export function useTicketsQuery(projectId: string) {
+  return useQuery({
+    queryKey: ticketsKey(projectId),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/projects/{id}/tickets", { params: { path: { id: projectId } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    refetchInterval: 5_000,
+  });
+}
+
+function useTicketMutation<V, R>(projectId: string, call: (variables: V) => Promise<{ data?: R; error?: { code?: string } }>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: V) => {
+      const { data, error } = await call(variables);
+      if (error !== undefined) throw failureOf(error);
+      return data as R;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ticketsKey(projectId) }),
+  });
+}
+
+export const useCreateTicketMutation = (projectId: string) =>
+  useTicketMutation(projectId, (body: TicketInput) => api.POST("/v1/projects/{id}/tickets", { params: { path: { id: projectId } }, body }));
+
+export const useUpdateTicketMutation = (projectId: string) =>
+  useTicketMutation(projectId, ({ ticketId, patch }: { ticketId: number; patch: TicketPatch }) => api.PATCH("/v1/projects/{id}/tickets/{ticketId}", { ...ticketPath(projectId, ticketId), body: patch }));
+
+export const useLaunchTicketMutation = (projectId: string) =>
+  useTicketMutation(projectId, (ticketId: number) => api.POST("/v1/projects/{id}/tickets/{ticketId}/launch", ticketPath(projectId, ticketId)));
+
+// FR-49: a research of its own on an idea, recorded on it.
+export const useResearchTicketMutation = (projectId: string) =>
+  useTicketMutation(projectId, (ticketId: number) => api.POST("/v1/projects/{id}/tickets/{ticketId}/research", ticketPath(projectId, ticketId)));
+
+// FR-47, `ticket` BR-03: Auto's suggestion; never cached.
+export const useSuggestTicketMutation = (projectId: string) =>
+  useMutation({
+    mutationFn: async (text: string) => {
+      const { data, error } = await api.POST("/v1/projects/{id}/tickets/suggest", { params: { path: { id: projectId } }, body: { text } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+  });

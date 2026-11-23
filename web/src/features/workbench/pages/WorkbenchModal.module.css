@@ -191,3 +191,47 @@
     padding-inline: 16px;
   }
 }
+
+/* workbench FR-42: the board, the width of the segments. */
+.boardContent {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 24px 24px;
+}
+
+/* workbench FR-48: a ticket's detail in the journal's place, wider, scrolling on its own. */
+.page[data-pane] {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 520px);
+}
+
+.pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 24px;
+  border-left: var(--border-width) solid var(--border);
+}
+
+/* Below 1100 px the detail takes the board's place. */
+@media (max-width: 1099px) {
+  .page[data-pane] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page[data-pane] .segments {
+    display: none;
+  }
+
+  .pane {
+    overflow: visible;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .boardContent,
+  .pane {
+    padding-inline: 16px;
+  }
+}

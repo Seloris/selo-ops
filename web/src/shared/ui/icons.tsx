@@ -680,3 +680,22 @@ export function WorkbenchIcon() {
     </svg>
   );
 }
+
+// An idea: a ticket of type « Idée » (workbench FR-43).
+export function BulbIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
+    </svg>
+  );
+}
+
+// What Claude suggested: a ticket's Auto intake (workbench FR-47).
+export function SparkIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
+    </svg>
+  );
+}

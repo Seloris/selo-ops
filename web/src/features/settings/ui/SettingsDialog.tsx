@@ -261,6 +261,14 @@ export function SettingsDialog({
             </Select>
             <span className={styles.desc}>{t("settings.orchestratorModel.desc")}</span>
           </div>
+          <div className={styles.model}>
+            <span className={styles.name}>{t("settings.ticketModel.label")}</span>
+            <Select aria-label={t("settings.ticketModel.label")} value={choices.ticketModel} onChange={(event) => setChoices((c) => ({ ...c, ticketModel: event.target.value === "sonnet" ? "sonnet" : "haiku" }))}>
+              <option value="haiku">{t("settings.ticketModel.haiku")}</option>
+              <option value="sonnet">{t("settings.ticketModel.sonnet")}</option>
+            </Select>
+            <span className={styles.desc}>{t("settings.ticketModel.desc")}</span>
+          </div>
         </fieldset>
         <fieldset className={styles.section}>
           <SectionHead label={t("settings.dictation.label")} when="now" />

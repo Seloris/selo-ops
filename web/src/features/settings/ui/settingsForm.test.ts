@@ -24,7 +24,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, ticketModel: "haiku" as const };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -119,6 +119,12 @@ describe("changesOf", () => {
     expect(initial).toMatchObject({ sessionModel: "opus", orchestratorModel: "default" });
     expect(changesOf(initial, { ...initial, sessionModel: null, orchestratorModel: "haiku" }, catalog)).toEqual({ seloOps: { sessionModel: null, orchestratorModel: "haiku" } });
     expect(changesOf(initial, { ...initial }, catalog)).toEqual({});
+  });
+
+  it("saves « Modèle de saisie » (`settings` BR-14)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial.ticketModel).toBe("haiku");
+    expect(changesOf(initial, { ...initial, ticketModel: "sonnet" }, catalog)).toEqual({ seloOps: { ticketModel: "sonnet" } });
   });
 
   it("saves the swap's combination, its default Ctrl+Tab as null (app FR-26, `settings` BR-13)", () => {

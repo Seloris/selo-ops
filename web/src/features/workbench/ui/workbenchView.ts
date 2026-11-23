@@ -2,19 +2,15 @@ import type { components } from "../../../api/schema.d.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 
 export type LandingEntry = components["schemas"]["LandingEntry"];
-export type Idea = components["schemas"]["Idea"];
 export type RunningLanding = components["schemas"]["LandingsResponse"]["runningLanding"];
 export type Tab = "landings" | "todos" | "ideas" | "qa" | "bugs";
 export type EntryStatus = "ready" | "landing" | "failed" | "orphan";
 export type SeloMode = "manual" | "supervised" | "auto";
 
-// `workbench` FR-01: « PR » on opening, and for an address naming no known segment (a former `?tab=queue` or
-// `?tab=changelog` too), or « Bugs » outside Selo Ops' own project (`hasBugs`, FR-17).
-export const tabOf = (value: string | null, hasBugs: boolean): Tab => (value === "todos" || value === "ideas" || value === "qa" || (value === "bugs" && hasBugs) ? value : "landings");
-
-// `workbench` FR-16: an idea goes to the project's dev agent (its session id, undefined while the sessions are not read
-// yet, which blocks nothing): none recorded, the button waits for one.
-export const handOffBlock = (devAgentId: string | null | undefined, project: string): string | null => (devAgentId === null ? t("workbench.handOff.noDevAgent", { project }) : null);
+// `workbench` FR-01: « Tableau » on opening and for any address but « Recette » (the former segments' names included,
+// their links opening the board).
+export type Segment = "board" | "qa";
+export const segmentOf = (value: string | null): Segment => (value === "qa" ? "qa" : "board");
 
 // `workbench` FR-01, FR-03: the address parameters that open a project's Dashboard Projet, on a segment or on an entry.
 export const workbenchParams = (projectId: string, tab: Tab, entry?: string): Record<string, string> => ({ atelier: projectId, tab, ...(entry === undefined ? {} : { entry }) });
@@ -76,23 +72,6 @@ export function relaunchAvailability(waiting: number, isLandingRunning: boolean,
 // `workbench` FR-04: « Demandé à l'agent dev » on a « Prêt » entry whose « Merger » was sent.
 export const isAsked = (e: Pick<LandingEntry, "status" | "isOrphan" | "isRequested">) => e.isRequested && statusOf(e) === "ready";
 
-const TITLE_MAX = 80;
-
-// `workbench` FR-08: its title, else its text cut.
-export const ideaTitle = (idea: Pick<Idea, "title" | "text">) =>
-  idea.title ?? (idea.text.length > TITLE_MAX ? `${idea.text.slice(0, TITLE_MAX - 1)}…` : idea.text);
-
-// `workbench` FR-03, FR-08: an idea's id in the address, from its date and words, so that a line added or removed above it
-// keeps it picked.
-export function ideaKey(idea: Pick<Idea, "date" | "scope" | "title" | "text">): string {
-  let hash = 5381;
-  for (const char of `${idea.scope ?? ""}|${idea.title ?? ""}|${idea.text}`) hash = ((hash * 33) ^ char.charCodeAt(0)) >>> 0;
-  return `${idea.date}-${hash.toString(36)}`;
-}
-
-// `workbench` FR-09: the request « Lancer » puts in the « Nouvelle session » window.
-export const ideaRequest = (idea: Pick<Idea, "title" | "text">) => (idea.title === null ? idea.text : `${idea.title} : ${idea.text}`);
-
 // `workbench` FR-10: every failure in the page's own words, by the problem's code.
 const REFUSALS: Record<string, MessageKey> = {
   not_found: "workbench.error.notFound",
@@ -128,6 +107,11 @@ const REFUSALS: Record<string, MessageKey> = {
   agent_unnamed: "workbench.error.agentUnnamed",
   qa_running: "workbench.error.qaRunning",
   agent_busy: "workbench.error.agentBusy",
+  tickets_unreadable: "workbench.error.ticketsUnreadable",
+  tickets_write_failed: "workbench.error.ticketsWriteFailed",
+  idea_not_accepted: "workbench.error.ideaNotAccepted",
+  suggest_failed: "workbench.error.suggestFailed",
+  suggest_timeout: "workbench.error.suggestTimeout",
 };
 
 export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");

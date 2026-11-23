@@ -45,8 +45,7 @@ export function ProjectLauncher({
   isPending,
   error,
   onNewSession,
-  onIdea,
-  onTodo,
+  onTicket,
   onDev,
   onAsk,
   onRecette,
@@ -61,16 +60,15 @@ export function ProjectLauncher({
   projectQuestions: Questions;
   // FR-41: each agent's own model, undefined while unread (no « Modèle » then).
   models: { claudeCodeModel: string | null; presetOf(kind: AgentKind): LaunchModel | undefined } | null;
-  // `sessions-live` FR-60's reason, disabling every button but « Idée » and « À faire ».
+  // `sessions-live` FR-60's reason, disabling every button but « Ticket ».
   block: string | null;
   // `settings` BR-05: « Moniteur de bugs » off, worded.
   monitorOff: string | null;
   isPending: boolean;
-  // The last refusal of « Idée » or « À faire », in the page's words.
   error: string | null;
   onNewSession(): void;
-  onIdea(text: string, onDone: () => void): void;
-  onTodo(text: string, onDone: () => void): void;
+  // FR-37: « Ticket » opens « Nouveau ticket » in Auto, the text in it.
+  onTicket(text: string, onDone: () => void): void;
   // `questions`: the one picked, null while untouched.
   onDev(choice: { voie: SimpleCard; questions: Questions | null; grill: boolean; text: string }, onDone: () => void): void;
   onAsk(text: string, onDone: () => void): void;
@@ -108,13 +106,16 @@ export function ProjectLauncher({
     setOpen(true);
   };
 
+  // FR-36: « Recherche » and « Recette » are destinations, square tiles never greyed.
+  const isDest = (kind: AgentKind) => kind === "researcher" || kind === "qaTester";
   const avatar = (a: LauncherAgent, isNamed: boolean) => (
     <button
       key={a.kind}
       type="button"
       className={`${styles.agent} ${styles[KIND_CLASSES[a.kind]] ?? ""}`}
       data-named={isNamed || undefined}
-      data-greyed={a.isGreyed || undefined}
+      data-dest={isDest(a.kind) || undefined}
+      data-greyed={(a.isGreyed && !isDest(a.kind)) || undefined}
       aria-pressed={a.kind === picked}
       aria-label={isNamed ? undefined : a.label}
       title={a.label}
@@ -243,7 +244,8 @@ export function ProjectLauncher({
     <div className={shown ? styles.open : styles.rest}>
       {!shown && (
         <div className={styles.avatars} role="group" aria-label={t("workbench.launcher.agent")}>
-          {agents.map((a) => avatar(a, false))}
+          {agents.filter((a) => !isDest(a.kind)).map((a) => avatar(a, false))}
+          <span className={styles.dests}>{agents.filter((a) => isDest(a.kind)).map((a) => avatar(a, false))}</span>
         </div>
       )}
       <div className={styles.fieldBox}>
@@ -261,7 +263,11 @@ export function ProjectLauncher({
           <div className={styles.agentLine}>
             <span className={styles.agentLabel}>{t("workbench.launcher.agent")}</span>
             <div className={styles.agents} role="group" aria-label={t("workbench.launcher.agent")}>
-              {agents.map((a) => avatar(a, true))}
+              {agents.filter((a) => !isDest(a.kind)).map((a) => avatar(a, true))}
+            </div>
+            <span className={styles.agentLabel}>{t("workbench.launcher.session")}</span>
+            <div className={styles.agents} role="group" aria-label={t("workbench.launcher.session")}>
+              {agents.filter((a) => isDest(a.kind)).map((a) => avatar(a, true))}
             </div>
           </div>
           <div className={styles.actions}>
@@ -269,11 +275,9 @@ export function ProjectLauncher({
             {hint !== null && <span className={styles.hint}>{hint}</span>}
             {picked === "devAgent" && (
               <div className={styles.quick}>
-                <Button size="sm" disabled={!hasText || isPending} onClick={() => onIdea(trimmed, done)}>
-                  {t("workbench.multi.idea")}
-                </Button>
-                <Button size="sm" disabled={!hasText || isPending} onClick={() => onTodo(trimmed, done)}>
-                  {t("workbench.multi.todo")}
+                <Button size="sm" disabled={!hasText || isPending} title={t("workbench.launcher.ticketHint")} onClick={() => onTicket(trimmed, done)}>
+                  <PlusIcon />
+                  {t("workbench.launcher.ticket")}
                 </Button>
               </div>
             )}

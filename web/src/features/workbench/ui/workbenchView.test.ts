@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, relaunchAvailability, statusOf, tabOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, isAsked, landAvailability, launchAvailability, relaunchAvailability, segmentOf, statusOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -8,35 +8,11 @@ describe("workbenchParams (workbench FR-01, FR-03)", () => {
   });
 });
 
-describe("handOffBlock (workbench FR-16)", () => {
-  it("blocks the hand-off only while the project has no dev agent", () => {
-    expect(handOffBlock(null, "ledger")).toBe("Démarre l'agent dev du projet (ledger/dev dans Sessions live) pour lui confier des idées");
-    expect(handOffBlock("dev-1", "ledger")).toBeNull();
-    expect(handOffBlock(undefined, "ledger")).toBeNull();
-  });
-});
-
 describe("workbenchView", () => {
-  it("opens on « PR » unless the address names the ideas, the former « File » and journal being no segment", () => {
-    expect(tabOf(null, false)).toBe("landings");
-    expect(tabOf("nope", false)).toBe("landings");
-    expect(tabOf("ideas", false)).toBe("ideas");
-    expect(tabOf("qa", false)).toBe("qa");
-    expect(tabOf("landings", false)).toBe("landings");
-    expect(tabOf("queue", false)).toBe("landings");
-    expect(tabOf("changelog", false)).toBe("landings");
-  });
-
-  it("keeps « Bugs » only in Selo Ops' own project's Dashboard Projet, else opens « PR » (workbench FR-01, FR-17)", () => {
-    expect(tabOf("bugs", true)).toBe("bugs");
-    expect(tabOf("bugs", false)).toBe("landings");
-    expect(tabOf("ideas", true)).toBe("ideas");
-    expect(tabOf(null, true)).toBe("landings");
-  });
-
-  it("opens « À faire » when the address names it (workbench FR-19)", () => {
-    expect(tabOf("todos", false)).toBe("todos");
-    expect(tabOf("todos", true)).toBe("todos");
+  it("opens on « Tableau » unless the address names « Recette », the former segments opening the board (workbench FR-01)", () => {
+    expect(segmentOf(null)).toBe("board");
+    expect(segmentOf("qa")).toBe("qa");
+    for (const old of ["landings", "todos", "ideas", "bugs", "queue", "nope"]) expect(segmentOf(old)).toBe("board");
   });
 
   it("reads an orphan entry « Orphelin » whatever its status", () => {
@@ -96,20 +72,6 @@ describe("workbenchView", () => {
     expect(relaunchAvailability(1, false, { ...agent, isEnabled: false })).toBe("agentOff");
     expect(errorText("nothing_waiting")).toBe("aucune PR n'attend son merge");
     expect(errorText("agent_disabled")).toBe("l'agent dev est désactivé");
-  });
-
-  it("titles an idea by its title, else its text cut", () => {
-    expect(ideaTitle({ title: "Wishlist", text: "keep" })).toBe("Wishlist");
-    expect(ideaTitle({ title: null, text: "x".repeat(100) })).toHaveLength(80);
-    expect(ideaRequest({ title: "Wishlist", text: "keep products." })).toBe("Wishlist : keep products.");
-    expect(ideaRequest({ title: null, text: "keep products." })).toBe("keep products.");
-  });
-
-  it("keys an idea by its date and words, not its place", () => {
-    const idea = { date: "2026-11-18", scope: "web", title: "Wishlist", text: "keep products." };
-    expect(ideaKey(idea)).toBe(ideaKey({ ...idea }));
-    expect(ideaKey(idea)).toMatch(/^2026-11-18-[0-9a-z]+$/);
-    expect(ideaKey(idea)).not.toBe(ideaKey({ ...idea, text: "other." }));
   });
 
   it("words a failure by its code, any other one as unknown", () => {

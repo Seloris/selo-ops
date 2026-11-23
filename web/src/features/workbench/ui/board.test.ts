@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { actionsOf, cardsOf, columnOf, filterCards, selectedKeyOf, typeCounts, type Ticket } from "./board.ts";
+import type { LandingEntry } from "./workbenchView.ts";
+import type { components } from "../../../api/schema.d.ts";
+
+const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
+  id: 1,
+  type: "dev",
+  status: "new",
+  isStatusManual: false,
+  title: "Export Markdown",
+  fields: {},
+  estimate: null,
+  intake: "manual",
+  rawText: null,
+  // The generated type drops the null of a referenced schema; the API sends null.
+  suggestedType: null as unknown as Ticket["suggestedType"],
+  source: null,
+  createdAt: "2026-11-20T10:00:00.000Z",
+  handedAt: null,
+  sessionId: null,
+  landed: null,
+  researchSessionId: null,
+  history: [],
+  isEstimating: false,
+  ...overrides,
+});
+const entry = (worktree: string, sessionId: string | null, readyAt = "2026-11-22T10:00:00.000Z") => ({ worktree, sessionId, subject: `feat: ${worktree}`, readyAt }) as unknown as LandingEntry;
+const pr = (sha: string, date: string) => ({ sha, subject: `feat: ${sha}`, version: "0.80", date }) as unknown as components["schemas"]["LandedPr"];
+
+describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
+  it("moves a ticket to « Prêt à merger » on its session's entry, to « Livré » once landed", () => {
+    const cards = cardsOf(
+      [ticket({ id: 1, status: "in_progress", sessionId: "s1" }), ticket({ id: 2, status: "in_progress", sessionId: "s2", landed: { sha: "abc1234", at: "2026-11-21T00:00:00.000Z" } })],
+      [entry("wt1", "s1")],
+      [pr("abc1234ffff", "2026-11-21T09:00:00.000Z")],
+    );
+    expect(cards.find((c) => c.key === "1")).toMatchObject({ status: "ready", entry: { worktree: "wt1" } });
+    expect(cards.find((c) => c.key === "2")).toMatchObject({ status: "done", landed: { sha: "abc1234", version: "0.80" } });
+    expect(cards).toHaveLength(2);
+  });
+
+  it("keeps the person's status over the derived one", () => {
+    const [card] = cardsOf([ticket({ status: "archived", isStatusManual: true, sessionId: "s1" })], [entry("wt1", "s1")], []);
+    expect(card?.status).toBe("archived");
+  });
+
+  it("makes an unclaimed entry or landed work a Dev card of its own, newest first", () => {
+    const cards = cardsOf([], [entry("wt9", "sx", "2026-11-22T00:00:00.000Z")], [pr("def5678", "2026-11-23T00:00:00.000Z")]);
+    expect(cards.map((c) => [c.key, c.type, c.status, c.number])).toEqual([
+      ["pr:def5678", "dev", "done", null],
+      ["e:wt9", "dev", "ready", null],
+    ]);
+  });
+});
+
+describe("filters and counts (workbench FR-43)", () => {
+  const cards = cardsOf([ticket({ id: 58, title: "Export" }), ticket({ id: 2, type: "bug", title: "Crash" }), ticket({ id: 3, type: "idea", status: "archived", title: "Thème" })], [], []);
+
+  it("filters by type and by title or number", () => {
+    expect(filterCards(cards, "bug", "").map((c) => c.number)).toEqual([2]);
+    expect(filterCards(cards, "all", "#58").map((c) => c.number)).toEqual([58]);
+    expect(filterCards(cards, "all", "crash").map((c) => c.number)).toEqual([2]);
+  });
+
+  it("counts the open cards only", () => {
+    expect(typeCounts(cards)).toEqual({ all: 2, dev: 1, idea: 0, bug: 1 });
+    expect(columnOf(cards, "archived")).toHaveLength(1);
+  });
+});
+
+describe("selectedKeyOf (workbench FR-01)", () => {
+  it("maps a PR's links onto its card", () => {
+    const cards = cardsOf([ticket({ id: 4, sessionId: "s1" })], [entry("wt1", "s1")], []);
+    expect(selectedKeyOf({ ticket: "7", entry: null, pr: null }, cards)).toBe("7");
+    expect(selectedKeyOf({ ticket: null, entry: "wt1", pr: null }, cards)).toBe("4");
+    expect(selectedKeyOf({ ticket: null, entry: null, pr: "abc" }, cards)).toBe("pr:abc");
+    expect(selectedKeyOf({ ticket: null, entry: null, pr: null }, cards)).toBeNull();
+  });
+});
+
+describe("actionsOf (workbench FR-48)", () => {
+  const of = (t: Partial<Ticket>, status = t.status ?? "new") => actionsOf({ type: t.type ?? "dev", status, ticket: ticket(t) });
+
+  it("gives each type and status its actions", () => {
+    expect(of({ type: "dev" })).toEqual(["accept", "launchDev", "archive"]);
+    expect(of({ type: "bug", status: "accepted" })).toEqual(["launchFix", "archive"]);
+    expect(of({ type: "idea" })).toEqual(["acceptDev", "research", "launchSession", "archive"]);
+    expect(of({ type: "dev", status: "archived" })).toEqual(["restore"]);
+    expect(of({ type: "dev", status: "accepted", handedAt: "2026-11-22T00:00:00.000Z" })).toEqual(["archive"]);
+    expect(of({ type: "dev", status: "in_progress" })).toEqual([]);
+    expect(actionsOf({ type: "dev", status: "ready", ticket: null })).toEqual([]);
+  });
+});

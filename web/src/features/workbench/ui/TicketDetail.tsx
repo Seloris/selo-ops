@@ -1,0 +1,264 @@
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { formatAge } from "../../../shared/lib/formatAge.ts";
+import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { Button } from "../../../shared/ui/Button.tsx";
+import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
+import { ArchiveIcon, BugIcon, CheckIcon, CloseIcon, OpenIcon, PlayIcon, RenameIcon, SearchIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
+import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
+import { columnLabel } from "./TicketBoard.tsx";
+import { fieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
+import { TypeChip, typeLabel } from "./TicketParts.tsx";
+import { sizeBadge, SIZES, type TodoSize } from "./todoView.ts";
+import styles from "./Tickets.module.css";
+
+const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
+const TRACK: readonly TicketStatus[] = ["new", "accepted", "in_progress", "ready", "done"];
+const sessionLink = (id: string) => `/?session=${encodeURIComponent(id)}`;
+
+const ACTION_ICONS: Record<TicketAction, ReactNode> = {
+  accept: <CheckIcon />,
+  acceptDev: <CheckIcon />,
+  launchDev: <PlayIcon />,
+  launchFix: <PlayIcon />,
+  research: <SearchIcon />,
+  launchSession: <OpenIcon />,
+  archive: <ArchiveIcon />,
+  restore: <UnarchiveIcon />,
+};
+
+// `workbench` FR-48 to FR-50: one detail for the three types: its head (type, number, status menu, title), the track of the
+// statuses, the actions of its status, its fiche, then its links and its history; a card of its own (`ticket` BR-08) its
+// head alone; `pr` the PR's own detail below (FR-03, FR-27).
+export function TicketDetail({
+  card,
+  now,
+  launchBlock,
+  isPending,
+  canAnalyse,
+  pr,
+  onClose,
+  onAction,
+  onStatus,
+  onSave,
+  onSize,
+  onAnalyse,
+}: {
+  card: Card;
+  now: number;
+  // Why « Lancer un dev » or « Lancer la correction » cannot go (no dev agent).
+  launchBlock: string | null;
+  isPending: boolean;
+  // FR-50: « Analyser avec bug-monitor », Selo Ops' own project only.
+  canAnalyse: boolean;
+  pr: ReactNode;
+  onClose(): void;
+  onAction(action: TicketAction): void;
+  onStatus(status: TicketStatus): void;
+  onSave(draft: TicketDraft, onDone: () => void): void;
+  onSize(size: TodoSize): void;
+  onAnalyse(): void;
+}) {
+  const [isStatusOpen, setStatusOpen] = useState(false);
+  const [draft, setDraft] = useState<TicketDraft | null>(null);
+  const ticket = card.ticket;
+  const nowIndex = TRACK.indexOf(card.status);
+  const age = (iso: string) => formatAge(now - new Date(iso).getTime(), AGE_UNITS);
+  const isLaunch = (a: TicketAction) => a === "launchDev" || a === "launchFix";
+
+  return (
+    <article className={styles.detail}>
+      <div className={styles.detailTop}>
+        <Button size="sm" variant="quiet" onClick={onClose}>
+          <CloseIcon />
+          {t("workbench.ticket.closeDetail")}
+        </Button>
+        {ticket !== null && draft === null && (
+          <Button size="sm" variant="quiet" onClick={() => setDraft({ type: ticket.type, title: ticket.title, fields: ticket.fields })}>
+            <RenameIcon />
+            {t("workbench.ticket.edit")}
+          </Button>
+        )}
+      </div>
+      <header className={styles.detailHead}>
+        <div className={styles.cardTop}>
+          <TypeChip type={card.type} isBig />
+          <span className={styles.cardId}>{card.number === null ? t("workbench.ticket.origin.session") : `#${String(card.number)}`}</span>
+          {ticket !== null ? (
+            <Dropdown
+              trigger={columnLabel(card.status)}
+              size="sm"
+              isOpen={isStatusOpen}
+              onToggle={() => setStatusOpen(!isStatusOpen)}
+              onClose={() => setStatusOpen(false)}
+              closeLabel={t("workbench.ticket.statusClose")}
+              panelLabel={t("workbench.ticket.statusMenu")}
+              triggerLabel={t("workbench.ticket.statusMenu")}
+            >
+              {COLUMNS.map((status) => (
+                <DropdownItem
+                  key={status}
+                  icon={status === card.status ? <CheckIcon /> : null}
+                  label={columnLabel(status)}
+                  disabled={isPending || status === card.status}
+                  onSelect={() => {
+                    setStatusOpen(false);
+                    onStatus(status);
+                  }}
+                />
+              ))}
+            </Dropdown>
+          ) : (
+            <span className={styles.statusPlain}>{columnLabel(card.status)}</span>
+          )}
+        </div>
+        <h2 className={styles.detailTitle}>{card.title}</h2>
+        {ticket !== null && (
+          <p className={styles.detailMeta}>
+            {t("workbench.ticket.created", { age: age(ticket.createdAt) })} · {t(`workbench.ticket.intake.${ticket.source?.kind ?? ticket.intake}` as MessageKey)}
+            {ticket.isStatusManual && ` · ${t("workbench.ticket.manualStatus")}`}
+          </p>
+        )}
+      </header>
+      {card.status !== "archived" && (
+        <ol className={styles.track} aria-label={t("workbench.ticket.track")}>
+          {TRACK.map((status, index) => (
+            <li key={status} data-now={index === nowIndex || undefined} data-past={index < nowIndex || undefined}>
+              {columnLabel(status)}
+            </li>
+          ))}
+        </ol>
+      )}
+      {ticket !== null && draft === null && (
+        <div className={styles.detailActions}>
+          {actionsOf(card).map((action) => (
+            <Button
+              key={action}
+              size="sm"
+              variant={action === "accept" || action === "acceptDev" ? "primary" : action === "archive" ? "quiet" : undefined}
+              disabled={isPending || (isLaunch(action) && launchBlock !== null)}
+              title={isLaunch(action) ? (launchBlock ?? undefined) : action === "research" ? t("workbench.ticket.researchHint") : undefined}
+              onClick={() => onAction(action)}
+            >
+              {ACTION_ICONS[action]}
+              {t(`workbench.ticket.action.${action}` as MessageKey)}
+            </Button>
+          ))}
+          {canAnalyse && card.type === "bug" && card.status !== "done" && card.status !== "archived" && (
+            <Button size="sm" variant="quiet" disabled={isPending} onClick={onAnalyse}>
+              <BugIcon />
+              {t("workbench.ticket.action.analyse")}
+            </Button>
+          )}
+        </div>
+      )}
+      {ticket !== null && draft !== null && (
+        <section className={styles.section}>
+          <TicketForm draft={draft} onChange={setDraft} suggested={null} disabled={isPending} />
+          <div className={styles.detailActions}>
+            <Button size="sm" variant="quiet" onClick={() => setDraft(null)}>
+              {t("workbench.ticket.cancel")}
+            </Button>
+            <Button size="sm" variant="primary" disabled={isPending || !isDraftValid(draft)} onClick={() => onSave({ ...draft, fields: fieldsOf(draft) }, () => setDraft(null))}>
+              {t("workbench.ticket.save")}
+            </Button>
+          </div>
+        </section>
+      )}
+      {ticket !== null && draft === null && (
+        <section className={styles.section}>
+          <h3 className={styles.sectionHead}>
+            <TypeChip type={ticket.type} />
+            {t("workbench.ticket.fiche")}
+          </h3>
+          {FIELDS_OF[ticket.type].map((key) => (
+            <div key={key} className={styles.fact}>
+              <span className={styles.label}>{t(`workbench.ticket.field.${key}` as MessageKey)}</span>
+              {ticket.fields[key] ? (
+                <p className={MULTILINE.has(key) ? styles.factBox : styles.factValue}>{ticket.fields[key]}</p>
+              ) : (
+                <p className={styles.muted}>{t("workbench.ticket.none")}</p>
+              )}
+            </div>
+          ))}
+          {ticket.type === "dev" && (
+            <div className={styles.fact}>
+              <span className={styles.label}>{t("workbench.ticket.size")}</span>
+              <div className={styles.sizes}>
+                <span className={styles.factValue}>{sizeBadge({ size: ticket.estimate?.size ?? null, weeklyPercent: ticket.estimate?.weeklyPercent ?? null, fiveHourPercent: ticket.estimate?.fiveHourPercent ?? null, duration: ticket.estimate?.duration ?? null, isEstimating: ticket.isEstimating })}</span>
+                {SIZES.map((size) => (
+                  <Button key={size} size="sm" variant={ticket.estimate?.size === size && ticket.estimate.isSizeChosen ? "primary" : "quiet"} disabled={isPending} onClick={() => onSize(size)}>
+                    {size}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+          {ticket.type === "idea" && (
+            <div className={styles.deep}>
+              <span className={styles.deepHead}>
+                <SearchIcon />
+                {t("workbench.ticket.deepTitle")}
+              </span>
+              {ticket.researchSessionId === null ? (
+                <p className={styles.muted}>{t("workbench.ticket.deepNone")}</p>
+              ) : (
+                <Link className={styles.link} to={sessionLink(ticket.researchSessionId)}>
+                  {t("workbench.ticket.deepSession")}
+                </Link>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+      {ticket !== null && (
+        <section className={styles.section}>
+          <h3 className={styles.sectionHead}>{t("workbench.ticket.links")}</h3>
+          <dl className={styles.facts}>
+            {ticket.rawText !== null && (
+              <>
+                <dt>{t("workbench.ticket.rawText")}</dt>
+                <dd>« {ticket.rawText} »</dd>
+              </>
+            )}
+            <dt>{t("workbench.ticket.session")}</dt>
+            <dd>
+              {ticket.sessionId === null ? (
+                <span className={styles.muted}>{t("workbench.ticket.noSession")}</span>
+              ) : (
+                <Link className={styles.link} to={sessionLink(ticket.sessionId)}>
+                  {t("workbench.detail.session")}
+                </Link>
+              )}
+            </dd>
+            <dt>{t("workbench.ticket.pr")}</dt>
+            <dd>{card.entry !== null ? <code>{card.entry.worktree}</code> : card.landed !== null ? <code>{card.landed.sha.slice(0, 7)}</code> : <span className={styles.muted}>{t("workbench.ticket.noPr")}</span>}</dd>
+          </dl>
+        </section>
+      )}
+      {pr}
+      {ticket !== null && (
+        <section className={styles.section}>
+          <h3 className={styles.sectionHead}>{t("workbench.ticket.history")}</h3>
+          <ul className={styles.history}>
+            {[...ticket.history].reverse().map((h, index) => (
+              <li key={`${h.at}-${String(index)}`}>
+                <b>{t(`workbench.ticket.event.${h.kind}` as MessageKey)}</b>
+                <span>{historyText(h)}</span>
+                <span className={styles.when}>{age(h.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </article>
+  );
+}
+
+// FR-49: the history's words: a status or a type by its label.
+function historyText(h: { kind: string; from: string | null; to: string | null }): string {
+  const label = (v: string | null) => (v === null ? "" : h.kind === "type" ? typeLabel(v as Card["type"]) : (COLUMNS as readonly string[]).includes(v) ? columnLabel(v as TicketStatus) : v.slice(0, 12));
+  if (h.kind === "type" || h.kind === "status" || h.kind === "launched") return h.from === null ? label(h.to) : `${label(h.from)} → ${label(h.to)}`;
+  if (h.kind === "created") return t("workbench.ticket.createdIn", { status: label(h.to) });
+  return "";
+}

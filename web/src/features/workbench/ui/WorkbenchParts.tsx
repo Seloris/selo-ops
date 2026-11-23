@@ -1,8 +1,7 @@
-import { useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { components } from "../../../api/schema.d.ts";
 import { diffRows } from "../../../shared/lib/diffRows.ts";
-import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Checkbox } from "../../../shared/ui/Checkbox.tsx";
@@ -14,42 +13,10 @@ import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
 import { startsFolded, type PrFile } from "./prFiles.ts";
-import { ideaKey, ideaTitle, isAsked, statusColor, statusLabel, statusOf, trainOf, type Idea, type LandAvailability, type LandingEntry, type LaunchAvailability, type RelaunchAvailability, type RunningLanding } from "./workbenchView.ts";
+import { isAsked, statusColor, statusLabel, statusOf, trainOf, type LandAvailability, type LandingEntry, type LaunchAvailability, type RelaunchAvailability, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
-const ageOf = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
 export const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
-const colorOf = (e: LandingEntry) => ({ "--entry-color": statusColor(statusOf(e)) }) as CSSProperties;
-
-// `workbench` FR-02: the entries newest first, each with its status, subject, worktree and age.
-export function EntryList({ entries, selected, now, onSelect }: { entries: LandingEntry[]; selected: string | null; now: number; onSelect(worktree: string): void }) {
-  return (
-    <ul className={styles.list} aria-label={t("workbench.landings.label")}>
-      {entries.map((e) => (
-        <li key={e.worktree}>
-          <button
-            type="button"
-            className={e.worktree === selected ? `${styles.row} ${styles.selected}` : styles.row}
-            aria-current={e.worktree === selected ? "true" : undefined}
-            style={colorOf(e)}
-            onClick={() => onSelect(e.worktree)}
-          >
-            <span className={styles.dot} aria-hidden="true" />
-            <span className={styles.title}>{e.subject}</span>
-            <span className={styles.meta}>
-              <Tag size="sm" color={statusColor(statusOf(e))}>
-                {statusLabel(statusOf(e))}
-              </Tag>
-              {isAsked(e) && <Tag size="sm">{t("workbench.land.requested")}</Tag>}
-              <span className={styles.project}>{e.worktree}</span>
-              <span className={styles.age}>{t("workbench.age", { age: ageOf(e.readyAt, now) })}</span>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 // `workbench` FR-03 to FR-07: one entry's facts, its body as Claude's Markdown, and its actions.
 export function EntryDetail({
@@ -80,7 +47,8 @@ export function EntryDetail({
   onLaunch(): void;
   onOpenFolder(): void;
   onRemove(): void;
-  onBack(): void;
+  // Absent in a ticket's detail (FR-48), which closes itself.
+  onBack?: () => void;
   // FR-33: the diff explorer on the PR's changes, on that file, or on the first one when null.
   onExplore(file: string | null): void;
 }) {
@@ -88,7 +56,7 @@ export function EntryDetail({
   const status = statusOf(entry);
   return (
     <article className={styles.detail}>
-      <BackButton onBack={onBack} />
+      {onBack && <BackButton onBack={onBack} />}
       {recap}
       <h2 className={styles.detailTitle}>{entry.subject}</h2>
       <dl className={styles.facts}>
@@ -148,69 +116,6 @@ export type LandedPrDetail = components["schemas"]["LandedPrDetail"];
 
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
-// `workbench` FR-26: « Validées », the landed PRs newest first, each with its subject, version, date and short hash; « Voir plus »
-// while older ones remain; a history git cannot read said above the rows already read, without hiding the rest of « PR ».
-export function LandedList({
-  prs,
-  selected,
-  isPending,
-  isFailed,
-  hasMore,
-  isMorePending,
-  onMore,
-  onSelect,
-}: {
-  prs: LandedPr[];
-  selected: string | null;
-  isPending: boolean;
-  isFailed: boolean;
-  hasMore: boolean;
-  isMorePending: boolean;
-  onMore(): void;
-  onSelect(sha: string): void;
-}) {
-  const titleId = useId();
-  return (
-    <section className={styles.section} aria-labelledby={titleId}>
-      <h3 id={titleId} className={styles.heading}>
-        {t("workbench.landed.title")}
-      </h3>
-      {isFailed && <ErrorMessage>{t("workbench.landed.error")}</ErrorMessage>}
-      {isPending && !isFailed && <LoadingState>{t("workbench.landed.loading")}</LoadingState>}
-      {!isPending && !isFailed && prs.length === 0 && <p className={styles.reason}>{t("workbench.landed.empty")}</p>}
-      {prs.length > 0 && (
-        <ul className={styles.list} aria-label={t("workbench.landed.title")}>
-          {prs.map((pr) => (
-            <li key={pr.sha}>
-              <button
-                type="button"
-                className={pr.sha === selected ? `${styles.row} ${styles.selected} ${styles.landed}` : `${styles.row} ${styles.landed}`}
-                aria-current={pr.sha === selected ? "true" : undefined}
-                onClick={() => onSelect(pr.sha)}
-              >
-                <span className={styles.dot} aria-hidden="true" />
-                <span className={styles.title}>{pr.subject}</span>
-                <span className={styles.meta}>
-                  {pr.version !== null && <Tag size="sm">{t("workbench.landed.version", { version: pr.version })}</Tag>}
-                  <span className={styles.age}>{dayOf(pr.date)}</span>
-                  <span className={styles.project}>{pr.sha.slice(0, 7)}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {hasMore && (
-        <span>
-          <Button size="sm" variant="ghost" disabled={isMorePending} onClick={onMore}>
-            {t("workbench.landed.more")}
-          </Button>
-        </span>
-      )}
-    </section>
-  );
-}
-
 // `workbench` FR-27: a landed PR's « Récap » card (`project` BR-11), subject, body, version, date, « Voir la session », then its files.
 export function LandedDetail({
   detail,
@@ -224,13 +129,13 @@ export function LandedDetail({
   isPending: boolean;
   error: string | null;
   recap: ReactNode;
-  onBack(): void;
+  onBack?: () => void;
   onExplore(file: string | null): void;
 }) {
   const pr = detail?.pr ?? null;
   return (
     <article className={styles.detail}>
-      <BackButton onBack={onBack} />
+      {onBack && <BackButton onBack={onBack} />}
       {isPending ? (
         <LoadingState>{t("workbench.page.loading")}</LoadingState>
       ) : error !== null ? (
@@ -494,73 +399,6 @@ export function Gone({ text, backLabel, onBack }: { text: string; backLabel?: st
     <article className={styles.detail}>
       <BackButton label={backLabel} onBack={onBack} />
       <EmptyState>{text}</EmptyState>
-    </article>
-  );
-}
-
-// `workbench` FR-08: the ideas in the file's order, each with its title, scope and date.
-export function IdeaList({ ideas, selected, onSelect }: { ideas: Idea[]; selected: string | null; onSelect(key: string): void }) {
-  return (
-    <ul className={styles.list} aria-label={t("workbench.ideas.label")}>
-      {ideas.map((idea, i) => (
-        <li key={`${String(i)}-${ideaKey(idea)}`}>
-          <button type="button" className={ideaKey(idea) === selected ? `${styles.row} ${styles.selected} ${styles.idea}` : `${styles.row} ${styles.idea}`} aria-current={ideaKey(idea) === selected ? "true" : undefined} onClick={() => onSelect(ideaKey(idea))}>
-            <span className={styles.dot} aria-hidden="true" />
-            <span className={styles.title}>{ideaTitle(idea)}</span>
-            <span className={styles.meta}>
-              {idea.scope !== null && <span className={styles.project}>{idea.scope}</span>}
-              <span className={styles.age}>{idea.date}</span>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-// `workbench` FR-09, FR-16, FR-23: one idea, « Lancer », « Confier au dev », which hands it to the project's dev agent, disabled
-// with its reason while the project has none, and « Convertir en à-faire ».
-export function IdeaDetail({
-  idea,
-  handOffBlock,
-  isHandOffPending,
-  isConvertPending,
-  onLaunch,
-  onHandOff,
-  onConvert,
-  onBack,
-}: {
-  idea: Idea;
-  handOffBlock: string | null;
-  isHandOffPending: boolean;
-  isConvertPending: boolean;
-  onLaunch(): void;
-  onHandOff(): void;
-  onConvert(): void;
-  onBack(): void;
-}) {
-  return (
-    <article className={styles.detail}>
-      <BackButton onBack={onBack} />
-      <h2 className={styles.detailTitle}>{ideaTitle(idea)}</h2>
-      <dl className={styles.facts}>
-        <dt>{t("workbench.idea.scope")}</dt>
-        <dd className={styles.detailMono}>{idea.scope ?? t("workbench.idea.noScope")}</dd>
-        <dt>{t("workbench.idea.date")}</dt>
-        <dd>{idea.date}</dd>
-      </dl>
-      <p className={styles.text}>{idea.text}</p>
-      <div className={styles.actions}>
-        <Button variant="primary" size="sm" onClick={onLaunch}>
-          {t("workbench.idea.launch")}
-        </Button>
-        <Button variant="quiet" size="sm" disabled={handOffBlock !== null || isHandOffPending} title={handOffBlock ?? undefined} onClick={onHandOff}>
-          {t("workbench.handOff.button")}
-        </Button>
-        <Button variant="quiet" size="sm" disabled={isConvertPending} onClick={onConvert}>
-          {t("workbench.idea.convert")}
-        </Button>
-      </div>
     </article>
   );
 }

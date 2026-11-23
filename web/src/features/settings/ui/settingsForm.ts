@@ -32,6 +32,8 @@ export interface SettingsChoices {
   // app FR-13: « Modèle des sessions » and « Modèle des orchestrateurs » (`settings` BR-11, BR-12).
   sessionModel: LaunchModel;
   orchestratorModel: AgentModel;
+  // `settings` BR-14: « Modèle de saisie ».
+  ticketModel: SeloOpsSettings["ticketModel"];
   // app FR-18: « Répondre dans Selo Ops » (`session` BR-32) and its delay: a preset's seconds, or "other" and the field's text.
   isPhone: boolean;
   waitChoice: string;
@@ -92,6 +94,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     isBugMonitor: seloOps.bugMonitor,
     sessionModel: seloOps.sessionModel,
     orchestratorModel: seloOps.orchestratorModel,
+    ticketModel: seloOps.ticketModel,
     isPhone: seloOps.phone,
     waitChoice: WAIT_PRESETS.includes(seloOps.waitSeconds) ? String(seloOps.waitSeconds) : "other",
     // « Autre » opens on the delay saved, so that choosing it changes nothing until the field does.
@@ -144,6 +147,7 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (current.isBugMonitor !== initial.isBugMonitor) seloOps.bugMonitor = current.isBugMonitor;
   if (current.sessionModel !== initial.sessionModel) seloOps.sessionModel = current.sessionModel;
   if (current.orchestratorModel !== initial.orchestratorModel) seloOps.orchestratorModel = current.orchestratorModel;
+  if (current.ticketModel !== initial.ticketModel) seloOps.ticketModel = current.ticketModel;
   if (current.isPhone !== initial.isPhone) seloOps.phone = current.isPhone;
   const waitSeconds = waitSecondsOf(current);
   if (waitSeconds !== null && waitSeconds !== waitSecondsOf(initial)) seloOps.waitSeconds = waitSeconds;

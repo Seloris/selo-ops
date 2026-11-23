@@ -4047,6 +4047,368 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project's tickets, the ideas, to-do items and bugs not read yet added first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The tickets */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TicketsResponse"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The tickets file cannot be read (tickets_unreadable) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a ticket with the project's next number */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TicketInput"];
+                };
+            };
+            responses: {
+                /** @description The ticket */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description An invalid ticket */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The tickets file cannot be read */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a ticket, switch its type, move its status or choose its size */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TicketPatch"];
+                };
+            };
+            responses: {
+                /** @description The ticket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description An invalid change */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project or ticket */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/projects/{id}/tickets/{ticketId}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand a ticket to the project's dev agent */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The ticket, « En cours » */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description No such project or ticket */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Already handed (already_launched), no dev agent (no_dev_agent), or an idea, to accept first (idea_not_accepted) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/tickets/{ticketId}/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a research session on an idea ticket, recorded on it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The ticket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description No such project or ticket */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The CLI mode is off (cli_launch_off) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/tickets/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest a ticket's type and fiche from a free text, by one headless Claude run with no tool */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TicketSuggestInput"];
+                };
+            };
+            responses: {
+                /** @description The suggestion */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TicketSuggestion"];
+                    };
+                };
+                /** @description An empty or too long text */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The run failed or answered out of shape (suggest_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No answer within 20 s (suggest_timeout) */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/todos": {
         parameters: {
             query?: never;
@@ -4791,6 +5153,7 @@ export interface components {
                 kind: "todo";
                 key: string;
             };
+            ticketId?: number;
         };
         FileSummary: {
             isAvailable: boolean;
@@ -4912,6 +5275,7 @@ export interface components {
             freeSessionId?: string;
             name?: string;
             bugId?: string;
+            ticketId?: number;
             landing?: string | string[];
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
@@ -5216,6 +5580,7 @@ export interface components {
             askedAt: string;
             startedAt: string | null;
             answeredAt: string | null;
+            agentSessionId: string | null;
         };
         /** @enum {string|null} */
         QuestionPreset: "explain" | null;
@@ -5308,7 +5673,10 @@ export interface components {
             sessionModel: components["schemas"]["LaunchModel"];
             orchestratorModel: components["schemas"]["AgentModel"];
             switchShortcut: string | null;
+            ticketModel: components["schemas"]["TicketModel"];
         };
+        /** @enum {string} */
+        TicketModel: "haiku" | "sonnet";
         ProjectSeloSettings: {
             path: string;
             /** @enum {string} */
@@ -5373,6 +5741,7 @@ export interface components {
                 sessionModel?: components["schemas"]["LaunchModel"];
                 orchestratorModel?: components["schemas"]["AgentModel"];
                 switchShortcut?: string | null;
+                ticketModel?: components["schemas"]["TicketModel"];
             };
         };
         StatsResponse: {
@@ -5439,6 +5808,97 @@ export interface components {
             start: string;
             calls: number;
             tokens: components["schemas"]["Tokens"];
+        };
+        TicketsResponse: {
+            tickets: components["schemas"]["Ticket"][];
+            skippedCount: number;
+        };
+        Ticket: {
+            id: number;
+            type: components["schemas"]["TicketType"];
+            status: components["schemas"]["TicketStatus"];
+            isStatusManual: boolean;
+            title: string;
+            fields: components["schemas"]["TicketFields"];
+            estimate: components["schemas"]["TicketEstimate"];
+            /** @enum {string} */
+            intake: "auto" | "manual" | "import";
+            rawText: string | null;
+            suggestedType: components["schemas"]["TicketType"] & (string | null);
+            source: components["schemas"]["TicketSource"];
+            createdAt: string;
+            handedAt: string | null;
+            sessionId: string | null;
+            landed: {
+                sha: string;
+                at: string | null;
+            } | null;
+            researchSessionId: string | null;
+            history: components["schemas"]["TicketEvent"][];
+            isEstimating: boolean;
+        };
+        /** @enum {string} */
+        TicketType: "dev" | "idea" | "bug";
+        /** @enum {string} */
+        TicketStatus: "new" | "accepted" | "in_progress" | "ready" | "done" | "archived";
+        TicketFields: {
+            description?: string;
+            text?: string;
+            scope?: string;
+            steps?: string;
+            expected?: string;
+            observed?: string;
+            where?: string;
+            evidence?: string;
+        };
+        TicketEstimate: {
+            /** @enum {string|null} */
+            size: "S" | "M" | "L" | "XL" | null;
+            weeklyPercent: number | null;
+            fiveHourPercent: number | null;
+            duration: string | null;
+            isSizeChosen: boolean;
+        } | null;
+        TicketSource: {
+            /** @enum {string} */
+            kind: "idea" | "todo" | "bug";
+            key: string;
+        } | null;
+        TicketEvent: {
+            at: string;
+            /** @enum {string} */
+            kind: "created" | "type" | "status" | "edited" | "launched" | "research" | "session" | "landed";
+            from: string | null;
+            to: string | null;
+        };
+        TicketInput: {
+            type: components["schemas"]["TicketType"];
+            title: string;
+            fields?: components["schemas"]["TicketFields"];
+            /** @enum {string} */
+            status?: "new" | "accepted";
+            /** @enum {string} */
+            intake?: "auto" | "manual";
+            rawText?: string;
+            suggestedType?: components["schemas"]["TicketType"];
+        };
+        TicketPatch: {
+            title?: string;
+            type?: components["schemas"]["TicketType"];
+            fields?: components["schemas"]["TicketFields"];
+            status?: components["schemas"]["TicketStatus"];
+            /** @enum {string} */
+            size?: "S" | "M" | "L" | "XL";
+        };
+        TicketSuggestion: {
+            type: components["schemas"]["TicketType"];
+            reason: string;
+            title: string;
+            fields: components["schemas"]["TicketFields"];
+            model: string;
+        };
+        TicketSuggestInput: {
+            text: string;
         };
         TodosResponse: {
             items: components["schemas"]["TodoItem"][];

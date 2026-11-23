@@ -50,6 +50,7 @@ export function QaDetail({
   project,
   pendingIndex,
   onHandOff,
+  onCreateBug,
   onBack,
 }: {
   run: QaRunDetail;
@@ -59,6 +60,8 @@ export function QaDetail({
   // The check whose hand-off is being sent, if any.
   pendingIndex: number | null;
   onHandOff(index: number): void;
+  // `workbench` FR-32: « Créer un bug », the check as a Bug ticket.
+  onCreateBug(check: QaCheck): void;
   onBack(): void;
 }) {
   return (
@@ -96,7 +99,7 @@ export function QaDetail({
             <MessageMarkdown text={run.report.summary} />
           </section>
           {sortedChecks(run.report.checks).map(({ check, index }) => (
-            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} project={project} isPending={pendingIndex === index} onHandOff={() => onHandOff(index)} />
+            <QaCheckCard key={index} check={check} handOff={qaHandOff(check, devAgentId)} project={project} isPending={pendingIndex === index} onHandOff={() => onHandOff(index)} onCreateBug={() => onCreateBug(check)} />
           ))}
         </>
       )}
@@ -104,7 +107,7 @@ export function QaDetail({
   );
 }
 
-function QaCheckCard({ check, handOff, project, isPending, onHandOff }: { check: QaCheck; handOff: ReturnType<typeof qaHandOff>; project: string; isPending: boolean; onHandOff(): void }) {
+function QaCheckCard({ check, handOff, project, isPending, onHandOff, onCreateBug }: { check: QaCheck; handOff: ReturnType<typeof qaHandOff>; project: string; isPending: boolean; onHandOff(): void; onCreateBug(): void }) {
   return (
     <section className={styles.check} style={{ "--entry-color": verdictColor(check.verdict) } as CSSProperties}>
       <h3 className={styles.checkTitle}>
@@ -128,6 +131,9 @@ function QaCheckCard({ check, handOff, project, isPending, onHandOff }: { check:
             onClick={onHandOff}
           >
             {handOff.kind === "handed" ? t("workbench.qa.handedOn", { date: handOff.date }) : t("workbench.qa.handOff")}
+          </Button>
+          <Button size="sm" variant="quiet" onClick={onCreateBug}>
+            {t("workbench.qa.createBug")}
           </Button>
         </div>
       )}

@@ -362,6 +362,14 @@
   --land-orphan: var(--bug-dismissed);
 }
 
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
 /* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
    following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
 :root {

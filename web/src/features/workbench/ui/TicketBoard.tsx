@@ -1,0 +1,225 @@
+import { useState, type CSSProperties, type DragEvent } from "react";
+import { formatAge } from "../../../shared/lib/formatAge.ts";
+import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { Button } from "../../../shared/ui/Button.tsx";
+import { ArchiveIcon, PlusIcon, RobotIcon, SearchIcon } from "../../../shared/ui/icons.tsx";
+import { TextInput } from "../../../shared/ui/TextInput.tsx";
+import { columnOf, COLUMNS, DONE_SHOWN, DRAG_COLUMNS, TICKET_TYPES, typeCounts, type Card, type TicketStatus, type TicketType } from "./board.ts";
+import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
+import { sizeBadge } from "./todoView.ts";
+import { TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
+import styles from "./Tickets.module.css";
+
+const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
+export const columnLabel = (status: TicketStatus) => t(`workbench.ticket.status.${status}` as MessageKey);
+
+// `workbench` FR-42 to FR-45: the board, its filters and search, its columns (« Archivé » folded at the right, « Livré »
+// its newest three then « Voir plus »), a card dragged between « À trier », « Accepté » and « Archivé ». Below 640 px one
+// column at a time, chosen in the status chips, « À trier » first.
+export function TicketBoard({
+  cards,
+  shown,
+  filter,
+  onFilter,
+  search,
+  onSearch,
+  selected,
+  now,
+  launchingKey,
+  hasMoreDone,
+  isMorePending,
+  onMoreDone,
+  onSelect,
+  onNew,
+  onMove,
+  onLaunch,
+}: {
+  // All the cards (for the counts), and those the filter and search keep.
+  cards: readonly Card[];
+  shown: readonly Card[];
+  filter: TicketType | "all";
+  onFilter(filter: TicketType | "all"): void;
+  search: string;
+  onSearch(search: string): void;
+  selected: string | null;
+  now: number;
+  launchingKey: string | null;
+  // « Livré »: more landed works to read.
+  hasMoreDone: boolean;
+  isMorePending: boolean;
+  onMoreDone(): void;
+  onSelect(key: string): void;
+  onNew(status: "new" | "accepted"): void;
+  onMove(card: Card, status: TicketStatus): void;
+  onLaunch(card: Card): void;
+}) {
+  const [isArchiveOpen, setArchiveOpen] = useState(false);
+  const [isDoneOpen, setDoneOpen] = useState(false);
+  const [phoneColumn, setPhoneColumn] = useState<TicketStatus>("new");
+  const [dragOver, setDragOver] = useState<TicketStatus | null>(null);
+  const counts = typeCounts(cards);
+
+  const drop = (status: TicketStatus) => (event: DragEvent) => {
+    event.preventDefault();
+    setDragOver(null);
+    const card = shown.find((c) => c.key === event.dataTransfer.getData("text/plain"));
+    if (card !== undefined && card.status !== status) onMove(card, status);
+  };
+  const dropProps = (status: TicketStatus) =>
+    DRAG_COLUMNS.has(status)
+      ? {
+          onDragOver: (event: DragEvent) => {
+            if (event.dataTransfer.types.includes("text/plain")) {
+              event.preventDefault();
+              setDragOver(status);
+            }
+          },
+          onDragLeave: () => setDragOver(null),
+          onDrop: drop(status),
+        }
+      : {};
+
+  const card = (c: Card) => {
+    const isDraggable = c.ticket !== null && DRAG_COLUMNS.has(c.status);
+    const entryStatus = c.entry === null ? null : statusOf(c.entry);
+    const launch = c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea";
+    return (
+      <div key={c.key} className={styles.cardBox}>
+        <button
+          type="button"
+          className={styles.card}
+          style={{ "--t": TYPE_COLOR[c.type] } as CSSProperties}
+          data-done={c.status === "done" || undefined}
+          aria-pressed={c.key === selected}
+          draggable={isDraggable}
+          onDragStart={(event) => event.dataTransfer.setData("text/plain", c.key)}
+          onClick={() => onSelect(c.key)}
+        >
+          <span className={styles.cardTop}>
+            <TypeChip type={c.type} />
+            <span className={styles.cardId}>{c.number === null ? t("workbench.ticket.origin.session") : `#${String(c.number)}`}</span>
+            {c.status !== "done" && <span className={styles.age}>{formatAge(now - new Date(c.at).getTime(), AGE_UNITS)}</span>}
+          </span>
+          <span className={styles.cardTitle}>{c.title}</span>
+          <span className={styles.cardMeta}>
+            {c.status === "in_progress" && (
+              <span className={styles.agentAt}>
+                <span className={styles.pulse} />
+                <RobotIcon />
+                {c.ticket?.handedAt ? t("workbench.ticket.atWorkFor", { age: formatAge(now - new Date(c.ticket.handedAt).getTime(), AGE_UNITS) }) : t("workbench.ticket.atWork")}
+              </span>
+            )}
+            {entryStatus !== null && c.status === "ready" && (
+              <>
+                <span className={styles.tag} style={{ "--c": statusColor(entryStatus) } as CSSProperties}>
+                  {statusLabel(entryStatus)}
+                </span>
+                <code>{c.entry?.worktree}</code>
+              </>
+            )}
+            {c.landed !== null && c.status === "done" && (
+              <>
+                {c.landed.version !== null && <span>{t("workbench.landed.version", { version: c.landed.version })}</span>}
+                {c.landed.date !== null && <span>{formatAge(now - new Date(c.landed.date).getTime(), AGE_UNITS)}</span>}
+              </>
+            )}
+            {c.type === "dev" && c.ticket?.estimate && c.status !== "done" && c.status !== "ready" && <span>{sizeBadge({ ...c.ticket.estimate, isEstimating: c.ticket.isEstimating })}</span>}
+            {c.ticket?.fields.scope !== undefined && <span>{c.ticket.fields.scope}</span>}
+            {c.ticket?.fields.where !== undefined && <span>{c.ticket.fields.where}</span>}
+          </span>
+        </button>
+        {launch && (
+          <span className={styles.cardActions}>
+            <Button size="sm" disabled={launchingKey !== null} onClick={() => onLaunch(c)}>
+              {t(c.type === "bug" ? "workbench.ticket.launchFix" : "workbench.ticket.launchDev")}
+            </Button>
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const column = (status: TicketStatus) => {
+    const all = columnOf(shown, status);
+    const list = status === "done" && !isDoneOpen ? all.slice(0, DONE_SHOWN) : all;
+    if (status === "archived" && !isArchiveOpen && phoneColumn !== "archived")
+      return (
+        <button key={status} type="button" className={styles.folded} title={t("workbench.ticket.unfoldArchive")} onClick={() => setArchiveOpen(true)} {...dropProps(status)} data-over={dragOver === status || undefined}>
+          <ArchiveIcon />
+          <span className={styles.vertical}>{t("workbench.ticket.columnCount", { label: columnLabel(status), count: all.length })}</span>
+        </button>
+      );
+    return (
+      <section key={status} className={styles.column} aria-label={columnLabel(status)} data-phone-active={phoneColumn === status || undefined} data-over={dragOver === status || undefined} {...dropProps(status)}>
+        <header className={styles.columnHead}>
+          {columnLabel(status)}
+          <span className={styles.count}>{all.length}</span>
+          {(status === "new" || status === "accepted") && (
+            <button type="button" className={styles.add} title={t("workbench.ticket.newIn", { label: columnLabel(status) })} aria-label={t("workbench.ticket.newIn", { label: columnLabel(status) })} onClick={() => onNew(status)}>
+              <PlusIcon />
+            </button>
+          )}
+          {status === "archived" && (
+            <button type="button" className={styles.add} title={t("workbench.ticket.foldArchive")} aria-label={t("workbench.ticket.foldArchive")} onClick={() => setArchiveOpen(false)}>
+              <ArchiveIcon />
+            </button>
+          )}
+        </header>
+        {list.length === 0 && <p className={styles.columnEmpty}>{t("workbench.ticket.columnEmpty")}</p>}
+        {list.map(card)}
+        {status === "done" && (all.length > DONE_SHOWN || hasMoreDone) && (
+          <button
+            type="button"
+            className={styles.more}
+            disabled={isMorePending}
+            onClick={() => {
+              if (isDoneOpen && hasMoreDone) onMoreDone();
+              setDoneOpen(true);
+            }}
+          >
+            {isDoneOpen ? t("workbench.landed.more") : t("workbench.ticket.moreDone", { count: all.length - DONE_SHOWN })}
+          </button>
+        )}
+      </section>
+    );
+  };
+
+  return (
+    <div className={styles.boardBox}>
+      <div className={styles.toolbar}>
+        <div className={styles.filters} role="group" aria-label={t("workbench.ticket.filters")}>
+          {(["all", ...TICKET_TYPES] as const).map((type) => (
+            <button key={type} type="button" className={styles.filter} style={type === "all" ? undefined : ({ "--t": TYPE_COLOR[type] } as CSSProperties)} aria-pressed={filter === type} onClick={() => onFilter(type)}>
+              {type !== "all" && TYPE_ICON[type]}
+              {t(`workbench.ticket.filter.${type}` as MessageKey)}
+              <span className={styles.count}>{counts[type]}</span>
+            </button>
+          ))}
+        </div>
+        <label className={styles.search}>
+          <SearchIcon />
+          <TextInput aria-label={t("workbench.ticket.search")} placeholder={t("workbench.ticket.search")} value={search} onChange={(event) => onSearch(event.target.value)} />
+        </label>
+        <span className={styles.newButton}>
+          <Button size="sm" variant="primary" onClick={() => onNew("new")}>
+            <PlusIcon />
+            {t("workbench.ticket.new")}
+          </Button>
+        </span>
+      </div>
+      <div className={styles.phoneTabs} role="group" aria-label={t("workbench.ticket.columns")}>
+        {COLUMNS.map((status) => (
+          <button key={status} type="button" className={styles.phoneTab} aria-pressed={phoneColumn === status} onClick={() => setPhoneColumn(status)}>
+            {t("workbench.ticket.columnCount", { label: columnLabel(status), count: columnOf(shown, status).length })}
+          </button>
+        ))}
+      </div>
+      <div className={styles.board} data-archive-open={isArchiveOpen || undefined}>
+        {COLUMNS.map(column)}
+      </div>
+      <button type="button" className={styles.fab} aria-label={t("workbench.ticket.new")} title={t("workbench.ticket.new")} onClick={() => onNew("new")}>
+        <PlusIcon />
+      </button>
+    </div>
+  );
+}

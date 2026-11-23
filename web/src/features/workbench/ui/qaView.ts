@@ -47,3 +47,15 @@ export function qaHandOff(check: Pick<QaCheck, "verdict" | "handedAt">, devAgent
 
 // `workbench` FR-30, `sessions-live` FR-60: why « Recette libre (30 min) » cannot start.
 export const freeQaBlock = (block: "cliOff" | "apiDown" | null) => (block === null ? null : t(block === "cliOff" ? "sessions.new.cliOff" : "sessions.new.apiDown"));
+
+// `workbench` FR-32: a « KO » check as a Bug ticket's fiche, its title cut to one line.
+export const bugDraftOf = (check: QaCheck) => ({
+  type: "bug" as const,
+  title: check.title.replace(/\s+/g, " ").trim().slice(0, 200),
+  fields: {
+    steps: check.steps.map((step, i) => `${String(i + 1)}. ${step}`).join("\n").slice(0, 4000),
+    expected: check.expected.slice(0, 2000),
+    observed: check.observed.slice(0, 2000),
+    evidence: check.evidence.slice(0, 8000),
+  },
+});
