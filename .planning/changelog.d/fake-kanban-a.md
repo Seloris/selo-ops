@@ -1,0 +1,1 @@
+- Ajouté — Faux développement A pour tester le Kanban de fusion.
