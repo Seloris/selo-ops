@@ -10,18 +10,3 @@
   border: 0;
   background: var(--surface);
 }
-
-.notice {
-  flex: 1;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 16px;
-  padding: 24px;
-  text-align: center;
-}
-
-.notice p {
-  margin: 0;
-  max-width: 52ch;
-}

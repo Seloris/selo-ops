@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../../api/client.ts";
 import { sessionsKeys } from "./sessionsKeys.ts";
 
-// sessions-live FR-146: whether claude.ai lets the artifact show in a frame, read once per artifact while its window is open.
+// sessions-live FR-146: whether claude.ai lets the artifact show in a frame, read once per artifact as its link renders.
 export function useArtifactEmbedQuery(url: string) {
   return useQuery({
     queryKey: sessionsKeys.artifactEmbed(url),
