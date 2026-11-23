@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema, ticketViewSchema } from "../../src/features/tickets/tickets.schema.js";
 import { buildBug, buildProjectFile, rootKeyOf } from "../factories.js";
@@ -207,6 +208,65 @@ describe("tickets", () => {
 
       // Assert
       expect((await list())[0]).toMatchObject({ sessionId: LAUNCHED_SESSION_ID, status: "in_progress" });
+    });
+  });
+
+  describe("attachments (BR-14)", () => {
+    const uploadAny = async (content: string, name: string) =>
+      attachmentSchema.parse(
+        (await request(ctx.app).post("/v1/attachments?anyType=true").set("Content-Type", "application/octet-stream").set("X-File-Name", encodeURIComponent(name)).send(Buffer.from(content)).expect(201)).body,
+      );
+    const patch = (body: object) => request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send(body);
+
+    it("keeps the files attached at creation, then adds and removes them by their whole list, each change in the history", async () => {
+      // Arrange
+      const log = await uploadAny("trace", "trace.log");
+      const notes = await uploadAny("notes", "notes.txt");
+
+      // Act
+      const created = await create({ type: "bug", title: "Crash", attachments: [log.id] });
+      const added = await patch({ attachments: [log.id, notes.id] });
+      const removed = await patch({ attachments: [notes.id] });
+
+      // Assert
+      expect(created.status).toBe(201);
+      expect(created.body.attachments).toEqual([{ id: log.id, name: "trace.log", isImage: false }]);
+      expect(added.body.attachments).toEqual([
+        { id: log.id, name: "trace.log", isImage: false },
+        { id: notes.id, name: "notes.txt", isImage: false },
+      ]);
+      expect(removed.body.attachments).toEqual([{ id: notes.id, name: "notes.txt", isImage: false }]);
+      expect((removed.body.history as { kind: string }[]).filter((h) => h.kind === "edited")).toHaveLength(2);
+      expect((await list())[0]?.attachments).toEqual([{ id: notes.id, name: "notes.txt", isImage: false }]);
+    });
+
+    it("refuses a file Selo Ops does not hold with 400 attachment_unknown, and a sixth file with 400, the ticket kept", async () => {
+      // Arrange
+      await create({ type: "dev", title: "Export" });
+      const ids = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => uploadAny(String(n), `${String(n)}.txt`).then((a) => a.id)));
+
+      // Act
+      const unknown = await patch({ attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] });
+      const tooMany = await patch({ attachments: ids });
+
+      // Assert
+      expect([unknown.status, unknown.body.code]).toEqual([400, "attachment_unknown"]);
+      expect(tooMany.status).toBe(400);
+      expect((await list())[0]?.attachments).toBeUndefined();
+    });
+
+    it("hands its files to the dev agent with the launch, their references ending the request", async () => {
+      // Arrange
+      await recordDevAgent();
+      const log = await uploadAny("trace", "trace.log");
+      await create({ type: "dev", title: "Export", fields: { description: "En Markdown" }, attachments: [log.id] });
+
+      // Act
+      const launched = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`);
+
+      // Assert
+      expect(launched.status).toBe(200);
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: `#1 Export: En Markdown\n\n[attached: ${log.path}]`, bugId: null, ticketId: 1, attachments: [log.id] } }] });
     });
   });
 

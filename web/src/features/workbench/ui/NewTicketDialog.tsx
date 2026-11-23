@@ -15,6 +15,8 @@ import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel } from "./TicketBoard.tsx";
 import { fieldsOf, isDraftValid, proposedKeys, TicketForm, type TicketDraft } from "./TicketForm.tsx";
 import { MULTI_MAX } from "./multiAction.ts";
+import { AttachButton, AttachmentDrop } from "../../sessions/ui/Attachments.tsx";
+import { useAttachments, type UploadAttachment } from "../../sessions/ui/useAttachments.ts";
 import styles from "./Tickets.module.css";
 
 // `workbench` FR-46: Auto by default, then the mode chosen last, kept in this browser.
@@ -48,6 +50,7 @@ export interface NewTicket {
   rawText?: string;
   suggestedType?: TicketType;
   intakeTokens?: TicketTokens;
+  attachments?: string[];
 }
 
 // A text kept for a manual entry: its first words as the title, the whole text in the type's first field.
@@ -71,6 +74,7 @@ export function NewTicketDialog({
   agent,
   onSuggest,
   onCreate,
+  onUpload,
   onClose,
 }: {
   initial: { text: string; draft: TicketDraft | null };
@@ -86,8 +90,11 @@ export function NewTicketDialog({
   // Resolves the suggestion, or rejects with the refusal's words.
   onSuggest(text: string): Promise<Suggestion>;
   onCreate(ticket: NewTicket, then: CreateThen): void;
+  // FR-55: stores one file attached to the ticket, of any type.
+  onUpload: UploadAttachment;
   onClose(): void;
 }) {
+  const attachments = useAttachments(onUpload, { tooMany: t("workbench.ticket.filesTooMany") });
   const [mode, setModeState] = useState<Mode>(() => (initial.draft !== null ? "manual" : readStored(MODE_KEY) === "manual" ? "manual" : "auto"));
   const [text, setText] = useState(initial.text);
   const [phase, setPhase] = useState<"typing" | "analysing" | "proposed">("typing");
@@ -137,6 +144,7 @@ export function NewTicketDialog({
         intake: isAuto ? "auto" : "manual",
         ...(text.trim() === "" ? {} : { rawText: text.trim() }),
         ...(isAuto && suggestion !== null ? { suggestedType: suggestion.type, ...(suggestion.tokens === null ? {} : { intakeTokens: suggestion.tokens }) } : {}),
+        ...(attachments.ids.length === 0 ? {} : { attachments: attachments.ids }),
       },
       then,
     );
@@ -147,6 +155,7 @@ export function NewTicketDialog({
     <div className={styles.dialogFoot}>
       <span className={styles.footHint}>{t("workbench.ticket.createdInColumn", { label: columnLabel(status) })}</span>
       {error !== null && <ErrorMessage>{error}</ErrorMessage>}
+      <AttachButton attachments={attachments} disabled={isPending} label={t("workbench.ticket.attach")} accept={undefined} />
       <Button variant="quiet" onClick={onClose}>
         {t("workbench.ticket.cancel")}
       </Button>
@@ -162,14 +171,14 @@ export function NewTicketDialog({
               label={t(draft.type === "bug" ? "workbench.ticket.createLaunchFix" : "workbench.ticket.createLaunchDev")}
               icon={<PlayIcon />}
               size="md"
-              disabled={isPending || !isDraftValid(draft) || launchBlock !== null}
+              disabled={isPending || attachments.isStoring || !isDraftValid(draft) || launchBlock !== null}
               title={launchBlock ?? undefined}
               defaults={launchDefaults}
               summary={launchSummaryOf(draft.type, draft.title, agent)}
               onLaunch={(choices) => create({ launch: true, research: false, choices })}
             />
           )}
-          <Button variant="primary" disabled={isPending || !isDraftValid(draft)} onClick={() => create({ launch: false, research: draft.type === "idea" && isDeep })}>
+          <Button variant="primary" disabled={isPending || attachments.isStoring || !isDraftValid(draft)} onClick={() => create({ launch: false, research: draft.type === "idea" && isDeep })}>
             {t(`workbench.ticket.create.${draft.type ?? "none"}` as MessageKey)}
           </Button>
         </>
@@ -179,6 +188,7 @@ export function NewTicketDialog({
 
   return (
     <Modal title={t("workbench.ticket.new")} closeLabel={t("workbench.ticket.cancel")} footer={footer} onClose={onClose}>
+      <AttachmentDrop attachments={attachments}>
       <div className={styles.dialogBody}>
         <Segmented
           label={t("workbench.ticket.mode")}
@@ -223,6 +233,7 @@ export function NewTicketDialog({
           </label>
         )}
       </div>
+      </AttachmentDrop>
     </Modal>
   );
 }

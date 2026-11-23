@@ -11,6 +11,8 @@ import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel } from "./TicketBoard.tsx";
 import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./TicketForm.tsx";
+import type { UploadAttachment } from "../../sessions/ui/useAttachments.ts";
+import { TicketFiles } from "./TicketFiles.tsx";
 import { intakeTokensText } from "./ticketTokens.ts";
 import { TicketSessions, TypeChip, typeLabel } from "./TicketParts.tsx";
 import { linksOf } from "./ticketSessions.ts";
@@ -49,6 +51,8 @@ export function TicketDetail({
   onSave,
   onSize,
   onDelete,
+  onUpload,
+  onSetFiles,
 }: {
   card: Card;
   // FR-52: the export's sessions, undefined while not read.
@@ -67,6 +71,9 @@ export function TicketDetail({
   onSize(size: TodoSize): void;
   // FR-54: asks to delete the ticket.
   onDelete(): void;
+  // FR-55: stores one file; sets the ticket's whole list of files.
+  onUpload: UploadAttachment;
+  onSetFiles(ids: string[]): Promise<boolean>;
 }) {
   const [isStatusOpen, setStatusOpen] = useState(false);
   const [draft, setDraft] = useState<TicketDraft | null>(null);
@@ -235,6 +242,7 @@ export function TicketDetail({
           )}
         </section>
       )}
+      {ticket !== null && <TicketFiles files={ticket.attachments ?? []} onUpload={onUpload} onSet={onSetFiles} />}
       {ticket !== null && (
         <section className={styles.section}>
           <h3 className={styles.sectionHead}>{t("workbench.ticket.links")}</h3>

@@ -6,13 +6,14 @@ import { NO_ATTACHMENTS, attachmentsReducer, isStoring, pickFiles, readyIds, rea
 export type UploadAttachment = (file: File) => Promise<Attachment>;
 
 // sessions-live FR-133, `session` BR-55: the files of one message, each stored as soon as it is added (by the picker,
-// a drop or a paste), with the drop target's handlers and whether a file is dragged over it.
-export function useAttachments(upload: UploadAttachment) {
+// a drop or a paste), with the drop target's handlers and whether a file is dragged over it. `held`: the files already
+// saved elsewhere, counted in the limit, and `tooMany` its refusal (a ticket's, `ticket` BR-14).
+export function useAttachments(upload: UploadAttachment, { held = 0, tooMany }: { held?: number; tooMany?: string } = {}) {
   const [state, dispatch] = useReducer(attachmentsReducer, NO_ATTACHMENTS);
   const [isDragging, setDragging] = useState(false);
   const nextKey = useRef(0);
   const add = (list: FileList | readonly File[]) => {
-    const { accepted, refusal } = pickFiles(state.files.length, [...list]);
+    const { accepted, refusal } = pickFiles(held + state.files.length, [...list], tooMany);
     const keyed = accepted.map((file) => ({ key: String(nextKey.current++), file }));
     dispatch({ type: "add", files: keyed.map(({ key, file }) => ({ key, name: file.name })), refusal });
     for (const { key, file } of keyed)

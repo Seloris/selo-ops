@@ -381,6 +381,16 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         onError: (error) => showToast(t("workbench.ticket.saveFailed", { reason: errorText(codeOf(error)) }), "danger"),
       },
     );
+  // FR-55, `ticket` BR-14: a ticket's files, stored with any type, its whole list set; a refusal worded by its code.
+  const uploadTicketFile = (file: File) => uploadAttachment(file, true);
+  const setTicketFiles = (id: number, ids: string[]) =>
+    updateTicket.mutateAsync({ ticketId: id, patch: { attachments: ids } }).then(
+      () => true,
+      (error: Error) => {
+        showToast(t("workbench.ticket.filesFailed", { reason: errorText(codeOf(error)) }), "danger");
+        return false;
+      },
+    );
   const moveTo = (card: Card, status: TicketStatus) => {
     if (card.ticket !== null) patchTicket(card.ticket.id, { status });
   };
@@ -525,6 +535,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         onSave={(draft, onDone) => card.ticket !== null && draft.type !== null && patchTicket(card.ticket.id, { title: draft.title.trim(), type: draft.type, fields: draft.fields }, onDone)}
         onSize={(size) => card.ticket !== null && patchTicket(card.ticket.id, { size })}
         onDelete={() => askDelete(card)}
+        onUpload={uploadTicketFile}
+        onSetFiles={(ids) => (card.ticket === null ? Promise.resolve(false) : setTicketFiles(card.ticket.id, ids))}
       />
     );
   };
@@ -607,6 +619,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
                 createTicket.reset();
                 create(input, then, onDone);
               }}
+              onUpload={uploadTicketFile}
               onFullForm={(text, draft, onDone) => {
                 createTicket.reset();
                 setNewTicket({ status: "new", text, draft, onCreated: onDone });
@@ -690,6 +703,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           agent={devAgentName}
           onSuggest={suggest}
           onCreate={(input, then) => create(input, then, newTicket.onCreated)}
+          onUpload={uploadTicketFile}
           onClose={() => setNewTicket(null)}
         />
       )}

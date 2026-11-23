@@ -19,7 +19,8 @@ const childEventSchema = z.object({
 // `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
 const workEventSchema = z.object({
   // `ticket` BR-06: absent in a queue stored before tickets.
-  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), launch: devLaunchSchema.optional() }),
+  // `ticket` BR-14: the ids of a ticket's files, whose references end the request.
+  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional(), attachments: z.array(z.string()).optional(), launch: devLaunchSchema.optional() }),
 });
 // A child event stored with an old `landing` key still parses: that key is dropped.
 const eventSchema = z.union([workEventSchema, childEventSchema]);
@@ -91,7 +92,7 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
     ? [
         `${String(index + 1)}. Work the person handed you through Selo Ops${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
-        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)} added to its body, so that Selo Ops moves ticket #${String(e.work.ticketId)} along with its session`}; then tell the person.`,
+        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)} added to its body, so that Selo Ops moves ticket #${String(e.work.ticketId)} along with its session`}${e.work.attachments === undefined || e.work.attachments.length === 0 ? "" : `, "attachments":${JSON.stringify(e.work.attachments)} added to its body and each [attached: …] reference of the work kept whole right after the request in its command, before any flag, so that its session reads those files`}; then tell the person.`,
         ...launchLines(e.work.launch),
       ].join("\n")
     : [

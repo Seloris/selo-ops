@@ -1661,6 +1661,14 @@
             "type": "integer",
             "exclusiveMinimum": 0
           },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 5
+          },
           "launch": {
             "$ref": "#/components/schemas/DevLaunch"
           }
@@ -4977,6 +4985,12 @@
               "null"
             ]
           },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachedFile"
+            }
+          },
           "history": {
             "type": "array",
             "items": {
@@ -5138,6 +5152,26 @@
           "key"
         ]
       },
+      "AttachedFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isImage": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isImage"
+        ]
+      },
       "TicketEvent": {
         "type": "object",
         "properties": {
@@ -5241,6 +5275,14 @@
               "output"
             ],
             "additionalProperties": false
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 5
           }
         },
         "required": [
@@ -5275,6 +5317,14 @@
               "L",
               "XL"
             ]
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 5
           }
         },
         "additionalProperties": false
@@ -5947,8 +5997,19 @@
     },
     "/v1/attachments": {
       "post": {
-        "summary": "Store one file attached to a message (`session` BR-55): a PNG, JPEG, WebP or GIF image or a PDF, read from its content",
+        "summary": "Store one file attached to a message (`session` BR-55): a PNG, JPEG, WebP or GIF image or a PDF, read from its content; with anyType=true, a ticket's file of any type (`ticket` BR-14)",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "required": false,
+            "name": "anyType",
+            "in": "query"
+          },
           {
             "schema": {
               "type": "string",
@@ -6002,7 +6063,7 @@
             }
           },
           "415": {
-            "description": "Content that is no PNG, JPEG, WebP, GIF nor PDF, whatever its name (attachment_type_refused)",
+            "description": "Without anyType, content that is no PNG, JPEG, WebP, GIF nor PDF, whatever its name (attachment_type_refused)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6029,7 +6090,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The file, its type from its content",
+            "description": "The file, its type from its content; any type but an image or a PDF as a download",
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -9348,7 +9409,7 @@
             }
           },
           "400": {
-            "description": "An invalid ticket",
+            "description": "An invalid ticket, more than 5 files or one Selo Ops does not hold (attachment_unknown)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9382,7 +9443,7 @@
     },
     "/v1/projects/{id}/tickets/{ticketId}": {
       "patch": {
-        "summary": "Edit a ticket, switch its type, move its status or choose its size",
+        "summary": "Edit a ticket, switch its type, move its status, choose its size or set its attached files",
         "parameters": [
           {
             "schema": {
@@ -9422,7 +9483,7 @@
             }
           },
           "400": {
-            "description": "An invalid change",
+            "description": "An invalid change, more than 5 files or one Selo Ops does not hold (attachment_unknown)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9544,6 +9605,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An attached file Selo Ops no longer holds (attachment_unknown)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

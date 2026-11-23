@@ -259,6 +259,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     research: (projectId, text) => questions.research(projectId, { text }),
     runner: todoEstimator,
     appSettings,
+    attachments,
     clock,
     estimateRuns,
     ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }),

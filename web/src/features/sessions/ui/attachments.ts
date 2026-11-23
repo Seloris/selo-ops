@@ -12,12 +12,12 @@ export const ATTACH_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,applicat
 export const attachmentUrl = (id: string) => `/api/v1/attachments/${encodeURIComponent(id)}`;
 
 // `session` BR-55: the files added kept within the size and the count, the first refusal worded; the type is the API's
-// to refuse (a renamed file is read from its content).
-export function pickFiles<T extends { size: number }>(held: number, files: readonly T[]): { accepted: T[]; refusal: string | null } {
+// to refuse (a renamed file is read from its content). `tooMany`: the count's refusal, a ticket's own (`ticket` BR-14).
+export function pickFiles<T extends { size: number }>(held: number, files: readonly T[], tooMany = t("sessions.attach.tooMany")): { accepted: T[]; refusal: string | null } {
   const accepted: T[] = [];
   let refusal: string | null = null;
   for (const file of files) {
-    const reason = file.size > ATTACH_BYTES ? t("sessions.attach.tooHeavy") : held + accepted.length >= ATTACH_MAX ? t("sessions.attach.tooMany") : null;
+    const reason = file.size > ATTACH_BYTES ? t("sessions.attach.tooHeavy") : held + accepted.length >= ATTACH_MAX ? tooMany : null;
     if (reason === null) accepted.push(file);
     else refusal ??= reason;
   }

@@ -23,12 +23,13 @@ export function AttachmentPreview({ id, name, isImage }: { id: string; name: str
   );
 }
 
-// sessions-live FR-133: « Joindre », the paperclip opening the file picker.
-export function AttachButton({ attachments, disabled = false }: { attachments: Attachments; disabled?: boolean }) {
+// sessions-live FR-133: « Joindre », the paperclip opening the file picker; a ticket's (`ticket` BR-14) takes any type,
+// `accept` undefined, under its own label.
+export function AttachButton({ attachments, disabled = false, label = t("sessions.attach.button"), accept = ATTACH_ACCEPT }: { attachments: Attachments; disabled?: boolean; label?: string; accept?: string | undefined }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <IconButton label={t("sessions.attach.button")} disabled={disabled} onClick={() => input.current?.click()}>
+      <IconButton label={label} disabled={disabled} onClick={() => input.current?.click()}>
         <PaperclipIcon />
       </IconButton>
       <input
@@ -36,7 +37,7 @@ export function AttachButton({ attachments, disabled = false }: { attachments: A
         className={styles.picker}
         type="file"
         multiple
-        accept={ATTACH_ACCEPT}
+        accept={accept}
         tabIndex={-1}
         aria-hidden
         onChange={(event) => {

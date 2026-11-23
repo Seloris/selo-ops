@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
+import { attachedFileSchema, attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
 import { devLaunchSchema, tokensSchema } from "../sessions/sessions.schema.js";
 import { SIZES } from "../todos/todos.file.js";
@@ -79,6 +80,8 @@ export const ticketSchema = z
     researchSessionId: z.string().nullable(),
     // `ticket` BR-12: the session a bug was reported from; optional so that tickets stored before it still parse.
     reportedSessionId: z.string().nullable().optional(),
+    // `ticket` BR-14: its attached files; optional so that tickets stored before it still parse.
+    attachments: z.array(attachedFileSchema).optional(),
     history: z.array(ticketEventSchema),
   })
   .meta({ id: "StoredTicket" });
@@ -110,6 +113,8 @@ export const ticketInputSchema = z
     suggestedType: ticketTypeSchema.optional(),
     // The suggestion's tokens, sent back by the window that asked for it.
     intakeTokens: z.strictObject({ input: count, cacheRead: count, cacheWrite: count, output: count }).optional(),
+    // `ticket` BR-14: the files stored for it, by the ids their upload gave.
+    attachments: attachmentIdsSchema.optional(),
   })
   .meta({ id: "TicketInput" });
 export type TicketInput = z.infer<typeof ticketInputSchema>;
@@ -123,6 +128,8 @@ export const ticketPatchSchema = z
     fields: ticketFieldsSchema.optional(),
     status: ticketStatusSchema.optional(),
     size: z.enum(SIZES).optional(),
+    // `ticket` BR-14: the whole list of its files, one added or removed.
+    attachments: attachmentIdsSchema.optional(),
   })
   .meta({ id: "TicketPatch" });
 export type TicketPatch = z.infer<typeof ticketPatchSchema>;
@@ -155,14 +162,14 @@ registry.registerPath({
   path: "/v1/projects/{id}/tickets",
   summary: "Create a ticket with the project's next number",
   request: { params, body: { content: { "application/json": { schema: ticketInputSchema } } } },
-  responses: { 201: json(ticketViewSchema, "The ticket"), 400: problem("An invalid ticket"), 404: problem("No such project"), 503: problem("The tickets file cannot be read") },
+  responses: { 201: json(ticketViewSchema, "The ticket"), 400: problem("An invalid ticket, more than 5 files or one Selo Ops does not hold (attachment_unknown)"), 404: problem("No such project"), 503: problem("The tickets file cannot be read") },
 });
 registry.registerPath({
   method: "patch",
   path: "/v1/projects/{id}/tickets/{ticketId}",
-  summary: "Edit a ticket, switch its type, move its status or choose its size",
+  summary: "Edit a ticket, switch its type, move its status, choose its size or set its attached files",
   request: { params: ticketParams, body: { content: { "application/json": { schema: ticketPatchSchema } } } },
-  responses: { 200: json(ticketViewSchema, "The ticket"), 400: problem("An invalid change"), 404: problem("No such project or ticket") },
+  responses: { 200: json(ticketViewSchema, "The ticket"), 400: problem("An invalid change, more than 5 files or one Selo Ops does not hold (attachment_unknown)"), 404: problem("No such project or ticket") },
 });
 registry.registerPath({
   method: "delete",
@@ -183,6 +190,7 @@ registry.registerPath({
   request: { params: ticketParams, body: { required: false, content: { "application/json": { schema: ticketLaunchSchema } } } },
   responses: {
     200: json(ticketViewSchema, "The ticket, « En cours »"),
+    400: problem("An attached file Selo Ops no longer holds (attachment_unknown)"),
     404: problem("No such project or ticket"),
     409: problem("Already handed (already_launched), or no dev agent (no_dev_agent)"),
   },

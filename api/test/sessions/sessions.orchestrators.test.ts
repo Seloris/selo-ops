@@ -50,6 +50,14 @@ describe("eventsPromptOf", () => {
     expect(relayedOf([event(), { work: { request: "x", bugId: null } }])).toEqual([CHILD_ID]);
   });
 
+  it("asks a ticket's work to carry its files in its child's launch (`ticket` BR-14)", () => {
+    // Act
+    const { prompt } = eventsPromptOf([{ work: { request: "#1 Export: En Markdown\n\n[attached: C:\\a\\x\\trace.log]", bugId: null, ticketId: 1, attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] } }]);
+
+    // Assert
+    expect(prompt).toContain('"attachments":["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] added to its body and each [attached: …] reference of the work kept whole right after the request in its command, before any flag');
+  });
+
   it("gives a work's launch choices as the options and the model of its child, in pilot's order (`dev-agent` BR-12)", () => {
     // Act
     const { prompt } = eventsPromptOf([

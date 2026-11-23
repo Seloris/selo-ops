@@ -1,6 +1,6 @@
 # Ticket
 
-What holds for a project's tickets on every page: its terms and its rules. Pages cite these `BR` ids, never restate them; the Dashboard Projet's board shows them (`workbench` FR-42 to FR-49, FR-52, FR-54).
+What holds for a project's tickets on every page: its terms and its rules. Pages cite these `BR` ids, never restate them; the Dashboard Projet's board shows them (`workbench` FR-42 to FR-49, FR-52, FR-54, FR-55).
 
 ## Glossary
 
@@ -27,5 +27,6 @@ What holds for a project's tickets on every page: its terms and its rules. Pages
 - **BR-11** — A session is linked to a ticket when the ticket recorded it: its dev session (BR-06), its research (BR-10, BR-12), and those of its earlier launches its history keeps (BR-09); a session several tickets recorded is linked to the one that recorded it last.
 - **BR-12** — A bug research that ends (`researcher` BR-07) creates one « Bug · Accepté » ticket in the project of the session reported, with the next number: its title and fiche (steps, expected and observed results, place, evidence) from the research's reply, the person's text kept as the text typed, the session reported and the research's session recorded, its origin « retour de bug »; a research that fails or answers out of shape still creates it, its title the person's text cut at a word before 200 characters, its observed result the whole text, the failure in its history (BR-09), so that no report is lost and its fix is launched (BR-06) from the board without sorting it.
 - **BR-13** — A deleted ticket leaves the tickets file (BR-01), its number never given again; a ticket read from an idea, a to-do item, a bug of the bug list or a bug research (BR-04, BR-12) is never read again as a ticket, its idea, item or bug left in its file; a session launched for it goes on, no longer linked to any ticket (BR-11), and its landing then shows as a work of its own (BR-08).
+- **BR-14** — A ticket takes attached files of any type, 10 MB at most each and 5 at most per ticket (the limits of `session` BR-55), each stored by Selo Ops in its own data folder as soon as it is added and kept on the ticket by its name until it is removed; an image (PNG, JPEG, WebP or GIF, read from its content) shows as a thumbnail, any other file as its name, a PDF opening in a new tab and any other type downloaded, never opened in Selo Ops; a launch (BR-06) hands the ticket's files with it, its request ending with each file's reference as a message's does (`session` BR-55), and the session the dev agent starts for it carries them in its launch, so that it reads those files; a file removed, or its ticket deleted (BR-13), stays in Selo Ops' folder.
 
 Retired:

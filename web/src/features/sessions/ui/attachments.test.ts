@@ -25,6 +25,13 @@ describe("pickFiles (`session` BR-55)", () => {
     // Assert
     expect(picked).toEqual({ accepted: [file()], refusal: "5 fichiers au plus par message" });
   });
+
+  it("words a sixth file of a ticket as its own refusal (`ticket` BR-14)", () => {
+    // Act
+    const picked = pickFiles(5, [file()], "5 fichiers au plus par ticket");
+    // Assert
+    expect(picked).toEqual({ accepted: [], refusal: "5 fichiers au plus par ticket" });
+  });
 });
 
 describe("uploadRefusal (`session` BR-55)", () => {

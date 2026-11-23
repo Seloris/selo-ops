@@ -97,6 +97,36 @@ describe("/v1/attachments", () => {
     });
   });
 
+  describe("POST ?anyType=true (`ticket` BR-14)", () => {
+    const uploadAny = (content: Buffer, name: string) =>
+      request(ctx.app).post("/v1/attachments?anyType=true").set("Content-Type", "application/octet-stream").set("X-File-Name", encodeURIComponent(name)).send(content);
+
+    it("stores a file of any type under its own name, not an image, and serves it as a download", async () => {
+      // Arrange
+      const zip = Buffer.from("PK\x03\x04 a zip archive", "latin1");
+
+      // Act
+      const res = await uploadAny(zip, "logs.zip");
+      const served = await request(ctx.app).get(`/v1/attachments/${attachmentSchema.parse(res.body).id}`).buffer(true);
+
+      // Assert
+      expect(res.status).toBe(201);
+      expect(attachmentSchema.parse(res.body)).toMatchObject({ name: "logs.zip", isImage: false });
+      expect(served.status).toBe(200);
+      expect(served.headers["content-disposition"]).toBe("attachment; filename=logs.zip");
+    });
+
+    it("keeps an image's extension for its own content only, and still reads an image as one", async () => {
+      // Act
+      const fake = await uploadAny(Buffer.from("<script>alert(1)</script>"), "photo.png");
+      const image = await uploadAny(PNG, "capture.png");
+
+      // Assert
+      expect(attachmentSchema.parse(fake.body)).toMatchObject({ name: "photo.png.bin", isImage: false });
+      expect(attachmentSchema.parse(image.body)).toMatchObject({ name: "capture.png", isImage: true });
+    });
+  });
+
   describe("GET", () => {
     it("serves a held file with its content's type", async () => {
       // Arrange
@@ -109,6 +139,7 @@ describe("/v1/attachments", () => {
       expect(res.status).toBe(200);
       expect(res.headers["content-type"]).toMatch(/^application\/pdf/);
       expect(res.headers["x-content-type-options"]).toBe("nosniff");
+      expect(res.headers["content-disposition"]).toBeUndefined();
     });
 
     it.each([["an unknown", "0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"], ["a malformed", "..%2F..%2Fsecret"]])("returns 404 for %s id", async (_label, id) => {

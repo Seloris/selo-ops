@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
+import type { AttachmentService } from "../attachments/attachments.service.js";
 import type { BugsResponse } from "../bugs/bugs.schema.js";
 import type { Idea } from "../projects/projects.schema.js";
 import type { QuestionRunner } from "../questions/questions.runner.js";
@@ -96,6 +97,7 @@ export function createTicketService({
   research,
   runner,
   appSettings,
+  attachments,
   clock,
   estimateRuns,
   estimateTimeoutMs = ESTIMATE_TIMEOUT_MS,
@@ -110,6 +112,8 @@ export function createTicketService({
   research: (projectId: string, text: string) => Promise<{ agentSessionId: string | null }>;
   runner: QuestionRunner;
   appSettings: { read(key: string): Promise<unknown> };
+  // BR-14: a ticket's attached files, held by Selo Ops.
+  attachments: Pick<AttachmentService, "describe" | "referencesOf">;
   clock: Clock;
   estimateRuns: Set<string>;
   estimateTimeoutMs?: number;
@@ -251,7 +255,13 @@ export function createTicketService({
     return { ...doc, next, entries: [...doc.entries.map((e) => byId.get((e as { id?: number }).id ?? -1) ?? e), ...added] };
   };
 
+  // BR-14: the references of its files follow the request, room kept for them within the work's bound.
   const requestOf = (t: StoredTicket): string => {
+    const references = attachments.referencesOf((t.attachments ?? []).map((a) => a.id)).join("\n");
+    if (references === "") return textOf(t, 9_900);
+    return `${textOf(t, 9_900 - references.length - 2)}\n\n${references}`;
+  };
+  const textOf = (t: StoredTicket, max: number): string => {
     const f = t.fields;
     const parts =
       t.type === "bug"
@@ -269,7 +279,7 @@ export function createTicketService({
           ? [f.text ?? f.description, f.scope && `Scope: ${f.scope}`]
           : [f.description ?? f.text];
     const request = parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join("\n\n");
-    return (request === "" ? t.title : request).slice(0, 9_900);
+    return (request === "" ? t.title : request).slice(0, max);
   };
 
   return {
@@ -293,6 +303,7 @@ export function createTicketService({
     // `workbench` FR-46: the project's next number.
     create(projectId: string, input: TicketInput): TicketView {
       const root = projects.rootOf(projectId);
+      const files = input.attachments === undefined ? [] : attachments.describe(input.attachments);
       let ticket: StoredTicket | null = null;
       update(root, (doc) => {
         const status = input.status ?? "new";
@@ -306,6 +317,7 @@ export function createTicketService({
           suggestedType: input.suggestedType ?? null,
           // BR-03: only a ticket created from a suggestion keeps its tokens.
           ...(input.intakeTokens !== undefined && input.intake === "auto" && input.suggestedType !== undefined ? { intakeTokens: input.intakeTokens } : {}),
+          ...(files.length === 0 ? {} : { attachments: files }),
           history: [event("created", null, status)],
         });
         return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };
@@ -318,17 +330,20 @@ export function createTicketService({
     // `workbench` FR-44, FR-45, `ticket` BR-07.
     update(projectId: string, id: number, patch: TicketPatch): TicketView {
       const root = projects.rootOf(projectId);
+      const files = patch.attachments === undefined ? undefined : attachments.describe(patch.attachments);
       const changed = change(root, id, (t) => {
         const history = [...t.history];
+        const isFilesChanged = files !== undefined && files.map((f) => f.id).join() !== (t.attachments ?? []).map((f) => f.id).join();
         if (patch.type !== undefined && patch.type !== t.type) history.push(event("type", t.type, patch.type));
         if (patch.status !== undefined && patch.status !== t.status) history.push(event("status", t.status, patch.status));
-        if (patch.title !== undefined || patch.fields !== undefined) history.push(event("edited"));
+        if (patch.title !== undefined || patch.fields !== undefined || isFilesChanged) history.push(event("edited"));
         return {
           ...t,
           ...(patch.title === undefined ? {} : { title: patch.title }),
           ...(patch.type === undefined ? {} : { type: patch.type }),
           ...(patch.fields === undefined ? {} : { fields: cleaned({ ...t.fields, ...patch.fields }) }),
           ...(patch.status === undefined ? {} : { status: patch.status, isStatusManual: true }),
+          ...(files === undefined ? {} : { attachments: files }),
           ...(patch.size === undefined ? {} : { estimate: { size: patch.size, weeklyPercent: t.estimate?.weeklyPercent ?? null, fiveHourPercent: t.estimate?.fiveHourPercent ?? null, duration: t.estimate?.duration ?? null, isSizeChosen: true } }),
           history,
         };
@@ -346,7 +361,8 @@ export function createTicketService({
       launching.add(key);
       try {
         const origin = ticket.source?.kind === "bug" ? { origin: { kind: "bug" as const, key: ticket.source.key } } : {};
-        await devAgents.handOff(projectId, { title: `#${String(id)} ${ticket.title}`.slice(0, 80), request: requestOf(ticket), ticketId: id, ...origin, ...(launch === undefined ? {} : { launch }) });
+        const files = (ticket.attachments ?? []).map((a) => a.id);
+        await devAgents.handOff(projectId, { title: `#${String(id)} ${ticket.title}`.slice(0, 80), request: requestOf(ticket), ticketId: id, ...origin, ...(files.length === 0 ? {} : { attachments: files }), ...(launch === undefined ? {} : { launch }) });
         try {
           return view(root, change(root, id, (t) => ({ ...t, handedAt: now(), status: "in_progress", isStatusManual: false, history: [...t.history, event("launched", t.status, "in_progress")] })));
         } catch (error) {

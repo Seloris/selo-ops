@@ -627,6 +627,8 @@ export const devAgentWorkBodySchema = z
       .optional(),
     // `ticket` BR-06: the ticket the work is, so that its session moves the ticket on the board.
     ticketId: z.number().int().positive().optional(),
+    // `ticket` BR-14: a ticket's files, their references already ending the request.
+    attachments: attachmentIdsSchema.optional(),
     launch: devLaunchSchema.optional(),
   })
   .meta({ id: "DevAgentWork" });

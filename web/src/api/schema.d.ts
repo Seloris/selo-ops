@@ -511,10 +511,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Store one file attached to a message (`session` BR-55): a PNG, JPEG, WebP or GIF image or a PDF, read from its content */
+        /** Store one file attached to a message (`session` BR-55): a PNG, JPEG, WebP or GIF image or a PDF, read from its content; with anyType=true, a ticket's file of any type (`ticket` BR-14) */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    anyType?: "true";
+                };
                 header?: {
                     /** @description The file's name, encodeURIComponent'd */
                     "x-file-name"?: string;
@@ -555,7 +557,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Content that is no PNG, JPEG, WebP, GIF nor PDF, whatever its name (attachment_type_refused) */
+                /** @description Without anyType, content that is no PNG, JPEG, WebP, GIF nor PDF, whatever its name (attachment_type_refused) */
                 415: {
                     headers: {
                         [name: string]: unknown;
@@ -591,7 +593,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The file, its type from its content */
+                /** @description The file, its type from its content; any type but an image or a PDF as a download */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3963,7 +3965,7 @@ export interface paths {
                         "application/json": components["schemas"]["Ticket"];
                     };
                 };
-                /** @description An invalid ticket */
+                /** @description An invalid ticket, more than 5 files or one Selo Ops does not hold (attachment_unknown) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4059,7 +4061,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Edit a ticket, switch its type, move its status or choose its size */
+        /** Edit a ticket, switch its type, move its status, choose its size or set its attached files */
         patch: {
             parameters: {
                 query?: never;
@@ -4085,7 +4087,7 @@ export interface paths {
                         "application/json": components["schemas"]["Ticket"];
                     };
                 };
-                /** @description An invalid change */
+                /** @description An invalid change, more than 5 files or one Selo Ops does not hold (attachment_unknown) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4142,6 +4144,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Ticket"];
+                    };
+                };
+                /** @description An attached file Selo Ops no longer holds (attachment_unknown) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
                 /** @description No such project or ticket */
@@ -5061,6 +5072,7 @@ export interface components {
                 key: string;
             };
             ticketId?: number;
+            attachments?: string[];
             launch?: components["schemas"]["DevLaunch"];
         };
         FileSummary: {
@@ -5746,6 +5758,7 @@ export interface components {
             } | null;
             researchSessionId: string | null;
             reportedSessionId?: string | null;
+            attachments?: components["schemas"]["AttachedFile"][];
             history: components["schemas"]["TicketEvent"][];
             isEstimating: boolean;
         };
@@ -5776,6 +5789,12 @@ export interface components {
             kind: "idea" | "todo" | "bug" | "report";
             key: string;
         } | null;
+        AttachedFile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isImage: boolean;
+        };
         TicketEvent: {
             at: string;
             /** @enum {string} */
@@ -5799,6 +5818,7 @@ export interface components {
                 cacheWrite: number;
                 output: number;
             };
+            attachments?: string[];
         };
         TicketPatch: {
             title?: string;
@@ -5807,6 +5827,7 @@ export interface components {
             status?: components["schemas"]["TicketStatus"];
             /** @enum {string} */
             size?: "S" | "M" | "L" | "XL";
+            attachments?: string[];
         };
         TicketSuggestion: {
             type: components["schemas"]["TicketType"];

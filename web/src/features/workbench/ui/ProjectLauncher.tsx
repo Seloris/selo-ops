@@ -9,6 +9,8 @@ import { Select } from "../../../shared/ui/Select.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import type { AgentKind } from "../../sessions/data/sessionView.ts";
 import { AgentIcon } from "../../sessions/ui/AgentControls.tsx";
+import { AttachButton, AttachmentDrop } from "../../sessions/ui/Attachments.tsx";
+import { useAttachments, type UploadAttachment } from "../../sessions/ui/useAttachments.ts";
 import type { RecetteMode } from "../../sessions/ui/newSession.ts";
 import { launchModelOf, optionOf, presetModelOptions, type LaunchModel } from "../../settings/ui/launchModels.ts";
 import { TICKET_TYPES, type TicketType } from "./board.ts";
@@ -51,6 +53,7 @@ export function ProjectLauncher({
   error,
   onSuggest,
   onCreate,
+  onUpload,
   onFullForm,
   onFreeSession,
   onAsk,
@@ -78,6 +81,8 @@ export function ProjectLauncher({
   // Resolves the suggestion, or rejects with the refusal's words (FR-47).
   onSuggest(text: string): Promise<Suggestion>;
   onCreate(ticket: NewTicket, then: CreateThen, onDone: () => void): void;
+  // FR-55: stores one file attached to the ticket, of any type.
+  onUpload: UploadAttachment;
   // FR-46: « Fiche complète… », the window in Manuel on the text.
   onFullForm(text: string, draft: TicketDraft, onDone: () => void): void;
   onFreeSession(text: string, onDone: () => void): void;
@@ -97,8 +102,11 @@ export function ProjectLauncher({
   const [model, setModel] = useState<LaunchModel | undefined>(undefined);
   // A run left by « Passer en manuel » or the entry cleared answers to nobody.
   const run = useRef(0);
+  // FR-55: a ticket's files, pasted, dropped or picked in the entry.
+  const attachments = useAttachments(onUpload, { tooMany: t("workbench.ticket.filesTooMany") });
   const done = () => {
     run.current++;
+    attachments.clear();
     setText("");
     setOpen(false);
     setSession(null);
@@ -110,7 +118,7 @@ export function ProjectLauncher({
     setRecetteMode("targeted");
     setModel(undefined);
   };
-  const shown = isOpen || text !== "";
+  const shown = isOpen || text !== "" || attachments.files.length > 0;
   const trimmed = text.trim();
   const hasText = trimmed !== "";
   const open = () => {
@@ -184,10 +192,11 @@ export function ProjectLauncher({
       ? { type: manual.type, title: manual.title, fields: manual.fields, status: "new", intake: "manual", rawText: trimmed }
       : null;
   const create = (then: CreateThen) => {
-    if (ticket !== null) onCreate(ticket, then, done);
+    // FR-55: the files stored join the ticket created.
+    if (ticket !== null) onCreate(attachments.ids.length === 0 ? ticket : { ...ticket, attachments: attachments.ids }, then, done);
   };
   const isAnalysing = phase === "analysing";
-  const isBusy = isCreating || isPending || isAnalysing;
+  const isBusy = isCreating || isPending || isAnalysing || attachments.isStoring;
 
   const preset = session === null ? undefined : models?.presetOf(session);
   const modelChoice = models && preset !== undefined && (
@@ -392,6 +401,8 @@ export function ProjectLauncher({
         </div>
       )}
       <div className={styles.fieldBox}>
+        {/* FR-55: the ticket's files, hidden and not sent while a session is chosen. */}
+        <AttachmentDrop attachments={session === null ? attachments : { ...attachments, files: [], refusal: null }}>
         <TextArea
           ref={fieldRef}
           aria-label={t("workbench.launcher.label")}
@@ -402,6 +413,7 @@ export function ProjectLauncher({
           disabled={isPending || isAnalysing || isCreating || isProposed}
           onChange={(event) => setText(event.target.value)}
         />
+        </AttachmentDrop>
       </div>
       {!shown && (
         <>
@@ -445,7 +457,10 @@ export function ProjectLauncher({
           {isProposed && session === null && <TicketForm draft={draft} onChange={setDraft} suggested={{ type: suggestion.type, reason: suggestion.reason, keys: proposedKeys(suggestion, draft) }} disabled={isCreating} isTypeShown={false} />}
           <div className={styles.actions}>
             <div className={styles.line}>{line}</div>
-            <div className={styles.buttons}>{buttons}</div>
+            <div className={styles.buttons}>
+              {session === null && <AttachButton attachments={attachments} disabled={isCreating} label={t("workbench.ticket.attach")} accept={undefined} />}
+              {buttons}
+            </div>
           </div>
           {error !== null && session === null && (
             <p className={styles.error} role="alert">
