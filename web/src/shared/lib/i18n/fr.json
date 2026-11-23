@@ -1782,6 +1782,8 @@
   "workbench.launch.launched": "Merge déjà lancé pour ce commit",
   "workbench.launch.running": "Un merge est déjà en cours pour ce projet",
   "workbench.queue.title": "File de merge",
+  "workbench.queue.indicator": "File de merge · {count}",
+  "workbench.queue.close": "Fermer la file de merge",
   "workbench.queue.running": "Merge en cours",
   "workbench.queue.waiting": "en attente",
   "workbench.train.all": "Tout merger ({count})",

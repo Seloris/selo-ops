@@ -6,14 +6,16 @@ import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Checkbox } from "../../../shared/ui/Checkbox.tsx";
 import { DiffTable } from "../../../shared/ui/DiffTable.tsx";
+import { Dropdown } from "../../../shared/ui/Dropdown.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { ChevronDownIcon, ChevronRightIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
+import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { MessageMarkdown } from "../../sessions/ui/MessageMarkdown.tsx";
 import { startsFolded, type PrFile } from "./prFiles.ts";
-import { isAsked, statusColor, statusLabel, statusOf, trainOf, type LandAvailability, type LandingEntry, type LaunchAvailability, type RelaunchAvailability, type RunningLanding } from "./workbenchView.ts";
+import { isAsked, queueCount, statusColor, statusLabel, statusOf, trainOf, type LandAvailability, type LandingEntry, type LaunchAvailability, type RelaunchAvailability, type RunningLanding } from "./workbenchView.ts";
 import styles from "./WorkbenchParts.module.css";
 
 export const sessionLink = (sessionId: string) => `/?session=${encodeURIComponent(sessionId)}`;
@@ -307,9 +309,10 @@ export function RelaunchButton({ availability, count, isPending, onRelaunch }: {
   );
 }
 
-// `workbench` FR-25: the landing running now (a release train's worktrees, `session` BR-56), then the entries waiting, oldest
-// first; « en attente » in mode « Auto », their land buttons otherwise; nothing when there is neither. FR-35: each waiting
-// entry's checkbox and, while two or more wait, « Tout merger » or « Merger la sélection », whatever the mode.
+// `workbench` FR-25: « File de merge », an indicator while a landing runs or an entry waits, its count; a click opens its
+// pop-up: the landing running now (a release train's worktrees, `session` BR-56), then the entries waiting, oldest first, each
+// with its state, « en attente » in mode « Auto », its land buttons otherwise. FR-35: each waiting entry's checkbox and, while
+// two or more wait, « Tout merger » or « Merger la sélection », whatever the mode.
 export function LandingQueue({
   running,
   waiting,
@@ -329,9 +332,14 @@ export function LandingQueue({
   onTrain(worktrees: string[]): void;
   relaunch: ReactNode;
 }) {
-  const titleId = useId();
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-  if (running === null && waiting.length === 0) return null;
+  const [isOpen, setOpen] = useState(false);
+  const count = queueCount(running, waiting);
+  if (count === 0) {
+    // An emptied queue never reopens its pop-up on the next entry.
+    if (isOpen) setOpen(false);
+    return null;
+  }
   const train = trainOf(waiting, checked);
   // « Merger la sélection » while two checked entries still wait, even every waiting one.
   const isSelection = waiting.filter((e) => checked.has(e.worktree)).length >= 2;
@@ -343,42 +351,65 @@ export function LandingQueue({
       return next;
     });
   return (
-    <section className={styles.queue} aria-labelledby={titleId}>
-      <div className={styles.queueHead}>
-        <h3 id={titleId} className={styles.heading}>
-          {t("workbench.queue.title")}
-        </h3>
-        <span className={styles.queueActions}>
-          {waiting.length >= 2 && (
-            <Button variant="primary" size="sm" disabled={isLandingRunning || isTrainPending} title={isLandingRunning ? t("workbench.launch.running") : undefined} onClick={() => onTrain(train)}>
-              {t(isSelection ? "workbench.train.selection" : "workbench.train.all", { count: train.length })}
-            </Button>
-          )}
-          {relaunch}
-        </span>
-      </div>
-      <ol className={styles.queueList}>
-        {running !== null && (
-          <li className={styles.queueItem}>
-            <Tag size="sm" color={statusColor("landing")}>
-              {t("workbench.queue.running")}
-            </Tag>
-            <span className={styles.project}>{running.worktrees.join(", ")}</span>
-            <Link className={styles.link} to={sessionLink(running.sessionId)}>
-              {t("workbench.detail.session")}
-            </Link>
-          </li>
-        )}
-        {waiting.map((e) => (
-          <li key={e.worktree} className={styles.queueItem}>
-            <Checkbox checked={checked.has(e.worktree)} aria-label={t("workbench.train.check", { worktree: e.worktree })} onChange={(event) => toggle(e.worktree, event.target.checked)} />
-            <span className={styles.project}>{e.worktree}</span>
-            <span className={styles.queueSubject}>{e.subject}</span>
-            {isAuto ? <Tag size="sm">{t("workbench.queue.waiting")}</Tag> : <span className={styles.actions}>{actionsOf(e)}</span>}
-          </li>
-        ))}
-      </ol>
-    </section>
+    <div className={styles.queueBar}>
+      <Dropdown
+        trigger={
+          <>
+            {running !== null && <StatusDot tone="pulse" />}
+            {t("workbench.queue.indicator", { count })}
+          </>
+        }
+        size="sm"
+        tone="accent"
+        isWideOnPhone
+        isOpen={isOpen}
+        onToggle={() => setOpen((open) => !open)}
+        onClose={() => setOpen(false)}
+        closeLabel={t("workbench.queue.close")}
+        panelLabel={t("workbench.queue.title")}
+      >
+        <div className={styles.queue}>
+          <div className={styles.queueHead}>
+            <h3 className={styles.heading}>
+              {t("workbench.queue.title")}
+            </h3>
+            <span className={styles.queueActions}>
+              {waiting.length >= 2 && (
+                <Button variant="primary" size="sm" disabled={isLandingRunning || isTrainPending} title={isLandingRunning ? t("workbench.launch.running") : undefined} onClick={() => onTrain(train)}>
+                  {t(isSelection ? "workbench.train.selection" : "workbench.train.all", { count: train.length })}
+                </Button>
+              )}
+              {relaunch}
+            </span>
+          </div>
+          <ol className={styles.queueList}>
+            {running !== null && (
+              <li className={styles.queueItem}>
+                <Tag size="sm" color={statusColor("landing")}>
+                  {t("workbench.queue.running")}
+                </Tag>
+                <span className={styles.project}>{running.worktrees.join(", ")}</span>
+                <Link className={styles.link} to={sessionLink(running.sessionId)}>
+                  {t("workbench.detail.session")}
+                </Link>
+              </li>
+            )}
+            {waiting.map((e) => (
+              <li key={e.worktree} className={styles.queueItem}>
+                <Checkbox checked={checked.has(e.worktree)} aria-label={t("workbench.train.check", { worktree: e.worktree })} onChange={(event) => toggle(e.worktree, event.target.checked)} />
+                <span className={styles.project}>{e.worktree}</span>
+                <Tag size="sm" color={statusColor(statusOf(e))}>
+                  {statusLabel(statusOf(e))}
+                </Tag>
+                {isAsked(e) && <Tag size="sm">{t("workbench.land.requested")}</Tag>}
+                <span className={styles.queueSubject}>{e.subject}</span>
+                {isAuto ? <Tag size="sm">{t("workbench.queue.waiting")}</Tag> : <span className={styles.actions}>{actionsOf(e)}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </Dropdown>
+    </div>
   );
 }
 

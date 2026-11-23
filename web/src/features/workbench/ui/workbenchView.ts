@@ -58,6 +58,9 @@ export function trainOf<E extends Pick<LandingEntry, "worktree">>(waiting: E[], 
   return picked.length >= 2 ? picked : waiting.map((e) => e.worktree);
 }
 
+// `workbench` FR-25: the indicator's count, the worktrees landing now and the entries waiting.
+export const queueCount = (running: RunningLanding, waiting: readonly unknown[]) => (running?.worktrees.length ?? 0) + waiting.length;
+
 // `workbench` FR-34: « Relancer l'agent dev » while an entry waits, disabled with its reason while a landing runs or the dev
 // agent is missing or switched off; hidden while nothing waits.
 export type RelaunchAvailability = "hidden" | "running" | "noAgent" | "agentOff" | "ready";

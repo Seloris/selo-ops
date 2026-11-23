@@ -1,0 +1,1 @@
+- Modifié — Dans le Dashboard Projet, la « File de merge » devient un indicateur cliquable, affiché dès qu'un merge attend ou tourne : il ouvre une petite fenêtre qui liste les merges (sujet, worktree, état) et permet de tout merger d'un clic.

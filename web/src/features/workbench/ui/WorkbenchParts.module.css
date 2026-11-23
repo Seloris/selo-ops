@@ -225,15 +225,25 @@
   white-space: nowrap;
 }
 
-/* `workbench` FR-25: the landing queue, above the entries. */
+/* `workbench` FR-25: « File de merge », its indicator above the board, the queue in its pop-up. */
+.queueBar {
+  display: flex;
+  margin-bottom: 12px;
+  container-type: inline-size;
+}
+
+/* As wide as the board allows, never past it (the inline Dashboard Projet, a ticket pane open). */
 .queue {
   display: grid;
-  gap: 6px;
-  margin-bottom: 12px;
-  padding: var(--item-pad);
-  background: var(--item-bg);
-  border: var(--item-border);
-  border-radius: var(--item-radius);
+  gap: 8px;
+  width: min(520px, 100cqi);
+}
+
+/* The panel spans the phone's screen (Dropdown's `isWideOnPhone`): the queue fills it. */
+@media (max-width: 600px) {
+  .queue {
+    width: auto;
+  }
 }
 
 /* `workbench` FR-34, FR-35: the title, then « Tout merger » and « Relancer l'agent dev » at the end of the line. */

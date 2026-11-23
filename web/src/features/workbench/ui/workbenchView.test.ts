@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, isAsked, landAvailability, launchAvailability, relaunchAvailability, segmentOf, statusOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, isAsked, landAvailability, launchAvailability, queueCount, relaunchAvailability, segmentOf, statusOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -110,5 +110,13 @@ describe("trainOf (workbench FR-35)", () => {
     expect(trainOf(waiting, new Set(["c", "a"]))).toEqual(["a", "c"]);
     // An entry no longer waiting does not count.
     expect(trainOf(waiting, new Set(["c", "gone"]))).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("queueCount (workbench FR-25)", () => {
+  it("counts the worktrees landing now and the entries waiting", () => {
+    expect(queueCount(null, [])).toBe(0);
+    expect(queueCount(null, [{}, {}])).toBe(2);
+    expect(queueCount({ sessionId: "s", worktree: "a", worktrees: ["a", "b"] }, [{}])).toBe(3);
   });
 });
