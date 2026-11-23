@@ -1,1 +1,0 @@
-- Ajouté — Un ticket du Dashboard Projet prend des pièces jointes : images collées (Ctrl+V), fichiers de tout type glissés ou choisis, affichés en vignettes ou en liens, retirables, et transmis à la session que son lancement démarre.

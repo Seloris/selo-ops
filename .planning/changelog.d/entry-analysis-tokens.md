@@ -1,1 +1,0 @@
-- Modifié — Dans l'entrée « Nouveau ticket » du Dashboard Projet, l'analyse Auto affiche son coût en tokens à côté de sa proposition, dès son retour.

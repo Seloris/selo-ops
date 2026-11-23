@@ -1,1 +1,0 @@
-- Corrigé — Un lien d'artifact claude.ai dans une conversation s'ouvre directement dans un nouvel onglet, sans la fenêtre « claude.ai ne peut pas être affiché dans Selo Ops ».

@@ -2,6 +2,12 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.101 — 2026-11-23
+
+- Corrigé — Un lien d'artifact claude.ai dans une conversation s'ouvre directement dans un nouvel onglet, sans la fenêtre « claude.ai ne peut pas être affiché dans Selo Ops ».
+- Modifié — Dans l'entrée « Nouveau ticket » du Dashboard Projet, l'analyse Auto affiche son coût en tokens à côté de sa proposition, dès son retour.
+- Ajouté — Un ticket du Dashboard Projet prend des pièces jointes : images collées (Ctrl+V), fichiers de tout type glissés ou choisis, affichés en vignettes ou en liens, retirables, et transmis à la session que son lancement démarre.
+
 ## 0.100 — 2026-11-23
 
 - Modifié — En haut du Dashboard Projet, une seule entrée « Nouveau ticket » : tu écris le ticket, puis tu le crées (« Créer le ticket ») ou tu le confies tout de suite à l’agent dev avec « Lancer un dev » et ses réglages (lane, modèle, options) ; l’analyse Auto se relit dans l’entrée, et « Session libre… » ouvre la fenêtre « Nouvelle session ».
