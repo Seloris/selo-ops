@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.85 — 2026-11-23
+
+- Modifié — Dans le Dashboard Projet, la « File de merge » devient un indicateur cliquable, affiché dès qu'un merge attend ou tourne : il ouvre une petite fenêtre qui liste les merges (sujet, worktree, état) et permet de tout merger d'un clic.
+
 ## 0.84 — 2026-11-23
 
 - Ajouté — Le Dashboard Projet devient un tableau de tickets Dev, Idée et Bug, de « À trier » à « Livré » : chaque ticket a sa fiche et son historique, avance seul quand l'agent dev le prend puis le merge, et « Nouveau ticket » le trie avec Claude à partir d'un texte libre (Haiku par défaut, « Modèle de saisie » dans Réglages) ou à la main. Les idées, les à-faire et les bugs existants y apparaissent ; une vérification KO de recette crée un bug en un clic.
