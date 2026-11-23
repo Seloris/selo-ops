@@ -9,3 +9,10 @@ export const launchModelSchema = z.enum(MODELS).nullable().meta({ id: "LaunchMod
 export const agentModelSchema = z.enum([...MODELS, "default"]).nullable().meta({ id: "AgentModel" });
 export type LaunchModel = z.infer<typeof launchModelSchema>;
 export type AgentModel = z.infer<typeof agentModelSchema>;
+
+// `settings` BR-14: the model of a ticket's intake (`ticket` BR-03).
+export const TICKET_MODELS = ["haiku", "sonnet"] as const;
+export const ticketModelSchema = z.enum(TICKET_MODELS).meta({ id: "TicketModel" });
+export type TicketModel = z.infer<typeof ticketModelSchema>;
+export const TICKET_MODEL_KEY = "ticketModel";
+export const ticketModelOf = (stored: unknown): TicketModel => (stored === "sonnet" ? "sonnet" : "haiku");

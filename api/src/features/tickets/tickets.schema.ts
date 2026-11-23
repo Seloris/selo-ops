@@ -1,0 +1,184 @@
+import { z } from "zod";
+import { problemDetailsSchema } from "../../shared/errors.js";
+import { registry } from "../../shared/openapi.js";
+import { projectParamsSchema } from "../projects/projects.schema.js";
+import { SIZES } from "../todos/todos.file.js";
+
+// `ticket` BR-01: a project's tickets, `.planning/tickets.json` of its base checkout.
+export const TICKET_TYPES = ["dev", "idea", "bug"] as const;
+export const TICKET_STATUSES = ["new", "accepted", "in_progress", "ready", "done", "archived"] as const;
+export const ticketTypeSchema = z.enum(TICKET_TYPES).meta({ id: "TicketType" });
+export const ticketStatusSchema = z.enum(TICKET_STATUSES).meta({ id: "TicketStatus" });
+
+const text = (max: number) => z.string().trim().max(max);
+// The fiche of each type (`ticket` BR-02); a field of another type is kept, so that a type switched back finds it.
+export const ticketFieldsSchema = z
+  .strictObject({
+    description: text(4000).optional(),
+    text: text(4000).optional(),
+    scope: text(100).optional(),
+    steps: text(4000).optional(),
+    expected: text(2000).optional(),
+    observed: text(2000).optional(),
+    where: text(200).optional(),
+    evidence: text(8000).optional(),
+  })
+  .meta({ id: "TicketFields" });
+
+// `todo` BR-02, BR-03: a dev ticket's size, estimated or chosen.
+export const ticketEstimateSchema = z
+  .object({
+    size: z.enum(SIZES).nullable(),
+    weeklyPercent: z.number().nullable(),
+    fiveHourPercent: z.number().nullable(),
+    duration: z.string().nullable(),
+    isSizeChosen: z.boolean(),
+  })
+  .meta({ id: "TicketEstimate" });
+
+// `ticket` BR-09: what the history keeps.
+export const ticketEventSchema = z
+  .object({
+    at: z.string(),
+    kind: z.enum(["created", "type", "status", "edited", "launched", "research", "session", "landed"]),
+    from: z.string().nullable(),
+    to: z.string().nullable(),
+  })
+  .meta({ id: "TicketEvent" });
+
+// `ticket` BR-04: the file, the bug or the to-do item a ticket was read from, so that it is read once.
+export const ticketSourceSchema = z.object({ kind: z.enum(["idea", "todo", "bug"]), key: z.string() }).meta({ id: "TicketSource" });
+
+export const ticketSchema = z
+  .object({
+    id: z.number().int().positive(),
+    type: ticketTypeSchema,
+    status: ticketStatusSchema,
+    // `ticket` BR-07: set from the person's status menu or a drag, so that no link moves it until a launch.
+    isStatusManual: z.boolean(),
+    title: z.string(),
+    fields: ticketFieldsSchema,
+    estimate: ticketEstimateSchema.nullable(),
+    // `ticket` BR-03: how it was written, the text typed in Auto and the type suggested.
+    intake: z.enum(["auto", "manual", "import"]),
+    rawText: z.string().nullable(),
+    suggestedType: ticketTypeSchema.nullable(),
+    source: ticketSourceSchema.nullable(),
+    createdAt: z.string(),
+    // `ticket` BR-06: handed to the dev agent, then the session that works on it.
+    handedAt: z.string().nullable(),
+    sessionId: z.string().nullable(),
+    // `ticket` BR-08: its landed commit, once its session's work is on the base branch.
+    landed: z.object({ sha: z.string(), at: z.string().nullable() }).nullable(),
+    // `ticket` BR-10: the research session of « Approfondir (recherche) ».
+    researchSessionId: z.string().nullable(),
+    history: z.array(ticketEventSchema),
+  })
+  .meta({ id: "StoredTicket" });
+export type StoredTicket = z.infer<typeof ticketSchema>;
+
+export const ticketViewSchema = ticketSchema.extend({ isEstimating: z.boolean() }).meta({ id: "Ticket" });
+export type TicketView = z.infer<typeof ticketViewSchema>;
+export const ticketsResponseSchema = z.object({ tickets: z.array(ticketViewSchema), skippedCount: z.number().int() }).meta({ id: "TicketsResponse" });
+export type TicketsResponse = z.infer<typeof ticketsResponseSchema>;
+
+const titleSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^[^\r\n]*$/, "One line");
+
+// `workbench` FR-46: a ticket created from « Nouveau ticket ».
+export const ticketInputSchema = z
+  .strictObject({
+    type: ticketTypeSchema,
+    title: titleSchema,
+    fields: ticketFieldsSchema.optional(),
+    status: z.enum(["new", "accepted"]).optional(),
+    intake: z.enum(["auto", "manual"]).optional(),
+    rawText: z.string().trim().max(2000).optional(),
+    suggestedType: ticketTypeSchema.optional(),
+  })
+  .meta({ id: "TicketInput" });
+export type TicketInput = z.infer<typeof ticketInputSchema>;
+
+// `workbench` FR-44, FR-45: an edit, a type switched, a status moved (a drag between « À trier », « Accepté » and
+// « Archivé », or the detail's menu), a size chosen.
+export const ticketPatchSchema = z
+  .strictObject({
+    title: titleSchema.optional(),
+    type: ticketTypeSchema.optional(),
+    fields: ticketFieldsSchema.optional(),
+    status: ticketStatusSchema.optional(),
+    size: z.enum(SIZES).optional(),
+  })
+  .meta({ id: "TicketPatch" });
+export type TicketPatch = z.infer<typeof ticketPatchSchema>;
+
+// `ticket` BR-03: the text typed in Auto.
+export const ticketSuggestBodySchema = z.strictObject({ text: z.string().trim().min(1).max(2000) }).meta({ id: "TicketSuggestInput" });
+export const ticketSuggestionSchema = z
+  .object({ type: ticketTypeSchema, reason: z.string(), title: z.string(), fields: ticketFieldsSchema, model: z.string() })
+  .meta({ id: "TicketSuggestion" });
+export type TicketSuggestion = z.infer<typeof ticketSuggestionSchema>;
+
+export const ticketParamsSchema = projectParamsSchema.extend({ ticketId: z.string().regex(/^\d{1,6}$/).transform(Number) });
+
+const problem = (description: string) => ({ description, content: { "application/problem+json": { schema: problemDetailsSchema } } });
+const json = (schema: z.ZodType, description: string) => ({ description, content: { "application/json": { schema } } });
+const params = projectParamsSchema;
+const ticketParams = z.object({ id: z.string(), ticketId: z.string() });
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/tickets",
+  summary: "A project's tickets, the ideas, to-do items and bugs not read yet added first",
+  request: { params },
+  responses: { 200: json(ticketsResponseSchema, "The tickets"), 404: problem("No such project"), 503: problem("The tickets file cannot be read (tickets_unreadable)") },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/tickets",
+  summary: "Create a ticket with the project's next number",
+  request: { params, body: { content: { "application/json": { schema: ticketInputSchema } } } },
+  responses: { 201: json(ticketViewSchema, "The ticket"), 400: problem("An invalid ticket"), 404: problem("No such project"), 503: problem("The tickets file cannot be read") },
+});
+registry.registerPath({
+  method: "patch",
+  path: "/v1/projects/{id}/tickets/{ticketId}",
+  summary: "Edit a ticket, switch its type, move its status or choose its size",
+  request: { params: ticketParams, body: { content: { "application/json": { schema: ticketPatchSchema } } } },
+  responses: { 200: json(ticketViewSchema, "The ticket"), 400: problem("An invalid change"), 404: problem("No such project or ticket") },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/tickets/{ticketId}/launch",
+  summary: "Hand a ticket to the project's dev agent",
+  request: { params: ticketParams },
+  responses: {
+    200: json(ticketViewSchema, "The ticket, « En cours »"),
+    404: problem("No such project or ticket"),
+    409: problem("Already handed (already_launched), no dev agent (no_dev_agent), or an idea, to accept first (idea_not_accepted)"),
+  },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/tickets/{ticketId}/research",
+  summary: "Start a research session on an idea ticket, recorded on it",
+  request: { params: ticketParams },
+  responses: { 200: json(ticketViewSchema, "The ticket"), 404: problem("No such project or ticket"), 409: problem("The CLI mode is off (cli_launch_off)") },
+});
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/tickets/suggest",
+  summary: "Suggest a ticket's type and fiche from a free text, by one headless Claude run with no tool",
+  request: { params, body: { content: { "application/json": { schema: ticketSuggestBodySchema } } } },
+  responses: {
+    200: json(ticketSuggestionSchema, "The suggestion"),
+    400: problem("An empty or too long text"),
+    404: problem("No such project"),
+    502: problem("The run failed or answered out of shape (suggest_failed)"),
+    504: problem("No answer within 20 s (suggest_timeout)"),
+  },
+});

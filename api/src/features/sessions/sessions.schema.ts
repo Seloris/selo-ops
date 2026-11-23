@@ -615,6 +615,8 @@ export const devAgentWorkBodySchema = z
         z.strictObject({ kind: z.literal("todo"), key: z.string().regex(TODO_ID) }),
       ])
       .optional(),
+    // `ticket` BR-06: the ticket the work is, so that its session moves the ticket on the board.
+    ticketId: z.number().int().positive().optional(),
   })
   .meta({ id: "DevAgentWork" });
 export type DevAgentWork = z.infer<typeof devAgentWorkBodySchema>;

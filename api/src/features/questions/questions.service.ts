@@ -49,6 +49,7 @@ const toDto = (q: Question): QuestionDto => ({
   askedAt: q.askedAt.toISOString(),
   startedAt: q.startedAt?.toISOString() ?? null,
   answeredAt: q.answeredAt?.toISOString() ?? null,
+  agentSessionId: q.agentSessionId,
 });
 
 const failure = (error: string, errorDetail: string | null, at: Date): QuestionOutcome => ({

@@ -28,7 +28,8 @@ const trainEventSchema = z.object({
 });
 // `dev-agent` BR-10: a work the person handed it (an idea, a bug's fix), to start as a new child.
 const workEventSchema = z.object({
-  work: z.object({ request: z.string(), bugId: z.string().nullable() }),
+  // `ticket` BR-06: absent in a queue stored before tickets.
+  work: z.object({ request: z.string(), bugId: z.string().nullable(), ticketId: z.number().int().nullable().optional() }),
 });
 // A queue stored before the land events (a child's `landing` branch) still parses: that key is dropped.
 const eventSchema = z.union([landEventSchema, trainEventSchema, workEventSchema, childEventSchema]);
@@ -95,7 +96,7 @@ const eventLines = (e: OrchestratorEvent, index: number) =>
     ? [
         `${String(index + 1)}. Work the person handed you through Selo Ops${e.work.bugId === null ? "" : ` · bug ${cut(e.work.bugId, ID_MAX)}`}`,
         `   Work: ${cut(e.work.request.trim(), WORK_MAX)}`,
-        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}; then tell the person.`,
+        `   Start it as a new subject, as your first rule says${e.work.bugId === null ? "" : `, "bugId":"${cut(e.work.bugId, ID_MAX)}" added to its body, so that Selo Ops marks the bug « lancé » at its start; a launch refused with bug_not_open: its fix already runs, start none`}${e.work.ticketId == null ? "" : `, "ticketId":${String(e.work.ticketId)} added to its body, so that Selo Ops moves ticket #${String(e.work.ticketId)} along with its session`}; then tell the person.`,
       ].join("\n")
     : "train" in e
     ? [

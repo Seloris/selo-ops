@@ -57,6 +57,8 @@ export const questionSchema = z
     // When the researcher was sent it (« En cours »); null while « En file ».
     startedAt: z.string().nullable(),
     answeredAt: z.string().nullable(),
+    // `researcher` BR-06: its research session, once started (`ticket` BR-10 records it).
+    agentSessionId: z.string().nullable(),
   })
   .meta({ id: "Question" });
 

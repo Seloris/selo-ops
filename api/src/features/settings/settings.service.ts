@@ -3,7 +3,7 @@ import { isFile } from "../../shared/files.js";
 import type { RemoteService } from "../remote/remote.service.js";
 import type { SettingsFile, SettingsRead } from "./settings.file.js";
 import type { AppSettingsRepository } from "./settings.repository.js";
-import { MODELS } from "./settings.models.js";
+import { MODELS, TICKET_MODEL_KEY, ticketModelOf } from "./settings.models.js";
 import {
   DEFAULT_PRESET,
   LEGACY_KEYS,
@@ -91,6 +91,7 @@ export function createSettingsService({
       sessionModel: await appSettings.sessionModel(),
       orchestratorModel: await appSettings.orchestratorModel(),
       switchShortcut: await appSettings.switchShortcut(),
+      ticketModel: ticketModelOf(await appSettings.read(TICKET_MODEL_KEY)),
     };
     // `settings` BR-11: read only, never written.
     const model = read.state === "ok" ? read.root.model : undefined;
@@ -172,6 +173,7 @@ export function createSettingsService({
       if (seloOps?.sessionModel !== undefined) await appSettings.setSessionModel(seloOps.sessionModel);
       if (seloOps?.orchestratorModel !== undefined) await appSettings.setOrchestratorModel(seloOps.orchestratorModel);
       if (seloOps?.switchShortcut !== undefined) await appSettings.setSwitchShortcut(seloOps.switchShortcut);
+      if (seloOps?.ticketModel !== undefined) await appSettings.write(TICKET_MODEL_KEY, seloOps.ticketModel);
       return toSettings(read);
     },
   };

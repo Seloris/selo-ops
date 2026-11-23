@@ -1,0 +1,385 @@
+import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import type { Clock } from "../../shared/clock.js";
+import type { BugsResponse } from "../bugs/bugs.schema.js";
+import type { Idea } from "../projects/projects.schema.js";
+import type { QuestionRunner } from "../questions/questions.runner.js";
+import type { DevAgentWork } from "../sessions/sessions.schema.js";
+import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js";
+import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
+import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
+import { INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
+import { ticketSchema, type StoredTicket, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
+
+// `ticket` BR-01: the project's tickets, beside its to-do list, never committed by Selo Ops.
+export const TICKETS_FILE = ".planning/tickets.json";
+
+// An entry that does not parse is kept as it is and skipped (BR-01).
+interface TicketDoc {
+  next: number;
+  entries: unknown[];
+}
+const ticketsOf = (doc: TicketDoc): StoredTicket[] => doc.entries.flatMap((e) => (ticketSchema.safeParse(e).success ? [e as StoredTicket] : []));
+
+function readDoc(root: string): TicketDoc {
+  let text: string;
+  try {
+    text = readFileSync(join(root, TICKETS_FILE), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { next: 1, entries: [] };
+    throw new AppError(503, "tickets_unreadable", `${TICKETS_FILE} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  try {
+    const data = JSON.parse(text) as { next?: unknown; tickets?: unknown };
+    if (!Array.isArray(data.tickets)) throw new Error("no tickets array");
+    const highest = Math.max(0, ...ticketsOf({ next: 1, entries: data.tickets }).map((t) => t.id));
+    return { next: Math.max(typeof data.next === "number" && Number.isInteger(data.next) ? data.next : 1, highest + 1), entries: data.tickets };
+  } catch (error) {
+    // Never overwritten: an empty read would lose the tickets.
+    throw new AppError(503, "tickets_unreadable", `${TICKETS_FILE} is not a tickets file: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+const writeDoc = (root: string, doc: TicketDoc) => writeAtomically(join(root, TICKETS_FILE), `${JSON.stringify({ next: doc.next, tickets: doc.entries }, null, 2)}\n`, "tickets_write_failed");
+
+const TITLE_CUT = 80;
+function cutTitle(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (line.length <= TITLE_CUT) return line;
+  const cut = line.slice(0, TITLE_CUT - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > TITLE_CUT / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+export const ideaKeyOf = (idea: Idea) => createHash("sha1").update([idea.scope ?? "", idea.date, idea.title ?? "", idea.text].join("\u0000")).digest("hex").slice(0, 16);
+
+// `ticket` BR-05: a bug of the bug list moves its ticket, unless the person set its status.
+const BUG_STATUS: Record<string, StoredTicket["status"] | null> = { open: null, launched: "in_progress", fixed: "done", dismissed: "archived" };
+
+type Bug = BugsResponse["bugs"][number];
+interface Sources {
+  ideas: Idea[];
+  todos: TodoItem[];
+  bugs: Bug[];
+  links: { sha: string | null; sessionId: string | null; at: string | null }[] | null;
+}
+
+export function createTicketService({
+  projects,
+  bugs,
+  links,
+  devAgents,
+  research,
+  runner,
+  appSettings,
+  clock,
+  estimateRuns,
+  estimateTimeoutMs = ESTIMATE_TIMEOUT_MS,
+  intakeTimeoutMs = INTAKE_TIMEOUT_MS,
+}: {
+  projects: { rootOf(id: string): string; ideas(id: string): Idea[] };
+  // BR-04: the bug list, read in Selo Ops' own project only.
+  bugs: { list(): Promise<BugsResponse> };
+  // BR-08: the changelog's entries with their landing commit and session.
+  links: (projectId: string) => Promise<Sources["links"]>;
+  devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> };
+  research: (projectId: string, text: string) => Promise<{ agentSessionId: string | null }>;
+  runner: QuestionRunner;
+  appSettings: { read(key: string): Promise<unknown> };
+  clock: Clock;
+  estimateRuns: Set<string>;
+  estimateTimeoutMs?: number;
+  intakeTimeoutMs?: number;
+}) {
+  // shortcut: in memory, as the to-do estimates (`todo` BR-02); enough for one API process.
+  const estimating = new Set<string>();
+  const launching = new Set<string>();
+  const keyOf = (root: string, id: number) => `${root}\u0000${String(id)}`;
+  const now = () => clock.now().toISOString();
+  const view = (root: string, t: StoredTicket): TicketView => ({ ...t, isEstimating: estimating.has(keyOf(root, t.id)) });
+  const event = (kind: StoredTicket["history"][number]["kind"], from: string | null = null, to: string | null = null) => ({ at: now(), kind, from, to });
+
+  // Read again before each write, read and written in one synchronous step, as the to-do list (`todo` BR-01).
+  const update = (root: string, change: (doc: TicketDoc) => TicketDoc | null): TicketDoc => {
+    const doc = readDoc(root);
+    const next = change(doc);
+    if (next === null) return doc;
+    writeDoc(root, next);
+    return next;
+  };
+  const replace = (doc: TicketDoc, ticket: StoredTicket): TicketDoc => ({
+    ...doc,
+    entries: doc.entries.map((e) => ((e as { id?: unknown }).id === ticket.id && ticketSchema.safeParse(e).success ? ticket : e)),
+  });
+  const find = (root: string, id: number): StoredTicket => {
+    const ticket = ticketsOf(readDoc(root)).find((t) => t.id === id);
+    if (ticket === undefined) throw new NotFoundError("Ticket", String(id));
+    return ticket;
+  };
+  const change = (root: string, id: number, edit: (t: StoredTicket) => StoredTicket): StoredTicket => {
+    let changed: StoredTicket | null = null;
+    update(root, (doc) => {
+      const current = ticketsOf(doc).find((t) => t.id === id);
+      if (current === undefined) throw new NotFoundError("Ticket", String(id));
+      changed = edit(current);
+      return replace(doc, changed);
+    });
+    return changed as unknown as StoredTicket;
+  };
+
+  // `todo` BR-02, BR-03 on a dev ticket: written once it answers, unless the person chose a size.
+  const estimate = async (root: string, ticket: StoredTicket): Promise<void> => {
+    const key = keyOf(root, ticket.id);
+    const sessionId = randomUUID();
+    estimating.add(key);
+    estimateRuns.add(sessionId);
+    try {
+      const { answer } = await runner.run({ cwd: tmpdir(), prompt: estimatePromptOf(ticket.title, ticket.fields.description ?? null), sessionId, signal: AbortSignal.timeout(estimateTimeoutMs) });
+      const estimated = parseEstimate(answer);
+      if (estimated === null) return;
+      update(root, (doc) => {
+        const current = ticketsOf(doc).find((t) => t.id === ticket.id);
+        return current === undefined || current.estimate?.isSizeChosen === true ? null : replace(doc, { ...current, estimate: { ...estimated, duration: null, isSizeChosen: false } });
+      });
+    } catch (error) {
+      console.error(`ticket ${String(ticket.id)} not estimated:`, error instanceof Error ? error.message : error);
+    } finally {
+      estimating.delete(key);
+      estimateRuns.delete(sessionId);
+    }
+  };
+
+  const blank = (id: number, fields: Partial<StoredTicket> & Pick<StoredTicket, "type" | "title">): StoredTicket => ({
+    id,
+    status: "new",
+    isStatusManual: false,
+    fields: {},
+    estimate: null,
+    intake: "manual",
+    rawText: null,
+    suggestedType: null,
+    source: null,
+    createdAt: now(),
+    handedAt: null,
+    sessionId: null,
+    landed: null,
+    researchSessionId: null,
+    history: [],
+    ...fields,
+  });
+
+  // BR-04, BR-05, BR-08: the ideas, to-do items and bugs not read yet become tickets; the bug list and the landed works
+  // move theirs. Null when nothing changed, so that a read writes nothing.
+  const synced = (doc: TicketDoc, sources: Sources): TicketDoc | null => {
+    const tickets = ticketsOf(doc);
+    const known = new Set(tickets.flatMap((t) => (t.source === null ? [] : [`${t.source.kind}:${t.source.key}`])));
+    let next = doc.next;
+    const added: StoredTicket[] = [];
+    const add = (source: StoredTicket["source"] & object, make: (id: number) => StoredTicket) => {
+      if (known.has(`${source.kind}:${source.key}`)) return;
+      added.push(make(next++));
+    };
+    for (const idea of sources.ideas) {
+      const text = idea.text.trim();
+      const title = idea.title?.trim() || (text === "" ? `Idée du ${idea.date}` : cutTitle(text));
+      add({ kind: "idea", key: ideaKeyOf(idea) }, (id) =>
+        blank(id, { type: "idea", title: title.slice(0, 200), fields: { ...(text === "" ? {} : { text }), ...(idea.scope ? { scope: idea.scope } : {}) }, intake: "import", source: { kind: "idea", key: ideaKeyOf(idea) }, createdAt: `${idea.date}T00:00:00.000Z`, history: [event("created", null, "new")] }),
+      );
+    }
+    for (const item of sources.todos) {
+      const status = item.launchedOn === null ? "accepted" : "in_progress";
+      add({ kind: "todo", key: item.id }, (id) =>
+        blank(id, {
+          type: "dev",
+          status,
+          title: item.title,
+          fields: item.description === null ? {} : { description: item.description },
+          estimate: { size: item.size, weeklyPercent: item.weeklyPercent, fiveHourPercent: item.fiveHourPercent, duration: item.duration, isSizeChosen: item.isSizeChosen },
+          intake: "import",
+          source: { kind: "todo", key: item.id },
+          handedAt: item.launchedOn === null ? null : `${item.launchedOn}T00:00:00.000Z`,
+          history: [event("created", null, status)],
+        }),
+      );
+    }
+    for (const bug of sources.bugs) {
+      const status = BUG_STATUS[bug.status] ?? "new";
+      add({ kind: "bug", key: bug.id }, (id) =>
+        blank(id, { type: "bug", status, title: bug.title.slice(0, 200), fields: { description: bug.description.slice(0, 4000), evidence: bug.evidence.slice(0, 8000) }, intake: "import", source: { kind: "bug", key: bug.id }, createdAt: bug.createdAt, history: [event("created", null, status)] }),
+      );
+    }
+    let isChanged = added.length > 0;
+    const moved = tickets.map((t) => {
+      let ticket = t;
+      const bug = t.source?.kind === "bug" ? sources.bugs.find((b) => b.id === t.source?.key) : undefined;
+      const bugStatus = bug === undefined ? null : BUG_STATUS[bug.status];
+      if (!t.isStatusManual && bugStatus != null && bugStatus !== t.status) ticket = { ...ticket, status: bugStatus, history: [...ticket.history, event("status", t.status, bugStatus)] };
+      const link = t.sessionId === null || t.landed !== null ? undefined : sources.links?.find((l) => l.sessionId === t.sessionId && l.sha !== null);
+      if (link?.sha != null) {
+        ticket = { ...ticket, landed: { sha: link.sha, at: link.at }, history: [...ticket.history, event("landed", null, link.sha)] };
+        if (!ticket.isStatusManual) ticket = { ...ticket, status: "done" };
+      }
+      if (ticket !== t) isChanged = true;
+      return ticket;
+    });
+    if (!isChanged) return null;
+    const byId = new Map(moved.map((t) => [t.id, t]));
+    return { next, entries: [...doc.entries.map((e) => byId.get((e as { id?: number }).id ?? -1) ?? e), ...added] };
+  };
+
+  const requestOf = (t: StoredTicket): string => {
+    const f = t.fields;
+    const parts =
+      t.type === "bug"
+        ? [
+            f.description,
+            f.steps && `Steps to reproduce:\n${f.steps}`,
+            f.expected && `Expected: ${f.expected}`,
+            f.observed && `Observed: ${f.observed}`,
+            f.where && `Where: ${f.where}`,
+            f.evidence && `Evidence:\n${f.evidence}`,
+            "Reproduce it first, then fix it.",
+          ]
+        : [f.description ?? f.text];
+    const request = parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join("\n\n");
+    return (request === "" ? t.title : request).slice(0, 9_900);
+  };
+
+  return {
+    // `workbench` FR-42.
+    async list(projectId: string): Promise<TicketsResponse> {
+      const root = projects.rootOf(projectId);
+      const before = readDoc(root);
+      const bugList = await bugs.list().catch(() => null);
+      const isSeloOps = bugList?.seloOpsProject?.id === projectId;
+      const needsLinks = ticketsOf(before).some((t) => t.sessionId !== null && t.landed === null && t.status !== "archived");
+      const sources: Sources = {
+        ideas: projects.ideas(projectId),
+        todos: itemsOf(readTodos(root)),
+        bugs: isSeloOps ? (bugList?.bugs ?? []) : [],
+        links: needsLinks ? await links(projectId).catch(() => null) : null,
+      };
+      const doc = update(root, (d) => synced(d, sources));
+      return { tickets: ticketsOf(doc).map((t) => view(root, t)), skippedCount: doc.entries.length - ticketsOf(doc).length };
+    },
+
+    // `workbench` FR-46: the project's next number.
+    create(projectId: string, input: TicketInput): TicketView {
+      const root = projects.rootOf(projectId);
+      let ticket: StoredTicket | null = null;
+      update(root, (doc) => {
+        const status = input.status ?? "new";
+        ticket = blank(doc.next, {
+          type: input.type,
+          title: input.title,
+          status,
+          fields: cleaned(input.fields ?? {}),
+          intake: input.intake ?? "manual",
+          rawText: input.rawText ?? null,
+          suggestedType: input.suggestedType ?? null,
+          history: [event("created", null, status)],
+        });
+        return { next: doc.next + 1, entries: [...doc.entries, ticket] };
+      });
+      const created = ticket as unknown as StoredTicket;
+      if (created.type === "dev") void estimate(root, created);
+      return view(root, created);
+    },
+
+    // `workbench` FR-44, FR-45, `ticket` BR-07.
+    update(projectId: string, id: number, patch: TicketPatch): TicketView {
+      const root = projects.rootOf(projectId);
+      const changed = change(root, id, (t) => {
+        const history = [...t.history];
+        if (patch.type !== undefined && patch.type !== t.type) history.push(event("type", t.type, patch.type));
+        if (patch.status !== undefined && patch.status !== t.status) history.push(event("status", t.status, patch.status));
+        if (patch.title !== undefined || patch.fields !== undefined) history.push(event("edited"));
+        return {
+          ...t,
+          ...(patch.title === undefined ? {} : { title: patch.title }),
+          ...(patch.type === undefined ? {} : { type: patch.type }),
+          ...(patch.fields === undefined ? {} : { fields: cleaned({ ...t.fields, ...patch.fields }) }),
+          ...(patch.status === undefined ? {} : { status: patch.status, isStatusManual: true }),
+          ...(patch.size === undefined ? {} : { estimate: { size: patch.size, weeklyPercent: t.estimate?.weeklyPercent ?? null, fiveHourPercent: t.estimate?.fiveHourPercent ?? null, duration: t.estimate?.duration ?? null, isSizeChosen: true } }),
+          history,
+        };
+      });
+      if (changed.type === "dev" && changed.estimate === null && !estimating.has(keyOf(root, id))) void estimate(root, changed);
+      return view(root, changed);
+    },
+
+    // `ticket` BR-06: a dev or bug ticket handed to the dev agent once, with its number.
+    async launch(projectId: string, id: number): Promise<TicketView> {
+      const root = projects.rootOf(projectId);
+      const ticket = find(root, id);
+      const key = keyOf(root, id);
+      if (ticket.type === "idea") throw new ConflictError("idea_not_accepted", "An idea is accepted as a dev ticket before it is launched");
+      if (ticket.handedAt !== null || launching.has(key)) throw new ConflictError("already_launched", `Ticket ${String(id)} was already handed to the dev agent`);
+      launching.add(key);
+      try {
+        const origin = ticket.source?.kind === "bug" ? { origin: { kind: "bug" as const, key: ticket.source.key } } : {};
+        await devAgents.handOff(projectId, { title: `#${String(id)} ${ticket.title}`.slice(0, 80), request: requestOf(ticket), ticketId: id, ...origin });
+        try {
+          return view(root, change(root, id, (t) => ({ ...t, handedAt: now(), status: "in_progress", isStatusManual: false, history: [...t.history, event("launched", t.status, "in_progress")] })));
+        } catch (error) {
+          // The dev agent has it already: a refusal now would invite a second hand-off.
+          console.error(`ticket ${String(id)} launch not recorded:`, error instanceof Error ? error.message : error);
+          return view(root, { ...ticket, handedAt: now(), status: "in_progress" });
+        }
+      } finally {
+        launching.delete(key);
+      }
+    },
+
+    // `ticket` BR-06: the session the dev agent started for it.
+    sessionLaunched(projectId: string, id: number, sessionId: string): void {
+      const root = projects.rootOf(projectId);
+      change(root, id, (t) => ({
+        ...t,
+        sessionId,
+        handedAt: t.handedAt ?? now(),
+        ...(t.isStatusManual || t.status === "done" ? {} : { status: "in_progress" as const }),
+        history: [...t.history, event("session", null, sessionId)],
+      }));
+    },
+
+    // `ticket` BR-10: « Approfondir (recherche) », a research of its own on the idea, recorded on it.
+    async research(projectId: string, id: number): Promise<TicketView> {
+      const root = projects.rootOf(projectId);
+      const ticket = find(root, id);
+      const body = ticket.fields.text ?? ticket.fields.description;
+      const text = `Approfondis cette idée (ticket #${String(id)}) : ${ticket.title}${body ? `\n\n${body}` : ""}`.slice(0, 2000);
+      const { agentSessionId } = await research(projectId, text);
+      return view(root, change(root, id, (t) => ({ ...t, researchSessionId: agentSessionId, history: [...t.history, event("research", null, agentSessionId)] })));
+    },
+
+    // `ticket` BR-03: one run with no tool, outside the project, on « Modèle de saisie », 20 s at most.
+    async suggest(projectId: string, text: string): Promise<TicketSuggestion> {
+      projects.rootOf(projectId);
+      const model = ticketModelOf(await appSettings.read(TICKET_MODEL_KEY));
+      const sessionId = randomUUID();
+      const signal = AbortSignal.timeout(intakeTimeoutMs);
+      estimateRuns.add(sessionId);
+      try {
+        const { answer } = await runner.run({ cwd: tmpdir(), prompt: intakePromptOf(text), sessionId, signal, model });
+        const suggestion = parseSuggestion(answer, model);
+        if (suggestion === null) throw new AppError(502, "suggest_failed", "The run answered out of shape");
+        return suggestion;
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+        if (signal.aborted) throw new AppError(504, "suggest_timeout", "No suggestion within 20 s");
+        throw new AppError(502, "suggest_failed", error instanceof Error ? error.message : String(error));
+      } finally {
+        estimateRuns.delete(sessionId);
+      }
+    },
+  };
+}
+
+// An emptied field goes.
+function cleaned(fields: StoredTicket["fields"]): StoredTicket["fields"] {
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => typeof v === "string" && v.trim() !== "")) as StoredTicket["fields"];
+}
+
+export type TicketService = ReturnType<typeof createTicketService>;

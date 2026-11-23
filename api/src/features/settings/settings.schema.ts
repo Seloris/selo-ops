@@ -4,7 +4,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
 import { WAIT_SECONDS_MAX, WAIT_SECONDS_MIN } from "../remote/remote.schema.js";
-import { agentModelSchema, launchModelSchema, MODELS } from "./settings.models.js";
+import { agentModelSchema, launchModelSchema, MODELS, ticketModelSchema } from "./settings.models.js";
 
 // Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
 export const PRESETS = {
@@ -70,6 +70,8 @@ export const seloOpsSettingsSchema = z
     orchestratorModel: agentModelSchema,
     // `settings` BR-13: null while never set, which is Ctrl+Tab.
     switchShortcut: z.string().nullable(),
+    // `settings` BR-14: « Modèle de saisie », Haiku while never set.
+    ticketModel: ticketModelSchema,
   })
   .meta({ id: "SeloOpsSettings" });
 
@@ -119,7 +121,7 @@ export const settingChangesSchema = z
     SELO_ROUTING: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange, ticketModel: ticketModelSchema.optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

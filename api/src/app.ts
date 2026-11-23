@@ -33,6 +33,8 @@ import { createQuestionRepository } from "./features/questions/questions.reposit
 import { questionsRoutes } from "./features/questions/questions.routes.js";
 import type { QuestionRunner } from "./features/questions/questions.runner.js";
 import { createQuestionService } from "./features/questions/questions.service.js";
+import { ticketsRoutes } from "./features/tickets/tickets.routes.js";
+import { createTicketService } from "./features/tickets/tickets.service.js";
 import { todosRoutes } from "./features/todos/todos.routes.js";
 import { createTodoService } from "./features/todos/todos.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
@@ -195,7 +197,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const remote = createRemoteService({ opsDir, clock });
   app.use(remoteRoutes({ remote }));
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener });
-  app.use(projectsRoutes({ projects, journal: createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings }) }));
+  const journal = createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings });
+  app.use(projectsRoutes({ projects, journal }));
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   const settings = createSettingsService({
     file: claudeSettings,
@@ -210,7 +213,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // The bug service queues fixes to the monitor, which launches through the launch service, which marks a bug's fix
   // launched: the monitor is reached at call time, once built.
   const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, monitor: { queueFix: (fix) => bugMonitors.queueFix(fix) }, folderOpener, clock });
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, clock });
+  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId) => tickets.sessionLaunched(projectId, ticketId, sessionId) }, clock });
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
   app.use(pushRoutes({ push }));
@@ -239,6 +242,20 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   };
   const questions = createQuestionService({ questions: questionRepository, projects, launches, sessions, appSettings, devAgents, ideas: todos, bugs, seloOps, clock });
   app.use(questionsRoutes({ questions }));
+  // `ticket` BR-01 to BR-10: the board's tickets, read from the project's files and its bug list, moved by its sessions.
+  const tickets = createTicketService({
+    projects,
+    bugs,
+    links: (projectId) => journal.changelogLinks(projectId),
+    devAgents,
+    research: (projectId, text) => questions.research(projectId, { text }),
+    runner: todoEstimator,
+    appSettings,
+    clock,
+    estimateRuns,
+    ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }),
+  });
+  app.use(ticketsRoutes({ tickets }));
   const qa = createQaService({ projects, sessions, launches, runs: qaRunRepository, handoffs: createQaHandoffRepository(db), devAgents, clock });
   // After the monitor, which takes `sessions-live` FR-99's request (`bug-monitor` BR-08).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });

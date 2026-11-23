@@ -1,0 +1,40 @@
+import { Router } from "express";
+import { inputOf, validate } from "../../shared/validate.js";
+import { projectParamsSchema } from "../projects/projects.schema.js";
+import { ticketInputSchema, ticketParamsSchema, ticketPatchSchema, ticketSuggestBodySchema } from "./tickets.schema.js";
+import type { TicketService } from "./tickets.service.js";
+
+const project = { params: projectParamsSchema };
+const create = { params: projectParamsSchema, body: ticketInputSchema };
+const suggest = { params: projectParamsSchema, body: ticketSuggestBodySchema };
+const ticket = { params: ticketParamsSchema };
+const patch = { params: ticketParamsSchema, body: ticketPatchSchema };
+
+// Public, like the whole application (see app.ts).
+export function ticketsRoutes({ tickets }: { tickets: TicketService }): Router {
+  const router = Router();
+  router.get("/v1/projects/:id/tickets", validate(project), async (_req, res) => {
+    res.json(await tickets.list(inputOf<typeof project>(res).params.id));
+  });
+  router.post("/v1/projects/:id/tickets", validate(create), (_req, res) => {
+    const { params, body } = inputOf<typeof create>(res);
+    res.status(201).json(tickets.create(params.id, body));
+  });
+  router.post("/v1/projects/:id/tickets/suggest", validate(suggest), async (_req, res) => {
+    const { params, body } = inputOf<typeof suggest>(res);
+    res.json(await tickets.suggest(params.id, body.text));
+  });
+  router.patch("/v1/projects/:id/tickets/:ticketId", validate(patch), (_req, res) => {
+    const { params, body } = inputOf<typeof patch>(res);
+    res.json(tickets.update(params.id, params.ticketId, body));
+  });
+  router.post("/v1/projects/:id/tickets/:ticketId/launch", validate(ticket), async (_req, res) => {
+    const { params } = inputOf<typeof ticket>(res);
+    res.json(await tickets.launch(params.id, params.ticketId));
+  });
+  router.post("/v1/projects/:id/tickets/:ticketId/research", validate(ticket), async (_req, res) => {
+    const { params } = inputOf<typeof ticket>(res);
+    res.json(await tickets.research(params.id, params.ticketId));
+  });
+  return router;
+}

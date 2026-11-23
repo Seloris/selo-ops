@@ -42,6 +42,7 @@ export function createLaunchService({
   bugs,
   attachments,
   apiUrl,
+  tickets,
   clock,
 }: {
   projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry" | "projectIdsHolding" | "developingSession">;
@@ -60,6 +61,8 @@ export function createLaunchService({
   attachments: Pick<AttachmentService, "referencesOf">;
   // The API's own address, for an orchestrator's launches of its children (`session` BR-39).
   apiUrl: string;
+  // `ticket` BR-06: the ticket a session works on records it; reached at call time, the tickets built after.
+  tickets?: { sessionLaunched(projectId: string, ticketId: number, sessionId: string): void };
   clock: Clock;
 }) {
   // The project's recorded dev agent, none when its row's switch is off (`dev-agent` BR-06).
@@ -222,6 +225,14 @@ export function createLaunchService({
         await bugs.fixLaunched(input.bugId, { sessionId, title: input.title });
       } catch (error) {
         console.error("bug fix launch not recorded:", error instanceof Error ? error.message : error);
+      }
+    }
+    // `ticket` BR-06: the ticket moves with its session; the session started whatever the record does.
+    if (input.ticketId !== undefined && sessionId !== null) {
+      try {
+        tickets?.sessionLaunched(projectId, input.ticketId, sessionId);
+      } catch (error) {
+        console.error("ticket session not recorded:", error instanceof Error ? error.message : error);
       }
     }
     return { id, sessionId, name, folder: target.root };

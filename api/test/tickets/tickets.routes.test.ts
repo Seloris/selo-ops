@@ -1,0 +1,214 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { eq } from "drizzle-orm";
+import request from "supertest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { appSettings } from "../../src/features/settings/settings.table.js";
+import { ticketsResponseSchema, ticketViewSchema } from "../../src/features/tickets/tickets.schema.js";
+import { buildBug, buildProjectFile, rootKeyOf } from "../factories.js";
+import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+
+// `ticket` BR-01 to BR-10, `workbench` FR-42 to FR-50: the board's tickets.
+
+const slash = (path: string) => path.replace(/\\/g, "/");
+const DEV_ID = LAUNCHED_SESSION_ID;
+
+describe("tickets", () => {
+  let ctx: Awaited<ReturnType<typeof createTestContext>>;
+  let root: string;
+  let id: string;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  beforeEach(async () => {
+    await ctx.reset();
+    root = slash(ctx.code.repo("ledger-api"));
+    id = rootKeyOf(root);
+    ctx.seed.project(buildProjectFile({ root }));
+    ctx.clock.set("2026-11-23T10:00:00.000Z");
+  });
+
+  const writeFile = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const stored = () => JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { next: number; tickets: { id: number; status: string }[] };
+  const list = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body).tickets;
+  const create = (body: object) => request(ctx.app).post(`/v1/projects/${id}/tickets`).send(body);
+  const recordDevAgent = () => ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: DEV_ID, predecessors: [] } } });
+  const queued = async () => {
+    const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
+    return (row?.value ?? {}) as Record<string, { work: Record<string, unknown> }[]>;
+  };
+
+  describe("read (BR-01, BR-04)", () => {
+    it("reads the ideas and to-do items as tickets once, numbered in order, and writes nothing on a read that changes nothing", async () => {
+      // Arrange
+      writeFile(".planning/ideas.md", "# Ideas\n\n## app\n\n- 2026-10-20 — **Thème sombre:** pour le soir.\n");
+      writeFile(".planning/todo.md", "# To-do\n\n## Filtre par branche\n\n- Id: abc123\n- Launched: 2026-11-01\n");
+
+      // Act
+      const first = await list();
+      const second = await list();
+
+      // Assert
+      expect(first.map((t) => [t.id, t.type, t.status, t.title])).toEqual([
+        [1, "idea", "new", "Thème sombre"],
+        [2, "dev", "in_progress", "Filtre par branche"],
+      ]);
+      expect(first[0]).toMatchObject({ fields: { text: "pour le soir.", scope: "app" }, intake: "import", source: { kind: "idea" } });
+      expect(second).toEqual(first);
+      expect(stored().next).toBe(3);
+    });
+
+    it("reads an absent file as no ticket, and refuses an unreadable one with 503 tickets_unreadable, never overwriting it", async () => {
+      // Arrange
+      const empty = await list();
+      writeFile(".planning/tickets.json", "{ not json");
+
+      // Act
+      const res = await request(ctx.app).get(`/v1/projects/${id}/tickets`);
+      const write = await create({ type: "dev", title: "X" });
+
+      // Assert
+      expect(empty).toEqual([]);
+      expect([res.status, res.body.code]).toEqual([503, "tickets_unreadable"]);
+      expect(write.status).toBe(503);
+      expect(readFileSync(join(root, ".planning/tickets.json"), "utf8")).toBe("{ not json");
+    });
+
+    it("reads the bug list in Selo Ops' own project, its statuses moving the tickets unless the person set one (BR-05)", async () => {
+      // Arrange
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      const ownId = rootKeyOf(seloOps);
+      const bug = buildBug({ id: "20261117-090000-1", status: "open" });
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      const read = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${ownId}/tickets`).expect(200)).body).tickets;
+
+      // Act
+      const before = await read();
+      ctx.bugs.write(`${bug.id}.json`, { ...bug, status: "fixed" });
+      const after = await read();
+
+      // Assert
+      expect(before.map((t) => [t.type, t.status, t.source?.key])).toEqual([["bug", "new", bug.id]]);
+      expect(after[0]?.status).toBe("done");
+      expect(await list()).toEqual([]);
+    });
+  });
+
+  describe("create and edit (BR-02, BR-07, BR-09)", () => {
+    it("creates a ticket with the project's next number, 201, a dev ticket estimated", async () => {
+      // Act
+      const idea = await create({ type: "idea", title: "Raccourci", fields: { text: "Ctrl+K", scope: "app" } });
+      const dev = await create({ type: "dev", title: "Export", status: "accepted", intake: "auto", rawText: "exporter le journal", suggestedType: "dev" });
+      ctx.todoRuns[0]?.resolve({ answer: '{"size":"S","weekly":1,"fiveHour":8}', model: "haiku", durationMs: 5, tokens: null });
+
+      // Assert
+      expect(idea.status).toBe(201);
+      expect(ticketViewSchema.parse(idea.body)).toMatchObject({ id: 1, type: "idea", status: "new", fields: { text: "Ctrl+K", scope: "app" } });
+      expect(ticketViewSchema.parse(dev.body)).toMatchObject({ id: 2, status: "accepted", intake: "auto", isEstimating: true });
+      await expect.poll(async () => (await list())[1]?.estimate?.size).toBe("S");
+    });
+
+    it("refuses an empty title or an unknown type with 400, an unknown ticket with 404", async () => {
+      // Act
+      const results = await Promise.all([create({ type: "dev", title: " " }), create({ type: "task", title: "X" }), request(ctx.app).patch(`/v1/projects/${id}/tickets/9`).send({ title: "Y" })]);
+
+      // Assert
+      expect(results.map((r) => r.status)).toEqual([400, 400, 404]);
+    });
+
+    it("switches the type and moves the status by hand, kept in the history", async () => {
+      // Arrange
+      await create({ type: "idea", title: "Raccourci" });
+
+      // Act
+      const res = await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ type: "dev", status: "accepted" });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ type: "dev", status: "accepted", isStatusManual: true });
+      expect((res.body as { history: { kind: string; from: string | null; to: string | null }[] }).history.map((h) => [h.kind, h.from, h.to])).toEqual([
+        ["created", null, "new"],
+        ["type", "idea", "dev"],
+        ["status", "new", "accepted"],
+      ]);
+    });
+  });
+
+  describe("launch (BR-06)", () => {
+    it("hands a dev ticket to the dev agent with its number, then refuses a second launch with 409 already_launched", async () => {
+      // Arrange
+      await recordDevAgent();
+      await create({ type: "dev", title: "Export", fields: { description: "En Markdown" } });
+
+      // Act
+      const launched = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`);
+      const again = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`);
+
+      // Assert
+      expect(launched.status).toBe(200);
+      expect(launched.body).toMatchObject({ status: "in_progress", handedAt: "2026-11-23T10:00:00.000Z", isStatusManual: false });
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: En Markdown", bugId: null, ticketId: 1 } }] });
+      expect([again.status, again.body.code]).toEqual([409, "already_launched"]);
+    });
+
+    it("refuses an idea with 409 idea_not_accepted, and a project with no dev agent with 409 no_dev_agent", async () => {
+      // Arrange
+      await create({ type: "idea", title: "Raccourci" });
+      await create({ type: "bug", title: "Compteur à 0" });
+
+      // Act
+      const idea = await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`);
+      const bug = await request(ctx.app).post(`/v1/projects/${id}/tickets/2/launch`);
+
+      // Assert
+      expect([idea.status, idea.body.code]).toEqual([409, "idea_not_accepted"]);
+      expect([bug.status, bug.body.code]).toEqual([409, "no_dev_agent"]);
+    });
+
+    it("records the session a launch names the ticket in", async () => {
+      // Arrange
+      await create({ type: "dev", title: "Export" });
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+
+      // Act
+      await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
+
+      // Assert
+      expect((await list())[0]).toMatchObject({ sessionId: LAUNCHED_SESSION_ID, status: "in_progress" });
+    });
+  });
+
+  describe("suggest (BR-03)", () => {
+    const suggest = (text: string) => request(ctx.app).post(`/v1/projects/${id}/tickets/suggest`).send({ text }).then((r) => r);
+
+    it("answers the run's suggestion on « Modèle de saisie », Haiku while never set", async () => {
+      // Act
+      const pending = suggest("quand je fais un retour bug le compteur reste à 0");
+      await expect.poll(() => ctx.todoRuns.length).toBe(1);
+      ctx.todoRuns[0]?.resolve({ answer: 'Voici : {"type":"bug","reason":"Un écart.","title":"Compteur à 0","fields":{"expected":"1","observed":"0"}}', model: "haiku", durationMs: 5, tokens: null });
+      const res = await pending;
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ type: "bug", reason: "Un écart.", title: "Compteur à 0", fields: { expected: "1", observed: "0" }, model: "haiku" });
+      expect(ctx.todoRuns[0]?.input.model).toBe("haiku");
+    });
+
+    it("answers 502 suggest_failed on an answer out of shape", async () => {
+      // Act
+      const pending = suggest("du texte");
+      await expect.poll(() => ctx.todoRuns.length).toBe(1);
+      ctx.todoRuns[0]?.resolve({ answer: "je ne sais pas", model: "haiku", durationMs: 5, tokens: null });
+      const res = await pending;
+
+      // Assert
+      expect([res.status, res.body.code]).toEqual([502, "suggest_failed"]);
+    });
+  });
+});

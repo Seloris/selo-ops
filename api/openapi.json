@@ -1625,6 +1625,10 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "ticketId": {
+            "type": "integer",
+            "exclusiveMinimum": 0
           }
         },
         "required": [
@@ -2190,6 +2194,10 @@
           "bugId": {
             "type": "string",
             "pattern": "^\\d{8}-\\d{6}-\\d+$"
+          },
+          "ticketId": {
+            "type": "integer",
+            "exclusiveMinimum": 0
           },
           "landing": {
             "anyOf": [
@@ -3687,6 +3695,12 @@
               "string",
               "null"
             ]
+          },
+          "agentSessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3706,7 +3720,8 @@
           "proposals",
           "askedAt",
           "startedAt",
-          "answeredAt"
+          "answeredAt",
+          "agentSessionId"
         ]
       },
       "QuestionPreset": {
@@ -4150,6 +4165,9 @@
               "string",
               "null"
             ]
+          },
+          "ticketModel": {
+            "$ref": "#/components/schemas/TicketModel"
           }
         },
         "required": [
@@ -4161,7 +4179,15 @@
           "whisperModel",
           "sessionModel",
           "orchestratorModel",
-          "switchShortcut"
+          "switchShortcut",
+          "ticketModel"
+        ]
+      },
+      "TicketModel": {
+        "type": "string",
+        "enum": [
+          "haiku",
+          "sonnet"
         ]
       },
       "ProjectSeloSettings": {
@@ -4495,6 +4521,9 @@
                   "null"
                 ],
                 "maxLength": 40
+              },
+              "ticketModel": {
+                "$ref": "#/components/schemas/TicketModel"
               }
             },
             "additionalProperties": false
@@ -4793,6 +4822,434 @@
           "calls",
           "tokens"
         ]
+      },
+      "TicketsResponse": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ticket"
+            }
+          },
+          "skippedCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tickets",
+          "skippedCount"
+        ]
+      },
+      "Ticket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "type": {
+            "$ref": "#/components/schemas/TicketType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "isStatusManual": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/TicketFields"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/TicketEstimate"
+          },
+          "intake": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual",
+              "import"
+            ]
+          },
+          "rawText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suggestedType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TicketType"
+              },
+              {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/TicketSource"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "handedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landed": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sha": {
+                "type": "string"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sha",
+              "at"
+            ]
+          },
+          "researchSessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketEvent"
+            }
+          },
+          "isEstimating": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "isStatusManual",
+          "title",
+          "fields",
+          "estimate",
+          "intake",
+          "rawText",
+          "suggestedType",
+          "source",
+          "createdAt",
+          "handedAt",
+          "sessionId",
+          "landed",
+          "researchSessionId",
+          "history",
+          "isEstimating"
+        ]
+      },
+      "TicketType": {
+        "type": "string",
+        "enum": [
+          "dev",
+          "idea",
+          "bug"
+        ]
+      },
+      "TicketStatus": {
+        "type": "string",
+        "enum": [
+          "new",
+          "accepted",
+          "in_progress",
+          "ready",
+          "done",
+          "archived"
+        ]
+      },
+      "TicketFields": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "steps": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "expected": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "observed": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "where": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 8000
+          }
+        },
+        "additionalProperties": false
+      },
+      "TicketEstimate": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "size": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "S",
+              "M",
+              "L",
+              "XL",
+              null
+            ]
+          },
+          "weeklyPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fiveHourPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "duration": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isSizeChosen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "size",
+          "weeklyPercent",
+          "fiveHourPercent",
+          "duration",
+          "isSizeChosen"
+        ]
+      },
+      "TicketSource": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "idea",
+              "todo",
+              "bug"
+            ]
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ]
+      },
+      "TicketEvent": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "created",
+              "type",
+              "status",
+              "edited",
+              "launched",
+              "research",
+              "session",
+              "landed"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "from",
+          "to"
+        ]
+      },
+      "TicketInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TicketType"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\r\\n]*$"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/TicketFields"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "accepted"
+            ]
+          },
+          "intake": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ]
+          },
+          "rawText": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "suggestedType": {
+            "$ref": "#/components/schemas/TicketType"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "TicketPatch": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\r\\n]*$"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TicketType"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/TicketFields"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "S",
+              "M",
+              "L",
+              "XL"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "TicketSuggestion": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TicketType"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/TicketFields"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "reason",
+          "title",
+          "fields",
+          "model"
+        ]
+      },
+      "TicketSuggestInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
       },
       "TodosResponse": {
         "type": "object",
@@ -8847,6 +9304,370 @@
           },
           "400": {
             "description": "A bad period or time zone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets": {
+      "get": {
+        "summary": "A project's tickets, the ideas, to-do items and bugs not read yet added first",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tickets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The tickets file cannot be read (tickets_unreadable)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a ticket with the project's next number",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid ticket",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The tickets file cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets/{ticketId}": {
+      "patch": {
+        "summary": "Edit a ticket, switch its type, move its status or choose its size",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "ticketId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An invalid change",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or ticket",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets/{ticketId}/launch": {
+      "post": {
+        "summary": "Hand a ticket to the project's dev agent",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "ticketId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket, « En cours »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or ticket",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already handed (already_launched), no dev agent (no_dev_agent), or an idea, to accept first (idea_not_accepted)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets/{ticketId}/research": {
+      "post": {
+        "summary": "Start a research session on an idea ticket, recorded on it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "ticketId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ticket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or ticket",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The CLI mode is off (cli_launch_off)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/tickets/suggest": {
+      "post": {
+        "summary": "Suggest a ticket's type and fiche from a free text, by one headless Claude run with no tool",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketSuggestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The suggestion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketSuggestion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An empty or too long text",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The run failed or answered out of shape (suggest_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "No answer within 20 s (suggest_timeout)",
             "content": {
               "application/problem+json": {
                 "schema": {

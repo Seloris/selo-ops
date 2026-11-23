@@ -1,12 +1,22 @@
 import { RunError, type QuestionRunner } from "../features/questions/questions.runner.js";
+import { intakePromptOf } from "../features/tickets/tickets.intake.js";
 import { appended, readTodos, writeTodos, type TodoItem } from "../features/todos/todos.file.js";
 
 // The demo never starts Claude Code: its estimator answers a fixed size after 2 s, long enough to show « Estimation… ».
 const DEMO_ESTIMATE_DELAY_MS = 2000;
+const INTAKE_MARK = intakePromptOf("").slice(0, 40);
+const DEMO_SUGGESTION = JSON.stringify({
+  type: "bug",
+  reason: "Un comportement observé différent de l’attendu.",
+  title: "Le compteur de bugs reste à 0 après un retour bug",
+  fields: {
+    steps: ["1. Ouvrir une session terminée dans Sessions live.", "2. « Faire un retour » › « Bug », écrire le retour, envoyer.", "3. Regarder la pastille du bug-monitor."].join("\n"),
+    expected: "La pastille passe à 1.", observed: "Elle reste à 0 jusqu’au rechargement de la page.", where: "Sessions live · ligne du bug-monitor" },
+});
 
 export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionRunner {
   return {
-    run: ({ signal }) =>
+    run: ({ signal, prompt }) =>
       new Promise((resolve, reject) => {
         const onAbort = () => {
           clearTimeout(timer);
@@ -14,7 +24,8 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
         };
         const timer = setTimeout(() => {
           signal.removeEventListener("abort", onAbort);
-          resolve({ answer: '{"size":"M","weekly":3,"fiveHour":30}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: null });
+          // `ticket` BR-03: Auto's suggestion, always a bug with its fiche, as the validated mockup shows it.
+          resolve({ answer: prompt.startsWith(INTAKE_MARK) ? DEMO_SUGGESTION : '{"size":"M","weekly":3,"fiveHour":30}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: null });
         }, delayMs);
         signal.addEventListener("abort", onAbort, { once: true });
       }),

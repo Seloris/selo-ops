@@ -29,6 +29,8 @@ export interface RunInput {
   sessionId: string;
   // Aborted on a timeout or a deletion: the run is stopped.
   signal: AbortSignal;
+  // `ticket` BR-03: this run's model, in place of the runner's.
+  model?: string;
 }
 
 export type Tokens = z.infer<typeof tokensSchema>;
@@ -147,12 +149,12 @@ function resultError(stdout: string): RunError | null {
 // a `claude.cmd` cannot start without a shell: CLAUDE_BIN then names the executable.
 export function createClaudeRunner({ bin, spawn = nodeSpawn, env = process.env, options = {} }: { bin: string; spawn?: Spawn; env?: NodeJS.ProcessEnv; options?: RunOptions }): QuestionRunner {
   return {
-    run: ({ cwd, prompt, sessionId, signal }) =>
+    run: ({ cwd, prompt, sessionId, signal, model }) =>
       new Promise<RunResult>((resolve, reject) => {
         const startedAt = performance.now();
         let child: ChildProcessWithoutNullStreams;
         try {
-          child = spawn(bin, claudeArgsOf(sessionId, options), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
+          child = spawn(bin, claudeArgsOf(sessionId, model === undefined ? options : { ...options, model }), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
         } catch (error) {
           reject(new RunError("missing-binary", error instanceof Error ? error.message : String(error)));
           return;

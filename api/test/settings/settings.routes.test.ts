@@ -366,7 +366,19 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, ticketModel: "haiku" });
+    });
+
+    // `settings` BR-14: « Modèle de saisie ».
+    it("saves « Modèle de saisie » in Selo Ops' data, and refuses a model other than haiku or sonnet with 400", async () => {
+      // Act
+      const saved = await save({ seloOps: { ticketModel: "sonnet" } });
+      const refused = await save({ seloOps: { ticketModel: "opus" } });
+
+      // Assert
+      expect(settingsSchema.parse(saved.body).seloOps.ticketModel).toBe("sonnet");
+      expect(refused.status).toBe(400);
+      expect((await read()).seloOps.ticketModel).toBe("sonnet");
     });
 
     it("is saved in Selo Ops' data and read back, the file left untouched", async () => {
