@@ -5,7 +5,8 @@ import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { CheckIcon, CommitIcon, CopyIcon, PromptIcon } from "../../../shared/ui/icons.tsx";
 import { highlight } from "./highlight.ts";
-import { safeHref, splitShapes, type DoneShape } from "./markdownShapes.ts";
+import { ArtifactLink } from "./ArtifactLink.tsx";
+import { isArtifactHref, safeHref, splitShapes, type DoneShape } from "./markdownShapes.ts";
 import styles from "./MessageMarkdown.module.css";
 
 // sessions-live FR-85: a message of Claude as Markdown, and selo's shapes as their own. The transcript is untrusted
@@ -126,7 +127,9 @@ const COMPONENTS: Components = {
   },
   code: ({ children }) => <code className={styles.inline}>{children}</code>,
   a: ({ href, children }) =>
-    href ? (
+    href && isArtifactHref(href) ? (
+      <ArtifactLink href={href}>{children}</ArtifactLink>
+    ) : href ? (
       <a href={href} target="_blank" rel="noopener noreferrer">
         {children}
       </a>

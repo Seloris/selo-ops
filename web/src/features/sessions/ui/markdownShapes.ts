@@ -103,3 +103,13 @@ export function splitShapes(text: string): Shape[] {
 
 // sessions-live FR-85: a link opens only a web or mail address; any other (`javascript:`, a file, a relative path) is text.
 export const safeHref = (url: string): string | null => (/^(https?:|mailto:)/i.test(url.trim()) ? url.trim() : null);
+
+// sessions-live FR-146: a claude.ai artifact's address, opened in Selo Ops' own window; the API checks it again.
+export const isArtifactHref = (url: string): boolean => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.host === "claude.ai" && parsed.username === "" && /^\/(code\/)?artifact\/[\w-]+\/?$/.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+};

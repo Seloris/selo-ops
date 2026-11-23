@@ -67,7 +67,7 @@ export function seedConversation(projectsDir: string, file: SessionFile, now: nu
     return `[attached: ${join(attachmentsDir, id, name)}]`;
   });
   user(`Voici la capture du tableau et la facture d’octobre.\n\n${references.join(" ")}`);
-  reply("msg_attached", { type: "text", text: "Je lis la capture et la facture." }, { type: "tool_use", id: "t_attached", name: "Read", input: { file_path: join(attachmentsDir, ATTACHMENTS[0]?.id ?? "", ATTACHMENTS[0]?.name ?? "") } });
+  reply("msg_attached", { type: "text", text: "Je lis la capture et la facture. La maquette du tableau est prête : https://claude.ai/artifact/demoMonthlyBalance" }, { type: "tool_use", id: "t_attached", name: "Read", input: { file_path: join(attachmentsDir, ATTACHMENTS[0]?.id ?? "", ATTACHMENTS[0]?.name ?? "") } });
   result("t_attached");
   user("Parfait. Quelle question te reste-t-il ?");
   reply("msg_last", thinking(""), { type: "text", text: "Une seule : un avoir émis le mois suivant doit-il corriger le solde du mois de la facture, ou celui de son émission ?" });

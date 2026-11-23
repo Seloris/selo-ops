@@ -470,7 +470,8 @@ export function SessionsLivePage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (isWorkbenchShown) return onWorkbenchEscape();
-      if (isDialogOpen) return;
+      // A dialog a message opens (sessions-live FR-146) is not in the page's state.
+      if (isDialogOpen || document.querySelector("dialog:modal")) return;
       if (isFiltersOpen) setFiltersOpen(false);
       else if (isFullscreen) setFullscreen(false);
       else if (selectedId) closeDetail();

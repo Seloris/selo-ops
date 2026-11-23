@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeHref, splitShapes } from "./markdownShapes.ts";
+import { isArtifactHref, safeHref, splitShapes } from "./markdownShapes.ts";
 
 describe("splitShapes", () => {
   it("leaves plain Markdown as one part", () => {
@@ -109,5 +109,19 @@ describe("safeHref", () => {
     expect(safeHref("javascript:alert(1)")).toBeNull();
     expect(safeHref("file:///etc/passwd")).toBeNull();
     expect(safeHref("../blueprints/a.md")).toBeNull();
+  });
+});
+
+describe("isArtifactHref", () => {
+  it("takes a claude.ai artifact's address, of chat or of code", () => {
+    expect(isArtifactHref("https://claude.ai/artifact/69c6U4SrhCn2AZvtNNnLqN")).toBe(true);
+    expect(isArtifactHref("https://claude.ai/code/artifact/0f1e2d3c-aaaa-bbbb-cccc-123456789abc")).toBe(true);
+  });
+
+  it("leaves any other link as it is", () => {
+    expect(isArtifactHref("https://claude.ai/chat/abc")).toBe(false);
+    expect(isArtifactHref("http://claude.ai/artifact/abc")).toBe(false);
+    expect(isArtifactHref("https://claude.ai.evil.com/artifact/abc")).toBe(false);
+    expect(isArtifactHref("mailto:a@b.c")).toBe(false);
   });
 });
