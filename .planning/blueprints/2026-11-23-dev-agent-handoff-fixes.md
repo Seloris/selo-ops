@@ -32,6 +32,7 @@ Pages: `workbench` · Domain: `dev-agent`, `todo` · Components: `api`, `web`
 - « En pause » for `isHeld` → the dev agent's listed session `stopped` with `isStopped` (Selo Ops stopped it, `dev-agent` BR-09); a dev agent stopped on its own error is not held
 - A train too long for one prompt → subjects cut to the room left, then dropped, then branches dropped; the worktrees, the body and the command stay whole; 50 worktree names near their 100-character bound still overflow and the line is then cut (shortcut, upgrade if seen)
 - A batch holding no event → logged and skipped, never sent; no route test, since the train's cut leaves no event that cannot fit
+- The relaunch's toast when `isHeldByQuestion` → the question's toast wins over « attendent déjà » (the API then counts every entry waiting, so it is never 0)
 
 ## Stages
 1. api — `fix(dev-agent-handoff-fixes): api — hand-offs released on drop, guarded, told when kept; relaunch past the question tool and queued trains`
@@ -50,7 +51,7 @@ Pages: `workbench` · Domain: `dev-agent`, `todo` · Components: `api`, `web`
 
 ## Progress
 - [x] Stage 1 — api
-- [ ] Stage 2 — web
+- [x] Stage 2 — web
 - [ ] Review
 - [ ] Browser test
 - [ ] Spec merged

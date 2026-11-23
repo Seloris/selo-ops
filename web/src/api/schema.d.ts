@@ -1315,7 +1315,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The project has no dev agent (no_dev_agent), a fix of that bug already waits for the dev agent (already_queued), or the bug is not open (bug_not_open) */
+                /** @description The project has no dev agent (no_dev_agent), a work of the same origin already waits for the dev agent, or that bug's fix was sent and its session has not started yet (already_queued), or the bug is not open (bug_not_open) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4287,13 +4287,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The item, launched */
+                /** @description The item, launched, and whether the dev agent only keeps it until it is resumed */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["TodoItem"];
+                        "application/json": components["schemas"]["LaunchedTodo"];
                     };
                 };
                 /** @description No such project, or no such item */
@@ -4305,7 +4305,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The item was already launched (already_launched), or the project has no dev agent (no_dev_agent) */
+                /** @description The item was already launched (already_launched), its work already waits for the dev agent (already_queued), or the project has no dev agent (no_dev_agent) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4773,6 +4773,7 @@ export interface components {
         };
         HandedWork: {
             devAgentId: string;
+            isHeld: boolean;
         };
         DevAgentWork: {
             title?: string;
@@ -5095,6 +5096,7 @@ export interface components {
         RelaunchResponse: {
             count: number;
             isResumed: boolean;
+            isHeldByQuestion: boolean;
         };
         LaunchTrain: {
             worktrees: string[];
@@ -5464,6 +5466,19 @@ export interface components {
             title?: string;
             description?: string;
             size?: components["schemas"]["TodoSize"];
+        };
+        LaunchedTodo: {
+            id: string;
+            title: string;
+            description: string | null;
+            size: components["schemas"]["TodoSize"];
+            weeklyPercent: number | null;
+            fiveHourPercent: number | null;
+            duration: string | null;
+            isSizeChosen: boolean;
+            launchedOn: string | null;
+            isEstimating: boolean;
+            isHeld: boolean;
         };
         IdeaToConvert: {
             scope: string | null;

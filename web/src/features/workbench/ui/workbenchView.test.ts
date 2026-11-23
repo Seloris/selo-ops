@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, relaunchAvailability, statusOf, tabOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
+import { errorText, handedToast, handOffBlock, ideaHandOff, ideaKey, ideaRequest, ideaTitle, isAsked, landAvailability, launchAvailability, relaunchAvailability, relaunchToast, statusOf, tabOf, trainOf, waitingOf, workbenchParams } from "./workbenchView.ts";
 
 describe("workbenchParams (workbench FR-01, FR-03)", () => {
   it("names the project, the segment and the entry when given", () => {
@@ -148,5 +148,50 @@ describe("trainOf (workbench FR-35)", () => {
     expect(trainOf(waiting, new Set(["c", "a"]))).toEqual(["a", "c"]);
     // An entry no longer waiting does not count.
     expect(trainOf(waiting, new Set(["c", "gone"]))).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("ideaHandOff (workbench FR-16)", () => {
+  it("names the title once, in its own field, the text alone as the request", () => {
+    const idea = { date: "2026-11-18", scope: "web", title: "Wishlist", text: "keep products." };
+    expect(ideaHandOff(idea)).toEqual({ title: "Wishlist", request: "keep products.", origin: { kind: "idea", key: ideaKey(idea) } });
+  });
+
+  it("sends no title for an untitled idea", () => {
+    const body = ideaHandOff({ date: "2026-11-18", scope: null, title: null, text: "keep products." });
+    expect(body).not.toHaveProperty("title");
+    expect(body.request).toBe("keep products.");
+  });
+});
+
+describe("handedToast (workbench FR-16, FR-22, FR-32)", () => {
+  it("says the work goes at once, or is kept while the dev agent is switched off or « En pause »", () => {
+    expect(handedToast("idea", false)).toBe("Idée confiée à l'agent dev : il la lance aussitôt");
+    expect(handedToast("idea", true)).toBe("Idée gardée pour l'agent dev : elle lui sera envoyée à sa reprise");
+    expect(handedToast("todo", false)).toBe("À-faire confié à l'agent dev : il le lance aussitôt");
+    expect(handedToast("todo", true)).toBe("À-faire gardé pour l'agent dev : il lui sera envoyé à sa reprise");
+    expect(handedToast("check", false)).toBe("Correction confiée à l'agent dev");
+    expect(handedToast("check", true)).toBe("Correction gardée pour l'agent dev : elle lui sera envoyée à sa reprise");
+  });
+});
+
+describe("relaunchToast (workbench FR-34)", () => {
+  it("says how many merges went, and the stopped session resumed", () => {
+    expect(relaunchToast({ count: 2, isResumed: true, isHeldByQuestion: false })).toEqual({ title: "2 merges renvoyés à l'agent dev", hint: "Sa session arrêtée a été reprise." });
+    expect(relaunchToast({ count: 1, isResumed: false, isHeldByQuestion: false })).toEqual({ title: "1 merge renvoyé à l'agent dev" });
+    expect(relaunchToast({ count: 0, isResumed: false, isHeldByQuestion: false })).toEqual({ title: "Ces merges attendent déjà l'agent dev" });
+  });
+
+  it("never counts as sent the merges a question tool holds", () => {
+    expect(relaunchToast({ count: 3, isResumed: false, isHeldByQuestion: true })).toEqual({ title: "L'agent dev attend ta réponse à sa question : 3 merges lui seront envoyés ensuite" });
+    expect(relaunchToast({ count: 1, isResumed: false, isHeldByQuestion: true })).toEqual({ title: "L'agent dev attend ta réponse à sa question : 1 merge lui sera envoyé ensuite" });
+  });
+});
+
+describe("errorText for an idea (workbench FR-16)", () => {
+  it("words already_queued for the idea, the bug's wording kept elsewhere", () => {
+    expect(errorText("already_queued", "idea")).toBe("cette idée attend déjà l'agent dev");
+    expect(errorText("already_queued")).toBe("une correction de ce bug attend déjà l'agent dev");
+    expect(errorText("no_dev_agent", "idea")).toBe(errorText("no_dev_agent"));
   });
 });

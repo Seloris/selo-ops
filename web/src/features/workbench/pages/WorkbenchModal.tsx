@@ -79,7 +79,7 @@ import { explorerDiff, explorerSummary } from "../ui/prFiles.ts";
 import { RecapCard } from "../ui/RecapCard.tsx";
 import { factsOfWork, recapCardOf, workOfSession, type RecapFacts, type Work } from "../ui/recapCard.ts";
 import { EntryDetail, EntryList, Gone, IdeaDetail, IdeaList, LandButtons, LandedDetail, LandedList, LandingQueue, RelaunchButton } from "../ui/WorkbenchParts.tsx";
-import { errorText, handOffBlock, ideaKey, ideaRequest, ideaTitle, landAvailability, launchAvailability, relaunchAvailability, tabOf, waitingOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
+import { errorText, handedToast, handOffBlock, ideaHandOff, ideaKey, ideaRequest, landAvailability, launchAvailability, relaunchAvailability, relaunchToast, tabOf, waitingOf, type Idea, type LandingEntry, type Tab } from "../ui/workbenchView.ts";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -335,8 +335,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-34: the land events sent again say how many, and the stopped session resumed; a refusal is worded by its code.
   const relaunchDevAgent = () =>
     relaunch.mutate(undefined, {
-      onSuccess: ({ count, isResumed }) =>
-        showToast(count === 0 ? t("workbench.relaunch.alreadyQueued") : tn("workbench.relaunch.toast", count), "done", isResumed ? t("workbench.relaunch.resumed") : undefined),
+      onSuccess: (result) => {
+        const { title, hint } = relaunchToast(result);
+        showToast(title, "done", hint);
+      },
       onError: (error) => showToast(t("workbench.relaunch.failed", { reason: errorText(codeOf(error)) }), "danger"),
     });
   // `workbench` FR-20, FR-21: added at the end of the list, or edited; a refused write keeps the form with its reason.
@@ -371,7 +373,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-22: the item handed to the project's dev agent says so; a refusal is worded by its code.
   const startTodo = (item: TodoItem) =>
     launchTodo.mutate(item.id, {
-      onSuccess: () => showToast(t("workbench.todo.launchToast"), "done"),
+      onSuccess: ({ isHeld }) => showToast(handedToast("todo", isHeld), "done"),
       onError: (error) => showToast(t("workbench.todo.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
     });
   // `workbench` FR-23: the idea leaves « Idées », the new item opens in « À faire ».
@@ -401,10 +403,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `workbench` FR-16: the idea handed to the project's dev agent says so; a refusal is worded by its code.
   const handIdea = (idea: Idea) =>
     handOff.mutate(
-      { title: ideaTitle(idea).slice(0, 80), request: ideaRequest(idea), origin: { kind: "idea", key: ideaKey(idea) } },
+      ideaHandOff(idea),
       {
-        onSuccess: () => showToast(t("workbench.handOff.toast"), "done"),
-        onError: (error) => showToast(t("workbench.handOff.failed", { reason: errorText(codeOf(error)) }), "danger"),
+        onSuccess: ({ isHeld }) => showToast(handedToast("idea", isHeld), "done"),
+        onError: (error) => showToast(t("workbench.handOff.failed", { reason: errorText(codeOf(error), "idea") }), "danger"),
       },
     );
   // `workbench` FR-18: a bug's fix handed to Selo Ops' dev agent, as `bugs` FR-05 does.
@@ -430,7 +432,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     handQa.mutate(
       { runId, index },
       {
-        onSuccess: () => showToast(t("workbench.qa.handToast"), "done"),
+        onSuccess: ({ isHeld }) => showToast(handedToast("check", isHeld), "done"),
         onError: (error) => showToast(t("workbench.qa.handFailed", { reason: errorText(codeOf(error)) }), "danger"),
       },
     );

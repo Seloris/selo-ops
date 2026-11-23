@@ -1,5 +1,5 @@
 import type { components } from "../../../api/schema.d.ts";
-import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 
 export type LandingEntry = components["schemas"]["LandingEntry"];
 export type Idea = components["schemas"]["Idea"];
@@ -93,6 +93,31 @@ export function ideaKey(idea: Pick<Idea, "date" | "scope" | "title" | "text">): 
 // `workbench` FR-09: the request « Lancer » puts in the « Nouvelle session » window.
 export const ideaRequest = (idea: Pick<Idea, "title" | "text">) => (idea.title === null ? idea.text : `${idea.title} : ${idea.text}`);
 
+// `workbench` FR-16: the idea handed to the dev agent names its title once, in `title` (none for an untitled idea), its
+// text alone in `request`.
+export const ideaHandOff = (idea: Pick<Idea, "date" | "scope" | "title" | "text">): components["schemas"]["DevAgentWork"] => ({
+  ...(idea.title === null ? {} : { title: idea.title.slice(0, TITLE_MAX) }),
+  request: idea.text,
+  origin: { kind: "idea", key: ideaKey(idea) },
+});
+
+// `workbench` FR-16, FR-22, FR-32, `dev-agent` BR-10: the work goes at once, or is kept by a dev agent switched off or
+// « En pause » until it is resumed.
+const HANDED = {
+  idea: ["workbench.handOff.toast", "workbench.handOff.held"],
+  todo: ["workbench.todo.launchToast", "workbench.todo.launchHeld"],
+  check: ["workbench.qa.handToast", "workbench.qa.handHeld"],
+} as const satisfies Record<string, readonly [MessageKey, MessageKey]>;
+
+export const handedToast = (kind: keyof typeof HANDED, isHeld: boolean) => t(HANDED[kind][isHeld ? 1 : 0]);
+
+// `workbench` FR-34: merges a question tool holds are never counted as sent; else how many went, and the session resumed.
+export function relaunchToast({ count, isResumed, isHeldByQuestion }: components["schemas"]["RelaunchResponse"]): { title: string; hint?: string } {
+  if (isHeldByQuestion) return { title: tn("workbench.relaunch.heldByQuestion", count) };
+  if (count === 0) return { title: t("workbench.relaunch.alreadyQueued") };
+  return { title: tn("workbench.relaunch.toast", count), ...(isResumed ? { hint: t("workbench.relaunch.resumed") } : {}) };
+}
+
 // `workbench` FR-10: every failure in the page's own words, by the problem's code.
 const REFUSALS: Record<string, MessageKey> = {
   not_found: "workbench.error.notFound",
@@ -130,4 +155,6 @@ const REFUSALS: Record<string, MessageKey> = {
   agent_busy: "workbench.error.agentBusy",
 };
 
-export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");
+// `workbench` FR-16: an idea's second hand-off is worded for the idea, `already_queued` otherwise speaking of a bug's fix.
+export const errorText = (code: string | null, kind?: "idea") =>
+  t(kind === "idea" && code === "already_queued" ? "workbench.error.ideaQueued" : (REFUSALS[code ?? ""] ?? "workbench.error.unknown"));

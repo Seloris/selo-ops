@@ -117,8 +117,9 @@ export function useIdeasQuery(projectId: string) {
 export function useHandOffMutation(projectId: string | null) {
   return useMutation({
     mutationFn: async (work: components["schemas"]["DevAgentWork"]) => {
-      const { error } = await api.POST("/v1/projects/{id}/dev-agent/work", { params: { path: { id: projectId ?? "" } }, body: work });
+      const { data, error } = await api.POST("/v1/projects/{id}/dev-agent/work", { params: { path: { id: projectId ?? "" } }, body: work });
       if (error !== undefined) throw failureOf(error);
+      return data;
     },
   });
 }
@@ -255,8 +256,9 @@ export function useLaunchTodoMutation(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (itemId: string) => {
-      const { error } = await api.POST("/v1/projects/{id}/todos/{itemId}/launch", itemPath(projectId, itemId));
+      const { data, error } = await api.POST("/v1/projects/{id}/todos/{itemId}/launch", itemPath(projectId, itemId));
       if (error !== undefined) throw failureOf(error);
+      return data;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.todos(projectId) }),
   });
@@ -338,8 +340,9 @@ export function useHandOffQaCheckMutation(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ runId, index }: { runId: string; index: number }) => {
-      const { error } = await api.POST("/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off", { params: { path: { id: projectId, runId, index } } });
+      const { data, error } = await api.POST("/v1/projects/{id}/qa-runs/{runId}/checks/{index}/hand-off", { params: { path: { id: projectId, runId, index } } });
       if (error !== undefined) throw failureOf(error);
+      return data;
     },
     onSettled: (_data, _error, { runId }) => queryClient.invalidateQueries({ queryKey: workbenchKeys.qaRun(projectId, runId) }),
   });
