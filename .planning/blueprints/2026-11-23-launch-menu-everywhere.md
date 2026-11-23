@@ -1,11 +1,14 @@
 # Launch menu everywhere
 
-Pages: `workbench`, `sessions-live` · Domain: `project`, `researcher`, `dev-agent` · Components: `api`, `web`
+Pages: `workbench`, `sessions-live` · Domain: `project`, `researcher`, `dev-agent`, `ticket` · Components: `api`, `web`
 
 Every control that launches a dev gets the chevron of the dev launch button (`workbench` FR-53): « I expected this window on every way I can launch a dev ».
 
 ## Spec delta
 - workbench ~ FR-53 — « A dev launch button, wherever a dev goes to the dev agent (the launcher's « Lancer… », FR-37, a ticket's « Lancer un dev » or « Lancer la correction », FR-44, FR-48, `bugs` FR-05, FR-11, `sessions-live` FR-107), is double: » → « A dev launch button, wherever a dev is launched (the launcher's « Lancer… », FR-37, a ticket's « Lancer un dev » or « Lancer la correction », FR-44, FR-48, « Créer et lancer un dev » or « Créer et lancer la correction », FR-46, a recette's « Confier la correction », FR-32, `bugs` FR-05, FR-11, `sessions-live` FR-107, a research's « Oui, l’envoyer à {projet}/dev », `sessions-live` FR-131, the multi-action input's « Envoyer » while « Dev maintenant » or « Bug » is chosen, `project` BR-09, and an « Action suivante » that runs a dev, `sessions-live` FR-149), is double: »
+- workbench ~ FR-48 — « …« Approfondir (recherche) » (`ticket` BR-10) and « Lancer… » for an idea, the « Nouvelle session » window on its title and text, « Archiver »… » → « …« Approfondir (recherche) » (`ticket` BR-10) and, for an idea, « Lancer un dev », a dev launch button (FR-53) that hands it to the dev agent (`ticket` BR-06) with the same toast, disabled while the project has no dev agent, « Archiver »… »
+- ticket ~ BR-06 — « « Lancer un dev » and « Lancer la correction » hand a dev or bug ticket to the project's dev agent… » → « « Lancer un dev » and « Lancer la correction » hand a dev, idea or bug ticket to the project's dev agent… »
+- ticket ~ BR-06 — « …; an idea is accepted as a dev ticket before it is launched. » → « …; an idea goes as it is, its text and scope as the request, and stays an idea. »
 - workbench ~ FR-46 — « …a dev or a bug also offers « Créer et lancer un dev » or « Créer et lancer la correction » (`ticket` BR-06), disabled while… » → « …a dev or a bug also offers « Créer et lancer un dev » or « Créer et lancer la correction » (`ticket` BR-06), a dev launch button (FR-53) whose choices go with the ticket's launch, disabled while… »
 - workbench ~ FR-32 — « Each « KO » check offers « Confier la correction », which hands the project's dev agent a work fixing it (`dev-agent` BR-10): » → « Each « KO » check offers « Confier la correction », a dev launch button (FR-53), which hands the project's dev agent a work fixing it, with the person's launch choices (`dev-agent` BR-10, BR-12): »
 - sessions-live ~ FR-131 — « …« Oui, l’envoyer à {projet}/dev », « Oui, la noter dans les idées »… » → « …« Oui, l’envoyer à {projet}/dev », a dev launch button (`workbench` FR-53), « Oui, la noter dans les idées »… »
@@ -17,13 +20,14 @@ Every control that launches a dev gets the chevron of the dev launch button (`wo
 - dev-agent ~ BR-12 — « …carries them in its event: a lane… » → « …carries them in its event, or after its text for a « Dev maintenant » reply (`project` BR-09): a lane… »
 
 ## Business decisions
-- Buttons in scope → added: « Action suivante » (detail, card), a research's « Oui, l’envoyer », « Créer et lancer », a recette's « Confier la correction », « Dev maintenant » and « Bug »; left out: merge, launching a recette, the list row's icon (no room), « Accepter en dev » (launches nothing; the dev ticket's « Lancer un dev » follows), an idea's « Lancer… » (it opens « Nouvelle session », whose window already holds every option), « Faire un autre retour » (a plain session with its « Modèle »), starting an agent (not a dev) (person's request)
+- Buttons in scope → added: « Action suivante » (detail, card), a research's « Oui, l’envoyer », « Créer et lancer », a recette's « Confier la correction », « Dev maintenant » and « Bug »; left out: merge, launching a recette, the list row's icon (no room), « Accepter en dev » (launches nothing; the dev ticket's « Lancer un dev » follows), « Faire un autre retour » (a plain session with its « Modèle »), starting an agent (not a dev) (person's request)
+- An idea's « Lancer… » → « Lancer un dev », a dev launch button handing the idea ticket straight to the dev agent, no « Nouvelle session » window, no « Accepter en dev » first; it reads « En cours » like a launched dev; on its detail only, its card unchanged (person's decision: they dislike « Nouvelle session » for it; the card's launch stays FR-44's accepted dev or bug)
 - « Action suivante »'s menu → « Modèle », single commit and no browser only, the place choice merged at its top (the command already names its skill and blueprint; one chevron, not two)
 - A recette's « Confier la correction » → in (it launches a fix dev; « recette stays out » read as launching a recette run)
 - « Dev maintenant » → in, its choices after the reply's text in BR-12's words (it is how the person launches a dev from the dev agent's detail; another orchestrator reads the same line)
-- Persistence → none, as `workbench` FR-53: one launch only, reset at each opening
 
 ## Technical defaults
+- An idea goes through the ticket's launch (its number travelling, handed once, « En cours »), not a bare work hand-off: `POST /dev-agent/work` accepts `origin: idea` but nothing reads it, and only the ticket's launch moves the ticket; the idea's request is its text then « Scope: {scope} »
 - `SettleProposal` gains an optional `DevLaunch`, taken only by a « Oui » on a « Développement » (ignored otherwise) and passed to the dev agent's hand-off
 - The recette's fix hand-off route takes an optional `DevLaunch` body, carried in the work event as the ticket's launch is
 - The reply body gains an optional `DevLaunch`: the API appends the event's launch line (one shared wording) after the text, outside its 2000 characters
@@ -34,13 +38,13 @@ Every control that launches a dev gets the chevron of the dev launch button (`wo
 - Grey lines: « Confié à {projet}/dev : « … » » for a hand-off, « Envoyé à {session} » for « Dev maintenant », the command with its place for « Action suivante »
 
 ## Stages
-1. api — `feat(launch-menu-everywhere): api — launch choices on a proposal's « Oui », a recette's fix hand-off and a reply`
-2. web — `feat(launch-menu-everywhere): web — dev launch button on Action suivante, proposals, new ticket, recette fix and multi-action input`
+1. api — `feat(launch-menu-everywhere): api — idea ticket launch; launch choices on a proposal's « Oui », a recette's fix hand-off and a reply`
+2. web — `feat(launch-menu-everywhere): web — dev launch button on Action suivante, idea, proposals, new ticket, recette fix and multi-action input`
 
 ## Tests
-- api: a settled development with choices hands them over, ignored on an idea or a « Non »; the recette fix's event carries its choices; a reply with choices ends with the launch line, without them unchanged
-- web: Vitest on the pure modules: a next command's options (pilot's order, before `--worktree`, none repeated, review and try not dev commands), the model's reason under « Dans cette session », FR-89's mark matching a command launched with options; no component test (web `CLAUDE.md`)
-- browser: demo — detail « Action suivante » menu (place, model disabled here), card « Lancer » menu, a proposal's « Oui » menu, « Créer et lancer » menu, multi-action « Bug » and « Dev maintenant » menus, a recette's « Confier la correction » menu; 1280 and 360 px
+- api: an idea ticket's launch hands its text and scope with its number and choices, reads « En cours », a second launch refused; a settled development with choices hands them over, ignored on an idea or a « Non »; the recette fix's event carries its choices; a reply with choices ends with the launch line, without them unchanged
+- web: Vitest on the pure modules: a next command's options (pilot's order, before `--worktree`, none repeated, review and try not dev commands), the model's reason under « Dans cette session », FR-89's mark matching a command launched with options, an idea's actions (« Lancer un dev » until handed); no component test (web `CLAUDE.md`)
+- browser: demo — an idea ticket's « Lancer un dev » plain (toast, « En cours ») and its menu; detail « Action suivante » menu (place, model disabled here), card « Lancer » menu, a proposal's « Oui » menu, « Créer et lancer » menu, multi-action « Bug » and « Dev maintenant » menus, a recette's « Confier la correction » menu; 1280 and 360 px
 
 ## Progress
 - [ ] Stage 1 — api
