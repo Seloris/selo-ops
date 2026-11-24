@@ -1946,6 +1946,7 @@
   "workbench.ticket.new": "Nouveau ticket",
   "workbench.ticket.newIn": "Nouveau ticket dans « {label} »",
   "workbench.ticket.detail": "Détail du ticket",
+  "workbench.ticket.resize": "Glisser pour régler la largeur du détail (flèches ← →, double-clic : largeur par défaut)",
   "workbench.ticket.empty": "Aucun ticket pour l’instant : l’entrée « Nouveau ticket » en haut en crée un.",
   "workbench.ticket.gone": "Ce ticket n’existe plus.",
   "workbench.ticket.backToBoard": "Retour au tableau",

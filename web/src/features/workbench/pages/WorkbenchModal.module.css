@@ -200,9 +200,10 @@
   padding: 8px 24px 24px;
 }
 
-/* workbench FR-48: a ticket's detail in the journal's place, wider, scrolling on its own. */
+/* workbench FR-48: a ticket's detail in the journal's place, wider, scrolling on its own; FR-57: its width chosen with
+   the grip (--pane-w), at least 360 px, the board keeping 560 px (the grip's 12 px aside) while it has room. */
 .page[data-pane] {
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 520px);
+  grid-template-columns: minmax(0, 1fr) 12px minmax(360px, min(var(--pane-w), 100% - 572px));
 }
 
 .pane {
@@ -219,7 +220,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .page[data-pane] .segments {
+  .page[data-pane] .segments,
+  .page[data-pane] > [role="separator"] {
     display: none;
   }
 

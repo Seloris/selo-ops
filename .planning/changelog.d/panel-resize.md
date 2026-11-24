@@ -1,0 +1,1 @@
+- Ajouté — Dans le Dashboard Projet, une poignée entre le tableau et le détail d'un ticket règle sa largeur en la glissant ; la largeur choisie est gardée dans ce navigateur.

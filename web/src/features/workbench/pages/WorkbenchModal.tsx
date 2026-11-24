@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ComponentProps } from "react";
+import { useId, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { copyText } from "../../../shared/lib/clipboard.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -6,6 +6,7 @@ import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { useNow } from "../../../shared/lib/useNow.ts";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { EmptyState } from "../../../shared/ui/EmptyState.tsx";
+import { Grip } from "../../../shared/ui/Grip.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
@@ -23,6 +24,7 @@ import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/useLaunchSessionMutation.ts";
 import { FilesWindow } from "../../sessions/ui/FilesWindow.tsx";
 import { buildFileTree, orderedFiles } from "../../sessions/ui/fileTree.ts";
+import { GRIP_COLUMN, MIN_PANEL_WIDTH, PANEL_WIDTH_STEP, clampPanelWidth, parsePanelWidth } from "../../sessions/ui/panelWidth.ts";
 import { NewSessionDialog } from "../../sessions/ui/NewSessionDialog.tsx";
 import { uploadAttachment } from "../../sessions/data/uploadAttachment.ts";
 import { modelSentOf, parsePrefs, PREFS_KEY, recetteOf, type LaunchRequest, type NewSessionForm } from "../../sessions/ui/newSession.ts";
@@ -83,6 +85,9 @@ const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? err
 
 // `workbench` FR-12: the journal folded or not, kept on this device.
 const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
+// `workbench` FR-57: the ticket detail's width, kept on this device; 520 px by default.
+const PANE_WIDTH_KEY = "selo-ops/workbench/pane-width";
+const DEFAULT_PANE_WIDTH = 520;
 
 // `workbench` FR-01 to FR-50: a project's Dashboard Projet, in a window over the page it was opened from: the launcher, the
 // board of its tickets (FR-42 to FR-50) under the landing queue, its recettes (FR-29 to FR-32); the segment and the card
@@ -109,6 +114,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const projects = useProjectsQuery();
   const [isJournalFolded, setJournalFolded] = useState(() => readStored(JOURNAL_KEY) === true);
   const journalId = useId();
+  const [paneWidth, setPaneWidth] = useState(() => parsePanelWidth(readStored(PANE_WIDTH_KEY)));
+  const pageRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const sessions = useSessionsQuery();
   const flags = useSessionFlags();
@@ -257,6 +264,13 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const select = (key: string) => setParam({ tab: "board", ticket: key, entry: null, pr: null, qa: null });
   // `workbench` FR-27, `projects` FR-18: a landed PR's detail, from « Livré » or from the journal's hash.
   const openPr = (sha: string) => select(cards.find((c) => c.landed !== null && (c.landed.sha.startsWith(sha) || sha.startsWith(c.landed.sha)))?.key ?? `pr:${sha}`);
+  // `workbench` FR-57: the board keeps 560 px beside the detail, as the page's CSS does when the window shrinks.
+  const clampedPane = (width: number) => clampPanelWidth(width, (pageRef.current?.clientWidth ?? window.innerWidth) - GRIP_COLUMN);
+  const updatePaneWidth = (width: number | null) => {
+    pageRef.current?.style.setProperty("--pane-w", `${width ?? DEFAULT_PANE_WIDTH}px`);
+    setPaneWidth(width);
+    writeStored(PANE_WIDTH_KEY, width);
+  };
   const toggleJournal = () => {
     writeStored(JOURNAL_KEY, !isJournalFolded);
     setJournalFolded(!isJournalFolded);
@@ -594,7 +608,11 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       closeLabel={t("workbench.page.close")}
       onClose={onClose}
     >
-      <div className={styles.page} data-selected={isSelected ? "" : undefined} data-folded={isJournalFolded && !isPaneOpen ? "" : undefined} data-pane={isPaneOpen ? "" : undefined}>
+      <div
+        ref={pageRef}
+        className={styles.page}
+        style={{ "--pane-w": `${paneWidth ?? DEFAULT_PANE_WIDTH}px` } as CSSProperties}
+        data-selected={isSelected ? "" : undefined} data-folded={isJournalFolded && !isPaneOpen ? "" : undefined} data-pane={isPaneOpen ? "" : undefined}>
         <div className={styles.segments}>
           <div className={styles.multi}>
             <ProjectLauncher
@@ -653,10 +671,23 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           )}
         </div>
         {isPaneOpen ? (
-          // FR-48: a ticket's detail in the journal's place.
-          <aside className={styles.pane} aria-label={t("workbench.ticket.detail")}>
-            {pane()}
-          </aside>
+          // FR-48: a ticket's detail in the journal's place, FR-57: its width set by the grip before it.
+          <>
+            <Grip
+              label={t("workbench.ticket.resize")}
+              width={paneWidth ?? DEFAULT_PANE_WIDTH}
+              min={MIN_PANEL_WIDTH}
+              max={clampPanelWidth(Number.POSITIVE_INFINITY, window.innerWidth - GRIP_COLUMN)}
+              step={PANEL_WIDTH_STEP}
+              side="after"
+              onResize={(width) => pageRef.current?.style.setProperty("--pane-w", `${clampedPane(width)}px`)}
+              onResizeEnd={(width) => updatePaneWidth(clampedPane(width))}
+              onReset={() => updatePaneWidth(null)}
+            />
+            <aside className={styles.pane} aria-label={t("workbench.ticket.detail")}>
+              {pane()}
+            </aside>
+          </>
         ) : (
           // `workbench` FR-12: as the Projects page's journal, on the right, folded or not; « Blueprint » opens it there, the Dashboard Projet closed.
           <aside className={styles.journal} aria-label={t("workbench.journal.title")}>
