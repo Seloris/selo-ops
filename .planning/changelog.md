@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.111 — 2026-11-24
+
+- Ajouté — « J'ai lu » sous les propositions d'une recherche « À valider » : la session sort des sessions à traiter et repasse au calme, ses propositions restent à accepter ou refuser ; une nouvelle proposition la remet « À valider ».
+- Corrigé — Une session dont la reprise s'est perdue, comme un agent dev ou le moniteur de bugs « Arrêté », accepte de nouveau une réponse ou sa réactivation au bout de deux minutes au plus, sans redémarrer Selo Ops.
+
 ## 0.110 — 2026-11-24
 
 - Ajouté — Dans la conversation d'une recherche de bug, un bouton « Voir le bug #{n} » sous le message qui qualifie le bug ouvre son ticket dans le Dashboard Projet, un bouton par bug signalé.

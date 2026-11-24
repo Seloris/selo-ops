@@ -1,1 +1,0 @@
-- Corrigé — Une session dont la reprise s'est perdue, comme un agent dev ou le moniteur de bugs « Arrêté », accepte de nouveau une réponse ou sa réactivation au bout de deux minutes au plus, sans redémarrer Selo Ops.

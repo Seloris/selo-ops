@@ -1,1 +1,0 @@
-- Ajouté — « J'ai lu » sous les propositions d'une recherche « À valider » : la session sort des sessions à traiter et repasse au calme, ses propositions restent à accepter ou refuser ; une nouvelle proposition la remet « À valider ».
