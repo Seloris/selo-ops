@@ -755,7 +755,13 @@ export function createSessionService({
   // the first one resumed, the export still showing the run it answered until the new one starts.
   const replying = new Set<string>();
   // shortcut: in memory, lost when the API restarts; a reply then goes through while the new run has not shown yet.
-  const repliedRun = new Map<string, string>();
+  const repliedRun = new Map<string, { runId: string; at: number }>();
+  // An answer to a turn ended on a question goes on in the run it answered: its prompt, once the export shows it, lifts
+  // the run's reply.
+  const isRepliedTo = (id: string, runId: string, prompts: readonly { at: string | null }[] = []) => {
+    const replied = repliedRun.get(id);
+    return replied?.runId === runId && !prompts.some((p) => p.at !== null && Date.parse(p.at) > replied.at);
+  };
   // `session` BR-40: the runs of children archived on their « Job done »; shortcut: in memory, a restart forgets them,
   // harmless since only a state change seen by the watch archives.
   const autoArchived = new Set<string>();
@@ -910,7 +916,7 @@ export function createSessionService({
             {
               isHeld: heldElsewhere.has(file.sessionId),
               // A reply kept as the run's « Action suivante » outlives `repliedRun` across a restart (sessions-live FR-89).
-              isReplied: repliedRun.get(file.sessionId) === current.id || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
+              isReplied: isRepliedTo(file.sessionId, current.id, current.usage?.prompts) || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
             },
             pendingOf.get(file.sessionId) ?? [],
             now,
@@ -922,7 +928,7 @@ export function createSessionService({
           ));
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
-        ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId), repliedRun.get(o.status.sessionId) === runIdOf(o)))),
+        ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId), isRepliedTo(o.status.sessionId, runIdOf(o))))),
         ...launched.map(withNote),
       ];
       // `session` BR-48: an orchestrator asking about its children's waits, each of them answered since, ends its turn.
@@ -977,10 +983,12 @@ export function createSessionService({
       const sent = [forced, launchLineOf(launch)].filter((part) => part !== null).join("\n\n");
       const resumePrompt = references.length === 0 ? sent : `${sent}\n\n${references.join(" ")}`;
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", REPLY_REFUSALS.cli_launch_off);
-      if (replying.has(id) || repliedRun.get(id) === runId) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
+      if (replying.has(id)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
       try {
         const listed = (await service.list()).sessions.find((s) => s.id === id);
+        // The list lifts the run's reply once its prompt shows (`isRepliedTo`): only then does a second one go.
+        if (repliedRun.get(id)?.runId === runId && listed?.replyBlock !== null) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
         // `bug-monitor` BR-11, `dev-agent` BR-05: the monitor or a dev agent Claude Code went on in after a `/clear` gets its
         // events before its first run.
         const isKept =
@@ -1016,6 +1024,7 @@ export function createSessionService({
           await sleep(replyStopPoll.intervalMs);
         }
         let resumed;
+        const repliedAt = clock.now().getTime();
         try {
           const cwd = file === undefined ? session.folder : resumeFolderOf(file.root, file.transcriptPath ?? outsideSessions.exportTranscript(file));
           resumed = await launcher.resume({ cwd, sessionId: id, prompt: resumePrompt });
@@ -1024,7 +1033,7 @@ export function createSessionService({
         }
         // An unknown session id (its job's state file unread) is no copy: the status file gives the new job id once seen.
         // A copy ends the run's replies and drops the reply's stop, so that a session is never resumed into copies again (BR-29).
-        repliedRun.set(id, runId);
+        repliedRun.set(id, { runId, at: repliedAt });
         if (resumed.sessionId !== null && resumed.sessionId !== id) {
           await stops.removeBeforeReply(id);
           throw new AppError(502, "reply_copy", resumed.sessionId);

@@ -8,7 +8,7 @@ import { sessionsResponseSchema, type Session } from "../../src/features/session
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { buildPendingFile, buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
+import { buildPendingFile, buildRun, buildRunUsage, buildRunningStatusFile, buildTokens, buildSessionFile } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
 // `session` BR-28, BR-29: a reply resumes an idle CLI session under its own id (a fake launcher and stopper here, never
@@ -735,6 +735,23 @@ describe("POST /v1/sessions/:id/reply", () => {
     ctx.seed.session({ ...file, current: next, runs: [next, run] });
     ctx.clearStatus();
     expect(await only()).toMatchObject({ canReply: true, runId: next.id });
+  });
+
+  it("takes a reply again once the reply's prompt shows in the same run, as an answer to a turn ended on a question", async () => {
+    // Arrange: the answer goes on in the run it answered, which ends in « Job done » with the answer's prompt.
+    await turnCliOn();
+    const { file, run } = await seedIdle("awaiting-answer");
+    await reply(file.sessionId, { prompt: "Tous les tickets", runId: run.id }).expect(204);
+    const answered = { ...run, phase: "job-done" as const, usage: buildRunUsage({ prompts: [{ at: "2026-01-01T00:01:00.000Z", calls: 1, tokens: buildTokens() }] }) };
+    ctx.seed.session({ ...file, current: answered, runs: [answered] });
+
+    // Act
+    const session = await only();
+
+    // Assert
+    expect(session).toMatchObject({ state: "job-done", runId: run.id, canReply: true, replyBlock: null });
+    await reply(file.sessionId, { prompt: "Continue", runId: run.id }).expect(204);
+    expect(ctx.resumes.at(-1)).toMatchObject({ sessionId: file.sessionId, prompt: "Continue" });
   });
 
   it("returns 502 claude_not_found when Claude Code is missing", async () => {

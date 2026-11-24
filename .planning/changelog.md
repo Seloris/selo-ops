@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.105 — 2026-11-24
+
+- Corrigé — Un agent dev ou un orchestrateur à qui tu as répondu après une question reçoit de nouveau ses événements et les tickets lancés : il ne reste plus bloqué « déjà répondu » jusqu'au redémarrage de l'API.
+
 ## 0.104 — 2026-11-24
 
 - Corrigé — Un ticket « En cours » dont rien ne s'occupe (aucune session lancée, session terminée sans rien à merger ou introuvable) s'affiche « Bloqué » avec sa raison et se relance ou s'archive ; une session passée dans un worktree n'est plus perdue, ni son travail livré détaché de son ticket.
