@@ -356,8 +356,6 @@ export const replyBodySchema = z.object({
   isNextAction: z.boolean().optional(),
   // `session` BR-55: the files attached, their references after the text.
   attachments: attachmentIdsSchema.optional(),
-  // `dev-agent` BR-12, `project` BR-09: a « Dev maintenant » reply's launch choices, their line after the text.
-  launch: devLaunchSchema.optional(),
 });
 export type ReplyBody = z.infer<typeof replyBodySchema>;
 

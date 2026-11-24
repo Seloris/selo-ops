@@ -371,7 +371,8 @@ function CompactDot({ session: s }: { session: Session }) {
   );
 }
 
-// sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet;
+// sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet,
+// else nothing (its area kept, so that the row's layout holds);
 // FR-74: the time left of its oldest wait « en attente ».
 function RowContext({ session, now }: { session: Session; now: number }) {
   const context = rowContext(session);
@@ -398,7 +399,7 @@ function RowContext({ session, now }: { session: Session; now: number }) {
   }
   return (
     <span className={`${styles.context} ${styles.calm}`}>
-      <span className={styles.text}>{context.kind === "step" ? context.text : t("sessions.row.nothing")}</span>
+      {context.kind === "step" && <span className={styles.text}>{context.text}</span>}
     </span>
   );
 }

@@ -912,7 +912,6 @@ export interface paths {
                         runId: string;
                         isNextAction?: boolean;
                         attachments?: string[];
-                        launch?: components["schemas"]["DevLaunch"];
                     };
                 };
             };
@@ -2962,69 +2961,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Append an idea to the app section of .planning/ideas.md, dated the day */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["IdeaInput"];
-                };
-            };
-            responses: {
-                /** @description The idea appended, as a read of the ideas gives it */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Idea"];
-                    };
-                };
-                /** @description An empty or too long text */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The file could not be written (idea_write_failed) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The ideas file exists but cannot be read (ideas_unreadable) */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5238,19 +5175,6 @@ export interface components {
         AgentKind: "bugMonitor" | "devAgent" | "researcher" | "qaTester";
         /** @enum {string|null} */
         AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
-        DevLaunch: {
-            /** @enum {string} */
-            lane?: "fastlane" | "blueprint";
-            /** @enum {boolean} */
-            mockup?: true;
-            model?: components["schemas"]["LaunchModel"];
-            /** @enum {boolean} */
-            singleCommit?: true;
-            /** @enum {boolean} */
-            noBrowser?: true;
-        };
-        /** @enum {string|null} */
-        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         QueuedReplies: {
             items: components["schemas"]["QueuedReply"][];
         };
@@ -5291,6 +5215,19 @@ export interface components {
             attachments?: string[];
             launch?: components["schemas"]["DevLaunch"];
         };
+        DevLaunch: {
+            /** @enum {string} */
+            lane?: "fastlane" | "blueprint";
+            /** @enum {boolean} */
+            mockup?: true;
+            model?: components["schemas"]["LaunchModel"];
+            /** @enum {boolean} */
+            singleCommit?: true;
+            /** @enum {boolean} */
+            noBrowser?: true;
+        };
+        /** @enum {string|null} */
+        LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
         FileSummary: {
             isAvailable: boolean;
             files: {
@@ -6092,9 +6029,6 @@ export interface components {
             scope: string | null;
             date: string;
             title: string | null;
-            text: string;
-        };
-        IdeaInput: {
             text: string;
         };
         UsageQuotas: {

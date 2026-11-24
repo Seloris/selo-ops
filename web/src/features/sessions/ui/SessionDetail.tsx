@@ -28,7 +28,6 @@ import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
-import { MultiActionInput } from "../../workbench/ui/MultiActionInput.tsx";
 import { hasFeedback } from "./feedback.ts";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
@@ -65,7 +64,6 @@ export function SessionDetail({
   queued,
   screen,
   reply,
-  multiAction,
   waitAnswers,
   onClose,
   onToggleFullscreen,
@@ -120,8 +118,6 @@ export function SessionDetail({
   screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
   reply: ComponentProps<typeof ReplyForm> | null;
-  // sessions-live FR-115: the multi-action input in « Répondre »'s place, for a dev agent or another orchestrator not archived.
-  multiAction: ComponentProps<typeof MultiActionInput> | null;
   // sessions-live FR-75: the answers to the session's waits « en attente ».
   waitAnswers: WaitAnswers;
   onClose: () => void;
@@ -171,13 +167,13 @@ export function SessionDetail({
   // sessions-live FR-54: the text the files are filtered on.
   const [fileFilter, setFileFilter] = useState("");
   // sessions-live FR-125: « Reprendre » sends « Continue. » to any session « Arrêtée » Selo Ops can resume, a dev agent
-  // or another orchestrator included while its « Dev maintenant » is open, so that a dev agent switched off stays off.
-  const canResume = s.state === "stopped" && reply !== null && reply.reason === null && (multiAction === null || multiAction.states.dev.reason === null);
-  const isSending = reply?.isPending === true || multiAction?.isPending === true;
+  // or another orchestrator included, while « Répondre » takes a reply, so that a dev agent switched off stays off.
+  const canResume = s.state === "stopped" && reply !== null && reply.reason === null;
+  const isSending = reply?.isPending === true;
   const sendHere = (prompt: string) => actions.onQuickReply(s, prompt);
   const resume = () => sendHere(t("sessions.reply.resumeText"));
   // sessions-live FR-142: the code review, on a session that does project work.
-  const canReview = reply !== null && reply.reason === null && multiAction === null;
+  const canReview = reply !== null && reply.reason === null && !(s.isDevAgent || s.isOrchestrator);
   const panelId = useId();
   const more = (action: () => void) => () => {
     setMoreOpen(false);
@@ -190,7 +186,7 @@ export function SessionDetail({
   // An empty section says it all in its heading: it neither folds nor unfolds.
   const fold = (section: DetailSection, isEmpty = false) => ({ isEmpty, isFolded: foldedSections.includes(section), onToggle: () => onToggleSection(section) });
   const awaitedSection = (
-    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited && !reply && !multiAction)}>
+    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited && !reply)}>
       {awaited && (
         <div className={`${styles.ask} ${!isTodo(s) ? styles.neutral : awaited.kind === "error" ? styles.danger : styles.warn}`}>
           <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
@@ -202,7 +198,7 @@ export function SessionDetail({
       )}
       {/* sessions-live FR-151: a launch has no conversation yet, so its queued messages show above « Répondre ». */}
       {queued && isLaunch(s) && <QueuedList queued={queued} />}
-      {multiAction ? <MultiActionInput {...multiAction} /> : reply && <ReplyForm {...reply} />}
+      {reply && <ReplyForm {...reply} />}
     </Section>
   );
   // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer; FR-66: each with its launch

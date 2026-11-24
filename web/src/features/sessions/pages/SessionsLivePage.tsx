@@ -7,13 +7,11 @@ import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../
 import { devLaunchDefaultsOf, type DevLaunch } from "../../workbench/ui/devLaunch.ts";
 import { useHandOffMutation, useLaunchQaMutation, useStartResearchMutation, WorkbenchFailure } from "../../workbench/data/useWorkbench.ts";
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
-import { useMultiAction } from "../../workbench/data/useMultiAction.ts";
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
 import { useTicketsQuery } from "../../workbench/data/useTickets.ts";
 import { SessionBug, SessionTicket } from "../../workbench/ui/TicketParts.tsx";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
-import { isReply, multiActionStates, multiErrorText, type MultiAction } from "../../workbench/ui/multiAction.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
@@ -368,11 +366,8 @@ export function SessionsLivePage() {
   // session's landing entry, opened in its project's Dashboard Projet.
   const projectsQuery = useProjectsQuery();
   const canOrchestrateSelected = selected !== null && canOrchestrateFrom(selected, projectsQuery.data?.projects ?? []);
-  // sessions-live FR-115: the multi-action input of a dev agent or another orchestrator acts on its project, the agent
-  // routes' id (`targetId`), else the project holding its folder.
+  // sessions-live FR-71: the selected session's project's dev agent, whose switch holds its « Répondre » while off.
   const selectedDevAgent = selected === null ? undefined : query.data?.agents.find((a) => a.kind === "devAgent" && a.projectId === selected.projectId);
-  const multiProjectId = selected === null ? null : (selectedDevAgent?.targetId ?? (projectsQuery.data ? projectOfFolder(selected.folder, projectsQuery.data.projects)?.id : undefined) ?? null);
-  const multi = useMultiAction(multiProjectId);
   // sessions-live FR-116: the « Récap » card of the work the session developed or lands, on the project holding its folder.
   const recapProjectId = selected !== null && projectsQuery.data ? (projectOfFolder(selected.folder, projectsQuery.data.projects)?.id ?? null) : null;
   const recap = useSessionRecap(selected, sessions, recapProjectId);
@@ -582,8 +577,10 @@ export function SessionsLivePage() {
     );
   const replyOf = (s: Session) => {
     if (s.isArchived) return null;
+    // sessions-live FR-71, `dev-agent` BR-06: a dev agent switched off takes no reply, so that a reply never resumes it.
+    const agentOff = s.isDevAgent && selectedDevAgent?.isEnabled === false ? t("sessions.reply.agentOff", { project: projectName(s.projectId) }) : null;
     // sessions-live FR-151: a session at work in the background queues the text until its turn ends.
-    if (isQueueable(s)) {
+    if (agentOff === null && isQueueable(s)) {
       const { queue } = replyQueue;
       return {
         options: replyOptions(s),
@@ -607,7 +604,7 @@ export function SessionsLivePage() {
     return {
       options: replyOptions(s),
       isPending: reply.isPending,
-      reason: replyBlockText(s.replyBlock),
+      reason: agentOff ?? replyBlockText(s.replyBlock),
       isQueue: false,
       error: replyErrorOf(s.id),
       onSend: (prompt: string, attachments: string[], onSent: () => void) => sendReply(s, prompt, attachments, onSent),
@@ -639,36 +636,6 @@ export function SessionsLivePage() {
         onSent();
         setInlineReplyKey((open) => (open === key ? null : open));
       }),
-  };
-
-  // sessions-live FR-115, `project` BR-09: in « Répondre »'s place for a dev agent or another orchestrator not archived,
-  // whatever its state; « Dev maintenant » replies as « Répondre » does, with its toast.
-  const multiActionOf = (s: Session) => {
-    if (!(s.isDevAgent || s.isOrchestrator) || s.isArchived || multiProjectId === null) return null;
-    // One input for the page, as `replyOf`'s `isOwn`: another session's pending send or refusal never shows here.
-    const isOwn = multi.targetId === s.id;
-    const failure = isOwn ? multi.failure : null;
-    return {
-      states: multiActionStates({ target: s, hasDevAgent: typeof selectedDevAgent?.sessionId === "string", isCliOff: isNewSessionOff, isAgentOff: s.isDevAgent && selectedDevAgent?.isEnabled === false, project: projectName(s.projectId) }),
-      replyOptions: replyOptions(s),
-      isPending: multi.isPending && isOwn,
-      error: failure && { action: failure.action, text: multiErrorText(failure.action, failure.code, failure.message) },
-      onUpload: uploadAttachment,
-      launchDefaults: devLaunchDefaultsOf(cliLaunch.data),
-      target: titleText(s),
-      onSend: (action: MultiAction, text: string, attachments: string[], onSent: () => void, launch?: DevLaunch) =>
-        multi.send(
-          action,
-          text,
-          attachments,
-          s,
-          () => {
-            onSent();
-            showToast(isReply(action) ? { title: t("sessions.toast.replied"), hint: t("sessions.toast.repliedHint") } : { title: t(`workbench.multi.toast.${action}`), tone: "done" });
-          },
-          launch,
-        ),
-    };
   };
 
   // sessions-live FR-75: one answer at a time on the page; a wait resolved meanwhile reads « Déjà résolue », another
@@ -1579,7 +1546,6 @@ export function SessionsLivePage() {
             queued={queuedOf}
             screen={{ text: screen.data?.text, isFailed: screen.isError }}
             reply={replyOf(selected)}
-            multiAction={multiActionOf(selected)}
             waitAnswers={waitAnswersOf(selected)}
             onOpenFiles={openFiles}
             // A failure stays until a new run shows.

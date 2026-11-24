@@ -232,7 +232,7 @@ export function ideaLinesOf(markdown: string): { idea: Idea; index: number }[] {
 
 export const parseIdeas = (markdown: string): Idea[] => ideaLinesOf(markdown).map((l) => l.idea);
 
-// `project` BR-09: the line appended at the end of its scope's section, the section added at the bottom when absent, the
+// `project` BR-08: the line appended at the end of its scope's section, the section added at the bottom when absent, the
 // rest of the file and its line endings kept.
 export function withIdea(markdown: string, scope: string, line: string): string {
   const eol = markdown.includes("\r\n") ? "\r\n" : "\n";

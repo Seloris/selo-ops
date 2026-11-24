@@ -1505,53 +1505,6 @@
           null
         ]
       },
-      "DevLaunch": {
-        "type": "object",
-        "properties": {
-          "lane": {
-            "type": "string",
-            "enum": [
-              "fastlane",
-              "blueprint"
-            ]
-          },
-          "mockup": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "model": {
-            "$ref": "#/components/schemas/LaunchModel"
-          },
-          "singleCommit": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "noBrowser": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "LaunchModel": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "opus",
-          "sonnet",
-          "haiku",
-          "fable",
-          null
-        ]
-      },
       "QueuedReplies": {
         "type": "object",
         "properties": {
@@ -1724,6 +1677,53 @@
           "request"
         ],
         "additionalProperties": false
+      },
+      "DevLaunch": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "type": "string",
+            "enum": [
+              "fastlane",
+              "blueprint"
+            ]
+          },
+          "mockup": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "model": {
+            "$ref": "#/components/schemas/LaunchModel"
+          },
+          "singleCommit": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "noBrowser": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "LaunchModel": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "opus",
+          "sonnet",
+          "haiku",
+          "fable",
+          null
+        ]
       },
       "FileSummary": {
         "type": "object",
@@ -5630,20 +5630,6 @@
         ],
         "additionalProperties": false
       },
-      "IdeaInput": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "additionalProperties": false
-      },
       "UsageQuotas": {
         "type": "object",
         "properties": {
@@ -6491,9 +6477,6 @@
                       "format": "uuid"
                     },
                     "maxItems": 5
-                  },
-                  "launch": {
-                    "$ref": "#/components/schemas/DevLaunch"
                   }
                 },
                 "required": [
@@ -8511,81 +8494,6 @@
           },
           "404": {
             "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "summary": "Append an idea to the app section of .planning/ideas.md, dated the day",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IdeaInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The idea appended, as a read of the ideas gives it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Idea"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "An empty or too long text",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The file could not be written (idea_write_failed)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The ideas file exists but cannot be read (ideas_unreadable)",
             "content": {
               "application/problem+json": {
                 "schema": {

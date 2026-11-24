@@ -187,19 +187,6 @@ export function useTodosQuery(projectId: string) {
 
 const itemPath = (projectId: string, itemId: string) => ({ params: { path: { id: projectId, itemId } } });
 
-// `workbench` FR-20: an item added at the end of the list.
-export function useAddTodoMutation(projectId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: components["schemas"]["TodoInput"]) => {
-      const { data, error } = await api.POST("/v1/projects/{id}/todos", { params: { path: { id: projectId } }, body });
-      if (error !== undefined) throw failureOf(error);
-      return data;
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.todos(projectId) }),
-  });
-}
-
 // `workbench` FR-21: an item's title, description or chosen size.
 export function useUpdateTodoMutation(projectId: string) {
   const queryClient = useQueryClient();
@@ -255,19 +242,6 @@ export function useConvertIdeaMutation(projectId: string) {
   });
 }
 
-// `project` BR-09: an idea appended from the multi-action input; the ideas read again, and the projects' idea counts.
-export function useAddIdeaMutation(projectId: string | null) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (text: string) => {
-      const { data, error } = await api.POST("/v1/projects/{id}/ideas", { params: { path: { id: projectId ?? "" } }, body: { text } });
-      if (error !== undefined) throw failureOf(error);
-      return data;
-    },
-    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: workbenchKeys.ideas(projectId ?? "") }), queryClient.invalidateQueries({ queryKey: projectsKeys.list() })]),
-  });
-}
-
 // `workbench` FR-29: the project's recettes, read again every 5 s.
 export function useQaRunsQuery(projectId: string) {
   return useQuery({
@@ -295,7 +269,7 @@ export function useQaRunQuery(projectId: string, runId: string | null) {
   });
 }
 
-// `project` BR-09, `workbench` FR-30, FR-39, `sessions-live` FR-136, `qa` BR-01, BR-07: a recette started, of the project
+// `workbench` FR-30, FR-39, `sessions-live` FR-136, `qa` BR-01, BR-07: a recette started, of the project
 // named at each call (the window's « Dans » free to change it), the list read again so that it shows at once.
 export function useLaunchQaMutation() {
   const queryClient = useQueryClient();

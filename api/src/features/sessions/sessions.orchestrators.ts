@@ -85,8 +85,7 @@ export const field = (label: string, text: string | null, max: number) => {
 // The request is the whole work: cut only past what a launch's command takes.
 const WORK_MAX = 10_000;
 // `dev-agent` BR-12: the person's launch choices, in pilot's order of options, in place of the dev agent's own; null when none.
-// Shared by a work's event and a « Dev maintenant » reply (`project` BR-09).
-export function launchLineOf(launch: DevLaunch | undefined): string | null {
+function launchLineOf(launch: DevLaunch | undefined): string | null {
   if (launch === undefined) return null;
   const options = [launch.mockup && "--mockup", launch.lane && `--${launch.lane}`, launch.singleCommit && "--single-commit", launch.noBrowser && "--no-browser"].filter((o) => typeof o === "string");
   const parts = [...(options.length === 0 ? [] : [`the options ${options.join(" ")}, in that order before --worktree`]), ...(launch.model === undefined ? [] : [`"model":${JSON.stringify(launch.model)} added to its body`])];

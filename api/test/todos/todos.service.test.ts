@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -170,5 +170,87 @@ describe("todo estimate", () => {
     expect(launched.launchedOn).not.toBeNull();
     expect(errors).toHaveBeenCalledOnce();
     errors.mockRestore();
+  });
+});
+
+// `project` BR-08: a research's accepted idea (`researcher` BR-04), appended under `## app`, dated the day.
+describe("idea append", () => {
+  let root: string;
+  const LONG = "just a sentence with no title at all, long enough to be cut somewhere before its end for sure.";
+  const ideas = () =>
+    createTodoService({
+      projects: { rootOf: () => root },
+      runner: { run: () => new Promise(() => undefined) },
+      devAgents: { handOff: () => Promise.resolve({ devAgentId: "dev" }) },
+      clock: createTestClock(),
+      estimateRuns: new Set<string>(),
+    });
+  const file = () => join(root, ".planning/ideas.md");
+  const writeIdeas = (text: string) => {
+    mkdirSync(join(root, ".planning"), { recursive: true });
+    writeFileSync(file(), text);
+  };
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "selo-ops-idea-"));
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("appends a short text at the end of the app section, the rest of the file and its line endings kept", () => {
+    // Arrange
+    writeIdeas("# Ideas\r\n\r\n## app\r\n\r\n- 2026-10-20 — **Dark theme:** a dark theme.\r\n\r\n## web\r\n\r\n- 2026-10-22 — **Other:** kept.\r\n");
+
+    // Act
+    const idea = ideas().appendIdea("p", { text: "a quick idea" });
+
+    // Assert
+    expect(idea).toEqual({ scope: "app", date: "2026-01-01", title: null, text: "a quick idea" });
+    expect(readFileSync(file(), "utf8")).toBe("# Ideas\r\n\r\n## app\r\n\r\n- 2026-10-20 — **Dark theme:** a dark theme.\r\n- 2026-01-01 — a quick idea\r\n\r\n## web\r\n\r\n- 2026-10-22 — **Other:** kept.\r\n");
+  });
+
+  it("titles a long text with its cut, folds its newlines, and adds the app section at the bottom when absent", () => {
+    // Arrange
+    writeIdeas("# Ideas\n\n## web\n\n- 2026-10-22 — **Other:** kept.\n");
+
+    // Act
+    const idea = ideas().appendIdea("p", { text: LONG.replace("title at all, ", "title at all,\r\n\r\n") });
+
+    // Assert
+    const title = "just a sentence with no title at all, long enough to be cut somewhere before…";
+    expect(idea).toEqual({ scope: "app", date: "2026-01-01", title, text: LONG });
+    expect(readFileSync(file(), "utf8")).toBe(`# Ideas\n\n## web\n\n- 2026-10-22 — **Other:** kept.\n\n## app\n\n- 2026-01-01 — **${title}:** ${LONG}\n`);
+  });
+
+  it("fills an empty app section under its heading", () => {
+    // Arrange
+    writeIdeas("# Ideas\n\n## app\n\n## web\n");
+
+    // Act
+    ideas().appendIdea("p", { text: "second" });
+
+    // Assert
+    expect(readFileSync(file(), "utf8")).toBe("# Ideas\n\n## app\n\n- 2026-01-01 — second\n\n## web\n");
+  });
+
+  it("creates the file with its heading when absent", () => {
+    // Act
+    ideas().appendIdea("p", { text: "first" });
+
+    // Assert
+    expect(readFileSync(file(), "utf8")).toBe("# Ideas\n\n## app\n\n- 2026-01-01 — first\n");
+  });
+
+  it("refuses with 503 ideas_unreadable a file that exists but cannot be read, never writing over it", () => {
+    // Arrange: a folder in the file's place fails the read with EISDIR, not ENOENT
+    mkdirSync(file(), { recursive: true });
+
+    // Act
+    const act = () => ideas().appendIdea("p", { text: "lost?" });
+
+    // Assert
+    expect(act).toThrow(expect.objectContaining({ status: 503, code: "ideas_unreadable" }));
+    expect(statSync(file()).isDirectory()).toBe(true);
   });
 });

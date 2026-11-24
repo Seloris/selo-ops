@@ -194,7 +194,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(sessions.filter((s) => s.landedBy === train?.id).map((s) => s.parentId)).toEqual([null, null]);
   });
 
-  it("holds an orchestrator that is no dev agent, in ledger-api (sessions-live FR-115)", async () => {
+  it("holds an orchestrator that is no dev agent, in ledger-api (`session` BR-39)", async () => {
     // Arrange
     const app = await demoApp();
 
@@ -295,9 +295,6 @@ describe("demo", { timeout: 30_000 }, () => {
     for (const p of projects) {
       // `workbench` FR-19: « À faire · {n} » on any project of the demo.
       expect(todosResponseSchema.parse((await request(app).get(`/v1/projects/${p.id}/todos`).expect(200)).body).items.length, p.name).toBeGreaterThan(0);
-      // `project` BR-09: « Idée » of the multi-action input writes the demo's ideas file.
-      const idea = await request(app).post(`/v1/projects/${p.id}/ideas`).send({ text: "Demo idea" }).expect(201);
-      expect((await request(app).get(`/v1/projects/${p.id}/ideas`).expect(200)).body.ideas, p.name).toContainEqual(idea.body);
       for (const file of [...p.sheets.map((s) => s.file), ...p.blueprints.map((b) => b.file), ".planning/ideas.md"]) {
         const read = await request(app).get(`/v1/projects/${p.id}/file`).query({ path: file });
         expect(read.status, `${p.name} ${file}`).toBe(200);

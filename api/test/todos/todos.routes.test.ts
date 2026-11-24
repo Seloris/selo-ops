@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
@@ -190,81 +190,6 @@ describe("todos", () => {
       expect(res.status).toBe(404);
       expect(readFile(".planning/ideas.md")).toBe(IDEAS);
       expect(existsSync(join(root, ".planning/todo.md"))).toBe(false);
-    });
-  });
-
-  // `project` BR-09: the multi-action input's « Idée ».
-  describe("idea append", () => {
-    const LONG = "just a sentence with no title at all, long enough to be cut somewhere before its end for sure.";
-    const append = (body: object, project = id) => request(ctx.app).post(`/v1/projects/${project}/ideas`).send(body);
-
-    it("appends a short text at the end of the app section, 201, the rest of the file and its line endings kept", async () => {
-      // Arrange
-      writeFile(".planning/ideas.md", "# Ideas\r\n\r\n## app\r\n\r\n- 2026-10-20 — **Dark theme:** a dark theme.\r\n\r\n## web\r\n\r\n- 2026-10-22 — **Other:** kept.\r\n");
-
-      // Act
-      const res = await append({ text: "  a quick idea  " });
-
-      // Assert
-      expect(res.status).toBe(201);
-      expect(res.body).toEqual({ scope: "app", date: "2026-01-01", title: null, text: "a quick idea" });
-      expect(readFile(".planning/ideas.md")).toBe("# Ideas\r\n\r\n## app\r\n\r\n- 2026-10-20 — **Dark theme:** a dark theme.\r\n- 2026-01-01 — a quick idea\r\n\r\n## web\r\n\r\n- 2026-10-22 — **Other:** kept.\r\n");
-    });
-
-    it("titles a long text with its cut, folds its newlines, and adds the app section at the bottom when absent", async () => {
-      // Arrange
-      writeFile(".planning/ideas.md", "# Ideas\n\n## web\n\n- 2026-10-22 — **Other:** kept.\n");
-      const text = LONG.replace("title at all, ", "title at all,\r\n\r\n");
-
-      // Act
-      const res = await append({ text });
-
-      // Assert
-      const title = "just a sentence with no title at all, long enough to be cut somewhere before…";
-      expect(res.body).toEqual({ scope: "app", date: "2026-01-01", title, text: LONG });
-      expect(readFile(".planning/ideas.md")).toBe(`# Ideas\n\n## web\n\n- 2026-10-22 — **Other:** kept.\n\n## app\n\n- 2026-01-01 — **${title}:** ${LONG}\n`);
-      expect((await request(ctx.app).get(`/v1/projects/${id}/ideas`).expect(200)).body.ideas).toContainEqual(res.body);
-    });
-
-    it("fills an empty app section under its heading", async () => {
-      // Arrange
-      writeFile(".planning/ideas.md", "# Ideas\n\n## app\n\n## web\n");
-
-      // Act
-      await append({ text: "second" }).expect(201);
-
-      // Assert
-      expect(readFile(".planning/ideas.md")).toBe("# Ideas\n\n## app\n\n- 2026-01-01 — second\n\n## web\n");
-    });
-
-    it("creates the file with its heading when absent", async () => {
-      // Act
-      await append({ text: "first" }).expect(201);
-
-      // Assert
-      expect(readFile(".planning/ideas.md")).toBe("# Ideas\n\n## app\n\n- 2026-01-01 — first\n");
-    });
-
-    it("refuses a blank or too long text with 400, an unknown project with 404, writing nothing", async () => {
-      // Act
-      const results = await Promise.all([append({ text: "  " }), append({ text: "a".repeat(2001) }), append({}), append({ text: "ok" }, "nope")]);
-
-      // Assert
-      expect(results.map((r) => r.status)).toEqual([400, 400, 400, 404]);
-      expect(existsSync(join(root, ".planning/ideas.md"))).toBe(false);
-    });
-
-    it("refuses with 503 ideas_unreadable a file that exists but cannot be read, never writing over it", async () => {
-      // Arrange: a folder in the file's place fails the read with EISDIR, not ENOENT
-      mkdirSync(join(root, ".planning/ideas.md"), { recursive: true });
-
-      // Act
-      const res = await append({ text: "lost?" });
-
-      // Assert
-      expect(res.status).toBe(503);
-      expect(res.body.code).toBe("ideas_unreadable");
-      expect(statSync(join(root, ".planning/ideas.md")).isDirectory()).toBe(true);
     });
   });
 });

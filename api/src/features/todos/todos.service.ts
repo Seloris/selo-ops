@@ -12,10 +12,10 @@ import type { QuestionRunner } from "../questions/questions.runner.js";
 import type { DevAgentWork } from "../sessions/sessions.schema.js";
 import { appended, itemsOf, readTodos, withItem, withoutItem, writeAtomically, writeTodos, type TodoDoc, type TodoItem } from "./todos.file.js";
 import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "./todos.estimate.js";
-import type { IdeaInput, IdeaToConvert, TodoInput, TodoItemView, TodoPatch } from "./todos.schema.js";
+import type { IdeaToConvert, TodoInput, TodoItemView, TodoPatch } from "./todos.schema.js";
 
 const TITLE_CUT = 80;
-// `project` BR-09: the ideas file's whole-app scope.
+// `project` BR-08: the ideas file's whole-app scope.
 const IDEA_SCOPE = "app";
 
 // BR-05: an idea with no title takes its text, cut at a word before 80 characters.
@@ -25,7 +25,7 @@ function titleOfIdea(idea: IdeaToConvert): string {
   return text === "" ? `Idée du ${idea.date}` : cutTitle(text);
 }
 
-// `project` BR-09, `todo` BR-05: a text of more than 80 characters cut at a word before them.
+// `project` BR-08, `todo` BR-05: a text of more than 80 characters cut at a word before them.
 function cutTitle(text: string): string {
   if (text.length <= TITLE_CUT) return text;
   const cut = text.slice(0, TITLE_CUT - 1);
@@ -177,8 +177,9 @@ export function createTodoService({
       return item;
     },
 
-    // `project` BR-09: one line under `## app`, read and written in one synchronous step; given back as a read gives it.
-    appendIdea: (projectId: string, input: IdeaInput): Idea => {
+    // `project` BR-08: a research's idea accepted (`researcher` BR-04), one line under `## app`, read and written in one
+    // synchronous step; given back as a read gives it.
+    appendIdea: (projectId: string, input: { text: string }): Idea => {
       const file = join(projects.rootOf(projectId), IDEAS_FILE);
       const text = input.text.replace(/\s*[\r\n]+\s*/g, " ");
       const date = clock.now().toISOString().slice(0, 10);
