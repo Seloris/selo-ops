@@ -3,7 +3,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
-import { AGENT_RESUME_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, apiUrlLineOf } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -199,6 +199,23 @@ describe("agents", () => {
 
       // Assert
       expect(ctx.stops).toEqual([AGENT_JOB]);
+    });
+
+    it("switched on again, resumes the stopped bug monitor with a prompt naming the API that sends it", async () => {
+      // Arrange
+      const watch = ctx.watch();
+      await watch.tick();
+      await vi.waitFor(async () => expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID }));
+      file(AGENT_ID, seloOps, "working");
+      await toggle(seloOpsId, "bugMonitor", false).expect(204);
+
+      // Act
+      await toggle(seloOpsId, "bugMonitor", true).expect(204);
+
+      // Assert
+      expect(ctx.resumes.map((r) => r.sessionId)).toEqual([AGENT_ID]);
+      expect(ctx.resumes[0]!.prompt.startsWith(AGENT_RESUME_TITLE)).toBe(true);
+      expect(ctx.resumes[0]!.prompt).toContain(apiUrlLineOf(API_URL));
     });
 
     it("switched on with no monitor recorded, starts it while listening", async () => {

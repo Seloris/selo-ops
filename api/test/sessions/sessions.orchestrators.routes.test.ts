@@ -3,12 +3,12 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { AGENT_RESUME_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, apiUrlLineOf, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildPendingFile, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
-import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+import { API_URL, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `session` BR-41, BR-42: an orchestrator recorded at its launch, its children's states queued on the watch's tick and
 // sent to it as one reply once it can be resumed (a fake launcher here, never `claude`).
@@ -149,6 +149,7 @@ describe("orchestrator events", () => {
       const [sent] = ctx.resumes;
       expect(sent!.sessionId).toBe(ORCHESTRATOR_ID);
       expect(sent!.prompt.startsWith(`${EVENTS_TITLE}\n`)).toBe(true);
+      expect(sent!.prompt).toContain(apiUrlLineOf(API_URL));
       expect(sent!.prompt).toContain(`1. Child ${CHILD_ID} · state ${phase}\n   Request: Ajoute un tag\n   Question: Quel nom ?\n   Recap: Où j'en suis`);
     });
 

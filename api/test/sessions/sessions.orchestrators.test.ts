@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEV_AGENT_REMINDER } from "../../src/features/launches/launches.prompt.js";
-import { EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, relayedOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
+import { apiUrlLineOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, relayedOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { Session } from "../../src/features/sessions/sessions.schema.js";
 import { createTestClock } from "../setup.js";
 
@@ -47,6 +47,19 @@ describe("eventsPromptOf", () => {
     expect(prompt).toContain("A question you must ask the person goes through your question tool, never in this reply's text");
     expect(prompt).toContain("a question you asked earlier that the person has not answered yet stays where you asked it: never repeat it in this reply");
     expect(prompt).toContain("a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, whatever the project's instructions say about it");
+  });
+
+  // Ticket #147: an agent kept the URL of its launch's API, stopped since, and called it on a « work » event.
+  it("gives the current API address to children's states and works alike, dev agent or not", () => {
+    // Act
+    const prompts = [eventsPromptOf([event()], API).prompt, eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }], API, DEV_AGENT_REMINDER).prompt];
+
+    // Assert
+    for (const prompt of prompts) {
+      expect(prompt.startsWith(`${EVENTS_TITLE}
+`)).toBe(true);
+      expect(prompt).toContain(apiUrlLineOf(API));
+    }
   });
 
   it("gives a work handed to the dev agent as a new subject, a bug's with its id for the child's body", () => {

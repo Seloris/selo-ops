@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUG_EVENTS_TITLE, bugEventsPromptOf, bugMonitorInstructionsOf, FRESH_START_HOUR, FRESH_START_TOKENS, isFreshStartDue, type BugEvent } from "../../src/features/sessions/sessions.bugmonitor.js";
-import { EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestrators.js";
+import { apiUrlLineOf, EVENTS_PROMPT_MAX } from "../../src/features/sessions/sessions.orchestrators.js";
 
 // `bug-monitor` BR-01, BR-04 to BR-06: the monitor's first prompt and the prompt of its events, both restating the bug
 // list's folder, an entry's keys, the rules and where to read a session.
@@ -66,6 +66,16 @@ describe("bugEventsPromptOf", () => {
     restatesTheRules(prompt);
     expect(prompt).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
     expect(prompt).toContain("2. Session other · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: (none)");
+  });
+
+  // Ticket #147: the URL of the API that sends the events, in place of the launch's.
+  it("gives the URL of the API that sends it, in place of any earlier one", () => {
+    // Act
+    const { prompt } = bugEventsPromptOf({ ...place, apiUrl: "http://127.0.0.1:3900" }, [event()]);
+
+    // Assert
+    expect(prompt.startsWith(`${BUG_EVENTS_TITLE}\n`)).toBe(true);
+    expect(prompt).toContain(apiUrlLineOf("http://127.0.0.1:3900"));
   });
 
   it("sends the oldest events that fit within 20 000 characters, the rest left for the next prompt", () => {
