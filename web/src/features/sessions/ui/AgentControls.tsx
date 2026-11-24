@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownCheck, DropdownItem, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
@@ -9,6 +9,7 @@ import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import type { Agent, AgentKind } from "../data/sessionView.ts";
 import { isTaskKind } from "./agentsStrip.ts";
 import bits from "./SessionBits.module.css";
+import styles from "./AgentControls.module.css";
 
 // sessions-live FR-103: each project's agents, their switch, their « ⋯ » menu (« Modèle », « Réinitialiser l’agent »);
 // FR-138: the « Recherche » and « Recette » categories' « Demander » and « Lancer une recette », with « Modèle » alone.
@@ -45,6 +46,12 @@ export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Age
   const current = options.find((o) => o.value === optionOf(agent.model));
   const resetOff = actions.off ?? (agent.isEnabled ? null : t("sessions.agent.resetOff"));
   const isAgent = !isTaskKind(agent.kind);
+  // FR-103: switching the dev agent off and resetting it ask first; the bug monitor acts at once.
+  const [confirm, setConfirm] = useState<"off" | "reset" | null>(null);
+  const switchRef = useRef<HTMLSpanElement>(null);
+  const moreRef = useRef<HTMLSpanElement>(null);
+  const isDev = agent.kind === "devAgent";
+  const name = actions.nameOf(agent);
   return (
     <>
       {agent.kind === "researcher" && (
@@ -60,55 +67,151 @@ export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Age
         </Button>
       )}
       {isAgent && (
-        <Switch
-          label={t("sessions.agent.switchOn", { name: actions.nameOf(agent) })}
-          isLabelHidden
-          title={agent.isEnabled ? t("sessions.agent.disable") : (actions.off ?? t("sessions.agent.enable"))}
-          checked={agent.isEnabled}
-          disabled={isBusy || (!agent.isEnabled && actions.off !== null)}
-          onChange={() => actions.onToggle(agent)}
-        />
-      )}
-      <Dropdown
-        trigger={<MoreIcon />}
-        triggerLabel={current === undefined ? t("sessions.agent.more") : `${t("sessions.agent.more")} · ${current.label}`}
-        size="sm"
-        align="end"
-        hasChevron={false}
-        disabled={isBusy}
-        isOpen={isMenuOpen}
-        onToggle={() => setMenuOpen((open) => !open)}
-        onClose={() => setMenuOpen(false)}
-        closeLabel={t("sessions.agent.moreClose")}
-        panelLabel={t("sessions.agent.more")}
-      >
-        <DropdownNote>{t("sessions.agent.model")}</DropdownNote>
-        {options.map((o) => (
-          <DropdownCheck
-            key={o.value}
-            label={o.label}
-            isChecked={o.value === current?.value}
-            onChange={() => {
-              setMenuOpen(false);
-              if (o.value !== current?.value) actions.onModel(agent, agentModelOf(o.value));
-            }}
+        <span ref={switchRef} className={styles.anchor}>
+          <Switch
+            label={t("sessions.agent.switchOn", { name })}
+            isLabelHidden
+            size="sm"
+            title={agent.isEnabled ? t("sessions.agent.disable") : (actions.off ?? t("sessions.agent.enable"))}
+            checked={agent.isEnabled}
+            disabled={isBusy || (!agent.isEnabled && actions.off !== null)}
+            onChange={() => (isDev && agent.isEnabled ? setConfirm("off") : actions.onToggle(agent))}
           />
-        ))}
-        {isAgent && <DropdownSeparator />}
-        {isAgent && (
-          <DropdownItem
-            icon={<RefreshIcon />}
-            label={t("sessions.agent.reset")}
-            hint={resetOff}
-            disabled={resetOff !== null}
-            onSelect={() => {
-              setMenuOpen(false);
+          {confirm === "off" && agent.isEnabled && !isBusy && (
+            <AgentConfirm
+              title={t("sessions.agent.offConfirmTitle", { name })}
+              message={t("sessions.agent.offConfirmText")}
+              confirmLabel={t("sessions.agent.offConfirm")}
+              returnTo={switchRef}
+              onCancel={() => setConfirm(null)}
+              onConfirm={() => {
+                setConfirm(null);
+                actions.onToggle(agent);
+              }}
+            />
+          )}
+        </span>
+      )}
+      <span ref={moreRef} className={styles.anchor}>
+        <Dropdown
+          trigger={<MoreIcon />}
+          triggerLabel={current === undefined ? t("sessions.agent.more") : `${t("sessions.agent.more")} · ${current.label}`}
+          size="sm"
+          align="end"
+          hasChevron={false}
+          disabled={isBusy}
+          isOpen={isMenuOpen}
+          onToggle={() => setMenuOpen((open) => !open)}
+          onClose={() => setMenuOpen(false)}
+          closeLabel={t("sessions.agent.moreClose")}
+          panelLabel={t("sessions.agent.more")}
+        >
+          <DropdownNote>{t("sessions.agent.model")}</DropdownNote>
+          {options.map((o) => (
+            <DropdownCheck
+              key={o.value}
+              label={o.label}
+              isChecked={o.value === current?.value}
+              onChange={() => {
+                setMenuOpen(false);
+                if (o.value !== current?.value) actions.onModel(agent, agentModelOf(o.value));
+              }}
+            />
+          ))}
+          {isAgent && <DropdownSeparator />}
+          {isAgent && (
+            <DropdownItem
+              icon={<RefreshIcon />}
+              label={t("sessions.agent.reset")}
+              hint={resetOff}
+              disabled={resetOff !== null}
+              onSelect={() => {
+                setMenuOpen(false);
+                if (isDev) setConfirm("reset");
+                else actions.onReset(agent);
+              }}
+            />
+          )}
+        </Dropdown>
+        {confirm === "reset" && resetOff === null && !isBusy && (
+          <AgentConfirm
+            title={t("sessions.agent.resetConfirmTitle", { name })}
+            message={t("sessions.agent.resetConfirmText")}
+            confirmLabel={t("sessions.agent.resetConfirm")}
+            returnTo={moreRef}
+            onCancel={() => setConfirm(null)}
+            onConfirm={() => {
+              setConfirm(null);
               actions.onReset(agent);
             }}
           />
         )}
-      </Dropdown>
+      </span>
     </>
+  );
+}
+
+// FR-103: the confirmation anchored under the control clicked, « Annuler » focused; Échap or a click outside cancels,
+// the focus going back to that control. In the top layer (a popover), so that a dimmed row (`.dim`) nor a later row covers it.
+function AgentConfirm({
+  title,
+  message,
+  confirmLabel,
+  returnTo,
+  onCancel,
+  onConfirm,
+}: {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  returnTo: RefObject<HTMLSpanElement | null>;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const id = useId();
+  const cancel = () => {
+    onCancel();
+    returnTo.current?.querySelector<HTMLElement>("input, button")?.focus();
+  };
+  const layerRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
+  useLayoutEffect(() => {
+    const rect = returnTo.current?.getBoundingClientRect();
+    if (layerRef.current === null || rect === undefined) return;
+    layerRef.current.showPopover();
+    // Right-aligned under the control; on a phone it spans the screen, as the Dropdown's.
+    setPlace({ top: rect.bottom + 6, ...(window.innerWidth <= 600 ? { left: 16, right: 16 } : { right: Math.max(16, window.innerWidth - rect.right) }) });
+    cancelRef.current?.focus();
+  }, [returnTo]);
+  const onEscape = useEffectEvent(cancel);
+  useEffect(() => {
+    // Captured first, as the Dropdown's, so the page's own Échap (closing a detail) never sees it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      e.preventDefault();
+      onEscape();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  return (
+    <div ref={layerRef} className={styles.layer} popover="manual">
+      <button type="button" className={styles.away} aria-label={t("sessions.agent.confirmCancel")} tabIndex={-1} onClick={cancel} />
+      <div className={styles.confirm} style={place} role="alertdialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`}>
+        <h3 id={`${id}-title`}>{title}</h3>
+        <p id={`${id}-text`}>{message}</p>
+        <div className={styles.buttons}>
+          <Button ref={cancelRef} size="sm" onClick={cancel}>
+            {t("sessions.agent.confirmCancel")}
+          </Button>
+          <Button size="sm" variant="danger" onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }
 

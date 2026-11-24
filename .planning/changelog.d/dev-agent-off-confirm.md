@@ -1,0 +1,1 @@
+- Modifié — Désactiver ou réinitialiser l’agent dev d’un projet demande maintenant une confirmation, « Annuler » par défaut, et l’interrupteur des lignes d’agents est plus petit : un clic de travers ne coupe plus l’agent.

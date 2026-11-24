@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirmer l'arrêt de l'agent dev</title>
+<meta name="selo:mockup" content="validated">
+<meta name="description" content="Selo Ops, ticket #154 : désactiver ou réinitialiser l'agent dev d'un projet demande une confirmation ancrée sur son bouton ; l'activer reste un clic.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ---------- skin aurora (skin.css) ---------- */
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/* ---------- selo recipes (skins/recipes.css) ---------- */
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- base.css ---------- */
+/* The page under the skin: reads the skin's tokens only (the selo plugin's skins/recipes.css, page section). */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- overrides.css ---------- */
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count and the « Bugs » page (sessions-live FR-100, bugs FR-01): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status on the bugs page (bugs FR-01), in its tag, its dot and its selected row's outline: coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --researcher-soft, --qa-agent, --qa-agent-soft   a researcher's and a qa-tester's row, pill, card and icon (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --researcher-soft: rgba(162,60,166,.09);
+    --qa-agent: #0e6e80;
+    --qa-agent-soft: rgba(14,110,128,.09);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --researcher-soft: rgba(220,134,221,.15);
+    --qa-agent: #3fb3c4;
+    --qa-agent-soft: rgba(63,179,196,.15);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --researcher-soft: rgba(162,60,166,.09);
+  --qa-agent: #0e6e80;
+  --qa-agent-soft: rgba(14,110,128,.09);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --researcher-soft: rgba(220,134,221,.15);
+  --qa-agent: #3fb3c4;
+  --qa-agent-soft: rgba(63,179,196,.15);
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » coral, « Orphelin » slate; no state colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+
+/* ---------- mockup ---------- */
+body { padding: 24px 16px 64px; }
+.intro { max-width: 960px; margin: 0 auto 28px; color: var(--text-muted); font-size: 0.95em; }
+.intro h1 { margin: 0 0 6px; font-size: 1.35em; font-weight: 600; color: var(--text); }
+.intro b, .plate p b { color: var(--text); font-weight: 600; }
+.plate { max-width: 1280px; margin: 0 auto 40px; }
+.plate > h2 { margin: 0 0 4px; font-size: 1.1em; font-weight: 600; }
+.plate > p { margin: 0 0 12px; color: var(--text-muted); font-size: 0.92em; max-width: 960px; }
+.frame { position: relative; overflow: hidden; border: var(--border-width) solid var(--border); border-radius: var(--radius-card, 18px); background: var(--bg); background-image: var(--bg-image); }
+.desk { width: 1280px; max-width: 100%; height: 420px; display: grid; grid-template-columns: 600px minmax(0, 1fr); }
+.phone { width: 360px; height: 520px; }
+.listcol { padding: 14px 16px; border-right: var(--border-width) solid var(--border); }
+.detail { padding: 24px; color: var(--text-muted); font-size: 0.9em; display: grid; place-items: center; opacity: .5; }
+.phone .listcol { border-right: 0; padding: 12px 16px; }
+
+/* Project block, copied from the list's look (SessionGroups) */
+.block { border: var(--border-width) solid var(--border); border-radius: var(--item-radius); background: color-mix(in srgb, var(--logo-1) 6%, var(--surface)); }
+.bhead { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: var(--border-width) solid color-mix(in srgb, var(--logo-1) 30%, var(--border)); background: color-mix(in srgb, var(--logo-1) 14%, transparent); border-radius: var(--item-radius) var(--item-radius) 0 0; }
+.logo { width: 22px; height: 22px; border-radius: 6px; background: var(--logo-1); color: #fff; display: grid; place-items: center; font-size: 0.75em; font-weight: 700; }
+.bname { font-weight: 600; }
+.agentsline { padding: 8px 12px 4px; font-size: 0.8em; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.rows { list-style: none; margin: 0; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.card { background: var(--surface-2); border: var(--item-border); border-radius: var(--item-radius); box-shadow: var(--shadow-raised); }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: var(--item-radius); }
+.monitor { background: var(--monitor-soft); box-shadow: inset 3px 0 0 var(--monitor); }
+.devAgent { background: var(--dev-agent-soft); box-shadow: inset 3px 0 0 var(--dev-agent); }
+.main { min-width: 0; display: grid; grid-template-columns: 10px auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px; padding: 7px 12px; font-size: 0.9em; }
+.dotc { display: grid; place-items: center; }
+.sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--text-muted)); }
+.sdot.hollow { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tone); }
+.state { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 0.86em; font-weight: 500; color: var(--tone); background: color-mix(in srgb, var(--tone) 10%, transparent); }
+.req { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.req small { display: block; font-weight: 400; color: var(--text-muted); font-size: 0.9em; overflow: hidden; text-overflow: ellipsis; }
+.aicon { display: inline-flex; vertical-align: -0.15em; margin-right: 6px; }
+.aicon svg { width: 14px; height: 14px; }
+.monitor .aicon { color: var(--monitor); }
+.devAgent .aicon { color: var(--dev-agent); }
+.mtag { font-family: var(--font-mono); font-size: 0.78em; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--text-muted); border: var(--border-width) solid var(--border); }
+.age { font-size: 0.88em; color: var(--text-muted); white-space: nowrap; }
+.acts { display: flex; align-items: center; gap: 6px; padding-right: 8px; position: relative; }
+/* Smaller agent switch (ticket #154): 30×16, its knob 12 px, was 38×22 */
+.sw { position: relative; width: 30px; height: 16px; border-radius: var(--switch-radius); background: var(--surface-2); border: var(--border-width) solid var(--control-border); flex: none; }
+.sw::before { content: ""; position: absolute; top: 2px; left: 2px; width: calc(12px - 2 * var(--border-width)); height: calc(12px - 2 * var(--border-width)); border-radius: var(--switch-radius); background: var(--text-muted); }
+.sw.on { background: var(--accent); border-color: var(--control-border-on); }
+.sw.on::before { transform: translateX(14px); background: var(--accent-text); }
+.sw.anchored { box-shadow: 0 0 0 3px var(--focus); }
+.ib { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-control); border: var(--border-width) solid var(--control-border); background: var(--control-bg); color: var(--text-muted); }
+.ib svg { width: 14px; height: 14px; }
+.ib.accent { color: var(--accent-soft-text); background: var(--accent-soft); border-color: transparent; }
+.ib.anchored { box-shadow: 0 0 0 3px var(--focus); background: var(--surface-2); }
+.dim { opacity: .66; }
+
+/* The new confirmation: a popover anchored on the switch or the « ⋯ », the Dropdown's panel look (pop-bg, shadow-pop, blur) */
+.confirm { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: 300px; padding: 12px 12px 10px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); font-size: 0.9em; }
+.confirm h3 { margin: 0 0 4px; font-size: 1em; font-weight: 600; }
+.confirm p { margin: 0 0 12px; color: var(--text-muted); line-height: 1.45; }
+.confirm .btns { display: flex; justify-content: flex-end; gap: 8px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: calc(var(--control-h) - 10px); padding: 0 12px; font: inherit; font-size: 0.95em; font-weight: var(--btn-weight); border: var(--border-width) solid var(--btn-border); border-radius: var(--radius-control); box-shadow: var(--shadow-control); white-space: nowrap; }
+.btn.quiet { background: var(--surface-2); color: var(--text); }
+.btn.danger { background: var(--danger); color: var(--danger-text); }
+.btn.focus { box-shadow: 0 0 0 3px var(--focus); }
+.phone .confirm { width: calc(360px - 32px - 16px); right: -6px; }
+
+/* Toast, copied from shared/ui/Toast */
+.toast { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; min-width: 260px; padding: 10px 14px; font-size: 0.9em; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); }
+.toast svg { width: 16px; height: 16px; color: var(--done); }
+
+/* Phone row: three lines, as under 480 px */
+.phone .main { grid-template-columns: 10px minmax(0, 1fr) auto; row-gap: 2px; }
+.phone .main .state, .phone .main .mtag { display: none; }
+.phone .acts { position: absolute; top: 4px; right: 4px; padding: 0; }
+.note { margin-top: 8px; font-size: 0.85em; color: var(--text-muted); }
+.note b { color: var(--text); }
+.hint { position: absolute; z-index: 31; font-size: 0.78em; padding: 4px 8px; border-radius: 6px; background: var(--text); color: var(--bg); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<header class="intro">
+  <h1>Confirmer l'arrêt de l'agent dev — ticket #154</h1>
+  Aujourd'hui, l'interrupteur de la ligne « selo-ops/dev » coupe l'agent en un clic. Désormais, <b>le désactiver</b> et <b>le réinitialiser</b> ouvrent une petite confirmation ancrée sur le bouton cliqué, « Annuler » en focus ; Échap ou un clic à côté annule. <b>L'activer reste un clic.</b> L'interrupteur des lignes d'agents est plus petit (30 × 16 au lieu de 38 × 22), sur les deux lignes. Le comportement de la ligne du moniteur de bugs ne change pas.
+</header>
+
+<!-- ============ Plate 1 ============ -->
+<section class="plate">
+  <h2>1 · 1280 px — Au repos : un interrupteur plus petit</h2>
+  <p>Les deux agents du projet, leur interrupteur allumé, réduit à 30 × 16 (38 × 22 aujourd'hui). Le reste de la ligne ne change pas.</p>
+  <div class="frame desk">
+    <div class="listcol">
+      <div class="block">
+        <div class="bhead"><span class="logo">SO</span><span class="bname">selo-ops</span></div>
+        <div class="agentsline">Agents</div>
+        <ul class="rows">
+          <li class="card"><div class="row monitor">
+            <div class="main">
+              <span class="dotc"><span class="sdot hollow" style="--tone: var(--done)"></span></span>
+              <span class="state" style="--tone: var(--done)">En attente</span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="14" rx="5"/><path d="M3 13h4M17 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/></svg></span>selo-ops/bug-monitor<small>2 bugs ouverts · dernier relevé il y a 4 min</small></span>
+              <span class="mtag">sonnet</span>
+              <span class="age">3 h</span>
+            </div>
+            <div class="acts"><span class="sw on" title="Désactiver l’agent"></span><span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span></div>
+          </div></li>
+          <li class="card"><div class="row devAgent">
+            <div class="main">
+              <span class="dotc"><span class="sdot" style="--tone: var(--working)"></span></span>
+              <span class="state" style="--tone: var(--working)">En cours</span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M3 13v2M21 13v2"/></svg></span>selo-ops/dev<small>Ticket #151 · fastlane en cours, 2 tickets en file</small></span>
+              <span class="mtag">opus</span>
+              <span class="age">1 h</span>
+            </div>
+            <div class="acts"><span class="sw on" title="Désactiver l’agent"></span><span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span></div>
+          </div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="detail">Détail de la session (inchangé)</div>
+  </div>
+</section>
+
+<!-- ============ Plate 2 ============ -->
+<section class="plate">
+  <h2>2 · 1280 px — Clic sur l'interrupteur de « selo-ops/dev » : la confirmation s'ouvre</h2>
+  <p>L'interrupteur <b>reste allumé</b> tant qu'on n'a pas confirmé. La confirmation se pose sous lui, alignée à droite, comme un menu « ⋯ ». « Annuler » a le focus : Entrée par réflexe annule. Échap ou un clic ailleurs annule aussi et rend le focus à l'interrupteur.</p>
+  <div class="frame desk">
+    <div class="listcol">
+      <div class="block">
+        <div class="bhead"><span class="logo">SO</span><span class="bname">selo-ops</span></div>
+        <div class="agentsline">Agents</div>
+        <ul class="rows">
+          <li class="card"><div class="row monitor">
+            <div class="main">
+              <span class="dotc"><span class="sdot hollow" style="--tone: var(--done)"></span></span>
+              <span class="state" style="--tone: var(--done)">En attente</span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="14" rx="5"/><path d="M3 13h4M17 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/></svg></span>selo-ops/bug-monitor<small>2 bugs ouverts · dernier relevé il y a 4 min</small></span>
+              <span class="mtag">sonnet</span>
+              <span class="age">3 h</span>
+            </div>
+            <div class="acts"><span class="sw on"></span><span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span></div>
+          </div></li>
+          <li class="card"><div class="row devAgent">
+            <div class="main">
+              <span class="dotc"><span class="sdot" style="--tone: var(--working)"></span></span>
+              <span class="state" style="--tone: var(--working)">En cours</span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M3 13v2M21 13v2"/></svg></span>selo-ops/dev<small>Ticket #151 · fastlane en cours, 2 tickets en file</small></span>
+              <span class="mtag">opus</span>
+              <span class="age">1 h</span>
+            </div>
+            <div class="acts">
+              <span class="sw on anchored"></span><span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>
+              <div class="confirm" role="alertdialog" aria-labelledby="c2t" style="right: 68px">
+                <h3 id="c2t">Désactiver selo-ops/dev ?</h3>
+                <p>L'agent dev s'arrête : les tickets confiés n'avanceront plus.</p>
+                <div class="btns"><button class="btn quiet focus">Annuler</button><button class="btn danger">Désactiver</button></div>
+              </div>
+            </div>
+          </div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="detail">Détail de la session (inchangé)</div>
+  </div>
+</section>
+
+<!-- ============ Plate 3 ============ -->
+<section class="plate">
+  <h2>3 · 1280 px — « ⋯ » puis « Réinitialiser l’agent » : la même confirmation</h2>
+  <p>Le menu se ferme et la confirmation s'ouvre à sa place, ancrée sur « ⋯ ». Même forme : la conséquence, « Annuler » en focus, le bouton rouge nommé d'après l'action.</p>
+  <div class="frame desk">
+    <div class="listcol">
+      <div class="block">
+        <div class="bhead"><span class="logo">SO</span><span class="bname">selo-ops</span></div>
+        <div class="agentsline">Agents</div>
+        <ul class="rows">
+          <li class="card"><div class="row monitor">
+            <div class="main">
+              <span class="dotc"><span class="sdot hollow" style="--tone: var(--done)"></span></span>
+              <span class="state" style="--tone: var(--done)">En attente</span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="14" rx="5"/><path d="M3 13h4M17 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/></svg></span>selo-ops/bug-monitor<small>2 bugs ouverts · dernier relevé il y a 4 min</small></span>
+              <span class="mtag">sonnet</span>
+              <span class="age">3 h</span>
+            </div>
+            <div class="acts"><span class="sw on"></span><span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span></div>
+          </div></li>
+          <li class="card"><div class="row devAgent">
+            <div class="main">
+              <span class="dotc"><span class="sdot" style="--tone: var(--working)"></span></span>
+              <span class="state" style="--tone: var(--working)">En cours</span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M3 13v2M21 13v2"/></svg></span>selo-ops/dev<small>Ticket #151 · fastlane en cours, 2 tickets en file</small></span>
+              <span class="mtag">opus</span>
+              <span class="age">1 h</span>
+            </div>
+            <div class="acts">
+              <span class="sw on"></span><span class="ib anchored"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>
+              <div class="confirm" role="alertdialog" aria-labelledby="c3t" style="right: 34px; width: 320px">
+                <h3 id="c3t">Réinitialiser selo-ops/dev ?</h3>
+                <p>Un nouvel agent dev démarre à sa place ; l'ancienne session est arrêtée et archivée, ses sous-sessions et ses tickets en attente passent au nouveau.</p>
+                <div class="btns"><button class="btn quiet focus">Annuler</button><button class="btn danger">Réinitialiser</button></div>
+              </div>
+            </div>
+          </div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="detail">Détail de la session (inchangé)</div>
+  </div>
+</section>
+
+<!-- ============ Plate 4 ============ -->
+<section class="plate">
+  <h2>4 · 1280 px — Après « Désactiver » : l'agent est coupé, le rallumer reste un clic</h2>
+  <p>La confirmation se ferme, l'interrupteur s'éteint, le toast « Agent désactivé » comme aujourd'hui. Un clic sur l'interrupteur éteint le rallume tout de suite, sans confirmation (« Activer l’agent : il repart »).</p>
+  <div class="frame desk">
+    <div class="listcol">
+      <div class="block">
+        <div class="bhead"><span class="logo">SO</span><span class="bname">selo-ops</span></div>
+        <div class="agentsline">Agents</div>
+        <ul class="rows">
+          <li class="card"><div class="row monitor">
+            <div class="main">
+              <span class="dotc"><span class="sdot hollow" style="--tone: var(--done)"></span></span>
+              <span class="state" style="--tone: var(--done)">En attente</span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="14" rx="5"/><path d="M3 13h4M17 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/></svg></span>selo-ops/bug-monitor<small>2 bugs ouverts · dernier relevé il y a 4 min</small></span>
+              <span class="mtag">sonnet</span>
+              <span class="age">3 h</span>
+            </div>
+            <div class="acts"><span class="sw on"></span><span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span></div>
+          </div></li>
+          <li class="card"><div class="row devAgent">
+            <div class="main dim">
+              <span class="dotc"><span class="sdot hollow" style="--tone: var(--text-muted)"></span></span>
+              <span class="state" style="--tone: var(--text-muted)">Désactivé</span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M3 13v2M21 13v2"/></svg></span>selo-ops/dev<small>Désactivé · 2 tickets en attente</small></span>
+              <span class="mtag">opus</span>
+              <span class="age">à l'instant</span>
+            </div>
+            <div class="acts"><span class="sw"></span><span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>
+              <span class="hint" style="top: 30px; right: 70px">Activer l’agent : il repart</span>
+            </div>
+          </div></li>
+        </ul>
+      </div>
+    </div>
+    <div class="detail">Détail de la session (inchangé)</div>
+    <div class="toast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>Agent désactivé</div>
+  </div>
+</section>
+
+<!-- ============ Plate 5 ============ -->
+<section class="plate">
+  <h2>5 · 360 px — Désactiver sur téléphone</h2>
+  <p>Les boutons de la ligne apparaissent au toucher (comme aujourd'hui). La confirmation prend toute la largeur de la ligne, sous les boutons, sans dépasser l'écran. Toucher à côté annule.</p>
+  <div class="frame phone">
+    <div class="listcol">
+      <div class="block">
+        <div class="bhead"><span class="logo">SO</span><span class="bname">selo-ops</span></div>
+        <div class="agentsline">Agents</div>
+        <ul class="rows">
+          <li class="card"><div class="row monitor">
+            <div class="main">
+              <span class="dotc"><span class="sdot hollow" style="--tone: var(--done)"></span></span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="14" rx="5"/><path d="M3 13h4M17 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/></svg></span>selo-ops/bug-monitor<small>2 bugs ouverts</small></span>
+              <span class="age">3 h</span>
+            </div>
+          </div></li>
+          <li class="card"><div class="row devAgent">
+            <div class="main">
+              <span class="dotc"><span class="sdot" style="--tone: var(--working)"></span></span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M3 13v2M21 13v2"/></svg></span>selo-ops/dev<small>Ticket #151 · fastlane en cours</small></span>
+              <span class="age"></span>
+            </div>
+            <div class="acts">
+              <span class="sw on anchored"></span><span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>
+              <div class="confirm" role="alertdialog" aria-labelledby="c5t">
+                <h3 id="c5t">Désactiver selo-ops/dev ?</h3>
+                <p>L'agent dev s'arrête : les tickets confiés n'avanceront plus.</p>
+                <div class="btns"><button class="btn quiet focus">Annuler</button><button class="btn danger">Désactiver</button></div>
+              </div>
+            </div>
+          </div></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Plate 6 ============ -->
+<section class="plate">
+  <h2>6 · 360 px — Réinitialiser sur téléphone</h2>
+  <p>Même confirmation, ancrée sur « ⋯ ».</p>
+  <div class="frame phone">
+    <div class="listcol">
+      <div class="block">
+        <div class="bhead"><span class="logo">SO</span><span class="bname">selo-ops</span></div>
+        <div class="agentsline">Agents</div>
+        <ul class="rows">
+          <li class="card"><div class="row monitor">
+            <div class="main">
+              <span class="dotc"><span class="sdot hollow" style="--tone: var(--done)"></span></span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="14" rx="5"/><path d="M3 13h4M17 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2"/></svg></span>selo-ops/bug-monitor<small>2 bugs ouverts</small></span>
+              <span class="age">3 h</span>
+            </div>
+          </div></li>
+          <li class="card"><div class="row devAgent">
+            <div class="main">
+              <span class="dotc"><span class="sdot" style="--tone: var(--working)"></span></span>
+              <span class="req"><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M3 13v2M21 13v2"/></svg></span>selo-ops/dev<small>Ticket #151 · fastlane en cours</small></span>
+              <span class="age"></span>
+            </div>
+            <div class="acts">
+              <span class="sw on"></span><span class="ib anchored"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span class="ib accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>
+              <div class="confirm" role="alertdialog" aria-labelledby="c6t">
+                <h3 id="c6t">Réinitialiser selo-ops/dev ?</h3>
+                <p>Un nouvel agent dev démarre à sa place ; l'ancienne session est arrêtée et archivée, ses sous-sessions et ses tickets en attente passent au nouveau.</p>
+                <div class="btns"><button class="btn quiet focus">Annuler</button><button class="btn danger">Réinitialiser</button></div>
+              </div>
+            </div>
+          </div></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

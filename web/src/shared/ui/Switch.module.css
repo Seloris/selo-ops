@@ -49,3 +49,17 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+.sm input {
+  width: 30px;
+  height: 16px;
+}
+
+.sm input::before {
+  width: calc(12px - 2 * var(--border-width));
+  height: calc(12px - 2 * var(--border-width));
+}
+
+.sm input:checked::before {
+  transform: translateX(14px);
+}

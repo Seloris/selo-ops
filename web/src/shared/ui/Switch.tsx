@@ -6,6 +6,7 @@ export function Switch({
   disabled,
   isLabelHidden,
   title,
+  size = "md",
   onChange,
 }: {
   label: string;
@@ -14,10 +15,12 @@ export function Switch({
   // The label read by assistive tech only, for a switch whose row already names it.
   isLabelHidden?: boolean;
   title?: string;
+  // "sm": a compact switch, set inside a row's small buttons.
+  size?: "md" | "sm";
   onChange(checked: boolean): void;
 }) {
   return (
-    <label className={styles.switch} title={title}>
+    <label className={size === "sm" ? `${styles.switch} ${styles.sm}` : styles.switch} title={title}>
       <input
         type="checkbox"
         role="switch"

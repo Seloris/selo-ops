@@ -1,0 +1,69 @@
+/* sessions-live FR-103: the switch's and the « ⋯ »'s anchor, their confirmation placed under them. */
+.anchor {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The top layer's sheet: the whole screen, transparent, a click outside the confirmation landing on `.away`. */
+.layer {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+
+.away {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: default;
+}
+
+/* The Dropdown's panel look (pop-bg, shadow-pop, blur), placed by its control's box (the inline style). */
+.confirm {
+  position: fixed;
+  width: 300px;
+  padding: 12px 12px 10px;
+  font-size: 0.9em;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+.confirm h3 {
+  margin: 0 0 4px;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.confirm p {
+  margin: 0 0 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .confirm {
+    width: auto;
+  }
+}
