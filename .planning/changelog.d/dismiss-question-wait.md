@@ -1,1 +1,0 @@
-- Ajouté — « J'ai lu » à côté d'une question en attente : la session ne s'affiche plus en orange ni ne compte parmi celles à traiter pour cette question, tout en restant possible d'y répondre ; une nouvelle question la remet en orange.

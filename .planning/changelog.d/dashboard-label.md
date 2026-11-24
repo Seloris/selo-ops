@@ -1,1 +1,0 @@
-- Modifié — Le bouton qui ouvre le Dashboard Projet d'un projet, dans la liste des sessions, affiche « Dashboard » à côté de son icône : plus grand, plus facile à cliquer (l'icône seule sur téléphone).

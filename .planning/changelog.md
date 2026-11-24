@@ -2,6 +2,16 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.110 — 2026-11-24
+
+- Ajouté — Dans la conversation d'une recherche de bug, un bouton « Voir le bug #{n} » sous le message qui qualifie le bug ouvre son ticket dans le Dashboard Projet, un bouton par bug signalé.
+- Modifié — Le bouton qui ouvre le Dashboard Projet d'un projet, dans la liste des sessions, affiche « Dashboard » à côté de son icône : plus grand, plus facile à cliquer (l'icône seule sur téléphone).
+- Modifié — Désactiver ou réinitialiser l’agent dev d’un projet demande maintenant une confirmation, « Annuler » par défaut, et l’interrupteur des lignes d’agents est plus petit : un clic de travers ne coupe plus l’agent.
+- Ajouté — « J'ai lu » à côté d'une question en attente : la session ne s'affiche plus en orange ni ne compte parmi celles à traiter pour cette question, tout en restant possible d'y répondre ; une nouvelle question la remet en orange.
+- Modifié — Dans Sessions live, la zone « Répondre » du détail redevient une simple zone de texte pour toutes les sessions, agent dev et orchestrateurs compris : on écrit et on envoie (fichiers joints, dictée et message en attente gardés), sans choix « Dev maintenant », « Idée », « Bug », « À faire » ni « Recette » ; et la liste n'affiche plus « Rien d'attendu » quand une session n'attend rien.
+- Ajouté — Une recherche peut mettre à jour un ticket existant (dev, idée ou bug) quand tu le lui demandes, par exemple pour compléter une idée après l'avoir approfondie ; son historique indique « Modifié · par la recherche » avec un lien vers la session.
+- Ajouté — « Analyser le prompt » du « Nouveau ticket » lit aussi les captures et images jointes à ta saisie, et s'en sert pour proposer le type, le titre et la fiche (les étapes d'un bug).
+
 ## 0.109 — 2026-11-24
 
 - Corrigé — L'agent dev et le moniteur de bugs ne perdent plus Selo Ops quand il change de port : chaque message de Selo Ops leur donne son adresse actuelle, et un agent au repos est prévenu tout seul du changement.

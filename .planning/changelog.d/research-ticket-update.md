@@ -1,1 +1,0 @@
-- Ajouté — Une recherche peut mettre à jour un ticket existant (dev, idée ou bug) quand tu le lui demandes, par exemple pour compléter une idée après l'avoir approfondie ; son historique indique « Modifié · par la recherche » avec un lien vers la session.

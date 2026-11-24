@@ -1,1 +1,0 @@
-- Ajouté — Dans la conversation d'une recherche de bug, un bouton « Voir le bug #{n} » sous le message qui qualifie le bug ouvre son ticket dans le Dashboard Projet, un bouton par bug signalé.
