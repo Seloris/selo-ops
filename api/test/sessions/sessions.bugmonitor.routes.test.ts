@@ -6,6 +6,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { BUG_EVENTS_TITLE, BUG_MONITOR_NAME } from "../../src/features/sessions/sessions.bugmonitor.js";
+import { API_URL_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLinks, sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
@@ -230,7 +231,7 @@ describe("bug monitor", () => {
       await watch.tick();
 
       // Assert
-      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], delivered: [], startedAt: ctx.clock.now().toISOString(), failedAt: null });
+      expect(whileOff).toEqual({ sessionId: MONITOR_ID, events: [], predecessors: [], delivered: [], startedAt: ctx.clock.now().toISOString(), failedAt: null, apiUrlGiven: { sessionId: MONITOR_ID, apiUrl: API_URL } });
       expect(ctx.stops).toEqual([]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([]);
       expect(ctx.launches).toHaveLength(1);
@@ -488,6 +489,59 @@ describe("bug monitor", () => {
       expect(ctx.resumes[0]!.prompt).toContain(`1. Session ${OTHER_ID}`);
       expect((await state()).sessionId).toBe(MONITOR_ID);
     });
+
+    // `session` BR-60: Selo Ops moved port since the monitor's launch.
+    it("states Selo Ops' current API address in its events, in place of any other it was given", async () => {
+      // Arrange
+      const { other, watch } = await start("turn-ended");
+
+      // Act
+      move(other, "job-done");
+      await watch.tick();
+
+      // Assert
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      expect(ctx.resumes[0]!.prompt).toContain(`Selo Ops' API is now at ${API_URL}: use this address for every call to Selo Ops' API`);
+    });
+
+    it("wakes once, with the current address alone, a monitor with no event pending whose given address is unknown, never one its launch gave it", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      await watch.tick();
+      const afterLaunch = ctx.resumes.length;
+      await ctx.db
+        .update(appSettings)
+        .set({ value: { sessionId: MONITOR_ID, events: [] } })
+        .where(eq(appSettings.key, "bugMonitorState"));
+
+      // Act
+      await watch.tick();
+      await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+      await vi.waitFor(async () => expect(await state()).toMatchObject({ apiUrlGiven: { sessionId: MONITOR_ID, apiUrl: API_URL } }));
+      await watch.tick();
+
+      // Assert
+      expect(afterLaunch).toBe(0);
+      expect(ctx.resumes).toHaveLength(1);
+      expect(ctx.resumes[0]!.prompt.startsWith(`${API_URL_TITLE}\n\n`)).toBe(true);
+      expect(ctx.resumes[0]!.prompt).toContain(`Selo Ops' API is now at ${API_URL}`);
+    });
+
+    it("sends no address while listening is off", async () => {
+      // Arrange
+      const { watch } = await start("turn-ended");
+      await ctx.db
+        .update(appSettings)
+        .set({ value: { sessionId: MONITOR_ID, events: [], apiUrlGiven: { sessionId: MONITOR_ID, apiUrl: "http://127.0.0.1:3999" } } })
+        .where(eq(appSettings.key, "bugMonitorState"));
+      await switches(false);
+
+      // Act
+      await watch.tick();
+
+      // Assert
+      expect(ctx.resumes).toEqual([]);
+    });
   });
 
   // `bug-monitor` BR-14: an idle monitor started fresh once a day, after 04:00 local time, through the reset (BR-12).
@@ -593,7 +647,7 @@ describe("bug monitor", () => {
     };
     const fullState = async () => (await state()) as Awaited<ReturnType<typeof state>> & { predecessors?: string[] };
 
-    it("records the successor as the monitor, with the predecessor's name, children and job", async () => {
+    it("records the successor as the monitor, with the predecessor's name, children, job and API address given (`session` BR-60)", async () => {
       // Arrange
       const { watch } = await start("turn-ended");
       await ctx.db.insert(sessionParents).values({ sessionId: CHILD_ID, parentId: MONITOR_ID, how: "named", linkedAt: ctx.clock.now() });
@@ -603,7 +657,8 @@ describe("bug monitor", () => {
       await watch.tick();
 
       // Assert
-      expect(await fullState()).toMatchObject({ sessionId: SUCCESSOR_ID, predecessors: [MONITOR_ID] });
+      expect(await fullState()).toMatchObject({ sessionId: SUCCESSOR_ID, predecessors: [MONITOR_ID], apiUrlGiven: { sessionId: SUCCESSOR_ID, apiUrl: API_URL } });
+      expect(ctx.resumes).toEqual([]);
       expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: SUCCESSOR_ID, name: BUG_MONITOR_NAME, updatedAt: ctx.clock.now() }]);
       expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId])).toEqual([[CHILD_ID, SUCCESSOR_ID]]);
       expect((await ctx.db.select().from(sessionLinks).where(eq(sessionLinks.sessionId, SUCCESSOR_ID)))[0]).toMatchObject({ origin: "cli", jobId: MONITOR_JOB });

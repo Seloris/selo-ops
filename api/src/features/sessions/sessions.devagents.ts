@@ -60,7 +60,7 @@ export function createDevAgents({
   names: Pick<SessionNameRepository, "list" | "save" | "remove">;
   parents: Pick<SessionParentRepository, "moveChildren">;
   orchestrators: Pick<SessionOrchestratorRepository, "save">;
-  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork">;
+  orchestratorEvents: Pick<OrchestratorEvents, "moveEvents" | "queueWork" | "apiUrlGiven" | "moveApiUrl">;
   bugs: Pick<BugService, "assertFixable">;
   // Its « Me notifier » switch, keyed by session id (sessions-live FR-42).
   notify: Pick<PushService, "moveNotify">;
@@ -83,6 +83,8 @@ export function createDevAgents({
     const sessionId = keptSessionIdOf(launched);
     if (sessionId === null) throw new AppError(502, "dev_agent_unnamed", "Claude Code started the dev agent without naming its session or its job");
     await update((state) => ({ ...state, [projectId]: { sessionId, predecessors: [] } }));
+    // `session` BR-60: its launch prompt gave it the current address.
+    await orchestratorEvents.apiUrlGiven(sessionId);
     return sessionId;
   };
 
@@ -145,6 +147,7 @@ export function createDevAgents({
         if (next === null) return;
         await orchestrators.save({ sessionId: next, request: DEV_AGENT_REQUEST, launchedAt: clock.now() });
         await orchestratorEvents.moveEvents(current, next);
+        await orchestratorEvents.moveApiUrl(current, next);
         await notify.moveNotify(current, next);
         await update((state) => {
           const agent = state[projectId];

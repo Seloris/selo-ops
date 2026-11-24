@@ -8,7 +8,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { isAgentDisabled, NOT_LISTENING } from "./sessions.agents.js";
-import { afterSent, AGENT_RESUME_TITLE, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
+import { afterSent, AGENT_RESUME_TITLE, apiUrlLineOf, apiUrlPromptOf, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -55,6 +55,8 @@ const stateSchema = z.object({
   startedAt: z.iso.datetime().nullable().default(null),
   // BR-02: when the last start failed, `wake` refusing with its error for a minute after it.
   failedAt: z.iso.datetime().nullable().default(null),
+  // `session` BR-60: the API address Selo Ops last gave a monitor, and to which; another session's reads as unknown.
+  apiUrlGiven: z.object({ sessionId: z.string(), apiUrl: z.string() }).nullable().default(null),
 });
 type BugMonitorState = z.infer<typeof stateSchema>;
 
@@ -110,6 +112,8 @@ const stepsOf = ({ bugsDir, apiUrl }: Place) => `1. Read the session and its con
 const rulesOf = (place: Place): string => `You are Selo Ops' bug monitor (« ${BUG_MONITOR_ROLE} »). You only watch and record bugs: you take no request, and triage, fix, hand on or start nothing; the person launches each fix from Selo Ops. Talk to the person in French. Selo Ops sends you the sessions that entered « Job done »; for each one:
 
 ${stepsOf(place)}
+
+${apiUrlLineOf(place.apiUrl)}
 
 ${BRIEF_REPLIES}`;
 
@@ -234,7 +238,7 @@ export function createBugMonitor({
   clock: Clock;
   debounce?: EventDebounce | undefined;
 }) {
-  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], delivered: [], startedAt: null, failedAt: null });
+  const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], delivered: [], startedAt: null, failedAt: null, apiUrlGiven: null });
 
   const toSuccessor = successorMover({ links, launcher, names, parents });
   // `bug-monitor` BR-10, BR-11: the recorded monitor's job goes on in another session after a `/clear`: that successor
@@ -244,7 +248,7 @@ export function createBugMonitor({
     if (current === null) return false;
     const next = await toSuccessor(current, predecessors);
     if (next === null) return false;
-    const after = await update((state) => (state.sessionId === current ? { ...state, sessionId: next, predecessors: [...state.predecessors, current] } : state));
+    const after = await update((state) => (state.sessionId === current ? { ...state, sessionId: next, predecessors: [...state.predecessors, current], apiUrlGiven: state.apiUrlGiven?.sessionId === current ? { ...state.apiUrlGiven, sessionId: next } : state.apiUrlGiven } : state));
     return after.sessionId === next;
   };
   const place = { bugsDir: config.bugsDir, apiUrl };
@@ -259,7 +263,7 @@ export function createBugMonitor({
     const launched = await launches.launch(projectId, { folder: config.root, command: bugMonitorInstructionsOf(place), title: BUG_MONITOR_ROLE, isAutoMode: true }, { isBugMonitor: true });
     const sessionId = keptSessionIdOf(launched);
     if (sessionId === null) throw new AppError(502, "bug_monitor_unnamed", "Claude Code started the bug monitor without naming its session or its job");
-    await update((state) => ({ ...state, sessionId, startedAt: clock.now().toISOString() }));
+    await update((state) => ({ ...state, sessionId, startedAt: clock.now().toISOString(), apiUrlGiven: { sessionId, apiUrl } }));
     // `session` BR-37: written to the store directly, the monitor not being listed yet; a failure leaves it unnamed.
     await names.save({ sessionId, name: BUG_MONITOR_NAME, updatedAt: clock.now() }).catch((error: unknown) => console.error("bug monitor not named:", messageOf(error)));
     return sessionId;
@@ -296,6 +300,8 @@ export function createBugMonitor({
     // The old monitor never an event (BR-03); the next one gets the events not sent (BR-02).
     forget: (old: string | null) => update((state) => (state.sessionId === old ? { ...state, sessionId: null, predecessors: old === null ? state.predecessors : [...state.predecessors, old] } : state)),
     resumePrompt: `${AGENT_RESUME_TITLE}\n\n${bugMonitorInstructionsOf(place)}`,
+    // `session` BR-60: a resume gave the recorded monitor the current address.
+    apiUrlGiven: () => update((state) => (state.sessionId === null ? state : { ...state, apiUrlGiven: { sessionId: state.sessionId, apiUrl } })),
     // `bug-monitor` BR-02: the listening, without which nothing starts nor resumes the monitor.
     isListening: () => appSettings.isBugMonitor(),
 
@@ -382,12 +388,22 @@ export function createBugMonitor({
               void freshStart(fresh);
               return;
             }
-            if (monitor === undefined || state.events.length === 0 || !(await sender.readiness())(monitor, state.events)) return;
+            const recipient = monitor;
+            if (recipient === undefined) return;
+            const isReady = await sender.readiness();
+            const given = { sessionId: recipient.id, apiUrl };
+            if (state.events.length === 0) {
+              // `session` BR-60: no event pending and the address last given not the current one (or unknown): woken with it alone.
+              if (!isListening || (state.apiUrlGiven?.sessionId === recipient.id && state.apiUrlGiven.apiUrl === apiUrl) || !isReady(recipient, [given])) return;
+              void sender.send(recipient, apiUrlPromptOf(apiUrl), () => update((s) => ({ ...s, apiUrlGiven: given })));
+              return;
+            }
+            if (!isReady(recipient, state.events)) return;
             const { prompt, sent } = bugEventsPromptOf(place, state.events);
             const sentEvents = state.events.slice(0, sent);
             // BR-03: each event sent marked delivered by its run, in the write that takes it out of the queue.
             const sentKeys = sentEvents.flatMap((e) => runKeyOf(e) ?? []);
-            void sender.send(monitor, prompt, () => update((s) => ({ ...s, events: afterSent(s.events, sentEvents), delivered: [...s.delivered, ...sentKeys].slice(-DELIVERED_MAX) })));
+            void sender.send(recipient, prompt, () => update((s) => ({ ...s, events: afterSent(s.events, sentEvents), delivered: [...s.delivered, ...sentKeys].slice(-DELIVERED_MAX), apiUrlGiven: given })));
           } catch (error) {
             console.error("bug monitor failed:", messageOf(error));
           }

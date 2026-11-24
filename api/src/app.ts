@@ -46,7 +46,7 @@ import { createInstalledPluginReader } from "./features/sessions/sessions.plugin
 import { createOutsideSessionReader } from "./features/sessions/sessions.outside.js";
 import { createSessionArchiveRepository, createSessionConsultationRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionNextLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "./features/sessions/sessions.repository.js";
 import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/sessions.bugmonitor.js";
-import { createAgents } from "./features/sessions/sessions.agents.js";
+import { createAgents, devAgentResumePromptOf } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
 import { createReplyQueue } from "./features/sessions/sessions.queue.js";
@@ -228,7 +228,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession });
   app.use(landRoutes({ land }));
   app.use(launchesRoutes({ launches }));
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, clock, debounce: eventDebounce });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, apiUrl, clock, debounce: eventDebounce });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
   // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.
@@ -269,7 +269,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(ticketsRoutes({ tickets }));
   const qa = createQaService({ projects, sessions, launches, runs: qaRunRepository, handoffs: createQaHandoffRepository(db), devAgents, clock });
   // After the monitor, whose row they serve (sessions-live FR-103).
-  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
+  const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
   // `session` BR-59: the messages typed while a session works, sent on the watch's tick.
   const replyQueue = createReplyQueue({ appSettings, sessions, stops: sessionStops, attachments, clock });
   app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, logos: createProjectLogoService({ appSettings }) }));

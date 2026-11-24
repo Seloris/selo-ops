@@ -3,7 +3,7 @@ import { uptime } from "node:os";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BUG_EVENTS_TITLE } from "../../src/features/sessions/sessions.bugmonitor.js";
-import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { apiUrlPromptOf, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -474,6 +474,19 @@ Selo Ops' events: the states your child sessions entered`;
 Events, oldest first:`;
       const first = buildRun({ request: "Quels bugs as-tu trouvés ?", since: "2026-01-01T08:00:00.000Z" });
       const current = buildRun({ request: events, since: "2026-01-01T09:00:00.000Z" });
+      ctx.seed.session(buildSessionFile({ current, runs: [first, current] }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.request).toBe("Quels bugs as-tu trouvés ?");
+    });
+
+    it("keeps the person's request while Selo Ops' prompt giving its API address follows it (`session` BR-60)", async () => {
+      // Arrange
+      const first = buildRun({ request: "Quels bugs as-tu trouvés ?", since: "2026-01-01T08:00:00.000Z" });
+      const current = buildRun({ request: apiUrlPromptOf("http://127.0.0.1:3900"), since: "2026-01-01T09:00:00.000Z" });
       ctx.seed.session(buildSessionFile({ current, runs: [first, current] }));
 
       // Act

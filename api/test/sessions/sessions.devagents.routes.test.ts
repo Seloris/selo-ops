@@ -7,12 +7,12 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
+import { API_URL_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildBug, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
-import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `dev-agent` BR-01 to BR-05: one « dev » orchestrator per project, started on « Agent dev », kept for good, sent its
 // children's events while closed too (a fake launcher here, never `claude`).
@@ -294,7 +294,7 @@ describe("dev agent", () => {
       expect((await request(ctx.app).get("/v1/notify").expect(200)).body).toMatchObject({ notify: [NEXT_DEV_ID] });
     });
 
-    it("records the successor as the dev agent, an orchestrator with its name, children and events not sent yet", async () => {
+    it("records the successor as the dev agent, an orchestrator with its name, children, events not sent yet and API address given", async () => {
       // Arrange
       const { watch, child, dev } = await start("working");
       move(child, "awaiting-answer");
@@ -307,6 +307,8 @@ describe("dev agent", () => {
 
       // Assert
       expect(await recorded()).toEqual({ [projectId]: { sessionId: SUCCESSOR_ID, predecessors: [DEV_ID] } });
+      // `session` BR-60: the address its predecessor was given, so that no wake of its own follows.
+      expect((await ctx.db.select().from(appSettings).where(eq(appSettings.key, "devAgentApiUrls")))[0]?.value).toEqual({ [SUCCESSOR_ID]: API_URL });
       expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: SUCCESSOR_ID, name: DEV_NAME, updatedAt: ctx.clock.now() }]);
       expect((await ctx.db.select().from(sessionParents)).map((p) => [p.sessionId, p.parentId])).toEqual([[CHILD_ID, SUCCESSOR_ID]]);
       expect((await ctx.db.select().from(sessionOrchestrators)).map((o) => o.sessionId)).toContain(SUCCESSOR_ID);
@@ -347,6 +349,98 @@ describe("dev agent", () => {
       // Assert
       await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
       expect(ctx.resumes[0]!.prompt).toContain(CHILD_ID);
+    });
+
+    // `session` BR-60: Selo Ops moved port since the agent's launch (the Kookiz dev agent kept calling port 3000).
+    describe("Selo Ops' API address", () => {
+      const urls = async () => {
+        const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "devAgentApiUrls"));
+        return (row?.value ?? {}) as Record<string, string>;
+      };
+      // The dev agent alone, no child at work holding it « En cours » (`session` BR-44), the watch past its baseline.
+      const alone = async (phase: ExportRun["phase"], extra: Partial<SessionFile> = {}) => {
+        await open().expect(200);
+        file(DEV_ID, phase, extra);
+        const watch = ctx.watch();
+        await watch.tick();
+        return watch;
+      };
+
+      it("records the address its launch gave, and wakes no dev agent given the current one", async () => {
+        // Arrange
+        const watch = await alone("turn-ended");
+
+        // Act
+        await watch.tick();
+        await watch.tick();
+
+        // Assert
+        expect(await urls()).toEqual({ [DEV_ID]: API_URL });
+        expect(ctx.resumes).toEqual([]);
+      });
+
+      it("wakes once, closed too, a dev agent with no event pending given another address or none, with the current one, then records it", async () => {
+        // Arrange
+        const watch = await alone("working");
+        await ctx.db.update(appSettings).set({ value: { [DEV_ID]: "http://127.0.0.1:3999" } }).where(eq(appSettings.key, "devAgentApiUrls"));
+        ctx.seed.session(buildSessionFile({ sessionId: DEV_ID, root, current: buildRun({ phase: "turn-ended", request: DEV_AGENT_REQUEST }), status: "ended" }));
+
+        // Act
+        await watch.tick();
+        await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+        await vi.waitFor(async () => expect(await urls()).toEqual({ [DEV_ID]: API_URL }));
+        await watch.tick();
+
+        // Assert
+        expect(ctx.resumes).toHaveLength(1);
+        expect(ctx.resumes[0]!.sessionId).toBe(DEV_ID);
+        expect(ctx.resumes[0]!.prompt.startsWith(`${API_URL_TITLE}\n\n`)).toBe(true);
+        expect(ctx.resumes[0]!.prompt).toContain(`Selo Ops' API is now at ${API_URL}`);
+      });
+
+      it("sends the address with the events pending, never a wake of its own, and records it", async () => {
+        // Arrange
+        const { watch, child } = await start("turn-ended");
+        await ctx.db.delete(appSettings).where(eq(appSettings.key, "devAgentApiUrls"));
+        move(child, "awaiting-answer");
+
+        // Act
+        await watch.tick();
+        await vi.waitFor(async () => expect(await urls()).toEqual({ [DEV_ID]: API_URL }));
+        await watch.tick();
+
+        // Assert
+        expect(ctx.resumes).toHaveLength(1);
+        expect(ctx.resumes[0]!.prompt.startsWith(EVENTS_TITLE)).toBe(true);
+        expect(ctx.resumes[0]!.prompt).toContain(`Selo Ops' API is now at ${API_URL}`);
+      });
+
+      it("sends nothing to a dev agent switched off, and tries a failed wake again a minute later", async () => {
+        // Arrange
+        const watch = await alone("turn-ended");
+        await ctx.db.delete(appSettings).where(eq(appSettings.key, "devAgentApiUrls"));
+        // Its switch alone, so that no stop of the person's holds its run (`session` BR-42).
+        await ctx.db.insert(appSettings).values({ key: "disabledAgents", value: { [projectId]: ["devAgent"] } });
+        await watch.tick();
+        expect(ctx.resumes).toEqual([]);
+        await ctx.db.delete(appSettings).where(eq(appSettings.key, "disabledAgents"));
+        ctx.answerResume(() => Promise.reject(new Error("resume failed")));
+        const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+        // Act
+        await watch.tick();
+        await vi.waitFor(() => expect(logged).toHaveBeenCalled());
+        await watch.tick();
+        const beforeRetry = ctx.resumes.length;
+        ctx.answerResume((input) => Promise.resolve<BackgroundJob>({ id: "bg-5678", sessionId: input.sessionId }));
+        ctx.clock.set("2026-01-01T00:01:00.000Z");
+        await watch.tick();
+
+        // Assert
+        expect(beforeRetry).toBe(1);
+        await vi.waitFor(() => expect(ctx.resumes).toHaveLength(2));
+        await vi.waitFor(async () => expect(await urls()).toEqual({ [DEV_ID]: API_URL }));
+      });
     });
 
     it("still drops a plain orchestrator's events once it is closed", async () => {

@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.109 — 2026-11-24
+
+- Corrigé — L'agent dev et le moniteur de bugs ne perdent plus Selo Ops quand il change de port : chaque message de Selo Ops leur donne son adresse actuelle, et un agent au repos est prévenu tout seul du changement.
+
 ## 0.108 — 2026-11-24
 
 - Corrigé — Un retour de bug fait depuis une session crée désormais son ticket dans le Tableau de Selo Ops, quel que soit le projet de la session, qui reste nommé sur le ticket avec un lien vers elle.

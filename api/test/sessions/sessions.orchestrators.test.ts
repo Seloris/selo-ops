@@ -15,12 +15,13 @@ const event = (overrides: Partial<OrchestratorEvent> = {}): OrchestratorEvent =>
   recap: null,
   ...overrides,
 });
+const API = "http://127.0.0.1:3900";
 const huge = (char: string) => char.repeat(50_000);
 
 describe("eventsPromptOf", () => {
   it("opens with its French title, then each event with its child, state, request, question and recap, oldest first", () => {
     // Act
-    const { prompt, sent } = eventsPromptOf([event(), event({ state: "job-done", question: null, recap: "Tag ajouté" })]);
+    const { prompt, sent } = eventsPromptOf([event(), event({ state: "job-done", question: null, recap: "Tag ajouté" })], API);
 
     // Assert
     expect(sent).toBe(2);
@@ -29,10 +30,18 @@ describe("eventsPromptOf", () => {
     expect(prompt).toContain(`2. Child ${CHILD_ID} · state job-done\n   Request: Ajoute un tag\n   Question: (none)\n   Recap: Tag ajouté`);
   });
 
+  it("states Selo Ops' current API address, in place of any other its launch prompt or earlier turns gave (`session` BR-60)", () => {
+    // Act
+    const { prompt } = eventsPromptOf([event()], API);
+
+    // Assert
+    expect(prompt).toContain(`Selo Ops' API is now at ${API}: use this address for every call to Selo Ops' API, in place of any other address your launch prompt or your earlier turns gave for it.`);
+  });
+
   // `session` BR-39: a question already asked, copied before the done footer, read the relay as « Attend ta réponse » (bug 20261121-084500-1).
   it("asks a question only through the question tool, never repeats one still unanswered, and never ends a questioning turn with the done footer", () => {
     // Act
-    const { prompt } = eventsPromptOf([event()]);
+    const { prompt } = eventsPromptOf([event()], API);
 
     // Assert
     expect(prompt).toContain("A question you must ask the person goes through your question tool, never in this reply's text");
@@ -42,7 +51,7 @@ describe("eventsPromptOf", () => {
 
   it("gives a work handed to the dev agent as a new subject, a bug's with its id for the child's body", () => {
     // Act
-    const { prompt } = eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }, { work: { request: "Corrige le bouton", bugId: "20261117-101500-1" } }]);
+    const { prompt } = eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }, { work: { request: "Corrige le bouton", bugId: "20261117-101500-1" } }], API);
 
     // Assert
     expect(prompt).toContain("1. Work the person handed you through Selo Ops\n   Work: Ajoute un filtre\n   Start it as a new subject, as your first rule says; then tell the person.");
@@ -52,7 +61,7 @@ describe("eventsPromptOf", () => {
 
   it("asks a ticket's work to carry its files in its child's launch (`ticket` BR-14)", () => {
     // Act
-    const { prompt } = eventsPromptOf([{ work: { request: "#1 Export: En Markdown\n\n[attached: C:\\a\\x\\trace.log]", bugId: null, ticketId: 1, attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] } }]);
+    const { prompt } = eventsPromptOf([{ work: { request: "#1 Export: En Markdown\n\n[attached: C:\\a\\x\\trace.log]", bugId: null, ticketId: 1, attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] } }], API);
 
     // Assert
     expect(prompt).toContain('"attachments":["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] added to its body and each [attached: …] reference of the work kept whole right after the request in its command, before any flag');
@@ -63,7 +72,7 @@ describe("eventsPromptOf", () => {
     const { prompt } = eventsPromptOf([
       { work: { request: "Exporte", bugId: null, launch: { lane: "blueprint", mockup: true, singleCommit: true, noBrowser: true, model: "sonnet" } } },
       { work: { request: "Corrige", bugId: null, launch: { model: null } } },
-    ]);
+    ], API);
 
     // Assert
     expect(prompt).toContain("   Launch choices the person made, in place of your own: the options --mockup --blueprint --single-commit --no-browser, in that order before --worktree; \"model\":\"sonnet\" added to its body. Choose the rest as your first rule says.");
@@ -72,7 +81,7 @@ describe("eventsPromptOf", () => {
 
   it("cuts each text, so that the worst event still fits alone", () => {
     // Act
-    const { prompt, sent } = eventsPromptOf([event({ request: huge("r"), question: huge("q"), recap: huge("c") })]);
+    const { prompt, sent } = eventsPromptOf([event({ request: huge("r"), question: huge("q"), recap: huge("c") })], API);
 
     // Assert
     expect(sent).toBe(1);
@@ -87,13 +96,13 @@ describe("eventsPromptOf", () => {
     const events = Array.from({ length: 30 }, () => event({ request: huge("r"), question: huge("q"), recap: huge("c") }));
 
     // Act
-    const { prompt, sent } = eventsPromptOf(events);
+    const { prompt, sent } = eventsPromptOf(events, API);
 
     // Assert
     expect(sent).toBeGreaterThan(0);
     expect(sent).toBeLessThan(30);
     expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
-    expect(eventsPromptOf(events.slice(0, sent + 1)).sent).toBe(sent);
+    expect(eventsPromptOf(events.slice(0, sent + 1), API).sent).toBe(sent);
   });
 
   it("ends a dev agent's prompt with its restatement, counted within 20 000 characters", () => {
@@ -101,14 +110,14 @@ describe("eventsPromptOf", () => {
     const events = Array.from({ length: 30 }, () => event({ request: huge("r"), question: huge("q"), recap: huge("c") }));
 
     // Act
-    const { prompt, sent } = eventsPromptOf(events, DEV_AGENT_REMINDER);
+    const { prompt, sent } = eventsPromptOf(events, API, DEV_AGENT_REMINDER);
 
     // Assert
     expect(prompt.endsWith(DEV_AGENT_REMINDER)).toBe(true);
     expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
     expect(sent).toBeGreaterThan(0);
-    expect(sent).toBeLessThanOrEqual(eventsPromptOf(events).sent);
-    expect(eventsPromptOf(events.slice(0, sent + 1), DEV_AGENT_REMINDER).sent).toBe(sent);
+    expect(sent).toBeLessThanOrEqual(eventsPromptOf(events, API).sent);
+    expect(eventsPromptOf(events.slice(0, sent + 1), API, DEV_AGENT_REMINDER).sent).toBe(sent);
   });
 });
 

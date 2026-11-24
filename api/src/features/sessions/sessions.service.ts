@@ -11,7 +11,7 @@ import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile,
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
-import { AGENT_RESUME_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, launchLineOf, relaysSchema } from "./sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, API_URL_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, launchLineOf, relaysSchema } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
@@ -146,7 +146,7 @@ const mainRunsOf = (file: SessionFile, current: ExportRun) =>
 // session's request: the latest main run whose request is not one gives it, the current run when every run the export keeps is one.
 const isEventsRun = (r: ExportRun) => {
   const text = cleanRequest(r.request ?? "").text;
-  return text.startsWith(EVENTS_TITLE) || text.startsWith(BUG_EVENTS_TITLE) || text.startsWith(AGENT_RESUME_TITLE);
+  return text.startsWith(EVENTS_TITLE) || text.startsWith(BUG_EVENTS_TITLE) || text.startsWith(AGENT_RESUME_TITLE) || text.startsWith(API_URL_TITLE);
 };
 
 const toSubagent = (r: ExportRun) => ({

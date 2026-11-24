@@ -4,7 +4,7 @@ import { DEV_AGENT_REMINDER } from "../launches/launches.prompt.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { agentModelSchema, type AgentModel } from "../settings/settings.models.js";
-import { AGENT_RESUME_TITLE, storeOf } from "./sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, apiUrlLineOf, storeOf } from "./sessions.orchestrators.js";
 import { agentKindSchema, type Agent, type AgentKind, type SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
@@ -49,20 +49,26 @@ const modelIn = (models: AgentModels, projectId: string, kind: AgentKind): Agent
 };
 export const agentModelOf = async (appSettings: Pick<AppSettingsRepository, "read">, projectId: string, kind: AgentKind): Promise<AgentModel> => modelIn(await agentModelsOf(appSettings), projectId, kind);
 
+// `dev-agent` BR-06, `session` BR-60: the prompt resuming a dev agent switched on again, the current address in it.
+export const devAgentResumePromptOf = (apiUrl: string) => `${AGENT_RESUME_TITLE}\n\n${apiUrlLineOf(apiUrl)}${DEV_AGENT_REMINDER}`;
+
 export function createAgents({
   appSettings,
   projects,
   sessions,
   bugMonitor,
   devAgents,
+  devAgentResume,
   pendingProposals,
   lastRecettes,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   projects: Pick<ProjectService, "projectIdsHolding" | "projectIdOf" | "rootOf">;
   sessions: Pick<SessionService, "list" | "stop" | "reply" | "archive">;
-  bugMonitor: { root: string; recordedId: () => Promise<string | null>; forget: (old: string | null) => Promise<unknown>; wake: () => Promise<string>; resumePrompt: string; isListening: () => Promise<boolean> };
+  bugMonitor: { root: string; recordedId: () => Promise<string | null>; forget: (old: string | null) => Promise<unknown>; wake: () => Promise<string>; resumePrompt: string; isListening: () => Promise<boolean>; apiUrlGiven: () => Promise<unknown> };
   devAgents: { recorded: () => Promise<Record<string, string>>; open: (projectId: string) => Promise<unknown>; replace: (projectId: string, old: string | null) => Promise<unknown> };
+  // `session` BR-60: the dev agent's resume prompt, and the record of the address it gave.
+  devAgentResume: { prompt: string; given: (sessionId: string) => Promise<unknown> };
   // `researcher` BR-05: the proposals waiting, by project id.
   pendingProposals: () => Promise<Map<string, number>>;
   // sessions-live FR-132: each project's latest recette.
@@ -147,11 +153,17 @@ export function createAgents({
       if (session?.state === "stopped" && session.canReply) {
         // `bug-monitor` BR-02: the switch saved, the monitor left stopped while the listening is off.
         if (kind === "bugMonitor" && !(await bugMonitor.isListening())) throw new ConflictError(NOT_LISTENING, "« Moniteur de bugs : écoute des sessions » is off");
-        const prompt = kind === "bugMonitor" ? bugMonitor.resumePrompt : `${AGENT_RESUME_TITLE}${DEV_AGENT_REMINDER}`;
+        const prompt = kind === "bugMonitor" ? bugMonitor.resumePrompt : devAgentResume.prompt;
         // A reply already on its way resumes it as well.
-        await sessions.reply(sessionId, { prompt, runId: session.runId }).catch((error: unknown) => {
-          if (!(error instanceof ConflictError && error.code === "reply_in_progress")) throw error;
-        });
+        const isSent = await sessions.reply(sessionId, { prompt, runId: session.runId }).then(
+          () => true,
+          (error: unknown) => {
+            if (!(error instanceof ConflictError && error.code === "reply_in_progress")) throw error;
+            return false;
+          },
+        );
+        // `session` BR-60: the resume gave it the current address.
+        if (isSent) await (kind === "bugMonitor" ? bugMonitor.apiUrlGiven() : devAgentResume.given(sessionId));
       }
     },
 

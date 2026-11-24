@@ -60,6 +60,15 @@ export const EVENTS_PROMPT_MAX = 20_000;
 export const EVENTS_TITLE = "Selo Ops : du nouveau dans tes sessions enfants";
 // `bug-monitor` BR-12, `dev-agent` BR-06: the prompt resuming an agent switched on again, never its request (`session` BR-10).
 export const AGENT_RESUME_TITLE = "Selo Ops : agent réactivé";
+// `session` BR-60: the prompt waking a kept agent whose Selo Ops' API address changed, never its request (BR-10).
+export const API_URL_TITLE = "Selo Ops : adresse de l'API changée";
+// `session` BR-60: in every prompt Selo Ops sends a kept agent, since Selo Ops may have moved port since its launch.
+export const apiUrlLineOf = (apiUrl: string) =>
+  `Selo Ops' API is now at ${apiUrl}: use this address for every call to Selo Ops' API, in place of any other address your launch prompt or your earlier turns gave for it.`;
+export const apiUrlPromptOf = (apiUrl: string) => `${API_URL_TITLE}\n\n${apiUrlLineOf(apiUrl)} This prompt comes from Selo Ops, not from the person: reply in one short line.`;
+// `session` BR-60: per dev agent, the API address Selo Ops last gave it.
+const API_URLS = "devAgentApiUrls";
+const apiUrlsSchema = z.record(z.string(), z.string());
 // Cut so that the header and one event always fit: a batch always sends its oldest event.
 const ID_MAX = 200;
 const REQUEST_MAX = 300;
@@ -116,7 +125,7 @@ export function batchOf<E>(header: string, events: E[], linesOf: (event: E, inde
   return { prompt: `${prompt}${footer}`, sent };
 }
 
-export const eventsPromptOf = (events: OrchestratorEvent[], footer = "") => batchOf(HEADER, events, eventLines, footer);
+export const eventsPromptOf = (events: OrchestratorEvent[], apiUrl: string, footer = "") => batchOf(`${HEADER}\n\n${apiUrlLineOf(apiUrl)}`, events, eventLines, footer);
 
 // `dev-agent` BR-04: the dev agents, kept and sent their events while closed, and the restatement ending their prompt.
 export interface DevAgentEvents {
@@ -227,6 +236,7 @@ export function createOrchestratorEvents({
   stops,
   sessions,
   devAgents,
+  apiUrl,
   clock,
   debounce,
 }: {
@@ -236,17 +246,25 @@ export function createOrchestratorEvents({
   stops: Pick<SessionStopRepository, "list">;
   sessions: Pick<SessionService, "reply" | "runlessRootOf" | "list">;
   devAgents: DevAgentEvents;
+  apiUrl: string;
   clock: Clock;
   debounce?: EventDebounce | undefined;
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
   const relays = storeOf(appSettings, RELAYS_KEY, relaysSchema, {});
+  const apiUrls = storeOf(appSettings, API_URLS, apiUrlsSchema, {});
+  // `session` BR-60: a launch, an events prompt or a resume gave this dev agent the current address.
+  const apiUrlGiven = (id: string) => apiUrls((urls) => ({ ...urls, [id]: apiUrl }));
 
   // An orchestrator with no event left leaves the queue.
   const update = (change: (queue: Queue) => Queue) => store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, events]) => events.length > 0)));
   const inFlight = new Set<string>();
 
   return {
+    apiUrlGiven,
+    // `session` BR-60: a successor after a `/clear` (`dev-agent` BR-05) takes the address its predecessor was last given.
+    moveApiUrl: (from: string, to: string) => apiUrls(({ [from]: url, ...rest }) => (url === undefined ? rest : { ...rest, [to]: url })),
+
     // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off; a bug's fix refused while one waits unsent,
     // a ticket's work in place of the one it still has waiting;
     // checked and added in one change of the store, so that two hand-offs at once never both pass.
@@ -318,16 +336,26 @@ export function createOrchestratorEvents({
               return next;
             });
             // The CLI mode off keeps them, quietly: a reply would refuse.
-            if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
+            if (!(await appSettings.isCliLaunch())) return;
             const isReady = await sender.readiness();
+            // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
+            const recipientOf = (id: string): Recipient | undefined => byId.get(id) ?? (devAgentIds.has(id) && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
             for (const [id, events] of Object.entries(queue)) {
               const isDevAgent = devAgentIds.has(id);
-              // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
-              const orchestrator: Recipient | undefined = byId.get(id) ?? (isDevAgent && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
+              const orchestrator = recipientOf(id);
               if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator, events)) continue;
-              const { prompt, sent } = eventsPromptOf(events, isDevAgent ? devAgents.footer : "");
+              const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? devAgents.footer : "");
               const sentEvents = events.slice(0, sent);
-              void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) }))]));
+              void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
+            }
+            // `session` BR-60: a dev agent with no event pending whose last given address is not the current one (none
+            // recorded: unknown) is woken with it alone.
+            const given = await apiUrls((urls) => urls);
+            for (const id of devAgentIds) {
+              if (given[id] === apiUrl || (queue[id]?.length ?? 0) > 0 || disabledIds.has(id)) continue;
+              const agent = recipientOf(id);
+              if (agent === undefined || !isReady(agent, [{ apiUrl }])) continue;
+              void sender.send(agent, apiUrlPromptOf(apiUrl), () => apiUrlGiven(id));
             }
           } catch (error) {
             console.error("orchestrator events failed:", messageOf(error));

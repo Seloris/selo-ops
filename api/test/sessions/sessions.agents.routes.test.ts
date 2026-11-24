@@ -9,7 +9,7 @@ import { sessionArchives, sessionParents } from "../../src/features/sessions/ses
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { qaRuns } from "../../src/features/qa/qa.table.js";
 import { buildProjectFile, buildQaRun, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
-import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
+import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // sessions-live FR-103, `bug-monitor` BR-12, `dev-agent` BR-06: each project's agents, switched off, on and reset by
 // the person (a fake launcher and stopper here, never `claude`).
@@ -141,10 +141,11 @@ describe("agents", () => {
       expect(await read("orchestratorEvents")).toMatchObject({ [AGENT_ID]: [{ sessionId: CHILD_ID, state: "job-done" }] });
     });
 
-    it("switched on again, resumes the stopped dev agent with a prompt that is never its request", async () => {
+    it("switched on again, resumes the stopped dev agent with a prompt that is never its request, the current API address in it (`session` BR-60)", async () => {
       // Arrange
       await devAgent();
       await toggle(ledgerId, "devAgent", false).expect(204);
+      await ctx.db.delete(appSettings).where(eq(appSettings.key, "devAgentApiUrls"));
 
       // Act
       await toggle(ledgerId, "devAgent", true).expect(204);
@@ -153,6 +154,8 @@ describe("agents", () => {
       expect(await read("disabledAgents")).toEqual({});
       expect(ctx.resumes.map((r) => r.sessionId)).toEqual([AGENT_ID]);
       expect(ctx.resumes[0]!.prompt.startsWith(AGENT_RESUME_TITLE)).toBe(true);
+      expect(ctx.resumes[0]!.prompt).toContain(`Selo Ops' API is now at ${API_URL}`);
+      expect(await read("devAgentApiUrls")).toEqual({ [AGENT_ID]: API_URL });
     });
 
     it("switched on again, starts a dev agent never launched", async () => {
