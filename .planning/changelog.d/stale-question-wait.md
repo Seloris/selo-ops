@@ -1,1 +1,0 @@
-- Corrigé — Une session dont la question a reçu sa réponse par un prompt tapé dans Claude Code, plutôt que par la boîte de dialogue, ne reste plus « Attend ta réponse » : elle passe à son état réel (« Job done », « Tour terminé »…) et accepte de nouveau une réponse ; de même pour une permission.

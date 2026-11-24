@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.108 — 2026-11-24
+
+- Corrigé — Un retour de bug fait depuis une session crée désormais son ticket dans le Tableau de Selo Ops, quel que soit le projet de la session, qui reste nommé sur le ticket avec un lien vers elle.
+- Corrigé — Une session dont la question a reçu sa réponse par un prompt tapé dans Claude Code, plutôt que par la boîte de dialogue, ne reste plus « Attend ta réponse » : elle passe à son état réel (« Job done », « Tour terminé »…) et accepte de nouveau une réponse ; de même pour une permission.
+
 ## 0.107 — 2026-11-24
 
 - Ajouté — Tu peux écrire à une session pendant qu'elle travaille : ton message s'affiche « En attente » sous la conversation, annulable, et part comme sa réponse dès la fin de son tour, plusieurs messages ensemble et dans l'ordre.
