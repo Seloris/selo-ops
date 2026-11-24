@@ -278,7 +278,14 @@ export function TicketDetail({
             {[...ticket.history].reverse().map((h, index) => (
               <li key={`${h.at}-${String(index)}`}>
                 <b>{t(`workbench.ticket.event.${h.kind}` as MessageKey)}</b>
-                <span>{historyText(h)}</span>
+                {/* `ticket` BR-16: an edit a research made, its session a click away. */}
+                {h.kind === "edited" && h.from === "research" && h.to !== null ? (
+                  <Link className={styles.link} to={sessionLink(h.to)}>
+                    {t("workbench.ticket.editedByResearch")}
+                  </Link>
+                ) : (
+                  <span>{historyText(h)}</span>
+                )}
                 <span className={styles.when}>{age(h.at)}</span>
               </li>
             ))}

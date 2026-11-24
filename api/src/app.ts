@@ -246,7 +246,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     ideas: todos,
     bugs,
     seloOps,
-    tickets: { reported: (projectId, bug) => tickets.reported(projectId, bug) },
+    tickets: { reported: (projectId, bug) => tickets.reported(projectId, bug), update: (projectId, id, patch, researchSessionId) => tickets.update(projectId, id, patch, researchSessionId) },
     apiUrl,
     clock,
   });

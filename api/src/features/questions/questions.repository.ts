@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import type { Proposal } from "./questions.schema.js";
 import { questions, type Question } from "./questions.table.js";
@@ -26,6 +26,10 @@ export interface QuestionRepository {
   // Only a question still queued or running: one deleted meanwhile stays deleted.
   finish(id: string, outcome: QuestionOutcome): Promise<void>;
   setProposals(id: string, proposals: Proposal[]): Promise<void>;
+  // `ticket` BR-16: the answered questions, bug researches aside, whose research is one of these sessions.
+  listAnswered(sessionIds: string[]): Promise<Question[]>;
+  // `ticket` BR-16: the last turn of its research read for a ticket update, and its answer with what that update did.
+  followed(id: string, fields: Partial<Pick<Question, "sentFromRunId" | "answer">>): Promise<void>;
   // `researcher` BR-05: the answered questions with proposals.
   listWithProposals(): Promise<Pick<Question, "projectId" | "agentSessionId" | "proposals">[]>;
   remove(id: string): Promise<void>;
@@ -77,6 +81,11 @@ export function createQuestionRepository(db: Database): QuestionRepository {
     },
     setProposals: async (id, proposals) => {
       await db.update(questions).set({ proposals }).where(eq(questions.id, id));
+    },
+    listAnswered: async (sessionIds) =>
+      sessionIds.length === 0 ? [] : db.select().from(questions).where(and(eq(questions.state, "answered"), ne(questions.targetKind, "session"), inArray(questions.agentSessionId, sessionIds))),
+    followed: async (id, fields) => {
+      await db.update(questions).set(fields).where(eq(questions.id, id));
     },
     listWithProposals: () => db.select({ projectId: questions.projectId, agentSessionId: questions.agentSessionId, proposals: questions.proposals }).from(questions).where(eq(questions.state, "answered")),
     remove: async (id) => {

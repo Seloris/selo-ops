@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AppError, ConflictError, NotFoundError } from "../../shared/errors.js";
+import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import type { BugsResponse } from "../bugs/bugs.schema.js";
@@ -82,6 +82,9 @@ export const ideaKeyOf = (idea: Idea) => createHash("sha1").update([idea.scope ?
 // `ticket` BR-15: the time a hand-off, or a session's listing, may take before its ticket stalls.
 export const STALL_MS = 10 * 60 * 1000;
 type Stall = (typeof TICKET_STALLS)[number];
+
+// `ticket` BR-02: the fiche each type shows.
+const FICHE_OF: Record<StoredTicket["type"], readonly string[]> = { dev: ["description"], idea: ["text", "scope"], bug: ["steps", "expected", "observed", "where", "evidence"] };
 
 // `ticket` BR-05: a bug of the bug list moves its ticket, unless the person set its status.
 const BUG_STATUS: Record<string, StoredTicket["status"] | null> = { open: null, launched: "in_progress", fixed: "done", dismissed: "archived" };
@@ -361,16 +364,19 @@ export function createTicketService({
       return view(root, created);
     },
 
-    // `workbench` FR-44, FR-45, `ticket` BR-07.
-    update(projectId: string, id: number, patch: TicketPatch): TicketView {
+    // `workbench` FR-44, FR-45, `ticket` BR-07; BR-16: `researchSessionId`, the research that made the edit, kept on its
+    // « edited » event.
+    update(projectId: string, id: number, patch: TicketPatch, researchSessionId?: string): TicketView {
       const root = projects.rootOf(projectId);
       const files = patch.attachments === undefined ? undefined : attachments.describe(patch.attachments);
       const changed = change(root, id, (t) => {
+        // BR-16: a research changes only the texts its ticket's type shows.
+        if (researchSessionId !== undefined && Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[t.type].includes(k))) throw new BusinessRuleError("field_outside_fiche", `A ${t.type} ticket has no such field`);
         const history = [...t.history];
         const isFilesChanged = files !== undefined && files.map((f) => f.id).join() !== (t.attachments ?? []).map((f) => f.id).join();
         if (patch.type !== undefined && patch.type !== t.type) history.push(event("type", t.type, patch.type));
         if (patch.status !== undefined && patch.status !== t.status) history.push(event("status", t.status, patch.status));
-        if (patch.title !== undefined || patch.fields !== undefined || isFilesChanged) history.push(event("edited"));
+        if (patch.title !== undefined || patch.fields !== undefined || isFilesChanged) history.push(researchSessionId === undefined ? event("edited") : event("edited", "research", researchSessionId));
         return {
           ...t,
           ...(patch.title === undefined ? {} : { title: patch.title }),

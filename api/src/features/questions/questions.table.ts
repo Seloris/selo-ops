@@ -28,7 +28,8 @@ export const questions = pgTable("questions", {
   // null for a question the researcher answers.
   runSessionId: text(),
   // `researcher` BR-02: the researcher's session the question was sent to, the run it was at before (its reply is the
-  // next run's), and when its turn started; null while queued.
+  // next run's), and when its turn started; null while queued. Once answered, `sentFromRunId` is the last run whose reply
+  // was read for a ticket update (`ticket` BR-16).
   agentSessionId: text(),
   sentFromRunId: text(),
   startedAt: timestamp({ withTimezone: true }),

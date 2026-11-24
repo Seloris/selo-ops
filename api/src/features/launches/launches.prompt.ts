@@ -172,6 +172,12 @@ ${DEV_AGENT_RULES}`;
 // `researcher` BR-03: the fenced block of a research's reply, read by Selo Ops.
 export const RESEARCH_ANSWER_FENCE = "research-answer";
 
+// `researcher` BR-09: the fenced block of a research's ticket update, read by Selo Ops on each of its turns (`ticket` BR-16).
+export const TICKET_UPDATE_FENCE = "ticket-update";
+const TICKET_UPDATE_RULE = `Only when the person asks you, in the question or in a later message, to update one of the project's tickets (a dev, an idea or a bug, named by its number: « #146 »), never on your own, that reply also ends with one fenced block \`\`\`${TICKET_UPDATE_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
+  {"ticket": {its number}, "title": "one line, 200 characters at most", "fields": {"{field}": "…"}}
+  "title", "fields" or both; "fields" holds only the texts that change: a dev's "description" (4000 characters at most), an idea's "text" (4000) and "scope" (100), a bug's "steps" (4000), "expected" (2000), "observed" (2000), "where" (200) and "evidence" (8000). Selo Ops writes it to the ticket, its status, launch and sessions left as they are: never edit .planning/tickets.json yourself.`;
+
 // `researcher` BR-03: a research's instructions, before its question; `isSeloOps`: Selo Ops' own project, the only one
 // whose proposals may be « Bug ».
 export const researcherInstructionsOf = ({ isSeloOps }: { isSeloOps: boolean }): string =>
@@ -180,7 +186,8 @@ export const researcherInstructionsOf = ({ isSeloOps }: { isSeloOps: boolean }):
 - Answer in French, in Markdown, without preamble. ${BRIEF_REPLIES} The block's "answer" is short too: the answer first, then only the facts that change the person's choice; a proposal's "text" stays complete enough to act on.
 - Your reply ends with one fenced block \`\`\`${RESEARCH_ANSWER_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French:
   {"questionId": "{the question's id}", "answer": "Markdown: your answer", "proposals": [{"kind": ${isSeloOps ? `"development" | "idea" | "bug"` : `"development" | "idea"`}, "title": "…", "text": "…"}]}
-  "proposals" is empty when the answer suffices. "development" when you found development to do (a change, a fix, a feature): its text states the work so that a developer can start it; else "idea" for an idea worth noting${isSeloOps ? `, or "bug" for a defect of Selo Ops or selo` : `; a defect of this project is a "development"`}. Selo Ops reads that block: a missing key, another id or another shape is a reply it cannot read.`;
+  "proposals" is empty when the answer suffices. "development" when you found development to do (a change, a fix, a feature): its text states the work so that a developer can start it; else "idea" for an idea worth noting${isSeloOps ? `, or "bug" for a defect of Selo Ops or selo` : `; a defect of this project is a "development"`}. Selo Ops reads that block: a missing key, another id or another shape is a reply it cannot read.
+- ${TICKET_UPDATE_RULE}`;
 
 // `researcher` BR-08: the fenced block of a bug research's reply, read by Selo Ops (`ticket` BR-12).
 export const BUG_REPORT_FENCE = "bug-report";

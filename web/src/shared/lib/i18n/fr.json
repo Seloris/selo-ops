@@ -2097,6 +2097,7 @@
   "workbench.ticket.event.launched": "Confié à l’agent dev",
   "workbench.ticket.event.research": "Recherche lancée",
   "workbench.ticket.event.research_failed": "Recherche en échec",
+  "workbench.ticket.editedByResearch": "· par la recherche",
   "workbench.ticket.researchError.timeout": "sans réponse en 15 min",
   "workbench.ticket.researchError.malformed": "réponse illisible",
   "workbench.ticket.researchError.agent-stopped": "session arrêtée",

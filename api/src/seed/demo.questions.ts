@@ -119,7 +119,8 @@ export async function seedBugReports(db: Database, now: number, project: { id: s
     fields: { ...BUG_RESEARCH_FIELDS },
     estimate: null, intake: "import", rawText: done.text, suggestedType: null, source: { kind: "report", key: done.id }, createdAt: created,
     handedAt: null, sessionId: null, landed: null, researchSessionId: sessions.done, reportedSessionId: sessions.reported,
-    history: [{ at: created, kind: "created", from: null, to: "accepted" }, { at: created, kind: "research", from: null, to: sessions.done }],
+    // `ticket` BR-16: refined by its research on the person's request.
+    history: [{ at: created, kind: "created", from: null, to: "accepted" }, { at: created, kind: "research", from: null, to: sessions.done }, { at: at(3 * 3600 - 600).toISOString(), kind: "edited", from: "research", to: sessions.done }],
   };
   // `ticket` BR-15: a dev handed two hours ago that no session took up, stalled.
   const handed = at(2 * 3600).toISOString();

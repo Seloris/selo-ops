@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
-import { BUG_REPORT_FENCE, bugResearchInstructionsOf, RESEARCH_ANSWER_FENCE, researcherInstructionsOf } from "../launches/launches.prompt.js";
+import { BUG_REPORT_FENCE, bugResearchInstructionsOf, RESEARCH_ANSWER_FENCE, researcherInstructionsOf, TICKET_UPDATE_FENCE } from "../launches/launches.prompt.js";
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService, QuestionTarget } from "../projects/projects.service.js";
 import { lastFencedBlockOf } from "../qa/qa.service.js";
@@ -10,6 +10,7 @@ import { cut, messageOf } from "../sessions/sessions.orchestrators.js";
 import type { DevLaunch, Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import { quietly, READ_ONLY } from "../sessions/sessions.agents.js";
+import { ticketPatchSchema, type TicketPatch } from "../tickets/tickets.schema.js";
 import type { ReportedBug } from "../tickets/tickets.service.js";
 import { bugReportPromptOf, promptOf, type TargetKind } from "./questions.prompt.js";
 import type { QuestionOutcome, QuestionRepository, QuestionScope } from "./questions.repository.js";
@@ -38,6 +39,13 @@ const bugReplySchema = z.object({
   where: z.string(),
   evidence: z.string(),
 });
+
+// `researcher` BR-09: a ticket update, its title and fiche texts only (`ticket` BR-16): a status or a type is refused.
+const ticketUpdateSchema = ticketPatchSchema
+  .pick({ title: true, fields: true })
+  .extend({ ticket: z.number().int().positive() })
+  // Something to change, and never a text emptied.
+  .refine((u) => (u.title !== undefined || Object.keys(u.fields ?? {}).length > 0) && Object.values(u.fields ?? {}).every((v) => v !== ""));
 
 // A turn that ended: its reply is there to read.
 const ENDED = new Set<Session["state"]>(["turn-ended", "job-done", "awaiting-commit", "stopped"]);
@@ -106,7 +114,7 @@ export function createQuestionService({
   // Selo Ops' own project, the only one whose « Bug » goes to the bug list (`bug-monitor` BR-06).
   seloOps: () => { id: string; name: string; folder: string } | null;
   // `ticket` BR-12: a bug research's ticket, reached at call time (the tickets are built after the questions).
-  tickets: { reported(projectId: string, bug: ReportedBug): void };
+  tickets: { reported(projectId: string, bug: ReportedBug): void; update(projectId: string, id: number, patch: TicketPatch, researchSessionId: string): unknown };
   // `researcher` BR-08: the API a bug research reads the session through.
   apiUrl: string;
   clock: Clock;
@@ -266,6 +274,43 @@ export function createQuestionService({
     return true;
   };
 
+  // `ticket` BR-16: each turn of an answered research read once, its first included, for a ticket update; an unknown
+  // number or a block it cannot read leaves the tickets untouched and is said after its answer.
+  const followTurn = async (q: Question, session: Session): Promise<void> => {
+    // A transcript gone holds no update: its turn is read as one without.
+    const page = await sessions.lastExchange(session.id).then(
+      (exchange) => exchange.page,
+      (error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      },
+    );
+    const body = page === null ? undefined : lastFencedBlockOf(page.messages, TICKET_UPDATE_FENCE);
+    let note: string | null = null;
+    if (body !== undefined) {
+      let json: unknown = null;
+      try {
+        json = JSON.parse(body);
+      } catch {
+        // Read below as a block out of shape.
+      }
+      const update = ticketUpdateSchema.safeParse(json);
+      if (!update.success) note = "Mise à jour de ticket illisible : aucun ticket modifié.";
+      else {
+        try {
+          tickets.update(q.projectId, update.data.ticket, { title: update.data.title, fields: update.data.fields }, session.id);
+        } catch (error) {
+          // A project gone has no ticket left to update: the turn is read, nothing said.
+          if (error instanceof NotFoundError && error.message.startsWith("Ticket ")) note = `Ticket #${String(update.data.ticket)} introuvable : aucun ticket modifié.`;
+          else if (error instanceof BusinessRuleError) note = "Mise à jour de ticket illisible : aucun ticket modifié.";
+          else if (!(error instanceof NotFoundError)) throw error;
+        }
+      }
+    }
+    // shortcut: written after the ticket; a failed write here reads the turn again, a second « edited » entry, rare in-process.
+    await questions.followed(q.id, { sentFromRunId: session.runId, ...(note === null ? {} : { answer: `${q.answer ?? ""}\n\n${note}`.trim() }) });
+  };
+
   return {
     async list(projectId: string, scope: QuestionScope): Promise<QuestionDto[]> {
       return (await questions.list(projectId, scope)).map(toDto);
@@ -376,6 +421,13 @@ export function createQuestionService({
           try {
             for (const q of await questions.listRunning()) await settle(q, list.sessions.find((s) => s.id === q.agentSessionId), list);
             for (const q of await questions.listQueued()) await start(q);
+            const ended = new Map(list.sessions.filter((s) => !s.isOutsideSelo && ENDED.has(s.state)).map((s) => [s.id, s]));
+            for (const q of await questions.listAnswered([...ended.keys()])) {
+              const session = ended.get(q.agentSessionId ?? "");
+              if (session === undefined || session.runId === q.sentFromRunId) continue;
+              // A tickets file that cannot be written leaves the turn unread, tried again on the next tick.
+              await followTurn(q, session).catch((error: unknown) => console.error(`ticket update of ${q.id} not read:`, messageOf(error)));
+            }
           } catch (error) {
             console.error("questions failed:", messageOf(error));
           }
