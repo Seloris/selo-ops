@@ -2,6 +2,13 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.106 — 2026-11-24
+
+- Ajouté — Sur le Dashboard Projet, les colonnes « À trier » et « Livré » se replient chacune en une bande étroite avec leur nombre de cartes ; ce choix est gardé dans ce navigateur.
+- Ajouté — Ctrl + D rouvre, depuis n'importe quelle page, le dernier Dashboard Projet ouvert ; la combinaison se règle dans Réglages › Raccourcis, comme celle de la bascule.
+- Ajouté — Dans le Dashboard Projet, une poignée entre le tableau et le détail d'un ticket règle sa largeur en la glissant ; la largeur choisie est gardée dans ce navigateur.
+- Ajouté — Une session de recherche qui a noté un bug affiche en haut de son détail un lien vers ce bug, qui l'ouvre dans « Bugs ».
+
 ## 0.105 — 2026-11-24
 
 - Corrigé — Un agent dev ou un orchestrateur à qui tu as répondu après une question reçoit de nouveau ses événements et les tickets lancés : il ne reste plus bloqué « déjà répondu » jusqu'au redémarrage de l'API.

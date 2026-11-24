@@ -1,1 +1,0 @@
-- Ajouté — Une session de recherche qui a noté un bug affiche en haut de son détail un lien vers ce bug, qui l'ouvre dans « Bugs ».

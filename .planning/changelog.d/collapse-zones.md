@@ -1,1 +1,0 @@
-- Ajouté — Sur le Dashboard Projet, les colonnes « À trier » et « Livré » se replient chacune en une bande étroite avec leur nombre de cartes ; ce choix est gardé dans ce navigateur.
