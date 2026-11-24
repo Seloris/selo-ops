@@ -616,6 +616,8 @@
   border: var(--item-border);
   border-radius: var(--item-radius);
   cursor: pointer;
+  /* FR-150's bug is a link. */
+  text-decoration: none;
 }
 
 .sessionTicket b {

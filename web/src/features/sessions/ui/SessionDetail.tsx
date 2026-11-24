@@ -77,6 +77,7 @@ export function SessionDetail({
   archiveMerge,
   recapCard,
   ticket,
+  notedBugs,
   newSessionOff,
   onOrchestrateFrom,
   onAddSubSession,
@@ -138,6 +139,8 @@ export function SessionDetail({
   recapCard: ReactNode;
   // sessions-live FR-145: « Ticket #{n} » of the ticket it is linked to, under the « Récap » card; null when none.
   ticket: ReactNode;
+  // sessions-live FR-150: the bugs a research noted, under its ticket; null when none.
+  notedBugs: ReactNode;
   // sessions-live FR-60: why a new session cannot start, null when it can.
   newSessionOff: string | null;
   // sessions-live FR-96: « Orchestrer la suite », only for a free session of a project the export holds.
@@ -595,13 +598,14 @@ export function SessionDetail({
   );
   const head = (
     <div className={styles.head}>
-      {/* FR-116, FR-145: the « Récap » card, then its ticket, above the state's badge, the fullscreen and close buttons kept
+      {/* FR-116, FR-145, FR-150: the « Récap » card, then its ticket and its noted bugs, above the state's badge, the fullscreen and close buttons kept
           in the top corner. */}
-      {recapCard || ticket ? (
+      {recapCard || ticket || notedBugs ? (
         <div className={styles.row}>
           <div className={`${styles.recap} ${styles.recapStack}`}>
             {recapCard}
             {ticket}
+            {notedBugs}
           </div>
           {headButtons}
         </div>
@@ -616,7 +620,7 @@ export function SessionDetail({
           {tag.isTag && <Tag>{tag.text}</Tag>}
           <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
         </span>
-        {!recapCard && !ticket && headButtons}
+        {!recapCard && !ticket && !notedBugs && headButtons}
       </div>
       <h2 className={styles.title}>{titleText(s)}</h2>
       {s.name !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestText(s) })}</p>}

@@ -11,7 +11,7 @@ import { useMultiAction } from "../../workbench/data/useMultiAction.ts";
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
 import { useTicketsQuery } from "../../workbench/data/useTickets.ts";
-import { SessionTicket } from "../../workbench/ui/TicketParts.tsx";
+import { SessionBug, SessionTicket } from "../../workbench/ui/TicketParts.tsx";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
 import { isReply, multiActionStates, multiErrorText, type MultiAction } from "../../workbench/ui/multiAction.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
@@ -377,6 +377,9 @@ export function SessionsLivePage() {
   // Projet's cache; none while they cannot be read.
   const projectTickets = useTicketsQuery(recapProjectId);
   const selectedTicket = selected === null ? null : ticketOfSession(projectTickets.data?.tickets ?? [], selected.id);
+  // sessions-live FR-150: the bugs a research noted (`researcher` BR-04), found in its session; a monitor's entry names
+  // the session it watched, so only a research's are read.
+  const notedBugs = selected?.isResearch ? (bugs.data?.bugs ?? []).filter((b) => b.sessionId === selected.id) : [];
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
   const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected), hasScreen: selected.hasScreen }) : [];
@@ -1567,6 +1570,7 @@ export function SessionsLivePage() {
               selectedTicket !== null &&
               recapProjectId !== null && <SessionTicket ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />
             }
+            notedBugs={notedBugs.length > 0 ? notedBugs.map((b) => <SessionBug key={b.id} bug={b} />) : null}
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
