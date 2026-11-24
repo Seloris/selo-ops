@@ -31,6 +31,8 @@ export interface RunInput {
   signal: AbortSignal;
   // `ticket` BR-03: this run's model, in place of the runner's.
   model?: string;
+  // `ticket` BR-03: the only files this run may read, absolute paths; its one tool then is Read.
+  files?: string[];
 }
 
 export type Tokens = z.infer<typeof tokensSchema>;
@@ -51,22 +53,30 @@ export interface QuestionRunner {
 export interface RunOptions {
   model?: string;
   tools?: string;
+  files?: string[];
 }
 
-export function claudeArgsOf(sessionId: string, { model = QUESTION_MODEL, tools = READ_TOOLS }: RunOptions = {}): string[] {
+// Claude Code's rule for one absolute path: `//` then its POSIX form, a Windows drive written `/c`.
+const readRuleOf = (path: string) => `Read(/${path.replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)})`;
+
+export function claudeArgsOf(sessionId: string, { model = QUESTION_MODEL, tools = READ_TOOLS, files }: RunOptions = {}): string[] {
+  const isReadingFiles = files !== undefined && files.length > 0;
   return [
     "-p",
     ...["--model", model],
     ...["--output-format", "json"],
     ...["--session-id", sessionId],
     // The only tools it has, all of them approved: nothing writes, nothing runs a command, no subagent.
-    ...["--tools", tools],
-    ...(tools === "" ? [] : ["--allowedTools", tools]),
+    ...["--tools", isReadingFiles ? "Read" : tools],
+    ...(tools === "" || isReadingFiles ? [] : ["--allowedTools", tools]),
     // `todo` BR-02: an estimate leaves no transcript behind.
     ...(tools === "" ? ["--no-session-persistence"] : []),
     ...["--permission-mode", "dontAsk"],
-    // No hook, the plugins' included; no skill nor slash command; no MCP server.
-    ...["--settings", JSON.stringify({ disableAllHooks: true })],
+    // No hook, the plugins' included; no skill nor slash command; no MCP server. `ticket` BR-03: Read allowed on the
+    // files given alone, as settings so that a comma or a space in a path never splits its rule; dontAsk denies the rest.
+    ...["--settings", JSON.stringify({ disableAllHooks: true, ...(isReadingFiles ? { permissions: { allow: files.map(readRuleOf) } } : {}) })],
+    // Nor any allow rule of the person's own settings: only the project's, of the empty folder it runs in.
+    ...(isReadingFiles ? ["--setting-sources", "project"] : []),
     "--disable-slash-commands",
     "--strict-mcp-config",
   ];
@@ -149,12 +159,12 @@ function resultError(stdout: string): RunError | null {
 // a `claude.cmd` cannot start without a shell: CLAUDE_BIN then names the executable.
 export function createClaudeRunner({ bin, spawn = nodeSpawn, env = process.env, options = {} }: { bin: string; spawn?: Spawn; env?: NodeJS.ProcessEnv; options?: RunOptions }): QuestionRunner {
   return {
-    run: ({ cwd, prompt, sessionId, signal, model }) =>
+    run: ({ cwd, prompt, sessionId, signal, model, files }) =>
       new Promise<RunResult>((resolve, reject) => {
         const startedAt = performance.now();
         let child: ChildProcessWithoutNullStreams;
         try {
-          child = spawn(bin, claudeArgsOf(sessionId, model === undefined ? options : { ...options, model }), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
+          child = spawn(bin, claudeArgsOf(sessionId, { ...options, ...(model === undefined ? {} : { model }), ...(files === undefined ? {} : { files }) }), { cwd, env: runEnvOf(env), shell: false, windowsHide: true });
         } catch (error) {
           reject(new RunError("missing-binary", error instanceof Error ? error.message : String(error)));
           return;

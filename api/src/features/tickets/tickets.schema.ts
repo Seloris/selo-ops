@@ -138,8 +138,8 @@ export const ticketPatchSchema = z
   .meta({ id: "TicketPatch" });
 export type TicketPatch = z.infer<typeof ticketPatchSchema>;
 
-// `ticket` BR-03: the text typed in Auto.
-export const ticketSuggestBodySchema = z.strictObject({ text: z.string().trim().min(1).max(2000) }).meta({ id: "TicketSuggestInput" });
+// `ticket` BR-03: the text typed in Auto and the files attached to it, of which the run reads the images alone.
+export const ticketSuggestBodySchema = z.strictObject({ text: z.string().trim().min(1).max(2000), attachments: attachmentIdsSchema.optional() }).meta({ id: "TicketSuggestInput" });
 export const ticketSuggestionSchema = z
   .object({ type: ticketTypeSchema, reason: z.string(), title: z.string(), fields: ticketFieldsSchema, model: z.string(), tokens: tokensSchema.nullable() })
   .meta({ id: "TicketSuggestion" });
@@ -209,13 +209,13 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/tickets/suggest",
-  summary: "Suggest a ticket's type and fiche from a free text, by one headless Claude run with no tool",
+  summary: "Suggest a ticket's type and fiche from a free text and its attached images, by one headless Claude run whose only tool reads those images",
   request: { params, body: { content: { "application/json": { schema: ticketSuggestBodySchema } } } },
   responses: {
     200: json(ticketSuggestionSchema, "The suggestion"),
-    400: problem("An empty or too long text"),
+    400: problem("An empty or too long text, more than 5 files or one Selo Ops does not hold (attachment_unknown)"),
     404: problem("No such project"),
     502: problem("The run failed or answered out of shape (suggest_failed)"),
-    504: problem("No answer within 20 s (suggest_timeout)"),
+    504: problem("No answer within 20 s, 60 s with an image (suggest_timeout)"),
   },
 });

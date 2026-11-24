@@ -79,6 +79,20 @@ describe("claudeArgsOf", () => {
     expect(JSON.parse(after("--settings") ?? "{}")).toEqual({ disableAllHooks: true });
     expect(args).toContain("--strict-mcp-config");
   });
+
+  it("gives a run with files the Read tool on exactly those files, its transcript still dropped (`ticket` BR-03)", () => {
+    // Act
+    const args = claudeArgsOf(SESSION, { model: "haiku", tools: "", files: ["C:\\data\\a1\\shot (1).png", "/srv/b2/c,d.png"] });
+
+    // Assert
+    const after = (flag: string) => args[args.indexOf(flag) + 1];
+    expect(after("--tools")).toBe("Read");
+    expect(args).not.toContain("--allowedTools");
+    expect(args).toContain("--no-session-persistence");
+    expect(after("--permission-mode")).toBe("dontAsk");
+    expect(after("--setting-sources")).toBe("project");
+    expect(JSON.parse(after("--settings") ?? "{}")).toEqual({ disableAllHooks: true, permissions: { allow: ["Read(//c/data/a1/shot (1).png)", "Read(//srv/b2/c,d.png)"] } });
+  });
 });
 
 describe("runEnvOf", () => {

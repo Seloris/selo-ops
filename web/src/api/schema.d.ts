@@ -4451,7 +4451,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Suggest a ticket's type and fiche from a free text, by one headless Claude run with no tool */
+        /** Suggest a ticket's type and fiche from a free text and its attached images, by one headless Claude run whose only tool reads those images */
         post: {
             parameters: {
                 query?: never;
@@ -4476,7 +4476,7 @@ export interface paths {
                         "application/json": components["schemas"]["TicketSuggestion"];
                     };
                 };
-                /** @description An empty or too long text */
+                /** @description An empty or too long text, more than 5 files or one Selo Ops does not hold (attachment_unknown) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4503,7 +4503,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description No answer within 20 s (suggest_timeout) */
+                /** @description No answer within 20 s, 60 s with an image (suggest_timeout) */
                 504: {
                     headers: {
                         [name: string]: unknown;
@@ -6060,6 +6060,7 @@ export interface components {
         };
         TicketSuggestInput: {
             text: string;
+            attachments?: string[];
         };
         TodosResponse: {
             items: components["schemas"]["TodoItem"][];

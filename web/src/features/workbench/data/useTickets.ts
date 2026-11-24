@@ -58,11 +58,11 @@ export const useLaunchTicketMutation = (projectId: string) =>
 export const useResearchTicketMutation = (projectId: string) =>
   useTicketMutation(projectId, (ticketId: number) => api.POST("/v1/projects/{id}/tickets/{ticketId}/research", ticketPath(projectId, ticketId)));
 
-// FR-47, `ticket` BR-03: Auto's suggestion; never cached.
+// FR-47, `ticket` BR-03: Auto's suggestion, from the text and the files attached (the run reads their images); never cached.
 export const useSuggestTicketMutation = (projectId: string) =>
   useMutation({
-    mutationFn: async (text: string) => {
-      const { data, error } = await api.POST("/v1/projects/{id}/tickets/suggest", { params: { path: { id: projectId } }, body: { text } });
+    mutationFn: async ({ text, attachments }: { text: string; attachments?: string[] }) => {
+      const { data, error } = await api.POST("/v1/projects/{id}/tickets/suggest", { params: { path: { id: projectId } }, body: { text, ...(attachments === undefined || attachments.length === 0 ? {} : { attachments }) } });
       if (error !== undefined) throw failureOf(error);
       return data;
     },

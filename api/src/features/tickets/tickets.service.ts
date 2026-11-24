@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
@@ -12,7 +12,7 @@ import type { DevAgentWork, DevLaunch } from "../sessions/sessions.schema.js";
 import { TICKET_MODEL_KEY, ticketModelOf } from "../settings/settings.models.js";
 import { ESTIMATE_TIMEOUT_MS, estimatePromptOf, parseEstimate } from "../todos/todos.estimate.js";
 import { itemsOf, readTodos, writeAtomically, type TodoItem } from "../todos/todos.file.js";
-import { INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
+import { INTAKE_IMAGES_TIMEOUT_MS, INTAKE_TIMEOUT_MS, intakePromptOf, parseSuggestion } from "./tickets.intake.js";
 import { ticketSchema, type StoredTicket, type TICKET_STALLS, type TicketInput, type TicketPatch, type TicketsResponse, type TicketSuggestion, type TicketView } from "./tickets.schema.js";
 
 // `ticket` BR-01: the project's tickets, beside its to-do list, never committed by Selo Ops.
@@ -124,7 +124,7 @@ export function createTicketService({
   runner: QuestionRunner;
   appSettings: { read(key: string): Promise<unknown> };
   // BR-14: a ticket's attached files, held by Selo Ops.
-  attachments: Pick<AttachmentService, "describe" | "referencesOf">;
+  attachments: Pick<AttachmentService, "describe" | "referencesOf" | "pathOf">;
   clock: Clock;
   estimateRuns: Set<string>;
   estimateTimeoutMs?: number;
@@ -485,24 +485,37 @@ export function createTicketService({
       });
     },
 
-    // `ticket` BR-03: one run with no tool, outside the project, on « Modèle de saisie », 20 s at most.
-    async suggest(projectId: string, text: string): Promise<TicketSuggestion> {
+    // `ticket` BR-03: one run outside the project, on « Modèle de saisie », 20 s at most; with images attached, its one
+    // tool reads them alone, in an empty folder of the OS temp folder, 60 s at most.
+    async suggest(projectId: string, text: string, attachmentIds: string[] = []): Promise<TicketSuggestion> {
       projects.rootOf(projectId);
+      const images = attachments
+        .describe(attachmentIds)
+        .filter((f) => f.isImage)
+        .map((f) => attachments.pathOf(f.id));
       const model = ticketModelOf(await appSettings.read(TICKET_MODEL_KEY));
       const sessionId = randomUUID();
-      const signal = AbortSignal.timeout(intakeTimeoutMs);
+      const timeoutMs = images.length === 0 ? intakeTimeoutMs : INTAKE_IMAGES_TIMEOUT_MS;
+      const signal = AbortSignal.timeout(timeoutMs);
+      const cwd = images.length === 0 ? tmpdir() : mkdtempSync(join(tmpdir(), "selo-intake-"));
       estimateRuns.add(sessionId);
       try {
-        const { answer, tokens } = await runner.run({ cwd: tmpdir(), prompt: intakePromptOf(text), sessionId, signal, model });
+        const { answer, tokens } = await runner.run({ cwd, prompt: intakePromptOf(text, images), sessionId, signal, model, ...(images.length === 0 ? {} : { files: images }) });
         const suggestion = parseSuggestion(answer, model);
         if (suggestion === null) throw new AppError(502, "suggest_failed", "The run answered out of shape");
         return { ...suggestion, tokens };
       } catch (error) {
         if (error instanceof AppError) throw error;
-        if (signal.aborted) throw new AppError(504, "suggest_timeout", "No suggestion within 20 s");
+        if (signal.aborted) throw new AppError(504, "suggest_timeout", `No suggestion within ${String(timeoutMs / 1000)} s`);
         throw new AppError(502, "suggest_failed", error instanceof Error ? error.message : String(error));
       } finally {
         estimateRuns.delete(sessionId);
+        // A process still dying may hold the folder on Windows: an empty folder left in the temp folder is harmless.
+        try {
+          if (images.length > 0) rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
+        } catch {
+          // left behind, empty
+        }
       }
     },
   };

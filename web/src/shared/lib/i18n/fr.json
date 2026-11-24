@@ -1965,7 +1965,7 @@
   "workbench.error.ticketsUnreadable": "le fichier des tickets est illisible",
   "workbench.error.ticketsWriteFailed": "le fichier des tickets n’a pas pu être écrit",
   "workbench.error.suggestFailed": "Claude n’a pas rendu de proposition lisible",
-  "workbench.error.suggestTimeout": "pas de proposition en 20 s",
+  "workbench.error.suggestTimeout": "pas de proposition en 20 s (60 s avec des images)",
   "workbench.ticket.new": "Nouveau ticket",
   "workbench.ticket.newIn": "Nouveau ticket dans « {label} »",
   "workbench.ticket.detail": "Détail du ticket",

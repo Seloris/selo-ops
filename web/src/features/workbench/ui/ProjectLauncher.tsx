@@ -78,8 +78,8 @@ export function ProjectLauncher({
   isPending: boolean;
   isCreating: boolean;
   error: string | null;
-  // Resolves the suggestion, or rejects with the refusal's words (FR-47).
-  onSuggest(text: string): Promise<Suggestion>;
+  // Resolves the suggestion, or rejects with the refusal's words (FR-47); the run reads the images attached (`ticket` BR-03).
+  onSuggest(text: string, attachments: string[]): Promise<Suggestion>;
   onCreate(ticket: NewTicket, then: CreateThen, onDone: () => void): void;
   // FR-55: stores one file attached to the ticket, of any type.
   onUpload: UploadAttachment;
@@ -149,7 +149,7 @@ export function ProjectLauncher({
     const id = ++run.current;
     setPhase("analysing");
     setNote(null);
-    onSuggest(trimmed).then(
+    onSuggest(trimmed, attachments.ids).then(
       (s) => {
         if (run.current !== id) return;
         setSuggestion(s);

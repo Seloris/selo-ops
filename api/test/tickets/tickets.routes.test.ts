@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import request from "supertest";
@@ -483,6 +484,55 @@ describe("tickets", () => {
 
       // Assert
       expect([res.status, res.body.code]).toEqual([502, "suggest_failed"]);
+    });
+
+    it("runs as before with no file: the text alone, no file to read, in the OS temp folder", async () => {
+      // Act
+      const pending = suggest("du texte");
+      await expect.poll(() => ctx.todoRuns.length).toBe(1);
+      ctx.todoRuns[0]?.resolve({ answer: '{"type":"dev","title":"T"}', model: "haiku", durationMs: 5, tokens: null });
+      await pending;
+
+      // Assert
+      expect(ctx.todoRuns[0]?.input.files).toBeUndefined();
+      expect(ctx.todoRuns[0]?.input.cwd).toBe(tmpdir());
+      expect(ctx.todoRuns[0]?.input.prompt).not.toMatch(/Read tool/);
+    });
+
+    it("lets the run read the images attached and nothing else, the other files left out, in an empty folder of the OS temp folder", async () => {
+      // Arrange
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+      const upload = async (content: Buffer, name: string) =>
+        attachmentSchema.parse((await request(ctx.app).post("/v1/attachments?anyType=true").set("Content-Type", "application/octet-stream").set("X-File-Name", name).send(content).expect(201)).body);
+      const shot = await upload(png, "shot.png");
+      const log = await upload(Buffer.from("trace"), "trace.log");
+
+      // Act
+      const pending = request(ctx.app).post(`/v1/projects/${id}/tickets/suggest`).send({ text: "le bouton déborde", attachments: [shot.id, log.id] }).then((r) => r);
+      await expect.poll(() => ctx.todoRuns.length).toBe(1);
+      const run = ctx.todoRuns[0]?.input;
+      const cwd = run?.cwd ?? "";
+      const wasEmpty = readdirSync(cwd).length === 0;
+      ctx.todoRuns[0]?.resolve({ answer: '{"type":"bug","title":"Bouton qui déborde"}', model: "haiku", durationMs: 5, tokens: null });
+      const res = await pending;
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(run?.files).toEqual([shot.path]);
+      expect(run?.prompt).toContain(shot.path);
+      expect(run?.prompt).not.toContain("trace.log");
+      expect(dirname(cwd)).toBe(tmpdir());
+      expect(wasEmpty).toBe(true);
+      expect(existsSync(cwd)).toBe(false);
+    });
+
+    it("refuses a file Selo Ops does not hold with 400 attachment_unknown, no run started", async () => {
+      // Act
+      const res = await request(ctx.app).post(`/v1/projects/${id}/tickets/suggest`).send({ text: "x", attachments: ["0f3c7b1e-6d2a-4c58-9a1b-2e4f6d8c0a13"] });
+
+      // Assert
+      expect([res.status, res.body.code]).toEqual([400, "attachment_unknown"]);
+      expect(ctx.todoRuns).toHaveLength(0);
     });
   });
 });

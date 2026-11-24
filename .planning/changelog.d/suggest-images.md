@@ -1,0 +1,1 @@
+- Ajouté — « Analyser le prompt » du « Nouveau ticket » lit aussi les captures et images jointes à ta saisie, et s'en sert pour proposer le type, le titre et la fiche (les étapes d'un bug).

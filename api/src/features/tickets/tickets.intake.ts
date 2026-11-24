@@ -1,10 +1,16 @@
 import { z } from "zod";
 import { TICKET_TYPES, type TicketSuggestion } from "./tickets.schema.js";
 
-// `ticket` BR-03: Auto's one run, from the text typed alone, the fiche in French.
+// `ticket` BR-03: Auto's one run, from the text typed and the images attached, the fiche in French; reading images takes
+// a turn per tool call and the images' tokens, hence the longer wait.
 export const INTAKE_TIMEOUT_MS = 20_000;
+export const INTAKE_IMAGES_TIMEOUT_MS = 60_000;
 
-export function intakePromptOf(text: string): string {
+export function intakePromptOf(text: string, images: string[] = []): string {
+  const shown =
+    images.length === 0
+      ? []
+      : ["", "Images attached to the note (screenshots or pictures): read each one with the Read tool, and use what they show for the type, the title and the fields (a bug's steps, expected and observed results, where):", ...images];
   return [
     "Sort this note about a software project into one ticket. Answer with one JSON object and nothing else, its texts in French:",
     '{"type": "dev" | "idea" | "bug", "reason": "one sentence on why this type", "title": "one line, at most 80 characters", "fields": {…}}',
@@ -13,6 +19,7 @@ export function intakePromptOf(text: string): string {
     "",
     "Note:",
     text,
+    ...shown,
   ].join("\n");
 }
 

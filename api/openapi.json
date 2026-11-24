@@ -5457,6 +5457,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 5
           }
         },
         "required": [
@@ -9990,7 +9998,7 @@
     },
     "/v1/projects/{id}/tickets/suggest": {
       "post": {
-        "summary": "Suggest a ticket's type and fiche from a free text, by one headless Claude run with no tool",
+        "summary": "Suggest a ticket's type and fiche from a free text and its attached images, by one headless Claude run whose only tool reads those images",
         "parameters": [
           {
             "schema": {
@@ -10023,7 +10031,7 @@
             }
           },
           "400": {
-            "description": "An empty or too long text",
+            "description": "An empty or too long text, more than 5 files or one Selo Ops does not hold (attachment_unknown)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10053,7 +10061,7 @@
             }
           },
           "504": {
-            "description": "No answer within 20 s (suggest_timeout)",
+            "description": "No answer within 20 s, 60 s with an image (suggest_timeout)",
             "content": {
               "application/problem+json": {
                 "schema": {

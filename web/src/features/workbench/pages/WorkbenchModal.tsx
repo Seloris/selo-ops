@@ -433,8 +433,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       },
     });
   // FR-47, `ticket` BR-03: the suggestion, or the refusal's words for the manual entry.
-  const suggest = (text: string) =>
-    suggestTicket.mutateAsync(text).catch((error: Error) => {
+  const suggest = (text: string, attachments?: string[]) =>
+    suggestTicket.mutateAsync({ text, ...(attachments === undefined ? {} : { attachments }) }).catch((error: Error) => {
       throw new Error(errorText(codeOf(error)));
     });
 
