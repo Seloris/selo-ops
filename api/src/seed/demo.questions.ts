@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Database } from "../db/client.js";
+import { BUG_REPORT_FENCE } from "../features/launches/launches.prompt.js";
 import { createQuestionRepository } from "../features/questions/questions.repository.js";
 import type { Proposal } from "../features/questions/questions.schema.js";
 import type { Question } from "../features/questions/questions.table.js";
+import type { SessionFile } from "../features/sessions/sessions.export.js";
 import type { StoredTicket } from "../features/tickets/tickets.schema.js";
 import { TICKETS_FILE } from "../features/tickets/tickets.service.js";
 
@@ -72,6 +74,30 @@ export async function seedQuestions(db: Database, now: number, projectId: string
   for (const row of rows) await repo.insert(row);
 }
 
+const BUG_RESEARCH_TITLE = "Le tri des arrêts se perd au rafraîchissement";
+// The done research's report, the same in its transcript and on its ticket.
+const BUG_RESEARCH_FIELDS = {
+  steps: "1. Ouvrir une tournée.\n2. Trier les arrêts par ordre de passage.\n3. Tirer pour rafraîchir.",
+  expected: "Les arrêts restent dans l'ordre de passage.",
+  observed: "Les arrêts reviennent à l'ordre alphabétique.",
+  where: "Écran Tournée · `StopList`",
+  evidence: "La session signalée trie bien au premier affichage ; `useStops` relit la liste sans son tri après le rafraîchissement.",
+};
+
+// `sessions-live` FR-152: the done bug research's transcript, its reply ending on the report its ticket was made from.
+export function seedBugResearchTranscript(projectsDir: string, file: SessionFile, now: number, age: number): void {
+  const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
+  const report = { title: BUG_RESEARCH_TITLE, ...BUG_RESEARCH_FIELDS };
+  const text = `Bug qualifié : ${BUG_RESEARCH_TITLE.toLowerCase()}.\n\n\`\`\`${BUG_REPORT_FENCE}\n${JSON.stringify(report, null, 2)}\n\`\`\``;
+  const lines = [
+    { type: "user", timestamp: at(age + 240), sessionId: file.sessionId, message: { role: "user", content: "Retour de bug sur une session de harbor-mobile." } },
+    { type: "assistant", timestamp: at(age), sessionId: file.sessionId, message: { id: "msg_bug", model: file.model, role: "assistant", content: [{ type: "text", text }], stop_reason: "end_turn" } },
+  ];
+  const dir = join(projectsDir, file.rootKey);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${file.sessionId}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+}
+
 // `researcher` BR-07, `ticket` BR-12: a bug reported from a session, its research done and its « Bug · Accepté » ticket
 // with its links (made before tickets went to Selo Ops' own project, left where they are), beside a report whose research
 // still runs, in Selo Ops' own project where its ticket goes.
@@ -83,20 +109,14 @@ export async function seedBugReports(db: Database, now: number, project: { id: s
     agentSessionId, sentFromRunId: null, startedAt: at(askedAgo), proposals: [], askedAt: at(askedAgo),
     state: answer === null ? "running" : "answered", answer, answeredAt: answer === null ? null : at(askedAgo - 240),
   });
-  const done = report("Le tri des arrêts revient à l'ordre alphabétique après un rafraîchissement", sessions.done, 3 * 3600, "Le tri des arrêts se perd au rafraîchissement");
+  const done = report("Le tri des arrêts revient à l'ordre alphabétique après un rafraîchissement", sessions.done, 3 * 3600, BUG_RESEARCH_TITLE);
   const repo = createQuestionRepository(db);
   await repo.insert(done);
   await repo.insert(report("La carte reste vide hors connexion", sessions.running, 120, null, seloOpsId));
   const created = at(3 * 3600 - 240).toISOString();
   const ticket: StoredTicket = {
     id: 1, type: "bug", status: "accepted", isStatusManual: false, title: done.answer ?? "",
-    fields: {
-      steps: "1. Ouvrir une tournée.\n2. Trier les arrêts par ordre de passage.\n3. Tirer pour rafraîchir.",
-      expected: "Les arrêts restent dans l'ordre de passage.",
-      observed: "Les arrêts reviennent à l'ordre alphabétique.",
-      where: "Écran Tournée · `StopList`",
-      evidence: "La session signalée trie bien au premier affichage ; `useStops` relit la liste sans son tri après le rafraîchissement.",
-    },
+    fields: { ...BUG_RESEARCH_FIELDS },
     estimate: null, intake: "import", rawText: done.text, suggestedType: null, source: { kind: "report", key: done.id }, createdAt: created,
     handedAt: null, sessionId: null, landed: null, researchSessionId: sessions.done, reportedSessionId: sessions.reported,
     history: [{ at: created, kind: "created", from: null, to: "accepted" }, { at: created, kind: "research", from: null, to: sessions.done }],

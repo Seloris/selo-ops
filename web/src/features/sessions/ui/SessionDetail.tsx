@@ -13,7 +13,7 @@ import { filterPaths } from "./fileTree.ts";
 import { condenseMessages } from "./conversationText.ts";
 import type { FileSummary } from "../data/useFileSummaryQuery.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
-import { ConversationThread, QueuedList, type BugFixes, type QueuedReplies } from "./ConversationThread.tsx";
+import { ConversationThread, QueuedList, type BugFixes, type BugTickets, type QueuedReplies } from "./ConversationThread.tsx";
 import { fileTotals } from "./fileTotals.ts";
 import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
@@ -61,6 +61,7 @@ export function SessionDetail({
   earlierTrails,
   conversation,
   bugFixes,
+  bugTickets,
   queued,
   screen,
   reply,
@@ -111,6 +112,8 @@ export function SessionDetail({
   conversation: Thread;
   // sessions-live FR-107: the bugs its thread noted and their direct fix, for the bug monitor and an analysis session only.
   bugFixes?: BugFixes;
+  // sessions-live FR-152: a research's bug tickets, each under the message holding its report.
+  bugTickets?: BugTickets;
   // sessions-live FR-151: the messages queued until its turn ends, under the thread.
   queued?: QueuedReplies;
   // sessions-live FR-76: the session's screen, undefined until its first read while its « Écran » tab shows.
@@ -800,7 +803,7 @@ export function SessionDetail({
   const narrowShown: NarrowTab = narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : "session";
   const panelOf = (shown: PanelTab) =>
     shown === "conversation" ? (
-      <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} queued={queued} />
+      <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} bugTickets={bugTickets} queued={queued} />
     ) : shown === "screen" ? (
       screenTab
     ) : (

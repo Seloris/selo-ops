@@ -27,3 +27,34 @@ export function groupTools(tools: readonly ToolPart[]): { tool: ToolPart; count:
   }
   return lines;
 }
+
+// `researcher` BR-08: the fenced block a bug research's reply ends with, as the API reads it (`ticket` BR-12).
+const BUG_REPORT = /^```bug-report[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm;
+// `ticket` BR-12: the ticket's title from the report's, its spaces folded, 200 characters at most.
+const ticketTitleOf = (title: string) => title.replace(/\s+/g, " ").trim().slice(0, 200);
+
+// sessions-live FR-152: each bug ticket under the message of Claude holding the report it was created from, matched on its
+// title; a block not parsed, or whose ticket does not exist yet, gets none. Keyed by the message's offset.
+export function bugTicketsUnder<T extends { title: string }>(messages: readonly ConversationMessage[], tickets: readonly T[]): Map<number, T[]> {
+  const left = [...tickets];
+  const under = new Map<number, T[]>();
+  for (const message of messages) {
+    if (message.role !== "claude") continue;
+    for (const part of message.parts) {
+      if (part.kind !== "text") continue;
+      for (const [, body] of part.text.matchAll(BUG_REPORT)) {
+        let title: unknown;
+        try {
+          title = (JSON.parse(body ?? "") as { title?: unknown }).title;
+        } catch {
+          continue;
+        }
+        if (typeof title !== "string") continue;
+        const i = left.findIndex((t) => t.title === ticketTitleOf(title));
+        if (i < 0) continue;
+        under.set(message.offset, [...(under.get(message.offset) ?? []), ...left.splice(i, 1)]);
+      }
+    }
+  }
+  return under;
+}

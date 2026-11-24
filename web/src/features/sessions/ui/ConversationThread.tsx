@@ -10,7 +10,7 @@ import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import type { ConversationMessage, ConversationPart } from "../data/conversation.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
 import { AttachmentPreview } from "./Attachments.tsx";
-import { condenseMessages, groupTools, pasteLineCount, type ToolPart } from "./conversationText.ts";
+import { bugTicketsUnder, condenseMessages, groupTools, pasteLineCount, type ToolPart } from "./conversationText.ts";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
 import { runTimeText } from "./usage.ts";
 import styles from "./ConversationThread.module.css";
@@ -31,6 +31,12 @@ export interface BugFixes {
   onFix: (bug: Bug, launch: DevLaunch | undefined) => void;
   // `workbench` FR-53: the presets of the fix button's menu.
   launchDefaults: DevLaunchDefaults | undefined;
+}
+
+// sessions-live FR-152: a research's bug tickets, each opened on the Dashboard Projet as its ticket at the top is (FR-145).
+export interface BugTickets {
+  tickets: readonly { id: number; title: string }[];
+  onOpen: (id: number) => void;
 }
 
 // sessions-live FR-151: the messages queued for the session, each with its « Annuler ».
@@ -72,7 +78,7 @@ export function QueuedList({ queued }: { queued: QueuedReplies }) {
 }
 
 // sessions-live FR-67 to FR-70: the session's transcript as a read-only thread, oldest first, scrolling inside its tab.
-export function ConversationThread({ thread, now, bugFixes, queued }: { thread: Thread; now: number; bugFixes?: BugFixes; queued?: QueuedReplies }) {
+export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }: { thread: Thread; now: number; bugFixes?: BugFixes; bugTickets?: BugTickets; queued?: QueuedReplies }) {
   const scroller = useRef<HTMLDivElement>(null);
   // FR-68: whether the person reads the bottom, and the newest message they saw there, for the chip of new messages.
   const [isReadingBottom, setReadingBottom] = useState(true);
@@ -107,6 +113,7 @@ export function ConversationThread({ thread, now, bugFixes, queued }: { thread: 
   // FR-70: a run of tool calls reads as one message.
   const shownMessages = condenseMessages(messages);
   const noted = bugFixes === undefined ? null : bugsNotedIn(shownMessages, bugFixes.bugs);
+  const reported = bugTickets === undefined ? null : bugTicketsUnder(shownMessages, bugTickets.tickets);
   const unseen = isReadingBottom ? 0 : shownMessages.filter((m) => m.offset > seenOffset).length;
   return (
     <div className={styles.wrap}>
@@ -131,6 +138,14 @@ export function ConversationThread({ thread, now, bugFixes, queued }: { thread: 
         {shownMessages.map((m) => (
           <Message key={m.offset} message={m} now={now}>
             {bugFixes && noted?.get(m.offset)?.map((bug) => <BugFix key={bug.id} bug={bug} fixes={bugFixes} />)}
+            {bugTickets &&
+              reported?.get(m.offset)?.map((ticket) => (
+                <div key={ticket.id} className={styles.bugFix}>
+                  <Button size="sm" onClick={() => bugTickets.onOpen(ticket.id)}>
+                    {t("sessions.conversation.bugTicket", { id: ticket.id })}
+                  </Button>
+                </div>
+              ))}
           </Message>
         ))}
       </ol>

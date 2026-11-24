@@ -378,6 +378,9 @@ export function SessionsLivePage() {
   // Projet's cache; none while they cannot be read.
   const projectTickets = useTicketsQuery(recapProjectId);
   const selectedTicket = selected === null ? null : ticketOfSession(projectTickets.data?.tickets ?? [], selected.id);
+  // sessions-live FR-152: the bug tickets a research's reports created (`ticket` BR-12), opened as its ticket is.
+  const researchBugs = selected?.isResearch ? (projectTickets.data?.tickets ?? []).filter((t) => t.type === "bug" && t.researchSessionId === selected.id) : [];
+  const bugTickets = recapProjectId === null || researchBugs.length === 0 ? undefined : { tickets: researchBugs, onOpen: (id: number) => openWorkbench(recapProjectId, "landings", undefined, undefined, id) };
   // sessions-live FR-150: the bugs a research noted (`researcher` BR-04), found in its session; a monitor's entry names
   // the session it watched, so only a research's are read.
   const notedBugs = selected?.isResearch ? (bugs.data?.bugs ?? []).filter((b) => b.sessionId === selected.id) : [];
@@ -1567,6 +1570,7 @@ export function SessionsLivePage() {
             earlierTrails={trails.data?.runs}
             conversation={conversation}
             bugFixes={selected.isBugMonitor ? bugFixes : undefined}
+            bugTickets={bugTickets}
             queued={queuedOf}
             screen={{ text: screen.data?.text, isFailed: screen.isError }}
             reply={replyOf(selected)}

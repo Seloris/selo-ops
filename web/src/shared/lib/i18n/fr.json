@@ -484,6 +484,7 @@
   "sessions.conversation.older": "Plus anciens",
   "sessions.conversation.bugFix": "Lancer la correction",
   "sessions.conversation.bugFixLaunched": "Correction lancée",
+  "sessions.conversation.bugTicket": "Voir le bug #{id}",
   "sessions.conversation.pasted_one": "Texte collé ({count} ligne)",
   "sessions.conversation.pasted_other": "Texte collé ({count} lignes)",
   "sessions.conversation.image": "Image",

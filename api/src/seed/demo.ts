@@ -10,7 +10,7 @@ import { seedBugs } from "./demo.bugs.js";
 import { seedConversation, seedFreeExchange, seedMonitorExchange } from "./demo.conversation.js";
 import { seedPlanning } from "./demo.planning.js";
 import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
-import { seedBugReports, seedQuestions } from "./demo.questions.js";
+import { seedBugReports, seedBugResearchTranscript, seedQuestions } from "./demo.questions.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
@@ -719,7 +719,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     file.writtenBy = DEMO_SELO_FEED_VERSION;
     // `session` BR-45: the context size reads the transcript the export names.
     if (s.id === CONVERSATION_SESSION) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
-    if (QA_SESSIONS.has(s.id)) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
+    if (QA_SESSIONS.has(s.id) || s.id === HARBOR_BUG_RESEARCH) file.transcriptPath = join(folders.claudeProjectsDir, file.rootKey, `${s.id}.jsonl`);
     if (usage) file.usage = sumUsage([current, ...subagents, ...earlier].flatMap((r) => (r.usage ? [r.usage] : [])));
     writeJson(join(opsDir, "sessions"), `${s.id}.json`, file);
     if (s.permission !== undefined) seedPermissionWait(folders, file, s.permission, now - s.age * 1000);
@@ -728,6 +728,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (s.id === FREE_EXCHANGE_SESSION) seedFreeExchange(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === BUG_MONITOR) seedMonitorExchange(folders.claudeProjectsDir, file, now, s.age, bugIds);
     if (QA_SESSIONS.has(s.id)) seedQaTranscript(folders.claudeProjectsDir, file, now, s.age);
+    if (s.id === HARBOR_BUG_RESEARCH) seedBugResearchTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
     if (s.stoppedAge !== undefined) await stops.save({ sessionId: s.id, runId: current.id, stoppedAt: new Date(now - s.stoppedAge * 1000), isBeforeReply: false });
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
