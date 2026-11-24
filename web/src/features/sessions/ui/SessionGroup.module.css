@@ -144,6 +144,13 @@
   display: inline-flex;
 }
 
+/* sessions-live FR-106: the button's « Dashboard » left out at a phone's width, its icon alone. */
+@media (max-width: 479.98px) {
+  .workbenchLabel {
+    display: none;
+  }
+}
+
 .badge {
   position: absolute;
   top: -4px;

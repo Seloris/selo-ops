@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { Button } from "../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { BranchIcon, ChevronRightIcon, PlusIcon, WorkbenchIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
@@ -22,7 +23,7 @@ export function SessionGroup({ header, isFlat = false, tint, isMuted = false, ch
 
 // sessions-live FR-12.
 // FR-60: `newSessionOff`, worded, while « Lancer les sessions en CLI » is off or the API cannot be reached.
-// FR-106: `workbench` for a project Selo Ops lists, its « Prêt » entries counted.
+// FR-106: `workbench` for a project Selo Ops lists, its « Prêt » entries counted, its label dropped at a phone's width.
 // FR-82: whatever the list's width, its counts and buttons going under its name when the list lacks room.
 export function ProjectHeader({
   project,
@@ -67,13 +68,15 @@ export function ProjectHeader({
         )}
         {workbench && (
           <span className={styles.badged}>
-            <IconButton
-              label={workbench.readyCount > 0 ? tn("sessions.workbench.openReady", workbench.readyCount, { project: project.name }) : t("sessions.workbench.open", { project: project.name })}
-              tooltip={t("sessions.workbench.open", { project: project.name })}
+            <Button
+              size="sm"
+              aria-label={workbench.readyCount > 0 ? tn("sessions.workbench.openReady", workbench.readyCount, { project: project.name }) : t("sessions.workbench.open", { project: project.name })}
+              title={t("sessions.workbench.open", { project: project.name })}
               onClick={workbench.onOpen}
             >
               <WorkbenchIcon />
-            </IconButton>
+              <span className={styles.workbenchLabel}>{t("sessions.workbench.label")}</span>
+            </Button>
             {workbench.readyCount > 0 && (
               <span className={styles.badge} aria-hidden="true">
                 {workbench.readyCount}

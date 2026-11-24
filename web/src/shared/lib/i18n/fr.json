@@ -1701,6 +1701,7 @@
   "bugs.delete.toast": "Bug supprimé",
   "help.lanes.landing.short": "Merge",
   "sessions.workbench.open": "Dashboard Projet de {project}",
+  "sessions.workbench.label": "Dashboard",
   "sessions.workbench.openReady_one": "Dashboard Projet de {project} · {count} entrée prête à merger",
   "sessions.workbench.openReady_other": "Dashboard Projet de {project} · {count} entrées prêtes à merger",
   "sessions.detail.landing.lands": "Merge le travail de {title}",
