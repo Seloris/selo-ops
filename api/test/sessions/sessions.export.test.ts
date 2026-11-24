@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createOpsExportReader, isFolderGone, pruneDeadProjectFiles } from "../../src/features/sessions/sessions.export.js";
-import { buildProjectFile, rootKeyOf } from "../factories.js";
+import { buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-11-20T12:00:00.000Z");
@@ -150,6 +150,49 @@ describe("ops export reader", () => {
       expect(result).toEqual({ skipped: 0, deleted: 0 });
       expect(existsSync(projectPath(unstatable))).toBe(true);
       expect(read.projects.map((p) => p.manifest?.name)).toEqual(["unstatable"]);
+    });
+  });
+
+  describe("transcripts (`session` BR-14)", () => {
+    const writeSession = (sessionId: string, transcriptPath: string) => {
+      mkdirSync(join(dir, "sessions"), { recursive: true });
+      writeFileSync(join(dir, "sessions", `${sessionId}.json`), JSON.stringify(buildSessionFile({ sessionId, transcriptPath })));
+    };
+    const writeTranscript = (folder: string, sessionId: string) => {
+      mkdirSync(join(codeDir, folder), { recursive: true });
+      writeFileSync(join(codeDir, folder, `${sessionId}.jsonl`), "");
+    };
+
+    it("keeps a session whose transcript moved under its worktree's folder, read from there, and drops one whose transcript is gone", () => {
+      // Arrange: the file still names the folder the session started in
+      writeTranscript("C--code-ledger-api--claude-worktrees-due-date", "s-moved");
+      writeTranscript("C--code-ledger-api-other", "s-elsewhere");
+      writeSession("s-moved", join(codeDir, "C--code-ledger-api", "s-moved.jsonl"));
+      writeSession("s-gone", join(codeDir, "C--code-ledger-api", "s-gone.jsonl"));
+
+      // Act
+      const read = createOpsExportReader(dir).read();
+
+      // Assert
+      expect(read.sessions.map((s) => [s.sessionId, s.transcriptPath])).toEqual([["s-moved", join(codeDir, "C--code-ledger-api--claude-worktrees-due-date", "s-moved.jsonl")]]);
+      expect([...read.deletedSessionIds]).toEqual(["s-gone"]);
+    });
+
+    it("reads a moved transcript again from where it was found, and drops the session once it is deleted there", () => {
+      // Arrange
+      writeTranscript("C--code-ledger-api--claude-worktrees-due-date", "s-moved");
+      writeSession("s-moved", join(codeDir, "C--code-ledger-api", "s-moved.jsonl"));
+      const reader = createOpsExportReader(dir);
+      reader.read();
+
+      // Act
+      const again = reader.read().sessions.map((s) => s.sessionId);
+      rmSync(join(codeDir, "C--code-ledger-api--claude-worktrees-due-date", "s-moved.jsonl"));
+      const deleted = [...reader.read().deletedSessionIds];
+
+      // Assert
+      expect(again).toEqual(["s-moved"]);
+      expect(deleted).toEqual(["s-moved"]);
     });
   });
 });

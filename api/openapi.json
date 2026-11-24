@@ -4999,6 +4999,18 @@
           },
           "isEstimating": {
             "type": "boolean"
+          },
+          "stall": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "no_session",
+              "session_ended",
+              "session_gone",
+              null
+            ]
           }
         },
         "required": [
@@ -5019,7 +5031,8 @@
           "landed",
           "researchSessionId",
           "history",
-          "isEstimating"
+          "isEstimating",
+          "stall"
         ]
       },
       "TicketType": {

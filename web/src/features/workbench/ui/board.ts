@@ -88,12 +88,16 @@ export function selectedKeyOf(params: { ticket: string | null; entry: string | n
   return null;
 }
 
+// `ticket` BR-15: a ticket « En cours » whose session runs nowhere, shown stalled and launched again.
+export const isStalled = (card: Pick<Card, "status" | "ticket">) => card.status === "in_progress" && card.ticket !== null && card.ticket.stall !== null;
+
 // FR-48: the actions of a ticket by its type and status.
 export type TicketAction = "accept" | "acceptDev" | "launchDev" | "launchFix" | "research" | "archive" | "restore";
 export function actionsOf(card: Pick<Card, "type" | "status" | "ticket">): TicketAction[] {
   if (card.ticket === null) return [];
   const { type, status } = card;
   if (status === "archived") return ["restore"];
+  if (isStalled(card)) return [type === "bug" ? "launchFix" : "launchDev", "archive"];
   const launch: TicketAction[] = card.ticket.handedAt !== null ? [] : type === "dev" || type === "idea" ? ["launchDev"] : type === "bug" ? ["launchFix"] : [];
   if (type === "idea") return status === "new" || status === "accepted" ? ["acceptDev", "research", ...launch, "archive"] : ["archive"];
   if (status === "new") return ["accept", ...launch, "archive"];

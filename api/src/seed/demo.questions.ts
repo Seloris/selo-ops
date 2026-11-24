@@ -100,6 +100,14 @@ export async function seedBugReports(db: Database, now: number, project: { id: s
     handedAt: null, sessionId: null, landed: null, researchSessionId: sessions.done, reportedSessionId: sessions.reported,
     history: [{ at: created, kind: "created", from: null, to: "accepted" }, { at: created, kind: "research", from: null, to: sessions.done }],
   };
+  // `ticket` BR-15: a dev handed two hours ago that no session took up, stalled.
+  const handed = at(2 * 3600).toISOString();
+  const stalled: StoredTicket = {
+    id: 2, type: "dev", status: "in_progress", isStatusManual: false, title: "Exporter la tournée en PDF", fields: { description: "Un bouton « Exporter » sur l'écran Tournée." },
+    estimate: null, intake: "manual", rawText: null, suggestedType: null, source: null, createdAt: handed,
+    handedAt: handed, sessionId: null, landed: null, researchSessionId: null,
+    history: [{ at: handed, kind: "created", from: null, to: "new" }, { at: handed, kind: "launched", from: "new", to: "in_progress" }],
+  };
   mkdirSync(join(project.root, ".planning"), { recursive: true });
-  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 2, tickets: [ticket] }, null, 2)}\n`);
+  writeFileSync(join(project.root, TICKETS_FILE), `${JSON.stringify({ next: 3, tickets: [ticket, stalled] }, null, 2)}\n`);
 }

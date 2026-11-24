@@ -248,12 +248,15 @@ export function createOrchestratorEvents({
 
   return {
     // `dev-agent` BR-10: a work handed to the dev agent, kept while it is off; a bug's fix refused while one waits unsent,
+    // a ticket's work in place of the one it still has waiting;
     // checked and added in one change of the store, so that two hand-offs at once never both pass.
     queueWork: (devAgentId: string, work: WorkEvent["work"]) =>
       update((queue) => {
         if (work.bugId !== null && Object.values(queue).some((events) => events.some((e) => "work" in e && e.work.bugId === work.bugId)))
           throw new ConflictError("already_queued", "A fix of this bug already waits for the dev agent");
-        return { ...queue, [devAgentId]: [...(queue[devAgentId] ?? []), { work }] };
+        // `ticket` BR-15: a stalled ticket launched again replaces its work still waiting unsent, so that it starts once.
+        const kept = work.ticketId == null ? queue : Object.fromEntries(Object.entries(queue).map(([id, events]) => [id, events.filter((e) => !("work" in e) || e.work.ticketId !== work.ticketId)]));
+        return { ...kept, [devAgentId]: [...(kept[devAgentId] ?? []), { work }] };
       }),
 
     // `dev-agent` BR-05: a dev agent's successor takes its events not sent yet, through the tick's own store.

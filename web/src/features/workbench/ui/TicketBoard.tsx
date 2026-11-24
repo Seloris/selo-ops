@@ -4,7 +4,7 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { ArchiveIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
-import { columnOf, COLUMNS, DONE_SHOWN, DRAG_COLUMNS, TICKET_TYPES, typeCounts, type Card, type TicketStatus, type TicketType } from "./board.ts";
+import { columnOf, COLUMNS, DONE_SHOWN, DRAG_COLUMNS, isStalled, TICKET_TYPES, typeCounts, type Card, type TicketStatus, type TicketType } from "./board.ts";
 import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
 import { sizeBadge } from "./todoView.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
@@ -95,7 +95,8 @@ export function TicketBoard({
   const card = (c: Card) => {
     const isDraggable = c.ticket !== null && DRAG_COLUMNS.has(c.status);
     const entryStatus = c.entry === null ? null : statusOf(c.entry);
-    const launch = c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea";
+    const isCardStalled = isStalled(c);
+    const launch = isCardStalled || (c.ticket !== null && c.ticket.handedAt === null && c.status === "accepted" && c.type !== "idea");
     return (
       <div key={c.key} className={styles.cardBox}>
         <button
@@ -115,7 +116,12 @@ export function TicketBoard({
           </span>
           <span className={styles.cardTitle}>{c.title}</span>
           <span className={styles.cardMeta}>
-            {c.status === "in_progress" && (
+            {isCardStalled && c.ticket?.stall && (
+              <span className={styles.tag} style={{ "--c": statusColor("failed") } as CSSProperties} title={t(`workbench.ticket.stall.${c.ticket.stall}`)}>
+                {t("workbench.ticket.stalled")}
+              </span>
+            )}
+            {c.status === "in_progress" && !isCardStalled && (
               <span className={styles.agentAt}>
                 <span className={styles.pulse} />
                 <RobotIcon />
@@ -151,7 +157,7 @@ export function TicketBoard({
         {launch && (
           <span className={styles.cardActions}>
             <DevLaunchButton
-              label={t(c.type === "bug" ? "workbench.ticket.launchFix" : "workbench.ticket.launchDev")}
+              label={t(c.type === "bug" ? (isCardStalled ? "workbench.ticket.relaunchFix" : "workbench.ticket.launchFix") : isCardStalled ? "workbench.ticket.relaunchDev" : "workbench.ticket.launchDev")}
               align="start"
               disabled={launchingKey !== null || launchBlock !== null}
               title={launchBlock ?? undefined}

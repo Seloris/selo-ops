@@ -87,7 +87,9 @@ export const ticketSchema = z
   .meta({ id: "StoredTicket" });
 export type StoredTicket = z.infer<typeof ticketSchema>;
 
-export const ticketViewSchema = ticketSchema.extend({ isEstimating: z.boolean() }).meta({ id: "Ticket" });
+// `ticket` BR-15: why a ticket handed to the dev agent stalls, null while it does not.
+export const TICKET_STALLS = ["no_session", "session_ended", "session_gone"] as const;
+export const ticketViewSchema = ticketSchema.extend({ isEstimating: z.boolean(), stall: z.enum(TICKET_STALLS).nullable() }).meta({ id: "Ticket" });
 export type TicketView = z.infer<typeof ticketViewSchema>;
 export const ticketsResponseSchema = z.object({ tickets: z.array(ticketViewSchema), skippedCount: z.number().int() }).meta({ id: "TicketsResponse" });
 export type TicketsResponse = z.infer<typeof ticketsResponseSchema>;

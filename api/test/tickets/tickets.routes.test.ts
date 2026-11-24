@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema, ticketViewSchema } from "../../src/features/tickets/tickets.schema.js";
-import { buildBug, buildProjectFile, rootKeyOf } from "../factories.js";
+import { buildBug, buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `ticket` BR-01 to BR-10, `workbench` FR-42 to FR-50: the board's tickets.
@@ -208,6 +208,104 @@ describe("tickets", () => {
 
       // Assert
       expect((await list())[0]).toMatchObject({ sessionId: LAUNCHED_SESSION_ID, status: "in_progress" });
+    });
+  });
+
+  describe("stalled (BR-15)", () => {
+    const launch = () => request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`);
+    const handOne = async () => {
+      await recordDevAgent();
+      await create({ type: "dev", title: "Export" });
+      await launch().expect(200);
+    };
+    const recordSession = (sessionId: string) => {
+      const doc = JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { tickets: Record<string, unknown>[] };
+      doc.tickets[0] = { ...doc.tickets[0], sessionId };
+      writeFile(".planning/tickets.json", JSON.stringify(doc));
+    };
+
+    it("stalls a ticket no session started for 10 minutes after its hand-off, then launches it again once, its waiting work replaced", async () => {
+      // Arrange
+      await handOne();
+      const before = (await list())[0];
+      ctx.clock.set("2026-11-23T10:10:00.000Z");
+
+      // Act
+      const stalled = (await list())[0];
+      const again = await launch();
+
+      // Assert
+      expect(before?.stall).toBeNull();
+      expect(stalled?.stall).toBe("no_session");
+      expect(again.status).toBe(200);
+      expect(again.body).toMatchObject({ status: "in_progress", handedAt: "2026-11-23T10:10:00.000Z", sessionId: null, stall: null });
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: Export", bugId: null, ticketId: 1 } }] });
+      expect((await list())[0]?.history.filter((h) => h.kind === "launched")).toHaveLength(2);
+    });
+
+    it("stalls a ticket whose session ended with nothing to land, or that the export no longer has, its old session kept in the history", async () => {
+      // Arrange
+      await handOne();
+      ctx.seed.session(buildSessionFile({ sessionId: "s-ended", root, status: "ended" }));
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      await request(ctx.app).post(`/v1/projects/${id}/sessions`).send({ folder: root, command: "/selo-flow:pilot Export", title: "Export", isAutoMode: true, ticketId: 1 }).expect(201);
+      const gone = (await list())[0]?.stall;
+      ctx.clock.set("2026-11-23T10:10:00.000Z");
+      const goneLater = (await list())[0]?.stall;
+
+      // Act
+      recordSession("s-ended");
+      const ended = (await list())[0];
+      const again = await launch();
+
+      // Assert
+      expect([gone, goneLater, ended?.stall]).toEqual([null, "session_gone", "session_ended"]);
+      expect(again.body).toMatchObject({ sessionId: null, stall: null });
+      expect(again.body.history.some((h: { kind: string; to: string | null }) => h.kind === "session" && h.to === LAUNCHED_SESSION_ID)).toBe(true);
+    });
+
+    it("launches a stalled ticket of the bug list again, its bug left « lancé » and its first work replaced", async () => {
+      // Arrange
+      const seloOps = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+      ctx.seed.project(buildProjectFile({ root: seloOps, manifest: { name: "selo-ops" } }));
+      const ownId = rootKeyOf(seloOps);
+      await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [ownId]: { sessionId: DEV_ID, predecessors: [] } } });
+      const bug = buildBug({ id: "20261117-090000-1", status: "open" });
+      ctx.bugs.write(`${bug.id}.json`, bug);
+      const tickets = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${ownId}/tickets`).expect(200)).body).tickets;
+      await tickets();
+      await request(ctx.app).post(`/v1/projects/${ownId}/tickets/1/launch`).expect(200);
+      ctx.bugs.write(`${bug.id}.json`, { ...bug, status: "launched" });
+      ctx.clock.set("2026-11-23T10:10:00.000Z");
+
+      // Act
+      const stall = (await tickets())[0]?.stall;
+      const again = await request(ctx.app).post(`/v1/projects/${ownId}/tickets/1/launch`);
+
+      // Assert
+      expect(stall).toBe("no_session");
+      expect(again.status).toBe(200);
+      expect((await queued())[DEV_ID]?.map((e) => [e.work.bugId, e.work.ticketId])).toEqual([[null, 1]]);
+    });
+
+    it("never stalls a ticket whose session runs, nor one whose status the person set, and refuses its launch with 409 already_launched", async () => {
+      // Arrange
+      await handOne();
+      ctx.seed.session(buildSessionFile({ sessionId: "s-live", root }));
+      recordSession("s-live");
+      ctx.clock.set("2026-11-23T12:00:00.000Z");
+
+      // Act
+      const live = (await list())[0];
+      const refused = await launch();
+      await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "in_progress" }).expect(200);
+      recordSession("s-gone");
+      const manual = (await list())[0];
+
+      // Assert
+      expect(live?.stall).toBeNull();
+      expect([refused.status, refused.body.code]).toEqual([409, "already_launched"]);
+      expect(manual?.stall).toBeNull();
     });
   });
 

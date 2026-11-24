@@ -5761,6 +5761,8 @@ export interface components {
             attachments?: components["schemas"]["AttachedFile"][];
             history: components["schemas"]["TicketEvent"][];
             isEstimating: boolean;
+            /** @enum {string|null} */
+            stall: "no_session" | "session_ended" | "session_gone" | null;
         };
         /** @enum {string} */
         TicketType: "dev" | "idea" | "bug";

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { createContextReader, createImagePromptReader, createRelayedPromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
 
@@ -305,7 +305,23 @@ export function pruneDeadProjectFiles(opsDir: string, now: Date, folderGone: (pa
 
 // `session` BR-14: deleting a session in Claude Code, or its cleanup of old transcripts, removes the transcript
 // but runs no hook, so the file stays as it was; a file that names no transcript is kept.
-const isTranscriptGone = (file: SessionFile) => file.transcriptPath != null && !existsSync(file.transcriptPath);
+// A session that entered a worktree may keep the transcript under the worktree's folder of Claude Code's projects
+// (`{folder}--claude-worktrees-{name}`) while its file still names the folder it started in: found there, it is not gone.
+function transcriptOf(path: string): string | null {
+  if (existsSync(path)) return path;
+  const folder = dirname(path);
+  const prefix = `${basename(folder)}--claude-worktrees-`;
+  try {
+    for (const sibling of readdirSync(dirname(folder))) {
+      if (!sibling.startsWith(prefix)) continue;
+      const moved = join(dirname(folder), sibling, basename(path));
+      if (existsSync(moved)) return moved;
+    }
+  } catch {
+    // no projects folder: gone
+  }
+  return null;
+}
 
 // `folderGone`: the system's check unless a test says otherwise (`project` BR-10).
 export function createOpsExportReader(opsDir: string, folderGone: (path: string) => boolean = isFolderGone): OpsExportReader {
@@ -316,14 +332,32 @@ export function createOpsExportReader(opsDir: string, folderGone: (path: string)
   const isImagePrompt = createImagePromptReader();
   const relayedOf = createRelayedPromptReader();
   const contextOf = createContextReader();
+  // Per parsed file, so that the worktrees' folders are scanned once until its file changes; the path found, or the one
+  // recorded, still checked on each read. shortcut: a transcript that appears under a worktree's folder after a miss is
+  // seen at the session file's next write only; upgrade if a session ever stays hidden.
+  const transcripts = new WeakMap<SessionFile, string | null>();
+  const transcriptPathOf = (file: SessionFile, path: string): string | null => {
+    const known = transcripts.get(file);
+    let found: string | null;
+    if (known === undefined) found = transcriptOf(path);
+    else if (known === null) found = existsSync(path) ? path : null;
+    else found = existsSync(known) ? known : transcriptOf(path);
+    transcripts.set(file, found);
+    return found;
+  };
   return {
     read: () => {
-      const files = readSessions();
-      const deleted = files.filter(isTranscriptGone);
+      const files: SessionFile[] = [];
+      const deleted: SessionFile[] = [];
+      for (const file of readSessions()) {
+        const path = file.transcriptPath == null ? null : transcriptPathOf(file, file.transcriptPath);
+        if (file.transcriptPath != null && path === null) deleted.push(file);
+        else files.push(path === null || path === file.transcriptPath ? file : { ...file, transcriptPath: path });
+      }
       // `session` BR-10: a main run the plugin left without a request because another session's message opened it
       // reads as that message, its origin named; cut as the plugin cuts a request, so the cut mark follows. A copy:
       // the cached file stays as parsed.
-      const sessions = files.filter((file) => !deleted.includes(file)).map((file) => {
+      const sessions = files.map((file) => {
         const path = file.transcriptPath;
         if (path == null) return file;
         const runs = file.runs.map((run) => {

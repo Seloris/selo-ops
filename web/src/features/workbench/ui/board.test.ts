@@ -23,6 +23,7 @@ const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
   researchSessionId: null,
   history: [],
   isEstimating: false,
+  stall: null,
   ...overrides,
 });
 const entry = (worktree: string, sessionId: string | null, readyAt = "2026-11-22T10:00:00.000Z") => ({ worktree, sessionId, subject: `feat: ${worktree}`, readyAt }) as unknown as LandingEntry;
@@ -91,5 +92,15 @@ describe("actionsOf (workbench FR-48)", () => {
     expect(of({ type: "dev", status: "accepted", handedAt: "2026-11-22T00:00:00.000Z" })).toEqual(["archive"]);
     expect(of({ type: "dev", status: "in_progress" })).toEqual([]);
     expect(actionsOf({ type: "dev", status: "ready", ticket: null })).toEqual([]);
+  });
+
+  it("launches a stalled ticket again while « En cours », a landing entry of its session moving it out (ticket BR-15)", () => {
+    const handed = { status: "in_progress" as const, handedAt: "2026-11-22T00:00:00.000Z", sessionId: "s-1", stall: "session_ended" as const };
+    expect(of({ type: "dev", ...handed })).toEqual(["launchDev", "archive"]);
+    expect(of({ type: "bug", ...handed })).toEqual(["launchFix", "archive"]);
+    expect(of({ type: "idea", ...handed })).toEqual(["launchDev", "archive"]);
+    const [card] = cardsOf([ticket({ type: "dev", ...handed })], [entry("w", "s-1")], []);
+    expect(card?.status).toBe("ready");
+    expect(card === undefined ? null : actionsOf(card)).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Dropdown, DropdownItem } from "../../../shared/ui/Dropdown.tsx";
 import { ArchiveIcon, CheckIcon, CloseIcon, PlayIcon, RenameIcon, SearchIcon, TrashIcon, UnarchiveIcon } from "../../../shared/ui/icons.tsx";
-import { actionsOf, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
+import { actionsOf, isStalled, COLUMNS, FIELDS_OF, MULTILINE, type Card, type TicketAction, type TicketStatus } from "./board.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
 import { columnLabel } from "./TicketBoard.tsx";
@@ -153,13 +153,14 @@ export function TicketDetail({
           ))}
         </ol>
       )}
+      {ticket?.stall && card.status === "in_progress" && draft === null && <p className={styles.detailMeta}>{t(`workbench.ticket.stall.${ticket.stall}`)}</p>}
       {ticket !== null && draft === null && (
         <div className={styles.detailActions}>
           {actionsOf(card).map((action) =>
             isLaunch(action) ? (
               <DevLaunchButton
                 key={action}
-                label={t(`workbench.ticket.action.${action}` as MessageKey)}
+                label={isStalled(card) ? t(action === "launchFix" ? "workbench.ticket.relaunchFix" : "workbench.ticket.relaunchDev") : t(`workbench.ticket.action.${action}` as MessageKey)}
                 icon={ACTION_ICONS[action]}
                 disabled={isPending || launchBlock !== null}
                 title={launchBlock ?? undefined}
