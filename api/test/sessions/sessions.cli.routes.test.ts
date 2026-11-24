@@ -165,7 +165,7 @@ describe("CLI sessions", () => {
       expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: file.sessionId, runId: run.id, stoppedAt: new Date("2026-03-01T08:00:00.000Z"), isBeforeReply: false }]);
       expect(await only()).toMatchObject({ state: "stopped", isStopped: true, canStop: false, error: null });
       const next = buildRun({ phase: "working" });
-      ctx.seed.session({ ...file, current: next, runs: [next, run] });
+      ctx.seed.session({ ...file, writtenAt: "2026-03-01T08:00:00.000Z", current: next, runs: [next, run] });
       expect(await only()).toMatchObject({ state: "working", isStopped: false, canStop: true });
     });
 

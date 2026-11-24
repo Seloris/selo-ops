@@ -8,7 +8,7 @@ import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { buildProjectFile, buildQaRun, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildProjectFile, buildQaRun, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 
 // `qa` BR-01 to BR-05, `workbench` FR-29 to FR-32: a recette started through Selo Ops' launch (a fake launcher here,
@@ -145,6 +145,18 @@ describe("qa routes", () => {
       expect(ctx.resumes).toEqual([]);
       const body = qaRunDetailSchema.parse((await detail(settled?.id ?? "").expect(200)).body);
       expect(body.report?.checks).toHaveLength(3);
+    });
+
+    it("keeps the recette running while its process is idle before its prompt, the export holding no run of it yet", async () => {
+      // Arrange
+      await launch({ mode: "free" }).expect(201);
+      ctx.seed.running(buildRunningStatusFile({ sessionId: LAUNCHED_SESSION_ID, kind: "bg", status: "idle", cwd: root }));
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect((await list())[0]?.state).toBe("running");
     });
 
     it("settles a reply without a report as « Sans rapport »", async () => {

@@ -2,6 +2,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { DEAD_RUN_MS } from "../../src/features/sessions/sessions.service.js";
 import { buildRun, buildRunningStatusFile, buildSessionFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -249,6 +250,53 @@ describe("sessions waiting on a permission or an answer", () => {
       const file = buildSessionFile({ current: main, runs: [main, buildRun({ agentId: "a-1", phase: "working", since: at(1) })] });
       exported({ status: "idle", waitingFor: null, statusUpdatedAt: EPOCH + 13_000 }, undefined, file);
       ctx.clock.set(at(60_000));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.state).toBe("working");
+    });
+
+    // `session` BR-23: a process that died without its end hook leaves no live status file and its export file still.
+    it("gives a working run « turn-ended », its subagents too, once no live process names it and its export is still for 10 minutes", async () => {
+      // Arrange
+      const trail = [{ at: at(0), skill: null, step: null, substep: null, phase: "working" as const }];
+      const main = buildRun({ phase: "working", since: at(0), updatedAt: at(0), trail });
+      ctx.seed.session(buildSessionFile({ writtenAt: at(5_000), current: main, runs: [main, buildRun({ agentId: "a-1", phase: "working", since: at(1) })] }));
+      ctx.clock.set(at(5_000 + DEAD_RUN_MS));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.state).toBe("turn-ended");
+      expect(session.trail.at(-1)).toMatchObject({ at: at(5_000), phase: "turn-ended" });
+    });
+
+    it("gives an ended run « turn-ended » though a background subagent of it still read working, once no live process names it", async () => {
+      // Arrange
+      const main = buildRun({ phase: "turn-ended", since: at(0), updatedAt: at(0) });
+      ctx.seed.session(buildSessionFile({ writtenAt: at(0), current: main, runs: [main, buildRun({ agentId: "a-1", phase: "working", since: at(1) })] }));
+      ctx.clock.set(at(DEAD_RUN_MS));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.state).toBe("turn-ended");
+    });
+
+    it.each([
+      ["no live process, its export written under 10 minutes ago", null, DEAD_RUN_MS - 1],
+      ["a live process outside the background, its export still for an hour", "cli", 60 * 60_000],
+      ["a live background process, its export still for an hour", "bg", 60 * 60_000],
+    ] as const)("keeps a working run « working » with %s", async (_name, live, still) => {
+      // Arrange
+      const file = buildSessionFile({ writtenAt: at(0), current: buildRun({ phase: "working", updatedAt: at(0) }) });
+      if (live !== null) exported({ status: "busy", waitingFor: null, ...(live === "bg" ? { kind: "bg", jobId: "bg-1" } : {}) }, undefined, file);
+      else ctx.seed.session(file);
+      ctx.clock.set(at(still));
 
       // Act
       const session = await only();

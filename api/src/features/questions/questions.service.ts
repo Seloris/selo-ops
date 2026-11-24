@@ -189,7 +189,8 @@ export function createQuestionService({
     const now = clock.now();
     const startedAt = q.startedAt ?? q.askedAt;
     const isBug = q.targetKind === "session";
-    const hasReplied = session !== undefined && session.runId !== q.sentFromRunId && ENDED.has(session.state);
+    // A session outside selo is its process before the export holds its first run: idle there is not a reply.
+    const hasReplied = session !== undefined && !session.isOutsideSelo && session.runId !== q.sentFromRunId && ENDED.has(session.state);
     if (!hasReplied) {
       if (now.getTime() - startedAt.getTime() < TURN_TIMEOUT_MS) return false;
       if (q.agentSessionId !== null) await quietly(sessions.stop(q.agentSessionId)).catch((error: unknown) => console.error("research not stopped:", messageOf(error)));

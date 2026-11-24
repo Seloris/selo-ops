@@ -215,7 +215,8 @@ export function createQaService({
               // Only its absence counts: an archived session is read as present.
               const isMissing = presenceFor(run.sessionId).isForgotten(session && { isArchived: false }, false);
               const isGone = isMissing && clock.now().getTime() - run.launchedAt.getTime() >= UNLISTED_GRACE_MS;
-              const hasReplied = session !== undefined && session.runId !== run.sentFromRunId && REPLIED.has(session.state);
+              // A session outside selo is its process before the export holds its first run: idle there is not a reply.
+              const hasReplied = session !== undefined && !session.isOutsideSelo && session.runId !== run.sentFromRunId && REPLIED.has(session.state);
               if (!hasReplied && !isGone) continue;
               const read = hasReplied ? await readNow(session.id) : { report: null, isMalformed: false };
               await runs.settle(run.sessionId, { outcome: read.report === null ? "no-report" : "reported", isMalformed: read.isMalformed, report: read.report });

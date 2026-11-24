@@ -11,7 +11,7 @@ import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
-import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, createTestContext } from "../setup.js";
 
 // `researcher` BR-07, BR-08, `ticket` BR-12, BR-06: a bug reported from a session, qualified by a bug research of its
@@ -211,6 +211,23 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     expect(ctx.resumes).toEqual([]);
   });
 
+  it("waits for the research's first turn while its process is idle before its prompt, then creates the ticket from its reply", async () => {
+    // Arrange: Claude Code lists the new background process, idle, before the export holds any run of it
+    const question = await reported();
+    ctx.seed.running(buildRunningStatusFile({ sessionId: RESEARCH, kind: "bg", jobId: "bg-7777", status: "idle", cwd: root }));
+
+    // Act
+    await ctx.watch().tick();
+    const before = await tickets();
+    researchWith({ id: "run-b" }, reply({ reportId: question.id, ...FICHE }));
+    await ctx.watch().tick();
+
+    // Assert
+    expect(before).toEqual([]);
+    expect((await tickets())[0]).toMatchObject({ title: FICHE.title, history: [{ kind: "created" }, { kind: "research" }] });
+    expect(await rowOf(question.id)).toMatchObject({ state: "answered", answer: FICHE.title });
+  });
+
   it("flattens and bounds the fiche the research gives, so that the ticket stays readable", async () => {
     // Arrange
     const question = await reported();
@@ -267,6 +284,7 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     // Arrange
     const question = await reported();
     researchWith({ id: "run-b", phase: "working" }, null);
+    ctx.seed.running(buildRunningStatusFile({ sessionId: RESEARCH, kind: "bg", cwd: root }));
     ctx.clock.set(new Date(ctx.clock.now().getTime() + TURN_TIMEOUT_MS).toISOString());
 
     // Act

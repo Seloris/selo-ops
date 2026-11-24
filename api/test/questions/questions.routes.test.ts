@@ -243,6 +243,7 @@ describe("questions", () => {
       // Arrange
       const first = questionSchema.parse((await ask({ text: "Bonjour" })).body);
       researcher({ id: "run-a", phase: "working" }, null);
+      ctx.seed.running(buildRunningStatusFile({ sessionId: RESEARCHER, kind: "bg", cwd: root }));
       ctx.clock.set("2026-01-01T00:14:59.000Z");
       await tick();
       expect((await rowOf(first.id))?.state).toBe("running");

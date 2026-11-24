@@ -246,6 +246,9 @@ interface FoundSession {
 const stopRefusalOf = (session: FoundSession, stop: SessionStop | undefined) =>
   session.isClosed ? "session_closed" : session.link?.origin !== "cli" ? "not_cli_session" : isStoppedOn(stop, session.runId) ? "already_stopped" : session.link.jobId === null ? "no_job_id" : null;
 
+// `session` BR-23: how long an open run reads « En cours » with no live process and no write to its export file.
+export const DEAD_RUN_MS = 10 * 60_000;
+
 function toSession(
   file: SessionFile,
   current: ExportRun,
@@ -286,15 +289,19 @@ function toSession(
   // A stop hook that timed out never wrote the turn's end: a process idle since after the run's last update tells it
   // (`session` BR-23).
   const isMissedEnd = !isClosed && current.phase === "working" && idleSince !== undefined && idleSince > Date.parse(current.updatedAt);
+  // A process that died without its end hook leaves no live status file and its export file still: neither its run nor its
+  // subagents work any more.
+  const isProcessGone = !isClosed && !isInBackground && !hold.isHeld && now - Date.parse(file.writtenAt) >= DEAD_RUN_MS;
+  const endedAt = isMissedEnd ? idleSince : isProcessGone && current.phase === "working" ? Date.parse(file.writtenAt) : undefined;
   // `session` BR-48: the relayed question is the run's own, or one the export missed (BR-17).
   const isDialogWait = !permissionWait && isAnswerWait;
   const isRelayAsking = current.phase === "awaiting-answer" || (isDialogWait && current.phase === "working");
   const isRelayDone = isRelayAnswered && isRelayAsking && cleanRequest(current.request ?? "").text.startsWith(EVENTS_TITLE);
-  const runPhase = isMissedEnd || isRelayDone ? "turn-ended" : current.phase;
+  const runPhase = endedAt !== undefined || isRelayDone ? "turn-ended" : current.phase;
   // The trail ends where the turn did, so the detail stops its clock there.
   const lastEntry = current.trail[current.trail.length - 1];
-  const trail = isMissedEnd
-    ? [...current.trail, { at: new Date(idleSince).toISOString(), skill: lastEntry?.skill ?? null, step: lastEntry?.step ?? null, substep: lastEntry?.substep ?? null, phase: runPhase }]
+  const trail = endedAt !== undefined
+    ? [...current.trail, { at: new Date(endedAt).toISOString(), skill: lastEntry?.skill ?? null, step: lastEntry?.step ?? null, substep: lastEntry?.substep ?? null, phase: runPhase }]
     : current.trail;
   // A turn that ends with subagents in the background has not finished its work (`session` BR-02), even one an
   // earlier turn launched: the person's messages to it open short turns of their own. The task list is a snapshot of
@@ -302,7 +309,7 @@ function toSession(
   const isCalm = runPhase === "turn-ended" || runPhase === "job-done";
   const runningTaskIds = new Set((file.backgroundTasks ?? []).filter((t) => t.type === "subagent" && t.status === "running").map((t) => t.id));
   const isSubagentWorking = file.runs.some((r) => r.phase === "working" && r.agentId && (Date.parse(r.since) >= since || runningTaskIds.has(r.agentId)));
-  const phase = !isClosed && isCalm && isSubagentWorking ? "working" : runPhase;
+  const phase = !isClosed && isCalm && isSubagentWorking && !isProcessGone ? "working" : runPhase;
   // A permission dialog holds the run whatever its phase (`session` BR-16); a question the export missed holds a
   // working one (`session` BR-17).
   const isMissedQuestion = !isRelayDone && isDialogWait && phase === "working";

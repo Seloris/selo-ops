@@ -532,6 +532,8 @@ describe("bug monitor", () => {
 
       // Act
       nextDay();
+      // Still writing its export: a monitor at work, never one whose process died (`session` BR-23).
+      move(monitor, "working", {}, { writtenAt: ctx.clock.now().toISOString() });
       await watch.tick();
       move(other, "job-done");
       move(monitor, "turn-ended", { id: "run-2" });
