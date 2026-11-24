@@ -3,7 +3,7 @@ import { api } from "../../../api/client.ts";
 import { actionFailureOf } from "./actionFailure.ts";
 import { sessionsKeys } from "./sessionsKeys.ts";
 
-// sessions-live FR-152, `session` BR-61: « J'ai lu » on a question a session's wait holds; nothing answered.
+// sessions-live FR-153, `session` BR-61: « J'ai lu » on a question a session's wait holds; nothing answered.
 export function useReadWaitMutation() {
   const queryClient = useQueryClient();
   return useMutation({

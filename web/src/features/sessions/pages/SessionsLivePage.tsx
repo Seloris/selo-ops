@@ -705,7 +705,7 @@ export function SessionsLivePage() {
           },
         );
       },
-      // sessions-live FR-152: « J'ai lu », a failure shown as a toast.
+      // sessions-live FR-153: « J'ai lu », a failure shown as a toast.
       readingStamp: readWait.isPending ? readWait.variables.stamp : null,
       onRead: (stamp: string) => readWait.mutate({ id: s.id, stamp }, { onError: failed }),
     };

@@ -1101,7 +1101,7 @@ export function createSessionService({
       waitFiles.write(answerOf(wait, body));
     },
 
-    // sessions-live FR-152, `session` BR-61: « J'ai lu » on a question's wait, kept by its stamp; nothing written to the
+    // sessions-live FR-153, `session` BR-61: « J'ai lu » on a question's wait, kept by its stamp; nothing written to the
     // export, the hook still waits. A read-only wait counts: Claude Code's dialog may hold it.
     async readWait(id: string, stamp: string): Promise<void> {
       const wait = waitFiles.pending(stamp);
