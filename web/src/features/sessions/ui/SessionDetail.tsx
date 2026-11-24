@@ -7,7 +7,7 @@ import { Fragment, useId, useState, type ComponentProps, type CSSProperties, typ
 import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, isLaunch, isTodo, worktreeOf, type LandingLine, type Session } from "../data/sessionView.ts";
+import { ageMs, isLaunch, isTodo, stateOf, worktreeOf, type LandingLine, type Session } from "../data/sessionView.ts";
 import { panelTabsOf, shownPanelTab, type DetailSection, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { filterPaths } from "./fileTree.ts";
 import { condenseMessages } from "./conversationText.ts";
@@ -193,6 +193,13 @@ export function SessionDetail({
           <div>
             <b>{awaited.label}</b>
             {s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : <p className={`${styles.pre} ${awaited.isCode ? styles.mono : ""}`}>{awaited.full}</p>}
+            {stateOf(s) === "to-validate" && (
+              <div className={styles.readProposals}>
+                <Button size="sm" variant="quiet" title={t("sessions.proposals.readHint")} disabled={waitAnswers.isReadingProposals} onClick={waitAnswers.onReadProposals}>
+                  {t("sessions.wait.read")}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       )}

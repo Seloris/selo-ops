@@ -17,6 +17,9 @@ export interface WaitAnswers {
   // sessions-live FR-153: « J'ai lu » on a question, the stamp on its way while it is sent.
   readingStamp: string | null;
   onRead: (stamp: string) => void;
+  // sessions-live FR-154: « J'ai lu » on a research's proposals waiting, shown by the detail under « Propositions à valider ».
+  isReadingProposals: boolean;
+  onReadProposals: () => void;
 }
 
 const OUTCOME_TEXT = { sent: "sessions.wait.sent", released: "sessions.wait.released", resolved: "sessions.wait.resolved" } as const;

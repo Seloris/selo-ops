@@ -170,6 +170,8 @@ export const sessionSchema = z
     isRecette: z.boolean(),
     // `researcher` BR-05: a research's proposals waiting for the person's yes; 0 for any other session.
     pendingProposals: z.number().int().nonnegative(),
+    // `session` BR-62: every proposal waiting marked read (« J'ai lu »); false when none waits.
+    isProposalsRead: z.boolean(),
     // `session` BR-47: Selo Ops launched the session as the landing of a worktree's work, and the session it lands, null
     // until the export shows it.
     isLanding: z.boolean(),
@@ -733,6 +735,18 @@ registry.registerPath({
     204: { description: "Kept by its stamp" },
     400: problem("The stamp is no UUID, or the wait is a permission's"),
     409: problem("The wait is gone or another session's (wait_resolved)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/proposals/read",
+  summary: "Mark a research's proposals waiting read (« J'ai lu »): the session no longer counts as waiting on the person for them; nothing is sent, each proposal is still settled as before",
+  request: { params: sessionParamsSchema },
+  responses: {
+    204: { description: "Kept by the proposals' keys" },
+    404: problem("No such session"),
+    409: problem("No proposal of the session waits (proposals_settled)"),
   },
 });
 

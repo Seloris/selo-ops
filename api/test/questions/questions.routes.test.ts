@@ -434,6 +434,64 @@ describe("questions", () => {
     });
   });
 
+  // sessions-live FR-154, `researcher` BR-05: « J'ai lu » on a research's proposals waiting.
+  describe("POST /v1/sessions/{id}/proposals/read", () => {
+    const waiting = (): Proposal => ({ kind: "idea", title: "Idée", text: "Une idée.", status: "waiting", settledAt: null, bugId: null });
+    const withProposals = async (count: number) => {
+      const row = buildQuestion({ projectId: id, agentSessionId: RESEARCHER, proposals: Array.from({ length: count }, waiting) });
+      await createQuestionRepository(ctx.db).insert(row);
+      return row;
+    };
+    const readProposals = (sessionId = RESEARCHER) => request(ctx.app).post(`/v1/sessions/${sessionId}/proposals/read`);
+    const listed = async () => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions.find((s) => s.id === RESEARCHER);
+
+    it("marks a research's proposals read, kept across reads, each still settled as before, nothing sent", async () => {
+      // Arrange
+      researcher({ id: "run-a" }, null);
+      const row = await withProposals(2);
+      expect(await listed()).toMatchObject({ pendingProposals: 2, isProposalsRead: false });
+
+      // Act
+      const res = await readProposals();
+
+      // Assert
+      expect(res.status).toBe(204);
+      for (const pass of [1, 2]) expect(await listed(), `read ${String(pass)}`).toMatchObject({ state: "turn-ended", pendingProposals: 2, isProposalsRead: true });
+      await settle(row.id, 0, false).expect(200);
+      expect(await listed()).toMatchObject({ pendingProposals: 1, isProposalsRead: true });
+      expect(ctx.launches).toHaveLength(0);
+    });
+
+    it("is unread again once a later turn brings a new proposal", async () => {
+      // Arrange
+      researcher({ id: "run-a" }, null);
+      await withProposals(1);
+      await readProposals().expect(204);
+
+      // Act
+      await withProposals(1);
+
+      // Assert
+      expect(await listed()).toMatchObject({ pendingProposals: 2, isProposalsRead: false });
+    });
+
+    it("refuses with 409 when no proposal of the session waits", async () => {
+      // Arrange
+      researcher({ id: "run-a" }, null);
+
+      // Act
+      const res = await readProposals();
+
+      // Assert
+      expect(res.status).toBe(409);
+      expect((res.body as ProblemDetails).code).toBe("proposals_settled");
+    });
+
+    it("returns 404 for an unknown session", async () => {
+      expect((await readProposals("nope")).status).toBe(404);
+    });
+  });
+
   describe("GET /v1/projects/{id}/questions", () => {
     it("lists one target's questions newest first, and every question of the project with kind=all", async () => {
       // Arrange

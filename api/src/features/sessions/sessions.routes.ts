@@ -110,6 +110,10 @@ export function sessionsRoutes({
     await sessions.readWait(params.id, params.stamp);
     res.status(204).end();
   });
+  router.post("/v1/sessions/:id/proposals/read", validate(byId), async (_req, res) => {
+    await sessions.readProposals(inputOf<typeof byId>(res).params.id);
+    res.status(204).end();
+  });
   router.delete("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {
     await sessions.unarchive(inputOf<typeof byId>(res).params.id);
     res.status(204).end();

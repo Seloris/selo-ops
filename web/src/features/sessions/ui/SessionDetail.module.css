@@ -453,6 +453,11 @@
   overflow-wrap: anywhere;
 }
 
+/* sessions-live FR-154: « J'ai lu » under a research's proposals waiting. */
+.readProposals {
+  margin-top: 8px;
+}
+
 .verdict {
   display: flex;
   flex-wrap: wrap;

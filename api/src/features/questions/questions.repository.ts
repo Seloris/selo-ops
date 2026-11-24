@@ -31,7 +31,7 @@ export interface QuestionRepository {
   // `ticket` BR-16: the last turn of its research read for a ticket update, and its answer with what that update did.
   followed(id: string, fields: Partial<Pick<Question, "sentFromRunId" | "answer">>): Promise<void>;
   // `researcher` BR-05: the answered questions with proposals.
-  listWithProposals(): Promise<Pick<Question, "projectId" | "agentSessionId" | "proposals">[]>;
+  listWithProposals(): Promise<Pick<Question, "id" | "projectId" | "agentSessionId" | "proposals">[]>;
   remove(id: string): Promise<void>;
   // The session ids of the old headless runs, kept out of the sessions outside selo (`session` BR-12).
   runSessionIds(): Promise<Set<string>>;
@@ -87,7 +87,7 @@ export function createQuestionRepository(db: Database): QuestionRepository {
     followed: async (id, fields) => {
       await db.update(questions).set(fields).where(eq(questions.id, id));
     },
-    listWithProposals: () => db.select({ projectId: questions.projectId, agentSessionId: questions.agentSessionId, proposals: questions.proposals }).from(questions).where(eq(questions.state, "answered")),
+    listWithProposals: () => db.select({ id: questions.id, projectId: questions.projectId, agentSessionId: questions.agentSessionId, proposals: questions.proposals }).from(questions).where(eq(questions.state, "answered")),
     remove: async (id) => {
       await db.delete(questions).where(eq(questions.id, id));
     },

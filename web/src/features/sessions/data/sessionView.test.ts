@@ -19,6 +19,7 @@ import {
   stateOf,
   groupSessions,
   isFinished,
+  isProposalsReadOf,
   isQuestionRead,
   isTodo,
   matches,
@@ -68,6 +69,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isResearch: false,
     isRecette: false,
     pendingProposals: 0,
+    isProposalsRead: false,
     isLanding: false,
     landingOf: null,
     landedBy: null,
@@ -1097,6 +1099,37 @@ describe("research and recette sessions (`researcher` BR-05, sessions-live FR-09
     expect(stateOf(done)).toBe("to-validate");
     expect(isTodo(done)).toBe(true);
     expect(countsOf([done]).todo).toBe(1);
+  });
+
+  it("leaves « À valider » and « à traiter » once its proposals are marked read (`session` BR-62), ranked with the turns ended", () => {
+    // Arrange
+    const read = buildSession({ id: "r-read", isResearch: true, state: "turn-ended", pendingProposals: 2, isProposalsRead: true });
+    const waiting = buildSession({ id: "r-wait", isResearch: true, state: "turn-ended", pendingProposals: 1, updatedAt: "2026-01-01T00:00:00.000Z" });
+
+    // Act / Assert
+    expect(stateOf(read)).toBe("turn-ended");
+    expect(isTodo(read)).toBe(false);
+    expect(countsOf([read, waiting]).todo).toBe(1);
+    expect(sortSessions([read, waiting]).map((s) => s.id)).toEqual(["r-wait", "r-read"]);
+  });
+
+  it("leaves « à traiter » once read whatever state « À valider » replaced, « Arrêtée » and « Commit à valider » included", () => {
+    // Arrange
+    const cases = [
+      buildSession({ isResearch: true, state: "stopped", isClosed: true, pendingProposals: 1, isProposalsRead: true }),
+      buildSession({ isResearch: true, state: "stopped", pendingProposals: 1, isProposalsRead: true }),
+      buildSession({ isResearch: true, state: "awaiting-commit", pendingProposals: 1, isProposalsRead: true }),
+      buildSession({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 1, isProposalsRead: true }),
+    ];
+
+    // Act / Assert
+    expect(cases.map((s) => [isProposalsReadOf(s), isTodo(s)])).toEqual([
+      [true, false],
+      [true, false],
+      [true, false],
+      [true, false],
+    ]);
+    expect(isProposalsReadOf(buildSession({ isResearch: true, state: "working", pendingProposals: 1, isProposalsRead: true }))).toBe(false);
   });
 
   it("keeps a research's other states over « À valider », and never pins it", () => {

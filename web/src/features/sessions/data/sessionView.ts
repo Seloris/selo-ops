@@ -18,10 +18,10 @@ type AgentFlags = "isBugMonitor" | "isDevAgent";
 
 // `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
 // ended, « En attente »; an error of its own stays « Arrêtée »; `researcher` BR-05: a research whose proposal waits,
-// « À valider » once its turn or its job is over.
-export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "isResearch" | "pendingProposals" | AgentFlags>): ShownState {
+// « À valider » once its turn or its job is over, until the person marks its proposals read (`session` BR-62).
+export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "isResearch" | "pendingProposals" | "isProposalsRead" | AgentFlags>): ShownState {
   const shown = agentOwnStateOf(s);
-  return s.isResearch && s.pendingProposals > 0 && VALIDATABLE.has(shown) ? "to-validate" : shown;
+  return s.isResearch && s.pendingProposals > 0 && !s.isProposalsRead && VALIDATABLE.has(shown) ? "to-validate" : shown;
 }
 
 // `researcher` BR-05: the states « À valider » replaces.
@@ -82,14 +82,18 @@ export const isClosedToValidate = (s: Pick<Session, "isClosed" | "isArchived" | 
 // `session` BR-61: « Attend ta réponse » on questions' waits the person all marked read (« J'ai lu »), no permission waiting.
 export const isQuestionRead = (s: Pick<Session, "state" | "waits">) =>
   s.state === "awaiting-answer" && s.waits.some((w) => w.kind === "question") && s.waits.every((w) => w.kind === "question" && w.isRead);
-export const isTodo = (s: Session) => (isOpen(s) || isClosedToValidate(s)) && bucketOf(stateOf(s)) === "todo" && !isQuestionRead(s);
+// `session` BR-62: a research « À valider » would read, its proposals waiting all marked read: out of « à traiter » even
+// when the state it shows instead (« Arrêtée », « Commit à valider ») would be.
+export const isProposalsReadOf = (s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "isResearch" | "pendingProposals" | "isProposalsRead" | AgentFlags>) =>
+  s.isResearch && s.pendingProposals > 0 && s.isProposalsRead && VALIDATABLE.has(agentOwnStateOf(s));
+export const isTodo = (s: Session) => (isOpen(s) || isClosedToValidate(s)) && bucketOf(stateOf(s)) === "todo" && !isQuestionRead(s) && !isProposalsReadOf(s);
 const isListed = (s: Session) => isOpen(s) || isClosedToValidate(s);
 
 // The age a row shows: since the archive for an archived session, since the last update otherwise.
 export const ageMs = (s: Session, now: number) => now - Date.parse(s.isArchived && s.archivedAt ? s.archivedAt : s.updatedAt);
 
-// `session` BR-61: a question marked read ranks as a turn ended, out of « à traiter ».
-const rankStateOf = (s: Session): ShownState => (isQuestionRead(s) ? "turn-ended" : stateOf(s));
+// `session` BR-61, BR-62: a question or a research's proposals marked read rank as a turn ended, out of « à traiter ».
+const rankStateOf = (s: Session): ShownState => (isQuestionRead(s) || isProposalsReadOf(s) ? "turn-ended" : stateOf(s));
 const compare = (a: Session, b: Session) => STATE_ORDER[rankStateOf(a)] - STATE_ORDER[rankStateOf(b)] || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 
 export const sortSessions = (list: Session[]) => [...list].sort(compare);

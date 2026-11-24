@@ -403,14 +403,15 @@ export function createQuestionService({
       return counts;
     },
 
-    // `researcher` BR-05: the research sessions whose proposals wait, with their count.
-    async pendingBySession(): Promise<Map<string, number>> {
-      const counts = new Map<string, number>();
+    // `researcher` BR-05: the research sessions whose proposals wait, each proposal keyed `{question id}:{index}`
+    // (`session` BR-62's read mark).
+    async pendingBySession(): Promise<Map<string, string[]>> {
+      const keys = new Map<string, string[]>();
       for (const q of await questions.listWithProposals()) {
-        const waiting = q.proposals.filter((p) => p.status === "waiting").length;
-        if (waiting > 0 && q.agentSessionId !== null) counts.set(q.agentSessionId, (counts.get(q.agentSessionId) ?? 0) + waiting);
+        const waiting = q.proposals.flatMap((p, i) => (p.status === "waiting" ? [`${q.id}:${String(i)}`] : []));
+        if (waiting.length > 0 && q.agentSessionId !== null) keys.set(q.agentSessionId, [...(keys.get(q.agentSessionId) ?? []), ...waiting]);
       }
-      return counts;
+      return keys;
     },
 
     // On the watch's tick: each question « En cours » settled when its reply is there; a question still « En file » (asked

@@ -762,6 +762,7 @@
   "sessions.wait.release": "Répondre dans Claude Code",
   "sessions.wait.read": "J'ai lu",
   "sessions.wait.readHint": "La session ne compte plus comme en attente de toi pour cette question ; tu peux toujours y répondre.",
+  "sessions.proposals.readHint": "La session ne compte plus comme en attente de toi pour ces propositions ; tu peux toujours les accepter ou les refuser.",
   "sessions.wait.released": "Relâchée · réponds dans Claude Code",
   "sessions.wait.resolved": "Déjà résolue : la session a eu sa réponse ailleurs, ou le délai est passé.",
   "sessions.wait.error.invalid": "La réponse ne correspond pas à la question : relis-la, puis renvoie-la.",

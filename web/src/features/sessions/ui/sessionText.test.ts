@@ -70,6 +70,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isResearch: false,
     isRecette: false,
     pendingProposals: 0,
+    isProposalsRead: false,
     isLanding: false,
     landingOf: null,
     landedBy: null,

@@ -1577,6 +1577,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/proposals/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a research's proposals waiting read (« J'ai lu »): the session no longer counts as waiting on the person for them; nothing is sent, each proposal is still settled as before */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kept by the proposals' keys */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No proposal of the session waits (proposals_settled) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/waits/{stamp}/answer": {
         parameters: {
             query?: never;
@@ -4976,6 +5030,7 @@ export interface components {
             isResearch: boolean;
             isRecette: boolean;
             pendingProposals: number;
+            isProposalsRead: boolean;
             isLanding: boolean;
             landingOf: string | null;
             landedBy: string | null;

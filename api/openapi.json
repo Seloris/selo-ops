@@ -516,6 +516,9 @@
             "type": "integer",
             "minimum": 0
           },
+          "isProposalsRead": {
+            "type": "boolean"
+          },
           "isLanding": {
             "type": "boolean"
           },
@@ -908,6 +911,7 @@
           "isResearch",
           "isRecette",
           "pendingProposals",
+          "isProposalsRead",
           "isLanding",
           "landingOf",
           "landedBy",
@@ -7132,6 +7136,47 @@
           },
           "409": {
             "description": "The wait is gone or another session's (wait_resolved)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/proposals/read": {
+      "post": {
+        "summary": "Mark a research's proposals waiting read (« J'ai lu »): the session no longer counts as waiting on the person for them; nothing is sent, each proposal is still settled as before",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Kept by the proposals' keys"
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No proposal of the session waits (proposals_settled)",
             "content": {
               "application/problem+json": {
                 "schema": {
