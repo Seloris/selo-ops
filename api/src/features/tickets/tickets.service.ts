@@ -71,6 +71,7 @@ export interface ReportedBug {
   researchId: string;
   text: string;
   reportedSessionId: string;
+  reportedProject: string | null;
   researchSessionId: string;
   fiche: { title: string; steps: string; expected: string; observed: string; where: string; evidence: string } | null;
   failure: string | null;
@@ -297,7 +298,8 @@ export function createTicketService({
       t.type === "bug"
         ? [
             f.description,
-            t.reportedSessionId && `Reported from the session ${t.reportedSessionId}: read it through Selo Ops (its entry and its conversation).`,
+            t.reportedSessionId &&
+              `Reported from the session ${t.reportedSessionId}${t.reportedProject ? ` of the project ${t.reportedProject}` : ""}: read it through Selo Ops (its entry and its conversation).`,
             f.steps && `Steps to reproduce:\n${f.steps}`,
             f.expected && `Expected: ${f.expected}`,
             f.observed && `Observed: ${f.observed}`,
@@ -470,6 +472,7 @@ export function createTicketService({
           source: { kind: "report", key: bug.researchId },
           researchSessionId: bug.researchSessionId,
           reportedSessionId: bug.reportedSessionId,
+          reportedProject: bug.reportedProject,
           history: [event("created", null, "accepted"), event("research", null, bug.researchSessionId), ...(bug.failure === null ? [] : [event("research_failed", null, bug.failure)])],
         });
         return { ...doc, next: doc.next + 1, entries: [...doc.entries, ticket] };

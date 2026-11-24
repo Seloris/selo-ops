@@ -25,7 +25,17 @@ const line = (label: string, text: string | null, max: number) => `${label}: ${c
 
 // `researcher` BR-07: the person's text, then the session as read at the report; each fact bounded, so that the first
 // prompt stays within a command line (`session` BR-43).
-export function bugReportPromptOf({ id, text, session }: { id: string; text: string; session: { id: string; name: string | null; request: string; folder: string; recap: string | null } }): string {
+export function bugReportPromptOf({
+  id,
+  text,
+  session,
+  project,
+}: {
+  id: string;
+  text: string;
+  session: { id: string; name: string | null; request: string; folder: string; recap: string | null };
+  project: { name: string; root: string };
+}): string {
   return [
     `Selo Ops: bug report ${id}.`,
     "",
@@ -33,6 +43,7 @@ export function bugReportPromptOf({ id, text, session }: { id: string; text: str
     text,
     "",
     `Session ${cut(session.id, 200)} (« ${cut(session.name ?? session.request, 300)} »)`,
+    line("Project", `${project.name} (${project.root})`, 600),
     line("Folder", session.folder, 500),
     line("Recap", session.recap, 1_500),
     "",

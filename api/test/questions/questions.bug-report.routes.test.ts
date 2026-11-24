@@ -12,7 +12,7 @@ import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
-import { API_URL, createTestContext } from "../setup.js";
+import { API_URL, BUG_MONITOR_ROOT, createTestContext } from "../setup.js";
 
 // `researcher` BR-07, BR-08, `ticket` BR-12, BR-06: a bug reported from a session, qualified by a bug research of its
 // own (a fake launcher here, never `claude`), that creates one « Bug · Accepté » ticket.
@@ -35,6 +35,8 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
   let root: string;
   let id: string;
+  let selo: string;
+  let seloId: string;
 
   beforeAll(async () => {
     ctx = await createTestContext({ replyStopPoll: { intervalMs: 5, attempts: 5 } });
@@ -44,7 +46,10 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     await ctx.reset();
     root = slash(ctx.code.repo("ledger-api"));
     id = rootKeyOf(root);
-    ctx.seed.project(buildProjectFile({ root }));
+    ctx.seed.project(buildProjectFile({ root, manifest: { name: "ledger-api" } }));
+    selo = slash(ctx.code.repo(BUG_MONITOR_ROOT));
+    seloId = rootKeyOf(selo);
+    ctx.seed.project(buildProjectFile({ root: selo, manifest: { name: "selo-ops" } }));
     ctx.seed.session(buildSessionFile({ sessionId: REPORTED, root, current: buildRun({ phase: "job-done", request: "Ajoute les remises", recap: { text: "Remises ajoutées." } }) }));
     await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
     ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7777", sessionId: RESEARCH }));
@@ -52,18 +57,18 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
 
   const report = (body: object, session = REPORTED) => request(ctx.app).post(`/v1/sessions/${session}/bug-report`).send(body);
   const rowOf = async (questionId: string) => (await ctx.db.select().from(questions).where(eq(questions.id, questionId)))[0];
-  const tickets = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body).tickets;
+  const tickets = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${seloId}/tickets`).expect(200)).body).tickets;
   // The research's session in the export, its turn in `run`, its last message of Claude `text`.
   const researchWith = (run: Partial<ExportRun>, text: string | null) => {
     const lines = text === null ? [] : [{ type: "assistant", timestamp: "2026-01-01T00:01:00.000Z", message: { id: "msg_bug", role: "assistant", content: [{ type: "text", text }] } }];
     const transcriptPath = ctx.seed.transcript("bug-research", RESEARCH, [{ type: "user", timestamp: "2026-01-01T00:00:30.000Z", message: { role: "user", content: "bug" } }, ...lines]);
-    ctx.seed.session(buildSessionFile({ sessionId: RESEARCH, root, transcriptPath, current: buildRun({ phase: "turn-ended", ...run }) }));
+    ctx.seed.session(buildSessionFile({ sessionId: RESEARCH, root: selo, transcriptPath, current: buildRun({ phase: "turn-ended", ...run }) }));
   };
   const reported = async (text = "Le total est faux") => questionSchema.parse((await report({ text }).expect(201)).body);
 
-  it("starts a bug research in the project's checkout: read-only, auto mode, on « Modèle du researcher », its instructions, the text and the session's facts", async () => {
+  it("starts a bug research in Selo Ops' base checkout: read-only, auto mode, on « Modèle du researcher », its instructions, the text and the session's facts", async () => {
     // Arrange
-    await request(ctx.app).put(`/v1/projects/${id}/agents/researcher`).send({ model: "haiku" }).expect(204);
+    await request(ctx.app).put(`/v1/projects/${seloId}/agents/researcher`).send({ model: "haiku" }).expect(204);
 
     // Act
     const res = await report({ text: "  Le total est faux  " });
@@ -71,10 +76,10 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     // Assert
     expect(res.status).toBe(201);
     const question = questionSchema.parse(res.body);
-    expect(question).toMatchObject({ projectId: id, state: "running", targetKind: "session", path: REPORTED, text: "Le total est faux", agentSessionId: RESEARCH });
+    expect(question).toMatchObject({ projectId: seloId, state: "running", targetKind: "session", path: REPORTED, text: "Le total est faux", agentSessionId: RESEARCH });
     expect(ctx.launches).toHaveLength(1);
     const [started] = ctx.launches;
-    expect(started).toMatchObject({ cwd: root, isAutoMode: true, model: "haiku", disallowedTools: READ_ONLY });
+    expect(started).toMatchObject({ cwd: selo, isAutoMode: true, model: "haiku", disallowedTools: READ_ONLY });
     const command = started?.command ?? "";
     expect(command.startsWith("Selo Ops' bug research instructions")).toBe(true);
     expect(command).toContain(`${API_URL}/v1/sessions/{id}/conversation`);
@@ -83,6 +88,7 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     expect(command).toContain("Le total est faux");
     expect(command).toContain(`Session ${REPORTED}`);
     expect(command).toContain("Ajoute les remises");
+    expect(command).toContain(`Project: ledger-api (${root})`);
     expect(command).toContain(`Folder: ${root}`);
     expect(command).toContain("Remises ajoutées.");
     expect(await rowOf(question.id)).toMatchObject({ isResearch: true });
@@ -134,6 +140,49 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     // Assert
     expect([res.status, (res.body as ProblemDetails).code]).toEqual([422, "session_outside_project"]);
     expect(ctx.launches).toEqual([]);
+  });
+
+  it("refuses with 422 while the export lists no project for Selo Ops' own checkout, starting nothing", async () => {
+    // Arrange: the export holds the reported session's project alone
+    await ctx.reset();
+    ctx.seed.project(buildProjectFile({ root, manifest: { name: "ledger-api" } }));
+    ctx.seed.session(buildSessionFile({ sessionId: REPORTED, root, current: buildRun({ phase: "job-done" }) }));
+    await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+
+    // Act
+    const res = await report({ text: "Bonjour" });
+
+    // Assert
+    expect([res.status, (res.body as ProblemDetails).code]).toEqual([422, "selo_ops_unknown"]);
+    expect(ctx.launches).toEqual([]);
+    expect(await ctx.db.select().from(questions)).toEqual([]);
+  });
+
+  it("still creates the ticket, naming no project, when the reported session's project is gone as the research ends", async () => {
+    // Arrange: the reported session read in a folder no project holds by the time the research replies
+    const question = await reported();
+    researchWith({ id: "run-b" }, reply({ reportId: question.id, ...FICHE }));
+    ctx.seed.session(buildSessionFile({ sessionId: REPORTED, root: slash(ctx.code.folder("loose")), current: buildRun({ phase: "job-done" }) }));
+
+    // Act
+    await ctx.watch().tick();
+
+    // Assert
+    expect(await tickets()).toMatchObject([{ title: FICHE.title, reportedSessionId: REPORTED, reportedProject: null }]);
+  });
+
+  it("creates the ticket in Selo Ops' own board, never in the reported session's project, naming that project", async () => {
+    // Arrange
+    const question = await reported();
+    researchWith({ id: "run-b" }, reply({ reportId: question.id, ...FICHE }));
+
+    // Act
+    await ctx.watch().tick();
+
+    // Assert
+    const ledger = ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body).tickets;
+    expect(ledger).toEqual([]);
+    expect(await tickets()).toMatchObject([{ type: "bug", status: "accepted", reportedSessionId: REPORTED, reportedProject: "ledger-api" }]);
   });
 
   it("refuses with 422 a session of the bug monitor", async () => {
@@ -203,6 +252,7 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
       rawText: "Le total est faux",
       source: { kind: "report", key: question.id },
       reportedSessionId: REPORTED,
+      reportedProject: "ledger-api",
       researchSessionId: RESEARCH,
       handedAt: null,
     });
@@ -214,7 +264,7 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
   it("waits for the research's first turn while its process is idle before its prompt, then creates the ticket from its reply", async () => {
     // Arrange: Claude Code lists the new background process, idle, before the export holds any run of it
     const question = await reported();
-    ctx.seed.running(buildRunningStatusFile({ sessionId: RESEARCH, kind: "bg", jobId: "bg-7777", status: "idle", cwd: root }));
+    ctx.seed.running(buildRunningStatusFile({ sessionId: RESEARCH, kind: "bg", jobId: "bg-7777", status: "idle", cwd: selo }));
 
     // Act
     await ctx.watch().tick();
@@ -284,7 +334,7 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     // Arrange
     const question = await reported();
     researchWith({ id: "run-b", phase: "working" }, null);
-    ctx.seed.running(buildRunningStatusFile({ sessionId: RESEARCH, kind: "bg", cwd: root }));
+    ctx.seed.running(buildRunningStatusFile({ sessionId: RESEARCH, kind: "bg", cwd: selo }));
     ctx.clock.set(new Date(ctx.clock.now().getTime() + TURN_TIMEOUT_MS).toISOString());
 
     // Act
@@ -299,13 +349,13 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     // Arrange
     const question = await reported();
     researchWith({ id: "run-b" }, reply({ reportId: question.id, ...FICHE }));
-    mkdirSync(join(root, ".planning"), { recursive: true });
-    writeFileSync(join(root, ".planning/tickets.json"), "{ not json");
+    mkdirSync(join(selo, ".planning"), { recursive: true });
+    writeFileSync(join(selo, ".planning/tickets.json"), "{ not json");
 
     // Act
     await ctx.watch().tick();
     const whileBroken = (await rowOf(question.id))?.state;
-    writeFileSync(join(root, ".planning/tickets.json"), JSON.stringify({ next: 1, tickets: [] }));
+    writeFileSync(join(selo, ".planning/tickets.json"), JSON.stringify({ next: 1, tickets: [] }));
     await ctx.watch().tick();
 
     // Assert
@@ -317,8 +367,8 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     // Arrange
     const question = await reported();
     researchWith({ id: "run-b" }, reply({ reportId: question.id, ...FICHE }));
-    mkdirSync(join(root, ".planning"), { recursive: true });
-    writeFileSync(join(root, ".planning/tickets.json"), "{ not json");
+    mkdirSync(join(selo, ".planning"), { recursive: true });
+    writeFileSync(join(selo, ".planning/tickets.json"), "{ not json");
     ctx.clock.set(new Date(ctx.clock.now().getTime() + TURN_TIMEOUT_MS + TICKET_RETRY_MS).toISOString());
 
     // Act
@@ -326,7 +376,7 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
 
     // Assert
     expect((await rowOf(question.id))?.state).not.toBe("running");
-    expect(readFileSync(join(root, ".planning/tickets.json"), "utf8")).toBe("{ not json");
+    expect(readFileSync(join(selo, ".planning/tickets.json"), "utf8")).toBe("{ not json");
   });
 
   it("hands the reported bug to the dev agent naming the reported session, so that it reads it through Selo Ops", async () => {
@@ -334,17 +384,17 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
     const question = await reported();
     researchWith({ id: "run-b" }, reply({ reportId: question.id, ...FICHE }));
     await ctx.watch().tick();
-    await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: "dev-agent", predecessors: [] } } });
+    await ctx.db.insert(appSettings).values({ key: "devAgents", value: { [seloId]: { sessionId: "dev-agent", predecessors: [] } } });
 
     // Act
-    await request(ctx.app).post(`/v1/projects/${id}/tickets/1/launch`).expect(200);
+    await request(ctx.app).post(`/v1/projects/${seloId}/tickets/1/launch`).expect(200);
 
     // Assert
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
     const work = (row?.value as Record<string, { work: { request: string } }[]>)["dev-agent"]?.[0]?.work.request ?? "";
-    expect(work).toContain(`session ${REPORTED}`);
+    expect(work).toContain(`session ${REPORTED} of the project ledger-api`);
     expect(work).toContain("through Selo Ops");
     expect(work).toContain("Reproduce it first");
-    expect(JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8"))).toMatchObject({ tickets: [{ status: "in_progress" }] });
+    expect(JSON.parse(readFileSync(join(selo, ".planning/tickets.json"), "utf8"))).toMatchObject({ tickets: [{ status: "in_progress" }] });
   });
 });

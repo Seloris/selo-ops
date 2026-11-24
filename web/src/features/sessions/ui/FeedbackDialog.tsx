@@ -18,7 +18,6 @@ export type FeedbackKind = "bug" | "other";
 // keeps it and its text, its reason under the button.
 export function FeedbackDialog({
   kind,
-  project,
   sessionTitle,
   isPending,
   error,
@@ -27,8 +26,7 @@ export function FeedbackDialog({
   onClose,
 }: {
   kind: FeedbackKind;
-  // « bug »: the project whose board gets the ticket, and the session joined.
-  project: string;
+  // « bug »: the session joined.
   sessionTitle: string;
   isPending: boolean;
   error: string | null;
@@ -73,7 +71,7 @@ export function FeedbackDialog({
         }}
       >
         <h2 id="feedback-dialog-title">{t(`sessions.feedback.${kind}.title`)}</h2>
-        <p className={styles.hint}>{isOther ? t("sessions.feedback.other.hint") : t("sessions.feedback.bug.hint", { project })}</p>
+        <p className={styles.hint}>{isOther ? t("sessions.feedback.other.hint") : t("sessions.feedback.bug.hint")}</p>
         {!isOther && <Card>{t("sessions.feedback.bug.attached", { title: sessionTitle })}</Card>}
         <Field label={t(`sessions.feedback.${kind}.label`)} error={null}>
           {(control) => (

@@ -761,7 +761,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   const sessionOf = (id: string) => SESSIONS.find((s) => s.id === id);
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
   await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER);
-  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING });
+  await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING });
   seedInstalledPlugins(folders.claudePluginsFile, ROOT);
   writeJson(dirname(folders.claudeSettingsFile), basename(folders.claudeSettingsFile), {
     model: "opus",

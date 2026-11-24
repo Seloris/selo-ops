@@ -5920,6 +5920,7 @@ export interface components {
             } | null;
             researchSessionId: string | null;
             reportedSessionId?: string | null;
+            reportedProject?: string | null;
             attachments?: components["schemas"]["AttachedFile"][];
             history: components["schemas"]["TicketEvent"][];
             isEstimating: boolean;

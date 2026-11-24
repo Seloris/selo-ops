@@ -80,6 +80,8 @@ export const ticketSchema = z
     researchSessionId: z.string().nullable(),
     // `ticket` BR-12: the session a bug was reported from; optional so that tickets stored before it still parse.
     reportedSessionId: z.string().nullable().optional(),
+    // `ticket` BR-12: the name of that session's project, the ticket living in Selo Ops' own; optional so that tickets stored before it still parse.
+    reportedProject: z.string().nullable().optional(),
     // `ticket` BR-14: its attached files; optional so that tickets stored before it still parse.
     attachments: z.array(attachedFileSchema).optional(),
     history: z.array(ticketEventSchema),

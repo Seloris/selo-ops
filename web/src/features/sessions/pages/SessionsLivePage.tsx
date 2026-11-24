@@ -766,11 +766,10 @@ export function SessionsLivePage() {
       showToast(toast);
     };
     if (kind === "bug") {
-      const project = projectOfFolder(s.folder, projectsQuery.data?.projects ?? [])?.name ?? projectName(s.projectId);
       bugReport.mutate(
         { id: s.id, text },
         {
-          onSuccess: () => sent({ title: bugReportToast(project) }),
+          onSuccess: () => sent({ title: bugReportToast() }),
           onError: (error) => fail(error instanceof ActionFailure ? bugReportErrorText(error.code, error.message) : errorText(error)),
         },
       );
@@ -1703,7 +1702,6 @@ export function SessionsLivePage() {
         <FeedbackDialog
           key={`${feedbackFor.kind}-${feedbackFor.session.id}`}
           kind={feedbackFor.kind}
-          project={projectOfFolder(feedbackFor.session.folder, projectsQuery.data?.projects ?? [])?.name ?? projectName(feedbackFor.session.projectId)}
           sessionTitle={titleText(feedbackFor.session)}
           isPending={feedbackSend?.sessionId === feedbackFor.session.id && feedbackSend.isPending}
           error={feedbackSend?.sessionId === feedbackFor.session.id ? feedbackSend.error : null}

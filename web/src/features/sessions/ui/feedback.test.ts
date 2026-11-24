@@ -25,8 +25,8 @@ describe("bugReportBlock (sessions-live FR-99)", () => {
     expect(bugReportBlock("Active le mode CLI dans Réglages", null)).toBe("Active le mode CLI dans Réglages");
   });
 
-  it("says a session no project holds has no board", () => {
-    expect(bugReportBlock(null, null)).toBe("Session hors projet : pas de Tableau où créer le bug");
+  it("says a session no project holds has no project to name", () => {
+    expect(bugReportBlock(null, null)).toBe("Session hors projet : le ticket ne pourrait nommer aucun projet");
   });
 
   it("is disabled with no reason while the projects are not read yet", () => {
@@ -35,8 +35,8 @@ describe("bugReportBlock (sessions-live FR-99)", () => {
 });
 
 describe("bugReportToast", () => {
-  it("names the board the ticket goes to", () => {
-    expect(bugReportToast("harbor")).toBe("Analyse du bug lancée : le ticket arrivera dans le Tableau de harbor");
+  it("names Selo Ops' board, where every bug ticket goes", () => {
+    expect(bugReportToast()).toBe("Analyse du bug lancée : le ticket arrivera dans le Tableau de Selo Ops");
   });
 });
 
@@ -59,8 +59,9 @@ describe("bugReportErrorText", () => {
     expect(bugReportErrorText("cli_launch_off", "")).toBe("Active le mode CLI dans Réglages");
     expect(bugReportErrorText("is_bug_monitor", "")).toBe("Le moniteur de bugs ne s’analyse pas lui-même.");
     expect(bugReportErrorText("not_found", "")).toBe("Cette session n’est plus dans la liste.");
-    expect(bugReportErrorText("session_outside_project", "")).toBe("Session hors projet : pas de Tableau où créer le bug");
+    expect(bugReportErrorText("session_outside_project", "")).toBe("Session hors projet : le ticket ne pourrait nommer aucun projet");
     expect(bugReportErrorText("agent_unnamed", "")).toBe("Claude Code n’a pas nommé la recherche qu’il démarrait : réessaie dans un instant");
+    expect(bugReportErrorText("selo_ops_unknown", "")).toBe("Selo Ops n’est pas dans l’export : pas de Tableau où créer le ticket");
   });
 
   it("says a failed start of the research as a launch does", () => {

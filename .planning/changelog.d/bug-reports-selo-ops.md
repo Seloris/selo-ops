@@ -1,0 +1,1 @@
+- Corrigé — Un retour de bug fait depuis une session crée désormais son ticket dans le Tableau de Selo Ops, quel que soit le projet de la session, qui reste nommé sur le ticket avec un lien vers elle.

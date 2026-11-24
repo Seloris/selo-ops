@@ -261,6 +261,7 @@ export function TicketDetail({
                   <Link className={styles.link} to={sessionLink(ticket.reportedSessionId)}>
                     {t("workbench.detail.session")}
                   </Link>
+                  {ticket.reportedProject != null && ` · ${ticket.reportedProject}`}
                 </dd>
               </>
             )}

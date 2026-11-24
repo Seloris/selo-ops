@@ -131,7 +131,7 @@ describe("bugReportPromptOf", () => {
     const huge = (c: string) => c.repeat(50_000);
 
     // Act
-    const prompt = `${bugResearchInstructionsOf({ apiUrl: API })}\n\n${bugReportPromptOf({ id: ID, text: "x".repeat(2000), session: { id: huge("i"), name: huge("n"), request: huge("r"), folder: huge("f"), recap: huge("c") } })}`;
+    const prompt = `${bugResearchInstructionsOf({ apiUrl: API })}\n\n${bugReportPromptOf({ id: ID, text: "x".repeat(2000), session: { id: huge("i"), name: huge("n"), request: huge("r"), folder: huge("f"), recap: huge("c") }, project: { name: huge("p"), root: huge("o") } })}`;
 
     // Assert
     expect(argLengthOf(prompt)).toBeLessThanOrEqual(FIRST_PROMPT_MAX);

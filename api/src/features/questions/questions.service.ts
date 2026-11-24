@@ -96,7 +96,7 @@ export function createQuestionService({
   clock,
 }: {
   questions: QuestionRepository;
-  projects: { questionTarget(id: string, path: string | null, isSpecs: boolean): QuestionTarget } & Pick<ProjectService, "projectIdsHolding" | "rootOf">;
+  projects: { questionTarget(id: string, path: string | null, isSpecs: boolean): QuestionTarget } & Pick<ProjectService, "projectIdsHolding" | "rootOf" | "launchTarget">;
   launches: Pick<LaunchService, "launch">;
   sessions: Pick<SessionService, "lastExchange" | "stop" | "list">;
   appSettings: { isCliLaunch(): Promise<boolean> };
@@ -169,12 +169,28 @@ export function createQuestionService({
     return toDto((await questions.find(question.id)) ?? question);
   };
 
+  // The project holding a folder, by its name and base checkout; null when none holds it.
+  const projectOf = (folder: string): { name: string; root: string } | null => {
+    const [projectId] = projects.projectIdsHolding([folder]);
+    if (projectId == null) return null;
+    const root = projects.rootOf(projectId);
+    return { name: projects.launchTarget(projectId, root).name, root };
+  };
+
   // `ticket` BR-12: a bug research's ticket, made before the research is settled; a tickets file that cannot be written
   // leaves the research running, tried again on the next tick (the ticket is created once however often it is tried),
   // until its project is gone or an hour past its turn's timeout: then it is settled without a ticket.
-  const reportTicket = (q: Question, fiche: ReportedBug["fiche"], failed: string | null, now: Date): boolean => {
+  const reportTicket = (q: Question, fiche: ReportedBug["fiche"], failed: string | null, now: Date, list: SessionsResponse): boolean => {
+    // shortcut: the reported session's project read from the list at settle time, null once the session left the export; keep it on the question if that matters.
+    const reported = list.sessions.find((s) => s.id === q.path);
+    let reportedProject: string | null = null;
     try {
-      tickets.reported(q.projectId, { researchId: q.id, text: q.text ?? "", reportedSessionId: q.path ?? "", researchSessionId: q.agentSessionId ?? "", fiche, failure: failed });
+      reportedProject = reported === undefined ? null : (projectOf(reported.folder)?.name ?? null);
+    } catch {
+      // The export changed under the lookup: a name to show is no reason to lose the ticket.
+    }
+    try {
+      tickets.reported(q.projectId, { researchId: q.id, text: q.text ?? "", reportedSessionId: q.path ?? "", reportedProject, researchSessionId: q.agentSessionId ?? "", fiche, failure: failed });
       return true;
     } catch (error) {
       const isFinal = error instanceof NotFoundError || now.getTime() - (q.startedAt ?? q.askedAt).getTime() >= TURN_TIMEOUT_MS + TICKET_RETRY_MS;
@@ -185,7 +201,7 @@ export function createQuestionService({
 
   // `question` BR-04, `researcher` BR-03, BR-07: the research's reply read once its turn ended, else a failure 15 minutes
   // in; a bug research's ticket created whatever its outcome.
-  const settle = async (q: Question, session: Session | undefined): Promise<boolean> => {
+  const settle = async (q: Question, session: Session | undefined, list: SessionsResponse): Promise<boolean> => {
     const now = clock.now();
     const startedAt = q.startedAt ?? q.askedAt;
     const isBug = q.targetKind === "session";
@@ -194,7 +210,7 @@ export function createQuestionService({
     if (!hasReplied) {
       if (now.getTime() - startedAt.getTime() < TURN_TIMEOUT_MS) return false;
       if (q.agentSessionId !== null) await quietly(sessions.stop(q.agentSessionId)).catch((error: unknown) => console.error("research not stopped:", messageOf(error)));
-      if (isBug && !reportTicket(q, null, "timeout", now)) return false;
+      if (isBug && !reportTicket(q, null, "timeout", now, list)) return false;
       await questions.finish(q.id, failure("timeout", null, now));
       return true;
     }
@@ -230,7 +246,7 @@ export function createQuestionService({
     if (isBug) {
       const bug = bugReplySchema.safeParse(json);
       const fiche = bug.success && bug.data.reportId === q.id ? bug.data : null;
-      if (!reportTicket(q, fiche, fiche === null ? failed : null, now)) return false;
+      if (!reportTicket(q, fiche, fiche === null ? failed : null, now, list)) return false;
       await questions.finish(q.id, fiche === null ? failure(failed, session.error, now) : answered(fiche.title, []));
       return true;
     }
@@ -269,22 +285,24 @@ export function createQuestionService({
       return insertAndStart(projectId, { targetKind: "project", path: null, preset: null, text: input.text, isResearch: true });
     },
 
-    // `researcher` BR-07: a bug research on a session of the export but the bug monitor, in the checkout of the project
-    // holding its folder, its prompt the session as read now; a launch that fails or names no session keeps nothing, so
-    // that the person sends it again.
+    // `researcher` BR-07: a bug research on a session of the export but the bug monitor, in Selo Ops' base checkout, where
+    // its ticket goes whatever the session's project (`ticket` BR-12), its prompt the session as read now; a launch that
+    // fails or names no session keeps nothing, so that the person sends it again.
     async reportBug(sessionId: string, text: string): Promise<QuestionDto> {
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
       const session = (await sessions.list()).sessions.find((s) => s.id === sessionId && !s.isOutsideSelo && s.flow !== "launch");
       if (session === undefined) throw new NotFoundError("Session", sessionId);
       if (session.isBugMonitor) throw new BusinessRuleError("is_bug_monitor", "The bug monitor's sessions are not reported");
-      const [projectId] = projects.projectIdsHolding([session.folder]);
-      if (projectId == null) throw new BusinessRuleError("session_outside_project", "No project holds the session's folder");
+      const project = projectOf(session.folder);
+      if (project === null) throw new BusinessRuleError("session_outside_project", "No project holds the session's folder");
+      const own = seloOps();
+      if (own === null) throw new BusinessRuleError("selo_ops_unknown", "The export lists no project for Selo Ops' own checkout");
       const id = randomUUID();
-      const command = `${bugResearchInstructionsOf({ apiUrl })}\n\n${bugReportPromptOf({ id, text, session })}`;
-      const launched = await launches.launch(projectId, { folder: projects.rootOf(projectId), command, title: cut(text, 2_000), isAutoMode: true }, { agent: "researcher", disallowedTools: READ_ONLY });
+      const command = `${bugResearchInstructionsOf({ apiUrl })}\n\n${bugReportPromptOf({ id, text, session, project })}`;
+      const launched = await launches.launch(own.id, { folder: projects.rootOf(own.id), command, title: cut(text, 2_000), isAutoMode: true }, { agent: "researcher", disallowedTools: READ_ONLY });
       if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the bug research without naming its session");
       const question: Question = {
-        ...newQuestion(id, projectId, { targetKind: "session", path: session.id, preset: null, text, isResearch: true }),
+        ...newQuestion(id, own.id, { targetKind: "session", path: session.id, preset: null, text, isResearch: true }),
         state: "running",
         agentSessionId: launched.sessionId,
         startedAt: clock.now(),
@@ -356,7 +374,7 @@ export function createQuestionService({
       return {
         async tick(list: SessionsResponse): Promise<void> {
           try {
-            for (const q of await questions.listRunning()) await settle(q, list.sessions.find((s) => s.id === q.agentSessionId));
+            for (const q of await questions.listRunning()) await settle(q, list.sessions.find((s) => s.id === q.agentSessionId), list);
             for (const q of await questions.listQueued()) await start(q);
           } catch (error) {
             console.error("questions failed:", messageOf(error));

@@ -73,11 +73,12 @@ export async function seedQuestions(db: Database, now: number, projectId: string
 }
 
 // `researcher` BR-07, `ticket` BR-12: a bug reported from a session, its research done and its « Bug · Accepté » ticket
-// with its links, beside a report whose research still runs.
-export async function seedBugReports(db: Database, now: number, project: { id: string; root: string }, sessions: { reported: string; done: string; running: string }): Promise<void> {
+// with its links (made before tickets went to Selo Ops' own project, left where they are), beside a report whose research
+// still runs, in Selo Ops' own project where its ticket goes.
+export async function seedBugReports(db: Database, now: number, project: { id: string; root: string }, seloOpsId: string, sessions: { reported: string; done: string; running: string }): Promise<void> {
   const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000);
-  const report = (text: string, agentSessionId: string, askedAgo: number, answer: string | null): Question => ({
-    id: randomUUID(), projectId: project.id, targetKind: "session", path: sessions.reported, preset: null, text, error: null, errorDetail: null,
+  const report = (text: string, agentSessionId: string, askedAgo: number, answer: string | null, projectId = project.id): Question => ({
+    id: randomUUID(), projectId, targetKind: "session", path: sessions.reported, preset: null, text, error: null, errorDetail: null,
     model: answer === null ? null : DEMO_MODEL, durationMs: answer === null ? null : 240_000, ...columnsOf(null), runSessionId: null, isResearch: true,
     agentSessionId, sentFromRunId: null, startedAt: at(askedAgo), proposals: [], askedAt: at(askedAgo),
     state: answer === null ? "running" : "answered", answer, answeredAt: answer === null ? null : at(askedAgo - 240),
@@ -85,7 +86,7 @@ export async function seedBugReports(db: Database, now: number, project: { id: s
   const done = report("Le tri des arrêts revient à l'ordre alphabétique après un rafraîchissement", sessions.done, 3 * 3600, "Le tri des arrêts se perd au rafraîchissement");
   const repo = createQuestionRepository(db);
   await repo.insert(done);
-  await repo.insert(report("La carte reste vide hors connexion", sessions.running, 120, null));
+  await repo.insert(report("La carte reste vide hors connexion", sessions.running, 120, null, seloOpsId));
   const created = at(3 * 3600 - 240).toISOString();
   const ticket: StoredTicket = {
     id: 1, type: "bug", status: "accepted", isStatusManual: false, title: done.answer ?? "",

@@ -19,8 +19,8 @@ export function bugReportBlock(off: string | null, project: { name: string } | n
   return project === null ? t("sessions.feedback.bug.outsideProject") : null;
 }
 
-// sessions-live FR-99: the toast of a bug research started, naming the board its ticket goes to.
-export const bugReportToast = (project: string) => t("sessions.feedback.bug.sent", { project });
+// sessions-live FR-99: the toast of a bug research started, naming the board its ticket goes to: Selo Ops' own (`ticket` BR-12).
+export const bugReportToast = () => t("sessions.feedback.bug.sent");
 
 // sessions-live FR-147, `session` BR-24: « Faire un autre retour »'s first prompt, the origin session named first so that a
 // text starting with a dash never reads as an option of Claude Code.
@@ -34,6 +34,7 @@ const ERRORS: Record<string, MessageKey> = {
   cli_launch_off: "sessions.new.cliOff",
   session_outside_project: "sessions.feedback.bug.outsideProject",
   agent_unnamed: "sessions.feedback.error.unnamed",
+  selo_ops_unknown: "sessions.feedback.error.seloOpsUnknown",
 };
 // The research's launch failing: said as a launch says it, Claude Code's words after.
 const LAUNCH_FAILURES = new Set(["claude_not_found", "launch_failed", "launch_timeout"]);

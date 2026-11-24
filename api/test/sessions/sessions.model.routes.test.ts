@@ -156,11 +156,11 @@ describe("the model of a launched session", () => {
       expect(modelOfLast()).toBe("sonnet");
     });
 
-    it("starts the bug monitor on its own model, and a bug report's research on « Modèle du researcher »", async () => {
+    it("starts the bug monitor on its own model, and a bug report's research on Selo Ops' « Modèle du researcher »", async () => {
       // Arrange
       await save({ bugMonitor: true, sessionModel: "sonnet" });
       await setAgentModel(seloOpsId, "bugMonitor", null).expect(204);
-      await setAgentModel(ledgerId, "researcher", "haiku").expect(204);
+      await setAgentModel(seloOpsId, "researcher", "haiku").expect(204);
       const watch = ctx.watch();
 
       // Act

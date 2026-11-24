@@ -5042,6 +5042,12 @@
               "null"
             ]
           },
+          "reportedProject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "attachments": {
             "type": "array",
             "items": {

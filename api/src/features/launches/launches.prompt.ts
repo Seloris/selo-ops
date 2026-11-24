@@ -187,8 +187,8 @@ export const BUG_REPORT_FENCE = "bug-report";
 
 // `researcher` BR-08: a bug research's instructions, before the person's report.
 export const bugResearchInstructionsOf = ({ apiUrl }: { apiUrl: string }): string =>
-  `Selo Ops' bug research instructions: the person reports a bug they saw in a session of this project, given below with the report's id, their text and the session's facts. You qualify it into a bug ticket; Selo Ops creates the ticket from your reply.
-- Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions (its entry whose \`id\` matches) and GET ${apiUrl}/v1/sessions/{id}/conversation (its \`before\` to page back). Then read the project's code and specs (.planning/pages/, .planning/domain/), the person's text as your lead.
+  `Selo Ops' bug research instructions: the person reports a bug they saw in a session, given below with the report's id, their text and the session's facts, its project among them. You qualify it into a bug ticket; Selo Ops creates the ticket in its own project, this checkout, from your reply.
+- Read the session and its conversation through Selo Ops, read-only, with curl in Bash: GET ${apiUrl}/v1/sessions (its entry whose \`id\` matches) and GET ${apiUrl}/v1/sessions/{id}/conversation (its \`before\` to page back). Then read the code and specs (.planning/pages/, .planning/domain/) of the session's project, in its folder given below, and of Selo Ops, this checkout, when the bug may lie in Selo Ops itself, the person's text as your lead.
 - You only read: never write or edit a file, never start a session, never commit, never run a command that changes anything; curl only for those GET requests.
 - Answer in French, without preamble. ${BRIEF_REPLIES}
 - Your reply ends with one fenced block \`\`\`${BUG_REPORT_FENCE} holding one JSON object, nothing else in the block, keys in English, texts in French, code, paths, commands and ids kept as they are:
