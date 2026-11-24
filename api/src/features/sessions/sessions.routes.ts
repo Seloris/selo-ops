@@ -19,6 +19,7 @@ const queued = { params: sessionParamsSchema, body: queuedReplyBodySchema };
 const queuedItem = { params: queuedReplyParamsSchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
+const waitRead = { params: waitParamsSchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 const logo = { body: projectLogoChangeSchema };
 
@@ -102,6 +103,11 @@ export function sessionsRoutes({
   router.post("/v1/sessions/:id/waits/:stamp/answer", validate(answer), (_req, res) => {
     const { params, body } = inputOf<typeof answer>(res);
     sessions.answerWait(params.id, params.stamp, body);
+    res.status(204).end();
+  });
+  router.post("/v1/sessions/:id/waits/:stamp/read", validate(waitRead), async (_req, res) => {
+    const { params } = inputOf<typeof waitRead>(res);
+    await sessions.readWait(params.id, params.stamp);
     res.status(204).end();
   });
   router.delete("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {

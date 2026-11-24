@@ -20,3 +20,7 @@
 .resolved {
   color: var(--text-muted);
 }
+
+.read {
+  margin-top: 8px;
+}

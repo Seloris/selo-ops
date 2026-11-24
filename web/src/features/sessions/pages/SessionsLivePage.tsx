@@ -74,6 +74,7 @@ import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useReplyQueue } from "../data/useReplyQueue.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
+import { useReadWaitMutation } from "../data/useReadWaitMutation.ts";
 import { isResolvedCode, sentOutcomeOf, type WaitOutcome } from "../ui/waits.ts";
 import type { WaitAnswers } from "../ui/WaitList.tsx";
 import { isQueueable, replyBlockText, replyErrorText, replyOptions } from "../ui/reply.ts";
@@ -210,6 +211,7 @@ export function SessionsLivePage() {
   // sessions-live FR-126: the one « Répondre » field unfolded on the page, folded once its reply is sent.
   const [inlineReplyKey, setInlineReplyKey] = useState<string | null>(null);
   const answerWait = useAnswerWaitMutation();
+  const readWait = useReadWaitMutation();
   // sessions-live FR-75: what became of each wait answered here, by its stamp, until it goes.
   const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, WaitOutcome>>(new Map());
   const unarchive = useUnarchiveSessionMutation();
@@ -703,6 +705,9 @@ export function SessionsLivePage() {
           },
         );
       },
+      // sessions-live FR-152: « J'ai lu », a failure shown as a toast.
+      readingStamp: readWait.isPending ? readWait.variables.stamp : null,
+      onRead: (stamp: string) => readWait.mutate({ id: s.id, stamp }, { onError: failed }),
     };
   };
 

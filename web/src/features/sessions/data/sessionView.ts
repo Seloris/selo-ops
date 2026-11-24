@@ -79,13 +79,18 @@ export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
 // sessions-live FR-06, FR-137: a closed research whose proposal waits stays among the open sessions, out of « Fermées ».
 export const isClosedToValidate = (s: Pick<Session, "isClosed" | "isArchived" | "pendingProposals">) => s.isClosed && !s.isArchived && s.pendingProposals > 0;
 // `session` BR-04; a research done (closed) whose proposal waits is « à traiter » too (`researcher` BR-05).
-export const isTodo = (s: Session) => (isOpen(s) || isClosedToValidate(s)) && bucketOf(stateOf(s)) === "todo";
+// `session` BR-61: « Attend ta réponse » on questions' waits the person all marked read (« J'ai lu »), no permission waiting.
+export const isQuestionRead = (s: Pick<Session, "state" | "waits">) =>
+  s.state === "awaiting-answer" && s.waits.some((w) => w.kind === "question") && s.waits.every((w) => w.kind === "question" && w.isRead);
+export const isTodo = (s: Session) => (isOpen(s) || isClosedToValidate(s)) && bucketOf(stateOf(s)) === "todo" && !isQuestionRead(s);
 const isListed = (s: Session) => isOpen(s) || isClosedToValidate(s);
 
 // The age a row shows: since the archive for an archived session, since the last update otherwise.
 export const ageMs = (s: Session, now: number) => now - Date.parse(s.isArchived && s.archivedAt ? s.archivedAt : s.updatedAt);
 
-const compare = (a: Session, b: Session) => STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+// `session` BR-61: a question marked read ranks as a turn ended, out of « à traiter ».
+const rankStateOf = (s: Session): ShownState => (isQuestionRead(s) ? "turn-ended" : stateOf(s));
+const compare = (a: Session, b: Session) => STATE_ORDER[rankStateOf(a)] - STATE_ORDER[rankStateOf(b)] || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 
 export const sortSessions = (list: Session[]) => [...list].sort(compare);
 
@@ -264,8 +269,8 @@ function treesOf(
   const rankOf = (rows: Session[]) =>
     rows
       .filter((r) => !r.isArchived)
-      .map(stateOf)
-      .reduce((best, state) => (STATE_ORDER[state] < STATE_ORDER[best] ? state : best), stateOf(rows[0]!));
+      .map(rankStateOf)
+      .reduce((best, state) => (STATE_ORDER[state] < STATE_ORDER[best] ? state : best), rankStateOf(rows[0]!));
   const ranked = trees
     .map((rows) => ({
       rows,

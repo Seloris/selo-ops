@@ -71,6 +71,7 @@ describe("waits of the export", () => {
           at: wait.at,
           isWaiting: true,
           waitUntil: wait.waitUntil,
+          isRead: false,
           questions: [
             { question: "Which colour?", header: "Colour", options: [{ label: "Blue", description: "The brand's" }, { label: "Red", description: null }], multiSelect: false },
           ],
@@ -576,6 +577,80 @@ describe("waits of the export", () => {
         const wait = buildPendingFile();
         await invalid(wait.stamp, { answers: { "Which colour?": "   " } }, wait);
       });
+    });
+  });
+
+  describe("POST /v1/sessions/:id/waits/:stamp/read", () => {
+    const read = (sessionId: string, stamp: string) => request(ctx.app).post(`/v1/sessions/${sessionId}/waits/${stamp}/read`);
+
+    it("marks a question read, kept across reads, the state, the question and the hook's wait untouched", async () => {
+      // Arrange
+      const wait = buildPendingFile();
+      const file = exported("working", wait);
+
+      // Act
+      const res = await read(file.sessionId, wait.stamp);
+
+      // Assert
+      expect(res.status).toBe(204);
+      for (const pass of [1, 2]) {
+        const session = await only();
+        expect(session, `read ${String(pass)}`).toMatchObject({ state: "awaiting-answer", question: "Which colour?" });
+        expect(session.waits[0]).toMatchObject({ stamp: wait.stamp, isRead: true, isWaiting: true });
+      }
+      expect(ctx.written.answer(wait.stamp)).toBeNull();
+    });
+
+    it("marks a read-only question read too", async () => {
+      // Arrange
+      const wait = buildPendingFile({ waiting: false, waitUntil: null });
+      const file = exported("working", wait);
+
+      // Act
+      const res = await read(file.sessionId, wait.stamp);
+
+      // Assert
+      expect(res.status).toBe(204);
+    });
+
+    it("leaves a later question of the session unread", async () => {
+      // Arrange
+      const first = buildPendingFile({ at: at(1_000) });
+      const later = buildPendingFile({ at: at(2_000) });
+      const file = exported("working", first, later);
+
+      // Act
+      await read(file.sessionId, first.stamp);
+
+      // Assert
+      expect((await only()).waits.map((w) => [w.stamp, w.isRead])).toEqual([
+        [first.stamp, true],
+        [later.stamp, false],
+      ]);
+    });
+
+    it("refuses a permission's wait (400)", async () => {
+      const wait = permission();
+      const file = exported("working", wait);
+      expect((await read(file.sessionId, wait.stamp)).status).toBe(400);
+      expect((await only()).waits[0]?.isRead).toBe(false);
+    });
+
+    it.each([
+      ["has no pending file", () => ({ sessionId: exported("working").sessionId, stamp: buildPendingFile().stamp })],
+      [
+        "is another session's",
+        () => {
+          const wait = buildPendingFile();
+          exported("working", wait);
+          return { sessionId: exported("working").sessionId, stamp: wait.stamp };
+        },
+      ],
+    ])("refuses a wait that %s (409 wait_resolved)", async (_case, arrange) => {
+      const { sessionId, stamp } = arrange();
+      const res = await read(sessionId, stamp);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("wait_resolved");
     });
   });
 });

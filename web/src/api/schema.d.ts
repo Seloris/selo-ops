@@ -1523,6 +1523,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/waits/{stamp}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a question's wait read (« J'ai lu »): the session no longer counts as waiting on the person for it; nothing is written to the export, the hook still waits */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    stamp: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kept by its stamp */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The stamp is no UUID, or the wait is a permission's */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The wait is gone or another session's (wait_resolved) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/waits/{stamp}/answer": {
         parameters: {
             query?: never;
@@ -5087,6 +5142,7 @@ export interface components {
             isWaiting: boolean;
             /** Format: date-time */
             waitUntil: string | null;
+            isRead: boolean;
             questions: {
                 question: string;
                 header: string | null;

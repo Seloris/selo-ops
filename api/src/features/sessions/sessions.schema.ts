@@ -103,6 +103,8 @@ export const sessionWaitSchema = z
     isWaiting: z.boolean(),
     // When the hook stops waiting; null when it never waited (phone mode off), past once the deadline passed.
     waitUntil: z.iso.datetime().nullable(),
+    // `session` BR-61: a question the person marked read (« J'ai lu »); always false for a permission.
+    isRead: z.boolean(),
     // `question` only: its 1 to 4 questions.
     questions: z
       .array(
@@ -721,6 +723,18 @@ registry.registerPath({
     409: problem("The agent is switched off (agent_disabled), or « Lancer les sessions en CLI » is off (cli_launch_off)"),
     502: problem("Claude Code failed to stop or start the session"),
     504: problem("Claude Code did not answer within 30 s"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/waits/{stamp}/read",
+  summary: "Mark a question's wait read (« J'ai lu »): the session no longer counts as waiting on the person for it; nothing is written to the export, the hook still waits",
+  request: { params: waitParamsSchema },
+  responses: {
+    204: { description: "Kept by its stamp" },
+    400: problem("The stamp is no UUID, or the wait is a permission's"),
+    409: problem("The wait is gone or another session's (wait_resolved)"),
   },
 });
 

@@ -1034,6 +1034,9 @@
             ],
             "format": "date-time"
           },
+          "isRead": {
+            "type": "boolean"
+          },
           "questions": {
             "type": [
               "array",
@@ -1110,6 +1113,7 @@
           "at",
           "isWaiting",
           "waitUntil",
+          "isRead",
           "questions",
           "toolName",
           "summary",
@@ -7087,6 +7091,56 @@
           },
           "504": {
             "description": "Claude Code did not answer within 30 s",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/waits/{stamp}/read": {
+      "post": {
+        "summary": "Mark a question's wait read (« J'ai lu »): the session no longer counts as waiting on the person for it; nothing is written to the export, the hook still waits",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "stamp",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Kept by its stamp"
+          },
+          "400": {
+            "description": "The stamp is no UUID, or the wait is a permission's",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The wait is gone or another session's (wait_resolved)",
             "content": {
               "application/problem+json": {
                 "schema": {

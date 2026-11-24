@@ -4,7 +4,7 @@ import type { Session, SessionState } from "../../sessions/data/sessionView.ts";
 import { DONE_MS, desktopInvoke, desktopMode, doneEndsAt, lookOf, noticesOf, switchDesktopMode, todoCount } from "./desktop.ts";
 
 // Only what these rules read; the rest of a session does not matter here.
-const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => ({ id, state, isClosed: false, isArchived: false, ...extra }) as Session;
+const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => ({ id, state, isClosed: false, isArchived: false, waits: [], ...extra }) as Session;
 const choice = (over: Partial<NotifyChoice>): NotifyChoice => ({ ...EMPTY_CHOICE, ...over });
 
 describe("desktopInvoke", () => {

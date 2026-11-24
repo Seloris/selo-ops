@@ -22,6 +22,7 @@ const buildWait = (overrides: Partial<SessionWait> = {}): SessionWait => ({
   at: "2026-11-16T09:55:00.000Z",
   isWaiting: true,
   waitUntil: "2026-11-16T10:08:12.000Z",
+  isRead: false,
   questions: [question()],
   toolName: null,
   summary: null,

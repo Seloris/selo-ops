@@ -19,6 +19,7 @@ import {
   stateOf,
   groupSessions,
   isFinished,
+  isQuestionRead,
   isTodo,
   matches,
   worktreeOf,
@@ -613,6 +614,54 @@ describe("isFinished", () => {
 
     // Assert
     expect(finished).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+describe("a question marked read (`session` BR-61)", () => {
+  const wait = (kind: "question" | "permission", isRead: boolean, stamp: string): Session["waits"][number] => ({
+    stamp,
+    kind,
+    agentId: null,
+    at: "2026-11-16T09:55:00.000Z",
+    isWaiting: true,
+    waitUntil: "2026-11-16T10:08:12.000Z",
+    isRead,
+    questions: kind === "question" ? [{ question: "Which colour?", header: null, options: [], multiSelect: false }] : null,
+    toolName: null,
+    summary: null,
+    description: null,
+  });
+
+  it("is no longer « à traiter » once every question's wait is read", () => {
+    const session = buildSession({ state: "awaiting-answer", waits: [wait("question", true, "a")] });
+    expect([isQuestionRead(session), isTodo(session)]).toEqual([true, false]);
+  });
+
+  it("groups by status with the turns ended, its block counting it in no « à traiter »", () => {
+    // Arrange
+    const sessions = [buildSession({ id: "read", state: "awaiting-answer", waits: [wait("question", true, "a")] }), buildSession({ id: "commit", state: "awaiting-commit" })];
+
+    // Act
+    const blocks = groupSessions(sessions, "status", { projectIds: null, search: "" }, byId);
+
+    // Assert
+    expect(blocks.map((b) => [b.key, ids(b.sessions), b.todoCount])).toEqual([
+      ["todo", ["commit"], 1],
+      ["rest", ["read"], 0],
+    ]);
+  });
+
+  it("stays « à traiter » while a question is unread, a permission waits, or the question has no wait", () => {
+    const cases = [
+      buildSession({ state: "awaiting-answer", waits: [wait("question", true, "a"), wait("question", false, "b")] }),
+      buildSession({ state: "awaiting-answer", waits: [wait("question", true, "a"), wait("permission", false, "b")] }),
+      buildSession({ state: "awaiting-answer", waits: [] }),
+    ];
+    expect(cases.map((s) => [isQuestionRead(s), isTodo(s)])).toEqual([
+      [false, true],
+      [false, true],
+      [false, true],
+    ]);
   });
 });
 

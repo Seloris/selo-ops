@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { z } from "zod";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
 import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
@@ -11,7 +12,7 @@ import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile,
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
-import { AGENT_RESUME_TITLE, API_URL_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, launchLineOf, relaysSchema } from "./sessions.orchestrators.js";
+import { AGENT_RESUME_TITLE, API_URL_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, launchLineOf, relaysSchema, storeOf } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
@@ -199,13 +200,14 @@ const isPassed = (wait: PendingFile, file: SessionFile | undefined) => {
     && (later(r.since) || (r.usage?.prompts ?? []).some((p) => later(p.at)) || r.trail.some((t) => t.phase !== "working" && later(t.at))));
 };
 
-const toWait = (wait: PendingFile, now: number): SessionWait => ({
+const toWait = (wait: PendingFile, now: number, readStamps: ReadonlySet<string>): SessionWait => ({
   stamp: wait.stamp,
   kind: wait.kind,
   agentId: wait.agentId ?? null,
   at: wait.at,
   isWaiting: isHeld(wait, now),
   waitUntil: wait.waitUntil ?? null,
+  isRead: wait.kind === "question" && readStamps.has(wait.stamp),
   questions:
     wait.kind === "question"
       ? (wait.questions ?? []).map((q) => ({
@@ -255,6 +257,11 @@ interface FoundSession {
 const stopRefusalOf = (session: FoundSession, stop: SessionStop | undefined) =>
   session.isClosed ? "session_closed" : session.link?.origin !== "cli" ? "not_cli_session" : isStoppedOn(stop, session.runId) ? "already_stopped" : session.link.jobId === null ? "no_job_id" : null;
 
+// `session` BR-61: the questions' waits the person marked read, by stamp, oldest first.
+const READ_WAITS_KEY = "readWaits";
+const READ_WAITS_MAX = 500;
+const readWaitsSchema = z.array(z.string());
+
 // `session` BR-23: how long an open run reads « En cours » with no live process and no write to its export file.
 export const DEAD_RUN_MS = 10 * 60_000;
 
@@ -285,6 +292,8 @@ function toSession(
   isRelayAnswered = false,
   // `session` BR-28: the folder of a closed session exists, asked only when nothing else refuses the reply.
   isFolderPresent: () => boolean = () => false,
+  // `session` BR-61: the stamps of the questions the person marked read.
+  readStamps: ReadonlySet<string> = new Set(),
 ): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "slot" | "autoCompactWindow" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
@@ -373,7 +382,7 @@ function toSession(
     canArchive: !isArchived,
     question,
     permissionTool: waitSummary ?? permissionWait?.tool ?? null,
-    waits: waits.map((w) => toWait(w, now)),
+    waits: waits.map((w) => toWait(w, now, readStamps)),
     pendingCommit: current.pendingCommit ? { subject: current.pendingCommit.subject, body: current.pendingCommit.body ?? "" } : null,
     error: current.error ?? null,
     recap: current.recap?.text ?? null,
@@ -668,7 +677,7 @@ export function createSessionService({
   questionRuns: { runSessionIds(): Promise<Set<string>> };
   // Resumes a CLI session with a reply (`session` BR-29).
   launcher: Pick<SessionLauncher, "resume">;
-  appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read">;
+  appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "write">;
   // `session` BR-33: the waits' pending files read at answer time, and the answers written.
   waitFiles: WaitFiles;
   // sessions-live FR-97: the repositories' run slots, read-only (`project` BR-05).
@@ -806,12 +815,15 @@ export function createSessionService({
     await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now(), archivedWith });
   };
 
+  const readWaits = storeOf(appSettings, READ_WAITS_KEY, readWaitsSchema, []);
+
   const service = {
     async list(): Promise<SessionsResponse> {
       const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
       // `project` BR-10: a session in a removed folder keeps the project, branch and repository its project file names.
       const projects = [...presentProjects, ...goneProjects];
       const now = clock.now().getTime();
+      const readStamps = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_WAITS_KEY)).data ?? []);
       const pendingOf = new Map<string, PendingFile[]>();
       for (const wait of [...pending].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) pendingOf.set(wait.sessionId, [...(pendingOf.get(wait.sessionId) ?? []), wait]);
       // A session with no run yet holds no request: nothing to show.
@@ -941,6 +953,7 @@ export function createSessionService({
             file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
             isRelayAnswered,
             () => existsSync(file.root),
+            readStamps,
           ));
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
@@ -1086,6 +1099,16 @@ export function createSessionService({
         throw new ConflictError("wait_resolved", "The wait is answered, gone, not held by its hook or past its deadline");
       }
       waitFiles.write(answerOf(wait, body));
+    },
+
+    // sessions-live FR-152, `session` BR-61: « J'ai lu » on a question's wait, kept by its stamp; nothing written to the
+    // export, the hook still waits. A read-only wait counts: Claude Code's dialog may hold it.
+    async readWait(id: string, stamp: string): Promise<void> {
+      const wait = waitFiles.pending(stamp);
+      if (wait === null || wait.sessionId !== id) throw new ConflictError("wait_resolved", "The wait is gone or another session's");
+      if (wait.kind !== "question") throw new ValidationError({ stamp: ["Only a question's wait is marked read"] });
+      // shortcut: the latest READ_WAITS_MAX stamps kept, never pruned against the export; enough while waits go within hours.
+      await readWaits((stamps) => (stamps.includes(stamp) ? stamps : [...stamps, stamp].slice(-READ_WAITS_MAX)));
     },
 
     async unarchive(id: string): Promise<void> {
