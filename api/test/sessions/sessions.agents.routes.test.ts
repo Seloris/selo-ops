@@ -158,6 +158,42 @@ describe("agents", () => {
       expect(await read("devAgentApiUrls")).toEqual({ [AGENT_ID]: API_URL });
     });
 
+    // `session` BR-28: a resume whose job ended at once leaves the export on the stopped run, no prompt in it.
+    it("switched on again after a resume that never showed, resumes the stopped dev agent once 2 minutes passed, no API restart", async () => {
+      // Arrange
+      await devAgent();
+      await toggle(ledgerId, "devAgent", false).expect(204);
+      await toggle(ledgerId, "devAgent", true).expect(204);
+      await toggle(ledgerId, "devAgent", true).expect(204);
+      const whileReplied = ctx.resumes.length;
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+
+      // Act
+      await toggle(ledgerId, "devAgent", true).expect(204);
+
+      // Assert
+      expect(whileReplied).toBe(1);
+      expect(ctx.resumes.map((r) => r.sessionId)).toEqual([AGENT_ID, AGENT_ID]);
+    });
+
+    it("switched on again after a resume that never showed, resumes the stopped bug monitor once 2 minutes passed", async () => {
+      // Arrange
+      const watch = ctx.watch();
+      await watch.tick();
+      await vi.waitFor(async () => expect(await read("bugMonitorState")).toMatchObject({ sessionId: AGENT_ID }));
+      file(AGENT_ID, seloOps, "stopped");
+      await toggle(seloOpsId, "bugMonitor", true).expect(204);
+      const sent = ctx.resumes.length;
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+
+      // Act
+      await toggle(seloOpsId, "bugMonitor", true).expect(204);
+
+      // Assert
+      expect(sent).toBe(1);
+      expect(ctx.resumes).toHaveLength(2);
+    });
+
     it("switched on again, starts a dev agent never launched", async () => {
       // Arrange
       file(CHILD_ID, ledger, "working");

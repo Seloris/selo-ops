@@ -169,6 +169,8 @@ const isLandingRunning = (s: Session) => s.isLanding && !s.isArchived && !s.isCl
 const REPLY_STATES = new Set<Session["state"]>(["awaiting-commit", "turn-ended", "job-done", "stopped"]);
 const WORKING_STATES = new Set<Session["state"]>(["working", "starting", "start-blocked"]);
 const WAITING_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission"]);
+// `session` BR-28: how long a reply holds its run while the export shows neither its prompt nor a new run.
+const REPLY_LANDING_MS = 2 * 60_000;
 
 // `session` BR-28: a live process holds the session outside the background (the desktop app, a terminal), or a reply
 // already went to its current run.
@@ -780,12 +782,13 @@ export function createSessionService({
   // the first one resumed, the export still showing the run it answered until the new one starts.
   const replying = new Set<string>();
   // shortcut: in memory, lost when the API restarts; a reply then goes through while the new run has not shown yet.
-  const repliedRun = new Map<string, { runId: string; at: number }>();
+  const repliedRun = new Map<string, { runId: string; at: number; isCopy: boolean }>();
   // An answer to a turn ended on a question goes on in the run it answered: its prompt, once the export shows it, lifts
-  // the run's reply.
+  // the run's reply. A reply whose run never shows (its job ended at once or never took the prompt) lifts after
+  // REPLY_LANDING_MS, so that the session takes a reply again; a copy's never (BR-29).
   const isRepliedTo = (id: string, runId: string, prompts: readonly { at: string | null }[] = []) => {
     const replied = repliedRun.get(id);
-    return replied?.runId === runId && !prompts.some((p) => p.at !== null && Date.parse(p.at) > replied.at);
+    return replied?.runId === runId && (replied.isCopy || clock.now().getTime() - replied.at < REPLY_LANDING_MS) && !prompts.some((p) => p.at !== null && Date.parse(p.at) > replied.at);
   };
   // `session` BR-40: the runs of children archived on their « Job done »; shortcut: in memory, a restart forgets them,
   // harmless since only a state change seen by the watch archives.
@@ -1015,7 +1018,8 @@ export function createSessionService({
       try {
         const listed = (await service.list()).sessions.find((s) => s.id === id);
         // The list lifts the run's reply once its prompt shows (`isRepliedTo`): only then does a second one go.
-        if (repliedRun.get(id)?.runId === runId && listed?.replyBlock !== null) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
+        // A kept agent's successor with no run yet is not listed: its own reply's hold read directly.
+        if (repliedRun.get(id)?.runId === runId && (listed === undefined ? isRepliedTo(id, runId) : listed.replyBlock !== null)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
         // `bug-monitor` BR-11, `dev-agent` BR-05: the monitor or a dev agent Claude Code went on in after a `/clear` gets its
         // events before its first run.
         const isKept =
@@ -1060,8 +1064,9 @@ export function createSessionService({
         }
         // An unknown session id (its job's state file unread) is no copy: the status file gives the new job id once seen.
         // A copy ends the run's replies and drops the reply's stop, so that a session is never resumed into copies again (BR-29).
-        repliedRun.set(id, { runId, at: repliedAt });
-        if (resumed.sessionId !== null && resumed.sessionId !== id) {
+        const isCopy = resumed.sessionId !== null && resumed.sessionId !== id;
+        repliedRun.set(id, { runId, at: repliedAt, isCopy });
+        if (resumed.sessionId !== null && isCopy) {
           await stops.removeBeforeReply(id);
           throw new AppError(502, "reply_copy", resumed.sessionId);
         }

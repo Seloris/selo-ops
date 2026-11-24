@@ -316,6 +316,27 @@ describe("dev agent", () => {
       expect(ctx.resumes[0]!.prompt.startsWith(EVENTS_TITLE)).toBe(true);
       expect(ctx.resumes[0]!.prompt).toContain(CHILD_ID);
     });
+
+    // `session` BR-28: the successor's job ended at once, no run ever shown.
+    it("takes a reply again 2 minutes after one to the successor before its first run that never showed", async () => {
+      // Arrange
+      const successor = "6d2f8a14-9c3e-4b75-a1d0-e8f4b2c79a36";
+      const { watch, dev } = await start("working");
+      clear(successor);
+      move(dev, "turn-ended", { status: "ended" });
+      await watch.tick();
+      const send = () => request(ctx.app).post(`/v1/sessions/${successor}/reply`).send({ prompt: "Continue", runId: "no-run-yet" });
+      await send().expect(204);
+      const second = await send();
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+
+      // Act
+      const res = await send();
+
+      // Assert
+      expect((second.body as { code: string }).code).toBe("reply_in_progress");
+      expect(res.status).toBe(204);
+    });
   });
 
   describe("its events", () => {

@@ -602,7 +602,28 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(await ctx.db.select().from(sessionStops)).toEqual([]);
     expect(await only()).toMatchObject({ isClosed: true, canReply: false, replyBlock: "replied" });
     expect(codeOf(await reply(file.sessionId, { prompt: "Continue", runId: run.id }))).toBe("reply_in_progress");
+    ctx.clock.set(new Date(ctx.clock.now().getTime() + 10 * 60_000));
+    expect(await only()).toMatchObject({ replyBlock: "replied" });
     expect(ctx.resumes).toHaveLength(1);
+  });
+
+  // The fake resume leaves the export on the run it answered: a job that ended at once, the prompt never shown.
+  it("lifts a reply whose run shows neither its prompt nor a new run after 2 minutes, and takes another one", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle("stopped");
+    await reply(file.sessionId, { prompt: "Continue", runId: run.id }).expect(204);
+    ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000 - 1));
+    const before = await only();
+    ctx.clock.set(new Date(ctx.clock.now().getTime() + 1));
+
+    // Act
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(before).toMatchObject({ canReply: false, replyBlock: "replied" });
+    expect(res.status).toBe(204);
+    expect(ctx.resumes).toHaveLength(2);
   });
 
   it("drops its own stop once the resume went, so a run the export goes on with reads its own phase, never « Arrêtée »", async () => {
