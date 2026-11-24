@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, PendingFile } from "../../src/features/sessions/sessions.export.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
-import { buildPendingFile, buildRun, buildRunningStatusFile, buildSessionFile } from "../factories.js";
+import { buildPendingFile, buildRun, buildRunningStatusFile, buildRunUsage, buildSessionFile, buildTokens } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
 // The questions and permissions the selo-feed hook writes into the export (`session` BR-30, BR-31), and Selo Ops' answer
@@ -228,6 +228,90 @@ describe("waits of the export", () => {
       expect(session.waits).toMatchObject([{ isWaiting: false, waitUntil: at(570_000) }]);
     });
 
+    // Ticket #145: the question answered by a prompt typed in Claude Code instead of the dialog, then the turn ended with
+    // its footer; the hook's pending file still says it waits, before its deadline.
+    const passedRun = (overrides: Partial<ExportRun> = {}) =>
+      buildRun({
+        phase: "job-done",
+        since: at(0),
+        usage: buildRunUsage({ prompts: [{ at: at(0), calls: 2, tokens: buildTokens() }, { at: at(48_000), calls: 3, tokens: buildTokens() }] }),
+        trail: [
+          { at: at(0), skill: null, step: null, substep: null, phase: "working" },
+          { at: at(82_000), skill: null, step: null, substep: null, phase: "job-done" },
+        ],
+        ...overrides,
+      });
+    const passed = (run: ExportRun, wait: PendingFile) => {
+      const file = buildSessionFile({ current: run });
+      ctx.seed.session(file);
+      ctx.seed.pending({ ...wait, sessionId: file.sessionId });
+      ctx.clock.set(at(90_000));
+      return file;
+    };
+
+    it.each([
+      ["question", buildPendingFile({ at: at(35_966), waitUntil: at(605_966) })],
+      ["permission", permission({ at: at(35_966), waitUntil: at(605_966) })],
+    ] as const)("drops a waiting %s the session went past, a prompt then the turn's end after it", async (_, wait) => {
+      // Arrange
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      passed(passedRun(), wait);
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "job-done", question: null, permissionTool: null, waits: [], canReply: true, replyBlock: null });
+    });
+
+    it("drops a waiting question once a later prompt shows, the turn still at work", async () => {
+      // Arrange
+      passed(passedRun({ phase: "working", trail: [{ at: at(0), skill: null, step: null, substep: null, phase: "working" }] }), buildPendingFile({ at: at(35_966), waitUntil: at(605_966) }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "working", question: null, waits: [] });
+    });
+
+    it.each([
+      ["a turn's end alone", passedRun({ usage: buildRunUsage({ prompts: [{ at: at(0), calls: 2, tokens: buildTokens() }] }) })],
+      ["a new main run", passedRun({ since: at(48_000), usage: buildRunUsage({ prompts: [{ at: at(48_000), calls: 2, tokens: buildTokens() }] }), trail: [] })],
+    ] as const)("drops a waiting question the session went past by %s", async (_, run) => {
+      // Arrange
+      passed(run, buildPendingFile({ at: at(35_966), waitUntil: at(605_966) }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ question: null, waits: [] });
+      expect(session.state).not.toBe("awaiting-answer");
+    });
+
+    it("keeps a subagent's waiting question past a later prompt and turn end, a background one may still wait", async () => {
+      // Arrange
+      passed(passedRun(), buildPendingFile({ agentId: "agent-7", at: at(35_966), waitUntil: at(605_966) }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "awaiting-answer", waits: [{ agentId: "agent-7", isWaiting: true }] });
+    });
+
+    it("keeps a waiting question asked after the run's last prompt and turn end", async () => {
+      // Arrange
+      passed(passedRun({ phase: "working" }), buildPendingFile({ at: at(85_000), waitUntil: at(655_000) }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ state: "awaiting-answer", question: "Which colour?" });
+    });
+
     it("hides a wait past its deadline once nothing else holds the session", async () => {
       // Arrange
       exported("turn-ended", buildPendingFile());
@@ -383,6 +467,14 @@ describe("waits of the export", () => {
         const wait = buildPendingFile();
         const file = exported("working", wait);
         ctx.clock.set(at(570_000));
+        await refused(file.sessionId, wait.stamp);
+      });
+
+      it("when the session went past the wait, a prompt typed after it", async () => {
+        const wait = buildPendingFile({ at: at(1_000) });
+        const file = buildSessionFile({ current: buildRun({ usage: buildRunUsage({ prompts: [{ at: at(0), calls: 1, tokens: buildTokens() }, { at: at(2_000), calls: 1, tokens: buildTokens() }] }) }) });
+        ctx.seed.session(file);
+        ctx.seed.pending({ ...wait, sessionId: file.sessionId });
         await refused(file.sessionId, wait.stamp);
       });
 

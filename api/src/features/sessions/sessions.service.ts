@@ -190,6 +190,15 @@ function replyBlockOf(isArchived: boolean, state: Session["state"], hold: ReplyH
 // `session` BR-30: « en attente » while its hook waits and its deadline, by the API's clock, is still ahead.
 const isHeld = (wait: PendingFile, now: number) => wait.waiting && wait.waitUntil != null && Date.parse(wait.waitUntil) > now;
 
+// `session` BR-30: a main run's wait the session went past (a prompt typed instead of the dialog's answer, a turn's end) is
+// gone, though its hook's file still says it waits; a subagent's is left as it is, a background one may still wait.
+const isPassed = (wait: PendingFile, file: SessionFile | undefined) => {
+  const at = Date.parse(wait.at);
+  const later = (iso: string | null | undefined) => iso != null && Date.parse(iso) > at;
+  return !wait.agentId && file !== undefined && [...file.runs, ...(file.current ? [file.current] : [])].some((r) => !r.agentId
+    && (later(r.since) || (r.usage?.prompts ?? []).some((p) => later(p.at)) || r.trail.some((t) => t.phase !== "working" && later(t.at))));
+};
+
 const toWait = (wait: PendingFile, now: number): SessionWait => ({
   stamp: wait.stamp,
   kind: wait.kind,
@@ -925,7 +934,7 @@ export function createSessionService({
               // A reply kept as the run's « Action suivante » outlives `repliedRun` across a restart (sessions-live FR-89).
               isReplied: isRepliedTo(file.sessionId, current.id, current.usage?.prompts) || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
             },
-            pendingOf.get(file.sessionId) ?? [],
+            (pendingOf.get(file.sessionId) ?? []).filter((w) => !isPassed(w, file)),
             now,
             inBackground.has(file.sessionId),
             launchedNextOf.get(file.sessionId) ?? [],
@@ -1072,7 +1081,8 @@ export function createSessionService({
     // checked and written with no await between them, so a second answer sent meanwhile finds the first one's file.
     answerWait(id: string, stamp: string, body: WaitAnswerBody): void {
       const wait = waitFiles.pending(stamp);
-      if (wait === null || wait.stamp !== stamp || wait.sessionId !== id || !isHeld(wait, clock.now().getTime()) || waitFiles.hasAnswer(stamp)) {
+      if (wait === null || wait.stamp !== stamp || wait.sessionId !== id || !isHeld(wait, clock.now().getTime()) || waitFiles.hasAnswer(stamp)
+        || isPassed(wait, opsExport.read().sessions.find((s) => s.sessionId === id))) {
         throw new ConflictError("wait_resolved", "The wait is answered, gone, not held by its hook or past its deadline");
       }
       waitFiles.write(answerOf(wait, body));
