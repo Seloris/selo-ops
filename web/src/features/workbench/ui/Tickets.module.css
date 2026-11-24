@@ -78,17 +78,18 @@
   padding-left: 36px;
 }
 
-/* The columns keep a readable width and scroll sideways when the board is narrow (a detail open beside it). */
+/* The columns keep a readable width and scroll sideways when the board is narrow (a detail open beside it); the grid's
+   tracks come from the folded columns, set inline. */
 .board {
   display: grid;
-  grid-template-columns: repeat(5, minmax(180px, 1fr)) 40px;
   gap: 10px;
   align-items: start;
   overflow-x: auto;
 }
 
-.board[data-archive-open] {
-  grid-template-columns: repeat(6, minmax(180px, 1fr));
+/* A folded column shows its strip on a wide screen; its section is kept for the phone's chips. */
+.column[data-folded] {
+  display: none;
 }
 
 .column,
@@ -153,6 +154,10 @@
 
 .add:hover {
   background: var(--surface-2);
+}
+
+.add + .add {
+  margin-left: 0;
 }
 
 .add svg {
@@ -838,12 +843,10 @@ a.ticketSession:hover {
     border-color: var(--text-muted);
   }
 
-  .board,
-  .board[data-archive-open] {
+  .board {
     display: block;
     overflow: visible;
   }
-
   .column,
   .folded {
     display: none;

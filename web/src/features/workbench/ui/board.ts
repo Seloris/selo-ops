@@ -19,6 +19,20 @@ export const DRAG_COLUMNS: ReadonlySet<TicketStatus> = new Set(["new", "accepted
 // FR-42: « Livré » shows its newest three first.
 export const DONE_SHOWN = 3;
 
+// FR-56: « À trier » and « Livré » fold on the person's toggle, remembered in this browser.
+export const FOLDED_COLUMNS_KEY = "selo-ops/workbench/columns-folded";
+const FOLDABLE: readonly TicketStatus[] = ["new", "done"];
+
+export const parseFoldedColumns = (value: unknown): TicketStatus[] =>
+  Array.isArray(value) ? FOLDABLE.filter((status) => value.includes(status)) : [];
+
+export const toggleColumn = (folded: readonly TicketStatus[], status: TicketStatus): TicketStatus[] =>
+  folded.includes(status) ? folded.filter((s) => s !== status) : [...folded, status];
+
+// The board's grid: a folded column takes a narrow strip, the others share the width.
+export const boardTemplate = (folded: ReadonlySet<TicketStatus>): string =>
+  COLUMNS.map((status) => (folded.has(status) ? "40px" : "minmax(180px, 1fr)")).join(" ");
+
 export interface Card {
   // The address's key: the ticket's number, `e:{worktree}` or `pr:{sha}` for a card of its own (BR-08).
   key: string;

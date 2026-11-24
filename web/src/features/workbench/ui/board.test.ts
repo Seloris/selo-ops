@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionsOf, cardsOf, columnOf, filterCards, selectedKeyOf, typeCounts, type Ticket } from "./board.ts";
+import { actionsOf, boardTemplate, cardsOf, columnOf, filterCards, parseFoldedColumns, selectedKeyOf, toggleColumn, typeCounts, type Ticket } from "./board.ts";
 import type { LandingEntry } from "./workbenchView.ts";
 import type { components } from "../../../api/schema.d.ts";
 
@@ -102,5 +102,24 @@ describe("actionsOf (workbench FR-48)", () => {
     const [card] = cardsOf([ticket({ type: "dev", ...handed })], [entry("w", "s-1")], []);
     expect(card?.status).toBe("ready");
     expect(card === undefined ? null : actionsOf(card)).toEqual([]);
+  });
+});
+
+describe("folded columns (FR-56)", () => {
+  it("keeps only « À trier » and « Livré » from what the browser stored", () => {
+    expect(parseFoldedColumns(["new", "done", "archived", 3, "new"])).toEqual(["new", "done"]);
+    expect(parseFoldedColumns(null)).toEqual([]);
+    expect(parseFoldedColumns("new")).toEqual([]);
+  });
+
+  it("toggles one column, leaving the other", () => {
+    expect(toggleColumn(["done"], "new")).toEqual(["done", "new"]);
+    expect(toggleColumn(["done", "new"], "done")).toEqual(["new"]);
+  });
+
+  it("gives a folded column a narrow strip in the grid", () => {
+    const wide = "minmax(180px, 1fr)";
+    expect(boardTemplate(new Set(["new", "archived"]))).toBe(["40px", wide, wide, wide, wide, "40px"].join(" "));
+    expect(boardTemplate(new Set())).toBe(Array(6).fill(wide).join(" "));
   });
 });

@@ -1963,6 +1963,8 @@
   "workbench.ticket.moreDone": "Voir plus ({count})",
   "workbench.ticket.unfoldArchive": "Déplier « Archivé »",
   "workbench.ticket.foldArchive": "Replier « Archivé »",
+  "workbench.ticket.fold": "Replier « {label} »",
+  "workbench.ticket.unfold": "Déplier « {label} »",
   "workbench.ticket.status.new": "À trier",
   "workbench.ticket.status.accepted": "Accepté",
   "workbench.ticket.status.in_progress": "En cours",

@@ -1,10 +1,26 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { ArchiveIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, ChevronRightIcon, PlusIcon, RobotIcon, SearchIcon, TrashIcon } from "../../../shared/ui/icons.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
-import { columnOf, COLUMNS, DONE_SHOWN, DRAG_COLUMNS, isStalled, TICKET_TYPES, typeCounts, type Card, type TicketStatus, type TicketType } from "./board.ts";
+import {
+  boardTemplate,
+  columnOf,
+  COLUMNS,
+  DONE_SHOWN,
+  DRAG_COLUMNS,
+  FOLDED_COLUMNS_KEY,
+  isStalled,
+  parseFoldedColumns,
+  TICKET_TYPES,
+  toggleColumn,
+  typeCounts,
+  type Card,
+  type TicketStatus,
+  type TicketType,
+} from "./board.ts";
 import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
 import { sizeBadge } from "./todoView.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
@@ -17,7 +33,7 @@ export const columnLabel = (status: TicketStatus) => t(`workbench.ticket.status.
 
 // `workbench` FR-42 to FR-45: the board, its filters and search, its columns (« Archivé » folded at the right, « Livré »
 // its newest three then « Voir plus »), a card dragged between « À trier », « Accepté » and « Archivé ». Below 640 px one
-// column at a time, chosen in the status chips, « À trier » first.
+// column at a time, chosen in the status chips, « À trier » first. FR-56: « À trier » and « Livré » fold into a strip.
 export function TicketBoard({
   cards,
   shown,
@@ -67,6 +83,14 @@ export function TicketBoard({
   onDelete(card: Card): void;
 }) {
   const [isArchiveOpen, setArchiveOpen] = useState(false);
+  // FR-56: « À trier » and « Livré » folded by the person, remembered in this browser.
+  const [foldedColumns, setFoldedColumns] = useState(() => parseFoldedColumns(readStored(FOLDED_COLUMNS_KEY)));
+  const folded = new Set<TicketStatus>(isArchiveOpen ? foldedColumns : [...foldedColumns, "archived"]);
+  const toggleFold = (status: TicketStatus) => {
+    const next = toggleColumn(foldedColumns, status);
+    setFoldedColumns(next);
+    writeStored(FOLDED_COLUMNS_KEY, next);
+  };
   const [isDoneOpen, setDoneOpen] = useState(false);
   const [phoneColumn, setPhoneColumn] = useState<TicketStatus>("new");
   const [dragOver, setDragOver] = useState<TicketStatus | null>(null);
@@ -174,21 +198,46 @@ export function TicketBoard({
   const column = (status: TicketStatus) => {
     const all = columnOf(shown, status);
     const list = status === "done" && !isDoneOpen ? all.slice(0, DONE_SHOWN) : all;
-    if (status === "archived" && !isArchiveOpen && phoneColumn !== "archived")
-      return (
-        <button key={status} type="button" className={styles.folded} title={t("workbench.ticket.unfoldArchive")} onClick={() => setArchiveOpen(true)} {...dropProps(status)} data-over={dragOver === status || undefined}>
-          <ArchiveIcon />
-          <span className={styles.vertical}>{t("workbench.ticket.columnCount", { label: columnLabel(status), count: all.length })}</span>
-        </button>
-      );
-    return (
-      <section key={status} className={styles.column} aria-label={columnLabel(status)} data-phone-active={phoneColumn === status || undefined} data-over={dragOver === status || undefined} {...dropProps(status)}>
+    const isFolded = folded.has(status);
+    const unfoldLabel = status === "archived" ? t("workbench.ticket.unfoldArchive") : t("workbench.ticket.unfold", { label: columnLabel(status) });
+    const foldLabel = t("workbench.ticket.fold", { label: columnLabel(status) });
+    // A folded column shows its strip; its section stays for the phone's chips (FR-45), hidden on a wide screen.
+    const strip = isFolded && (
+      <button
+        key={`${status}-strip`}
+        type="button"
+        className={styles.folded}
+        title={unfoldLabel}
+        onClick={() => (status === "archived" ? setArchiveOpen(true) : toggleFold(status))}
+        {...dropProps(status)}
+        data-over={dragOver === status || undefined}
+      >
+        {status === "archived" ? <ArchiveIcon /> : <ChevronRightIcon />}
+        <span className={styles.vertical}>{t("workbench.ticket.columnCount", { label: columnLabel(status), count: all.length })}</span>
+      </button>
+    );
+    return [
+      strip,
+      <section
+        key={status}
+        className={styles.column}
+        aria-label={columnLabel(status)}
+        data-folded={isFolded || undefined}
+        data-phone-active={phoneColumn === status || undefined}
+        data-over={dragOver === status || undefined}
+        {...dropProps(status)}
+      >
         <header className={styles.columnHead}>
           {columnLabel(status)}
           <span className={styles.count}>{all.length}</span>
           {(status === "new" || status === "accepted") && (
             <button type="button" className={styles.add} title={t("workbench.ticket.newIn", { label: columnLabel(status) })} aria-label={t("workbench.ticket.newIn", { label: columnLabel(status) })} onClick={() => onNew(status)}>
               <PlusIcon />
+            </button>
+          )}
+          {(status === "new" || status === "done") && (
+            <button type="button" className={styles.add} title={foldLabel} aria-label={foldLabel} onClick={() => toggleFold(status)}>
+              <BackIcon />
             </button>
           )}
           {status === "archived" && (
@@ -213,8 +262,8 @@ export function TicketBoard({
             {!isDoneOpen && all.length > DONE_SHOWN ? t("workbench.ticket.moreDone", { count: all.length - DONE_SHOWN }) : t("workbench.landed.more")}
           </button>
         )}
-      </section>
-    );
+      </section>,
+    ];
   };
 
   return (
@@ -241,7 +290,7 @@ export function TicketBoard({
           </button>
         ))}
       </div>
-      <div className={styles.board} data-archive-open={isArchiveOpen || undefined}>
+      <div className={styles.board} style={{ gridTemplateColumns: boardTemplate(folded) }}>
         {COLUMNS.map(column)}
       </div>
       <button type="button" className={styles.fab} aria-label={t("workbench.ticket.new")} title={t("workbench.ticket.new")} onClick={onNewEntry}>
