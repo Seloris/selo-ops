@@ -10,5 +10,6 @@ export const sessionsKeys = {
   diff: (id: string, file: string) => [...sessionsKeys.all, "diff", id, file] as const,
   screen: (id: string) => [...sessionsKeys.all, "screen", id] as const,
   conversation: (id: string) => [...sessionsKeys.all, "conversation", id] as const,
+  queue: (id: string) => [...sessionsKeys.all, "queue", id] as const,
   conversationPage: (id: string, before: number) => [...sessionsKeys.all, "conversation", id, "before", before] as const,
 };

@@ -1,0 +1,118 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Clock } from "../../shared/clock.js";
+import { ConflictError, NotFoundError } from "../../shared/errors.js";
+import type { AttachmentService } from "../attachments/attachments.service.js";
+import { MAX_ATTACHMENTS } from "../attachments/attachments.schema.js";
+import type { AppSettingsRepository } from "../settings/settings.repository.js";
+import { messageOf, storeOf } from "./sessions.orchestrators.js";
+import type { SessionStopRepository } from "./sessions.repository.js";
+import { QUEUED_MAX, queuedReplySchema, type QueuedReply, type QueuedReplyBody, type SessionsResponse } from "./sessions.schema.js";
+import type { SessionService } from "./sessions.service.js";
+
+// `session` BR-59: the messages the person typed while a session works, kept across restarts, sent together as its
+// reply on the watch's tick once its turn ends.
+
+const KEY = "queuedReplies";
+const storeSchema = z.record(z.string(), z.array(queuedReplySchema));
+// A failed send is tried again a minute later, never on every tick.
+const RETRY_MS = 60_000;
+
+export function createReplyQueue({
+  appSettings,
+  sessions,
+  stops,
+  attachments,
+  clock,
+}: {
+  appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
+  sessions: Pick<SessionService, "list" | "reply">;
+  stops: Pick<SessionStopRepository, "list">;
+  attachments: Pick<AttachmentService, "referencesOf">;
+  clock: Clock;
+}) {
+  const store = storeOf(appSettings, KEY, storeSchema, {});
+  // A session with no message left leaves the store.
+  const update = (change: (queue: Record<string, QueuedReply[]>) => Record<string, QueuedReply[]>) =>
+    store((queue) => Object.fromEntries(Object.entries(change(queue)).filter(([, items]) => items.length > 0)));
+  const inFlight = new Set<string>();
+  const retryAt = new Map<string, number>();
+
+  return {
+    async list(id: string): Promise<QueuedReply[]> {
+      return (await store((queue) => queue))[id] ?? [];
+    },
+
+    // Only a CLI session at work in the background (« Écran » shows): one held by the desktop app or a terminal would
+    // never take the reply.
+    async queue(id: string, { prompt, attachments: attached = [] }: QueuedReplyBody): Promise<QueuedReply> {
+      const session = (await sessions.list()).sessions.find((s) => s.id === id);
+      if (session === undefined) throw new NotFoundError("Session", id);
+      if (session.replyBlock !== "working" || !session.hasScreen) throw new ConflictError("not_queueable", "The session is not at work in the background");
+      attachments.referencesOf(attached);
+      const item: QueuedReply = { id: randomUUID(), prompt, attachments: attached, queuedAt: clock.now().toISOString() };
+      await update((queue) => {
+        const items = queue[id] ?? [];
+        // The reply sent takes 5 files at most (`session` BR-55), and the messages joined 10 000 characters at most (BR-29).
+        if (items.length >= QUEUED_MAX || items.flatMap((i) => i.attachments).length + attached.length > MAX_ATTACHMENTS)
+          throw new ConflictError("queue_full", "The session already holds 5 queued messages or 5 queued files");
+        return { ...queue, [id]: [...items, item] };
+      });
+      return item;
+    },
+
+    // The messages on their way go whatever happens now: cancelling one would say what is not.
+    async cancel(id: string, itemId: string): Promise<void> {
+      if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
+      await update((queue) => {
+        const items = queue[id] ?? [];
+        if (!items.some((i) => i.id === itemId)) throw new NotFoundError("Queued message", itemId);
+        return { ...queue, [id]: items.filter((i) => i.id !== itemId) };
+      });
+    },
+
+    // On the watch's tick: a session archived, or that no reply will ever take (its folder gone), loses its messages; one
+    // that takes a reply, its run not stopped by the person, is sent them all, joined in order, on its current run. Not
+    // awaited, so that no tick waits on a stop.
+    async tick(list: SessionsResponse): Promise<void> {
+      try {
+        const byId = new Map(list.sessions.map((s) => [s.id, s]));
+        const isLost = (id: string) => byId.get(id)?.isArchived === true || byId.get(id)?.replyBlock === "gone";
+        const queue = await update((before) => Object.fromEntries(Object.entries(before).filter(([id]) => inFlight.has(id) || !isLost(id))));
+        if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
+        const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply).map((s) => [s.sessionId, s.runId]));
+        const now = clock.now().getTime();
+        for (const [id, items] of Object.entries(queue)) {
+          const session = byId.get(id);
+          if (session === undefined || session.replyBlock !== null || personStops.get(id) === session.runId || inFlight.has(id) || now < (retryAt.get(id) ?? 0)) continue;
+          void send(id, session.runId, items);
+        }
+      } catch (error) {
+        console.error("queued replies failed:", messageOf(error));
+      }
+    },
+  };
+
+  async function send(id: string, runId: string, items: QueuedReply[]): Promise<void> {
+    inFlight.add(id);
+    try {
+      await sessions.reply(id, { prompt: items.map((i) => i.prompt).join("\n\n"), runId, attachments: items.flatMap((i) => i.attachments) });
+    } catch (error) {
+      retryAt.set(id, clock.now().getTime() + RETRY_MS);
+      console.error(`session ${id} not sent its queued messages:`, messageOf(error));
+      inFlight.delete(id);
+      return;
+    }
+    // Only the messages sent: one queued meanwhile waits for the next turn's end.
+    const sent = new Set(items.map((i) => i.id));
+    try {
+      await update((queue) => ({ ...queue, [id]: (queue[id] ?? []).filter((i) => !sent.has(i.id)) }));
+    } catch (error) {
+      console.error(`session ${id}'s queued messages sent, not removed:`, messageOf(error));
+    } finally {
+      inFlight.delete(id);
+    }
+  }
+}
+
+export type ReplyQueue = ReturnType<typeof createReplyQueue>;

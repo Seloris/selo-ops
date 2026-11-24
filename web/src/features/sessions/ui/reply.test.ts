@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { canSendReply, replyBlockText, replyErrorText, replyOptions } from "./reply.ts";
+import { canSendReply, isQueueable, replyBlockText, replyErrorText, replyOptions } from "./reply.ts";
+
+describe("isQueueable (sessions-live FR-151)", () => {
+  it("queues a message only for a session at work in the background", () => {
+    expect(isQueueable({ replyBlock: "working", hasScreen: true })).toBe(true);
+    expect(isQueueable({ replyBlock: "working", hasScreen: false })).toBe(false);
+    expect(isQueueable({ replyBlock: null, hasScreen: true })).toBe(false);
+    expect(isQueueable({ replyBlock: "waiting", hasScreen: true })).toBe(false);
+  });
+});
 
 describe("replyOptions", () => {
   it("offers « Oui, commit » then « Continue » on « Commit à valider »", () => {

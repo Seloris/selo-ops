@@ -13,7 +13,7 @@ import { filterPaths } from "./fileTree.ts";
 import { condenseMessages } from "./conversationText.ts";
 import type { FileSummary } from "../data/useFileSummaryQuery.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
-import { ConversationThread, type BugFixes } from "./ConversationThread.tsx";
+import { ConversationThread, QueuedList, type BugFixes, type QueuedReplies } from "./ConversationThread.tsx";
 import { fileTotals } from "./fileTotals.ts";
 import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
@@ -61,6 +61,7 @@ export function SessionDetail({
   earlierTrails,
   conversation,
   bugFixes,
+  queued,
   screen,
   reply,
   multiAction,
@@ -110,6 +111,8 @@ export function SessionDetail({
   conversation: Thread;
   // sessions-live FR-107: the bugs its thread noted and their direct fix, for the bug monitor and an analysis session only.
   bugFixes?: BugFixes;
+  // sessions-live FR-151: the messages queued until its turn ends, under the thread.
+  queued?: QueuedReplies;
   // sessions-live FR-76: the session's screen, undefined until its first read while its « Écran » tab shows.
   screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
@@ -194,6 +197,8 @@ export function SessionDetail({
           </div>
         </div>
       )}
+      {/* sessions-live FR-151: a launch has no conversation yet, so its queued messages show above « Répondre ». */}
+      {queued && isLaunch(s) && <QueuedList queued={queued} />}
       {multiAction ? <MultiActionInput {...multiAction} /> : reply && <ReplyForm {...reply} />}
     </Section>
   );
@@ -795,7 +800,7 @@ export function SessionDetail({
   const narrowShown: NarrowTab = narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : "session";
   const panelOf = (shown: PanelTab) =>
     shown === "conversation" ? (
-      <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} />
+      <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} queued={queued} />
     ) : shown === "screen" ? (
       screenTab
     ) : (

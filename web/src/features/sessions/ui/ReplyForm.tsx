@@ -15,6 +15,7 @@ export function ReplyForm({
   options,
   isPending,
   reason,
+  isQueue,
   error,
   onSend,
   onUpload,
@@ -23,6 +24,8 @@ export function ReplyForm({
   isPending: boolean;
   // sessions-live FR-127: why the session takes no reply now; its buttons and « Envoyer » wait, the text stays.
   reason: string | null;
+  // sessions-live FR-151: the session works in the background: « Envoyer » queues the text, the usual replies wait.
+  isQueue: boolean;
   // Why the last reply was refused or failed, in the page's words; the text stays.
   error: string | null;
   // `attachments`: the ids of the files stored; `onSent`: called once the reply is sent, to clear the text and the files.
@@ -44,7 +47,7 @@ export function ReplyForm({
       <b className={styles.title}>{t("sessions.reply.title")}</b>
       <div className={styles.options} role="group" aria-label={t("sessions.reply.options")}>
         {options.map((label) => (
-          <Button key={label} size="sm" disabled={isPending || reason !== null} onClick={() => onSend(label, [], () => undefined)}>
+          <Button key={label} size="sm" disabled={isPending || reason !== null || isQueue} onClick={() => onSend(label, [], () => undefined)}>
             {label}
           </Button>
         ))}
@@ -77,11 +80,12 @@ export function ReplyForm({
           </Field>
         </AttachmentDrop>
         {reason !== null && <p className={styles.reason}>{reason}</p>}
+        {isQueue && <p className={styles.reason}>{t("sessions.reply.queueHint")}</p>}
         <div className={styles.foot}>
           <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: REPLY_MAX })}</span>
           <AttachButton attachments={attachments} disabled={isPending} />
           <Button type="submit" size="sm" variant="primary" disabled={!isSendable} title={t("sessions.reply.shortcut")}>
-            {isPending ? t("sessions.reply.sending") : t("sessions.reply.send")}
+            {isPending ? t("sessions.reply.sending") : isQueue ? t("sessions.reply.queue") : t("sessions.reply.send")}
           </Button>
         </div>
       </form>

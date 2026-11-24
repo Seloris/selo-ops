@@ -576,6 +576,50 @@ registry.registerPath({
   },
 });
 
+// `session` BR-59: a message the person typed while the session works, sent as its reply once its turn ends.
+export const QUEUED_MAX = 5;
+export const queuedReplyBodySchema = replyBodySchema.pick({ prompt: true, attachments: true });
+export type QueuedReplyBody = z.infer<typeof queuedReplyBodySchema>;
+export const queuedReplySchema = z
+  .object({ id: z.uuid(), prompt: z.string(), attachments: z.array(z.uuid()), queuedAt: z.iso.datetime() })
+  .meta({ id: "QueuedReply" });
+export type QueuedReply = z.infer<typeof queuedReplySchema>;
+export const queuedRepliesResponseSchema = z.object({ items: z.array(queuedReplySchema) }).meta({ id: "QueuedReplies" });
+export const queuedReplyParamsSchema = z.object({ id: z.string().min(1), itemId: z.uuid() });
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/sessions/{id}/queue",
+  summary: "The messages queued for a session, oldest first, not sent yet",
+  request: { params: sessionParamsSchema },
+  responses: { 200: { description: "The queued messages", content: { "application/json": { schema: queuedRepliesResponseSchema } } } },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/queue",
+  summary: "Queue a message for a CLI session at work in the background; sent as its reply once its turn ends, with those queued before it",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: queuedReplyBodySchema } } } },
+  responses: {
+    201: { description: "The message queued", content: { "application/json": { schema: queuedReplySchema } } },
+    400: problem("The prompt is blank, longer than 2000 characters or starts with « - », more than 5 files are attached, or one Selo Ops does not hold (attachment_unknown)"),
+    404: problem("The session is not listed"),
+    409: problem("The session is not at work in the background (not_queueable), or already holds 5 queued messages or 5 queued files (queue_full)"),
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/v1/sessions/{id}/queue/{itemId}",
+  summary: "Cancel a queued message not sent yet",
+  request: { params: queuedReplyParamsSchema },
+  responses: {
+    204: { description: "The message is no longer queued" },
+    404: problem("No such queued message: sent or cancelled already"),
+    409: problem("The session's queued messages are being sent (queue_sending)"),
+  },
+});
+
 // `dev-agent` BR-02: the project's dev agent, the recorded one or the one just started.
 export const devAgentSchema = z.object({ sessionId: z.string() }).meta({ id: "DevAgent" });
 export type DevAgent = z.infer<typeof devAgentSchema>;

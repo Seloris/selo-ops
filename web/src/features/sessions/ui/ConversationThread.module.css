@@ -127,6 +127,18 @@
   background: var(--surface);
 }
 
+/* sessions-live FR-151: a message queued until the session's turn ends. */
+.queued {
+  margin-top: 8px;
+  border-style: dashed;
+}
+
+.queuedFoot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
 .person {
   background: color-mix(in srgb, var(--hue-conversation) 9%, var(--surface));
   border-color: color-mix(in srgb, var(--hue-conversation) 25%, var(--border));

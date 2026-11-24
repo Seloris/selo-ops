@@ -49,6 +49,7 @@ import { createBugMonitor, type BugMonitorConfig } from "./features/sessions/ses
 import { createAgents } from "./features/sessions/sessions.agents.js";
 import { createDevAgents, devAgentIdsOf, disabledDevAgentIdsOf } from "./features/sessions/sessions.devagents.js";
 import { createOrchestratorEvents, type EventDebounce } from "./features/sessions/sessions.orchestrators.js";
+import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
@@ -269,7 +270,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const qa = createQaService({ projects, sessions, launches, runs: qaRunRepository, handoffs: createQaHandoffRepository(db), devAgents, clock });
   // After the monitor, whose row they serve (sessions-live FR-103).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
-  app.use(sessionsRoutes({ sessions, devAgents, agents, logos: createProjectLogoService({ appSettings }) }));
+  // `session` BR-59: the messages typed while a session works, sent on the watch's tick.
+  const replyQueue = createReplyQueue({ appSettings, sessions, stops: sessionStops, attachments, clock });
+  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));
@@ -299,6 +302,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         await questionWatch.tick(list);
         await qaWatch.tick(list);
         await events.tick(list, changed);
+        await replyQueue.tick(list);
         await monitor.tick(list, changed);
         await sessions.archiveDoneChildren(changed, list.sessions);
       },

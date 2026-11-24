@@ -3,7 +3,8 @@ import { inputOf, validate } from "../../shared/validate.js";
 import type { Agents } from "./sessions.agents.js";
 import type { DevAgents } from "./sessions.devagents.js";
 import type { ProjectLogoService } from "./sessions.logos.js";
-import { agentParamsSchema, agentSwitchBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import type { ReplyQueue } from "./sessions.queue.js";
+import { agentParamsSchema, agentSwitchBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -14,6 +15,8 @@ const note = { params: sessionParamsSchema, body: noteBodySchema };
 const name = { params: sessionParamsSchema, body: nameBodySchema };
 const consult = { params: sessionParamsSchema, body: consultBodySchema };
 const reply = { params: sessionParamsSchema, body: replyBodySchema };
+const queued = { params: sessionParamsSchema, body: queuedReplyBodySchema };
+const queuedItem = { params: queuedReplyParamsSchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
@@ -24,11 +27,13 @@ export function sessionsRoutes({
   sessions,
   devAgents,
   agents,
+  replyQueue,
   logos,
 }: {
   sessions: SessionService;
   devAgents: Pick<DevAgents, "open" | "handOff">;
   agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset" | "openBugMonitor">;
+  replyQueue: ReplyQueue;
   logos: ProjectLogoService;
 }): Router {
   const router = Router();
@@ -80,6 +85,18 @@ export function sessionsRoutes({
   router.post("/v1/sessions/:id/reply", validate(reply), async (_req, res) => {
     const { params, body } = inputOf<typeof reply>(res);
     await sessions.reply(params.id, body);
+    res.status(204).end();
+  });
+  router.get("/v1/sessions/:id/queue", validate(byId), async (_req, res) => {
+    res.json({ items: await replyQueue.list(inputOf<typeof byId>(res).params.id) });
+  });
+  router.post("/v1/sessions/:id/queue", validate(queued), async (_req, res) => {
+    const { params, body } = inputOf<typeof queued>(res);
+    res.status(201).json(await replyQueue.queue(params.id, body));
+  });
+  router.delete("/v1/sessions/:id/queue/:itemId", validate(queuedItem), async (_req, res) => {
+    const { params } = inputOf<typeof queuedItem>(res);
+    await replyQueue.cancel(params.id, params.itemId);
     res.status(204).end();
   });
   router.post("/v1/sessions/:id/waits/:stamp/answer", validate(answer), (_req, res) => {

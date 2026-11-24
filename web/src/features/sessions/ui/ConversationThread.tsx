@@ -33,8 +33,46 @@ export interface BugFixes {
   launchDefaults: DevLaunchDefaults | undefined;
 }
 
+// sessions-live FR-151: the messages queued for the session, each with its « Annuler ».
+export interface QueuedReplies {
+  items: readonly { id: string; prompt: string; attachments: readonly string[] }[];
+  // The message being cancelled: its button waits.
+  cancellingId: string | null;
+  // The queue could not be read: said under the thread, never an empty queue.
+  isError: boolean;
+  onCancel: (id: string) => void;
+}
+
+// FR-151: each queued message as one of the person's, marked « En attente », with its « Annuler ».
+export function QueuedList({ queued }: { queued: QueuedReplies }) {
+  return (
+    <>
+      {queued.isError && <p className={styles.muted}>{t("sessions.queue.unreadable")}</p>}
+      {queued.items.length > 0 && (
+        <ol className={styles.messages} aria-label={t("sessions.queue.label")}>
+          {queued.items.map((item) => (
+            <li key={item.id} className={`${styles.message} ${styles.person} ${styles.queued}`}>
+              <div className={styles.head}>
+                <b>{t("sessions.conversation.person")}</b>
+                <span className={styles.muted}>{t("sessions.queue.pending")}</span>
+              </div>
+              <p className={styles.text}>{item.prompt}</p>
+              {item.attachments.length > 0 && <span className={styles.muted}>{tn("sessions.queue.files", item.attachments.length)}</span>}
+              <div className={styles.queuedFoot}>
+                <Button size="sm" variant="quiet" disabled={queued.cancellingId === item.id} onClick={() => queued.onCancel(item.id)}>
+                  {t("sessions.queue.cancel")}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
 // sessions-live FR-67 to FR-70: the session's transcript as a read-only thread, oldest first, scrolling inside its tab.
-export function ConversationThread({ thread, now, bugFixes }: { thread: Thread; now: number; bugFixes?: BugFixes }) {
+export function ConversationThread({ thread, now, bugFixes, queued }: { thread: Thread; now: number; bugFixes?: BugFixes; queued?: QueuedReplies }) {
   const scroller = useRef<HTMLDivElement>(null);
   // FR-68: whether the person reads the bottom, and the newest message they saw there, for the chip of new messages.
   const [isReadingBottom, setReadingBottom] = useState(true);
@@ -58,8 +96,14 @@ export function ConversationThread({ thread, now, bugFixes }: { thread: Thread; 
   });
   if (thread.error !== null) return <div className={styles.notice}><ErrorMessage>{thread.error}</ErrorMessage></div>;
   if (thread.isLoading) return <div className={styles.notice}><LoadingState>{t("sessions.conversation.loading")}</LoadingState></div>;
-  if (!thread.isAvailable) return <p className={`${styles.notice} ${styles.muted}`}>{t("sessions.conversation.unavailable")}</p>;
-  if (messages.length === 0) return <p className={`${styles.notice} ${styles.muted}`}>{t("sessions.conversation.empty")}</p>;
+  // FR-151: the queued messages show whatever the transcript gives.
+  if (!thread.isAvailable || messages.length === 0)
+    return (
+      <div className={styles.notice}>
+        <p className={styles.muted}>{t(thread.isAvailable ? "sessions.conversation.empty" : "sessions.conversation.unavailable")}</p>
+        {queued && <QueuedList queued={queued} />}
+      </div>
+    );
   // FR-70: a run of tool calls reads as one message.
   const shownMessages = condenseMessages(messages);
   const noted = bugFixes === undefined ? null : bugsNotedIn(shownMessages, bugFixes.bugs);
@@ -90,6 +134,7 @@ export function ConversationThread({ thread, now, bugFixes }: { thread: Thread; 
           </Message>
         ))}
       </ol>
+      {queued && <QueuedList queued={queued} />}
     </div>
       {unseen > 0 && (
         <button type="button" className={styles.newChip} onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight })}>

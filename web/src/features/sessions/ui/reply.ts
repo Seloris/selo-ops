@@ -10,6 +10,9 @@ export const replyOptions = (s: Pick<Session, "state">): string[] => [...(s.stat
 
 export const canSendReply = (text: string) => text.trim() !== "" && text.length <= REPLY_MAX;
 
+// sessions-live FR-151, `session` BR-59: a CLI session at work in the background takes a message, queued until its turn ends.
+export const isQueueable = (s: Pick<Session, "replyBlock" | "hasScreen">) => s.replyBlock === "working" && s.hasScreen;
+
 // sessions-live FR-127: why a session takes no reply (`session` BR-54), null while it takes one.
 const REPLY_BLOCKS: Record<NonNullable<Session["replyBlock"]>, MessageKey> = {
   archived: "sessions.reply.block.archived",
@@ -41,6 +44,9 @@ const REPLY_ERRORS: Record<string, MessageKey> = {
   reply_timeout: "sessions.reply.error.timeout",
   reply_failed: "sessions.reply.error.failed",
   attachment_unknown: "sessions.attach.unknown",
+  not_queueable: "sessions.reply.error.notQueueable",
+  queue_full: "sessions.reply.error.queueFull",
+  queue_sending: "sessions.reply.error.queueSending",
 };
 
 // sessions-live FR-72: why a reply was refused or failed, in the page's words, Claude Code's own as the detail.

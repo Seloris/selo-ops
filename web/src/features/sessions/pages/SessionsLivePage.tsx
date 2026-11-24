@@ -71,11 +71,12 @@ import { useBugReportMutation } from "../data/useBugReportMutation.ts";
 import { FeedbackDialog, type FeedbackKind } from "../ui/FeedbackDialog.tsx";
 import { bugReportBlock, bugReportErrorText, bugReportToast, feedbackCommand } from "../ui/feedback.ts";
 import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
+import { useReplyQueue } from "../data/useReplyQueue.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { isResolvedCode, sentOutcomeOf, type WaitOutcome } from "../ui/waits.ts";
 import type { WaitAnswers } from "../ui/WaitList.tsx";
-import { replyBlockText, replyErrorText, replyOptions } from "../ui/reply.ts";
+import { isQueueable, replyBlockText, replyErrorText, replyOptions } from "../ui/reply.ts";
 import { uploadAttachment } from "../data/uploadAttachment.ts";
 import type { InlineReply } from "../ui/InlineReply.tsx";
 import { useUnarchiveSessionMutation } from "../data/useUnarchiveSessionMutation.ts";
@@ -401,6 +402,8 @@ export function SessionsLivePage() {
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
   // sessions-live FR-68: the transcript is read while its tab shows (a launch not yet seen by the export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", shownTab === "conversation");
+  // sessions-live FR-151: the messages queued for the open session.
+  const replyQueue = useReplyQueue(selected?.id ?? "");
   // sessions-live FR-76: the screen is read while its tab shows (`session` BR-34); the tab exists only with a screen.
   const screen = useScreenQuery(selected?.id ?? "", shownTab === "screen");
   const openFiles = (file: string | null) => {
@@ -574,14 +577,48 @@ export function SessionsLivePage() {
     );
   const replyOf = (s: Session) => {
     if (s.isArchived) return null;
+    // sessions-live FR-151: a session at work in the background queues the text until its turn ends.
+    if (isQueueable(s)) {
+      const { queue } = replyQueue;
+      return {
+        options: replyOptions(s),
+        isPending: queue.isPending,
+        reason: null,
+        isQueue: true,
+        error: queue.isError && queue.variables.sessionId === s.id ? (queue.error instanceof ActionFailure ? replyErrorText(queue.error.code, queue.error.message) : errorText(queue.error)) : null,
+        onSend: (prompt: string, attachments: string[], onSent: () => void) =>
+          queue.mutate(
+            { sessionId: s.id, prompt, attachments },
+            {
+              onSuccess: () => {
+                onSent();
+                showToast({ title: t("sessions.toast.queued"), hint: t("sessions.toast.queuedHint") });
+              },
+            },
+          ),
+        onUpload: uploadAttachment,
+      };
+    }
     return {
       options: replyOptions(s),
       isPending: reply.isPending,
       reason: replyBlockText(s.replyBlock),
+      isQueue: false,
       error: replyErrorOf(s.id),
       onSend: (prompt: string, attachments: string[], onSent: () => void) => sendReply(s, prompt, attachments, onSent),
       onUpload: uploadAttachment,
     };
+  };
+  const queuedOf = {
+    items: replyQueue.items,
+    cancellingId: replyQueue.cancel.isPending ? (replyQueue.cancel.variables ?? null) : null,
+    isError: replyQueue.isError,
+    onCancel: (itemId: string) =>
+      replyQueue.cancel.mutate(itemId, {
+        // A refusal of the queue no longer holds once a message left it.
+        onSuccess: () => replyQueue.queue.reset(),
+        onError: (error) => showToast({ title: t("sessions.queue.cancelFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
+      }),
   };
   const inlineReply: InlineReply = {
     openKey: inlineReplyKey,
@@ -1531,6 +1568,7 @@ export function SessionsLivePage() {
             earlierTrails={trails.data?.runs}
             conversation={conversation}
             bugFixes={selected.isBugMonitor ? bugFixes : undefined}
+            queued={queuedOf}
             screen={{ text: screen.data?.text, isFailed: screen.isError }}
             reply={replyOf(selected)}
             multiAction={multiActionOf(selected)}
