@@ -5591,6 +5591,7 @@ export interface components {
             sessionModel: components["schemas"]["LaunchModel"];
             orchestratorModel: components["schemas"]["AgentModel"];
             switchShortcut: string | null;
+            dashboardShortcut: string | null;
             ticketModel: components["schemas"]["TicketModel"];
             forceFastlane: boolean;
         };
@@ -5662,6 +5663,7 @@ export interface components {
                 sessionModel?: components["schemas"]["LaunchModel"];
                 orchestratorModel?: components["schemas"]["AgentModel"];
                 switchShortcut?: string | null;
+                dashboardShortcut?: string | null;
                 ticketModel?: components["schemas"]["TicketModel"];
                 forceFastlane?: boolean;
             };

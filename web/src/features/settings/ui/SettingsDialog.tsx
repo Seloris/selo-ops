@@ -32,7 +32,7 @@ import {
   type WhisperPath,
 } from "./settingsForm.ts";
 import { agentModelOf, launchModelOf, modelOptions, optionOf } from "./launchModels.ts";
-import { comboOf, DEFAULT_SHORTCUT, refusalOf, shortcutParts } from "./shortcut.ts";
+import { comboOf, DEFAULT_DASHBOARD_SHORTCUT, DEFAULT_SHORTCUT, refusalOf, shortcutParts } from "./shortcut.ts";
 import { KeyCombo } from "../../../shared/ui/KeyCombo.tsx";
 import styles from "./SettingsDialog.module.css";
 
@@ -291,7 +291,8 @@ export function SettingsDialog({
         </fieldset>
         <fieldset className={styles.section}>
           <SectionHead label={t("settings.shortcuts.label")} when="now" />
-          <ShortcutField combo={choices.switchShortcut} onChange={(switchShortcut) => setChoices((c) => ({ ...c, switchShortcut }))} />
+          <ShortcutField kind="switch" combo={choices.switchShortcut} other={choices.dashboardShortcut} onChange={(switchShortcut) => setChoices((c) => ({ ...c, switchShortcut }))} />
+          <ShortcutField kind="dashboard" combo={choices.dashboardShortcut} other={choices.switchShortcut} onChange={(dashboardShortcut) => setChoices((c) => ({ ...c, dashboardShortcut }))} />
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.work.label")} when="next" />
@@ -394,9 +395,16 @@ export function SettingsDialog({
 
 // app FR-26: the swap's combination, captured from the keys typed in its field once « Modifier » is pressed; a refused one
 // said under the field (`settings` BR-13). Échap and Tab are taken here, so the window stays open and the focus stays.
-function ShortcutField({ combo, onChange }: { combo: string; onChange(combo: string): void }) {
+// app FR-26: each shortcut's texts and default, the swap's (`settings` BR-13) and the Dashboard Projet's (BR-16).
+const SHORTCUTS = {
+  switch: { label: "settings.shortcut.switch", desc: "settings.shortcut.desc", captureDesc: "settings.shortcut.captureDesc", field: "settings.shortcut.field", byDefault: DEFAULT_SHORTCUT },
+  dashboard: { label: "settings.shortcut.dashboard", desc: "settings.shortcut.dashboardDesc", captureDesc: "settings.shortcut.dashboardCaptureDesc", field: "settings.shortcut.dashboardField", byDefault: DEFAULT_DASHBOARD_SHORTCUT },
+} as const;
+
+function ShortcutField({ kind, combo, other, onChange }: { kind: keyof typeof SHORTCUTS; combo: string; other: string; onChange(combo: string): void }) {
+  const texts = SHORTCUTS[kind];
   const [isCapturing, setCapturing] = useState(false);
-  const [refusal, setRefusal] = useState<"bare" | "taken" | null>(null);
+  const [refusal, setRefusal] = useState<"bare" | "taken" | "same" | null>(null);
   const fieldRef = useRef<HTMLSpanElement>(null);
   const refusalId = useId();
   const capture = () => {
@@ -417,7 +425,7 @@ function ShortcutField({ combo, onChange }: { combo: string; onChange(combo: str
     if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) return setCapturing(false);
     const next = comboOf(e);
     if (next === null) return;
-    const reason = refusalOf(next);
+    const reason = refusalOf(next, other);
     setRefusal(reason);
     if (reason !== null) return;
     onChange(next);
@@ -426,13 +434,13 @@ function ShortcutField({ combo, onChange }: { combo: string; onChange(combo: str
   return (
     <div className={styles.shortcut}>
       <div className={styles.shortcutRow}>
-        <span className={styles.name}>{t("settings.shortcut.switch")}</span>
+        <span className={styles.name}>{t(texts.label)}</span>
         <span
           ref={fieldRef}
           className={isCapturing ? `${styles.keycap} ${styles.capturing}` : styles.keycap}
           tabIndex={0}
           role="button"
-          aria-label={t("settings.shortcut.field", { combo: shortcutParts(combo).join(" + ") })}
+          aria-label={t(texts.field, { combo: shortcutParts(combo).join(" + ") })}
           aria-describedby={refusal !== null ? refusalId : undefined}
           onKeyDown={onKeyDown}
           onBlur={() => setCapturing(false)}
@@ -448,7 +456,15 @@ function ShortcutField({ combo, onChange }: { combo: string; onChange(combo: str
             <Button size="sm" variant="quiet" onClick={capture}>
               {t("settings.shortcut.change")}
             </Button>
-            <Button size="sm" variant="ghost" disabled={combo === DEFAULT_SHORTCUT} onClick={() => onChange(DEFAULT_SHORTCUT)}>
+            <Button size="sm" variant="ghost" 
+              disabled={combo === texts.byDefault}
+              onClick={() => {
+                // `settings` BR-16: the default is refused too while the other row holds it.
+                const reason = texts.byDefault === other ? "same" : null;
+                setRefusal(reason);
+                if (reason === null) onChange(texts.byDefault);
+              }}
+            >
               {t("settings.shortcut.default")}
             </Button>
           </>
@@ -459,7 +475,7 @@ function ShortcutField({ combo, onChange }: { combo: string; onChange(combo: str
           {t(`settings.shortcut.${refusal}`)}
         </span>
       )}
-      <span className={styles.dictationDesc}>{isCapturing ? t("settings.shortcut.captureDesc") : t("settings.shortcut.desc")}</span>
+      <span className={styles.dictationDesc}>{isCapturing ? t(texts.captureDesc) : t(texts.desc)}</span>
     </div>
   );
 }

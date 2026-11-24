@@ -73,6 +73,8 @@ export const seloOpsSettingsSchema = z
     orchestratorModel: agentModelSchema,
     // `settings` BR-13: null while never set, which is Ctrl+Tab.
     switchShortcut: z.string().nullable(),
+    // `settings` BR-16: null while never set, which is Ctrl+D.
+    dashboardShortcut: z.string().nullable(),
     // `settings` BR-14: « Modèle de saisie », Haiku while never set.
     ticketModel: ticketModelSchema,
     // `settings` BR-15: « Forcer pilot en fastlane », off while never set.
@@ -107,14 +109,14 @@ const change = <T extends z.ZodType>(schema: T) => schema.nullable().optional();
 const NOT_FOUND = "File not found";
 const pathChange = change(z.string().trim().min(1, NOT_FOUND).max(500).refine(isAbsolute, NOT_FOUND));
 // `settings` BR-13: `{Ctrl+}{Alt+}{Shift+}{Meta+}{key}` in that order, Ctrl, Alt or Meta among them, the key one character
-// or a key's name, never a modifier nor a key Selo Ops already takes; the default, Ctrl+Tab, is never written.
+// or a key's name, never a modifier nor a key Selo Ops already takes; the default (Ctrl+Tab, BR-16's Ctrl+D) is never written.
 const SHORTCUT = /^(Ctrl\+)?(Alt\+)?(Shift\+)?(Meta\+)?([^+\sa-z]|[A-Z][A-Za-z0-9]+|Plus)$/u;
 const TAKEN_KEYS = ["/", "Z", "Escape", "Enter", "Control", "Alt", "Shift", "Meta", "AltGraph"];
-const isSwitchShortcut = (combo: string) => {
+const isFreeShortcut = (combo: string) => {
   const match = SHORTCUT.exec(combo);
-  return match !== null && (match[1] ?? match[2] ?? match[4]) !== undefined && !TAKEN_KEYS.includes(match[5] ?? "") && combo !== "Ctrl+Tab";
+  return match !== null && (match[1] ?? match[2] ?? match[4]) !== undefined && !TAKEN_KEYS.includes(match[5] ?? "");
 };
-const shortcutChange = change(z.string().max(40).refine(isSwitchShortcut, "Not a free combination with Ctrl, Alt or Meta"));
+const shortcutChange = (byDefault: string) => change(z.string().max(40).refine((combo) => isFreeShortcut(combo) && combo !== byDefault, "Not a free combination with Ctrl, Alt or Meta"));
 export const settingChangesSchema = z
   .strictObject({
     SELO_MODELS: change(z.enum(["standard", "lean"]).exclude([DEFAULT_PRESET])),
@@ -127,7 +129,7 @@ export const settingChangesSchema = z
     SELO_SINGLE_COMMIT: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange, ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation, useSearchParams } from "react-router";
 import { AppHeaderContext } from "../../../shared/lib/appHeader.ts";
 import { DictationContext } from "../../../shared/lib/dictation.ts";
@@ -26,9 +26,14 @@ import { parseChangelog } from "../../projects/ui/changelog.ts";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { openCount } from "../../bugs/ui/bugView.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
-import { useCloseWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
+import { useCloseWorkbench, useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
+import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
+import { comboOf, DEFAULT_DASHBOARD_SHORTCUT, shortcutOf } from "../../settings/ui/shortcut.ts";
+import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { AppHeader } from "../ui/AppHeader.tsx";
 import { PendingBuildBanner } from "../ui/PendingBuildBanner.tsx";
+
+const LAST_WORKBENCH_KEY = "selo-ops/app/last-workbench";
 
 // Loaded when first opened, like the pages.
 const WorkbenchModal = lazy(async () => ({ default: (await import("../../workbench/pages/WorkbenchModal.tsx")).WorkbenchModal }));
@@ -67,8 +72,50 @@ export function AppLayout() {
   const { pathname } = useLocation();
   // `workbench` FR-01: a project's Dashboard Projet, over whatever page is open, while the address names it; Sessions live
   // (the home address) shows it itself, in the zone of a session's detail.
-  const atelierId = useSearchParams()[0].get("atelier");
+  const [params, setParams] = useSearchParams();
+  const atelierId = params.get("atelier");
   const closeWorkbench = useCloseWorkbench();
+  const openWorkbench = useOpenWorkbench();
+  // app FR-31: the last Dashboard Projet opened, whatever opened it, remembered in this browser.
+  useEffect(() => {
+    if (atelierId !== null) writeStored(LAST_WORKBENCH_KEY, atelierId);
+  }, [atelierId]);
+  const seloOps = useCliLaunchQuery().data?.seloOps;
+  const dashboardShortcut = shortcutOf(seloOps?.dashboardShortcut, DEFAULT_DASHBOARD_SHORTCUT);
+  // A swap stored as Ctrl+D before `settings` BR-16 equals this default: the swap (sessions-live FR-124) keeps it.
+  const isDashboardShortcutFree = dashboardShortcut !== shortcutOf(seloOps?.switchShortcut);
+  const onDashboardKey = useEffectEvent(() => {
+    const last = readStored(LAST_WORKBENCH_KEY);
+    if (typeof last !== "string") return;
+    // Already open: brought to the front beside a session as it was left (sessions-live FR-123), never opened anew.
+    if (last === atelierId) {
+      if (params.has("front"))
+        setParams(
+          (p) => {
+            const next = new URLSearchParams(p);
+            next.delete("front");
+            return next;
+          },
+          { replace: true },
+        );
+      return;
+    }
+    openWorkbench(last, "landings");
+  });
+  useEffect(() => {
+    if (!isDashboardShortcutFree) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (comboOf(e) !== dashboardShortcut) return;
+      // Ctrl+D would bookmark the page: the browser never gets the combination, even under a window.
+      e.preventDefault();
+      // Under a window (the settings' field capturing a combination included), it does nothing and the window still gets it.
+      if (e.repeat || document.querySelector("dialog:modal")) return;
+      e.stopPropagation();
+      onDashboardKey();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [dashboardShortcut, isDashboardShortcutFree]);
   // app FR-24, FR-25: the app icon's look, in the browser tab and, through the bridge, the tray and the taskbar.
   const look = useLook();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.

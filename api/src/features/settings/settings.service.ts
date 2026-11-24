@@ -90,7 +90,8 @@ export function createSettingsService({
       ...(await appSettings.whisperPaths()),
       sessionModel: await appSettings.sessionModel(),
       orchestratorModel: await appSettings.orchestratorModel(),
-      switchShortcut: await appSettings.switchShortcut(),
+      switchShortcut: await appSettings.shortcut("switchShortcut"),
+      dashboardShortcut: await appSettings.shortcut("dashboardShortcut"),
       ticketModel: ticketModelOf(await appSettings.read(TICKET_MODEL_KEY)),
       forceFastlane: (await appSettings.read(FORCE_FASTLANE_KEY)) === true,
     };
@@ -173,7 +174,8 @@ export function createSettingsService({
       for (const { which, path } of paths) await appSettings.setWhisperPath(which, path);
       if (seloOps?.sessionModel !== undefined) await appSettings.setSessionModel(seloOps.sessionModel);
       if (seloOps?.orchestratorModel !== undefined) await appSettings.setOrchestratorModel(seloOps.orchestratorModel);
-      if (seloOps?.switchShortcut !== undefined) await appSettings.setSwitchShortcut(seloOps.switchShortcut);
+      if (seloOps?.switchShortcut !== undefined) await appSettings.setShortcut("switchShortcut", seloOps.switchShortcut);
+      if (seloOps?.dashboardShortcut !== undefined) await appSettings.setShortcut("dashboardShortcut", seloOps.dashboardShortcut);
       if (seloOps?.ticketModel !== undefined) await appSettings.write(TICKET_MODEL_KEY, seloOps.ticketModel);
       if (seloOps?.forceFastlane !== undefined) await appSettings.write(FORCE_FASTLANE_KEY, seloOps.forceFastlane);
       return toSettings(read);

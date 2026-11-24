@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comboOf, DEFAULT_SHORTCUT, refusalOf, shortcutOf, shortcutParts } from "./shortcut.ts";
+import { comboOf, DEFAULT_DASHBOARD_SHORTCUT, DEFAULT_SHORTCUT, refusalOf, shortcutOf, shortcutParts } from "./shortcut.ts";
 
 const key = (k: string, mods: Partial<Record<"ctrlKey" | "altKey" | "shiftKey" | "metaKey", boolean>> = {}) => ({ key: k, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...mods });
 
@@ -37,13 +37,20 @@ describe("refusalOf", () => {
   it("refuses the keys Selo Ops already takes, whatever the modifiers", () => {
     for (const combo of ["Ctrl+/", "Alt+Z", "Ctrl+Escape", "Ctrl+Shift+Enter"]) expect(refusalOf(combo)).toBe("taken");
   });
+
+  it("refuses the other shortcut's combination (`settings` BR-16)", () => {
+    expect(refusalOf("Ctrl+Tab", "Ctrl+Tab")).toBe("same");
+    expect(refusalOf("Ctrl+D", "Ctrl+Tab")).toBeNull();
+  });
 });
 
 describe("shortcutOf", () => {
-  it("reads a combination never set as Ctrl+Tab", () => {
+  it("reads a combination never set as its default, Ctrl+Tab unless given", () => {
     expect(shortcutOf(null)).toBe(DEFAULT_SHORTCUT);
     expect(shortcutOf(undefined)).toBe("Ctrl+Tab");
     expect(shortcutOf("Alt+S")).toBe("Alt+S");
+    expect(shortcutOf(null, DEFAULT_DASHBOARD_SHORTCUT)).toBe("Ctrl+D");
+    expect(shortcutOf("Alt+S", DEFAULT_DASHBOARD_SHORTCUT)).toBe("Alt+S");
   });
 });
 

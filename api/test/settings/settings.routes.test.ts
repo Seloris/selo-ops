@@ -377,7 +377,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, ticketModel: "haiku", forceFastlane: false });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false });
     });
 
     // `settings` BR-15: « Forcer pilot en fastlane ».
@@ -646,6 +646,48 @@ describe("settings routes", () => {
       // Assert
       expect(res.status).toBe(400);
       expect(await stored()).toBeUndefined();
+    });
+  });
+
+  // `settings` BR-16: the combination that opens the last Dashboard Projet, in Selo Ops' database.
+  describe("seloOps.dashboardShortcut", () => {
+    const stored = async () => (await ctx.db.select().from(appSettings).where(eq(appSettings.key, "dashboardShortcut")))[0]?.value;
+
+    it("is saved, read back and removed by null, the file left untouched", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+
+      // Act
+      const saved = await save({ seloOps: { dashboardShortcut: "Alt+D" } });
+      const shown = await read();
+      const removed = await save({ seloOps: { dashboardShortcut: null } });
+
+      // Assert
+      expect(saved.status).toBe(200);
+      expect(shown.seloOps.dashboardShortcut).toBe("Alt+D");
+      expect(shown.seloOps.switchShortcut).toBeNull();
+      expect(removed.status).toBe(200);
+      expect((await read()).seloOps.dashboardShortcut).toBeNull();
+      expect(await stored()).toBeUndefined();
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    it.each(["D", "Shift+D", "Ctrl+Z", "Ctrl+Enter", "Ctrl+D", "Ctrl+d"])("refuses %s, nothing saved", async (combo) => {
+      // Act
+      const res = await save({ seloOps: { dashboardShortcut: combo } });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(await stored()).toBeUndefined();
+    });
+
+    it("accepts Ctrl+Tab, the swap's default", async () => {
+      // Act
+      const res = await save({ seloOps: { dashboardShortcut: "Ctrl+Tab" } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(await stored()).toBe("Ctrl+Tab");
     });
   });
 

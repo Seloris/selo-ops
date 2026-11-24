@@ -7,12 +7,14 @@ const CLI_LAUNCH = "cliLaunch";
 const BUG_MONITOR = "bugMonitor";
 const SESSION_MODEL = "sessionModel";
 const ORCHESTRATOR_MODEL = "orchestratorModel";
-const SWITCH_SHORTCUT = "switchShortcut";
 // A row's value is never JSON null: « Selon Claude Code » is stored under its own name.
 const CLAUDE_CODE = "claude-code";
 const toStored = (model: AgentModel) => model ?? CLAUDE_CODE;
 const fromStored = <T extends string>(known: readonly T[], value: unknown): T | null | undefined =>
   value === CLAUDE_CODE ? null : (known.find((k) => k === value) ?? undefined);
+
+// Each shortcut's row is named after its setting.
+export type ShortcutKey = "switchShortcut" | "dashboardShortcut";
 
 // The program and the model of « Dictée » (`settings` BR-07): each row named after its setting.
 export interface WhisperPaths {
@@ -37,9 +39,9 @@ export interface AppSettingsRepository {
   // « Modèle des orchestrateurs » (`settings` BR-12): « default » while never set.
   orchestratorModel(): Promise<AgentModel>;
   setOrchestratorModel(model: AgentModel): Promise<void>;
-  // The swap's combination (`settings` BR-13): null while never set; null removes it.
-  switchShortcut(): Promise<string | null>;
-  setSwitchShortcut(combo: string | null): Promise<void>;
+  // A shortcut's combination, the swap's (`settings` BR-13) or the Dashboard Projet's (BR-16): null while never set; null removes it.
+  shortcut(which: ShortcutKey): Promise<string | null>;
+  setShortcut(which: ShortcutKey, combo: string | null): Promise<void>;
   // Another value of Selo Ops' own (web push's keys and notify choice), undefined while never set.
   read(key: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
@@ -78,13 +80,13 @@ export function createAppSettingsRepository(db: Database): AppSettingsRepository
       return model === undefined ? "default" : model;
     },
     setOrchestratorModel: (model) => write(ORCHESTRATOR_MODEL, toStored(model)),
-    switchShortcut: async () => {
-      const combo = await read(SWITCH_SHORTCUT);
+    shortcut: async (which) => {
+      const combo = await read(which);
       return typeof combo === "string" ? combo : null;
     },
-    setSwitchShortcut: async (combo) => {
-      if (combo !== null) await write(SWITCH_SHORTCUT, combo);
-      else await db.delete(appSettings).where(eq(appSettings.key, SWITCH_SHORTCUT));
+    setShortcut: async (which, combo) => {
+      if (combo !== null) await write(which, combo);
+      else await db.delete(appSettings).where(eq(appSettings.key, which));
     },
     read,
     write,

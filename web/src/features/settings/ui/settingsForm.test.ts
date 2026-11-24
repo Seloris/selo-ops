@@ -26,7 +26,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, ticketModel: "haiku" as const, forceFastlane: false };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -158,6 +158,15 @@ describe("changesOf", () => {
     const set = choicesOf(empty, catalog, { ...off, switchShortcut: "Alt+S" });
     expect(set.switchShortcut).toBe("Alt+S");
     expect(changesOf(set, { ...set, switchShortcut: "Ctrl+Tab" }, catalog)).toEqual({ seloOps: { switchShortcut: null } });
+  });
+
+  it("saves the Dashboard Projet's combination, its default Ctrl+D as null (app FR-26, `settings` BR-16)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial.dashboardShortcut).toBe("Ctrl+D");
+    expect(changesOf(initial, { ...initial, dashboardShortcut: "Alt+D" }, catalog)).toEqual({ seloOps: { dashboardShortcut: "Alt+D" } });
+    const set = choicesOf(empty, catalog, { ...off, dashboardShortcut: "Alt+D" });
+    expect(set.dashboardShortcut).toBe("Alt+D");
+    expect(changesOf(set, { ...set, dashboardShortcut: "Ctrl+D" }, catalog)).toEqual({ seloOps: { dashboardShortcut: null } });
   });
 
   it("lets « Moniteur de bugs » be chosen only while « Lancer les sessions en CLI » is on (app FR-13)", () => {

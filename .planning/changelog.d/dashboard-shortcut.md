@@ -1,0 +1,1 @@
+- Ajouté — Ctrl + D rouvre, depuis n'importe quelle page, le dernier Dashboard Projet ouvert ; la combinaison se règle dans Réglages › Raccourcis, comme celle de la bascule.

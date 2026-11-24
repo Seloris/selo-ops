@@ -4188,6 +4188,12 @@
               "null"
             ]
           },
+          "dashboardShortcut": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ticketModel": {
             "$ref": "#/components/schemas/TicketModel"
           },
@@ -4205,6 +4211,7 @@
           "sessionModel",
           "orchestratorModel",
           "switchShortcut",
+          "dashboardShortcut",
           "ticketModel",
           "forceFastlane"
         ]
@@ -4551,6 +4558,13 @@
                 "$ref": "#/components/schemas/AgentModel"
               },
               "switchShortcut": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 40
+              },
+              "dashboardShortcut": {
                 "type": [
                   "string",
                   "null"
