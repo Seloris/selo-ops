@@ -1,1 +1,0 @@
-- Corrigé — Un retour de bug n'est plus clos avant que sa recherche ait répondu : son ticket porte enfin la fiche du bug qualifié. Une session dont le process est mort sans finir (un agent dev figé) repasse « Tour terminé » après 10 minutes et reçoit de nouveau ses travaux.

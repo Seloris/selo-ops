@@ -1,1 +1,0 @@
-- Ajouté — Tu peux écrire à une session pendant qu'elle travaille : ton message s'affiche « En attente » sous la conversation, annulable, et part comme sa réponse dès la fin de son tour, plusieurs messages ensemble et dans l'ordre.

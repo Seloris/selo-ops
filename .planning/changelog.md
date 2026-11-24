@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.107 — 2026-11-24
+
+- Ajouté — Tu peux écrire à une session pendant qu'elle travaille : ton message s'affiche « En attente » sous la conversation, annulable, et part comme sa réponse dès la fin de son tour, plusieurs messages ensemble et dans l'ordre.
+- Corrigé — Un retour de bug n'est plus clos avant que sa recherche ait répondu : son ticket porte enfin la fiche du bug qualifié. Une session dont le process est mort sans finir (un agent dev figé) repasse « Tour terminé » après 10 minutes et reçoit de nouveau ses travaux.
+
 ## 0.106 — 2026-11-24
 
 - Ajouté — Sur le Dashboard Projet, les colonnes « À trier » et « Livré » se replient chacune en une bande étroite avec leur nombre de cartes ; ce choix est gardé dans ce navigateur.
