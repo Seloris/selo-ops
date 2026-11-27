@@ -623,6 +623,15 @@ export function SessionsLivePage() {
         onSuccess: () => replyQueue.queue.reset(),
         onError: (error) => showToast({ title: t("sessions.queue.cancelFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
       }),
+    isSending: replyQueue.sendNow.isPending,
+    onSendNow: () =>
+      replyQueue.sendNow.mutate(undefined, {
+        onSuccess: () => {
+          replyQueue.queue.reset();
+          showToast({ title: t("sessions.queue.sent"), hint: t("sessions.queue.sentHint") });
+        },
+        onError: (error) => showToast({ title: t("sessions.queue.sendFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
+      }),
   };
   const inlineReply: InlineReply = {
     openKey: inlineReplyKey,

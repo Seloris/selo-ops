@@ -34,5 +34,13 @@ export function useReplyQueue(id: string) {
     },
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
-  return { items: query.data ?? [], isError: query.isError, queue, cancel };
+  // FR-151: « Envoyer maintenant », the turn in progress interrupted.
+  const sendNow = useMutation({
+    mutationFn: async () => {
+      const { error } = await api.POST("/v1/sessions/{id}/queue/send", { params: { path: { id } } });
+      if (error !== undefined) throw actionFailureOf(error);
+    },
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: sessionsKeys.list() })]),
+  });
+  return { items: query.data ?? [], isError: query.isError, queue, cancel, sendNow };
 }

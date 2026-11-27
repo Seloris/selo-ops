@@ -6709,6 +6709,67 @@
         }
       }
     },
+    "/v1/sessions/{id}/queue/send": {
+      "post": {
+        "summary": "Send a session's queued messages now, as one reply: a turn in progress is interrupted (its background job stopped first)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The queued messages went as the session's reply"
+          },
+          "404": {
+            "description": "No message is queued for the session, or no such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The queued messages are being sent already (queue_sending), the session takes no reply nor works in the background (not_queueable), or the reply refused (cli_launch_off, run_changed, not_resumable, no_job_id, reply_in_progress, held_elsewhere)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code failed to stop or to resume the session (stop_failed, reply_failed, claude_not_found) or started a copy (reply_copy); the messages stay queued",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The session's process did not end after its stop (stop_not_landed), or Claude Code timed out (stop_timeout, reply_timeout); the messages stay queued",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{id}/dev-agent": {
       "post": {
         "summary": "The project's dev agent: the recorded one, else one started in the project's checkout, an orchestrator named « dev » in auto mode",

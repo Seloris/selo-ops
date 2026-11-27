@@ -622,6 +622,20 @@ registry.registerPath({
   },
 });
 
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/queue/send",
+  summary: "Send a session's queued messages now, as one reply: a turn in progress is interrupted (its background job stopped first)",
+  request: { params: sessionParamsSchema },
+  responses: {
+    204: { description: "The queued messages went as the session's reply" },
+    404: problem("No message is queued for the session, or no such session"),
+    409: problem("The queued messages are being sent already (queue_sending), the session takes no reply nor works in the background (not_queueable), or the reply refused (cli_launch_off, run_changed, not_resumable, no_job_id, reply_in_progress, held_elsewhere)"),
+    502: problem("Claude Code failed to stop or to resume the session (stop_failed, reply_failed, claude_not_found) or started a copy (reply_copy); the messages stay queued"),
+    504: problem("The session's process did not end after its stop (stop_not_landed), or Claude Code timed out (stop_timeout, reply_timeout); the messages stay queued"),
+  },
+});
+
 // `dev-agent` BR-02: the project's dev agent, the recorded one or the one just started.
 export const devAgentSchema = z.object({ sessionId: z.string() }).meta({ id: "DevAgent" });
 export type DevAgent = z.infer<typeof devAgentSchema>;

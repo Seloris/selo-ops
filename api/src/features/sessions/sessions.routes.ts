@@ -95,6 +95,10 @@ export function sessionsRoutes({
     const { params, body } = inputOf<typeof queued>(res);
     res.status(201).json(await replyQueue.queue(params.id, body));
   });
+  router.post("/v1/sessions/:id/queue/send", validate(byId), async (_req, res) => {
+    await replyQueue.sendNow(inputOf<typeof byId>(res).params.id);
+    res.status(204).end();
+  });
   router.delete("/v1/sessions/:id/queue/:itemId", validate(queuedItem), async (_req, res) => {
     const { params } = inputOf<typeof queuedItem>(res);
     await replyQueue.cancel(params.id, params.itemId);

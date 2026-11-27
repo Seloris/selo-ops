@@ -1013,7 +1013,9 @@ export function createSessionService({
     },
 
     // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée » until the resume goes.
-    async reply(id: string, { prompt, runId, isNextAction, attachments: attached = [] }: ReplyBody): Promise<void> {
+    // `isInterrupt`: the queued messages sent now (sessions-live FR-151, `session` BR-59) also take a session at work in the
+    // background, its job stopped first.
+    async reply(id: string, { prompt, runId, isNextAction, attachments: attached = [] }: ReplyBody, { isInterrupt = false }: { isInterrupt?: boolean } = {}): Promise<void> {
       // `session` BR-55: checked before anything stops the session.
       const references = attachments.referencesOf(attached);
       // `settings` BR-15: an « Action suivante » launched here is a pilot command Selo Ops launches too.
@@ -1026,7 +1028,10 @@ export function createSessionService({
         const listed = (await service.list()).sessions.find((s) => s.id === id);
         // The list lifts the run's reply once its prompt shows (`isRepliedTo`): only then does a second one go.
         // A kept agent's successor with no run yet is not listed: its own reply's hold read directly.
-        if (repliedRun.get(id)?.runId === runId && (listed === undefined ? isRepliedTo(id, runId) : listed.replyBlock !== null)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
+        // A working run hides its reply's hold: an interrupt reads it from the reply's own time alone (shortcut: a reply
+        // that went on in the same run holds it 2 minutes even once its prompt shows; read the run's prompts if it bites).
+        const isWorking = isInterrupt && listed?.replyBlock === "working";
+        if (repliedRun.get(id)?.runId === runId && (listed === undefined || isWorking ? isRepliedTo(id, runId) : listed.replyBlock !== null)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
         // `bug-monitor` BR-11, `dev-agent` BR-05: the monitor or a dev agent Claude Code went on in after a `/clear` gets its
         // events before its first run.
         const isKept =
@@ -1042,9 +1047,9 @@ export function createSessionService({
         const closedAt = file?.status === "ended" ? Date.parse(file.writtenAt) : -Infinity;
         const live = outsideSessions.liveStatusesOf(id);
         if (live.some((status) => status.kind !== BACKGROUND_KIND && status.startedAt > closedAt)) throw new ConflictError("held_elsewhere", REPLY_REFUSALS.held_elsewhere);
-        if (!session.canReply) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
-        // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
         const running = live.find((status) => status.kind === BACKGROUND_KIND);
+        if (!session.canReply && !(isWorking && running !== undefined)) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
+        // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
         if (running !== undefined) {
           // A monitor with no run yet is no session `findSession` finds: its link, written when it was followed (`bug-monitor` BR-11).
           const jobId = jobIdOf(running.jobId) ?? (listed === undefined ? (await links.list()).find((l) => l.sessionId === id)?.jobId : (await findSession(id)).link?.jobId) ?? null;

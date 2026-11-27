@@ -241,6 +241,146 @@ describe("/v1/sessions/:id/queue", () => {
     expect(ctx.resumes).toEqual([]);
   });
 
+  // sessions-live FR-151: « Envoyer maintenant » interrupts the turn and sends the queue at once.
+  // Claude Code's stop ends the job with its status file.
+  const sendNow = (id: string) => {
+    ctx.answerStop(() => {
+      ctx.clearStatus();
+      return Promise.resolve();
+    });
+    return request(ctx.app).post(`/v1/sessions/${id}/queue/send`);
+  };
+
+  it("sends every queued message now, in order with its files, once the session's job is stopped", async () => {
+    // Arrange
+    const file = await seedWorking();
+    const shot = await upload();
+    await queue(file.sessionId, { prompt: "Ajoute aussi un test" }).expect(201);
+    await queue(file.sessionId, { prompt: "Et la capture", attachments: [shot.id] }).expect(201);
+
+    // Act
+    const res = await sendNow(file.sessionId);
+
+    // Assert
+    expect(res.status).toBe(204);
+    expect(ctx.stops).toHaveLength(1);
+    expect(ctx.resumes).toHaveLength(1);
+    expect(ctx.resumes[0]).toMatchObject({ sessionId: file.sessionId, prompt: `Ajoute aussi un test\n\nEt la capture\n\n[attached: ${shot.path}]` });
+    expect(await listOf(file.sessionId)).toEqual([]);
+  });
+
+  it("sends them once only when the turn's end already sends them", async () => {
+    // Arrange
+    const file = await seedWorking();
+    await queue(file.sessionId, { prompt: "Ajoute aussi un test" }).expect(201);
+    endTurn(file);
+    let land = () => undefined as void;
+    ctx.answerResume((input) => new Promise((resolve) => (land = () => resolve({ id: "bg-5678", sessionId: input.sessionId }))));
+    await ctx.watch().tick();
+    await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+
+    // Act
+    const res = await sendNow(file.sessionId);
+    land();
+
+    // Assert
+    expect(codeOf(res)).toBe("queue_sending");
+    await vi.waitFor(async () => expect(await listOf(file.sessionId)).toEqual([]));
+    expect(ctx.resumes).toHaveLength(1);
+  });
+
+  it("leaves nothing for the turn's end once sent now", async () => {
+    // Arrange
+    const file = await seedWorking();
+    await queue(file.sessionId, { prompt: "Ajoute aussi un test" }).expect(201);
+    let land = () => undefined as void;
+    ctx.answerResume((input) => new Promise((resolve) => (land = () => resolve({ id: "bg-5678", sessionId: input.sessionId }))));
+    const sent = sendNow(file.sessionId).then((res) => res);
+    await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));
+
+    // Act
+    endTurn(file);
+    await ctx.watch().tick();
+    land();
+
+    // Assert
+    expect((await sent).status).toBe(204);
+    expect(ctx.resumes).toHaveLength(1);
+    expect(await listOf(file.sessionId)).toEqual([]);
+  });
+
+  it("sends them without a stop when the turn already ended", async () => {
+    // Arrange
+    const file = await seedWorking();
+    await queue(file.sessionId, { prompt: "Ajoute aussi un test" }).expect(201);
+    endTurn(file);
+
+    // Act
+    await sendNow(file.sessionId).expect(204);
+
+    // Assert
+    expect(ctx.stops).toEqual([]);
+    expect(ctx.resumes).toHaveLength(1);
+  });
+
+  it("keeps them and says why when the resume fails", async () => {
+    // Arrange
+    const file = await seedWorking();
+    await queue(file.sessionId, { prompt: "Ajoute aussi un test" }).expect(201);
+    ctx.answerResume(() => Promise.reject(new LaunchError("launch-failed", "Not logged in")));
+
+    // Act
+    const res = await sendNow(file.sessionId);
+
+    // Assert
+    expect(res.status).toBe(502);
+    expect(codeOf(res)).toBe("reply_failed");
+    expect(await listOf(file.sessionId)).toHaveLength(1);
+  });
+
+  it("refuses a session at work outside the background", async () => {
+    // Arrange
+    const file = await seedWorking();
+    await queue(file.sessionId, { prompt: "Ajoute aussi un test" }).expect(201);
+    ctx.clearStatus();
+
+    // Act
+    const res = await sendNow(file.sessionId);
+
+    // Assert
+    expect(codeOf(res)).toBe("not_queueable");
+    expect(ctx.resumes).toEqual([]);
+  });
+
+  it("refuses a second send to a run just replied to while it works", async () => {
+    // Arrange
+    const file = await seedWorking();
+    await queue(file.sessionId, { prompt: "Premier" }).expect(201);
+    await sendNow(file.sessionId).expect(204);
+    // The resumed job at work in the same run.
+    ctx.seed.running(buildRunningStatusFile({ sessionId: file.sessionId, kind: "bg", jobId: JOB_ID, status: "busy" }));
+    await queue(file.sessionId, { prompt: "Second" }).expect(201);
+
+    // Act
+    const res = await sendNow(file.sessionId);
+
+    // Assert
+    expect(codeOf(res)).toBe("reply_in_progress");
+    expect(ctx.resumes).toHaveLength(1);
+  });
+
+  it("answers 404 when nothing is queued", async () => {
+    // Arrange
+    const file = await seedWorking();
+
+    // Act
+    const res = await sendNow(file.sessionId);
+
+    // Assert
+    expect(res.status).toBe(404);
+    expect(ctx.resumes).toEqual([]);
+  });
+
   it("cancels a queued message, and answers 404 for one gone", async () => {
     // Arrange
     const file = await seedWorking();

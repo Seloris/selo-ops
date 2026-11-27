@@ -71,6 +71,28 @@ export function createReplyQueue({
       });
     },
 
+    // sessions-live FR-151: « Envoyer maintenant » sends them all at once, a turn in progress interrupted (the reply stops
+    // its background job first). Never twice: messages on their way, by the tick or a first click, refuse it.
+    async sendNow(id: string): Promise<void> {
+      // First, so that a click after the tick's send started says so, whatever the session reads now.
+      if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
+      const session = (await sessions.list()).sessions.find((s) => s.id === id);
+      if (session === undefined) throw new NotFoundError("Session", id);
+      const isInterrupt = session.replyBlock === "working" && session.hasScreen;
+      if (session.replyBlock !== null && !isInterrupt) throw new ConflictError("not_queueable", "The session takes no reply and is not at work in the background");
+      if (inFlight.has(id)) throw new ConflictError("queue_sending", "The queued messages are being sent");
+      // Claimed before the store is read, so that a tick meanwhile leaves them to this send.
+      inFlight.add(id);
+      let items: QueuedReply[] = [];
+      try {
+        items = (await store((queue) => queue))[id] ?? [];
+      } finally {
+        if (items.length === 0) inFlight.delete(id);
+      }
+      if (items.length === 0) throw new NotFoundError("Queued messages of session", id);
+      await send(id, session.runId, items, isInterrupt);
+    },
+
     // On the watch's tick: a session archived, or that no reply will ever take (its folder gone), loses its messages; one
     // that takes a reply, its run not stopped by the person, is sent them all, joined in order, on its current run. Not
     // awaited, so that no tick waits on a stop.
@@ -85,7 +107,7 @@ export function createReplyQueue({
         for (const [id, items] of Object.entries(queue)) {
           const session = byId.get(id);
           if (session === undefined || session.replyBlock !== null || personStops.get(id) === session.runId || inFlight.has(id) || now < (retryAt.get(id) ?? 0)) continue;
-          void send(id, session.runId, items);
+          void send(id, session.runId, items).catch((error: unknown) => console.error(`session ${id} not sent its queued messages:`, messageOf(error)));
         }
       } catch (error) {
         console.error("queued replies failed:", messageOf(error));
@@ -93,15 +115,15 @@ export function createReplyQueue({
     },
   };
 
-  async function send(id: string, runId: string, items: QueuedReply[]): Promise<void> {
+  // A failure keeps the messages, tried again by the tick a minute later, and goes to the caller.
+  async function send(id: string, runId: string, items: QueuedReply[], isInterrupt = false): Promise<void> {
     inFlight.add(id);
     try {
-      await sessions.reply(id, { prompt: items.map((i) => i.prompt).join("\n\n"), runId, attachments: items.flatMap((i) => i.attachments) });
+      await sessions.reply(id, { prompt: items.map((i) => i.prompt).join("\n\n"), runId, attachments: items.flatMap((i) => i.attachments) }, { isInterrupt });
     } catch (error) {
       retryAt.set(id, clock.now().getTime() + RETRY_MS);
-      console.error(`session ${id} not sent its queued messages:`, messageOf(error));
       inFlight.delete(id);
-      return;
+      throw error;
     }
     // Only the messages sent: one queued meanwhile waits for the next turn's end.
     const sent = new Set(items.map((i) => i.id));

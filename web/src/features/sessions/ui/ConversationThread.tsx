@@ -47,6 +47,9 @@ export interface QueuedReplies {
   // The queue could not be read: said under the thread, never an empty queue.
   isError: boolean;
   onCancel: (id: string) => void;
+  // « Envoyer maintenant »: every queued message goes at once, the turn interrupted; the buttons wait meanwhile.
+  isSending: boolean;
+  onSendNow: () => void;
 }
 
 // FR-151: each queued message as one of the person's, marked « En attente », with its « Annuler ».
@@ -65,8 +68,11 @@ export function QueuedList({ queued }: { queued: QueuedReplies }) {
               <p className={styles.text}>{item.prompt}</p>
               {item.attachments.length > 0 && <span className={styles.muted}>{tn("sessions.queue.files", item.attachments.length)}</span>}
               <div className={styles.queuedFoot}>
-                <Button size="sm" variant="quiet" disabled={queued.cancellingId === item.id} onClick={() => queued.onCancel(item.id)}>
+                <Button size="sm" variant="quiet" disabled={queued.isSending || queued.cancellingId === item.id} onClick={() => queued.onCancel(item.id)}>
                   {t("sessions.queue.cancel")}
+                </Button>
+                <Button size="sm" variant="quiet" disabled={queued.isSending} title={t("sessions.queue.sendNowTitle")} onClick={queued.onSendNow}>
+                  {queued.isSending ? t("sessions.reply.sending") : t("sessions.queue.sendNow")}
                 </Button>
               </div>
             </li>
