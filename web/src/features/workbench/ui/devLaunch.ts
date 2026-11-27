@@ -33,8 +33,10 @@ export interface DevLaunchForm {
   model: LaunchModel | undefined;
   singleCommit: boolean;
   noBrowser: boolean;
+  // `dev-agent` BR-12: « Sur le checkout », a ticket's launch only, never remembered.
+  checkout: boolean;
 }
-export const EMPTY_DEV_LAUNCH: DevLaunchForm = { lane: "agent", mockup: false, model: undefined, singleCommit: false, noBrowser: false };
+export const EMPTY_DEV_LAUNCH: DevLaunchForm = { lane: "agent", mockup: false, model: undefined, singleCommit: false, noBrowser: false, checkout: false };
 
 // sessions-live FR-149: a session resumed keeps its model: « Modèle » held, said why.
 export const heldModelReason = (place: DevPlace | undefined): string | null => (place === "here" ? t("workbench.devLaunch.modelHeld") : null);
@@ -49,6 +51,7 @@ export function devLaunchOf(form: DevLaunchForm, defaults: DevLaunchDefaults, pl
     ...(form.model !== undefined && form.model !== defaults.model && place !== "here" ? { model: form.model } : {}),
     ...(form.singleCommit && !defaults.isSingleCommit ? { singleCommit: true as const } : {}),
     ...(form.noBrowser ? { noBrowser: true as const } : {}),
+    ...(form.checkout ? { checkout: true as const } : {}),
   };
   return Object.keys(launch).length === 0 ? undefined : launch;
 }

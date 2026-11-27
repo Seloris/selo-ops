@@ -27,6 +27,7 @@
    --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
    --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
    --researcher, --researcher-soft, --qa-agent, --qa-agent-soft   a researcher's and a qa-tester's row, pill, card and icon (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
    --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
    --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
    --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
@@ -102,6 +103,8 @@
     --researcher-soft: rgba(162,60,166,.09);
     --qa-agent: #0e6e80;
     --qa-agent-soft: rgba(14,110,128,.09);
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -172,6 +175,8 @@
     --researcher-soft: rgba(220,134,221,.15);
     --qa-agent: #3fb3c4;
     --qa-agent-soft: rgba(63,179,196,.15);
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
   }
 }
 
@@ -261,6 +266,8 @@
   --researcher-soft: rgba(162,60,166,.09);
   --qa-agent: #0e6e80;
   --qa-agent-soft: rgba(14,110,128,.09);
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
   color-scheme: light;
 }
 
@@ -350,6 +357,8 @@
   --researcher-soft: rgba(220,134,221,.15);
   --qa-agent: #3fb3c4;
   --qa-agent-soft: rgba(63,179,196,.15);
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
   color-scheme: dark;
 }
 

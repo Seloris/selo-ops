@@ -198,6 +198,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const launchModels = launchModelsOf(cliLaunch.data);
   // FR-53: the presets of a dev launch button's menu.
   const launchDefaults = devLaunchDefaultsOf(cliLaunch.data);
+  // `dev-agent` BR-12: a ticket's launch offers its project's base branch, else the branch its checkout is on.
+  const checkoutBranch = project?.baseBranch ?? project?.branch ?? undefined;
   const modelOfAgent = (kind: AgentKind) => launchModels && effectiveModel(projectAgents.find((a) => a.kind === kind)?.model ?? "default", launchModels.sessionModel);
   const block = freeQaBlock(fixBlock);
   // `project` BR-11, `workbench` FR-03, FR-27: the PR detail's « Récap » card, its developer's recap (when the work is its
@@ -475,6 +477,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           launchingKey={launchTicket.isPending ? String(launchTicket.variables.ticketId) : null}
           launchBlock={ticketLaunchBlock}
           launchDefaults={launchDefaults}
+          checkoutBranch={checkoutBranch}
           hasMoreDone={landed.hasNextPage}
           isMorePending={landed.isFetchingNextPage}
           onMoreDone={() => void landed.fetchNextPage()}
@@ -540,6 +543,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         now={now}
         launchBlock={ticketLaunchBlock}
         launchDefaults={launchDefaults}
+        checkoutBranch={checkoutBranch}
         isPending={isPending}
         pr={prOf(card)}
         sessions={sessions.data?.sessions}
@@ -626,6 +630,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
               ticketModel={cliLaunch.data?.seloOps.ticketModel ?? "haiku"}
               models={launchModels ? { claudeCodeModel: launchModels.claudeCodeModel, presetOf: modelOfAgent } : null}
               launchDefaults={launchDefaults}
+              checkoutBranch={checkoutBranch}
               launchBlock={ticketLaunchBlock}
               devAgent={devAgentName}
               block={block}
@@ -731,6 +736,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           error={createTicket.isError ? errorText(codeOf(createTicket.error)) : null}
           launchBlock={ticketLaunchBlock}
           launchDefaults={launchDefaults}
+          checkoutBranch={checkoutBranch}
           agent={devAgentName}
           onSuggest={suggest}
           onCreate={(input, then) => create(input, then, newTicket.onCreated)}

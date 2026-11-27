@@ -63,6 +63,13 @@
   vertical-align: middle;
 }
 
+/* sessions-live FR-155: the branch badge narrows before it runs over the counts of a narrow row; its icon stays. */
+.checkout {
+  flex: 0 1 auto;
+  min-width: 34px;
+  overflow: hidden;
+}
+
 /* sessions-live FR-100: neutral, only its icon in the bugs' hue. */
 .bugChip {
   flex: none;

@@ -45,6 +45,7 @@ export function ProjectLauncher({
   ticketModel,
   models,
   launchDefaults,
+  checkoutBranch,
   launchBlock,
   devAgent,
   block,
@@ -69,6 +70,8 @@ export function ProjectLauncher({
   // FR-41: each session's own model, undefined while unread (no « Modèle » then).
   models: { claudeCodeModel: string | null; presetOf(kind: AgentKind): LaunchModel | undefined } | null;
   launchDefaults: DevLaunchDefaults | undefined;
+  // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
+  checkoutBranch: string | undefined;
   // `ticket` BR-06: no dev agent, its reason; the launch disabled, the creation not.
   launchBlock: string | null;
   // « {projet}/dev », for the launch's grey line.
@@ -256,6 +259,7 @@ export function ProjectLauncher({
           disabled={!canCreate || isBusy || launchBlock !== null}
           title={launchBlock ?? undefined}
           defaults={launchDefaults}
+          checkoutBranch={checkoutBranch}
           summary={launchSummaryOf(shownType === "bug" ? "bug" : "dev", ticket?.title ?? "", devAgent)}
           onLaunch={(choices) => create({ launch: true, research: false, choices })}
         />

@@ -46,6 +46,7 @@ export function TicketBoard({
   launchingKey,
   launchBlock,
   launchDefaults,
+  checkoutBranch,
   hasMoreDone,
   isMorePending,
   onMoreDone,
@@ -69,6 +70,8 @@ export function TicketBoard({
   // FR-44: no dev agent, its reason; both parts of the button disabled (FR-53).
   launchBlock: string | null;
   launchDefaults: DevLaunchDefaults | undefined;
+  // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
+  checkoutBranch: string | undefined;
   // « Livré »: more landed works to read.
   hasMoreDone: boolean;
   isMorePending: boolean;
@@ -186,6 +189,7 @@ export function TicketBoard({
               disabled={launchingKey !== null || launchBlock !== null}
               title={launchBlock ?? undefined}
               defaults={launchDefaults}
+              checkoutBranch={checkoutBranch}
               summary={t("workbench.devLaunch.toAgent", { subject: c.number === null ? c.title : `#${String(c.number)} ${c.title}` })}
               onLaunch={(launch) => onLaunch(c, launch)}
             />

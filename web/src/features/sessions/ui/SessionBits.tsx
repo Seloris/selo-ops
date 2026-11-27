@@ -1,10 +1,10 @@
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, RobotIcon, SearchIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { BranchIcon, BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, QuestionIcon, RobotIcon, SearchIcon, ShieldIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { landedVersionOf, type Session } from "../data/sessionView.ts";
+import { baseCheckoutBranchOf, landedVersionOf, type Session } from "../data/sessionView.ts";
 import { ageDisplay, originLabel, stateLabel, toneOf, type AwaitedKind } from "./sessionText.ts";
 import { modelFamilyOf } from "../../settings/ui/launchModels.ts";
 import { contextGauge, exactTokens } from "./usage.ts";
@@ -41,6 +41,20 @@ export function OriginTag({ session }: { session: Session }) {
   return (
     <span className={styles.origin}>
       <Tag size="sm">{label}</Tag>
+    </span>
+  );
+}
+
+// sessions-live FR-155: a session in its project's checkout, not a worktree, works straight on its branch: that branch
+// in its own colour, so that such a work is never taken for an isolated one.
+export function BaseCheckoutTag({ session }: { session: Session }) {
+  const branch = baseCheckoutBranchOf(session);
+  if (branch === null) return null;
+  return (
+    <span className={`${styles.origin} ${styles.checkout}`} title={t("sessions.baseCheckout.title", { branch })}>
+      <Tag size="sm" color="var(--base-checkout)" icon={<BranchIcon />}>
+        {branch}
+      </Tag>
     </span>
   );
 }

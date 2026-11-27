@@ -92,6 +92,19 @@ describe("eventsPromptOf", () => {
     expect(prompt).toContain('   Launch choices the person made, in place of your own: "model":null added to its body. Choose the rest as your first rule says.');
   });
 
+  it("tells the dev agent to drop --worktree and start in the project's checkout when the person chose it (`dev-agent` BR-12)", () => {
+    // Act
+    const { prompt } = eventsPromptOf([
+      { work: { request: "Exporte", bugId: null, launch: { lane: "fastlane", checkout: true } } },
+      { work: { request: "Corrige", bugId: null, launch: { checkout: true } } },
+    ], API);
+
+    // Assert
+    expect(prompt).toContain("   Launch choices the person made, in place of your own: the options --fastlane, in that order; no --worktree: its command drops --worktree and it starts in the project's checkout (its `root` as {folder}), so that it works directly on the base branch, with no landing entry to wait for. Choose the rest as your first rule says.");
+    expect(prompt).toContain("   Launch choices the person made, in place of your own: no --worktree: its command drops --worktree");
+    expect(prompt).not.toContain("before --worktree");
+  });
+
   it("cuts each text, so that the worst event still fits alone", () => {
     // Act
     const { prompt, sent } = eventsPromptOf([event({ request: huge("r"), question: huge("q"), recap: huge("c") })], API);

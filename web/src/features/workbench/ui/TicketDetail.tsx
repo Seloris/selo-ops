@@ -42,6 +42,7 @@ export function TicketDetail({
   now,
   launchBlock,
   launchDefaults,
+  checkoutBranch,
   isPending,
   pr,
   sessions,
@@ -61,6 +62,8 @@ export function TicketDetail({
   // Why « Lancer un dev » or « Lancer la correction » cannot go (no dev agent).
   launchBlock: string | null;
   launchDefaults: DevLaunchDefaults | undefined;
+  // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
+  checkoutBranch: string | undefined;
   isPending: boolean;
   pr: ReactNode;
   onClose(): void;
@@ -165,6 +168,7 @@ export function TicketDetail({
                 disabled={isPending || launchBlock !== null}
                 title={launchBlock ?? undefined}
                 defaults={launchDefaults}
+                checkoutBranch={checkoutBranch}
                 summary={t("workbench.devLaunch.toAgent", { subject: card.number === null ? card.title : `#${String(card.number)} ${card.title}` })}
                 onLaunch={(launch) => onAction(action, launch)}
               />

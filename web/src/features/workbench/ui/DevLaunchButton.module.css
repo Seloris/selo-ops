@@ -65,6 +65,18 @@
   color: var(--text-muted);
 }
 
+/* `dev-agent` BR-12: the work goes straight on the base branch, in the base checkout's colour (sessions-live FR-155). */
+.checkout {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  padding: 6px 9px;
+  font-size: 0.9em;
+  font-weight: 500;
+  color: var(--base-checkout);
+  background: var(--base-checkout-soft);
+  border-radius: var(--radius-control);
+}
+
 .model {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

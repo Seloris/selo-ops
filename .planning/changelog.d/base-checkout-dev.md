@@ -1,0 +1,1 @@
+- Ajouté — Le lancement d'un ticket propose « Sur le checkout (main) » pour une mise à jour rapide sans worktree, signalé par un avertissement ; une session qui travaille directement sur la branche de base porte un badge à son nom dans la liste et le détail.

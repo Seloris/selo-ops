@@ -130,6 +130,12 @@ export function worktreeOf(folder: string): string | null {
   return /[\\/]\.claude[\\/]worktrees[\\/]([^\\/]+)/.exec(folder)?.[1] ?? null;
 }
 
+// sessions-live FR-155: the branch of a session running in its project's checkout, not a worktree; null otherwise, and
+// for an agent or an orchestrator, which edit no code.
+type CheckoutFacts = Pick<Session, "folder" | "branch" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette">;
+export const baseCheckoutBranchOf = (s: CheckoutFacts): string | null =>
+  worktreeOf(s.folder) !== null || s.isOrchestrator || s.isBugMonitor || s.isDevAgent || s.isResearch || s.isRecette ? null : s.branch;
+
 // sessions-live FR-105: the detail's landing line: the session a landing session lands, the landing session of a landed
 // one (« en cours » until it is done), else the landing entry of its worktree, an « Échec » winning over « mergé »; null
 // when none is known.

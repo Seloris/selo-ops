@@ -24,6 +24,7 @@ import {
   isTodo,
   matches,
   worktreeOf,
+  baseCheckoutBranchOf,
   openCountByProject,
   sortSessions,
   nestSessions,
@@ -1194,5 +1195,20 @@ describe("mergedSessionsOf (`session` BR-58)", () => {
 
   it("archives the works before their landings", () => {
     expect(mergeArchiveBatchesOf([train, first, second])).toEqual([["first", "second"], ["train"]]);
+  });
+});
+
+describe("baseCheckoutBranchOf (sessions-live FR-155)", () => {
+  const plain = { folder: "C:/WS/ops", branch: "main", isOrchestrator: false, isBugMonitor: false, isDevAgent: false, isResearch: false, isRecette: false };
+
+  it("gives the branch of a session in the project's checkout", () => {
+    expect(baseCheckoutBranchOf(plain)).toBe("main");
+    expect(baseCheckoutBranchOf({ ...plain, folder: "C:/WS/ops/web" })).toBe("main");
+  });
+
+  it("gives null for a worktree's session, one with no branch, an agent or an orchestrator", () => {
+    expect(baseCheckoutBranchOf({ ...plain, folder: "C:/WS/ops/.claude/worktrees/x", branch: "x" })).toBeNull();
+    expect(baseCheckoutBranchOf({ ...plain, folder: "C:/WS/notes", branch: null })).toBeNull();
+    for (const kind of ["isOrchestrator", "isBugMonitor", "isDevAgent", "isResearch", "isRecette"] as const) expect(baseCheckoutBranchOf({ ...plain, [kind]: true })).toBeNull();
   });
 });

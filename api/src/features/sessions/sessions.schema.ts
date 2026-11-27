@@ -331,7 +331,7 @@ export const NAME_MAX = 80;
 export const nameBodySchema = z.object({ text: z.string().trim().max(NAME_MAX) });
 
 // `dev-agent` BR-12, `workbench` FR-53: the launch choices the person made in a dev launch button's menu, each absent while
-// untouched; `model` null for « Selon Claude Code ».
+// untouched; `model` null for « Selon Claude Code »; `checkout` for « Sur le checkout », the work run with no worktree.
 export const devLaunchSchema = z
   .strictObject({
     lane: z.enum(["fastlane", "blueprint"]).optional(),
@@ -339,6 +339,7 @@ export const devLaunchSchema = z
     model: launchModelSchema.optional(),
     singleCommit: z.literal(true).optional(),
     noBrowser: z.literal(true).optional(),
+    checkout: z.literal(true).optional(),
   })
   .meta({ id: "DevLaunch" });
 export type DevLaunch = z.infer<typeof devLaunchSchema>;

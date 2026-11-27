@@ -88,7 +88,11 @@ const WORK_MAX = 10_000;
 function launchLineOf(launch: DevLaunch | undefined): string | null {
   if (launch === undefined) return null;
   const options = [launch.mockup && "--mockup", launch.lane && `--${launch.lane}`, launch.singleCommit && "--single-commit", launch.noBrowser && "--no-browser"].filter((o) => typeof o === "string");
-  const parts = [...(options.length === 0 ? [] : [`the options ${options.join(" ")}, in that order before --worktree`]), ...(launch.model === undefined ? [] : [`"model":${JSON.stringify(launch.model)} added to its body`])];
+  const parts = [
+    ...(options.length === 0 ? [] : [`the options ${options.join(" ")}, in that order${launch.checkout ? "" : " before --worktree"}`]),
+    ...(launch.checkout ? ["no --worktree: its command drops --worktree and it starts in the project's checkout (its `root` as {folder}), so that it works directly on the base branch, with no landing entry to wait for"] : []),
+    ...(launch.model === undefined ? [] : [`"model":${JSON.stringify(launch.model)} added to its body`]),
+  ];
   return parts.length === 0 ? null : `Launch choices the person made, in place of your own: ${parts.join("; ")}. Choose the rest as your first rule says.`;
 }
 const launchLines = (launch: DevLaunch | undefined) => {

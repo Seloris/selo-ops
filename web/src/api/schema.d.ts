@@ -5352,6 +5352,8 @@ export interface components {
             singleCommit?: true;
             /** @enum {boolean} */
             noBrowser?: true;
+            /** @enum {boolean} */
+            checkout?: true;
         };
         /** @enum {string|null} */
         LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;

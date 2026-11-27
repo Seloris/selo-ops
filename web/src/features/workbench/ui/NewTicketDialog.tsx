@@ -71,6 +71,7 @@ export function NewTicketDialog({
   error,
   launchBlock,
   launchDefaults,
+  checkoutBranch,
   agent,
   onSuggest,
   onCreate,
@@ -86,6 +87,8 @@ export function NewTicketDialog({
   launchBlock: string | null;
   // FR-53: « Créer et lancer »'s menu; `agent`, « {projet}/dev », for its grey line.
   launchDefaults: DevLaunchDefaults | undefined;
+  // `dev-agent` BR-12: the project's base branch, for « Sur le checkout ».
+  checkoutBranch: string | undefined;
   agent: string;
   // Resolves the suggestion, or rejects with the refusal's words.
   onSuggest(text: string): Promise<Suggestion>;
@@ -174,6 +177,7 @@ export function NewTicketDialog({
               disabled={isPending || attachments.isStoring || !isDraftValid(draft) || launchBlock !== null}
               title={launchBlock ?? undefined}
               defaults={launchDefaults}
+              checkoutBranch={checkoutBranch}
               summary={launchSummaryOf(draft.type, draft.title, agent)}
               onLaunch={(choices) => create({ launch: true, research: false, choices })}
             />

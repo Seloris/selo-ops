@@ -517,13 +517,13 @@ describe("dev agent", () => {
       await recordDevAgent();
 
       // Act
-      const chosen = await handOff({ request: "Exporte", launch: { lane: "fastlane", mockup: true, model: null, singleCommit: true, noBrowser: true } });
+      const chosen = await handOff({ request: "Exporte", launch: { lane: "fastlane", mockup: true, model: null, singleCommit: true, noBrowser: true, checkout: true } });
       const bad = await handOff({ request: "Exporte", launch: { lane: "orchestrate" } });
 
       // Assert
       expect(chosen.status).toBe(202);
       expect(bad.status).toBe(400);
-      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Exporte", bugId: null, launch: { lane: "fastlane", mockup: true, model: null, singleCommit: true, noBrowser: true } } }] });
+      expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "Exporte", bugId: null, launch: { lane: "fastlane", mockup: true, model: null, singleCommit: true, noBrowser: true, checkout: true } } }] });
     });
 
     it("refuses a project with no dev agent with 409 no_dev_agent, an empty request with 400, no such project with 404", async () => {

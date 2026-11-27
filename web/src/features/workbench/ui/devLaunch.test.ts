@@ -10,7 +10,7 @@ describe("devLaunchOf (workbench FR-53)", () => {
   });
 
   it("sends each choice changed, « Selon Claude Code » as null", () => {
-    expect(devLaunchOf({ lane: "blueprint", mockup: true, model: null, singleCommit: true, noBrowser: true }, defaults)).toEqual({ lane: "blueprint", mockup: true, model: null, singleCommit: true, noBrowser: true });
+    expect(devLaunchOf({ lane: "blueprint", mockup: true, model: null, singleCommit: true, noBrowser: true, checkout: true }, defaults)).toEqual({ lane: "blueprint", mockup: true, model: null, singleCommit: true, noBrowser: true, checkout: true });
   });
 
   it("sends no single commit the setting already asks, and no blueprint while the fastlane is forced", () => {
@@ -24,6 +24,8 @@ describe("devLaunchFlags", () => {
   it("gives the options in pilot's order", () => {
     expect(devLaunchFlags({ noBrowser: true, singleCommit: true, lane: "fastlane", mockup: true, model: "haiku" })).toEqual(["--mockup", "--fastlane", "--single-commit", "--no-browser"]);
     expect(devLaunchFlags(undefined)).toEqual([]);
+    // `dev-agent` BR-12: the checkout is no pilot option.
+    expect(devLaunchFlags({ checkout: true })).toEqual([]);
   });
 });
 

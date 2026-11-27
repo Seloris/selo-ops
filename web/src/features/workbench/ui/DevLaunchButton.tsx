@@ -30,6 +30,7 @@ export function DevLaunchButton({
   summary,
   isDetailsOnly = false,
   place,
+  checkoutBranch,
   onLaunch,
 }: {
   label: string;
@@ -50,6 +51,8 @@ export function DevLaunchButton({
   isDetailsOnly?: boolean;
   // `initial`: the default place; `choice`: FR-66's two places at the menu's top, the default chosen (the detail).
   place?: { initial: DevPlace; choice?: { hereReason: string | null; items: Record<DevPlace, { label: string; hint: string }>; launchLabels: Record<DevPlace, string> } };
+  // `dev-agent` BR-12: a ticket's launch, its project's base branch: offers « Sur le checkout ({branch}) ».
+  checkoutBranch?: string | undefined;
   onLaunch(launch: DevLaunch | undefined, place: DevPlace | undefined): void;
 }) {
   const [isOpen, setOpen] = useState(false);
@@ -67,7 +70,11 @@ export function DevLaunchButton({
   const launch = defaults && devLaunchOf(form, defaults, picked);
   const modelHeld = heldModelReason(picked);
   // The options as pilot reads them, then the model.
-  const tail = [devLaunchFlags(launch).join(" "), ...(launch?.model === undefined || defaults === undefined ? [] : [modelLabel(launch.model, defaults.claudeCodeModel)])].filter((part) => part !== "");
+  const tail = [
+    devLaunchFlags(launch).join(" "),
+    ...(launch?.model === undefined || defaults === undefined ? [] : [modelLabel(launch.model, defaults.claudeCodeModel)]),
+    ...(launch?.checkout ? [t("workbench.devLaunch.checkoutSummary")] : []),
+  ].filter((part) => part !== "");
   const lanes: { value: DevLane; label: string; disabled?: boolean; title?: string }[] = [
     { value: "agent", label: t("workbench.devLaunch.lane.agent") },
     { value: "fastlane", label: t("workbench.devLaunch.lane.fastlane") },
@@ -165,6 +172,16 @@ export function DevLaunchButton({
               <code className={styles.flag}>--no-browser</code>
               <span className={styles.hint}>{t("workbench.devLaunch.noBrowserHint")}</span>
             </div>
+            {checkoutBranch !== undefined && (
+              <div className={styles.row}>
+                <Switch label={t("workbench.devLaunch.checkout", { branch: checkoutBranch })} checked={form.checkout} onChange={(checkout) => set({ checkout })} />
+                {form.checkout && (
+                  <p className={styles.checkout} role="note">
+                    {t("workbench.devLaunch.checkoutWarning", { branch: checkoutBranch })}
+                  </p>
+                )}
+              </div>
+            )}
             <div className={styles.foot}>
               {typeof summary === "function" ? (
                 <p className={styles.summary}>{summary(launch, picked)}</p>

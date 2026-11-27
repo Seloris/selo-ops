@@ -595,8 +595,9 @@
     flex: 0 1 150px;
   }
 
+  /* At least the model's width, so that the marks after it (FR-52, FR-155) never sit on a second tag. */
   .tags {
-    width: 70px;
+    min-width: 70px;
   }
 
   .counts {

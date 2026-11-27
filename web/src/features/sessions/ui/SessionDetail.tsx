@@ -7,7 +7,7 @@ import { Fragment, useId, useState, type ComponentProps, type CSSProperties, typ
 import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, isLaunch, isTodo, stateOf, worktreeOf, type LandingLine, type Session } from "../data/sessionView.ts";
+import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, stateOf, worktreeOf, type LandingLine, type Session } from "../data/sessionView.ts";
 import { panelTabsOf, shownPanelTab, type DetailSection, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { filterPaths } from "./fileTree.ts";
 import { condenseMessages } from "./conversationText.ts";
@@ -19,7 +19,7 @@ import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { formatTokens, runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
-import { AwaitedIcon, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { DevNextButton, LaunchButton, LaunchedMark } from "./NextAction.tsx";
@@ -638,7 +638,10 @@ export function SessionDetail({
       {s.note && <NoteText note={s.note} />}
       <div className={styles.meta}>
         <span>{projectName}</span>
-        {s.branch && (
+        {/* sessions-live FR-155: a session in the project's checkout works straight on its branch: said in its own colour. */}
+        {baseCheckoutBranchOf(s) !== null ? (
+          <BaseCheckoutTag session={s} />
+        ) : s.branch && (
           <span className={styles.branch}>
             <BranchIcon />
             <span className={styles.mono}>{s.branch}</span>
