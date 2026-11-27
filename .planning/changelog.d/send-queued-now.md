@@ -1,1 +1,0 @@
-- Ajouté — Un message en attente sous la conversation d'une session au travail a désormais « Envoyer maintenant » : il interrompt le tour en cours et envoie tout de suite les messages en attente, dans l'ordre, avec leurs fichiers.
