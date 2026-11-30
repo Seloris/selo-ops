@@ -93,11 +93,12 @@ export function Dropdown({
   );
 }
 
-// One line of a dropdown's checklist: a checkbox, its label, a count on the right.
-export function DropdownCheck({ label, count, isChecked, onChange }: { label: string; count?: number; isChecked: boolean; onChange: () => void }) {
+// One line of a dropdown's checklist: a checkbox, its label, a count on the right; `keyShortcuts` names the keys its
+// line answers to, for assistive tech.
+export function DropdownCheck({ label, count, isChecked, keyShortcuts, onChange }: { label: string; count?: number; isChecked: boolean; keyShortcuts?: string; onChange: () => void }) {
   return (
     <label className={styles.check}>
-      <Checkbox checked={isChecked} onChange={onChange} />
+      <Checkbox checked={isChecked} aria-keyshortcuts={keyShortcuts} onChange={onChange} />
       <span className={styles.label}>{label}</span>
       {count !== undefined && <span className={styles.count}>{count}</span>}
     </label>

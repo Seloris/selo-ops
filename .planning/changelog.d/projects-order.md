@@ -1,0 +1,1 @@
+- Ajouté — Dans Sessions live, tu fixes l'ordre des projets en glissant les projets dans « Projets affichés » (ou Alt+↑ / Alt+↓ au clavier), il s'applique aux groupes « Par projet » et revient par défaut avec « Tout remettre par défaut ».

@@ -121,6 +121,7 @@ import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
+import { movedTo, orderedBy } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
 import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
@@ -143,6 +144,8 @@ interface Settings {
   foldedSections: FoldedSections;
   // The unchecked projects, not the checked ones: a project that appears later shows by default.
   hiddenProjectIds: string[];
+  // sessions-live FR-05: the projects' order the person set, empty until they move one.
+  projectOrder: string[];
   isZen: boolean;
   // sessions-live FR-140: « Ranger recherches et recettes », on by default.
   areCategoriesShown: boolean;
@@ -159,6 +162,7 @@ function readSettings(): Settings {
     panelTab: parsePanelTab(o.panelTab),
     foldedSections: parseFoldedSections(o.foldedSections),
     hiddenProjectIds: Array.isArray(o.hiddenProjectIds) ? o.hiddenProjectIds.filter((id): id is string => typeof id === "string") : [],
+    projectOrder: Array.isArray(o.projectOrder) ? o.projectOrder.filter((id): id is string => typeof id === "string") : [],
     isZen: o.isZen === true,
     areCategoriesShown: o.areCategoriesShown !== false,
   };
@@ -1000,6 +1004,10 @@ export function SessionsLivePage() {
   const hidden = new Set(settings.hiddenProjectIds);
   const projectIds = projects.some((p) => hidden.has(p.id)) ? new Set(projects.filter((p) => !hidden.has(p.id)).map((p) => p.id)) : null;
 
+  // sessions-live FR-05: the projects in the person's order; it orders the project blocks too (FR-12).
+  const orderedProjects = orderedBy(projects, (p) => p.id, settings.projectOrder);
+  const moveProject = (id: string, to: number) => updateSettings({ projectOrder: movedTo(orderedProjects.map((p) => p.id), id, to) });
+
   const toggleProject = (id: string) => {
     const next = new Set(settings.hiddenProjectIds);
     if (!next.delete(id)) next.add(id);
@@ -1019,7 +1027,9 @@ export function SessionsLivePage() {
   // sessions-live FR-91: a card leaves the archived children out, whatever the list shows.
   const isCards = !isList && !isPanelOpen;
   const shownArchivedOf = isCards ? new Set<string>() : archivedShownIds;
-  const blocks = groupSessions(sessions, settings.grouping, filters, projectsById, pinnedIds, shownArchivedOf);
+  const grouped = groupSessions(sessions, settings.grouping, filters, projectsById, pinnedIds, shownArchivedOf);
+  // The blocks not placed yet keep their pin and urgency order (FR-09).
+  const blocks = settings.grouping === "project" ? orderedBy(grouped, (b) => b.key, settings.projectOrder) : grouped;
   const closed = closedSessions(sessions, filters, projectsById, pinnedIds, shownArchivedOf);
   const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived && !isClosedToValidate(s)).length;
   // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
@@ -1324,10 +1334,10 @@ export function SessionsLivePage() {
   // sessions-live FR-123: the project of the Dashboard Projet's tab.
   const workbenchProject = projectsQuery.data?.projects.find((p) => p.id === workbenchId);
   // sessions-live FR-81: the settings not at their default, and putting them all back.
-  const changedCount = changedSettingsCount({ view: settings.view, grouping: settings.grouping, hiddenProjectCount: projects.filter((p) => hidden.has(p.id)).length, showClosed, areCategoriesShown: settings.areCategoriesShown });
+  const changedCount = changedSettingsCount({ view: settings.view, grouping: settings.grouping, hiddenProjectCount: projects.filter((p) => hidden.has(p.id)).length, showClosed, areCategoriesShown: settings.areCategoriesShown, isProjectOrderSet: settings.projectOrder.length > 0 });
   const resetSettings = () => {
     setShowClosed(false);
-    updateSettings({ view: "list", grouping: "project", hiddenProjectIds: [], areCategoriesShown: true });
+    updateSettings({ view: "list", grouping: "project", hiddenProjectIds: [], projectOrder: [], areCategoriesShown: true });
   };
   const updatedSeconds = query.dataUpdatedAt ? Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000)) : null;
 
@@ -1401,7 +1411,8 @@ export function SessionsLivePage() {
               onGrouping={(grouping) => updateSettings({ grouping })}
               areCategoriesShown={settings.areCategoriesShown}
               onCategories={(areCategoriesShown) => updateSettings({ areCategoriesShown })}
-              projects={projects.map((p) => ({ project: p, openCount: openByProject.get(p.id) ?? 0 }))}
+              projects={orderedProjects.map((p) => ({ project: p, openCount: openByProject.get(p.id) ?? 0 }))}
+              onMoveProject={moveProject}
               projectIds={projectIds}
               onToggleProject={toggleProject}
               onAllProjects={() => updateSettings({ hiddenProjectIds: [] })}

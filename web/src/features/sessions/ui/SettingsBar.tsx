@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { useState, type Ref } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Checkbox } from "../../../shared/ui/Checkbox.tsx";
@@ -32,6 +32,7 @@ export function SettingsBar({
   projects,
   projectIds,
   onToggleProject,
+  onMoveProject,
   onAllProjects,
   isFiltersOpen,
   onToggleFilters,
@@ -61,6 +62,8 @@ export function SettingsBar({
   projects: ProjectItem[];
   projectIds: Set<string> | null;
   onToggleProject: (id: string) => void;
+  // FR-05: puts a project at a place of the list.
+  onMoveProject: (id: string, to: number) => void;
   onAllProjects: () => void;
   isFiltersOpen: boolean;
   onToggleFilters: () => void;
@@ -84,6 +87,9 @@ export function SettingsBar({
   now: number;
 }) {
   const allOpen = projects.reduce((n, p) => n + p.openCount, 0);
+  // FR-05: the project being dragged, and what a keyboard move says to assistive tech.
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [moved, setMoved] = useState("");
   return (
     <div className={styles.bar}>
       <div className={styles.search}>
@@ -154,9 +160,41 @@ export function SettingsBar({
         <DropdownSeparator />
         <DropdownNote>{t("sessions.settings.projectsPanel")}</DropdownNote>
         <DropdownCheck label={t("sessions.settings.projectsAll")} count={allOpen} isChecked={projectIds === null} onChange={onAllProjects} />
-        {projects.map((p) => (
-          <DropdownCheck key={p.project.id} label={p.project.name} count={p.openCount} isChecked={projectIds === null || projectIds.has(p.project.id)} onChange={() => onToggleProject(p.project.id)} />
+        {/* FR-05: the projects' order, set by dragging a row, or Alt+↑ / Alt+↓ on the focused one; « Tous » stays out of it. */}
+        {projects.map((p, i) => (
+          <div
+            key={p.project.id}
+            className={styles.movable}
+            data-dragged={dragged === p.project.id || undefined}
+            title={t("sessions.settings.projectMove")}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              // Not text/plain: a text field (the search) would take the id on a drop.
+              e.dataTransfer.setData("application/x-selo-project", p.project.id);
+              setDragged(p.project.id);
+            }}
+            onDragEnter={() => dragged !== null && dragged !== p.project.id && onMoveProject(dragged, i)}            onDragOver={(e) => dragged !== null && e.preventDefault()}
+            onDrop={(e) => e.preventDefault()}
+            onDragEnd={() => setDragged(null)}
+            onKeyDown={(e) => {
+              if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+              e.preventDefault();
+              const to = e.key === "ArrowUp" ? i - 1 : i + 1;
+              if (to < 0 || to >= projects.length) return;
+              const focused = document.activeElement;
+              onMoveProject(p.project.id, to);
+              setMoved(t("sessions.settings.projectMoved", { project: p.project.name, place: to + 1, count: projects.length }));
+              // React may move this row's node, which drops the focus: it comes back to the same checkbox.
+              requestAnimationFrame(() => focused instanceof HTMLElement && focused.focus());
+            }}
+          >
+            <DropdownCheck label={p.project.name} count={p.openCount} isChecked={projectIds === null || projectIds.has(p.project.id)} keyShortcuts="Alt+ArrowUp Alt+ArrowDown" onChange={() => onToggleProject(p.project.id)} />
+          </div>
         ))}
+        <span className={styles.srOnly} aria-live="polite">
+          {moved}
+        </span>
         <DropdownSeparator />
         <label className={styles.check}>
           <Checkbox checked={showClosed} onChange={(e) => onShowClosed(e.target.checked)} />

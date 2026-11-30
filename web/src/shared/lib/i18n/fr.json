@@ -229,6 +229,8 @@
   "sessions.settings.groupNone": "Aucun",
   "sessions.settings.projectsAll": "Tous",
   "sessions.settings.projectsPanel": "Projets affichés",
+  "sessions.settings.projectMove": "Glisser pour changer l'ordre des projets · Alt+↑ / Alt+↓ au clavier",
+  "sessions.settings.projectMoved": "{project} : position {place} sur {count}",
   "sessions.settings.showClosed": "Afficher les fermées",
   "sessions.settings.search": "Rechercher : demande, blueprint, branche, projet",
   "sessions.settings.searchLabel": "Rechercher",

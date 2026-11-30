@@ -112,6 +112,21 @@
   flex: 1;
 }
 
+/* FR-05: the project's row being dragged fades. */
+.movable[data-dragged] {
+  opacity: 0.5;
+}
+
+/* Said by assistive tech only: where a keyboard move put the project. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .reset {
   display: flex;
   justify-content: flex-end;
