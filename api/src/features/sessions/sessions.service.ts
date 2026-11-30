@@ -171,6 +171,9 @@ const toSubagent = (r: ExportRun) => ({
 
 // `session` BR-26: a stop covers the run it was made on, as an archive.
 const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== undefined && stop.runId === runId;
+// `session` BR-26: a stop its landing made leaves the session in the state it had, never « Arrêtée ».
+const LANDING_STOP = "landing";
+const isShownStoppedOn = (stop: SessionStop | undefined, runId: string) => isStoppedOn(stop, runId) && stop?.reason !== LANDING_STOP;
 
 // `session` BR-28: the states whose turn ended, or that Selo Ops or an interruption stopped.
 const REPLY_STATES = new Set<Session["state"]>(["awaiting-commit", "turn-ended", "job-done", "stopped"]);
@@ -344,13 +347,13 @@ function toSession(
   // A permission dialog holds the run whatever its phase (`session` BR-16); a question the export missed holds a
   // working one (`session` BR-17).
   const isMissedQuestion = !isRelayDone && isDialogWait && phase === "working";
-  // A session Selo Ops stopped is « Arrêtée » whatever its run's phase, until a new run (`session` BR-26).
-  const isStopped = isStoppedOn(stop, current.id);
+  // A session Selo Ops stopped is « Arrêtée » whatever its run's phase, until a new run, but one its landing stopped (`session` BR-26).
+  const isStopped = isShownStoppedOn(stop, current.id);
   const canStop = stopRefusalOf({ runId: current.id, isClosed, link: link ?? null }, stop) === null;
   // `session` BR-31: Claude Code shows no dialog while a hook waits, so its wait holds the session whatever else says; a
   // read-only one shows only while Claude Code says the session waits on it. A stopped or closed session's hook is gone.
   const held = isClosed ? undefined : pending.find((w) => isHeld(w, now));
-  const waits = isClosed || isStopped ? [] : pending.filter((w) => isHeld(w, now) || (w.kind === "question" ? isMissedQuestion : permissionWait !== undefined));
+  const waits = isClosed || isStoppedOn(stop, current.id) ? [] : pending.filter((w) => isHeld(w, now) || (w.kind === "question" ? isMissedQuestion : permissionWait !== undefined));
   const waitState = held && (held.kind === "question" ? "awaiting-answer" : "awaiting-permission");
   const state = isStopped ? "stopped" : (waitState ?? (permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase));
   // `session` BR-28: a turn ended on a question in its text takes a reply as a turn ended does; a question its hook or
@@ -447,7 +450,7 @@ const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `star
 function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
-  const isStopped = isStoppedOn(stop, runIdOf(outside));
+  const isStopped = isShownStoppedOn(stop, runIdOf(outside));
   // Computed from the status file on each read, never stored: the link table keeps the export's sessions only.
   const link = linkOf(status);
   const canStop = stopRefusalOf({ runId: runIdOf(outside), isClosed: false, link }, stop) === null;
@@ -777,7 +780,7 @@ export function createSessionService({
   // `session` BR-26: through Claude Code's own stop; the stop is kept only once it succeeded. One stop at a time per
   // session: a second click while Claude Code works never runs `claude stop` twice.
   const stopping = new Set<string>();
-  const stopNow = async (id: string, runId: string, jobId: string, isBeforeReply = false) => {
+  const stopNow = async (id: string, runId: string, jobId: string, isBeforeReply = false, reason: typeof LANDING_STOP | null = null) => {
     if (stopping.has(id)) throw new ConflictError("already_stopped", STOP_REFUSALS.already_stopped);
     stopping.add(id);
     try {
@@ -786,7 +789,7 @@ export function createSessionService({
       } catch (error) {
         throw toStopAppError(error);
       }
-      await stops.save({ sessionId: id, runId, stoppedAt: clock.now(), isBeforeReply });
+      await stops.save({ sessionId: id, runId, stoppedAt: clock.now(), isBeforeReply, reason });
     } finally {
       stopping.delete(id);
     }
@@ -1197,7 +1200,7 @@ export function createSessionService({
       }
       // A waiting child the person archived leaves the wait: unarchived, it waits for a new run, as any child unarchived.
       for (const s of list) if (s.isArchived) awaitingArchive.delete(key(s));
-      // A child its landing stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
+      // A child Selo Ops stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
       const waiting = list.filter((l) => awaitingArchive.has(key(l)) && (l.state === "job-done" || (l.state === "stopped" && l.isStopped)) && l.landingEntry === null);
       if (waiting.length === 0) return;
       // A named child holds the session whose launch named it (`session_parents`), not the one it shows under.
@@ -1229,12 +1232,12 @@ export function createSessionService({
     },
 
     // sessions-live FR-64, `session` BR-26: a CLI session, open, not stopped yet, whose job id is known.
-    async stop(id: string): Promise<void> {
+    async stop(id: string, reason: typeof LANDING_STOP | null = null): Promise<void> {
       const session = await findSession(id);
       const refusal = stopRefusalOf(session, await stops.find(id));
       const jobId = session.link?.jobId;
       if (refusal !== null || jobId == null) throw new ConflictError(refusal ?? "no_job_id", STOP_REFUSALS[refusal ?? "no_job_id"]);
-      await stopNow(id, session.runId, jobId);
+      await stopNow(id, session.runId, jobId, false, reason);
       // `session` BR-35: a launch stopped leaves the list.
       if (session.isLaunch === true) await launches.removeMany([id]);
     },
@@ -1247,7 +1250,7 @@ export function createSessionService({
       for (const s of (await service.list()).sessions) {
         const root = WORKTREE_ROOT.exec(s.folder.replace(/\\/g, "/"))?.[0];
         if (root === undefined || !roots.has(pathKey(root)) || !s.canStop || (s.state !== "job-done" && s.state !== "turn-ended")) continue;
-        await service.stop(s.id).catch((error: unknown) => console.error(`session ${s.id} not stopped for its landing:`, error instanceof AppError ? `${error.code} ${error.message}` : error));
+        await service.stop(s.id, LANDING_STOP).catch((error: unknown) => console.error(`session ${s.id} not stopped for its landing:`, error instanceof AppError ? `${error.code} ${error.message}` : error));
       }
     },
 

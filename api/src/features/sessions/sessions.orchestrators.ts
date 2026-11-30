@@ -209,7 +209,7 @@ export function eventSender({
     // while it works go as soon as its turn ends.
     async readiness(): Promise<(recipient: Recipient, queued: unknown[]) => boolean> {
       const now = clock.now().getTime();
-      const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply).map((s) => [s.sessionId, s.runId]));
+      const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply && s.reason !== "landing").map((s) => [s.sessionId, s.runId]));
       return (r, queued) => {
         // The batch on its way stays queued until its reply returns: never a wait of its own.
         if (inFlight.has(r.id)) return false;

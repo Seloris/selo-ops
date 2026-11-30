@@ -1,0 +1,1 @@
+- Corrigé — Une session arrêtée automatiquement par son merge garde son état (« Job done », « Tour terminé ») avec son badge « worktree supprimé », au lieu de s'afficher en rouge « Arrêtée depuis Selo Ops ».

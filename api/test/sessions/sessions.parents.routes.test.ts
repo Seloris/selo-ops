@@ -265,7 +265,7 @@ describe("sub-sessions", () => {
       // Assert
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now(), archivedWith: null }]);
       expect(ctx.stops).toEqual(["bg-1234"]);
-      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false }]);
+      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, stoppedAt: ctx.clock.now(), isBeforeReply: false, reason: null }]);
       expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
     });
 
@@ -321,13 +321,13 @@ describe("sub-sessions", () => {
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now(), archivedWith: null }]);
     });
 
-    it("archives once landed a consulted child its landing stopped, still on that run", async () => {
+    it("archives once landed a consulted child stopped from Selo Ops, still on that run", async () => {
       // Arrange
       const { file, watch, entryFile } = await startWorktreeChild();
       move(file, "job-done");
       await watch.tick();
       await consult(file.current!.id);
-      // `session` BR-26: the landing's launch stops the worktree's session.
+      // `session` BR-26: « Arrêter » on the child, « Arrêtée » on that run.
       await request(ctx.app).post(`/v1/sessions/${LAUNCHED_SESSION_ID}/stop`).expect(204);
       await watch.tick();
       const before = await listed(LAUNCHED_SESSION_ID);

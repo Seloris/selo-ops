@@ -736,7 +736,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     if (QA_SESSIONS.has(s.id)) seedQaTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.id === HARBOR_BUG_RESEARCH) seedBugResearchTranscript(folders.claudeProjectsDir, file, now, s.age);
     if (s.archivedAge !== undefined) await archives.save({ sessionId: s.id, runId: current.id, archivedAt: new Date(now - s.archivedAge * 1000) });
-    if (s.stoppedAge !== undefined) await stops.save({ sessionId: s.id, runId: current.id, stoppedAt: new Date(now - s.stoppedAge * 1000), isBeforeReply: false });
+    if (s.stoppedAge !== undefined) await stops.save({ sessionId: s.id, runId: current.id, stoppedAt: new Date(now - s.stoppedAge * 1000), isBeforeReply: false, reason: null });
     if (s.note !== undefined) await notes.save({ sessionId: s.id, text: s.note, updatedAt: new Date(now - s.age * 1000) });
     if (s.name !== undefined) await names.save({ sessionId: s.id, name: s.name, updatedAt: new Date(now - s.age * 1000) });
   }

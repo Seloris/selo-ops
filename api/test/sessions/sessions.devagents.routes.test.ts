@@ -10,7 +10,7 @@ import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { API_URL_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
-import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildBug, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
 import { API_URL, BUG_MONITOR_ROOT, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -932,8 +932,11 @@ describe("dev agent", () => {
           // Assert
           await vi.waitFor(() => expect([...ctx.stops].sort()).toEqual(["bg-5c1a", "bg-9b3e"]));
           const sessions = await list();
-          expect(sessions.find((s) => s.id === FREE_ID)).toMatchObject({ state: "stopped" });
+          // A stop its landing made keeps the state the session had, never « Arrêtée depuis Selo Ops » (#172).
+          expect(sessions.find((s) => s.id === FREE_ID)).toMatchObject({ state: "job-done", isStopped: false, canStop: false });
+          expect(sessions.find((s) => s.id === IDLE_ID)).toMatchObject({ state: "turn-ended", isStopped: false, canStop: false });
           expect(sessions.find((s) => s.id === WORKING_ID)).toMatchObject({ state: "working" });
+          expect((await ctx.db.select().from(sessionStops)).map((s) => s.reason)).toEqual(["landing", "landing"]);
         });
 
         it("stops nothing when the landing is refused", async () => {

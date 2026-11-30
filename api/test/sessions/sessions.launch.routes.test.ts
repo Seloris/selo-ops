@@ -163,7 +163,7 @@ describe("a launched session not yet seen by the export", () => {
       expect(ctx.stops).toEqual(["bg-1234"]);
       expect(await list()).toEqual([]);
       expect(await ctx.db.select().from(sessionLaunches)).toEqual([]);
-      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: `launch:${after(0)}`, stoppedAt: new Date(EPOCH_MS + 45_000), isBeforeReply: false }]);
+      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: `launch:${after(0)}`, stoppedAt: new Date(EPOCH_MS + 45_000), isBeforeReply: false, reason: null }]);
     });
   });
 

@@ -33,6 +33,8 @@ export const sessionStops = pgTable("session_stops", {
   stoppedAt: timestamp({ withTimezone: true }).notNull(),
   // `session` BR-42: a reply's own stop (BR-29), not one the person made; rows from before it read as the person's.
   isBeforeReply: boolean().notNull().default(false),
+  // `session` BR-26: why Selo Ops stopped it, "landing" for its landing's stop; null for the person's, and for rows from before.
+  reason: text(),
 });
 
 export type SessionStop = typeof sessionStops.$inferSelect;

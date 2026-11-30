@@ -162,7 +162,7 @@ describe("CLI sessions", () => {
       // Assert
       expect(res.status).toBe(204);
       expect(ctx.stops).toEqual([JOB_ID]);
-      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: file.sessionId, runId: run.id, stoppedAt: new Date("2026-03-01T08:00:00.000Z"), isBeforeReply: false }]);
+      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: file.sessionId, runId: run.id, stoppedAt: new Date("2026-03-01T08:00:00.000Z"), isBeforeReply: false, reason: null }]);
       expect(await only()).toMatchObject({ state: "stopped", isStopped: true, canStop: false, error: null });
       const next = buildRun({ phase: "working" });
       ctx.seed.session({ ...file, writtenAt: "2026-03-01T08:00:00.000Z", current: next, runs: [next, run] });
@@ -348,7 +348,7 @@ describe("CLI sessions", () => {
       // Assert
       expect(res.status).toBe(204);
       expect(ctx.stops).toEqual([JOB_ID]);
-      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: file.sessionId, runId: run.id, stoppedAt: new Date("2026-03-01T08:00:00.000Z"), isBeforeReply: false }]);
+      expect(await ctx.db.select().from(sessionStops)).toEqual([{ sessionId: file.sessionId, runId: run.id, stoppedAt: new Date("2026-03-01T08:00:00.000Z"), isBeforeReply: false, reason: null }]);
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: file.sessionId, runId: run.id, archivedAt: new Date("2026-03-01T08:00:00.000Z"), archivedWith: null }]);
       expect(await only()).toMatchObject({ isArchived: true, isStopped: true, state: "stopped" });
     });

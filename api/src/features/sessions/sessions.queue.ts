@@ -102,7 +102,7 @@ export function createReplyQueue({
         const isLost = (id: string) => byId.get(id)?.isArchived === true || byId.get(id)?.replyBlock === "gone";
         const queue = await update((before) => Object.fromEntries(Object.entries(before).filter(([id]) => inFlight.has(id) || !isLost(id))));
         if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
-        const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply).map((s) => [s.sessionId, s.runId]));
+        const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply && s.reason !== "landing").map((s) => [s.sessionId, s.runId]));
         const now = clock.now().getTime();
         for (const [id, items] of Object.entries(queue)) {
           const session = byId.get(id);

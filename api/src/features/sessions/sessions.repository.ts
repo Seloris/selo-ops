@@ -88,7 +88,7 @@ export function createSessionStopRepository(db: Database): SessionStopRepository
       await db
         .insert(sessionStops)
         .values(stop)
-        .onConflictDoUpdate({ target: sessionStops.sessionId, set: { runId: stop.runId, stoppedAt: stop.stoppedAt, isBeforeReply: stop.isBeforeReply } });
+        .onConflictDoUpdate({ target: sessionStops.sessionId, set: { runId: stop.runId, stoppedAt: stop.stoppedAt, isBeforeReply: stop.isBeforeReply, reason: stop.reason } });
     },
     removeBeforeReply: async (sessionId) => {
       await db.delete(sessionStops).where(and(eq(sessionStops.sessionId, sessionId), eq(sessionStops.isBeforeReply, true)));
