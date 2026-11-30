@@ -194,6 +194,11 @@ const WORKING_STATES = new Set<Session["state"]>(["working", "starting", "start-
 const WAITING_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission"]);
 // `session` BR-28: how long a reply holds its run while the export shows neither its prompt nor a new run.
 const REPLY_LANDING_MS = 2 * 60_000;
+// `session` BR-28: the run each session's last reply went to, kept in Selo Ops' data so that a restart neither loses nor
+// freezes it: session id → its run, when the reply went (ms) and whether Claude Code started a copy.
+const REPLIED_RUNS_KEY = "repliedRuns";
+const repliedRunsSchema = z.record(z.string(), z.object({ runId: z.string(), at: z.number(), isCopy: z.boolean() }));
+type RepliedRuns = z.infer<typeof repliedRunsSchema>;
 
 // `session` BR-28: a live process holds the session outside the background (the desktop app, a terminal), or a reply
 // already went to its current run.
@@ -336,12 +341,15 @@ function toSession(
   const subagents = file.runs.filter((r) => r.agentId && Date.parse(r.since) >= since);
   // The process ended: its hook, its dialog and its stop are gone, whatever `isClosed` says.
   const isEnded = file.status === "ended";
+  // `session` BR-03: an end whose close the export refused (blockers left) is a process gone mid-work, still open, for a
+  // CLI session whose job Selo Ops recorded, active within the last 7 days only.
+  const isRefusedOpen = isEnded && file.close?.ok === false && file.close.blockers.length > 0 && link?.origin === "cli" && !!link.jobId && now - Date.parse(file.writtenAt) <= REFUSED_CLOSE_OPEN_MS;
   // A stop hook that timed out never wrote the turn's end: a process idle since after the run's last update tells it
   // (`session` BR-23).
   const isMissedEnd = !isEnded && current.phase === "working" && idleSince !== undefined && idleSince > Date.parse(current.updatedAt);
   // A process that died without its end hook leaves no live status file and its export file still: neither its run nor its
-  // subagents work any more.
-  const isProcessGone = !isEnded && !isInBackground && !hold.isHeld && now - Date.parse(file.writtenAt) >= DEAD_RUN_MS;
+  // subagents work any more. A session BR-03 keeps open is an open one here too (BR-23).
+  const isProcessGone = (!isEnded || isRefusedOpen) && !isInBackground && !hold.isHeld && now - Date.parse(file.writtenAt) >= DEAD_RUN_MS;
   const endedAt = isMissedEnd ? idleSince : isProcessGone && current.phase === "working" ? Date.parse(file.writtenAt) : undefined;
   // `session` BR-48: the relayed question is the run's own, or one the export missed (BR-17).
   const isDialogWait = !permissionWait && isAnswerWait;
@@ -368,30 +376,30 @@ function toSession(
   const canStop = stopRefusalOf({ runId: current.id, isClosed: isEnded, link: link ?? null }, stop) === null;
   // `session` BR-31: Claude Code shows no dialog while a hook waits, so its wait holds the session whatever else says; a
   // read-only one shows only while Claude Code says the session waits on it. A stopped or closed session's hook is gone.
-  const held = isEnded ? undefined : pending.find((w) => isHeld(w, now));
+  const held = isEnded || isStoppedOn(stop, current.id) ? undefined : pending.find((w) => isHeld(w, now));
   const waits = isEnded || isStoppedOn(stop, current.id) ? [] : pending.filter((w) => isHeld(w, now) || (w.kind === "question" ? isMissedQuestion : permissionWait !== undefined));
   const waitState = held && (held.kind === "question" ? "awaiting-answer" : "awaiting-permission");
-  const state = isStopped ? "stopped" : (waitState ?? (permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase));
+  // A stop of Selo Ops, its landing's included, ended the process that showed the dialog (BR-16).
+  const isDialogShown = permissionWait !== undefined && !isStoppedOn(stop, current.id);
+  const state = isStopped ? "stopped" : (waitState ?? (isDialogShown ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase));
   // `session` BR-28: a turn ended on a question in its text takes a reply as a turn ended does; a question its hook or
   // Claude Code's dialog holds (BR-31, BR-17) does not.
   const replyState = state === "awaiting-answer" && held === undefined && !isDialogWait ? "turn-ended" : state;
   const waitQuestion = waits.find((w) => w.kind === "question")?.questions?.[0]?.question;
   const waitSummary = waits.find((w) => w.kind === "permission")?.summary;
   // The session file holds no text for a question asked through the dialog, the wait does (sessions-live FR-15); a
-  // question it kept is an earlier one's.
-  const question = waitQuestion ?? (isMissedQuestion || isRelayDone ? null : (current.question ?? null));
+  // question it kept is an earlier one's. Only a session that awaits an answer shows one: a run answered in place, or
+  // stopped, keeps its question in the export.
+  const question = state !== "awaiting-answer" ? null : (waitQuestion ?? (isMissedQuestion || isRelayDone ? null : (current.question ?? null)));
   // `session` BR-06: the export computes its blockers only at a stop, so a question answered or a commit approved since
   // stays there until the next one; they hold only while the session still waits on them.
   const blockers = (file.close?.blockers ?? []).filter((b): b is CloseBlocker => BLOCKERS.has(b)
-    && (b !== "question" || state === "awaiting-answer" || question !== null || waits.some((w) => w.kind === "question"))
+    && (b !== "question" || state === "awaiting-answer" || waits.some((w) => w.kind === "question"))
     && (b !== "pending-commit" || current.pendingCommit != null));
   // The export keeps the latest runs only: a long session's first run may be gone, its transcript is not.
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
   // `session` BR-28: a closed session is resumed while its folder is there (the bug monitor and a dev agent whatever it), so
   // that one its reply's own stop closed (BR-29) takes the next reply.
-  // `session` BR-03: an end whose close the export refused (blockers left) is a process gone mid-work, still open, for a
-  // CLI session whose job Selo Ops recorded, active within the last 7 days only.
-  const isRefusedOpen = file.close?.ok === false && file.close.blockers.length > 0 && link?.origin === "cli" && !!link.jobId && now - Date.parse(file.writtenAt) <= REFUSED_CLOSE_OPEN_MS;
   const replyBlock = replyBlockOf(isArchived, replyState, hold, () => !isEnded || isClosedResumable || isFolderPresent());
   return {
     id: file.sessionId,
@@ -817,15 +825,14 @@ export function createSessionService({
   // `session` BR-28: one reply at a time per session, as one stop, and one per run: a second one would stop the process
   // the first one resumed, the export still showing the run it answered until the new one starts.
   const replying = new Set<string>();
-  // shortcut: in memory, lost when the API restarts; a reply then goes through while the new run has not shown yet.
-  const repliedRun = new Map<string, { runId: string; at: number; isCopy: boolean }>();
+  const readRepliedRuns = async (): Promise<RepliedRuns> => repliedRunsSchema.safeParse(await appSettings.read(REPLIED_RUNS_KEY)).data ?? {};
+  // A guard whose hold lapsed is dropped at each write; a copy's stays, it holds its run for good.
+  const updateRepliedRuns = storeOf<RepliedRuns>(appSettings, REPLIED_RUNS_KEY, repliedRunsSchema, {});
   // An answer to a turn ended on a question goes on in the run it answered: its prompt, once the export shows it, lifts
   // the run's reply. A reply whose run never shows (its job ended at once or never took the prompt) lifts after
   // REPLY_LANDING_MS, so that the session takes a reply again; a copy's never (BR-29).
-  const isRepliedTo = (id: string, runId: string, prompts: readonly { at: string | null }[] = []) => {
-    const replied = repliedRun.get(id);
-    return replied?.runId === runId && (replied.isCopy || clock.now().getTime() - replied.at < REPLY_LANDING_MS) && !prompts.some((p) => p.at !== null && Date.parse(p.at) > replied.at);
-  };
+  const isRepliedTo = (replied: RepliedRuns[string] | undefined, runId: string, prompts: readonly { at: string | null }[] = []) =>
+    replied?.runId === runId && (replied.isCopy || clock.now().getTime() - replied.at < REPLY_LANDING_MS) && !prompts.some((p) => p.at !== null && Date.parse(p.at) > replied.at);
   // `session` BR-40: the runs of children archived on their « Job done »; shortcut: in memory, a restart forgets them,
   // harmless since only a state change seen by the watch archives.
   const autoArchived = new Set<string>();
@@ -863,6 +870,7 @@ export function createSessionService({
       const readStamps = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_WAITS_KEY)).data ?? []);
       const readProposals = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_PROPOSALS_KEY)).data ?? []);
       const readQuestionRuns = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_QUESTION_RUNS_KEY)).data ?? []);
+      const repliedRuns = await readRepliedRuns();
       const pendingOf = new Map<string, PendingFile[]>();
       for (const wait of [...pending].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) pendingOf.set(wait.sessionId, [...(pendingOf.get(wait.sessionId) ?? []), wait]);
       // A session with no run yet holds no request: nothing to show.
@@ -1016,10 +1024,11 @@ export function createSessionService({
             imageRequestRunIds,
             {
               isHeld: heldElsewhere.has(file.sessionId),
-              // A reply kept as the run's « Action suivante » outlives `repliedRun` across a restart (sessions-live FR-89).
-              isReplied: isRepliedTo(file.sessionId, current.id, current.usage?.prompts) || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
+              // A reply kept as the run's « Action suivante » holds the run too (sessions-live FR-89).
+              isReplied: isRepliedTo(repliedRuns[file.sessionId], current.id, current.usage?.prompts) || (launchedNextOf.get(file.sessionId) ?? []).some((l) => l.runId === current.id && l.place === "here"),
             },
-            (pendingOf.get(file.sessionId) ?? []).filter((w) => !isPassed(w, file)),
+            // `session` BR-30, BR-33: a wait Selo Ops answered no longer waits, though its hook has not swept it yet.
+            (pendingOf.get(file.sessionId) ?? []).filter((w) => !isPassed(w, file) && !waitFiles.hasAnswer(w.stamp)),
             now,
             inBackground.has(file.sessionId),
             launchedNextOf.get(file.sessionId) ?? [],
@@ -1030,7 +1039,7 @@ export function createSessionService({
           ));
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
-        ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId), isRepliedTo(o.status.sessionId, runIdOf(o))))),
+        ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId), isRepliedTo(repliedRuns[o.status.sessionId], runIdOf(o))))),
         ...launched.map(withNote),
       ];
       // `session` BR-48: an orchestrator asking about its children's waits, each of them answered since, ends its turn.
@@ -1116,7 +1125,8 @@ export function createSessionService({
         // A working run hides its reply's hold: an interrupt reads it from the reply's own time alone (shortcut: a reply
         // that went on in the same run holds it 2 minutes even once its prompt shows; read the run's prompts if it bites).
         const isWorking = isInterrupt && listed?.replyBlock === "working";
-        if (repliedRun.get(id)?.runId === runId && (listed === undefined || isWorking ? isRepliedTo(id, runId) : listed.replyBlock !== null)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
+        const replied = (await readRepliedRuns())[id];
+        if (replied?.runId === runId && (listed === undefined || isWorking ? isRepliedTo(replied, runId) : listed.replyBlock !== null)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
         // `bug-monitor` BR-11, `dev-agent` BR-05: the monitor or a dev agent Claude Code went on in after a `/clear` gets its
         // events before its first run.
         const isKept =
@@ -1162,7 +1172,11 @@ export function createSessionService({
         // An unknown session id (its job's state file unread) is no copy: the status file gives the new job id once seen.
         // A copy ends the run's replies and drops the reply's stop, so that a session is never resumed into copies again (BR-29).
         const isCopy = resumed.sessionId !== null && resumed.sessionId !== id;
-        repliedRun.set(id, { runId, at: repliedAt, isCopy });
+        // The reply went whatever the record does: a failed write only lifts the guard early.
+        await updateRepliedRuns((runs) => ({
+          ...Object.fromEntries(Object.entries(runs).filter(([, r]) => r.isCopy || clock.now().getTime() - r.at < REPLY_LANDING_MS)),
+          [id]: { runId, at: repliedAt, isCopy },
+        })).catch((error: unknown) => console.error("reply guard not recorded:", error instanceof Error ? error.message : error));
         if (resumed.sessionId !== null && isCopy) {
           await stops.removeBeforeReply(id);
           throw new AppError(502, "reply_copy", resumed.sessionId);

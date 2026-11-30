@@ -1,0 +1,1 @@
+- Corrigé — Les états des sessions ne restent plus figés : une question répondue ou une session arrêtée ne garde plus sa question ni son attente, une session terminée sans pouvoir se fermer repasse en « Tour terminé », et une réponse envoyée juste avant un redémarrage de Selo Ops n'est plus perdue ni bloquée.

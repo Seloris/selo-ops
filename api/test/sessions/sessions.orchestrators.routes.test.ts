@@ -151,7 +151,7 @@ describe("orchestrator events", () => {
       expect(sent!.sessionId).toBe(ORCHESTRATOR_ID);
       expect(sent!.prompt.startsWith(`${EVENTS_TITLE}\n`)).toBe(true);
       expect(sent!.prompt).toContain(apiUrlLineOf(API_URL));
-      expect(sent!.prompt).toContain(`1. Child ${CHILD_ID} · state ${phase}\n   Request: Ajoute un tag\n   Question: Quel nom ?\n   Recap: Où j'en suis`);
+      expect(sent!.prompt).toContain(`1. Child ${CHILD_ID} · state ${phase}\n   Request: Ajoute un tag\n   Question: ${phase === "awaiting-answer" ? "Quel nom ?" : "(none)"}\n   Recap: Où j'en suis`);
     });
 
     it("sends a child entering « Attend ta permission »", async () => {

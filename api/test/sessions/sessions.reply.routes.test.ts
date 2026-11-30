@@ -2,6 +2,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
+import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionLinks, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
@@ -624,6 +625,51 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(before).toMatchObject({ canReply: false, replyBlock: "replied" });
     expect(res.status).toBe(204);
     expect(ctx.resumes).toHaveLength(2);
+  });
+
+  // The guard lives in Selo Ops' data: an API started again (its memory empty) reads the one an earlier API wrote.
+  it("records the reply's run in Selo Ops' data, so that a restart keeps it", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle("stopped");
+
+    // Act
+    await reply(file.sessionId, { prompt: "Continue", runId: run.id }).expect(204);
+
+    // Assert
+    expect(await createAppSettingsRepository(ctx.db).read("repliedRuns")).toEqual({ [file.sessionId]: { runId: run.id, at: ctx.clock.now().getTime(), isCopy: false } });
+  });
+
+  it("drops the lapsed guards of other sessions at its write, a copy's kept", async () => {
+    // Arrange
+    await turnCliOn();
+    const { file, run } = await seedIdle("stopped");
+    const old = ctx.clock.now().getTime() - 2 * 60_000;
+    await createAppSettingsRepository(ctx.db).write("repliedRuns", { lapsed: { runId: "run-a", at: old, isCopy: false }, copy: { runId: "run-b", at: old, isCopy: true } });
+
+    // Act
+    await reply(file.sessionId, { prompt: "Continue", runId: run.id }).expect(204);
+
+    // Assert
+    expect(Object.keys((await createAppSettingsRepository(ctx.db).read("repliedRuns")) as object).sort()).toEqual([file.sessionId, "copy"].sort());
+  });
+
+  it.each([
+    [2 * 60_000 - 1, "replied", "reply_in_progress"],
+    [2 * 60_000, null, null],
+  ] as const)("reads a guard an earlier API wrote %s ms ago as %s", async (age, replyBlock, refusal) => {
+    // Arrange: no reply went through this API; the guard comes from the database alone.
+    await turnCliOn();
+    const { file, run } = await seedIdle("stopped");
+    await createAppSettingsRepository(ctx.db).write("repliedRuns", { [file.sessionId]: { runId: run.id, at: ctx.clock.now().getTime() - age, isCopy: false } });
+
+    // Act
+    const session = await only();
+    const res = await reply(file.sessionId, { prompt: "Continue", runId: run.id });
+
+    // Assert
+    expect(session.replyBlock).toBe(replyBlock);
+    expect(refusal === null ? res.status : codeOf(res)).toBe(refusal ?? 204);
   });
 
   it("drops its own stop once the resume went, so a run the export goes on with reads its own phase, never « Arrêtée »", async () => {
