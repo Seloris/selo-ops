@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
+import { sessionNames } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema, ticketViewSchema } from "../../src/features/tickets/tickets.schema.js";
 import { buildBug, buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -269,6 +270,19 @@ describe("tickets", () => {
 
       // Assert
       expect((await list())[0]).toMatchObject({ sessionId: LAUNCHED_SESSION_ID, status: "in_progress" });
+    });
+
+    it("names an idea's research « Recherche · #{n} {title} » (BR-10, researcher BR-10)", async () => {
+      // Arrange
+      await create({ type: "idea", title: "Thème sombre", fields: { text: "Pour le soir.", scope: "app" } });
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+
+      // Act
+      await request(ctx.app).post(`/v1/projects/${id}/tickets/1/research`).expect(200);
+
+      // Assert
+      expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, name: "Recherche · #1 Thème sombre", updatedAt: ctx.clock.now() }]);
+      expect(ctx.launches[0]?.name).toContain("· Recherche · #1 Thème");
     });
   });
 

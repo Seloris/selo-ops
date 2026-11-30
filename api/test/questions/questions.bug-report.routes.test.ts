@@ -8,6 +8,7 @@ import { questionSchema } from "../../src/features/questions/questions.schema.js
 import { questions } from "../../src/features/questions/questions.table.js";
 import { TICKET_RETRY_MS, TURN_TIMEOUT_MS } from "../../src/features/questions/questions.service.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
+import { sessionNames } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -103,6 +104,16 @@ describe("POST /v1/sessions/{id}/bug-report", () => {
 
     // Assert
     expect(ctx.launches[0]?.command).toContain("« Remises »");
+    expect(await ctx.db.select().from(sessionNames).where(eq(sessionNames.sessionId, RESEARCH))).toMatchObject([{ name: "Retour de bug · Remises" }]);
+  });
+
+  it("names its session « Retour de bug · {reported session's request} », and its Remote Control name after it (researcher BR-10)", async () => {
+    // Act
+    await reported();
+
+    // Assert
+    expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: RESEARCH, name: "Retour de bug · Ajoute les remises", updatedAt: ctx.clock.now() }]);
+    expect(ctx.launches[0]?.name).toContain("· Retour de bug · Ajoute");
   });
 
   it("never lists a bug research among the project's questions", async () => {

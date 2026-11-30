@@ -49,7 +49,8 @@ function readDoc(root: string): TicketDoc {
 const writeDoc = (root: string, doc: TicketDoc) => writeAtomically(join(root, TICKETS_FILE), `${JSON.stringify({ next: doc.next, tickets: doc.entries, ...(doc.removed.length === 0 ? {} : { removed: doc.removed }) }, null, 2)}\n`, "tickets_write_failed");
 
 const TITLE_CUT = 80;
-function cutTitle(text: string): string {
+// Also a research's session name (`researcher` BR-10).
+export function cutTitle(text: string): string {
   const line = text.replace(/\s+/g, " ").trim();
   if (line.length <= TITLE_CUT) return line;
   const cut = line.slice(0, TITLE_CUT - 1);
@@ -120,7 +121,8 @@ export function createTicketService({
   // BR-15: the export's sessions, each ended or live, read once per call.
   sessionStates: () => ReadonlyMap<string, "live" | "ended">;
   devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> };
-  research: (projectId: string, text: string) => Promise<{ agentSessionId: string | null }>;
+  // `subject`: what the research's name says it is about (`researcher` BR-10).
+  research: (projectId: string, text: string, subject: string) => Promise<{ agentSessionId: string | null }>;
   runner: QuestionRunner;
   appSettings: { read(key: string): Promise<unknown> };
   // BR-14: a ticket's attached files, held by Selo Ops.
@@ -474,7 +476,7 @@ export function createTicketService({
       const ticket = find(root, id);
       const body = ticket.fields.text ?? ticket.fields.description;
       const text = `Approfondis cette idée (ticket #${String(id)}) : ${ticket.title}${body ? `\n\n${body}` : ""}`.slice(0, 2000);
-      const { agentSessionId } = await research(projectId, text);
+      const { agentSessionId } = await research(projectId, text, `#${String(id)} ${ticket.title}`);
       // A research Claude Code did not start is recorded as failed: nothing to link (`researcher` BR-06).
       if (agentSessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the research without naming its session");
       return view(root, change(root, id, (t) => ({ ...t, researchSessionId: agentSessionId, history: [...t.history, event("research", null, agentSessionId)] })));

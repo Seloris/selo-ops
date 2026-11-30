@@ -6,12 +6,12 @@ import { BUG_REPORT_FENCE, bugResearchInstructionsOf, RESEARCH_ANSWER_FENCE, res
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService, QuestionTarget } from "../projects/projects.service.js";
 import { lastFencedBlockOf } from "../qa/qa.service.js";
-import { cut, messageOf } from "../sessions/sessions.orchestrators.js";
+import { messageOf } from "../sessions/sessions.orchestrators.js";
 import type { DevLaunch, Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import { quietly, READ_ONLY } from "../sessions/sessions.agents.js";
 import { ticketPatchSchema, type TicketPatch } from "../tickets/tickets.schema.js";
-import type { ReportedBug } from "../tickets/tickets.service.js";
+import { cutTitle, type ReportedBug } from "../tickets/tickets.service.js";
 import { bugReportPromptOf, promptOf, type TargetKind } from "./questions.prompt.js";
 import type { QuestionOutcome, QuestionRepository, QuestionScope } from "./questions.repository.js";
 import { proposalKindSchema, type AskQuestion, type Proposal, type QuestionDto, type Research } from "./questions.schema.js";
@@ -126,15 +126,17 @@ export function createQuestionService({
   // du researcher »; one that cannot start fails.
   // A question being started: the watch's tick never starts one an ask is starting.
   const starting = new Set<string>();
-  const start = async (q: Question): Promise<void> => {
+  // `researcher` BR-10: `subject`, what the research's name says it is about; the question's text or path by default.
+  const start = async (q: Question, subject = q.text ?? q.path ?? "Question"): Promise<void> => {
     if (starting.has(q.id)) return;
     starting.add(q.id);
     try {
       const target = projects.questionTarget(q.projectId, q.path, q.targetKind === "specs");
       const prompt = promptOf({ id: q.id, kind: q.targetKind as TargetKind, folder: target.root, path: q.path, preset: q.preset as "explain" | null, text: q.text });
+      const name = cutTitle(`Recherche · ${subject}`);
       const launched = await launches.launch(
         q.projectId,
-        { folder: target.root, command: `${researcherInstructionsOf({ isSeloOps: seloOps()?.id === q.projectId })}\n\n${prompt}`, title: q.text ?? q.path ?? "Question", isAutoMode: true },
+        { folder: target.root, command: `${researcherInstructionsOf({ isSeloOps: seloOps()?.id === q.projectId })}\n\n${prompt}`, title: name, name, isAutoMode: true },
         { agent: "researcher", disallowedTools: READ_ONLY },
       );
       if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the research without naming its session");
@@ -169,11 +171,11 @@ export function createQuestionService({
     answeredAt: null,
   });
 
-  const insertAndStart = async (projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch">): Promise<QuestionDto> => {
+  const insertAndStart = async (projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch">, subject?: string): Promise<QuestionDto> => {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     const question = newQuestion(randomUUID(), projectId, fields);
     await questions.insert(question);
-    await start(question);
+    await start(question, subject);
     return toDto((await questions.find(question.id)) ?? question);
   };
 
@@ -325,9 +327,10 @@ export function createQuestionService({
     },
 
     // `researcher` BR-06: a question on the whole project, from the launcher (`sessions-live` FR-135).
-    async research(projectId: string, input: Research): Promise<QuestionDto> {
+    // `subject`: what its name says it is about (`researcher` BR-10), a ticket's number and title for its research.
+    async research(projectId: string, input: Research, subject?: string): Promise<QuestionDto> {
       projects.questionTarget(projectId, null, false);
-      return insertAndStart(projectId, { targetKind: "project", path: null, preset: null, text: input.text, isResearch: true });
+      return insertAndStart(projectId, { targetKind: "project", path: null, preset: null, text: input.text, isResearch: true }, subject);
     },
 
     // `researcher` BR-07: a bug research on a session of the export but the bug monitor, in Selo Ops' base checkout, where
@@ -344,7 +347,8 @@ export function createQuestionService({
       if (own === null) throw new BusinessRuleError("selo_ops_unknown", "The export lists no project for Selo Ops' own checkout");
       const id = randomUUID();
       const command = `${bugResearchInstructionsOf({ apiUrl })}\n\n${bugReportPromptOf({ id, text, session, project })}`;
-      const launched = await launches.launch(own.id, { folder: projects.rootOf(own.id), command, title: cut(text, 2_000), isAutoMode: true }, { agent: "researcher", disallowedTools: READ_ONLY });
+      const name = cutTitle(`Retour de bug · ${session.name ?? session.request}`);
+      const launched = await launches.launch(own.id, { folder: projects.rootOf(own.id), command, title: name, name, isAutoMode: true }, { agent: "researcher", disallowedTools: READ_ONLY });
       if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the bug research without naming its session");
       const question: Question = {
         ...newQuestion(id, own.id, { targetKind: "session", path: session.id, preset: null, text, isResearch: true }),

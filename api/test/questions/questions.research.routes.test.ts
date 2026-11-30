@@ -5,7 +5,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { questionSchema } from "../../src/features/questions/questions.schema.js";
 import { questions } from "../../src/features/questions/questions.table.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
-import { sessionParents } from "../../src/features/sessions/sessions.table.js";
+import { sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -64,6 +64,28 @@ describe("POST /v1/projects/{id}/research", () => {
     expect(started?.command).toContain("Où est calculé le total ?");
     expect(await ctx.db.select().from(sessionParents)).toEqual([]);
     expect(await rowOf(question.id)).toMatchObject({ isResearch: true, agentSessionId: SUB, sentFromRunId: null });
+  });
+
+  it("names its session « Recherche · {question} », and its Remote Control name after it (researcher BR-10)", async () => {
+    // Act
+    await research({ text: "Où est\ncalculé le total ?" }).expect(201);
+
+    // Assert
+    expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: SUB, name: "Recherche · Où est calculé le total ?", updatedAt: ctx.clock.now() }]);
+    expect(ctx.launches[0]?.name).toContain("· Recherche · Où est calculé");
+  });
+
+  it("cuts a long question's name at a word within 80 characters", async () => {
+    // Arrange
+    const text = "Pourquoi le total des factures remisées ignore-t-il la remise quand la facture a plusieurs lignes de produits ?";
+
+    // Act
+    await research({ text }).expect(201);
+
+    // Assert
+    const [row] = await ctx.db.select().from(sessionNames);
+    expect(row?.name).toBe("Recherche · Pourquoi le total des factures remisées ignore-t-il la remise…");
+    expect(row?.name.length).toBeLessThanOrEqual(80);
   });
 
   it("runs two researches at once, each in its own session", async () => {

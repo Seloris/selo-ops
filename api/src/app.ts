@@ -258,7 +258,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     links: (projectId) => journal.changelogLinks(projectId),
     sessionStates: () => new Map(opsExport.read().sessions.map((s) => [s.sessionId, s.status === "ended" ? "ended" : "live"])),
     devAgents,
-    research: (projectId, text) => questions.research(projectId, { text }),
+    research: (projectId, text, subject) => questions.research(projectId, { text }, subject),
     runner: todoEstimator,
     appSettings,
     attachments,

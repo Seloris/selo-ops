@@ -1,0 +1,1 @@
+- Modifié — Les sessions de recherche portent un titre qui dit leur sujet dans la liste et leur détail : « Recherche · #n titre » pour un ticket, « Recherche · … » pour une question, « Retour de bug · … » pour un signalement.
