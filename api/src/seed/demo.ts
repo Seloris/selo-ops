@@ -109,7 +109,7 @@ const BUG_MONITOR = "f1c8a3e5-6d29-4b70-9e14-2a7b5c0d8f63";
 const STATS_DEVELOPER = "2b7e94d1-6c3a-4f08-9e15-a4d0c8f37b62";
 const STATS_LANDING = "f60c3a85-1e9d-4b27-8c46-d3a7e2b05f19";
 
-// `session` BR-56, sessions-live FR-156: a release train launched by harbor-mobile's dev agent, a root of the list, landing
+// `session` BR-56, sessions-live FR-156: a release train launched by harbor-mobile's dev agent, listed under it, landing
 // three worktrees' works: the first merged, the second in a conflict (re-squashed), the third waiting, its session gone.
 const TRAIN = "9a4c2e71-3b8d-4f06-a5e9-c1d7b0f38e25";
 const TRAIN_LANDED = [

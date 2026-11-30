@@ -931,8 +931,9 @@ export function createSessionService({
         note: noteOf.get(session.id) ?? null,
         name: nameOf.get(session.id) ?? null,
         // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
-        // sessions-live FR-156: a landing is a root of the list, its launcher's link (`session_parents`) still routing its events (BR-41).
-        parentId: monitorIds.has(session.id) || landingOfId.has(session.id) ? null : (parentOf.get(session.id) ?? null),
+        // sessions-live FR-156: a landing shows under its parent only when that is a dev agent, else a root of the list, its
+        // launcher's link (`session_parents`) still routing its events (BR-41).
+        parentId: monitorIds.has(session.id) || (landingOfId.has(session.id) && !devAgentIds.has(parentOf.get(session.id) ?? "")) ? null : (parentOf.get(session.id) ?? null),
         isOrchestrator: orchestratorRequestOf.has(session.id),
         isBugMonitor: session.id === bugMonitorId,
         isDevAgent: devAgentIds.has(session.id),
@@ -1021,7 +1022,7 @@ export function createSessionService({
     },
 
     // sessions-live FR-65: an open CLI session not stopped yet is stopped first; a failed stop archives nothing. A landing
-    // session is a root of its own (FR-156): never archived with the work it lands.
+    // session is never archived with the work it lands (FR-156).
     async archive(id: string): Promise<void> {
       const session = await findSession(id);
       // `session` BR-36: nothing to archive until the export holds the session.

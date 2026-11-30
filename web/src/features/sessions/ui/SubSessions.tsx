@@ -5,6 +5,8 @@ import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { isOpen, type Session } from "../data/sessionView.ts";
 import { AgeLabel, CommitYesButton, StateLabel } from "./SessionBits.tsx";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
+import { LandingProgress, WorkRows } from "./LandingWorks.tsx";
+import type { WorkView } from "./landingWorks.ts";
 import { requestText, stateLabel, titleText, toneOf } from "./sessionText.ts";
 import styles from "./SubSessions.module.css";
 
@@ -19,6 +21,7 @@ export function SubSessionList({
   onYes,
   busyId = null,
   reply,
+  worksOf,
 }: {
   sessions: Session[];
   now: number;
@@ -29,35 +32,42 @@ export function SubSessionList({
   busyId?: string | null;
   // sessions-live FR-126: « Répondre » beside each line, its field under it.
   reply?: InlineReply;
+  // sessions-live FR-156: a landing child's worktrees, its progress on its line and a sub-row each under it.
+  worksOf?: (s: Session) => readonly WorkView[];
 }) {
   return (
     <ul className={styles.list}>
-      {sessions.map((s) => (
-        <li key={s.id} className={`${styles.item} ${isOpen(s) ? "" : styles.dim}`} style={{ "--depth": Math.min(depths?.get(s.id) ?? 0, 3) } as CSSProperties}>
-          <button type="button" className={styles.line} onClick={() => onOpen(s.id)}>
-            {isBadge ? (
-              <StateLabel session={s} />
-            ) : (
-              <span className={styles.dot} role="img" aria-label={stateLabel(s)} title={stateLabel(s)}>
-                <StatusDot tone={toneOf(s)} />
+      {sessions.map((s) => {
+        const works = s.isLanding && worksOf ? worksOf(s) : [];
+        return (
+          <li key={s.id} className={`${styles.item} ${isOpen(s) ? "" : styles.dim}`} style={{ "--depth": Math.min(depths?.get(s.id) ?? 0, 3) } as CSSProperties}>
+            <button type="button" className={styles.line} onClick={() => onOpen(s.id)}>
+              {isBadge ? (
+                <StateLabel session={s} />
+              ) : (
+                <span className={styles.dot} role="img" aria-label={stateLabel(s)} title={stateLabel(s)}>
+                  <StatusDot tone={toneOf(s)} />
+                </span>
+              )}
+              <span className={styles.title} title={requestText(s)}>
+                {titleText(s)}
               </span>
+              {works.length > 0 && <LandingProgress works={works} />}
+              <span className={styles.age}>
+                <AgeLabel session={s} now={now} />
+              </span>
+            </button>
+            <CommitYesButton session={s} onYes={onYes} busyId={busyId} />
+            {reply && (
+              <>
+                <InlineReplyButton session={s} place="sub" reply={reply} />
+                <InlineReplyField session={s} place="sub" reply={reply} />
+              </>
             )}
-            <span className={styles.title} title={requestText(s)}>
-              {titleText(s)}
-            </span>
-            <span className={styles.age}>
-              <AgeLabel session={s} now={now} />
-            </span>
-          </button>
-          <CommitYesButton session={s} onYes={onYes} busyId={busyId} />
-          {reply && (
-            <>
-              <InlineReplyButton session={s} place="sub" reply={reply} />
-              <InlineReplyField session={s} place="sub" reply={reply} />
-            </>
-          )}
-        </li>
-      ))}
+            {works.length > 0 && <WorkRows works={works} now={now} onOpen={onOpen} depth={(depths?.get(s.id) ?? 0) + 1} />}
+          </li>
+        );
+      })}
     </ul>
   );
 }

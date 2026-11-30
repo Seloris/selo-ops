@@ -500,7 +500,7 @@ describe("sub-sessions", () => {
     });
   });
 
-  // sessions-live FR-156: a landing (`session` BR-47) is a root of the list, never archived with the work it lands.
+  // sessions-live FR-156: a landing (`session` BR-47) with no dev agent above it is a root of the list, never archived with the work it lands.
   describe("archiving the session that developed a landed work", () => {
     const LANDING_DONE = "a1000000-0000-4000-8000-000000000001";
     const LANDING_RUNNING = "a1000000-0000-4000-8000-000000000002";

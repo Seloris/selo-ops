@@ -329,7 +329,7 @@ export function createOrchestratorEvents({
             const parentNow = new Map(links.map((p) => [p.sessionId, p.parentId]));
             // `session` BR-38, BR-41: a link recorded for the monitor before `dev-agent` BR-08's fix gives no event: the dev agent's « Job done » would go back to the monitor, a loop.
             const added: { parentId: string; event: OrchestratorEvent }[] = changed.flatMap((s) => {
-              // `session` BR-41, BR-47: a landing's events go to its launcher alone, never to the session it shows under.
+              // `session` BR-41, BR-47: a landing's events go to its recorded parent (`session_parents`) alone, never to the session whose work it lands.
               const parentId = parentNow.get(s.id) ?? (s.isLanding ? null : s.parentId);
               return parentId !== null && ids.has(parentId) && !embedded.has(s.id) && !s.isBugMonitor && isEvent(s) ? [{ parentId, event: eventOf(s) }] : [];
             });

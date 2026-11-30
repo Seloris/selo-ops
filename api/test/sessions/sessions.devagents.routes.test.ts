@@ -708,8 +708,8 @@ describe("dev agent", () => {
       const developing = (extra: Partial<SessionFile> = {}) =>
         ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done" }), ...extra }));
 
-      // `session` BR-40, sessions-live FR-156: the landing a root of its own, it never holds nor follows the developing session's archive.
-      it("archives a consulted developing session in « Job done » on its own, its landing done left listed as a root", async () => {
+      // `session` BR-40, sessions-live FR-156: the landing under the dev agent, it never holds nor follows the developing session's archive.
+      it("archives a consulted developing session in « Job done » on its own, its landing done left listed under the dev agent", async () => {
         // Arrange
         await arrange();
         entry();
@@ -731,9 +731,42 @@ describe("dev agent", () => {
         await watch.tick();
 
         // Assert
-        expect((await list()).find((s) => s.id === LANDING_ID)?.parentId).toBeNull();
+        expect((await list()).find((s) => s.id === LANDING_ID)?.parentId).toBe(DEV_ID);
         expect(whileLanding.map((a) => a.sessionId)).toEqual([FREE_ID]);
         expect((await ctx.db.select().from(sessionArchives)).map((a) => [a.sessionId, a.archivedWith])).toEqual([[FREE_ID, null]]);
+      });
+
+      // `session` BR-38, sessions-live FR-156: a project's landing goes under its dev agent, which it sends its events to.
+      it("lists a landing launched from the Dashboard Projet under the project's dev agent, its named child", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+
+        // Act
+        await launchFromPage();
+        file(LANDING_ID, "working");
+        const sessions = await list();
+
+        // Assert
+        expect(await ctx.db.select({ parentId: sessionParents.parentId, how: sessionParents.how }).from(sessionParents).where(eq(sessionParents.sessionId, LANDING_ID))).toEqual([{ parentId: DEV_ID, how: "named" }]);
+        expect(sessions.find((s) => s.id === LANDING_ID)).toMatchObject({ isLanding: true, parentId: DEV_ID });
+      });
+
+      it("keeps a landing whose recorded parent is no dev agent a root of the list", async () => {
+        // Arrange
+        await arrange();
+        entry();
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+        await launchFromPage();
+        await ctx.db.update(sessionParents).set({ parentId: FREE_ID }).where(eq(sessionParents.sessionId, LANDING_ID));
+        file(LANDING_ID, "working");
+
+        // Act
+        const sessions = await list();
+
+        // Assert
+        expect(sessions.find((s) => s.id === LANDING_ID)?.parentId).toBeNull();
       });
 
       it("lists a landing launched from the Dashboard Projet as a root, the session that developed the work recorded, its events waking no one", async () => {
@@ -1159,8 +1192,8 @@ describe("dev agent", () => {
 
           // Assert
           expect(await ctx.db.select({ parentId: sessionParents.parentId, how: sessionParents.how }).from(sessionParents).where(eq(sessionParents.sessionId, TRAIN_ID))).toEqual([{ parentId: DEV_ID, how: "named" }]);
-          // sessions-live FR-156: a root of the list all the same.
-          expect(during.find((s) => s.id === TRAIN_ID)).toMatchObject({ isLanding: true, parentId: null });
+          // sessions-live FR-156: listed under the dev agent.
+          expect(during.find((s) => s.id === TRAIN_ID)).toMatchObject({ isLanding: true, parentId: DEV_ID });
           expect((await queued())[DEV_ID]?.filter((e) => e.sessionId === TRAIN_ID)).toEqual([expect.objectContaining({ state: "job-done" })]);
         });
 
@@ -1176,20 +1209,6 @@ describe("dev agent", () => {
 
           // Assert
           expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, TRAIN_ID))).toEqual([]);
-        });
-
-        it("leaves a single landing launched with no parent as it was, under no dev agent", async () => {
-          // Arrange
-          await arrange();
-          twoEntries();
-          const LANDING_ID = "6d2f8a14-3b7c-4e95-a0d1-c8e4b2f7a936";
-          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
-
-          // Act
-          await request(ctx.app).post(`/v1/projects/${projectId}/landings/${OTHER}/launch`).expect(201);
-
-          // Assert
-          expect(await ctx.db.select().from(sessionParents).where(eq(sessionParents.sessionId, LANDING_ID))).toEqual([]);
         });
       });
 

@@ -172,10 +172,11 @@ export function createLaunchService({
     // `dev-agent` BR-08: selo work of a project with a dev agent, started with no parent, goes under it, not free in its checkout.
     // shortcut: any command naming a work skill counts, the person's own « Nouvelle session » included; upgrade if seen.
     const isFreeWork = !isDevAgent && !input.parentSessionId && input.source === undefined && input.landing === undefined && WORK_COMMAND.test(input.command);
-    // `session` BR-56: a release train goes under the dev agent before any parent its launch names, which it then sends its
-    // events to (BR-41); with no dev agent, or one switched off, the named parent.
-    const devAgentParent = isFreeWork || isTrain ? await devAgentOf(projectId) : null;
-    const parentId = (isTrain ? devAgentParent : null) || input.parentSessionId || input.source?.sessionId || devAgentParent || undefined;
+    // `session` BR-38, BR-56: a landing, single or a release train, goes under the dev agent before any parent its launch
+    // names, which it then sends its events to (BR-41); with no dev agent, or one switched off, the named parent.
+    const isLanding = input.landing !== undefined;
+    const devAgentParent = isFreeWork || isLanding ? await devAgentOf(projectId) : null;
+    const parentId = (isLanding ? devAgentParent : null) || input.parentSessionId || input.source?.sessionId || devAgentParent || undefined;
     if (sessionId !== null && parentId !== undefined) {
       try {
         await parents.save({ sessionId, parentId, how: input.parentSessionId || devAgentParent ? "named" : "next", linkedAt: clock.now() });

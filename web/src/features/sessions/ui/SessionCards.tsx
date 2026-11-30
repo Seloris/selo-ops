@@ -148,7 +148,7 @@ export function SessionCards({
             )}
             {subSessions.length > 0 && (
               <div className={styles.command}>
-                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} />
+                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} worksOf={actions.landingWorksOf} />
               </div>
             )}
             {hasNotifySwitch(s, actions.flags) && (
