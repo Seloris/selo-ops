@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carryOverOf, toggleFlag, toggleNotify, toggleState, type NotifyChoice } from "./flags.ts";
+import { carryOverOf, isNothingNotified, projectModeOf, setProjectMode, statesOf, toggleFlag, toggleNotify, toggleProjectState, toggleState, type NotifyChoice } from "./flags.ts";
 
 const choice = (flagged: string[], notify: string[], states: NotifyChoice["states"] = []): NotifyChoice => ({ states, flagged, notify });
 
@@ -40,5 +40,34 @@ describe("notify choice", () => {
     expect(carryOverOf(null, null)).toBeNull();
     expect(carryOverOf("x", "y")).toBeNull();
     expect(carryOverOf({ flagged: [], notify: ["a"] }, [])).toBeNull();
+  });
+});
+
+describe("each project's notify choice (app FR-36)", () => {
+  const base: NotifyChoice = { states: ["awaiting-answer"], flagged: [], notify: [] };
+
+  it("follows « Par défaut » until the project has its own choice, which starts from it", () => {
+    expect(statesOf(base, "p")).toEqual(["awaiting-answer"]);
+    const custom = toggleProjectState(setProjectMode(base, "p", "custom"), "p", "job-done");
+    expect(statesOf(custom, "p")).toEqual(["awaiting-answer", "job-done"]);
+    expect(projectModeOf(custom, "p")).toBe("custom");
+    expect(statesOf(custom, "q")).toEqual(["awaiting-answer"]);
+  });
+
+  it("notifies nothing on « Aucune », its states kept for a later « Personnalisé », and drops it back to « Par défaut »", () => {
+    const none = setProjectMode({ ...base, projects: { p: { mode: "custom", states: ["stopped"] } } }, "p", "none");
+    expect(statesOf(none, "p")).toEqual([]);
+    expect(statesOf(setProjectMode(none, "p", "custom"), "p")).toEqual(["stopped"]);
+    expect(setProjectMode(none, "p", "default").projects).toEqual({});
+  });
+
+  it("toggles nothing for a project that follows « Par défaut »", () => {
+    expect(toggleProjectState(base, "p", "job-done")).toBe(base);
+  });
+
+  it("reads nothing notified only when no state is checked anywhere", () => {
+    expect(isNothingNotified(base)).toBe(false);
+    expect(isNothingNotified({ ...base, states: [], projects: { p: { mode: "none", states: ["stopped"] } } })).toBe(true);
+    expect(isNothingNotified({ ...base, states: [], projects: { p: { mode: "custom", states: ["stopped"] } } })).toBe(false);
   });
 });

@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { pushDevices } from "../../src/features/push/push.table.js";
-import { notifyChoiceSchema, pushKeySchema } from "../../src/features/push/push.schema.js";
+import { notifications, pushDevices } from "../../src/features/push/push.table.js";
+import { notificationsSchema, notifyChoiceSchema, pushKeySchema } from "../../src/features/push/push.schema.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { createSessionLandingRepository } from "../../src/features/sessions/sessions.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
@@ -30,10 +30,12 @@ describe("web push", () => {
 
   const register = (endpoint: string) => request(ctx.app).post("/v1/push/devices").send(device(endpoint));
   const saveChoice = (body: unknown) => request(ctx.app).put("/v1/notify").send(body as object);
-  const choose = async (choice: { states?: string[]; flagged?: string[]; notify?: string[] }) => {
+  const choose = async (choice: { states?: string[]; flagged?: string[]; notify?: string[]; projects?: Record<string, { mode: string; states: string[] }> }) => {
     const res = await saveChoice({ states: [], flagged: [], notify: [], ...choice });
     expect(res.status).toBe(200);
   };
+  const projectIdOf = async (file: SessionFile) =>
+    ((await request(ctx.app).get("/v1/sessions")).body as { sessions: { id: string; projectId: string }[] }).sessions.find((s) => s.id === file.sessionId)!.projectId;
   const endpoints = async () => (await ctx.db.select({ endpoint: pushDevices.endpoint }).from(pushDevices)).map((d) => d.endpoint).sort();
   // A session of the project « ledger-api », whose state the test then moves.
   const seedSession = (phase: ExportRun["phase"], overrides: Partial<SessionFile> = {}) => {
@@ -93,7 +95,7 @@ describe("web push", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(notifyChoiceSchema.parse(res.body)).toEqual({ states: [], flagged: [], notify: [] });
+      expect(notifyChoiceSchema.parse(res.body)).toEqual({ states: [], flagged: [], notify: [], projects: {} });
     });
 
     it("keeps the checked states and the flags with their switches, a switch only on a flagged session", async () => {
@@ -103,11 +105,42 @@ describe("web push", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      const expected = { states: ["awaiting-answer", "job-done"], flagged: ["a", "b"], notify: ["b"] };
+      const expected = { states: ["awaiting-answer", "job-done"], flagged: ["a", "b"], notify: ["b"], projects: {} };
       expect(res.body).toEqual(expected);
       expect(read.body).toEqual(expected);
       const [stored] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "notifyChoice"));
       expect(stored.value).toEqual(expected);
+    });
+
+    it("keeps each project's own choice, and keeps the stored ones on a save without them (an older interface)", async () => {
+      // Arrange
+      const projects = { p1: { mode: "custom", states: ["job-done", "job-done"] }, p2: { mode: "none", states: [] } };
+      await choose({ states: ["stopped"], projects });
+
+      // Act
+      const res = await saveChoice({ states: ["awaiting-answer"], flagged: ["a"], notify: [] });
+
+      // Assert
+      expect(res.body).toEqual({ states: ["awaiting-answer"], flagged: ["a"], notify: [], projects: { p1: { mode: "custom", states: ["job-done"] }, p2: { mode: "none", states: [] } } });
+    });
+
+    it("refuses a project choice with an unknown mode with a 400", async () => {
+      // Act
+      const res = await saveChoice({ states: [], flagged: [], notify: [], projects: { p1: { mode: "muted", states: [] } } });
+
+      // Assert
+      expect(res.status).toBe(400);
+    });
+
+    it("reads a choice stored before the projects' choices as « Par défaut »", async () => {
+      // Arrange
+      await ctx.db.insert(appSettings).values({ key: "notifyChoice", value: { states: ["awaiting-answer"], flagged: [], notify: [] } });
+
+      // Act
+      const res = await request(ctx.app).get("/v1/notify");
+
+      // Assert
+      expect(res.body).toEqual({ states: ["awaiting-answer"], flagged: [], notify: [] });
     });
 
     it("refuses an unknown state with a 400 and keeps the choice", async () => {
@@ -355,6 +388,61 @@ describe("web push", () => {
       expect(await endpoints()).toEqual([LAPTOP]);
     });
 
+    it("pushes by the project's own states, never for a project on « Aucune », whatever « Par défaut » checks", async () => {
+      // Arrange
+      await register(PHONE);
+      const file = seedSession("working");
+      const projectId = await projectIdOf(file);
+      await choose({ states: ["awaiting-answer"], projects: { [projectId]: { mode: "custom", states: ["job-done"] } } });
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(file, "awaiting-answer");
+      await watch.tick();
+      move(file, "job-done");
+      await watch.tick();
+      await choose({ states: ["awaiting-answer"], projects: { [projectId]: { mode: "none", states: ["awaiting-answer"] } } });
+      move(file, "awaiting-answer");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes.map((p) => p.payload.title)).toEqual(["Job done · ledger-api"]);
+    });
+
+    it("pushes a pinned session with « Me notifier » on at its turn's end even for a project on « Aucune » (app FR-07)", async () => {
+      // Arrange
+      await register(PHONE);
+      const file = seedSession("working");
+      const projectId = await projectIdOf(file);
+      await choose({ flagged: [file.sessionId], notify: [file.sessionId], projects: { [projectId]: { mode: "none", states: [] } } });
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(file, "turn-ended");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes.map((p) => p.payload.title)).toEqual(["Tour terminé · ledger-api"]);
+    });
+
+    it("still pushes by a choice stored before the projects' choices", async () => {
+      // Arrange
+      await register(PHONE);
+      await ctx.db.insert(appSettings).values({ key: "notifyChoice", value: { states: ["awaiting-answer"], flagged: [], notify: [] } });
+      const file = seedSession("working");
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(file, "awaiting-answer");
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes).toHaveLength(1);
+    });
+
     it("reuses the VAPID keys the routes generated", async () => {
       // Arrange
       const { publicKey } = pushKeySchema.parse((await request(ctx.app).get("/v1/push/key")).body);
@@ -370,6 +458,78 @@ describe("web push", () => {
 
       // Assert
       expect(ctx.pushes[0].publicKey).toBe(publicKey);
+    });
+  });
+  describe("the notification centre (app FR-35)", () => {
+    const list = async () => notificationsSchema.parse((await request(ctx.app).get("/v1/notifications")).body).notifications;
+    // One notification per state the session enters, each a checked one.
+    const raise = async (phases: ExportRun["phase"][]) => {
+      await choose({ states: ["awaiting-answer", "awaiting-commit"] });
+      const file = seedSession("working");
+      const watch = ctx.watch();
+      await watch.tick();
+      for (const phase of phases) {
+        move(file, phase);
+        await watch.tick();
+      }
+      return file;
+    };
+
+    it("records what is raised, newest first, unread, even with no device registered", async () => {
+      // Arrange
+      ctx.clock.set(new Date("2026-11-30T10:00:00Z"));
+
+      // Act
+      const file = await raise(["awaiting-answer", "awaiting-commit"]);
+
+      // Assert
+      expect(ctx.pushes).toEqual([]);
+      const projectId = await projectIdOf(file);
+      const row = { sessionId: file.sessionId, projectId, projectName: "ledger-api", request: "Add the due date", createdAt: "2026-11-30T10:00:00.000Z", isRead: false };
+      expect(await list()).toEqual([
+        { id: expect.any(Number), ...row, state: "awaiting-commit" },
+        { id: expect.any(Number), ...row, state: "awaiting-answer" },
+      ]);
+    });
+
+    it("keeps the last 50 only", async () => {
+      // Arrange
+      await raise(Array.from({ length: 26 }, (): ExportRun["phase"][] => ["awaiting-answer", "awaiting-commit"]).flat());
+
+      // Act
+      const rows = await ctx.db.select({ state: notifications.state }).from(notifications);
+
+      // Assert
+      expect(rows).toHaveLength(50);
+      expect((await list())[0].state).toBe("awaiting-commit");
+    });
+
+    it("marks one read, then all read, the read state read back", async () => {
+      // Arrange
+      await raise(["awaiting-answer", "awaiting-commit"]);
+      const [newest, oldest] = await list();
+
+      // Act
+      const one = await request(ctx.app).post(`/v1/notifications/${oldest.id}/read`);
+      const afterOne = await list();
+      const all = await request(ctx.app).post("/v1/notifications/read");
+
+      // Assert
+      expect(one.status).toBe(204);
+      expect(afterOne.map((n) => [n.id, n.isRead])).toEqual([[newest.id, false], [oldest.id, true]]);
+      expect(all.status).toBe(204);
+      const rows = await ctx.db.select({ readAt: notifications.readAt }).from(notifications);
+      expect(rows.every((r) => r.readAt !== null)).toBe(true);
+    });
+
+    it("answers 204 for an unknown id and 400 for one that is no positive integer", async () => {
+      // Act
+      const unknown = await request(ctx.app).post("/v1/notifications/999/read");
+      const bad = await request(ctx.app).post("/v1/notifications/abc/read");
+
+      // Assert
+      expect(unknown.status).toBe(204);
+      expect(bad.status).toBe(400);
     });
   });
 });

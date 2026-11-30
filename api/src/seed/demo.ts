@@ -14,6 +14,7 @@ import { seedBugReports, seedBugResearchTranscript, seedQuestions } from "./demo
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
+import { createNotificationRepository } from "../features/push/push.repository.js";
 import { createSessionArchiveRepository, createSessionLandingRepository, createSessionLaunchRepository, createSessionLinkRepository, createSessionNameRepository, createSessionNoteRepository, createSessionOrchestratorRepository, createSessionParentRepository, createSessionStopRepository } from "../features/sessions/sessions.repository.js";
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
@@ -676,6 +677,18 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // Selo Ops' own project has none: its bugs' « Lancer la correction » shows disabled.
   await appSettings.write("devAgents", { [keyOf(`${ROOT}/harbor-mobile`)]: { sessionId: ORCHESTRATOR, predecessors: [] } });
   await seedQaRuns(db, keyOf(`${ROOT}/harbor-mobile`), now, HARBOR_QA_TESTER);
+  // app FR-35, FR-36: the centre's notifications, the 3 newest unread, the oldest one's session gone from the export; a
+  // default choice and one project on « Aucune ».
+  const notified = SESSIONS.filter((s) => ["awaiting-answer", "awaiting-commit", "stopped", "job-done"].includes(s.phase)).slice(0, 5);
+  const notifications = createNotificationRepository(db);
+  const notice = (sessionId: string, project: string, state: string, request: string, secondsAgo: number) =>
+    ({ sessionId, projectId: repoOf(project), projectName: project, state, request, createdAt: new Date(now - secondsAgo * 1000) });
+  await notifications.add([
+    notice("0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a", "atelier-web", "job-done", "Nettoyer les vieux worktrees", 86_400 + 3600),
+    ...notified.map((s, i) => notice(s.id, s.project, s.phase, s.request, (notified.length - i) * 1500)),
+  ]);
+  for (const { id } of (await notifications.list()).slice(3)) await notifications.markRead(id, new Date(now));
+  await appSettings.write("notifyChoice", { states: ["awaiting-answer", "awaiting-permission", "awaiting-commit"], flagged: [], notify: [], projects: { [repoOf("harbor-mobile")]: { mode: "none", states: [] } } });
 
   const archives = createSessionArchiveRepository(db);
   const notes = createSessionNoteRepository(db);

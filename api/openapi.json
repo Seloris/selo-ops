@@ -4022,6 +4022,12 @@
             },
             "maxItems": 20
           },
+          "projects": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProjectNotify"
+            }
+          },
           "flagged": {
             "type": "array",
             "items": {
@@ -4045,6 +4051,105 @@
           "states",
           "flagged",
           "notify"
+        ]
+      },
+      "ProjectNotify": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "none"
+            ]
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SessionState"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "to-validate"
+                  ]
+                }
+              ]
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "mode",
+          "states"
+        ]
+      },
+      "Notifications": {
+        "type": "object",
+        "properties": {
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            }
+          }
+        },
+        "required": [
+          "notifications"
+        ]
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionState"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "to-validate",
+                  "waiting",
+                  "paused"
+                ]
+              }
+            ]
+          },
+          "request": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isRead": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "projectId",
+          "projectName",
+          "state",
+          "request",
+          "createdAt",
+          "isRead"
         ]
       },
       "LaunchQa": {
@@ -9760,7 +9865,7 @@
     },
     "/v1/notify": {
       "get": {
-        "summary": "The states that notify, the flagged sessions and their switches, the same on every device",
+        "summary": "The states that notify by default, each project's own choice, the flagged sessions and their switches, the same on every device",
         "responses": {
           "200": {
             "description": "The notify choice",
@@ -9775,7 +9880,7 @@
         }
       },
       "put": {
-        "summary": "Replace the notify choice; a switch of a session neither flagged nor a dev agent is dropped",
+        "summary": "Replace the notify choice; a switch of a session neither flagged nor a dev agent is dropped, absent projects keep the stored ones",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9805,6 +9910,65 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/notifications": {
+      "get": {
+        "summary": "The last 50 notifications raised, newest first, with their read state, the same on every device",
+        "responses": {
+          "200": {
+            "description": "The notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notifications"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/{id}/read": {
+      "post": {
+        "summary": "Mark one notification read; an unknown or already read one changes nothing",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Marked read"
+          },
+          "400": {
+            "description": "An id that is no positive integer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/read": {
+      "post": {
+        "summary": "Mark every notification read",
+        "responses": {
+          "204": {
+            "description": "All marked read"
           }
         }
       }

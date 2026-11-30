@@ -4,6 +4,9 @@ import { api, problemMessage } from "../../../api/client.ts";
 import { clearCarryOver, EMPTY_CHOICE, readCarryOver, type NotifyChoice } from "../../../shared/lib/flags.ts";
 import { settingsKeys } from "./settingsKeys.ts";
 
+// The 5 s of the app's other reads (sessions-live FR-02).
+const REFRESH_MS = 5000;
+
 // Once per page load, whichever of the shell and the sessions page reads the choice first.
 let isCarryOverDone = false;
 
@@ -18,6 +21,8 @@ export function useNotifyChoice() {
       if (error !== undefined) throw new Error(problemMessage(error));
       return data;
     },
+    // Read every 5 s too: each save carries the whole choice, so a stale one would bring back another device's change.
+    refetchInterval: REFRESH_MS,
   });
   // In order, one at a time: each change carries the whole choice.
   const save = useMutation({
@@ -42,7 +47,8 @@ export function useNotifyChoice() {
     const stored = readCarryOver();
     if (stored === null) return;
     if (query.data.states.length > 0 || query.data.flagged.length > 0) return clearCarryOver();
-    queryClient.setQueryData(settingsKeys.notify, stored);
+    // The projects' choices Selo Ops keeps stay in the cache: a change made before the next read would drop them.
+    queryClient.setQueryData(settingsKeys.notify, { ...query.data, ...stored });
     // A failure keeps the stored values: the next page load tries again.
     mutateAsync(stored).then(clearCarryOver, () => undefined);
   }, [query.data, queryClient, mutateAsync]);

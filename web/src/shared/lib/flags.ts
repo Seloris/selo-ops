@@ -52,3 +52,33 @@ export function toggleNotify(choice: NotifyChoice, id: string, isAlwaysPinned = 
   if (choice.notify.includes(id)) return { ...choice, notify: choice.notify.filter((n) => n !== id) };
   return isAlwaysPinned || choice.flagged.includes(id) ? { ...choice, notify: [...choice.notify, id] } : choice;
 }
+
+// app FR-36: « Par défaut », « Personnalisé » or « Aucune », for one project.
+export type ProjectMode = "default" | "custom" | "none";
+
+export const projectModeOf = (choice: NotifyChoice, projectId: string): ProjectMode => choice.projects?.[projectId]?.mode ?? "default";
+
+// app FR-36: the states a session of this project notifies: its own choice, else « Par défaut ».
+export function statesOf(choice: NotifyChoice, projectId: string): State[] {
+  const own = choice.projects?.[projectId];
+  if (own === undefined) return choice.states;
+  return own.mode === "none" ? [] : own.states;
+}
+
+// app FR-05: nothing notifies while « Par défaut » checks nothing and no project has states of its own checked.
+export const isNothingNotified = (choice: NotifyChoice) =>
+  choice.states.length === 0 && Object.values(choice.projects ?? {}).every((p) => p.mode === "none" || p.states.length === 0);
+
+// app FR-36: « Personnalisé » starts from the states it had, else from « Par défaut »'s; « Aucune » keeps them for later.
+export function setProjectMode(choice: NotifyChoice, projectId: string, mode: ProjectMode): NotifyChoice {
+  const { [projectId]: own, ...others } = choice.projects ?? {};
+  if (mode === "default") return { ...choice, projects: others };
+  return { ...choice, projects: { ...others, [projectId]: { mode, states: own?.states ?? choice.states } } };
+}
+
+export function toggleProjectState(choice: NotifyChoice, projectId: string, state: State): NotifyChoice {
+  const own = choice.projects?.[projectId];
+  if (own === undefined) return choice;
+  const states = own.states.includes(state) ? own.states.filter((s) => s !== state) : [...own.states, state];
+  return { ...choice, projects: { ...choice.projects, [projectId]: { ...own, states } } };
+}

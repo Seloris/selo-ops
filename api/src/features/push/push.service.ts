@@ -3,8 +3,9 @@ import { devAgentIdsOf } from "../sessions/sessions.devagents.js";
 import type { Session, SessionState, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { statusCodeOf, type Pusher, type VapidKeys } from "./push.pusher.js";
-import type { PushDeviceRepository } from "./push.repository.js";
-import { notifyChoiceSchema, type NotifyChoice, type PushDevice } from "./push.schema.js";
+import type { Clock } from "../../shared/clock.js";
+import type { NewNotification, NotificationRepository, NotificationRow, PushDeviceRepository } from "./push.repository.js";
+import { notifyChoiceSchema, type Notification, type NotifyChoice, type PushDevice } from "./push.schema.js";
 
 const VAPID_KEYS = "vapidKeys";
 const NOTIFY_CHOICE = "notifyChoice";
@@ -48,14 +49,37 @@ const BODY_MAX = 500;
 // The push service says the device is gone: it is unregistered (app FR-15).
 const GONE = new Set([404, 410]);
 
-const EMPTY: NotifyChoice = { states: [], flagged: [], notify: [] };
+const EMPTY: NotifyChoice = { states: [], flagged: [], notify: [], projects: {} };
 const unique = <T>(values: T[]) => [...new Set(values)];
 
 // A switch holds only for a flagged session or a dev agent (`alwaysPinned`).
-function normalize({ states, flagged, notify }: NotifyChoice, alwaysPinned: ReadonlySet<string>): NotifyChoice {
+function normalize({ states, flagged, notify, projects = {} }: NotifyChoice, alwaysPinned: ReadonlySet<string>): NotifyChoice {
   const flaggedIds = unique(flagged);
-  return { states: unique(states), flagged: flaggedIds, notify: unique(notify).filter((id) => flaggedIds.includes(id) || alwaysPinned.has(id)) };
+  return {
+    states: unique(states),
+    flagged: flaggedIds,
+    notify: unique(notify).filter((id) => flaggedIds.includes(id) || alwaysPinned.has(id)),
+    projects: Object.fromEntries(Object.entries(projects).map(([id, p]) => [id, { mode: p.mode, states: unique(p.states) }])),
+  };
 }
+
+// app FR-36: the states a session of this project notifies: its own choice, else « Par défaut ».
+function statesOf(choice: NotifyChoice, projectId: string): readonly string[] {
+  const own = choice.projects?.[projectId];
+  if (own === undefined) return choice.states;
+  return own.mode === "none" ? [] : own.states;
+}
+
+const toNotification = (row: NotificationRow): Notification => ({
+  id: row.id,
+  sessionId: row.sessionId,
+  projectId: row.projectId,
+  projectName: row.projectName,
+  state: row.state as Notification["state"],
+  request: row.request,
+  createdAt: row.createdAt.toISOString(),
+  isRead: row.readAt !== null,
+});
 
 const isVapidKeys = (value: unknown): value is VapidKeys =>
   typeof value === "object" && value !== null && typeof (value as VapidKeys).publicKey === "string" && typeof (value as VapidKeys).privateKey === "string";
@@ -74,22 +98,26 @@ function requestOf(s: Session): string {
 }
 
 // app FR-05: its state and its project, with its request; `tag` gives one notification per session on a device.
-const payloadOf = (s: Session, state: ShownState, projectNames: Map<string, string>) =>
+const payloadOf = (n: NewNotification) =>
   JSON.stringify({
-    title: `${STATE_LABELS[state]} · ${projectNames.get(s.projectId) ?? s.projectId}`,
-    body: requestOf(s),
-    tag: s.id,
-    url: `/?session=${encodeURIComponent(s.id)}`,
+    title: `${STATE_LABELS[n.state as ShownState]} · ${n.projectName}`,
+    body: n.request,
+    tag: n.sessionId,
+    url: `/?session=${encodeURIComponent(n.sessionId)}`,
   });
 
 export function createPushService({
   appSettings,
   devices,
+  notifications,
   pusher,
+  clock,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "writeOnce">;
   devices: PushDeviceRepository;
+  notifications: NotificationRepository;
   pusher: Pusher;
+  clock: Clock;
 }) {
   // Generated on first need, then kept: every registration was made with this public key.
   const keys = async (): Promise<VapidKeys> => {
@@ -115,9 +143,15 @@ export function createPushService({
     publicKey: async () => ({ publicKey: (await keys()).publicKey }),
     register: (device: PushDevice) => devices.save(device),
     readChoice,
+    // app FR-35: the centre's list and its read state, the same on every device.
+    listNotifications: async () => ({ notifications: (await notifications.list()).map(toNotification) }),
+    markRead: (id: number) => notifications.markRead(id, clock.now()),
+    markAllRead: () => notifications.markAllRead(clock.now()),
     // sessions-live FR-42: a dev agent, always pinned, keeps its switch with no stored pin (`dev-agent` BR-01).
+    // app FR-36: a save with no projects (an interface built before them) keeps the stored ones.
     saveChoice: async (choice: NotifyChoice) => {
-      const next = normalize(choice, await devAgentIdsOf(appSettings));
+      const projects = choice.projects ?? (await readChoice()).projects;
+      const next = normalize({ ...choice, projects }, await devAgentIdsOf(appSettings));
       await appSettings.write(NOTIFY_CHOICE, next);
       return next;
     },
@@ -155,15 +189,26 @@ export function createPushService({
               // sessions-live FR-42: the bug monitor has no « Me notifier », a switch stored before included.
               (s) => {
                 const state = shownOf.get(s.id) ?? s.state;
-                return (choice.states as ShownState[]).includes(state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state));
+                return statesOf(choice, s.projectId).includes(state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state));
               },
             );
             if (raised.length === 0) return changed;
+            const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
+            const createdAt = clock.now();
+            const rows = raised.map((s): NewNotification => ({
+              sessionId: s.id,
+              projectId: s.projectId,
+              projectName: projectNames.get(s.projectId) ?? s.projectId,
+              state: shownOf.get(s.id) ?? s.state,
+              request: requestOf(s),
+              createdAt,
+            }));
+            // app FR-35: recorded whether a device gets it or not; a failed write never costs the push.
+            await notifications.add(rows).catch((error: unknown) => console.error("notifications not recorded:", error instanceof Error ? error.message : error));
             const targets = await devices.list();
             if (targets.length === 0) return changed;
             const vapid = await keys();
-            const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
-            await Promise.allSettled(raised.flatMap((s) => targets.map((device) => send(device, payloadOf(s, shownOf.get(s.id) ?? s.state, projectNames), vapid))));
+            await Promise.allSettled(rows.flatMap((n) => targets.map((device) => send(device, payloadOf(n), vapid))));
           } catch (error) {
             console.error("push failed:", error instanceof Error ? error.message : error);
           }

@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import type { PushTarget } from "./push.pusher.js";
-import { pushDevices } from "./push.table.js";
+import { notifications, pushDevices } from "./push.table.js";
 
 export interface PushDeviceRepository {
   // A device registered again keeps one row, its keys updated.
@@ -18,6 +18,42 @@ export function createPushDeviceRepository(db: Database): PushDeviceRepository {
     list: async () => (await db.select().from(pushDevices)).map(({ endpoint, p256dh, auth }) => ({ endpoint, keys: { p256dh, auth } })),
     remove: async (endpoint) => {
       await db.delete(pushDevices).where(eq(pushDevices.endpoint, endpoint));
+    },
+  };
+}
+
+// app FR-35: the last 50 notifications are kept.
+export const NOTIFICATIONS_KEPT = 50;
+
+export type NotificationRow = typeof notifications.$inferSelect;
+export type NewNotification = Omit<typeof notifications.$inferInsert, "id" | "readAt">;
+
+export interface NotificationRepository {
+  // The older ones beyond the last 50 are deleted.
+  add(rows: NewNotification[]): Promise<void>;
+  // Newest first.
+  list(): Promise<NotificationRow[]>;
+  // An unknown or already read id changes nothing.
+  markRead(id: number, at: Date): Promise<void>;
+  markAllRead(at: Date): Promise<void>;
+}
+
+export function createNotificationRepository(db: Database): NotificationRepository {
+  return {
+    add: async (rows) => {
+      if (rows.length === 0) return;
+      await db.transaction(async (tx) => {
+        await tx.insert(notifications).values(rows);
+        const kept = tx.select({ id: notifications.id }).from(notifications).orderBy(desc(notifications.id)).limit(NOTIFICATIONS_KEPT);
+        await tx.delete(notifications).where(notInArray(notifications.id, kept));
+      });
+    },
+    list: () => db.select().from(notifications).orderBy(desc(notifications.id)).limit(NOTIFICATIONS_KEPT),
+    markRead: async (id, at) => {
+      await db.update(notifications).set({ readAt: at }).where(and(eq(notifications.id, id), isNull(notifications.readAt)));
+    },
+    markAllRead: async (at) => {
+      await db.update(notifications).set({ readAt: at }).where(isNull(notifications.readAt));
     },
   };
 }

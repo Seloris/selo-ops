@@ -1,0 +1,1 @@
+- Ajouté — La cloche ouvre un centre de notifications : les 50 dernières, un clic ouvre la session, et le choix de ce qui notifie se fait projet par projet.

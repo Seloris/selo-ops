@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centre de notifications</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count and the « Bugs » page (sessions-live FR-100, bugs FR-01): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status on the bugs page (bugs FR-01), in its tag, its dot and its selected row's outline: coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --researcher-soft, --qa-agent, --qa-agent-soft   a researcher's and a qa-tester's row, pill, card and icon (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --researcher-soft: rgba(162,60,166,.09);
+    --qa-agent: #0e6e80;
+    --qa-agent-soft: rgba(14,110,128,.09);
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --researcher-soft: rgba(220,134,221,.15);
+    --qa-agent: #3fb3c4;
+    --qa-agent-soft: rgba(63,179,196,.15);
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --researcher-soft: rgba(162,60,166,.09);
+  --qa-agent: #0e6e80;
+  --qa-agent-soft: rgba(14,110,128,.09);
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --researcher-soft: rgba(220,134,221,.15);
+  --qa-agent: #3fb3c4;
+  --qa-agent-soft: rgba(63,179,196,.15);
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » coral, « Orphelin » slate; no state colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+
+/* ---------- mockup frame (not part of the app) ---------- */
+body { padding: 24px 16px 64px; }
+.intro { max-width: 1280px; margin: 0 auto 28px; display: grid; gap: 6px; }
+.intro h1 { margin: 0; font-family: var(--font-display); font-size: 1.6em; font-weight: 600; }
+.intro p { margin: 0; color: var(--text-muted); max-width: 880px; }
+.plate { margin: 0 auto 40px; display: grid; gap: 10px; justify-items: start; max-width: 1280px; }
+.plate > h2 { margin: 0; font-size: 1.02em; font-weight: 600; }
+.plate > p { margin: 0; color: var(--text-muted); font-size: 0.9em; max-width: 880px; }
+.frame { position: relative; width: 1280px; max-width: 100%; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); background: var(--bg); background-image: var(--bg-image); overflow: hidden; }
+.frame.phone { width: 360px; }
+.page-ghost { padding: 16px; display: grid; gap: 10px; opacity: 0.45; }
+.page-ghost i { display: block; height: 54px; border-radius: var(--radius-control); background: var(--surface); border: var(--border-width) solid var(--border); }
+.row-plates { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.row-plates > div { display: grid; gap: 8px; }
+.cap { font-size: 0.85em; color: var(--text-muted); }
+
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- AppHeader.module.css (copied) ---------- */
+.bar { display: flex; align-items: center; gap: 6px 14px; min-height: 48px; padding: 0 16px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.mark { width: 28px; height: 28px; flex: none; filter: var(--brand-glow); }
+.wordmark { font-family: var(--font-display); font-size: 0.93em; font-weight: 700; letter-spacing: 0.08em; color: var(--text); white-space: nowrap; }
+.suffix { font-weight: 500; color: var(--brand-suffix); }
+.version { font-family: var(--font-mono); font-size: 0.75em; color: var(--text-muted); white-space: nowrap; }
+.slot { flex: 1; min-width: 0; }
+.phone .bar { flex-wrap: wrap; padding: 6px 12px; }
+.phone .bar .tabs { order: 1; flex-basis: 100%; }
+
+/* ---------- NavTabs.module.css (copied) ---------- */
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tab { display: inline-flex; align-items: center; gap: 8px; height: calc(var(--control-h) - 4px); padding: 0 12px; font-size: 0.93em; font-weight: 500; white-space: nowrap; color: var(--text-muted); background: transparent; border: 0; border-radius: var(--radius-control); font-family: inherit; }
+.tab[aria-current="page"] { font-weight: 600; color: var(--text); background: var(--surface-2); }
+.tab .tcount { min-width: 18px; padding: 0 5px; font-size: 0.8em; font-weight: 600; line-height: 18px; text-align: center; border-radius: 9px; color: var(--text); background: var(--surface-2); }
+.iconOnly { padding: 0; width: calc(var(--control-h) - 4px); justify-content: center; }
+
+/* ---------- IconButton (copied) ---------- */
+.ibtn { flex: none; display: grid; place-items: center; width: calc(var(--control-h) - 8px); height: calc(var(--control-h) - 8px); padding: 0; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 3px); }
+
+/* ---------- the bell: Dropdown's trigger and NotifyMenu's .count (copied); the count now reads the unread ones ---------- */
+.dd { position: relative; }
+.trigger { display: inline-flex; align-items: center; gap: 8px; height: calc(var(--control-h) - 4px); padding: 0 12px; font: inherit; font-size: 0.87em; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.trigger svg { width: 14px; height: 14px; color: var(--text-muted); }
+.trigger.is-open { background: var(--surface-2); }
+.count { min-width: 18px; padding: 0 5px; font-size: 0.8em; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; color: var(--accent-soft-text); background: var(--accent-soft); border-radius: 9px; }
+
+/* ---------- NEW: the notification centre, Dropdown's panel recipe, wider ---------- */
+.nc { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: 420px; max-height: 72vh; display: grid; grid-template-rows: auto auto 1fr auto; color: var(--text); background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); text-align: left; }
+.nc.static { position: relative; top: 0; right: auto; }
+.phone .nc { position: fixed; position: absolute; left: 16px; right: 16px; width: auto; top: 96px; max-height: none; }
+.nc-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 6px; }
+.nc-head b { font-family: var(--font-display); font-size: 1.02em; font-weight: 600; }
+.nc-head .muted { font-size: 0.85em; color: var(--text-muted); }
+.nc-head .push { margin-left: auto; }
+.linkbtn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; font: inherit; font-size: 0.85em; font-weight: 500; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 4px); cursor: pointer; }
+.linkbtn:hover { color: var(--text); background: var(--surface-2); }
+.linkbtn svg { width: 14px; height: 14px; }
+.linkbtn:disabled { opacity: 0.5; cursor: default; }
+.nc-tabs { padding: 0 10px 8px; border-bottom: var(--border-width) solid var(--border); }
+.nc-tabs .tab { height: calc(var(--control-h) - 10px); padding: 0 10px; font-size: 0.88em; }
+.nc-body { overflow: auto; padding: 6px; min-height: 0; }
+.nc-foot { padding: 8px 14px 10px; font-size: 0.8em; color: var(--text-muted); border-top: var(--border-width) solid var(--border); }
+.nc-day { padding: 8px 8px 4px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+
+/* a notification: Dropdown's .item, two lines */
+.nt { display: grid; grid-template-columns: 24px minmax(0, 1fr) 8px; column-gap: 10px; row-gap: 3px; align-items: center; width: 100%; padding: 9px 10px; font: inherit; text-align: left; color: var(--text); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 4px); cursor: pointer; }
+.nt:hover { background: var(--surface-2); }
+.nt .tile { grid-row: 1 / span 2; align-self: start; margin-top: 1px; }
+.nt .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nt .proj { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; color: var(--text-muted); }
+.nt .age { margin-left: auto; flex: none; font-size: 0.8em; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.nt .req { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9em; color: var(--text-muted); }
+.nt .dot { grid-column: 3; grid-row: 1; width: 8px; height: 8px; border-radius: 50%; }
+.nt.unread .req { color: var(--text); font-weight: 600; }
+.nt.unread .dot { background: var(--text); }
+.nt.gone { cursor: default; opacity: 0.6; }
+.nt.gone:hover { background: transparent; }
+.nt .goneTag { font-size: 0.8em; color: var(--text-muted); font-style: italic; }
+
+/* ProjectLogo.module.css .tile (copied) */
+.tile { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; font-size: 0.7em; font-weight: 700; letter-spacing: 0.02em; line-height: 1; color: #ffffff; background: var(--logo-bg); border-radius: var(--radius-logo); }
+
+/* SessionBits.module.css .state and its tones (copied), a little smaller in a notification */
+.state { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 20px; padding: 0 9px 0 7px; font-size: 0.78em; font-weight: 600; white-space: nowrap; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); border-radius: var(--radius-pill); }
+.state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tone); }
+.tone-warn { --tone: var(--warn); }
+.tone-danger { --tone: var(--danger); }
+.tone-done { --tone: var(--done); }
+.tone-turn { --tone: var(--done); }
+.tone-turn::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tone); }
+
+/* « Par projet » */
+.np-device { display: grid; gap: 6px; padding: 8px 8px 10px; border-bottom: var(--border-width) solid var(--border); margin-bottom: 4px; }
+.np-device .btn { height: calc(var(--control-h) - 8px); padding: 0 14px; font-size: 0.88em; justify-self: start; }
+.np-note { margin: 0; padding: 4px 8px; font-size: 0.83em; color: var(--text-muted); }
+.np { border-radius: calc(var(--radius-control) - 4px); }
+.np + .np { margin-top: 2px; }
+.np-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 16px; align-items: center; column-gap: 10px; padding: 8px 10px; border-radius: calc(var(--radius-control) - 4px); cursor: pointer; }
+.np-row:hover { background: var(--surface-2); }
+.np-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92em; font-weight: 500; }
+.np-row .sum { font-size: 0.82em; color: var(--text-muted); white-space: nowrap; }
+.np-row .sum.none { font-style: italic; }
+.np-row svg.i { width: 14px; height: 14px; color: var(--text-muted); }
+.np.open { background: var(--surface); box-shadow: inset 0 0 0 var(--border-width) var(--border); }
+.np.open .np-row svg.chev { transform: rotate(180deg); }
+.np-default .tile { background: var(--surface-2); color: var(--text-muted); }
+.np-default .tile svg { width: 13px; height: 13px; }
+.np-panel { padding: 2px 10px 10px 44px; display: grid; gap: 2px; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; margin: 2px 0 6px; background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); justify-self: start; }
+.seg span { padding: 3px 10px; font-size: 0.82em; font-weight: 500; color: var(--text-muted); border-radius: calc(var(--radius-control) - 3px); }
+.seg span.on { color: var(--accent-soft-text); background: var(--accent-soft); font-weight: 600; }
+.ck { display: flex; align-items: center; gap: 10px; padding: 5px 2px; font-size: 0.88em; }
+.ck .check { width: 18px; height: 18px; }
+.ck.dim { color: var(--text-muted); }
+.sep { height: 1px; margin: 4px 0; background: var(--border); }
+.np-hint { margin: 2px 0 0; font-size: 0.8em; color: var(--text-muted); }
+
+.nc .empty { margin: 10px 6px; padding: 26px 16px; font-size: 0.9em; }
+.nc .empty b { display: block; color: var(--text); font-weight: 600; margin-bottom: 4px; }
+.nc .error { margin: 10px 8px; }
+.nc .error + .linkbtn { margin: 0 4px 8px; }
+.skel { display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding: 9px 10px; }
+.skel i { display: block; height: 10px; border-radius: 6px; background: var(--surface-2); }
+.skel i.t { width: 24px; height: 24px; border-radius: var(--radius-logo); grid-row: span 2; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M8.7 3.7A6 6 0 0 1 18 8c0 2.9.5 4.9 1.1 6.3"/><path d="M17 17H3s3-2 3-9c0-.6.1-1.1.2-1.6"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M9.7 9.6a2.4 2.4 0 0 1 4.6.9c0 1.6-2.3 2-2.3 3.1"/><path d="M12 16.6h.01"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-checks" viewBox="0 0 24 24"><path d="M2 12l5 5L18 6"/><path d="M12 15l2 2 8-9"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+</svg>
+
+<header class="intro">
+  <h1>Centre de notifications</h1>
+  <p>La cloche de l’en-tête n’ouvre plus le petit panneau des états : elle ouvre le centre, avec deux onglets. « Récentes » liste les dernières notifications, un clic ouvre la session. « Par projet » remplace les cases d’aujourd’hui : un choix « Par défaut », puis chaque projet peut le suivre, avoir le sien, ou ne rien notifier. Les sons (« Réglages » › « Sons ») ne changent pas et ne sont pas dessinés ici. Thème Sombre (par défaut).</p>
+</header>
+
+<!-- ============ Plate 1 : la cloche au repos ============ -->
+<section class="plate">
+  <h2>La cloche dans l’en-tête : trois états</h2>
+  <p>Le badge compte désormais les notifications non lues (avant : le nombre d’états cochés). Aucune non lue : la cloche seule. Aucun projet ne notifie rien : la cloche barrée, comme aujourd’hui.</p>
+  <div class="row-plates">
+    <div><span class="cap">3 non lues</span><span class="trigger"><svg class="i"><use href="#i-bell"/></svg><span class="count">3</span></span></div>
+    <div><span class="cap">Tout est lu</span><span class="trigger"><svg class="i"><use href="#i-bell"/></svg></span></div>
+    <div><span class="cap">Rien ne notifie</span><span class="trigger"><svg class="i"><use href="#i-bell-off"/></svg></span></div>
+  </div>
+</section>
+
+<!-- ============ Plate 2 : bureau, Récentes ============ -->
+<section class="plate">
+  <h2>Bureau 1280 px · centre ouvert sur « Récentes »</h2>
+  <p>Les 3 du haut sont non lues (texte en gras, point neutre). Un clic sur une ligne ouvre la session dans Sessions live et marque la notification lue. La session de « Hier » a quitté l’export : ligne inactive, « Session introuvable ».</p>
+  <div class="frame" style="height:640px">
+    <div class="bar">
+      <span class="brand"><img class="mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjUwOCAzMCAxMzAgMTMwIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PHJlY3QgeD0iNTA4IiB5PSIzMCIgd2lkdGg9IjEzMCIgaGVpZ2h0PSIxMzAiIHJ4PSIzMCIgZmlsbD0iI0VDRkRGNSIvPg0KPGcgc3Ryb2tlPSIjMTBCOTgxIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSI+PHBhdGggZD0iTTU3MyA1OCBMNTczIDQ4Ii8+PHBhdGggZD0iTTU0MCAxMDIgTDUyNiA4OCIvPjxwYXRoIGQ9Ik02MDYgMTAyIEw2MjAgODgiLz48cGF0aCBkPSJNNTYzIDEzNiBMNTYzIDE0OCIvPjxwYXRoIGQ9Ik01ODMgMTM2IEw1ODMgMTQ4Ii8+PC9nPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iNDUiIHI9IjQuNSIgZmlsbD0iIzEwQjk4MSIvPjxjaXJjbGUgY3g9IjUyNCIgY3k9Ijg2IiByPSI0LjUiIGZpbGw9IiMxMEI5ODEiLz48Y2lyY2xlIGN4PSI2MjIiIGN5PSI4NiIgcj0iNC41IiBmaWxsPSIjMTBCOTgxIi8+DQo8cG9seWdvbiBwb2ludHM9IjU3Myw2MCA2MDYsNzkgNjA2LDExNyA1NzMsMTM2IDU0MCwxMTcgNTQwLDc5IiBmaWxsPSIjMDY0RTNCIiBzdHJva2U9IiMwNjRFM0IiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KPGNpcmNsZSBjeD0iNTYxIiBjeT0iOTQiIHI9IjkiIGZpbGw9IiNGRkZGRkYiLz48Y2lyY2xlIGN4PSI1ODUiIGN5PSI5NCIgcj0iOSIgZmlsbD0iI0ZGRkZGRiIvPg0KPGNpcmNsZSBjeD0iNTYyIiBjeT0iOTEiIHI9IjUiIGZpbGw9IiMwMjJDMjIiLz48Y2lyY2xlIGN4PSI1ODYiIGN5PSI5MSIgcj0iNSIgZmlsbD0iIzAyMkMyMiIvPg0KPGVsbGlwc2UgY3g9IjU1MiIgY3k9IjExMSIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjRjQ3MkI2IiBvcGFjaXR5PSIwLjgiLz48ZWxsaXBzZSBjeD0iNTk0IiBjeT0iMTExIiByeD0iNSIgcnk9IjMiIGZpbGw9IiNGNDcyQjYiIG9wYWNpdHk9IjAuOCIvPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iMTEyIiByPSIzLjUiIGZpbGw9IiM2RUU3QjciLz4NCjwvc3ZnPg0K" alt="État des sessions : au repos"><span class="wordmark">SELO <span class="suffix">OPS</span></span><span class="version">v0.116</span></span>
+      <ul class="tabs"><li><span class="tab" aria-current="page">Live</span></li><li><span class="tab">Projets</span></li><li><span class="tab">Stats</span></li><li><span class="tab">Bugs <span class="tcount">2</span></span></li></ul>
+      <div class="slot"></div>
+      <span class="tab iconOnly"><svg class="i"><use href="#i-q"/></svg></span>
+      <span class="ibtn"><svg class="i"><use href="#i-qr"/></svg></span>
+      <div class="dd">
+        <span class="trigger is-open"><svg class="i"><use href="#i-bell"/></svg><span class="count">3</span></span>
+        <div class="nc">
+          <div class="nc-head"><b>Notifications</b><span class="muted">3 non lues</span><button class="linkbtn push"><svg class="i"><use href="#i-checks"/></svg>Tout marquer comme lu</button></div>
+          <ul class="tabs nc-tabs"><li><span class="tab" aria-current="page">Récentes</span></li><li><span class="tab">Par projet</span></li></ul>
+          <div class="nc-body">
+            <div class="nc-day">Aujourd’hui</div>
+            <button class="nt unread"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span><span class="l1"><span class="state tone-warn">Attend ta réponse</span><span class="proj">selo-ops</span><span class="age">il y a 2 min</span></span><span class="req">Ajouter l’export CSV des stats par projet</span><span class="dot"></span></button>
+            <button class="nt unread"><span class="tile" style="--logo-bg:var(--logo-6)">CP</span><span class="l1"><span class="state tone-warn">Commit à valider</span><span class="proj">compta-pme</span><span class="age">il y a 9 min</span></span><span class="req">Corriger l’arrondi de la TVA sur les avoirs</span><span class="dot"></span></button>
+            <button class="nt unread"><span class="tile" style="--logo-bg:var(--logo-2)">WF</span><span class="l1"><span class="state tone-danger">Arrêtée</span><span class="proj">webapp-factory</span><span class="age">il y a 24 min</span></span><span class="req">Migrer le skill mockup vers les plaques par largeur</span><span class="dot"></span></button>
+            <button class="nt"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span><span class="l1"><span class="state tone-done">Job done</span><span class="proj">selo-ops</span><span class="age">il y a 1 h</span></span><span class="req">Sons quand une session a besoin de toi</span><span class="dot"></span></button>
+            <button class="nt"><span class="tile" style="--logo-bg:var(--logo-7)">AR</span><span class="l1"><span class="state tone-warn">Attend ta permission</span><span class="proj">atelier-rh</span><span class="age">il y a 2 h</span></span><span class="req">Planning des congés : vue mensuelle par équipe</span><span class="dot"></span></button>
+            <button class="nt"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span><span class="l1"><span class="state tone-turn">Tour terminé</span><span class="proj">selo-ops</span><span class="age">il y a 3 h</span></span><span class="req">Changer la branche de base depuis le Dashboard Projet</span><span class="dot"></span></button>
+            <div class="nc-day">Hier</div>
+            <button class="nt"><span class="tile" style="--logo-bg:var(--logo-6)">CP</span><span class="l1"><span class="state tone-warn">Proposition à valider</span><span class="proj">compta-pme</span><span class="age">hier à 18:42</span></span><span class="req">Recherche : rapprochement bancaire automatique</span><span class="dot"></span></button>
+            <div class="nt gone"><span class="tile" style="--logo-bg:var(--logo-2)">WF</span><span class="l1"><span class="state tone-done">Job done</span><span class="proj">webapp-factory</span><span class="age">hier à 11:05</span></span><span class="req"><span class="goneTag">Session introuvable</span> · Nettoyer les vieux worktrees</span><span class="dot"></span></div>
+          </div>
+          <div class="nc-foot">Les 50 dernières, les mêmes sur tous tes appareils.</div>
+        </div>
+      </div>
+      <span class="tab iconOnly"><svg class="i"><use href="#i-gear"/></svg></span>
+      <span class="ibtn"><svg class="i"><use href="#i-sun"/></svg></span>
+    </div>
+    <div class="page-ghost"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+</section>
+
+<!-- ============ Plate 3 : bureau, Par projet ============ -->
+<section class="plate">
+  <h2>Bureau 1280 px · onglet « Par projet », cet appareil pas encore activé</h2>
+  <p>En haut, l’activation de cet appareil (inchangée). « Par défaut » vaut pour tout projet qui n’a pas son propre choix (le choix d’aujourd’hui devient ce « Par défaut »). selo-ops est déplié en « Personnalisé » : ses cases, les deux mêmes groupes qu’aujourd’hui. Chaque changement s’enregistre aussitôt.</p>
+  <div class="frame" style="height:720px">
+    <div class="bar">
+      <span class="brand"><img class="mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjUwOCAzMCAxMzAgMTMwIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PHJlY3QgeD0iNTA4IiB5PSIzMCIgd2lkdGg9IjEzMCIgaGVpZ2h0PSIxMzAiIHJ4PSIzMCIgZmlsbD0iI0VDRkRGNSIvPg0KPGcgc3Ryb2tlPSIjMTBCOTgxIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSI+PHBhdGggZD0iTTU3MyA1OCBMNTczIDQ4Ii8+PHBhdGggZD0iTTU0MCAxMDIgTDUyNiA4OCIvPjxwYXRoIGQ9Ik02MDYgMTAyIEw2MjAgODgiLz48cGF0aCBkPSJNNTYzIDEzNiBMNTYzIDE0OCIvPjxwYXRoIGQ9Ik01ODMgMTM2IEw1ODMgMTQ4Ii8+PC9nPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iNDUiIHI9IjQuNSIgZmlsbD0iIzEwQjk4MSIvPjxjaXJjbGUgY3g9IjUyNCIgY3k9Ijg2IiByPSI0LjUiIGZpbGw9IiMxMEI5ODEiLz48Y2lyY2xlIGN4PSI2MjIiIGN5PSI4NiIgcj0iNC41IiBmaWxsPSIjMTBCOTgxIi8+DQo8cG9seWdvbiBwb2ludHM9IjU3Myw2MCA2MDYsNzkgNjA2LDExNyA1NzMsMTM2IDU0MCwxMTcgNTQwLDc5IiBmaWxsPSIjMDY0RTNCIiBzdHJva2U9IiMwNjRFM0IiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KPGNpcmNsZSBjeD0iNTYxIiBjeT0iOTQiIHI9IjkiIGZpbGw9IiNGRkZGRkYiLz48Y2lyY2xlIGN4PSI1ODUiIGN5PSI5NCIgcj0iOSIgZmlsbD0iI0ZGRkZGRiIvPg0KPGNpcmNsZSBjeD0iNTYyIiBjeT0iOTEiIHI9IjUiIGZpbGw9IiMwMjJDMjIiLz48Y2lyY2xlIGN4PSI1ODYiIGN5PSI5MSIgcj0iNSIgZmlsbD0iIzAyMkMyMiIvPg0KPGVsbGlwc2UgY3g9IjU1MiIgY3k9IjExMSIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjRjQ3MkI2IiBvcGFjaXR5PSIwLjgiLz48ZWxsaXBzZSBjeD0iNTk0IiBjeT0iMTExIiByeD0iNSIgcnk9IjMiIGZpbGw9IiNGNDcyQjYiIG9wYWNpdHk9IjAuOCIvPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iMTEyIiByPSIzLjUiIGZpbGw9IiM2RUU3QjciLz4NCjwvc3ZnPg0K" alt="État des sessions : au repos"><span class="wordmark">SELO <span class="suffix">OPS</span></span><span class="version">v0.116</span></span>
+      <ul class="tabs"><li><span class="tab" aria-current="page">Live</span></li><li><span class="tab">Projets</span></li><li><span class="tab">Stats</span></li><li><span class="tab">Bugs <span class="tcount">2</span></span></li></ul>
+      <div class="slot"></div>
+      <span class="tab iconOnly"><svg class="i"><use href="#i-q"/></svg></span>
+      <span class="ibtn"><svg class="i"><use href="#i-qr"/></svg></span>
+      <div class="dd">
+        <span class="trigger is-open"><svg class="i"><use href="#i-bell"/></svg><span class="count">3</span></span>
+        <div class="nc" style="max-height:none">
+          <div class="nc-head"><b>Notifications</b><span class="muted">3 non lues</span><button class="linkbtn push"><svg class="i"><use href="#i-checks"/></svg>Tout marquer comme lu</button></div>
+          <ul class="tabs nc-tabs"><li><span class="tab">Récentes</span></li><li><span class="tab" aria-current="page">Par projet</span></li></ul>
+          <div class="nc-body">
+            <div class="np-device"><button class="btn btn-primary">Activer les notifications sur cet appareil</button></div>
+            <p class="np-note">Me notifier quand une session passe à un état coché :</p>
+            <div class="np np-default">
+              <div class="np-row"><span class="tile"><svg class="i"><use href="#i-layers"/></svg></span><span class="name">Par défaut</span><span class="sum">3 états</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+            </div>
+            <div class="np open">
+              <div class="np-row"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span><span class="name">selo-ops</span><span class="sum">5 états</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+              <div class="np-panel">
+                <div class="seg"><span>Par défaut</span><span class="on">Personnalisé</span><span>Aucune</span></div>
+                <label class="ck"><input class="check" type="checkbox" checked>Attend ta réponse</label>
+                <label class="ck"><input class="check" type="checkbox" checked>Attend ta permission</label>
+                <label class="ck"><input class="check" type="checkbox" checked>Commit à valider</label>
+                <label class="ck"><input class="check" type="checkbox">Proposition à valider</label>
+                <label class="ck"><input class="check" type="checkbox" checked>Arrêtée</label>
+                <div class="sep"></div>
+                <label class="ck"><input class="check" type="checkbox">Tour terminé</label>
+                <label class="ck"><input class="check" type="checkbox" checked>Job done</label>
+              </div>
+            </div>
+            <div class="np"><div class="np-row"><span class="tile" style="--logo-bg:var(--logo-6)">CP</span><span class="name">compta-pme</span><span class="sum">Par défaut</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+            <div class="np"><div class="np-row"><span class="tile" style="--logo-bg:var(--logo-2)">WF</span><span class="name">webapp-factory</span><span class="sum">Par défaut</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+            <div class="np"><div class="np-row"><span class="tile" style="--logo-bg:var(--logo-7)">AR</span><span class="name">atelier-rh</span><span class="sum none">Aucune</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+          </div>
+          <div class="nc-foot">Une session épinglée avec « Me notifier » prévient toujours à la fin du tour et du job, quel que soit ce choix.</div>
+        </div>
+      </div>
+      <span class="tab iconOnly"><svg class="i"><use href="#i-gear"/></svg></span>
+      <span class="ibtn"><svg class="i"><use href="#i-sun"/></svg></span>
+    </div>
+    <div class="page-ghost"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+</section>
+
+<!-- ============ Plate 4 : états secondaires ============ -->
+<section class="plate">
+  <h2>Bureau · états secondaires du centre</h2>
+  <p>Chargement, liste vide, lecture en échec, « Par défaut » déplié avec le navigateur qui bloque les notifications.</p>
+  <div class="row-plates">
+    <div><span class="cap">Chargement</span>
+      <div class="nc static">
+        <div class="nc-head"><b>Notifications</b><button class="linkbtn push" disabled><svg class="i"><use href="#i-checks"/></svg>Tout marquer comme lu</button></div>
+        <ul class="tabs nc-tabs"><li><span class="tab" aria-current="page">Récentes</span></li><li><span class="tab">Par projet</span></li></ul>
+        <div class="nc-body"><div class="skel"><i class="t"></i><i style="width:60%"></i><i style="width:85%"></i></div><div class="skel"><i class="t"></i><i style="width:50%"></i><i style="width:75%"></i></div><div class="skel"><i class="t"></i><i style="width:55%"></i><i style="width:80%"></i></div></div>
+        <div class="nc-foot">Les 50 dernières, les mêmes sur tous tes appareils.</div>
+      </div>
+    </div>
+    <div><span class="cap">Aucune notification</span>
+      <div class="nc static">
+        <div class="nc-head"><b>Notifications</b><button class="linkbtn push" disabled><svg class="i"><use href="#i-checks"/></svg>Tout marquer comme lu</button></div>
+        <ul class="tabs nc-tabs"><li><span class="tab" aria-current="page">Récentes</span></li><li><span class="tab">Par projet</span></li></ul>
+        <div class="nc-body"><div class="empty"><b>Aucune notification pour l’instant</b>Elles arrivent ici selon tes choix de l’onglet « Par projet ».</div></div>
+        <div class="nc-foot">Les 50 dernières, les mêmes sur tous tes appareils.</div>
+      </div>
+    </div>
+    <div><span class="cap">Lecture en échec</span>
+      <div class="nc static">
+        <div class="nc-head"><b>Notifications</b><button class="linkbtn push" disabled><svg class="i"><use href="#i-checks"/></svg>Tout marquer comme lu</button></div>
+        <ul class="tabs nc-tabs"><li><span class="tab" aria-current="page">Récentes</span></li><li><span class="tab">Par projet</span></li></ul>
+        <div class="nc-body"><p class="error">Impossible de lire les notifications : l’API ne répond pas.</p><button class="linkbtn"><svg class="i"><use href="#i-refresh"/></svg>Réessayer</button></div>
+        <div class="nc-foot">Les 50 dernières, les mêmes sur tous tes appareils.</div>
+      </div>
+    </div>
+    <div><span class="cap">« Par projet » · navigateur bloqué, « Par défaut » déplié</span>
+      <div class="nc static">
+        <div class="nc-head"><b>Notifications</b><span class="muted">tout est lu</span><button class="linkbtn push" disabled><svg class="i"><use href="#i-checks"/></svg>Tout marquer comme lu</button></div>
+        <ul class="tabs nc-tabs"><li><span class="tab">Récentes</span></li><li><span class="tab" aria-current="page">Par projet</span></li></ul>
+        <div class="nc-body">
+          <div class="np-device"><p class="np-note" style="padding:0">Notifications bloquées par le navigateur</p></div>
+          <p class="np-note">Me notifier quand une session passe à un état coché :</p>
+          <div class="np np-default open">
+            <div class="np-row"><span class="tile"><svg class="i"><use href="#i-layers"/></svg></span><span class="name">Par défaut</span><span class="sum">3 états</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+            <div class="np-panel">
+              <label class="ck"><input class="check" type="checkbox" checked>Attend ta réponse</label>
+              <label class="ck"><input class="check" type="checkbox" checked>Attend ta permission</label>
+              <label class="ck"><input class="check" type="checkbox" checked>Commit à valider</label>
+              <label class="ck"><input class="check" type="checkbox">Proposition à valider</label>
+              <label class="ck"><input class="check" type="checkbox">Arrêtée</label>
+              <div class="sep"></div>
+              <label class="ck"><input class="check" type="checkbox">Tour terminé</label>
+              <label class="ck"><input class="check" type="checkbox">Job done</label>
+              <p class="np-hint">Pour compta-pme et webapp-factory, et tout nouveau projet.</p>
+            </div>
+          </div>
+          <div class="np"><div class="np-row"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span><span class="name">selo-ops</span><span class="sum">5 états</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+          <div class="np"><div class="np-row"><span class="tile" style="--logo-bg:var(--logo-7)">AR</span><span class="name">atelier-rh</span><span class="sum none">Aucune</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+        </div>
+        <div class="nc-foot">Une session épinglée avec « Me notifier » prévient toujours à la fin du tour et du job, quel que soit ce choix.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Plate 5 : téléphone ============ -->
+<section class="plate">
+  <h2>Téléphone 360 px · « Récentes » et « Par projet »</h2>
+  <p>Le centre prend la largeur de l’écran à 16 px des bords, sous l’en-tête, comme les menus d’aujourd’hui sur téléphone.</p>
+  <div class="row-plates">
+    <div class="frame phone" style="height:700px">
+      <div class="bar">
+        <span class="brand"><img class="mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjUwOCAzMCAxMzAgMTMwIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PHJlY3QgeD0iNTA4IiB5PSIzMCIgd2lkdGg9IjEzMCIgaGVpZ2h0PSIxMzAiIHJ4PSIzMCIgZmlsbD0iI0VDRkRGNSIvPg0KPGcgc3Ryb2tlPSIjMTBCOTgxIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSI+PHBhdGggZD0iTTU3MyA1OCBMNTczIDQ4Ii8+PHBhdGggZD0iTTU0MCAxMDIgTDUyNiA4OCIvPjxwYXRoIGQ9Ik02MDYgMTAyIEw2MjAgODgiLz48cGF0aCBkPSJNNTYzIDEzNiBMNTYzIDE0OCIvPjxwYXRoIGQ9Ik01ODMgMTM2IEw1ODMgMTQ4Ii8+PC9nPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iNDUiIHI9IjQuNSIgZmlsbD0iIzEwQjk4MSIvPjxjaXJjbGUgY3g9IjUyNCIgY3k9Ijg2IiByPSI0LjUiIGZpbGw9IiMxMEI5ODEiLz48Y2lyY2xlIGN4PSI2MjIiIGN5PSI4NiIgcj0iNC41IiBmaWxsPSIjMTBCOTgxIi8+DQo8cG9seWdvbiBwb2ludHM9IjU3Myw2MCA2MDYsNzkgNjA2LDExNyA1NzMsMTM2IDU0MCwxMTcgNTQwLDc5IiBmaWxsPSIjMDY0RTNCIiBzdHJva2U9IiMwNjRFM0IiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KPGNpcmNsZSBjeD0iNTYxIiBjeT0iOTQiIHI9IjkiIGZpbGw9IiNGRkZGRkYiLz48Y2lyY2xlIGN4PSI1ODUiIGN5PSI5NCIgcj0iOSIgZmlsbD0iI0ZGRkZGRiIvPg0KPGNpcmNsZSBjeD0iNTYyIiBjeT0iOTEiIHI9IjUiIGZpbGw9IiMwMjJDMjIiLz48Y2lyY2xlIGN4PSI1ODYiIGN5PSI5MSIgcj0iNSIgZmlsbD0iIzAyMkMyMiIvPg0KPGVsbGlwc2UgY3g9IjU1MiIgY3k9IjExMSIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjRjQ3MkI2IiBvcGFjaXR5PSIwLjgiLz48ZWxsaXBzZSBjeD0iNTk0IiBjeT0iMTExIiByeD0iNSIgcnk9IjMiIGZpbGw9IiNGNDcyQjYiIG9wYWNpdHk9IjAuOCIvPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iMTEyIiByPSIzLjUiIGZpbGw9IiM2RUU3QjciLz4NCjwvc3ZnPg0K" alt="État des sessions : au repos"><span class="wordmark">SELO <span class="suffix">OPS</span></span></span>
+        <div class="slot"></div>
+        <span class="ibtn"><svg class="i"><use href="#i-q"/></svg></span>
+        <span class="trigger is-open" style="padding:0 9px"><svg class="i"><use href="#i-bell"/></svg><span class="count">3</span></span>
+        <span class="ibtn"><svg class="i"><use href="#i-gear"/></svg></span>
+        <ul class="tabs"><li><span class="tab" aria-current="page">Live</span></li><li><span class="tab">Projets</span></li><li><span class="tab">Stats</span></li><li><span class="tab">Bugs <span class="tcount">2</span></span></li></ul>
+      </div>
+      <div class="page-ghost"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="nc">
+        <div class="nc-head"><b>Notifications</b><span class="muted">3 non lues</span><button class="linkbtn push"><svg class="i"><use href="#i-checks"/></svg>Tout lu</button></div>
+        <ul class="tabs nc-tabs"><li><span class="tab" aria-current="page">Récentes</span></li><li><span class="tab">Par projet</span></li></ul>
+        <div class="nc-body">
+          <div class="nc-day">Aujourd’hui</div>
+          <button class="nt unread"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span><span class="l1"><span class="state tone-warn">Attend ta réponse</span><span class="proj">selo-ops</span><span class="age">2 min</span></span><span class="req">Ajouter l’export CSV des stats par projet</span><span class="dot"></span></button>
+          <button class="nt unread"><span class="tile" style="--logo-bg:var(--logo-6)">CP</span><span class="l1"><span class="state tone-warn">Commit à valider</span><span class="proj">compta-pme</span><span class="age">9 min</span></span><span class="req">Corriger l’arrondi de la TVA sur les avoirs</span><span class="dot"></span></button>
+          <button class="nt unread"><span class="tile" style="--logo-bg:var(--logo-2)">WF</span><span class="l1"><span class="state tone-danger">Arrêtée</span><span class="proj">webapp-factory</span><span class="age">24 min</span></span><span class="req">Migrer le skill mockup vers les plaques par largeur</span><span class="dot"></span></button>
+          <button class="nt"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span><span class="l1"><span class="state tone-done">Job done</span><span class="proj">selo-ops</span><span class="age">1 h</span></span><span class="req">Sons quand une session a besoin de toi</span><span class="dot"></span></button>
+          <button class="nt"><span class="tile" style="--logo-bg:var(--logo-7)">AR</span><span class="l1"><span class="state tone-warn">Attend ta permission</span><span class="proj">atelier-rh</span><span class="age">2 h</span></span><span class="req">Planning des congés : vue mensuelle par équipe</span><span class="dot"></span></button>
+          <div class="nc-day">Hier</div>
+          <button class="nt"><span class="tile" style="--logo-bg:var(--logo-6)">CP</span><span class="l1"><span class="state tone-warn">Proposition à valider</span><span class="proj">compta-pme</span><span class="age">18:42</span></span><span class="req">Recherche : rapprochement bancaire automatique</span><span class="dot"></span></button>
+        </div>
+        <div class="nc-foot">Les 50 dernières, les mêmes sur tous tes appareils.</div>
+      </div>
+    </div>
+
+    <div class="frame phone" style="height:700px">
+      <div class="bar">
+        <span class="brand"><img class="mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjUwOCAzMCAxMzAgMTMwIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PHJlY3QgeD0iNTA4IiB5PSIzMCIgd2lkdGg9IjEzMCIgaGVpZ2h0PSIxMzAiIHJ4PSIzMCIgZmlsbD0iI0VDRkRGNSIvPg0KPGcgc3Ryb2tlPSIjMTBCOTgxIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSI+PHBhdGggZD0iTTU3MyA1OCBMNTczIDQ4Ii8+PHBhdGggZD0iTTU0MCAxMDIgTDUyNiA4OCIvPjxwYXRoIGQ9Ik02MDYgMTAyIEw2MjAgODgiLz48cGF0aCBkPSJNNTYzIDEzNiBMNTYzIDE0OCIvPjxwYXRoIGQ9Ik01ODMgMTM2IEw1ODMgMTQ4Ii8+PC9nPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iNDUiIHI9IjQuNSIgZmlsbD0iIzEwQjk4MSIvPjxjaXJjbGUgY3g9IjUyNCIgY3k9Ijg2IiByPSI0LjUiIGZpbGw9IiMxMEI5ODEiLz48Y2lyY2xlIGN4PSI2MjIiIGN5PSI4NiIgcj0iNC41IiBmaWxsPSIjMTBCOTgxIi8+DQo8cG9seWdvbiBwb2ludHM9IjU3Myw2MCA2MDYsNzkgNjA2LDExNyA1NzMsMTM2IDU0MCwxMTcgNTQwLDc5IiBmaWxsPSIjMDY0RTNCIiBzdHJva2U9IiMwNjRFM0IiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KPGNpcmNsZSBjeD0iNTYxIiBjeT0iOTQiIHI9IjkiIGZpbGw9IiNGRkZGRkYiLz48Y2lyY2xlIGN4PSI1ODUiIGN5PSI5NCIgcj0iOSIgZmlsbD0iI0ZGRkZGRiIvPg0KPGNpcmNsZSBjeD0iNTYyIiBjeT0iOTEiIHI9IjUiIGZpbGw9IiMwMjJDMjIiLz48Y2lyY2xlIGN4PSI1ODYiIGN5PSI5MSIgcj0iNSIgZmlsbD0iIzAyMkMyMiIvPg0KPGVsbGlwc2UgY3g9IjU1MiIgY3k9IjExMSIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjRjQ3MkI2IiBvcGFjaXR5PSIwLjgiLz48ZWxsaXBzZSBjeD0iNTk0IiBjeT0iMTExIiByeD0iNSIgcnk9IjMiIGZpbGw9IiNGNDcyQjYiIG9wYWNpdHk9IjAuOCIvPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iMTEyIiByPSIzLjUiIGZpbGw9IiM2RUU3QjciLz4NCjwvc3ZnPg0K" alt="État des sessions : au repos"><span class="wordmark">SELO <span class="suffix">OPS</span></span></span>
+        <div class="slot"></div>
+        <span class="ibtn"><svg class="i"><use href="#i-q"/></svg></span>
+        <span class="trigger is-open" style="padding:0 9px"><svg class="i"><use href="#i-bell"/></svg><span class="count">3</span></span>
+        <span class="ibtn"><svg class="i"><use href="#i-gear"/></svg></span>
+        <ul class="tabs"><li><span class="tab" aria-current="page">Live</span></li><li><span class="tab">Projets</span></li><li><span class="tab">Stats</span></li><li><span class="tab">Bugs <span class="tcount">2</span></span></li></ul>
+      </div>
+      <div class="page-ghost"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="nc">
+        <div class="nc-head"><b>Notifications</b><span class="muted">3 non lues</span><button class="linkbtn push"><svg class="i"><use href="#i-checks"/></svg>Tout lu</button></div>
+        <ul class="tabs nc-tabs"><li><span class="tab">Récentes</span></li><li><span class="tab" aria-current="page">Par projet</span></li></ul>
+        <div class="nc-body">
+          <p class="np-note">Me notifier quand une session passe à un état coché :</p>
+          <div class="np np-default"><div class="np-row"><span class="tile"><svg class="i"><use href="#i-layers"/></svg></span><span class="name">Par défaut</span><span class="sum">3 états</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+          <div class="np open">
+            <div class="np-row"><span class="tile" style="--logo-bg:var(--logo-7)">AR</span><span class="name">atelier-rh</span><span class="sum none">Aucune</span><svg class="i chev"><use href="#i-chev"/></svg></div>
+            <div class="np-panel" style="padding-left:10px">
+              <div class="seg"><span>Par défaut</span><span>Personnalisé</span><span class="on">Aucune</span></div>
+              <p class="np-hint">Aucune notification pour ce projet. Les sons restent réglés dans « Réglages » › « Sons ».</p>
+            </div>
+          </div>
+          <div class="np"><div class="np-row"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span><span class="name">selo-ops</span><span class="sum">5 états</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+          <div class="np"><div class="np-row"><span class="tile" style="--logo-bg:var(--logo-6)">CP</span><span class="name">compta-pme</span><span class="sum">Par défaut</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+          <div class="np"><div class="np-row"><span class="tile" style="--logo-bg:var(--logo-2)">WF</span><span class="name">webapp-factory</span><span class="sum">Par défaut</span><svg class="i chev"><use href="#i-chev"/></svg></div></div>
+        </div>
+        <div class="nc-foot">Une session épinglée avec « Me notifier » prévient toujours à la fin du tour et du job.</div>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

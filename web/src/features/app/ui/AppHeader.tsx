@@ -6,7 +6,7 @@ import { GearIcon, MoonIcon, QuestionIcon, SunIcon } from "../../../shared/ui/ic
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { NavTabs } from "../../../shared/ui/NavTabs.tsx";
 import styles from "./AppHeader.module.css";
-import { NotifyMenu } from "./NotifyMenu.tsx";
+import { NotificationCenter } from "./NotificationCenter.tsx";
 import { PhoneIndicator } from "./PhoneIndicator.tsx";
 import { PhoneQrMenu } from "./PhoneQrMenu.tsx";
 import { UpdateBadge } from "./UpdateBadge.tsx";
@@ -32,7 +32,7 @@ export function AppHeader({
   onTheme: (theme: Theme) => void;
   // app FR-03, FR-24: the sessions' look the header's icon shows, the browser tab's own.
   look: Look;
-  notify: ComponentProps<typeof NotifyMenu>;
+  notify: ComponentProps<typeof NotificationCenter>;
   // app FR-17: the phone mode as read; off, its indicator shows.
   isPhoneOn: boolean;
   // app FR-30: the address a phone opens, null when none is set.
@@ -85,7 +85,7 @@ export function AppHeader({
       />
       <PhoneQrMenu url={phoneUrl} />
       {!isPhoneOn && <PhoneIndicator onClick={onSettings} />}
-      <NotifyMenu {...notify} />
+      <NotificationCenter {...notify} />
       <NavTabs label={t("settings.nav.open")} tabs={[{ label: t("settings.nav.open"), onClick: onSettings, icon: <GearIcon />, isIconOnly: true }]} />
       {/* One icon that toggles Clair and Sombre, named after the theme it switches to. */}
       <IconButton label={theme === "dark" ? t("app.theme.toLight") : t("app.theme.toDark")} onClick={() => onTheme(theme === "dark" ? "light" : "dark")}>

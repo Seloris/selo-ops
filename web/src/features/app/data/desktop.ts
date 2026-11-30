@@ -1,4 +1,4 @@
-import type { NotifyChoice } from "../../../shared/lib/flags.ts";
+import { statesOf, type NotifyChoice } from "../../../shared/lib/flags.ts";
 import { isAlwaysPinned, isOpen, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
 
 // `desktop` FR-05, FR-06: what the page sends the Windows app, through the bridge its window alone exposes. Pure: no React.
@@ -70,7 +70,7 @@ export function noticesOf(previous: SeenStates | null, sessions: Session[], choi
   const raised = open.filter(
     (s) => {
       const state = stateOf(s);
-      return previous.get(s.id) !== state && ((choice.states as ShownState[]).includes(state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state)));
+      return previous.get(s.id) !== state && ((statesOf(choice, s.projectId) as ShownState[]).includes(state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state)));
     },
   );
   return { seen, raised };

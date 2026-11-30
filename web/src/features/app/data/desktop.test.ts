@@ -84,6 +84,21 @@ describe("noticesOf", () => {
     expect(raised).toEqual([]);
   });
 
+  it("raises by the project's own choice, never for a project on « Aucune » (app FR-36)", () => {
+    // Arrange
+    const own = choice({ states: ["awaiting-answer"], projects: { p: { mode: "custom", states: ["stopped"] }, q: { mode: "none", states: [] } } });
+    const sessions = (state: SessionState) => [session("a", state, { projectId: "p" }), session("b", state, { projectId: "q" }), session("c", state, { projectId: "r" })];
+    const first = noticesOf(null, sessions("working"), own);
+
+    // Act
+    const stopped = noticesOf(first.seen, sessions("stopped"), own);
+    const answer = noticesOf(stopped.seen, sessions("awaiting-answer"), own);
+
+    // Assert
+    expect(stopped.raised.map((s) => s.id)).toEqual(["a"]);
+    expect(answer.raised.map((s) => s.id)).toEqual(["c"]);
+  });
+
   it("raises a flagged session with its switch on at the end of its turn, whatever the bell checks", () => {
     // Arrange
     const flagged = choice({ flagged: ["a", "b"], notify: ["a"] });

@@ -25,7 +25,7 @@ import { createLandService } from "./features/projects/projects.land.js";
 import { createJournalService } from "./features/projects/projects.journal.js";
 import { createLandingReader } from "./features/projects/projects.landings.js";
 import type { Pusher } from "./features/push/push.pusher.js";
-import { createPushDeviceRepository } from "./features/push/push.repository.js";
+import { createNotificationRepository, createPushDeviceRepository } from "./features/push/push.repository.js";
 import { pushRoutes } from "./features/push/push.routes.js";
 import { createPushService } from "./features/push/push.service.js";
 import { landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
@@ -219,7 +219,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, folderOpener, clock });
   const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId) => tickets.sessionLaunched(projectId, ticketId, sessionId) }, clock });
 
-  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), pusher });
+  const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, clock });
   app.use(pushRoutes({ push }));
   app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
   app.use(artifactsRoutes({ artifacts: createArtifactService({ fetch: artifactFetch }) }));

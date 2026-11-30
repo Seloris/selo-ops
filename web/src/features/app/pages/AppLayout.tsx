@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Outlet, ScrollRestoration, useLocation, useSearchParams } from "react-router";
+import { Outlet, ScrollRestoration, useLocation, useNavigate, useSearchParams } from "react-router";
 import { AppHeaderContext } from "../../../shared/lib/appHeader.ts";
 import { DictationContext } from "../../../shared/lib/dictation.ts";
-import { toggleState } from "../../../shared/lib/flags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
+import { useNow } from "../../../shared/lib/useNow.ts";
 import { useTheme } from "../../../shared/lib/theme.ts";
 import { Toast } from "../../../shared/ui/Toast.tsx";
 import { useNotifyChoice } from "../../settings/data/useNotifyChoice.ts";
@@ -18,7 +18,10 @@ import { useHealthQuery } from "../data/useHealth.ts";
 import { useLook } from "../data/useLook.ts";
 import { useSessionSounds } from "../data/useSessionSounds.ts";
 import { usePendingBuildsQuery } from "../data/usePendingBuilds.ts";
+import { useNotifications } from "../data/useNotifications.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
+import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
+import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
 import { useTranscribe } from "../data/useTranscribe.ts";
 import { entriesBetween, offeredUpdate } from "../data/update.ts";
@@ -43,10 +46,27 @@ const WorkbenchModal = lazy(async () => ({ default: (await import("../../workben
 // its height goes to --app-header-h, for a page that fills the rest of the screen. A page may hide it (sessions-live FR-58).
 export function AppLayout() {
   const [theme, setTheme] = useTheme();
-  // app FR-05: the states that notify, kept by Selo Ops, and this device's registration.
+  // app FR-05, FR-35, FR-36: the notify choice and the centre's notifications, kept by Selo Ops, and this device's
+  // registration; the sessions' list (the shell's background read) tells a session gone from the export.
   const { choice, update } = useNotifyChoice();
   const device = usePushDevice();
-  const notify = { states: choice.states, onToggle: (state: (typeof choice.states)[number]) => update((c) => toggleState(c, state)), device };
+  const centre = useNotifications();
+  const sessionsList = useSessionsQuery({ inBackground: true }).data;
+  const sessionIds = useMemo(() => (sessionsList === undefined ? undefined : new Set(sessionsList.sessions.map((s) => s.id))), [sessionsList]);
+  const navigate = useNavigate();
+  const notify = {
+    choice,
+    onChange: update,
+    device,
+    list: { notifications: centre.query.data, error: centre.query.error?.message ?? null, onRetry: () => void centre.query.refetch() },
+    onMarkRead: centre.markRead,
+    // As a push's click does (sessions-live FR-18).
+    onOpen: (sessionId: string) => void navigate(`/?session=${encodeURIComponent(sessionId)}`),
+    projects: sessionsList?.projects ?? [],
+    sessionIds,
+    logos: useProjectLogosQuery().data,
+    now: useNow(30_000),
+  };
   // app FR-17: the phone mode as read, on until read otherwise (its default), so that the indicator never flashes.
   const remote = useRemoteQuery();
   // app FR-03: the version the running API reports.

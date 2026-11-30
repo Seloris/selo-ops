@@ -3476,7 +3476,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The states that notify, the flagged sessions and their switches, the same on every device */
+        /** The states that notify by default, each project's own choice, the flagged sessions and their switches, the same on every device */
         get: {
             parameters: {
                 query?: never;
@@ -3497,7 +3497,7 @@ export interface paths {
                 };
             };
         };
-        /** Replace the notify choice; a switch of a session neither flagged nor a dev agent is dropped */
+        /** Replace the notify choice; a switch of a session neither flagged nor a dev agent is dropped, absent projects keep the stored ones */
         put: {
             parameters: {
                 query?: never;
@@ -3532,6 +3532,121 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last 50 notifications raised, newest first, with their read state, the same on every device */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The notifications */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Notifications"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notification read; an unknown or already read one changes nothing */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description An id that is no positive integer */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark every notification read */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description All marked read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -6113,8 +6228,30 @@ export interface components {
         };
         NotifyChoice: {
             states: (components["schemas"]["SessionState"] | "to-validate")[];
+            projects?: {
+                [key: string]: components["schemas"]["ProjectNotify"];
+            };
             flagged: string[];
             notify: string[];
+        };
+        ProjectNotify: {
+            /** @enum {string} */
+            mode: "custom" | "none";
+            states: (components["schemas"]["SessionState"] | "to-validate")[];
+        };
+        Notifications: {
+            notifications: components["schemas"]["Notification"][];
+        };
+        Notification: {
+            id: number;
+            sessionId: string;
+            projectId: string;
+            projectName: string;
+            state: components["schemas"]["SessionState"] | ("to-validate" | "waiting" | "paused");
+            request: string;
+            /** Format: date-time */
+            createdAt: string;
+            isRead: boolean;
         };
         LaunchQa: {
             /** @enum {string} */
