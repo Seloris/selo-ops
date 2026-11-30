@@ -39,6 +39,21 @@ export const RELAYS_KEY = "orchestratorRelays";
 export const relaysSchema = z.record(z.string(), z.array(z.string()));
 export const RELAYED_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission", "awaiting-commit"]);
 export const relayedOf = (events: OrchestratorEvent[]) => events.flatMap((e) => (!("sessionId" in e) || !RELAYED_STATES.has(e.state) ? [] : [e.sessionId]));
+// `session` BR-48: the orchestrator's descendants, at any depth, open and waiting on the person, so that a question a child
+// relayed from its own child counts too.
+export function waitingDescendantsOf(id: string, sessions: Pick<Session, "id" | "state" | "isClosed" | "isArchived">[], parentOf: (sessionId: string) => string | null): string[] {
+  const found = new Set<string>([id]);
+  let size = 0;
+  // Each pass adds the children of those found; a loop of links adds nothing new and ends it.
+  while (found.size > size) {
+    size = found.size;
+    for (const s of sessions) {
+      const parentId = parentOf(s.id);
+      if (parentId !== null && found.has(parentId)) found.add(s.id);
+    }
+  }
+  return sessions.filter((s) => s.id !== id && found.has(s.id) && !s.isClosed && !s.isArchived && RELAYED_STATES.has(s.state)).map((s) => s.id);
+}
 
 // `session` BR-41: only the states that ask for an action; « Arrêtée » only on an error, never by Selo Ops' stop (BR-26).
 const EVENT_STATES = new Set<Session["state"]>(["job-done", "awaiting-answer", "awaiting-permission", "awaiting-commit", "turn-ended"]);
@@ -343,13 +358,15 @@ export function createOrchestratorEvents({
             const isReady = await sender.readiness();
             // `dev-agent` BR-05, `bug-monitor` BR-11: a dev agent's successor with no run yet is sent them too.
             const recipientOf = (id: string): Recipient | undefined => byId.get(id) ?? (devAgentIds.has(id) && sessions.runlessRootOf(id) !== null ? { id, runId: NO_RUN_YET, canReply: true } : undefined);
+            // `session` BR-48: a descendant's parent as its events go (BR-41): neither the embedded conversation nor a monitor.
+            const descendantParentOf = (sessionId: string) => (embedded.has(sessionId) || byId.get(sessionId)?.isBugMonitor === true ? null : (parentNow.get(sessionId) ?? byId.get(sessionId)?.parentId ?? null));
             for (const [id, events] of Object.entries(queue)) {
               const isDevAgent = devAgentIds.has(id);
               const orchestrator = recipientOf(id);
               if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator, events)) continue;
               const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? devAgents.footer : "");
               const sentEvents = events.slice(0, sent);
-              void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: relayedOf(sentEvents) })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
+              void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: [...new Set([...relayedOf(sentEvents), ...waitingDescendantsOf(id, list.sessions, descendantParentOf)])] })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
             }
             // `session` BR-60: a dev agent with no event pending whose last given address is not the current one (none
             // recorded: unknown) is woken with it alone.

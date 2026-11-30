@@ -1649,6 +1649,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/question/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark read (« J'ai lu ») the question a session « Attend ta réponse » asks in its text alone, with no wait: kept by its run, so that a new turn is unread again; nothing is sent to the session */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        runId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Kept by the run */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The body is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The current run is not the one sent (run_changed), or the session is not « Attend ta réponse » on a question in its text alone (no_text_question) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions/{id}/proposals/read": {
         parameters: {
             query?: never;
@@ -5105,6 +5174,7 @@ export interface components {
             isRecette: boolean;
             pendingProposals: number;
             isProposalsRead: boolean;
+            isQuestionRead: boolean;
             isLanding: boolean;
             landingOf: string | null;
             landedBy: string | null;

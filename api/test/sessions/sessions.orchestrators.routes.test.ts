@@ -16,6 +16,7 @@ import { API_URL, createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
 const ORCHESTRATOR_ID = LAUNCHED_SESSION_ID;
 const CHILD_ID = "5e1b9d70-2c4a-4f83-8d6e-a9f0c3b7e214";
 const OTHER_ID = "8e1d4c27-0b3a-4f65-a9d2-c7e0b5f81a46";
+const GRANDCHILD_ID = "aa27189d-4b1c-4e7a-9f3d-2c6e8b0d5a17";
 const slash = (path: string) => path.replace(/\\/g, "/");
 
 describe("orchestrator events", () => {
@@ -653,6 +654,29 @@ describe("orchestrator events", () => {
 
       // Assert
       expect(orchestrator).toMatchObject({ state: "awaiting-answer", question: "L'enfant demande : quel nom ?" });
+    });
+
+    it("clears the orchestrator's question relaying a grandchild's once the grandchild is answered, its child's event « Tour terminé »", async () => {
+      // Arrange: the grandchild asks, its parent ends its turn relaying it, that event goes to the orchestrator.
+      const { orchestrator, child, watch } = await start("turn-ended");
+      await launchAs(GRANDCHILD_ID, { parentSessionId: CHILD_ID });
+      const grandchild = file(GRANDCHILD_ID, "awaiting-answer", { question: "Quel nom ?" });
+      move(child, "turn-ended", { recap: { text: "Le petit-enfant demande : quel nom ?" } });
+      await watch.tick();
+      await resumed();
+      await drained();
+      await vi.waitFor(async () => {
+        const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorRelays"));
+        expect(row?.value).toEqual({ [ORCHESTRATOR_ID]: [GRANDCHILD_ID] });
+      });
+      move(orchestrator, "awaiting-answer", { id: "events-run", request: `${EVENTS_TITLE}\n\nSelo Ops' events`, question: "Le petit-enfant demande : quel nom ?" });
+
+      // Act
+      move(grandchild, "working", { id: "grandchild-again", question: null });
+      const shown = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
+
+      // Assert
+      expect(shown).toMatchObject({ state: "turn-ended", question: null });
     });
 
     it("keeps a question the orchestrator asks in a turn of the person's", async () => {

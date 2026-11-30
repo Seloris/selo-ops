@@ -79,9 +79,11 @@ export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
 // sessions-live FR-06, FR-137: a closed research whose proposal waits stays among the open sessions, out of « Fermées ».
 export const isClosedToValidate = (s: Pick<Session, "isClosed" | "isArchived" | "pendingProposals">) => s.isClosed && !s.isArchived && s.pendingProposals > 0;
 // `session` BR-04; a research done (closed) whose proposal waits is « à traiter » too (`researcher` BR-05).
-// `session` BR-61: « Attend ta réponse » on questions' waits the person all marked read (« J'ai lu »), no permission waiting.
-export const isQuestionRead = (s: Pick<Session, "state" | "waits">) =>
-  s.state === "awaiting-answer" && s.waits.some((w) => w.kind === "question") && s.waits.every((w) => w.kind === "question" && w.isRead);
+// `session` BR-61: « Attend ta réponse » on questions' waits the person all marked read (« J'ai lu »), no permission waiting,
+// or on a question asked in its text alone (no wait) marked read on its run.
+export const isQuestionRead = (s: Pick<Session, "state" | "waits" | "isQuestionRead">) =>
+  s.state === "awaiting-answer" &&
+  (s.waits.length === 0 ? s.isQuestionRead : s.waits.some((w) => w.kind === "question") && s.waits.every((w) => w.kind === "question" && w.isRead));
 // `session` BR-62: a research « À valider » would read, its proposals waiting all marked read: out of « à traiter » even
 // when the state it shows instead (« Arrêtée », « Commit à valider ») would be.
 export const isProposalsReadOf = (s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "isResearch" | "pendingProposals" | "isProposalsRead" | AgentFlags>) =>

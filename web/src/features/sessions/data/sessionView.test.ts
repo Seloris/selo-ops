@@ -71,6 +71,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isRecette: false,
     pendingProposals: 0,
     isProposalsRead: false,
+    isQuestionRead: false,
     isLanding: false,
     landingOf: null,
     landedBy: null,
@@ -667,6 +668,11 @@ describe("a question marked read (`session` BR-61)", () => {
       [false, true],
       [false, true],
     ]);
+  });
+
+  it("is no longer « à traiter » once a question asked in the text alone is read on its run", () => {
+    const session = buildSession({ state: "awaiting-answer", waits: [], isQuestionRead: true });
+    expect([isQuestionRead(session), isTodo(session)]).toEqual([true, false]);
   });
 });
 

@@ -530,6 +530,9 @@
           "isProposalsRead": {
             "type": "boolean"
           },
+          "isQuestionRead": {
+            "type": "boolean"
+          },
           "isLanding": {
             "type": "boolean"
           },
@@ -933,6 +936,7 @@
           "isRecette",
           "pendingProposals",
           "isProposalsRead",
+          "isQuestionRead",
           "isLanding",
           "landingOf",
           "landedBy",
@@ -7322,6 +7326,76 @@
           },
           "409": {
             "description": "The wait is gone or another session's (wait_resolved)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question/read": {
+      "post": {
+        "summary": "Mark read (« J'ai lu ») the question a session « Attend ta réponse » asks in its text alone, with no wait: kept by its run, so that a new turn is unread again; nothing is sent to the session",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept by the run"
+          },
+          "400": {
+            "description": "The body is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The current run is not the one sent (run_changed), or the session is not « Attend ta réponse » on a question in its text alone (no_text_question)",
             "content": {
               "application/problem+json": {
                 "schema": {

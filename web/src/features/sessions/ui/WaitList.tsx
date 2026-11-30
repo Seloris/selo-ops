@@ -20,6 +20,9 @@ export interface WaitAnswers {
   // sessions-live FR-154: « J'ai lu » on a research's proposals waiting, shown by the detail under « Propositions à valider ».
   isReadingProposals: boolean;
   onReadProposals: () => void;
+  // sessions-live FR-153: « J'ai lu » on a question asked in the text alone (no wait), shown by the detail under it.
+  isReadingQuestion: boolean;
+  onReadQuestion: () => void;
 }
 
 const OUTCOME_TEXT = { sent: "sessions.wait.sent", released: "sessions.wait.released", resolved: "sessions.wait.resolved" } as const;

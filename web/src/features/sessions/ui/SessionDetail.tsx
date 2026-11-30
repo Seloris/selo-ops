@@ -198,6 +198,14 @@ export function SessionDetail({
           <div>
             <b>{awaited.label}</b>
             {s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : <p className={`${styles.pre} ${awaited.isCode ? styles.mono : ""}`}>{awaited.full}</p>}
+            {/* sessions-live FR-153: « J'ai lu » on a question asked in the text alone, not read yet. */}
+            {stateOf(s) === "awaiting-answer" && s.waits.length === 0 && !s.isQuestionRead && (
+              <div className={styles.readProposals}>
+                <Button size="sm" variant="quiet" title={t("sessions.wait.readHint")} disabled={waitAnswers.isReadingQuestion} onClick={waitAnswers.onReadQuestion}>
+                  {t("sessions.wait.read")}
+                </Button>
+              </div>
+            )}
             {stateOf(s) === "to-validate" && (
               <div className={styles.readProposals}>
                 <Button size="sm" variant="quiet" title={t("sessions.proposals.readHint")} disabled={waitAnswers.isReadingProposals} onClick={waitAnswers.onReadProposals}>

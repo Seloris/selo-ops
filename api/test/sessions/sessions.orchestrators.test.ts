@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEV_AGENT_REMINDER } from "../../src/features/launches/launches.prompt.js";
-import { apiUrlLineOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, relayedOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
+import { apiUrlLineOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, relayedOf, waitingDescendantsOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { Session } from "../../src/features/sessions/sessions.schema.js";
 import { createTestClock } from "../setup.js";
 
@@ -155,6 +155,33 @@ describe("relayedOf", () => {
 
     // Assert
     expect(relayed).toEqual([CHILD_ID, "other"]);
+  });
+});
+
+// `session` BR-48: the descendants, at any depth, waiting on the person.
+describe("waitingDescendantsOf", () => {
+  const row = (id: string, state: Session["state"], extra: Partial<Pick<Session, "isClosed" | "isArchived">> = {}) => ({ id, state, isClosed: false, isArchived: false, ...extra });
+  const parents: Record<string, string> = { child: "orch", grandchild: "child", closed: "child", sibling: "orch", other: "elsewhere", a: "b", b: "a" };
+
+  it("gives the open descendants waiting on the person at any depth, never another tree, and ends on a loop of links", () => {
+    // Arrange
+    const sessions = [
+      row("orch", "awaiting-answer"),
+      row("child", "turn-ended"),
+      row("grandchild", "awaiting-answer"),
+      row("closed", "awaiting-commit", { isClosed: true }),
+      row("sibling", "awaiting-permission"),
+      row("other", "awaiting-answer"),
+      row("a", "awaiting-answer"),
+      row("b", "awaiting-answer"),
+    ];
+
+    // Act
+    const waiting = waitingDescendantsOf("orch", sessions, (id) => parents[id] ?? null);
+
+    // Assert
+    expect(waiting).toEqual(["grandchild", "sibling"]);
+    expect(waitingDescendantsOf("a", sessions, (id) => parents[id] ?? null)).toEqual(["b"]);
   });
 });
 

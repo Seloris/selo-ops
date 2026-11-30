@@ -1,0 +1,1 @@
+- Corrigé — Un orchestrateur qui relaie la question d'une session petite-enfant ne reste plus « Attend ta réponse » une fois cette question répondue ; et une question posée dans le texte seul d'une session peut maintenant être marquée « J'ai lu ».

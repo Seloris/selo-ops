@@ -72,6 +72,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     isRecette: false,
     pendingProposals: 0,
     isProposalsRead: false,
+    isQuestionRead: false,
     isLanding: false,
     landingOf: null,
     landedBy: null,

@@ -19,6 +19,7 @@ const session = (overrides: Partial<Session> = {}): Session => {
     isRecette: false,
     pendingProposals: 0,
     isProposalsRead: false,
+    isQuestionRead: false,
     isLanding: false,
     isOrchestrator: false,
     updatedAt: "2026-11-23T10:00:00.000Z",

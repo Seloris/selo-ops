@@ -653,4 +653,45 @@ describe("waits of the export", () => {
       expect(res.body.code).toBe("wait_resolved");
     });
   });
+
+  describe("POST /v1/sessions/:id/question/read", () => {
+    const readQuestion = (sessionId: string, runId: string) => request(ctx.app).post(`/v1/sessions/${sessionId}/question/read`).send({ runId });
+
+    it("marks read a question asked in the text alone, on its run only, the state and the question untouched", async () => {
+      // Arrange
+      const file = exported("awaiting-answer");
+      const runId = file.current!.id;
+
+      // Act
+      const res = await readQuestion(file.sessionId, runId);
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(await only()).toMatchObject({ state: "awaiting-answer", isQuestionRead: true });
+      ctx.seed.session({ ...file, current: { ...file.current!, id: "next-turn" }, runs: [{ ...file.current!, id: "next-turn" }] });
+      expect(await only()).toMatchObject({ state: "awaiting-answer", isQuestionRead: false });
+    });
+
+    it("refuses a run that is no longer the current one (409 run_changed)", async () => {
+      const file = exported("awaiting-answer");
+      const res = await readQuestion(file.sessionId, "older-run");
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("run_changed");
+    });
+
+    it.each<[string, () => ReturnType<typeof exported>]>([
+      ["asks no question", () => exported("turn-ended")],
+      ["holds its question in a wait", () => exported("working", buildPendingFile())],
+    ])("refuses a session that %s (409 no_text_question)", async (_case, arrange) => {
+      const file = arrange();
+      const res = await readQuestion(file.sessionId, file.current!.id);
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("no_text_question");
+      expect((await only()).isQuestionRead).toBe(false);
+    });
+
+    it("refuses an unknown session (404)", async () => {
+      expect((await readQuestion("unknown", "run")).status).toBe(404);
+    });
+  });
 });

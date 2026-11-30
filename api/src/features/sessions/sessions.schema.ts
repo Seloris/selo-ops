@@ -195,6 +195,9 @@ export const sessionSchema = z
     pendingProposals: z.number().int().nonnegative(),
     // `session` BR-62: every proposal waiting marked read (« J'ai lu »); false when none waits.
     isProposalsRead: z.boolean(),
+    // `session` BR-61: « Attend ta réponse » on a question asked in the text alone (no wait), marked read (« J'ai lu ») on
+    // the current run; false otherwise.
+    isQuestionRead: z.boolean(),
     // `session` BR-47: Selo Ops launched the session as the landing of a worktree's work, and the session it lands, null
     // until the export shows it.
     isLanding: z.boolean(),
@@ -777,6 +780,19 @@ registry.registerPath({
     204: { description: "Kept by its stamp" },
     400: problem("The stamp is no UUID, or the wait is a permission's"),
     409: problem("The wait is gone or another session's (wait_resolved)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/sessions/{id}/question/read",
+  summary: "Mark read (« J'ai lu ») the question a session « Attend ta réponse » asks in its text alone, with no wait: kept by its run, so that a new turn is unread again; nothing is sent to the session",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: consultBodySchema } } } },
+  responses: {
+    204: { description: "Kept by the run" },
+    400: problem("The body is not valid"),
+    404: problem("No such session"),
+    409: problem("The current run is not the one sent (run_changed), or the session is not « Attend ta réponse » on a question in its text alone (no_text_question)"),
   },
 });
 

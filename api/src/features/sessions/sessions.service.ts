@@ -271,6 +271,8 @@ const READ_WAITS_MAX = 500;
 const readWaitsSchema = z.array(z.string());
 // `session` BR-62: the research proposals the person marked read, `{question id}:{index}`, oldest first.
 const READ_PROPOSALS_KEY = "readProposals";
+// `session` BR-61: the runs whose question, asked in the text alone (no wait), the person marked read, `{session id}:{run id}`.
+const READ_QUESTION_RUNS_KEY = "readQuestionRuns";
 
 // `session` BR-23: how long an open run reads « En cours » with no live process and no write to its export file.
 export const DEAD_RUN_MS = 10 * 60_000;
@@ -304,7 +306,7 @@ function toSession(
   isFolderPresent: () => boolean = () => false,
   // `session` BR-61: the stamps of the questions the person marked read.
   readStamps: ReadonlySet<string> = new Set(),
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -441,7 +443,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -526,7 +528,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -820,6 +822,7 @@ export function createSessionService({
 
   const readWaits = storeOf(appSettings, READ_WAITS_KEY, readWaitsSchema, []);
   const readProposalKeys = storeOf(appSettings, READ_PROPOSALS_KEY, readWaitsSchema, []);
+  const readQuestionRunKeys = storeOf(appSettings, READ_QUESTION_RUNS_KEY, readWaitsSchema, []);
 
   const service = {
     async list(): Promise<SessionsResponse> {
@@ -829,6 +832,7 @@ export function createSessionService({
       const now = clock.now().getTime();
       const readStamps = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_WAITS_KEY)).data ?? []);
       const readProposals = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_PROPOSALS_KEY)).data ?? []);
+      const readQuestionRuns = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_QUESTION_RUNS_KEY)).data ?? []);
       const pendingOf = new Map<string, PendingFile[]>();
       for (const wait of [...pending].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) pendingOf.set(wait.sessionId, [...(pendingOf.get(wait.sessionId) ?? []), wait]);
       // A session with no run yet holds no request: nothing to show.
@@ -917,7 +921,7 @@ export function createSessionService({
         return { landingWorks: works, landingRelease: release };
       };
       const isCliOn = await appSettings.isCliLaunch();
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields>): Session => ({
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields>): Session => ({
         ...session,
         // `session` BR-54: the CLI mode comes right after the archive.
         replyBlock: isCliOn || session.replyBlock === "archived" ? session.replyBlock : "cli_off",
@@ -937,6 +941,8 @@ export function createSessionService({
         pendingProposals: taskIds.proposals.get(session.id)?.length ?? 0,
         // `session` BR-62: read while every proposal waiting is marked read, so that a later one is unread.
         isProposalsRead: taskIds.proposals.get(session.id)?.every((key) => readProposals.has(key)) ?? false,
+        // `session` BR-61: a question asked in the text alone, marked read on this run, so that a new turn is unread.
+        isQuestionRead: session.state === "awaiting-answer" && session.waits.length === 0 && readQuestionRuns.has(`${session.id}:${session.runId}`),
         autoCompactWindow: autoCompactWindows.get(session.model ?? "") ?? null,
         isLanding: landingOfId.has(session.id),
         landingOf: landingOfId.get(session.id) ?? null,
@@ -1137,6 +1143,18 @@ export function createSessionService({
       if (wait.kind !== "question") throw new ValidationError({ stamp: ["Only a question's wait is marked read"] });
       // shortcut: the latest READ_WAITS_MAX stamps kept, never pruned against the export; enough while waits go within hours.
       await readWaits((stamps) => (stamps.includes(stamp) ? stamps : [...stamps, stamp].slice(-READ_WAITS_MAX)));
+    },
+
+    // sessions-live FR-153, `session` BR-61: « J'ai lu » on a question asked in the session's text alone, kept by its run;
+    // nothing sent to the session.
+    async readQuestion(id: string, runId: string): Promise<void> {
+      const session = (await service.list()).sessions.find((s) => s.id === id);
+      if (session === undefined) throw new NotFoundError("Session", id);
+      if (session.runId !== runId) throw new ConflictError("run_changed", REPLY_REFUSALS.run_changed);
+      if (session.state !== "awaiting-answer" || session.waits.length > 0) throw new ConflictError("no_text_question", "The session asks no question in its text alone");
+      const key = `${id}:${runId}`;
+      // shortcut: the latest READ_WAITS_MAX runs kept, never pruned against the export; enough while questions go within hours.
+      await readQuestionRunKeys((keys) => (keys.includes(key) ? keys : [...keys, key].slice(-READ_WAITS_MAX)));
     },
 
     // sessions-live FR-154, `session` BR-62: « J'ai lu » on a research's proposals waiting, kept by their keys; nothing sent,

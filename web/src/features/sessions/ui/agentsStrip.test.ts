@@ -17,6 +17,7 @@ const session = (overrides: Partial<Session> = {}): Session =>
     isRecette: false,
     pendingProposals: 0,
     isProposalsRead: false,
+    isQuestionRead: false,
     waits: [],
     ...overrides,
   }) as Session;
