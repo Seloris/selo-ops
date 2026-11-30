@@ -1,0 +1,1 @@
+- Corrigé — Les anciennes sessions terminées sans être closes (sessions de test, workers) ne reviennent plus parmi les sessions ouvertes : seule une session lancée par Selo Ops en CLI, active dans les 7 derniers jours, reste ouverte quand son process s'arrête avant la fin de son travail.

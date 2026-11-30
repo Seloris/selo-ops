@@ -81,15 +81,36 @@ describe("sessions routes", () => {
     });
 
     // #174: a CLI pilot whose `claude --bg` process ended mid-work, its child still working.
-    it("keeps open a session ended in Claude Code while its close is refused", async () => {
+    it("keeps open a CLI session Selo Ops launched, ended in Claude Code within 7 days while its close is refused", async () => {
       // Arrange
-      ctx.seed.session(buildSessionFile({ status: "ended", close: { ok: false, blockers: ["not-done"] }, current: buildRun({ phase: "turn-ended" }) }));
+      const file = buildSessionFile({ status: "ended", writtenAt: "2025-12-25T00:00:01.000Z", close: { ok: false, blockers: ["not-done"] }, current: buildRun({ phase: "turn-ended" }) });
+      ctx.seed.session(file);
+      await ctx.db.insert(sessionLinks).values({ sessionId: file.sessionId, origin: "cli", jobId: "bg-1234" });
 
       // Act
       const session = await only();
 
       // Assert
       expect(session).toMatchObject({ isClosed: false, isArchived: false, state: "turn-ended" });
+    });
+
+    // The old test sessions that reappeared after 0.117: ended with their close refused, no CLI job of Selo Ops, or too old.
+    it.each<[string, { origin: "cli" | "app"; jobId: string | null } | null, string]>([
+      ["with no link recorded", null, "2026-01-01T00:00:00.000Z"],
+      ["in CLI with no job recorded", { origin: "cli", jobId: null }, "2026-01-01T00:00:00.000Z"],
+      ["of the desktop app", { origin: "app", jobId: "bg-1234" }, "2026-01-01T00:00:00.000Z"],
+      ["launched in CLI, ended over 7 days ago", { origin: "cli", jobId: "bg-1234" }, "2025-12-24T23:59:59.000Z"],
+    ])("marks closed a session %s, ended in Claude Code while its close is refused", async (_, link, writtenAt) => {
+      // Arrange
+      const file = buildSessionFile({ status: "ended", writtenAt, close: { ok: false, blockers: ["not-done"] }, current: buildRun({ phase: "turn-ended" }) });
+      ctx.seed.session(file);
+      if (link) await ctx.db.insert(sessionLinks).values({ sessionId: file.sessionId, ...link });
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session.isClosed).toBe(true);
     });
 
     it("returns what the session waits on, its run's details and its settings", async () => {

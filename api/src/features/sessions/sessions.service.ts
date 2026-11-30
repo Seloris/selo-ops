@@ -293,6 +293,8 @@ const READ_QUESTION_RUNS_KEY = "readQuestionRuns";
 
 // `session` BR-23: how long an open run reads « En cours » with no live process and no write to its export file.
 export const DEAD_RUN_MS = 10 * 60_000;
+// `session` BR-03: how long an ended CLI session whose close was refused stays open after its last activity.
+const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
 function toSession(
   file: SessionFile,
@@ -387,6 +389,9 @@ function toSession(
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
   // `session` BR-28: a closed session is resumed while its folder is there (the bug monitor and a dev agent whatever it), so
   // that one its reply's own stop closed (BR-29) takes the next reply.
+  // `session` BR-03: an end whose close the export refused (blockers left) is a process gone mid-work, still open, for a
+  // CLI session whose job Selo Ops recorded, active within the last 7 days only.
+  const isRefusedOpen = file.close?.ok === false && file.close.blockers.length > 0 && link?.origin === "cli" && !!link.jobId && now - Date.parse(file.writtenAt) <= REFUSED_CLOSE_OPEN_MS;
   const replyBlock = replyBlockOf(isArchived, replyState, hold, () => !isEnded || isClosedResumable || isFolderPresent());
   return {
     id: file.sessionId,
@@ -406,8 +411,7 @@ function toSession(
     step: current.step ?? null,
     substep: current.substep ?? null,
     state,
-    // `session` BR-03: an end whose close the export refused (blockers left) is a process gone mid-work, still open.
-    isClosed: isEnded && !(file.close?.ok === false && file.close.blockers.length > 0),
+    isClosed: isEnded && !isRefusedOpen,
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
     canArchive: !isArchived,
