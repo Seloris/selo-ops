@@ -32,6 +32,7 @@ import {
 import { agentModelOf, launchModelOf, modelOptions, optionOf } from "./launchModels.ts";
 import { comboOf, DEFAULT_DASHBOARD_SHORTCUT, DEFAULT_SHORTCUT, refusalOf, shortcutParts } from "./shortcut.ts";
 import { KeyCombo } from "../../../shared/ui/KeyCombo.tsx";
+import { playSound, SOUND_IDS, type SoundSettings } from "../../../shared/lib/sounds.ts";
 import styles from "./SettingsDialog.module.css";
 
 // The agent each role runs, as selo names it.
@@ -267,6 +268,10 @@ export function SettingsDialog({
           <ShortcutField kind="switch" combo={choices.switchShortcut} other={choices.dashboardShortcut} onChange={(switchShortcut) => setChoices((c) => ({ ...c, switchShortcut }))} />
           <ShortcutField kind="dashboard" combo={choices.dashboardShortcut} other={choices.switchShortcut} onChange={(dashboardShortcut) => setChoices((c) => ({ ...c, dashboardShortcut }))} />
         </fieldset>
+        <fieldset className={styles.section}>
+          <SectionHead label={t("settings.sounds.label")} when="now" />
+          <SoundsSection sounds={choices.sounds} onChange={(sounds) => setChoices((c) => ({ ...c, sounds }))} />
+        </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.work.label")} when="next" />
           <div className={styles.option}>
@@ -363,6 +368,58 @@ export function SettingsDialog({
         </fieldset>
       </div>
     </Modal>
+  );
+}
+
+// app FR-32: one line per event, its switch, its sound and « Tester », then the shared volume and « Ne pas déranger ».
+// « Tester » plays at the volume shown, saved or not, even under « Ne pas déranger »: the person asked for it.
+const SOUND_EVENTS = ["waiting", "done", "failed"] as const;
+
+function SoundsSection({ sounds, onChange }: { sounds: SoundSettings; onChange(sounds: SoundSettings): void }) {
+  const volumeId = useId();
+  return (
+    <>
+      {SOUND_EVENTS.map((event) => (
+        <div key={event} className={`${styles.option} ${styles.sound}`}>
+          <Switch label={t(`settings.sounds.${event}`)} checked={sounds[event].on} onChange={(on) => onChange({ ...sounds, [event]: { ...sounds[event], on } })} />
+          <Select
+            aria-label={t("settings.sounds.choice", { event: t(`settings.sounds.${event}`) })}
+            value={sounds[event].sound}
+            onChange={(e) => onChange({ ...sounds, [event]: { ...sounds[event], sound: SOUND_IDS.find((id) => id === e.target.value) ?? sounds[event].sound } })}
+          >
+            {SOUND_IDS.map((id) => (
+              <option key={id} value={id}>
+                {t(`settings.sounds.sound.${id}`)}
+              </option>
+            ))}
+          </Select>
+          <Button size="sm" variant="quiet" onClick={() => playSound(sounds[event].sound, sounds.volume)}>
+            {t("settings.sounds.test")}
+          </Button>
+          <span className={styles.desc}>{t(`settings.sounds.${event}Desc`)}</span>
+        </div>
+      ))}
+      <div className={`${styles.option} ${styles.choice}`}>
+        <label className={styles.name} htmlFor={volumeId}>
+          {t("settings.sounds.volume")}
+        </label>
+        <input
+          id={volumeId}
+          className={styles.volume}
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={sounds.volume}
+          aria-valuetext={`${sounds.volume} %`}
+          onChange={(e) => onChange({ ...sounds, volume: Number(e.target.value) })}
+        />
+      </div>
+      <div className={styles.option}>
+        <Switch label={t("settings.sounds.quiet")} checked={sounds.quiet} onChange={(quiet) => onChange({ ...sounds, quiet })} />
+        <span className={styles.desc}>{t("settings.sounds.quietDesc")}</span>
+      </div>
+    </>
   );
 }
 

@@ -16,6 +16,7 @@ import { desktopMode, switchDesktopMode } from "../data/desktop.ts";
 import { useDesktopBridge } from "../data/useDesktopBridge.ts";
 import { useHealthQuery } from "../data/useHealth.ts";
 import { useLook } from "../data/useLook.ts";
+import { useSessionSounds } from "../data/useSessionSounds.ts";
 import { usePendingBuildsQuery } from "../data/usePendingBuilds.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
@@ -120,6 +121,8 @@ export function AppLayout() {
   const look = useLook();
   // `desktop` FR-05, FR-06: the badge and the notifications of the desktop app's window, whatever the page.
   useDesktopBridge(choice, look);
+  // app FR-33: the sounds of the sessions that need the person, whatever the page.
+  useSessionSounds(seloOps?.sounds);
   // The page the popup was opened on: on another page (back, forward), it is closed, never left over the new page.
   const [helpOpenOn, setHelpOpenOn] = useState<string | null>(null);
   const isHelpOpen = helpOpenOn === pathname;

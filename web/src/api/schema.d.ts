@@ -6114,9 +6114,29 @@ export interface components {
             dashboardShortcut: string | null;
             ticketModel: components["schemas"]["TicketModel"];
             forceFastlane: boolean;
+            sounds: components["schemas"]["SoundSettings"];
         };
         /** @enum {string} */
         TicketModel: "haiku" | "sonnet";
+        SoundSettings: {
+            waiting: {
+                on: boolean;
+                /** @enum {string} */
+                sound: "chime" | "bell" | "pop" | "ding" | "alert" | "low";
+            };
+            done: {
+                on: boolean;
+                /** @enum {string} */
+                sound: "chime" | "bell" | "pop" | "ding" | "alert" | "low";
+            };
+            failed: {
+                on: boolean;
+                /** @enum {string} */
+                sound: "chime" | "bell" | "pop" | "ding" | "alert" | "low";
+            };
+            volume: number;
+            quiet: boolean;
+        };
         ProjectSeloSettings: {
             path: string;
             /** @enum {string} */
@@ -6185,6 +6205,7 @@ export interface components {
                 dashboardShortcut?: string | null;
                 ticketModel?: components["schemas"]["TicketModel"];
                 forceFastlane?: boolean;
+                sounds?: components["schemas"]["SoundSettings"];
             };
         };
         StatsResponse: {

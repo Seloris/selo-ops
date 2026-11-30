@@ -1,0 +1,1 @@
+- Ajouté — Selo Ops joue un son quand une session attend ta réponse, finit son travail ou s'arrête sans toi : chaque son se choisit, se teste et se coupe dans « Réglages » › « Sons », avec un volume et un « Ne pas déranger » partagés par tous tes appareils.

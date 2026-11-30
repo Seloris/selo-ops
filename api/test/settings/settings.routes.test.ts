@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_SOUNDS } from "../../src/features/settings/settings.models.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -377,7 +378,34 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false, sounds: DEFAULT_SOUNDS });
+    });
+
+    // `settings` BR-17: « Sons ».
+    it("saves « Sons » whole in Selo Ops' data and reads it back, the file left untouched", async () => {
+      // Arrange
+      ctx.settings.write('{"env":{}}');
+      const sounds = { ...DEFAULT_SOUNDS, volume: 30, quiet: true, done: { on: false, sound: "bell" as const } };
+
+      // Act
+      const res = await save({ seloOps: { sounds } });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(settingsSchema.parse(res.body).seloOps.sounds).toEqual(sounds);
+      expect((await read()).seloOps.sounds).toEqual(sounds);
+      expect(ctx.settings.read()).toBe('{"env":{}}');
+    });
+
+    it("refuses « Sons » with an unknown sound or a volume above 100 with 400", async () => {
+      // Act
+      const unknown = await save({ seloOps: { sounds: { ...DEFAULT_SOUNDS, waiting: { on: true, sound: "siren" } } } });
+      const loud = await save({ seloOps: { sounds: { ...DEFAULT_SOUNDS, volume: 101 } } });
+
+      // Assert
+      expect(unknown.status).toBe(400);
+      expect(loud.status).toBe(400);
+      expect((await read()).seloOps.sounds).toEqual(DEFAULT_SOUNDS);
     });
 
     // `settings` BR-15: « Forcer pilot en fastlane ».

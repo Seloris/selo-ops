@@ -183,6 +183,16 @@
   padding: 8px 12px;
 }
 
+/* app FR-32: « Sons », the switch, the sound and « Tester » on one line. */
+.sound {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.volume {
+  width: min(220px, 50vw);
+  accent-color: var(--accent);
+}
+
 /* A choice among a few: no switch to align its description on. */
 .choice .desc {
   padding-left: 0;

@@ -26,7 +26,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false, sounds: { waiting: { on: true, sound: "alert" as const }, done: { on: true, sound: "pop" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false } };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -131,6 +131,13 @@ describe("changesOf", () => {
     expect(changesOf(initial, { ...initial, isFastlaneForced: true }, catalog)).toEqual({ seloOps: { forceFastlane: true } });
     const on = choicesOf(empty, catalog, { ...off, forceFastlane: true });
     expect(changesOf(on, { ...on, isFastlaneForced: false }, catalog)).toEqual({ seloOps: { forceFastlane: false } });
+  });
+
+  it("saves « Sons » whole once one of its choices moved, nothing while none did (app FR-32, `settings` BR-17)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(changesOf(initial, { ...initial, sounds: { ...initial.sounds } }, catalog)).toEqual({});
+    const quiet = { ...initial.sounds, quiet: true };
+    expect(changesOf(initial, { ...initial, sounds: quiet }, catalog)).toEqual({ seloOps: { sounds: quiet } });
   });
 
   it("words « Moniteur de bugs : écoute des sessions » as the listening it is (app FR-13, `bug-monitor` BR-03)", () => {

@@ -46,6 +46,8 @@ export interface SettingsChoices {
   switchShortcut: string;
   // app FR-26: the combination that opens the last Dashboard Projet (`settings` BR-16).
   dashboardShortcut: string;
+  // app FR-32: « Sons » (`settings` BR-17), saved whole.
+  sounds: SeloOpsSettings["sounds"];
 }
 
 export const WHISPER_PATHS = ["whisperProgram", "whisperModel"] as const;
@@ -92,6 +94,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     whisperModel: seloOps.whisperModel ?? "",
     switchShortcut: shortcutOf(seloOps.switchShortcut),
     dashboardShortcut: shortcutOf(seloOps.dashboardShortcut, DEFAULT_DASHBOARD_SHORTCUT),
+    sounds: seloOps.sounds,
   };
 }
 
@@ -149,6 +152,8 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   // `settings` BR-13: the default is never written.
   if (current.switchShortcut !== initial.switchShortcut) seloOps.switchShortcut = current.switchShortcut === DEFAULT_SHORTCUT ? null : current.switchShortcut;
   if (current.dashboardShortcut !== initial.dashboardShortcut) seloOps.dashboardShortcut = current.dashboardShortcut === DEFAULT_DASHBOARD_SHORTCUT ? null : current.dashboardShortcut;
+  // `settings` BR-17: sent whole once any of its choices moved.
+  if (JSON.stringify(current.sounds) !== JSON.stringify(initial.sounds)) seloOps.sounds = current.sounds;
   if (Object.keys(seloOps).length > 0) changes.seloOps = seloOps;
   return changes as SettingChanges;
 }

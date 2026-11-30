@@ -4417,6 +4417,9 @@
           },
           "forceFastlane": {
             "type": "boolean"
+          },
+          "sounds": {
+            "$ref": "#/components/schemas/SoundSettings"
           }
         },
         "required": [
@@ -4430,7 +4433,8 @@
           "switchShortcut",
           "dashboardShortcut",
           "ticketModel",
-          "forceFastlane"
+          "forceFastlane",
+          "sounds"
         ]
       },
       "TicketModel": {
@@ -4439,6 +4443,99 @@
           "haiku",
           "sonnet"
         ]
+      },
+      "SoundSettings": {
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "sound": {
+                "type": "string",
+                "enum": [
+                  "chime",
+                  "bell",
+                  "pop",
+                  "ding",
+                  "alert",
+                  "low"
+                ]
+              }
+            },
+            "required": [
+              "on",
+              "sound"
+            ],
+            "additionalProperties": false
+          },
+          "done": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "sound": {
+                "type": "string",
+                "enum": [
+                  "chime",
+                  "bell",
+                  "pop",
+                  "ding",
+                  "alert",
+                  "low"
+                ]
+              }
+            },
+            "required": [
+              "on",
+              "sound"
+            ],
+            "additionalProperties": false
+          },
+          "failed": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "sound": {
+                "type": "string",
+                "enum": [
+                  "chime",
+                  "bell",
+                  "pop",
+                  "ding",
+                  "alert",
+                  "low"
+                ]
+              }
+            },
+            "required": [
+              "on",
+              "sound"
+            ],
+            "additionalProperties": false
+          },
+          "volume": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "quiet": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "waiting",
+          "done",
+          "failed",
+          "volume",
+          "quiet"
+        ],
+        "additionalProperties": false
       },
       "ProjectSeloSettings": {
         "type": "object",
@@ -4788,6 +4885,9 @@
               },
               "forceFastlane": {
                 "type": "boolean"
+              },
+              "sounds": {
+                "$ref": "#/components/schemas/SoundSettings"
               }
             },
             "additionalProperties": false
