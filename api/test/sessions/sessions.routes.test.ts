@@ -62,15 +62,27 @@ describe("sessions routes", () => {
       expect(session.isClosed).toBe(false);
     });
 
-    it("marks a session ended in Claude Code as closed", async () => {
+    it("marks a session ended in Claude Code with its close ok as closed", async () => {
       // Arrange
-      ctx.seed.session(buildSessionFile({ status: "ended", current: buildRun({ phase: "stopped" }) }));
+      ctx.seed.session(buildSessionFile({ status: "ended", close: { ok: true, blockers: [] }, current: buildRun({ phase: "stopped" }) }));
 
       // Act
       const session = await only();
 
       // Assert
       expect(session.isClosed).toBe(true);
+    });
+
+    // #174: a CLI pilot whose `claude --bg` process ended mid-work, its child still working.
+    it("keeps open a session ended in Claude Code while its close is refused", async () => {
+      // Arrange
+      ctx.seed.session(buildSessionFile({ status: "ended", close: { ok: false, blockers: ["not-done"] }, current: buildRun({ phase: "turn-ended" }) }));
+
+      // Act
+      const session = await only();
+
+      // Assert
+      expect(session).toMatchObject({ isClosed: false, isArchived: false, state: "turn-ended" });
     });
 
     it("returns what the session waits on, its run's details and its settings", async () => {

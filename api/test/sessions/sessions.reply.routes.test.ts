@@ -564,7 +564,7 @@ describe("POST /v1/sessions/:id/reply", () => {
     seedRunning(file.sessionId);
     ctx.answerStop(() => {
       ctx.clearStatus();
-      ctx.seed.session({ ...file, status: "ended" });
+      ctx.seed.session({ ...file, status: "ended", close: { ok: true, blockers: [] } });
       return Promise.resolve();
     });
     ctx.answerResume(() => Promise.reject(new LaunchError("launch-failed", "Not logged in")));
@@ -589,7 +589,7 @@ describe("POST /v1/sessions/:id/reply", () => {
     seedRunning(file.sessionId);
     ctx.answerStop(() => {
       ctx.clearStatus();
-      ctx.seed.session({ ...file, status: "ended" });
+      ctx.seed.session({ ...file, status: "ended", close: { ok: true, blockers: [] } });
       return Promise.resolve();
     });
     ctx.answerResume(() => Promise.resolve({ id: "copy0001", sessionId: "9e8d7c6b-1a2b-4c3d-8e9f-0a1b2c3d4e5f" }));

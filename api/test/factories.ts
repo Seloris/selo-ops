@@ -57,7 +57,8 @@ export function buildSessionFile(overrides: Partial<SessionFile> = {}): SessionF
     permissionMode: "auto",
     effort: "high",
     touchedFiles: [],
-    close: { ok: false, blockers: ["not-done"] },
+    // An ended session seeded with no close is a closed one (`session` BR-03); its close refused is given explicitly.
+    close: overrides.status === "ended" ? { ok: true, blockers: [] } : { ok: false, blockers: ["not-done"] },
     runs: current ? [current] : [],
     ...overrides,
     current,

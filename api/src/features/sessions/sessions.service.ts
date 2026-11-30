@@ -319,13 +319,14 @@ function toSession(
   const { text, isCut } = cleanRequest(requestRun.request ?? "");
   const since = Date.parse(current.since);
   const subagents = file.runs.filter((r) => r.agentId && Date.parse(r.since) >= since);
-  const isClosed = file.status === "ended";
+  // The process ended: its hook, its dialog and its stop are gone, whatever `isClosed` says.
+  const isEnded = file.status === "ended";
   // A stop hook that timed out never wrote the turn's end: a process idle since after the run's last update tells it
   // (`session` BR-23).
-  const isMissedEnd = !isClosed && current.phase === "working" && idleSince !== undefined && idleSince > Date.parse(current.updatedAt);
+  const isMissedEnd = !isEnded && current.phase === "working" && idleSince !== undefined && idleSince > Date.parse(current.updatedAt);
   // A process that died without its end hook leaves no live status file and its export file still: neither its run nor its
   // subagents work any more.
-  const isProcessGone = !isClosed && !isInBackground && !hold.isHeld && now - Date.parse(file.writtenAt) >= DEAD_RUN_MS;
+  const isProcessGone = !isEnded && !isInBackground && !hold.isHeld && now - Date.parse(file.writtenAt) >= DEAD_RUN_MS;
   const endedAt = isMissedEnd ? idleSince : isProcessGone && current.phase === "working" ? Date.parse(file.writtenAt) : undefined;
   // `session` BR-48: the relayed question is the run's own, or one the export missed (BR-17).
   const isDialogWait = !permissionWait && isAnswerWait;
@@ -343,17 +344,17 @@ function toSession(
   const isCalm = runPhase === "turn-ended" || runPhase === "job-done";
   const runningTaskIds = new Set((file.backgroundTasks ?? []).filter((t) => t.type === "subagent" && t.status === "running").map((t) => t.id));
   const isSubagentWorking = file.runs.some((r) => r.phase === "working" && r.agentId && (Date.parse(r.since) >= since || runningTaskIds.has(r.agentId)));
-  const phase = !isClosed && isCalm && isSubagentWorking && !isProcessGone ? "working" : runPhase;
+  const phase = !isEnded && isCalm && isSubagentWorking && !isProcessGone ? "working" : runPhase;
   // A permission dialog holds the run whatever its phase (`session` BR-16); a question the export missed holds a
   // working one (`session` BR-17).
   const isMissedQuestion = !isRelayDone && isDialogWait && phase === "working";
   // A session Selo Ops stopped is « Arrêtée » whatever its run's phase, until a new run, but one its landing stopped (`session` BR-26).
   const isStopped = isShownStoppedOn(stop, current.id);
-  const canStop = stopRefusalOf({ runId: current.id, isClosed, link: link ?? null }, stop) === null;
+  const canStop = stopRefusalOf({ runId: current.id, isClosed: isEnded, link: link ?? null }, stop) === null;
   // `session` BR-31: Claude Code shows no dialog while a hook waits, so its wait holds the session whatever else says; a
   // read-only one shows only while Claude Code says the session waits on it. A stopped or closed session's hook is gone.
-  const held = isClosed ? undefined : pending.find((w) => isHeld(w, now));
-  const waits = isClosed || isStoppedOn(stop, current.id) ? [] : pending.filter((w) => isHeld(w, now) || (w.kind === "question" ? isMissedQuestion : permissionWait !== undefined));
+  const held = isEnded ? undefined : pending.find((w) => isHeld(w, now));
+  const waits = isEnded || isStoppedOn(stop, current.id) ? [] : pending.filter((w) => isHeld(w, now) || (w.kind === "question" ? isMissedQuestion : permissionWait !== undefined));
   const waitState = held && (held.kind === "question" ? "awaiting-answer" : "awaiting-permission");
   const state = isStopped ? "stopped" : (waitState ?? (permissionWait ? "awaiting-permission" : isMissedQuestion ? "awaiting-answer" : phase));
   // `session` BR-28: a turn ended on a question in its text takes a reply as a turn ended does; a question its hook or
@@ -373,7 +374,7 @@ function toSession(
   const createdAt = transcriptStart ?? Math.min(...file.runs.map((r) => Date.parse(r.since)), since);
   // `session` BR-28: a closed session is resumed while its folder is there (the bug monitor and a dev agent whatever it), so
   // that one its reply's own stop closed (BR-29) takes the next reply.
-  const replyBlock = replyBlockOf(isArchived, replyState, hold, () => !isClosed || isClosedResumable || isFolderPresent());
+  const replyBlock = replyBlockOf(isArchived, replyState, hold, () => !isEnded || isClosedResumable || isFolderPresent());
   return {
     id: file.sessionId,
     projectId: projectIdOf(file, projectFiles),
@@ -392,7 +393,8 @@ function toSession(
     step: current.step ?? null,
     substep: current.substep ?? null,
     state,
-    isClosed,
+    // `session` BR-03: an end whose close the export refused (blockers left) is a process gone mid-work, still open.
+    isClosed: isEnded && !(file.close?.ok === false && file.close.blockers.length > 0),
     isArchived,
     archivedAt: isArchived ? archive.archivedAt.toISOString() : null,
     canArchive: !isArchived,

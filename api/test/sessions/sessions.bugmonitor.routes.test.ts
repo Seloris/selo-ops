@@ -349,7 +349,7 @@ describe("bug monitor", () => {
       const keptWhileWorking = ctx.resumes.length;
 
       // Act
-      move(monitor, "turn-ended", {}, { status: "ended" });
+      move(monitor, "turn-ended", {}, { status: "ended", close: { ok: true, blockers: [] } });
       const closed = (await list()).find((s) => s.id === MONITOR_ID);
       await ctx.watch().tick();
       await vi.waitFor(() => expect(ctx.resumes).toHaveLength(1));

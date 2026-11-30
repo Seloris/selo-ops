@@ -327,7 +327,7 @@ describe("web push", () => {
       await watch.tick();
 
       // Act
-      move(closing, "stopped", { status: "ended" });
+      move(closing, "stopped", { status: "ended", close: { ok: true, blockers: [] } });
       expect((await request(ctx.app).put(`/v1/sessions/${archived.sessionId}/archive`)).status).toBe(204);
       move(archived, "stopped");
       await watch.tick();

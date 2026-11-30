@@ -465,7 +465,7 @@ describe("dev agent", () => {
       });
     });
 
-    it("still drops a plain orchestrator's events once it is closed", async () => {
+    it("keeps a plain orchestrator's events while it is closed, as a dev agent's, and sends them through its resume", async () => {
       // Arrange
       await open().expect(200);
       ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-8e1d", sessionId: ORCHESTRATOR_ID }));
@@ -481,8 +481,7 @@ describe("dev agent", () => {
       await watch.tick();
 
       // Assert
-      expect(await queued()).toEqual({});
-      expect(ctx.resumes).toEqual([]);
+      await vi.waitFor(() => expect(ctx.resumes.map((r) => r.sessionId)).toEqual([ORCHESTRATOR_ID]));
     });
   });
 

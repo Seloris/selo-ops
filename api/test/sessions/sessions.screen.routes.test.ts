@@ -65,7 +65,7 @@ describe("a session's screen", () => {
       seedRunning(file.sessionId);
       await request(ctx.app).post(`/v1/sessions/${file.sessionId}/stop`).expect(204);
       expect(await only()).toMatchObject({ isStopped: true, hasScreen: false });
-      ctx.seed.session({ ...file, status: "ended", current: buildRun({ phase: "job-done" }) });
+      ctx.seed.session({ ...file, status: "ended", close: { ok: true, blockers: [] }, current: buildRun({ phase: "job-done" }) });
       expect(await only()).toMatchObject({ isClosed: true, hasScreen: false });
     });
 

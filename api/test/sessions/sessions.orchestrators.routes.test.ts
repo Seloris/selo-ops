@@ -503,7 +503,7 @@ describe("orchestrator events", () => {
       ctx.seed.running(buildRunningStatusFile({ sessionId: ORCHESTRATOR_ID, kind: "bg", jobId: "bg-1234", status: "idle" }));
       ctx.answerStop(() => {
         ctx.clearStatus();
-        ctx.seed.session({ ...orchestrator, status: "ended", backgroundTasks: [{ id: "sutwzw5wj", type: "monitor", status: "running", description: "live updates for artifact" }] });
+        ctx.seed.session({ ...orchestrator, status: "ended", close: { ok: true, blockers: [] }, backgroundTasks: [{ id: "sutwzw5wj", type: "monitor", status: "running", description: "live updates for artifact" }] });
         return Promise.resolve();
       });
       ctx.answerResume(() => Promise.reject(new Error("claude exploded")));
@@ -536,10 +536,9 @@ describe("orchestrator events", () => {
       const { orchestrator, child, watch } = await start("working");
       move(child, "awaiting-answer");
       await watch.tick();
-      const closed = { ...orchestrator, status: "ended" as const, current: { ...orchestrator.current!, phase: "turn-ended" as const } };
+      const closed = { ...orchestrator, status: "ended" as const, close: { ok: true, blockers: [] }, current: { ...orchestrator.current!, phase: "turn-ended" as const } };
       ctx.seed.session(closed);
       await ctx.db.insert(sessionStops).values({ sessionId: ORCHESTRATOR_ID, runId: closed.current.id, stoppedAt: new Date(ctx.clock.now().getTime() - 60_000), isBeforeReply: true });
-      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
       // Act
       const restarted = ctx.watch();
@@ -550,29 +549,41 @@ describe("orchestrator events", () => {
 
       // Assert
       expect(ctx.resumes).toHaveLength(1);
-      expect(logged).toHaveBeenCalledTimes(1);
-      expect(logged).toHaveBeenCalledWith(`orchestrator ${ORCHESTRATOR_ID} closed by a reply's own stop with no resume: its events are tried again`);
-      logged.mockRestore();
     });
 
-    it("drops the events of an orchestrator archived or closed", async () => {
+    it("drops the events of an orchestrator archived", async () => {
       // Arrange
-      const { orchestrator, child, watch } = await start("working");
+      const { child, watch } = await start("working");
       move(child, "awaiting-answer");
       await watch.tick();
 
       // Act
       await request(ctx.app).put(`/v1/sessions/${ORCHESTRATOR_ID}/archive`).expect(204);
       await watch.tick();
-      const afterArchive = await queued();
-      await request(ctx.app).delete(`/v1/sessions/${ORCHESTRATOR_ID}/archive`).expect(204);
-      ctx.seed.session({ ...orchestrator, status: "ended" });
-      move(child, "turn-ended");
-      await watch.tick();
 
       // Assert
-      expect(afterArchive).toEqual({});
       expect(await queued()).toEqual({});
+    });
+
+    // #174: its `claude --bg` process ended while a child works, the export's close ok or refused.
+    it.each<[string, SessionFile["close"]]>([
+      ["refused", { ok: false, blockers: ["not-done"] }],
+      ["ok", { ok: true, blockers: [] }],
+    ])("keeps the events of an orchestrator ended with its close %s and sends them through its resume", async (_, close) => {
+      // Arrange
+      const { orchestrator, child, watch } = await start("working");
+      ctx.seed.session({ ...orchestrator, status: "ended", close, current: { ...orchestrator.current!, phase: "turn-ended" } });
+
+      // Act
+      move(child, "awaiting-answer");
+      await watch.tick();
+      const queuedWhileEnded = await queued();
+      await resumed();
+      await drained();
+
+      // Assert
+      expect(queuedWhileEnded[ORCHESTRATOR_ID]).toHaveLength(1);
+      expect(ctx.resumes[0]!.prompt).toContain(`1. Child ${CHILD_ID} · state awaiting-answer`);
     });
   });
 
@@ -613,7 +624,7 @@ describe("orchestrator events", () => {
       const before = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
 
       // Act
-      ctx.seed.session({ ...move(asked, "job-done", { id: "child-again", question: null }), status: "ended" });
+      ctx.seed.session({ ...move(asked, "job-done", { id: "child-again", question: null }), status: "ended", close: { ok: true, blockers: [] } });
       const orchestrator = (await list()).find((s) => s.id === ORCHESTRATOR_ID);
 
       // Assert

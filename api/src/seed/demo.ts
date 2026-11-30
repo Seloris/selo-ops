@@ -719,7 +719,8 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     const file: SessionFile = {
       schemaVersion: 1, writtenAt: at(s.age), sessionId: s.id, root, rootKey: keyOf(root), repo: repoOf(s.project),
       status: s.isClosed ? "ended" : "live", model: s.model, permissionMode: s.perms, effort: s.effort,
-      touchedFiles: s.files ?? [], close: { ok: s.blockers.length === 0, blockers: s.blockers },
+      // `session` BR-03: a closed demo session ended with its close ok.
+      touchedFiles: s.files ?? [], close: s.isClosed ? { ok: true, blockers: [] } : { ok: s.blockers.length === 0, blockers: s.blockers },
       runs: [...subagents, current, ...[...earlier].reverse()], current,
     };
     file.writtenBy = DEMO_SELO_FEED_VERSION;
