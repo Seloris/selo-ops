@@ -81,12 +81,10 @@ export function createSettingsService({
   const toSettings = async (read: SettingsRead): Promise<SeloSettings> => {
     const env = withDerived(envOf(read));
     const values = Object.fromEntries(SETTING_KEYS.map((key) => [key, valueOf(env[key])])) as SettingValues;
-    const { phone, waitSeconds } = remote.read();
     const seloOps = {
       cliLaunch: await appSettings.isCliLaunch(),
       bugMonitor: await appSettings.isBugMonitor(),
-      phone,
-      waitSeconds,
+      phone: remote.read().phone,
       ...(await appSettings.whisperPaths()),
       sessionModel: await appSettings.sessionModel(),
       orchestratorModel: await appSettings.orchestratorModel(),
@@ -168,7 +166,7 @@ export function createSettingsService({
       const missing = paths.filter(({ path }) => path !== null && !isFile(path));
       if (missing.length > 0) throw new ValidationError(Object.fromEntries(missing.map(({ which, path }) => [`body.seloOps.${which}`, [`File not found: ${String(path)}`]])));
       const read = writeEnv(file, changes, withDerived);
-      if (seloOps?.phone !== undefined || seloOps?.waitSeconds !== undefined) remote.save({ phone: seloOps.phone, waitSeconds: seloOps.waitSeconds });
+      if (seloOps?.phone !== undefined) remote.save({ phone: seloOps.phone });
       if (seloOps?.cliLaunch !== undefined) await appSettings.setCliLaunch(seloOps.cliLaunch);
       if (seloOps?.bugMonitor !== undefined) await appSettings.setBugMonitor(seloOps.bugMonitor);
       for (const { which, path } of paths) await appSettings.setWhisperPath(which, path);

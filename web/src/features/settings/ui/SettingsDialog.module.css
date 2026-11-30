@@ -86,7 +86,6 @@
 }
 
 .preset,
-.wait,
 .model,
 .role,
 .option {
@@ -97,8 +96,7 @@
   border-radius: var(--radius-control);
 }
 
-.preset,
-.wait {
+.preset {
   grid-template-columns: auto 1fr;
   gap: 6px 14px;
   padding: 10px 12px;
@@ -115,16 +113,9 @@
   padding-left: 0;
 }
 
-.preset > [role="group"],
-.wait > [role="group"] {
+.preset > [role="group"] {
   grid-column: 2;
   justify-self: end;
-}
-
-/* app FR-18: « Autre », its field in seconds and its error under it. */
-.waitOther {
-  grid-column: 1 / -1;
-  max-width: 320px;
 }
 
 .presetDesc {
@@ -335,13 +326,11 @@
 }
 
 @media (max-width: 640px) {
-  .preset,
-  .wait {
+  .preset {
     grid-template-columns: 1fr;
   }
 
-  .preset > [role="group"],
-  .wait > [role="group"] {
+  .preset > [role="group"] {
     grid-column: 1;
     justify-self: stretch;
   }

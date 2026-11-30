@@ -26,8 +26,6 @@ import {
   type SettingsChoices,
   MODES,
   QUESTIONS,
-  WAIT_PRESETS,
-  waitSecondsOf,
   WHISPER_PATHS,
   type WhisperPath,
 } from "./settingsForm.ts";
@@ -54,10 +52,6 @@ const presetText = (preset: string, catalog: Catalog) =>
       .map((g) => t("settings.preset.group", { model: g.model, roles: roleList.format(g.roles.map((r) => roleText(r, "").toLocaleLowerCase("fr"))) }))
       .join(" ; "),
   });
-
-// app FR-18: « 1 min », « 9 min 30 ».
-const waitLabel = (seconds: number) =>
-  seconds % 60 === 0 ? t("settings.wait.minutes", { minutes: seconds / 60 }) : t("settings.wait.minutesSeconds", { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
 
 // app FR-08: a section's title, then when its settings apply.
 function SectionHead({ label, when, sub }: { label: string; when: "now" | "next"; sub?: string }) {
@@ -129,8 +123,6 @@ export function SettingsDialog({
   // app FR-13, FR-18: Selo Ops' own settings are no `env` key; they count one by one.
   const hasEnvChanges = Object.keys(changes).some((key) => key !== "seloOps");
   const pending = Object.keys(changes).filter((key) => key !== "seloOps").length + Object.keys(changes.seloOps ?? {}).length;
-  // app FR-18: « Autre » out of `settings` BR-06's bounds is refused under its field, « Enregistrer » disabled meanwhile.
-  const isWaitInvalid = waitSecondsOf(choices) === null;
   const setRole = (role: Role, model: string) => setChoices((c) => ({ ...c, roles: { ...c.roles, [role]: model } }));
 
   const footer = (
@@ -148,7 +140,7 @@ export function SettingsDialog({
           {isUnreadable ? t("settings.foot.close") : t("settings.foot.cancel")}
         </Button>
         {/* app FR-12, FR-13, FR-18: an unreadable file still saves Selo Ops' own settings. */}
-        <Button variant="primary" disabled={count === 0 || isWaitInvalid || isSaving} onClick={() => onSave(changes)}>
+        <Button variant="primary" disabled={count === 0 || isSaving} onClick={() => onSave(changes)}>
           {isSaving ? t("settings.foot.saving") : t("settings.foot.save")}
         </Button>
       </div>
@@ -200,25 +192,6 @@ export function SettingsDialog({
             <Switch label={t("settings.phone.label")} checked={choices.isPhone} onChange={(isPhone) => setChoices((c) => ({ ...c, isPhone }))} />
             <span className={styles.flag}>{t("settings.phone.where")}</span>
             <span className={styles.desc}>{t("settings.phone.desc")}</span>
-          </div>
-          {/* Settable while the switch is off: it applies once the phone mode is on again. */}
-          <div className={styles.wait}>
-            <span className={styles.name}>{t("settings.wait.label")}</span>
-            <Segmented
-              label={t("settings.wait.label")}
-              value={choices.waitChoice}
-              onChange={(waitChoice) => setChoices((c) => ({ ...c, waitChoice }))}
-              options={[...WAIT_PRESETS.map((s) => ({ value: String(s), label: waitLabel(s) })), { value: "other", label: t("settings.wait.other") }]}
-            />
-            {choices.waitChoice === "other" && (
-              <div className={styles.waitOther}>
-                <Field label={t("settings.wait.seconds")} error={isWaitInvalid ? t("settings.wait.invalid") : null}>
-                  {(control) => (
-                    <TextInput {...control} inputMode="numeric" value={choices.waitOther} onChange={(event) => setChoices((c) => ({ ...c, waitOther: event.target.value }))} />
-                  )}
-                </Field>
-              </div>
-            )}
           </div>
         </fieldset>
         <fieldset className={styles.section}>

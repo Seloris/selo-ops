@@ -33,7 +33,7 @@ await migrateDatabase(db);
 await createQuestionRepository(db).interruptRunning(systemClock.now());
 // `session` BR-32: a setting the read side already treats as optional never keeps the API from starting.
 try {
-  createRemoteService({ opsDir: config.opsDir, clock: systemClock }).turnOnWhenAbsent();
+  createRemoteService({ opsDir: config.opsDir, clock: systemClock }).prepare();
 } catch (error) {
   console.warn("phone mode not turned on:", error instanceof Error ? error.message : error);
 }

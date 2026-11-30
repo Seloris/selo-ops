@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { QUESTIONS, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, waitSecondsOf, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { QUESTIONS, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -26,7 +26,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, waitSeconds: 570, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -175,13 +175,10 @@ describe("changesOf", () => {
     expect(canChooseBugMonitor({ ...initial, isCliLaunch: true })).toBe(true);
   });
 
-  it("saves the phone mode and its delay with Selo Ops' own settings, in one part (app FR-18)", () => {
+  it("saves the phone mode with Selo Ops' own settings, in one part, no delay (app FR-18)", () => {
     const initial = choicesOf(empty, catalog, off);
     expect(changesOf(initial, { ...initial, isPhone: false }, catalog)).toEqual({ seloOps: { phone: false } });
-    expect(changesOf(initial, { ...initial, waitChoice: "180" }, catalog)).toEqual({ seloOps: { waitSeconds: 180 } });
-    expect(changesOf(initial, { ...initial, isCliLaunch: true, isPhone: false, waitChoice: "other", waitOther: "45" }, catalog)).toEqual({
-      seloOps: { cliLaunch: true, phone: false, waitSeconds: 45 },
-    });
+    expect(changesOf(initial, { ...initial, isCliLaunch: true, isPhone: false }, catalog)).toEqual({ seloOps: { cliLaunch: true, phone: false } });
   });
 
   it("saves a Whisper path typed, trimmed, and counts the same path as no change (app FR-21)", () => {
@@ -205,45 +202,10 @@ describe("changesOf", () => {
     expect(refusedPaths(undefined, undefined)).toEqual({});
   });
 
-  it("counts « Autre » holding the same delay as no change", () => {
-    const initial = choicesOf(empty, catalog, { ...off, waitSeconds: 180 });
-    expect(changesOf(initial, { ...initial, waitChoice: "other", waitOther: "180" }, catalog)).toEqual({});
-  });
-
-  it("leaves out a delay outside 30 to 570 seconds", () => {
-    const initial = choicesOf(empty, catalog, off);
-    expect(changesOf(initial, { ...initial, waitChoice: "other", waitOther: "20" }, catalog)).toEqual({});
-  });
-
   it("counts a setting moved and moved back as no change", () => {
     const initial = choicesOf({ ...empty, SELO_MODELS: "turbo" }, catalog, off);
     const moved = { ...initial, preset: "lean" };
     expect(changesOf(initial, { ...moved, preset: "standard" }, catalog)).toEqual({});
-  });
-});
-
-describe("delay before Claude Code (app FR-18, `settings` BR-06)", () => {
-  it("opens on its preset when the delay is one", () => {
-    const choices = choicesOf(empty, catalog, { ...off, waitSeconds: 300 });
-    expect(choices.waitChoice).toBe("300");
-    expect(waitSecondsOf(choices)).toBe(300);
-  });
-
-  it("opens on « Autre », its seconds in the field, when the delay is no preset", () => {
-    const choices = choicesOf(empty, catalog, { ...off, waitSeconds: 120 });
-    expect(choices).toMatchObject({ waitChoice: "other", waitOther: "120" });
-    expect(waitSecondsOf(choices)).toBe(120);
-  });
-
-  it("reads the bounds 30 and 570 as valid", () => {
-    const choices = choicesOf(empty, catalog, off);
-    expect(waitSecondsOf({ ...choices, waitChoice: "other", waitOther: "30" })).toBe(30);
-    expect(waitSecondsOf({ ...choices, waitChoice: "other", waitOther: " 570 " })).toBe(570);
-  });
-
-  it.each(["29", "571", "30.5", "", "abc", "1e2", "-60"])("refuses « %s » in « Autre »", (text) => {
-    const choices = choicesOf(empty, catalog, off);
-    expect(waitSecondsOf({ ...choices, waitChoice: "other", waitOther: text })).toBeNull();
   });
 });
 

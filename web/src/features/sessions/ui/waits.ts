@@ -3,25 +3,15 @@ import type { SessionWait } from "../data/sessionView.ts";
 
 type Question = NonNullable<SessionWait["questions"]>[number];
 
-// sessions-live FR-74: the time left until the wait's deadline by the browser's clock, null once read-only (the hook did
-// not wait, or its deadline passed: the countdown at zero turns it so at once; the API's clock decides an answer).
-export function timeLeft(wait: SessionWait, now: number): number | null {
-  if (!wait.isWaiting || wait.waitUntil === null) return null;
-  const left = Date.parse(wait.waitUntil) - now;
-  return left > 0 ? left : null;
-}
-
-// « Encore 8 min 12 », « Encore 42 s » under a minute.
-export function countdownText(ms: number): string {
-  const seconds = Math.ceil(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
-  if (minutes === 0) return t("sessions.wait.leftSeconds", { seconds });
-  return t("sessions.wait.left", { minutes, seconds: String(seconds % 60).padStart(2, "0") });
+// sessions-live FR-74: whether the wait takes an answer here, by the browser's clock: false once read-only (the hook did
+// not wait, or it stopped holding the wait at its `waitUntil`; the API's clock decides an answer). No countdown shows.
+export function isOpenWait(wait: SessionWait, now: number): boolean {
+  return wait.isWaiting && wait.waitUntil !== null && Date.parse(wait.waitUntil) > now;
 }
 
 // sessions-live FR-74: why a wait takes no answer here, null while it does.
 export function readOnlyReason(wait: SessionWait, now: number): string | null {
-  if (timeLeft(wait, now) !== null) return null;
+  if (isOpenWait(wait, now)) return null;
   return wait.waitUntil === null ? t("sessions.wait.phoneOff") : t("sessions.wait.deadline");
 }
 

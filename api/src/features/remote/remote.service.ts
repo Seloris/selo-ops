@@ -1,25 +1,21 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Clock } from "../../shared/clock.js";
-import { WAIT_SECONDS_DEFAULT, WAIT_SECONDS_MAX, WAIT_SECONDS_MIN } from "./remote.schema.js";
+import { WAIT_SECONDS } from "./remote.schema.js";
 
-// `session` BR-32: the phone mode as read, with its delay (`settings` BR-06); `at` when it was set, null while off.
+// `session` BR-32: the phone mode as read; `at` when it was set, null while off.
 export interface RemoteState {
   phone: boolean;
   at: string | null;
-  waitSeconds: number;
 }
 
 type RemoteFile = Record<string, unknown> | null;
 
-const isWait = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= WAIT_SECONDS_MIN && (v as number) <= WAIT_SECONDS_MAX;
-
-// Absent, unreadable or phone not true: off; `settings` BR-06: a delay absent or invalid reads as the default.
+// Absent, unreadable or phone not true: off.
 function stateOf(data: RemoteFile): RemoteState {
-  const waitSeconds = isWait(data?.waitSeconds) ? data.waitSeconds : WAIT_SECONDS_DEFAULT;
-  if (data?.phone !== true) return { phone: false, at: null, waitSeconds };
+  if (data?.phone !== true) return { phone: false, at: null };
   const at = typeof data.at === "string" && !Number.isNaN(Date.parse(data.at)) ? new Date(data.at).toISOString() : null;
-  return { phone: true, at, waitSeconds };
+  return { phone: true, at };
 }
 
 // `session` BR-32: `remote.json` in the export's folder, which the selo-feed hook reads (ops-export §9.1); only Selo Ops
@@ -38,12 +34,12 @@ export function createRemoteService({ opsDir, clock }: { opsDir: string; clock: 
   return {
     read: (): RemoteState => stateOf(readFile()),
 
-    // Only what is given changes, the other kept as read (an unreadable file reads as off); `at` moves with the phone mode only.
-    save({ phone, waitSeconds }: { phone?: boolean | undefined; waitSeconds?: number | undefined }): RemoteState {
+    // The phone mode given, else kept as read (an unreadable file reads as off); `at` moves with the phone mode only;
+    // `settings` BR-06: the wait asked is always the hook's longest.
+    save({ phone }: { phone?: boolean | undefined }): RemoteState {
       const data = readFile();
-      const current = stateOf(data);
       const at = phone === undefined && typeof data?.at === "string" ? data.at : clock.now().toISOString();
-      const next = { schemaVersion: 1, phone: phone ?? current.phone, at, waitSeconds: waitSeconds ?? current.waitSeconds };
+      const next = { schemaVersion: 1, phone: phone ?? stateOf(data).phone, at, waitSeconds: WAIT_SECONDS };
       mkdirSync(opsDir, { recursive: true });
       const temp = `${file}.${process.pid}.tmp`;
       writeFileSync(temp, JSON.stringify(next));
@@ -51,9 +47,15 @@ export function createRemoteService({ opsDir, clock }: { opsDir: string; clock: 
       return stateOf(next);
     },
 
-    // `session` BR-32: on until the person turns it off; an existing file, even unreadable, is never touched here.
-    turnOnWhenAbsent(): void {
-      if (!existsSync(file)) this.save({ phone: true });
+    // At start. `session` BR-32: on until the person turns it off; `settings` BR-06: a readable file asking another wait
+    // (a delay saved before) is rewritten, its phone mode and `at` kept; an unreadable file is never touched here.
+    prepare(): void {
+      if (!existsSync(file)) {
+        this.save({ phone: true });
+        return;
+      }
+      const data = readFile();
+      if (data !== null && data.waitSeconds !== WAIT_SECONDS) this.save({});
     },
   };
 }

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { WAIT_SECONDS_MAX, WAIT_SECONDS_MIN } from "../remote/remote.schema.js";
 import { agentModelSchema, launchModelSchema, MODELS, ticketModelSchema } from "./settings.models.js";
 
 // Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
@@ -56,9 +55,8 @@ export const settingValuesSchema = z
   .meta({ id: "SeloSettingValues" });
 
 // `settings` BR-05: Selo Ops' own settings, readable and saved even when the file is unreadable: « Lancer les sessions en CLI »
-// and « Moniteur de bugs » (`bug-monitor` BR-02) in its database, the phone mode and its delay (`session` BR-32, `settings` BR-06) in the export's folder;
+// and « Moniteur de bugs » (`bug-monitor` BR-02) in its database, the phone mode (`session` BR-32) in the export's folder;
 // the program and the model of « Dictée » in its database, full paths, no secret (`settings` BR-07).
-const waitSecondsSchema = z.number().int().min(WAIT_SECONDS_MIN).max(WAIT_SECONDS_MAX);
 // « Modèle des sessions » and « Modèle des orchestrateurs » in its database (`settings` BR-11, BR-12).
 export const seloOpsSettingsSchema = z
   .object({
@@ -66,7 +64,6 @@ export const seloOpsSettingsSchema = z
     // « Moniteur de bugs : écoute des sessions » (`bug-monitor` BR-03), its key kept from when it switched the monitor.
     bugMonitor: z.boolean(),
     phone: z.boolean(),
-    waitSeconds: waitSecondsSchema,
     whisperProgram: z.string().nullable(),
     whisperModel: z.string().nullable(),
     sessionModel: launchModelSchema,
@@ -129,7 +126,7 @@ export const settingChangesSchema = z
     SELO_SINGLE_COMMIT: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), waitSeconds: waitSecondsSchema.optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

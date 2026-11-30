@@ -196,13 +196,6 @@
   white-space: nowrap;
 }
 
-/* sessions-live FR-74: the time left stays in sight when the text is cut. */
-.left {
-  flex: none;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 .warnText {
   font-weight: 500;
   color: var(--warn);

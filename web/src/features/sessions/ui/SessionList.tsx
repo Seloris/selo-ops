@@ -19,7 +19,6 @@ import { FoldButton } from "./SubSessions.tsx";
 import { NextButton } from "./NextAction.tsx";
 import { formatTokens, totalTokens } from "./usage.ts";
 import { TokenCount } from "./UsageParts.tsx";
-import { countdownText, timeLeft } from "./waits.ts";
 import type { DevLaunch, DevLaunchDefaults } from "../../workbench/ui/devLaunch.ts";
 import styles from "./SessionList.module.css";
 
@@ -167,7 +166,7 @@ export function SessionList({
               <AgentMark session={s} />
               {titleText(s)}
             </span>
-            <RowContext session={s} now={now} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
+            <RowContext session={s} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
@@ -338,19 +337,16 @@ function CompactDot({ session: s }: { session: Session }) {
 
 // sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet,
 // else nothing (its area kept, so that the row's layout holds);
-// FR-74: the time left of its oldest wait « en attente ».
 // FR-157: `lead`, the merge hint of a work's row, first.
-function RowContext({ session, now, lead }: { session: Session; now: number; lead?: ReactNode }) {
+function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
   const context = rowContext(session);
   if (context.kind === "awaited") {
     const { kind, text } = context.awaited;
-    const left = session.waits.map((w) => timeLeft(w, now)).find((ms) => ms !== null);
     return (
       <span className={`${styles.context} ${kind === "error" ? styles.dangerText : styles.warnText}`}>
         {lead}
         <AwaitedIcon kind={kind} />
         <span className={styles.text}>{text}</span>
-        {left != null && <span className={styles.left}>{countdownText(left)}</span>}
       </span>
     );
   }

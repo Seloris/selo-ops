@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionWait } from "../data/sessionView.ts";
-import { answersOf, countdownText, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isResolvedCode, permissionAnswerOf, readOnlyReason, sentOutcomeOf, timeLeft, type AnswerDraft } from "./waits.ts";
+import { answersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, isOpenWait, isResolvedCode, permissionAnswerOf, readOnlyReason, sentOutcomeOf, type AnswerDraft } from "./waits.ts";
 
 const NOW = Date.parse("2026-11-16T10:00:00.000Z");
 
@@ -33,23 +33,20 @@ const buildWait = (overrides: Partial<SessionWait> = {}): SessionWait => ({
 const sizes = question({ question: "Which sizes?", header: null, multiSelect: true, options: [{ label: "S", description: null }, { label: "M", description: null }] });
 
 describe("waits (sessions-live FR-74, FR-75)", () => {
-  describe("countdown", () => {
-    it("gives the time left until the deadline, by the second", () => {
-      expect(timeLeft(buildWait(), NOW)).toBe(492_000);
-      expect(countdownText(492_000)).toBe("Encore 8 min 12");
-      expect(countdownText(65_000)).toBe("Encore 1 min 05");
-      expect(countdownText(42_000)).toBe("Encore 42 s");
+  describe("open or read-only", () => {
+    it("takes an answer while the hook holds it", () => {
+      expect(isOpenWait(buildWait(), NOW)).toBe(true);
     });
 
-    it("turns read-only at zero, with « Délai dépassé »", () => {
+    it("turns read-only once the hook stopped holding it, with « Délai dépassé »", () => {
       const wait = buildWait({ waitUntil: "2026-11-16T10:00:00.000Z" });
-      expect(timeLeft(wait, NOW)).toBeNull();
+      expect(isOpenWait(wait, NOW)).toBe(false);
       expect(readOnlyReason(wait, NOW)).toBe("Délai dépassé : réponds dans Claude Code");
     });
 
     it("says the phone mode was off when the hook did not wait", () => {
       const wait = buildWait({ isWaiting: false, waitUntil: null });
-      expect(timeLeft(wait, NOW)).toBeNull();
+      expect(isOpenWait(wait, NOW)).toBe(false);
       expect(readOnlyReason(wait, NOW)).toBe("Réponds dans Claude Code : réponses dans Selo Ops désactivées");
     });
 

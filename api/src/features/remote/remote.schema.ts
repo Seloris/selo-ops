@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { registry } from "../../shared/openapi.js";
 
-// `settings` BR-06: the delay before Claude Code, in whole seconds; the plugin's waiting hook is killed at 600 s.
-export const WAIT_SECONDS_MIN = 30;
-export const WAIT_SECONDS_MAX = 570;
-export const WAIT_SECONDS_DEFAULT = 570;
+// `settings` BR-06: no limit of Selo Ops' own, so remote.json asks for the longest wait the selo-feed hook accepts (30 to 570 s).
+export const WAIT_SECONDS = 570;
 
 // `session` BR-32: the phone mode, one setting for the machine; `at` when it was turned on, null while off.
 export const remoteSchema = z.object({ phone: z.boolean(), at: z.iso.datetime().nullable() }).meta({ id: "Remote" });

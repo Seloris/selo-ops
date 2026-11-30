@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createRemoteService } from "../../src/features/remote/remote.service.js";
 
-// `session` BR-32: Selo Ops turns the phone mode on when it starts and finds no setting, never over one already there.
+// `session` BR-32: Selo Ops turns the phone mode on when it starts and finds no setting, never over one already there;
+// `settings` BR-06: a delay saved before is replaced by the hook's longest wait.
 
-describe("createRemoteService().turnOnWhenAbsent", () => {
+describe("createRemoteService().prepare", () => {
   const clock = { now: () => new Date("2026-01-01T00:00:00.000Z") };
   let opsDir: string;
 
@@ -22,24 +23,39 @@ describe("createRemoteService().turnOnWhenAbsent", () => {
 
   it("writes the phone mode on when the file is absent, the folder created, no temp file left", () => {
     // Act
-    createRemoteService({ opsDir, clock }).turnOnWhenAbsent();
+    createRemoteService({ opsDir, clock }).prepare();
 
     // Assert
     expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ schemaVersion: 1, phone: true, at: "2026-01-01T00:00:00.000Z", waitSeconds: 570 });
     expect(readdirSync(opsDir)).toEqual(["remote.json"]);
   });
 
-  it("leaves a phone mode turned off as it is", () => {
+  it("leaves a phone mode turned off with the wait of 570 s as it is", () => {
     // Arrange
-    const off = JSON.stringify({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z" });
+    const off = JSON.stringify({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z", waitSeconds: 570 });
     createRemoteService({ opsDir, clock }).save({ phone: false });
     writeFileSync(file(), off);
 
     // Act
-    createRemoteService({ opsDir, clock }).turnOnWhenAbsent();
+    createRemoteService({ opsDir, clock }).prepare();
 
     // Assert
     expect(readFileSync(file(), "utf8")).toBe(off);
+  });
+
+  it.each([
+    ["a delay saved before", { waitSeconds: 60 }],
+    ["no delay", {}],
+  ])("rewrites a file with %s to the wait of 570 s, its phone mode and when it was set kept", (_case, delay) => {
+    // Arrange
+    createRemoteService({ opsDir, clock }).save({ phone: false });
+    writeFileSync(file(), JSON.stringify({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z", ...delay }));
+
+    // Act
+    createRemoteService({ opsDir, clock }).prepare();
+
+    // Assert
+    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ schemaVersion: 1, phone: false, at: "2025-12-31T00:00:00.000Z", waitSeconds: 570 });
   });
 
   it("leaves an unreadable file as it is", () => {
@@ -48,7 +64,7 @@ describe("createRemoteService().turnOnWhenAbsent", () => {
     writeFileSync(file(), "{ not json");
 
     // Act
-    createRemoteService({ opsDir, clock }).turnOnWhenAbsent();
+    createRemoteService({ opsDir, clock }).prepare();
 
     // Assert
     expect(readFileSync(file(), "utf8")).toBe("{ not json");

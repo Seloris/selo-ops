@@ -37,10 +37,8 @@ export interface SettingsChoices {
   orchestratorModel: AgentModel;
   // `settings` BR-14: « Modèle de saisie ».
   ticketModel: SeloOpsSettings["ticketModel"];
-  // app FR-18: « Répondre dans Selo Ops » (`session` BR-32) and its delay: a preset's seconds, or "other" and the field's text.
+  // app FR-18: « Répondre dans Selo Ops » (`session` BR-32).
   isPhone: boolean;
-  waitChoice: string;
-  waitOther: string;
   // app FR-21: the program and the model of « Dictée » as typed, "" while not set (`settings` BR-07).
   whisperProgram: string;
   whisperModel: string;
@@ -58,19 +56,6 @@ export type WhisperPath = (typeof WHISPER_PATHS)[number];
 export function refusedPaths(problem: unknown, sent: SettingChanges | undefined): Partial<Record<WhisperPath, string>> {
   const errors = typeof problem === "object" && problem !== null ? (problem as { errors?: Record<string, unknown> }).errors : undefined;
   return Object.fromEntries(WHISPER_PATHS.filter((which) => errors?.[`body.seloOps.${which}`] !== undefined).map((which) => [which, sent?.seloOps?.[which] ?? ""]));
-}
-
-// app FR-18: 1 min, 3 min, 5 min, 9 min 30; `settings` BR-06: whole seconds from 30 to 570.
-export const WAIT_PRESETS = [60, 180, 300, 570];
-const WAIT_MIN = 30;
-const WAIT_MAX = 570;
-
-// The delay the choices give, null when « Autre » holds no whole number of seconds within the bounds.
-export function waitSecondsOf(choices: SettingsChoices): number | null {
-  const text = choices.waitChoice === "other" ? choices.waitOther.trim() : choices.waitChoice;
-  if (!/^\d+$/.test(text)) return null;
-  const seconds = Number(text);
-  return seconds >= WAIT_MIN && seconds <= WAIT_MAX ? seconds : null;
 }
 
 export const roleKey = (role: Role) => `SELO_MODEL_${role.toUpperCase()}` as SettingKey;
@@ -103,9 +88,6 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     orchestratorModel: seloOps.orchestratorModel,
     ticketModel: seloOps.ticketModel,
     isPhone: seloOps.phone,
-    waitChoice: WAIT_PRESETS.includes(seloOps.waitSeconds) ? String(seloOps.waitSeconds) : "other",
-    // « Autre » opens on the delay saved, so that choosing it changes nothing until the field does.
-    waitOther: String(seloOps.waitSeconds),
     whisperProgram: seloOps.whisperProgram ?? "",
     whisperModel: seloOps.whisperModel ?? "",
     switchShortcut: shortcutOf(seloOps.switchShortcut),
@@ -150,7 +132,7 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   // `settings` BR-03: « Manuel » and « Toutes » leave `env`.
   if (current.mode !== initial.mode) changes.SELO_MODE = current.mode === "manual" ? null : current.mode;
   if (current.questions !== initial.questions) changes.SELO_QUESTIONS = current.questions === "all" ? null : current.questions;
-  // `settings` BR-05: kept by Selo Ops, not in `env`; a delay out of bounds is left out (« Enregistrer » is disabled meanwhile).
+  // `settings` BR-05: kept by Selo Ops, not in `env`.
   const seloOps: NonNullable<SettingChanges["seloOps"]> = {};
   if (current.isCliLaunch !== initial.isCliLaunch) seloOps.cliLaunch = current.isCliLaunch;
   if (current.isBugMonitor !== initial.isBugMonitor) seloOps.bugMonitor = current.isBugMonitor;
@@ -159,8 +141,6 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (current.orchestratorModel !== initial.orchestratorModel) seloOps.orchestratorModel = current.orchestratorModel;
   if (current.ticketModel !== initial.ticketModel) seloOps.ticketModel = current.ticketModel;
   if (current.isPhone !== initial.isPhone) seloOps.phone = current.isPhone;
-  const waitSeconds = waitSecondsOf(current);
-  if (waitSeconds !== null && waitSeconds !== waitSecondsOf(initial)) seloOps.waitSeconds = waitSeconds;
   // app FR-21: a path changed is saved trimmed; an emptied field removes it.
   for (const which of WHISPER_PATHS) {
     const path = current[which].trim();

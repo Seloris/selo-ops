@@ -4,7 +4,7 @@ import type { SessionWait } from "../data/sessionView.ts";
 import type { WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { WaitAnswerForm } from "./WaitAnswerForm.tsx";
 import { WaitView } from "./WaitView.tsx";
-import { timeLeft, type WaitOutcome } from "./waits.ts";
+import { isOpenWait, type WaitOutcome } from "./waits.ts";
 import styles from "./WaitList.module.css";
 
 // sessions-live FR-75: the answers of the page, one at a time; what became of each wait answered here, by its stamp.
@@ -35,7 +35,7 @@ export function WaitList({ waits, now, answers }: { waits: readonly SessionWait[
     <div className={styles.list}>
       {waits.map((wait) => {
         const outcome = answers.outcomeOf(wait.stamp);
-        const isOpen = timeLeft(wait, now) !== null;
+        const isOpen = isOpenWait(wait, now);
         return (
           <div key={wait.stamp} className={styles.item}>
             {isOpen && outcome === null ? (

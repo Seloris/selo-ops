@@ -45,14 +45,6 @@
   overflow-wrap: anywhere;
 }
 
-/* What waits on the person: amber, as the state. */
-.left {
-  font-size: 0.9em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--warn);
-}
-
 .reason {
   font-size: 0.9em;
   color: var(--text-muted);

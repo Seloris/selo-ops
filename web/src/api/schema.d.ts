@@ -6106,7 +6106,6 @@ export interface components {
             cliLaunch: boolean;
             bugMonitor: boolean;
             phone: boolean;
-            waitSeconds: number;
             whisperProgram: string | null;
             whisperModel: string | null;
             sessionModel: components["schemas"]["LaunchModel"];
@@ -6178,7 +6177,6 @@ export interface components {
                 cliLaunch?: boolean;
                 bugMonitor?: boolean;
                 phone?: boolean;
-                waitSeconds?: number;
                 whisperProgram?: string | null;
                 whisperModel?: string | null;
                 sessionModel?: components["schemas"]["LaunchModel"];

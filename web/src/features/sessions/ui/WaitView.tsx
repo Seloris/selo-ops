@@ -1,7 +1,7 @@
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import type { SessionWait } from "../data/sessionView.ts";
-import { countdownText, readOnlyReason, timeLeft } from "./waits.ts";
+import { readOnlyReason } from "./waits.ts";
 import styles from "./WaitView.module.css";
 
 type Question = NonNullable<SessionWait["questions"]>[number];
@@ -16,15 +16,14 @@ export function QuestionHead({ question }: { question: Question }) {
   );
 }
 
-// sessions-live FR-74: the time left while the wait is open, else why it takes no answer here.
+// sessions-live FR-74: why the wait takes no answer here, nothing while it is open (no countdown).
 export function WaitStatus({ wait, now }: { wait: SessionWait; now: number }) {
-  const left = timeLeft(wait, now);
-  if (left !== null) return <span className={styles.left}>{countdownText(left)}</span>;
-  return <span className={styles.reason}>{readOnlyReason(wait, now)}</span>;
+  const reason = readOnlyReason(wait, now);
+  return reason === null ? null : <span className={styles.reason}>{reason}</span>;
 }
 
 // sessions-live FR-73: the wait whole — each question with its options and their descriptions, or the permission's tool,
-// readable line and description — a subagent's tagged; then its time left or why it is read-only.
+// readable line and description — a subagent's tagged; then why it is read-only, when it is.
 export function WaitView({ wait, now }: { wait: SessionWait; now: number }) {
   return (
     <span className={styles.wait}>
