@@ -378,7 +378,19 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false, sounds: DEFAULT_SOUNDS });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false, sounds: DEFAULT_SOUNDS, archivedDays: 3 });
+    });
+
+    // `settings` BR-18: « Archivées récentes ».
+    it("saves « Archivées récentes » in whole days from 0 to 365 and refuses any other", async () => {
+      // Act
+      const saved = await save({ seloOps: { archivedDays: 10 } });
+      const refused = await Promise.all([-1, 366, 1.5].map((archivedDays) => save({ seloOps: { archivedDays } })));
+
+      // Assert
+      expect(settingsSchema.parse(saved.body).seloOps.archivedDays).toBe(10);
+      expect(refused.map((r) => r.status)).toEqual([400, 400, 400]);
+      expect((await read()).seloOps.archivedDays).toBe(10);
     });
 
     // `settings` BR-17: « Sons ».

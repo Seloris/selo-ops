@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { questions } from "../../src/features/questions/questions.table.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
-import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives } from "../../src/features/sessions/sessions.table.js";
 import { ticketSchema, ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -41,7 +41,7 @@ describe("POST /v1/projects/{id}/tickets/{n}/research", () => {
 
   const createIdea = async () => ticketSchema.parse((await request(ctx.app).post(`/v1/projects/${id}/tickets`).send({ type: "idea", title: "Mode détaché", fields: { text: "Selo hors du repo", scope: "app" } }).expect(201)).body);
   const deepen = () => request(ctx.app).post(`/v1/projects/${id}/tickets/1/research`);
-  const sessions = async () => sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
+  const sessions = async () => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
   // The earlier research in the export, its turn in `run`, its last message of Claude `text`; returns its transcript.
   // Run ids are unique per test: the API keeps the runs it replied to across `reset()`.
   const research = (run: Partial<ExportRun>, text: string, sessionId = FIRST) => {

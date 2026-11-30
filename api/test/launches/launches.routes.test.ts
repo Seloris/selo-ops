@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { launchedSessionSchema } from "../../src/features/launches/launches.schema.js";
-import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { sessionLinks, sessionNames } from "../../src/features/sessions/sessions.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, rootKeyOf } from "../factories.js";
@@ -345,7 +345,7 @@ describe("POST /v1/projects/:id/sessions", () => {
       // Assert
       expect(res.status).toBe(201);
       expect(await ctx.db.select().from(sessionNames)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, name: "Tags du grand livre", updatedAt: ctx.clock.now() }]);
-      const list = sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body);
+      const list = sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body);
       expect(list.sessions.find((s) => s.id === LAUNCHED_SESSION_ID)?.name).toBe("Tags du grand livre");
     });
 

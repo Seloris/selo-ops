@@ -1,6 +1,6 @@
 import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
-import type { Session } from "../data/sessionView.ts";
+import type { FullSession as Session } from "../data/sessionView.ts";
 
 // What a session or a run consumed, as the export gives it (`session` BR-18, BR-19): totals, shares, labels. Pure: no React.
 

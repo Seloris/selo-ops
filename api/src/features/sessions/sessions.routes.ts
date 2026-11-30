@@ -67,8 +67,16 @@ export function sessionsRoutes({
     res.status(204).end();
   });
   router.get("/v1/sessions", async (_req, res) => {
+    // `session` BR-64: the agents read from the whole list, the response cut to what the list shows.
     const list = await sessions.list();
-    res.json({ ...list, agents: await agents.listFor(list) });
+    res.json({ ...(await sessions.shown(list)), agents: await agents.listFor(list) });
+  });
+  // Before `/v1/sessions/:id`, which would take « archived » as an id.
+  router.get("/v1/sessions/archived", async (_req, res) => {
+    res.json({ sessions: await sessions.olderArchived() });
+  });
+  router.get("/v1/sessions/:id", validate(byId), async (_req, res) => {
+    res.json(await sessions.one(inputOf<typeof byId>(res).params.id));
   });
   router.put("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {
     await sessions.archive(inputOf<typeof byId>(res).params.id);

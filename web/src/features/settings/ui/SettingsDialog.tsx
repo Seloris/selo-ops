@@ -13,6 +13,7 @@ import { Switch } from "../../../shared/ui/Switch.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { TextInput } from "../../../shared/ui/TextInput.tsx";
 import {
+  archivedDaysOf,
   canChooseBugMonitor,
   changesOf,
   choicesOf,
@@ -271,6 +272,18 @@ export function SettingsDialog({
         <fieldset className={styles.section}>
           <SectionHead label={t("settings.sounds.label")} when="now" />
           <SoundsSection sounds={choices.sounds} onChange={(sounds) => setChoices((c) => ({ ...c, sounds }))} />
+        </fieldset>
+        {/* app FR-34, `settings` BR-18: Selo Ops' own, the same for every browser. */}
+        <fieldset className={styles.section}>
+          <SectionHead label={t("settings.list.label")} when="now" />
+          <div className={styles.dictation}>
+            <Field label={t("settings.archivedDays.label")} error={archivedDaysOf(choices.archivedDays) === null ? t("settings.archivedDays.invalid") : null}>
+              {(control) => (
+                <TextInput {...control} type="number" inputMode="numeric" min={0} max={365} step={1} value={choices.archivedDays} onChange={(event) => setChoices((c) => ({ ...c, archivedDays: event.target.value }))} />
+              )}
+            </Field>
+            <span className={styles.desc}>{t("settings.archivedDays.desc")}</span>
+          </div>
         </fieldset>
         <fieldset className={styles.section} disabled={isUnreadable}>
           <SectionHead label={t("settings.work.label")} when="next" />

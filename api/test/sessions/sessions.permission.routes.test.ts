@@ -1,7 +1,7 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionSchema, sessionsListSchema, type Session, type SessionRow } from "../../src/features/sessions/sessions.schema.js";
 import { DEAD_RUN_MS } from "../../src/features/sessions/sessions.service.js";
 import { buildRun, buildRunningStatusFile, buildSessionFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -36,12 +36,17 @@ describe("sessions waiting on a permission or an answer", () => {
     await ctx.reset();
   });
 
-  const only = async (): Promise<Session> => {
+  const only = async (): Promise<SessionRow> => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const { sessions } = sessionsListSchema.parse(res.body);
     expect(sessions).toHaveLength(1);
-    return sessions[0];
+    return sessions[0]!;
+  };
+  // `session` BR-64: the only session whole, its trail included.
+  const whole = async (): Promise<Session> => {
+    const { id } = await only();
+    return sessionSchema.parse((await request(ctx.app).get(`/v1/sessions/${id}`)).body);
   };
 
   // A session of the export whose running process waits, since EPOCH, on what `status` says, with its transcript.
@@ -211,7 +216,7 @@ describe("sessions waiting on a permission or an answer", () => {
       ctx.clock.set(at(60_000));
 
       // Act
-      const session = await only();
+      const session = await whole();
 
       // Assert
       expect(session.trail).toEqual([...trail, { at: at(13_000), skill: "fastlane", step: null, substep: "code", phase: "turn-ended" }]);
@@ -267,7 +272,7 @@ describe("sessions waiting on a permission or an answer", () => {
       ctx.clock.set(at(5_000 + DEAD_RUN_MS));
 
       // Act
-      const session = await only();
+      const session = await whole();
 
       // Assert
       expect(session.state).toBe("turn-ended");

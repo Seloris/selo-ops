@@ -5,7 +5,7 @@ import type { Clock } from "../../shared/clock.js";
 import type { AttachmentService } from "../attachments/attachments.service.js";
 import { LaunchError, type SessionLauncher } from "../launches/launches.launcher.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import { FORCE_FASTLANE_KEY } from "../settings/settings.models.js";
+import { ARCHIVED_DAYS_KEY, archivedDaysOf, FORCE_FASTLANE_KEY } from "../settings/settings.models.js";
 import { fastlaneForcedOf } from "../launches/launches.prompt.js";
 import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, type SeenLink, type SessionLinkReader } from "./sessions.links.js";
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
@@ -27,7 +27,7 @@ import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
-import { closeBlockerSchema, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionScreen, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { closeBlockerSchema, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -96,7 +96,14 @@ function worktreeStateOf(folder: string, recorded: Set<string>): Session["worktr
 }
 
 // `session` BR-47, sessions-live FR-105: filled by the list, from the landing links and entries.
-type FollowFields = "researchFollows" | "researchFollowedBy";
+type FollowFields = "researchFollows" | "researchFollowedBy" | "isIterating";
+
+// `session` BR-22: a fastlane in its iterate mode runs its loop until its end's first mark past `code` (`tests` first).
+const LOOP_SUBSTEPS: ReadonlySet<string | null> = new Set([null, "code"]);
+const isIterating = (s: Pick<Session, "mode" | "substep" | "trail">) => s.mode === "iterate" && LOOP_SUBSTEPS.has(s.substep) && s.trail.every((e) => LOOP_SUBSTEPS.has(e.substep));
+
+// `session` BR-64: what the list sends of a session, its detail's fields left out.
+export const rowOf = (session: Session): SessionRow => Object.fromEntries(Object.entries(session).filter(([key]) => !(key in SESSION_DETAIL_ONLY))) as SessionRow;
 type LandingFields = "isLanding" | "landingOf" | "landedBy" | "landingEntry" | "landingVersion" | "landingWorks" | "landingRelease";
 
 // The export keeps a session's latest 100 runs, subagents included.
@@ -831,6 +838,12 @@ export function createSessionService({
   const readProposalKeys = storeOf(appSettings, READ_PROPOSALS_KEY, readWaitsSchema, []);
   const readQuestionRunKeys = storeOf(appSettings, READ_QUESTION_RUNS_KEY, readWaitsSchema, []);
 
+  // `session` BR-64: archived before the last « Archivées récentes » days (`settings` BR-18).
+  const olderThan = async () => {
+    const cutoff = clock.now().getTime() - archivedDaysOf(await appSettings.read(ARCHIVED_DAYS_KEY)) * 86_400_000;
+    return (s: Pick<Session, "isArchived" | "archivedAt">) => s.isArchived && s.archivedAt !== null && Date.parse(s.archivedAt) < cutoff;
+  };
+
   const service = {
     async list(): Promise<SessionsResponse> {
       const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
@@ -951,6 +964,7 @@ export function createSessionService({
         isDevAgent: devAgentIds.has(session.id),
         isResearch: taskIds.research.has(session.id),
         isRecette: taskIds.recette.has(session.id),
+        isIterating: isIterating(session),
         researchFollows: follows.get(session.id) ?? null,
         researchFollowedBy: followedBy.get(session.id) ?? null,
         pendingProposals: taskIds.proposals.get(session.id)?.length ?? 0,
@@ -1033,6 +1047,33 @@ export function createSessionService({
         projects: projectsOf([...exportIds, ...outside.map(projectIdOfOutside), ...launched.map((l) => l.projectId)], projects, outsideGit),
         plugins: installedPlugins.read(),
       };
+    },
+
+    // `session` BR-64: what `GET /v1/sessions` sends of the list: the open sessions and those archived within
+    // « Archivées récentes » (`settings` BR-18), as rows, the older archived ones counted per project.
+    async shown(list: SessionsResponse): Promise<SessionsList> {
+      const isOlder = await olderThan();
+      const olderCount = new Map<string, number>();
+      for (const s of list.sessions) if (isOlder(s)) olderCount.set(s.projectId, (olderCount.get(s.projectId) ?? 0) + 1);
+      return {
+        ...list,
+        sessions: list.sessions.filter((s) => !isOlder(s)).map(rowOf),
+        olderArchived: [...olderCount].map(([projectId, count]) => ({ projectId, count })),
+      };
+    },
+
+    // `session` BR-64: the archived sessions `shown` leaves out, read when « Archivées » is unfolded.
+    async olderArchived(): Promise<SessionRow[]> {
+      const isOlder = await olderThan();
+      return (await service.list()).sessions.filter(isOlder).map(rowOf);
+    },
+
+    // `session` BR-64: one session whole, read while its detail shows.
+    // shortcut: builds the whole list for one session (twice per 5 s with a detail open); cache list() if the server strains.
+    async one(id: string): Promise<Session> {
+      const session = (await service.list()).sessions.find((s) => s.id === id);
+      if (session === undefined) throw new NotFoundError("Session", id);
+      return session;
     },
 
     // sessions-live FR-65: an open CLI session not stopped yet is stopped first; a failed stop archives nothing. A landing

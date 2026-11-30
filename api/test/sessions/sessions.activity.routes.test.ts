@@ -3,7 +3,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -54,7 +54,7 @@ describe("a parent's activity", () => {
   };
   const link = (sessionId: string, how: "named" | "next" | "embedded", parentId = PARENT_ID) =>
     ctx.db.insert(sessionParents).values({ sessionId, parentId, how, linkedAt: ctx.clock.now() });
-  const list = async (): Promise<Session[]> => sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
+  const list = async (): Promise<Session[]> => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
   const listed = async (id: string) => (await list()).find((s) => s.id === id);
 
   describe("GET /v1/sessions", () => {

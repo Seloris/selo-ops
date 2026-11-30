@@ -21,6 +21,7 @@ import { useProjectsQuery } from "../../projects/data/useProjectsQuery.ts";
 import { ChangelogTimeline } from "../../projects/ui/ChangelogTimeline.tsx";
 import { localDay } from "../../projects/ui/changelog.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
+import { useOlderArchivedQuery } from "../../sessions/data/useOlderArchivedQuery.ts";
 import { LaunchFailure, useLaunchSessionMutation } from "../../sessions/data/useLaunchSessionMutation.ts";
 import { FilesWindow } from "../../sessions/ui/FilesWindow.tsx";
 import { buildFileTree, orderedFiles } from "../../sessions/ui/fileTree.ts";
@@ -52,7 +53,7 @@ import {
 } from "../data/useWorkbench.ts";
 import { useCreateTicketMutation, useDeleteTicketMutation, useLaunchTicketMutation, useResearchTicketMutation, useSuggestTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
 import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
-import { mergeArchiveBatchesOf, mergedSessionsOf, type AgentKind } from "../../sessions/data/sessionView.ts";
+import { mergeArchiveBatchesOf, mergedSessionsOf, withOlderArchived, type AgentKind } from "../../sessions/data/sessionView.ts";
 import { useSessionFlags } from "../../sessions/data/useSessionFlags.ts";
 import { useArchiveSessionsMutation } from "../../sessions/data/useArchiveSessionsMutation.ts";
 import { mergeArchiveToastOf } from "../../sessions/ui/sessionText.ts";
@@ -121,6 +122,9 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const pageRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const sessions = useSessionsQuery();
+  // `session` BR-64: a ticket's sessions and a PR's developer may be archived long ago, out of the list: read once here.
+  const olderArchived = useOlderArchivedQuery(true);
+  const knownSessions = sessions.data === undefined || olderArchived.data === undefined ? undefined : withOlderArchived(sessions.data.sessions, olderArchived.data);
   const flags = useSessionFlags();
   const archiveMany = useArchiveSessionsMutation();
   const settings = useProjectSettingsQuery(projectId);
@@ -212,7 +216,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   // `project` BR-11, `workbench` FR-03, FR-27: the PR detail's « Récap » card, its developer's recap (when the work is its
   // newest) and landing session from the sessions read; no « Voir la PR » where it sits.
   const recapOf = (work: Work, files: RecapFacts["files"]) => {
-    const developer = sessions.data?.sessions.find((s) => s.id === work.devId);
+    const developer = knownSessions?.find((s) => s.id === work.devId);
     const newest = work.devId === null ? null : workOfSession({ id: work.devId, isLanding: false, landingOf: null }, entries, changelogLinks.data ?? []);
     const card = recapCardOf(factsOfWork(work, newest, developer, files), "pr");
     return card && <RecapCard card={card} onOpenSession={(id) => void navigate(`/?session=${encodeURIComponent(id)}`)} />;
@@ -553,7 +557,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         checkoutBranch={checkoutBranch}
         isPending={isPending}
         pr={prOf(card)}
-        sessions={sessions.data?.sessions}
+        sessions={knownSessions}
         onClose={back}
         onAction={(action, choices) => act(card, action, choices)}
         onStatus={(status) => moveTo(card, status)}

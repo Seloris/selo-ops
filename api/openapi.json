@@ -385,6 +385,1026 @@
           "path"
         ]
       },
+      "SessionRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folder": {
+            "type": "string"
+          },
+          "slot": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "worktreeState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "present",
+              "removed",
+              null
+            ]
+          },
+          "flow": {
+            "type": "string"
+          },
+          "skill": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isIterating": {
+            "type": "boolean"
+          },
+          "request": {
+            "type": "string"
+          },
+          "isRequestCut": {
+            "type": "boolean"
+          },
+          "isRequestImage": {
+            "type": "boolean"
+          },
+          "blueprint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "substep": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "isArchived": {
+            "type": "boolean"
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "canArchive": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isOrchestrator": {
+            "type": "boolean"
+          },
+          "isBugMonitor": {
+            "type": "boolean"
+          },
+          "isDevAgent": {
+            "type": "boolean"
+          },
+          "isResearch": {
+            "type": "boolean"
+          },
+          "isRecette": {
+            "type": "boolean"
+          },
+          "researchFollows": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "researchFollowedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pendingProposals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isProposalsRead": {
+            "type": "boolean"
+          },
+          "isQuestionRead": {
+            "type": "boolean"
+          },
+          "isLanding": {
+            "type": "boolean"
+          },
+          "landingOf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landingEntry": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "worktree": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "failed"
+                ]
+              }
+            },
+            "required": [
+              "worktree",
+              "status"
+            ]
+          },
+          "landingVersion": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "isPlanned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "version",
+              "isPlanned"
+            ]
+          },
+          "landingWorks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandingWork"
+            }
+          },
+          "landingRelease": {
+            "$ref": "#/components/schemas/LandingRelease"
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permissionTool": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionWait"
+            }
+          },
+          "pendingCommit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "subject": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "subject",
+              "body"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recap": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sha": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sha",
+                "subject"
+              ]
+            }
+          },
+          "nextAction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nextSteps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "summary": {
+                  "type": "string"
+                },
+                "command": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "summary",
+                "command"
+              ]
+            }
+          },
+          "nextLaunches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "string",
+                  "enum": [
+                    "here",
+                    "new"
+                  ]
+                },
+                "launchedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "command",
+                "place",
+                "launchedAt"
+              ]
+            }
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permissionMode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CloseBlocker"
+            }
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          },
+          "contextTokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "autoCompactWindow": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "touchedFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "desktopLink": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "cli",
+              "app",
+              null
+            ]
+          },
+          "remoteControlLink": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isStopped": {
+            "type": "boolean"
+          },
+          "canStop": {
+            "type": "boolean"
+          },
+          "hasScreen": {
+            "type": "boolean"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "canReply": {
+            "type": "boolean"
+          },
+          "replyBlock": {
+            "$ref": "#/components/schemas/ReplyBlock"
+          },
+          "isOutsideSelo": {
+            "type": "boolean"
+          },
+          "writtenBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "branch",
+          "folder",
+          "slot",
+          "worktreeState",
+          "flow",
+          "skill",
+          "mode",
+          "isIterating",
+          "request",
+          "isRequestCut",
+          "isRequestImage",
+          "blueprint",
+          "step",
+          "substep",
+          "state",
+          "isClosed",
+          "isArchived",
+          "archivedAt",
+          "canArchive",
+          "note",
+          "name",
+          "parentId",
+          "isOrchestrator",
+          "isBugMonitor",
+          "isDevAgent",
+          "isResearch",
+          "isRecette",
+          "researchFollows",
+          "researchFollowedBy",
+          "pendingProposals",
+          "isProposalsRead",
+          "isQuestionRead",
+          "isLanding",
+          "landingOf",
+          "landedBy",
+          "landingEntry",
+          "landingVersion",
+          "landingWorks",
+          "landingRelease",
+          "question",
+          "permissionTool",
+          "waits",
+          "pendingCommit",
+          "error",
+          "recap",
+          "commits",
+          "nextAction",
+          "nextSteps",
+          "nextLaunches",
+          "model",
+          "effort",
+          "permissionMode",
+          "blockers",
+          "usage",
+          "contextTokens",
+          "autoCompactWindow",
+          "touchedFiles",
+          "desktopLink",
+          "origin",
+          "remoteControlLink",
+          "isStopped",
+          "canStop",
+          "hasScreen",
+          "runId",
+          "canReply",
+          "replyBlock",
+          "isOutsideSelo",
+          "writtenBy",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "SessionState": {
+        "type": "string",
+        "enum": [
+          "awaiting-answer",
+          "awaiting-permission",
+          "awaiting-commit",
+          "start-blocked",
+          "stopped",
+          "working",
+          "starting",
+          "turn-ended",
+          "job-done"
+        ]
+      },
+      "LandingWork": {
+        "type": "object",
+        "properties": {
+          "worktree": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "merging",
+              "conflict",
+              "merged",
+              "later"
+            ]
+          },
+          "commit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sha": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "sha",
+              "subject",
+              "at"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "worktree",
+          "sessionId",
+          "step",
+          "commit",
+          "reason"
+        ]
+      },
+      "LandingRelease": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "sha": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "sha",
+          "version",
+          "at"
+        ]
+      },
+      "SessionWait": {
+        "type": "object",
+        "properties": {
+          "stamp": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "question",
+              "permission"
+            ]
+          },
+          "agentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isWaiting": {
+            "type": "boolean"
+          },
+          "waitUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "questions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "header": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "description"
+                    ]
+                  }
+                },
+                "multiSelect": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "question",
+                "header",
+                "options",
+                "multiSelect"
+              ]
+            }
+          },
+          "toolName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "stamp",
+          "kind",
+          "agentId",
+          "at",
+          "isWaiting",
+          "waitUntil",
+          "isRead",
+          "questions",
+          "toolName",
+          "summary",
+          "description"
+        ]
+      },
+      "CloseBlocker": {
+        "type": "string",
+        "enum": [
+          "not-done",
+          "pending-commit",
+          "question",
+          "dirty-files",
+          "background-tasks",
+          "subagents"
+        ]
+      },
+      "Usage": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/Tokens"
+          },
+          "byModel": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "calls": {
+                  "type": "integer"
+                },
+                "tokens": {
+                  "$ref": "#/components/schemas/Tokens"
+                }
+              },
+              "required": [
+                "model",
+                "calls",
+                "tokens"
+              ]
+            }
+          }
+        },
+        "required": [
+          "calls",
+          "tokens",
+          "byModel"
+        ]
+      },
+      "Tokens": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "integer"
+          },
+          "cacheRead": {
+            "type": "integer"
+          },
+          "cacheWrite": {
+            "type": "integer"
+          },
+          "output": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input",
+          "cacheRead",
+          "cacheWrite",
+          "output"
+        ]
+      },
+      "ReplyBlock": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "archived",
+          "cli_off",
+          "working",
+          "waiting",
+          "held",
+          "replied",
+          "gone",
+          null
+        ]
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "branch",
+          "changedCount"
+        ]
+      },
+      "InstalledPlugin": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "selo-flow",
+              "selo-feed"
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "name",
+          "versions"
+        ]
+      },
+      "Agent": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AgentKind"
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isEnabled": {
+            "type": "boolean"
+          },
+          "model": {
+            "$ref": "#/components/schemas/AgentModel"
+          },
+          "pendingProposals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastRecette": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "targeted",
+                  "free"
+                ]
+              },
+              "request": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "launchedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "reported",
+                  "no-report"
+                ]
+              },
+              "counts": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "passed": {
+                    "type": "integer"
+                  },
+                  "failed": {
+                    "type": "integer"
+                  },
+                  "blocked": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "passed",
+                  "failed",
+                  "blocked"
+                ]
+              }
+            },
+            "required": [
+              "mode",
+              "request",
+              "launchedAt",
+              "state",
+              "counts"
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "targetId",
+          "kind",
+          "sessionId",
+          "isEnabled",
+          "model",
+          "pendingProposals",
+          "lastRecette"
+        ]
+      },
+      "AgentKind": {
+        "type": "string",
+        "enum": [
+          "bugMonitor",
+          "devAgent",
+          "researcher",
+          "qaTester"
+        ]
+      },
+      "AgentModel": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "opus",
+          "sonnet",
+          "haiku",
+          "fable",
+          "default",
+          null
+        ]
+      },
+      "OlderArchivedSessions": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionRow"
+            }
+          }
+        },
+        "required": [
+          "sessions"
+        ]
+      },
       "Session": {
         "type": "object",
         "properties": {
@@ -434,6 +1454,9 @@
               "string",
               "null"
             ]
+          },
+          "isIterating": {
+            "type": "boolean"
           },
           "trail": {
             "type": "array",
@@ -925,6 +1948,7 @@
           "flow",
           "skill",
           "mode",
+          "isIterating",
           "trail",
           "isTrailCut",
           "request",
@@ -1030,303 +2054,6 @@
           "step",
           "substep",
           "phase"
-        ]
-      },
-      "SessionState": {
-        "type": "string",
-        "enum": [
-          "awaiting-answer",
-          "awaiting-permission",
-          "awaiting-commit",
-          "start-blocked",
-          "stopped",
-          "working",
-          "starting",
-          "turn-ended",
-          "job-done"
-        ]
-      },
-      "LandingWork": {
-        "type": "object",
-        "properties": {
-          "worktree": {
-            "type": "string"
-          },
-          "sessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "step": {
-            "type": "string",
-            "enum": [
-              "waiting",
-              "merging",
-              "conflict",
-              "merged",
-              "later"
-            ]
-          },
-          "commit": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "sha": {
-                "type": "string"
-              },
-              "subject": {
-                "type": "string"
-              },
-              "at": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "sha",
-              "subject",
-              "at"
-            ]
-          },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "worktree",
-          "sessionId",
-          "step",
-          "commit",
-          "reason"
-        ]
-      },
-      "LandingRelease": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "sha": {
-            "type": "string"
-          },
-          "version": {
-            "type": "string"
-          },
-          "at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "sha",
-          "version",
-          "at"
-        ]
-      },
-      "SessionWait": {
-        "type": "object",
-        "properties": {
-          "stamp": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "question",
-              "permission"
-            ]
-          },
-          "agentId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "isWaiting": {
-            "type": "boolean"
-          },
-          "waitUntil": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "isRead": {
-            "type": "boolean"
-          },
-          "questions": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "object",
-              "properties": {
-                "question": {
-                  "type": "string"
-                },
-                "header": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "options": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "label": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "label",
-                      "description"
-                    ]
-                  }
-                },
-                "multiSelect": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "question",
-                "header",
-                "options",
-                "multiSelect"
-              ]
-            }
-          },
-          "toolName": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "summary": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "stamp",
-          "kind",
-          "agentId",
-          "at",
-          "isWaiting",
-          "waitUntil",
-          "isRead",
-          "questions",
-          "toolName",
-          "summary",
-          "description"
-        ]
-      },
-      "CloseBlocker": {
-        "type": "string",
-        "enum": [
-          "not-done",
-          "pending-commit",
-          "question",
-          "dirty-files",
-          "background-tasks",
-          "subagents"
-        ]
-      },
-      "Usage": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "calls": {
-            "type": "integer"
-          },
-          "tokens": {
-            "$ref": "#/components/schemas/Tokens"
-          },
-          "byModel": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "model": {
-                  "type": "string"
-                },
-                "calls": {
-                  "type": "integer"
-                },
-                "tokens": {
-                  "$ref": "#/components/schemas/Tokens"
-                }
-              },
-              "required": [
-                "model",
-                "calls",
-                "tokens"
-              ]
-            }
-          }
-        },
-        "required": [
-          "calls",
-          "tokens",
-          "byModel"
-        ]
-      },
-      "Tokens": {
-        "type": "object",
-        "properties": {
-          "input": {
-            "type": "integer"
-          },
-          "cacheRead": {
-            "type": "integer"
-          },
-          "cacheWrite": {
-            "type": "integer"
-          },
-          "output": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "input",
-          "cacheRead",
-          "cacheWrite",
-          "output"
         ]
       },
       "RunUsage": {
@@ -1444,199 +2171,6 @@
           "prompts",
           "settled",
           "partial"
-        ]
-      },
-      "ReplyBlock": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "archived",
-          "cli_off",
-          "working",
-          "waiting",
-          "held",
-          "replied",
-          "gone",
-          null
-        ]
-      },
-      "Project": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "branch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "changedCount": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "branch",
-          "changedCount"
-        ]
-      },
-      "InstalledPlugin": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "enum": [
-              "selo-flow",
-              "selo-feed"
-            ]
-          },
-          "versions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "minItems": 1
-          }
-        },
-        "required": [
-          "name",
-          "versions"
-        ]
-      },
-      "Agent": {
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string"
-          },
-          "targetId": {
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/AgentKind"
-          },
-          "sessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "isEnabled": {
-            "type": "boolean"
-          },
-          "model": {
-            "$ref": "#/components/schemas/AgentModel"
-          },
-          "pendingProposals": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "lastRecette": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "targeted",
-                  "free"
-                ]
-              },
-              "request": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "launchedAt": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "state": {
-                "type": "string",
-                "enum": [
-                  "running",
-                  "reported",
-                  "no-report"
-                ]
-              },
-              "counts": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "passed": {
-                    "type": "integer"
-                  },
-                  "failed": {
-                    "type": "integer"
-                  },
-                  "blocked": {
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "passed",
-                  "failed",
-                  "blocked"
-                ]
-              }
-            },
-            "required": [
-              "mode",
-              "request",
-              "launchedAt",
-              "state",
-              "counts"
-            ]
-          }
-        },
-        "required": [
-          "projectId",
-          "targetId",
-          "kind",
-          "sessionId",
-          "isEnabled",
-          "model",
-          "pendingProposals",
-          "lastRecette"
-        ]
-      },
-      "AgentKind": {
-        "type": "string",
-        "enum": [
-          "bugMonitor",
-          "devAgent",
-          "researcher",
-          "qaTester"
-        ]
-      },
-      "AgentModel": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "opus",
-          "sonnet",
-          "haiku",
-          "fable",
-          "default",
-          null
         ]
       },
       "QueuedReplies": {
@@ -4420,6 +4954,11 @@
           },
           "sounds": {
             "$ref": "#/components/schemas/SoundSettings"
+          },
+          "archivedDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
           }
         },
         "required": [
@@ -4434,7 +4973,8 @@
           "dashboardShortcut",
           "ticketModel",
           "forceFastlane",
-          "sounds"
+          "sounds",
+          "archivedDays"
         ]
       },
       "TicketModel": {
@@ -4888,6 +5428,11 @@
               },
               "sounds": {
                 "$ref": "#/components/schemas/SoundSettings"
+              },
+              "archivedDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
               }
             },
             "additionalProperties": false
@@ -6473,7 +7018,7 @@
                     "sessions": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Session"
+                        "$ref": "#/components/schemas/SessionRow"
                       }
                     },
                     "projects": {
@@ -6493,14 +7038,89 @@
                       "items": {
                         "$ref": "#/components/schemas/Agent"
                       }
+                    },
+                    "olderArchived": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "projectId": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          }
+                        },
+                        "required": [
+                          "projectId",
+                          "count"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "sessions",
                     "projects",
                     "plugins",
-                    "agents"
+                    "agents",
+                    "olderArchived"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/archived": {
+      "get": {
+        "summary": "The archived sessions older than « Archivées récentes », left out of GET /v1/sessions, read when « Archivées » is unfolded",
+        "responses": {
+          "200": {
+            "description": "Those sessions, as the list sends them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OlderArchivedSessions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}": {
+      "get": {
+        "summary": "One session whole, its runs, trail and subagents included, archived or not",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { QUESTIONS, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { QUESTIONS, archivedDaysOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -26,7 +26,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false, sounds: { waiting: { on: true, sound: "alert" as const }, done: { on: true, sound: "pop" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false } };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false, sounds: { waiting: { on: true, sound: "alert" as const }, done: { on: true, sound: "pop" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, archivedDays: 3 };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -131,6 +131,15 @@ describe("changesOf", () => {
     expect(changesOf(initial, { ...initial, isFastlaneForced: true }, catalog)).toEqual({ seloOps: { forceFastlane: true } });
     const on = choicesOf(empty, catalog, { ...off, forceFastlane: true });
     expect(changesOf(on, { ...on, isFastlaneForced: false }, catalog)).toEqual({ seloOps: { forceFastlane: false } });
+  });
+
+  it("saves « Archivées récentes » once it reads as whole days from 0 to 365, nothing otherwise (app FR-34, `settings` BR-18)", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial.archivedDays).toBe("3");
+    expect(changesOf(initial, { ...initial, archivedDays: " 10 " }, catalog)).toEqual({ seloOps: { archivedDays: 10 } });
+    expect(changesOf(initial, { ...initial, archivedDays: "0" }, catalog)).toEqual({ seloOps: { archivedDays: 0 } });
+    expect(["", "366", "1.5", "-1", "7"].map(archivedDaysOf)).toEqual([null, null, null, null, 7]);
+    for (const typed of ["", "366", "1.5", "-1", "3"]) expect(changesOf(initial, { ...initial, archivedDays: typed }, catalog), typed).toEqual({});
   });
 
   it("saves « Sons » whole once one of its choices moved, nothing while none did (app FR-32, `settings` BR-17)", () => {

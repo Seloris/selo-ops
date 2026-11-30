@@ -2,7 +2,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { BackgroundJob } from "../../src/features/launches/launches.launcher.js";
 import { FIRST_PROMPT_MAX } from "../../src/features/launches/launches.prompt.js";
-import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { sessionOrchestrators, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -142,7 +142,7 @@ describe("POST /v1/projects/:id/sessions — from a free session's exchange", ()
 
     // Assert
     expect(await ctx.db.select().from(sessionParents)).toEqual([{ sessionId: id, parentId: LAUNCHED_SESSION_ID, how: "embedded", linkedAt: ctx.clock.now() }]);
-    const sessions = sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
+    const sessions = sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
     expect(sessions.find((s) => s.id === id)?.parentId).toBe(LAUNCHED_SESSION_ID);
     expect(sessions.find((s) => s.id === LAUNCHED_SESSION_ID)?.parentId).toBeNull();
     expect(firstPrompt()).toContain("now listed as your child");

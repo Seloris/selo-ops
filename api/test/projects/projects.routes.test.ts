@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
-import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { buildExportBlueprint, buildExportMockup, buildExportSheet, buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -291,7 +291,7 @@ describe("projects", () => {
 
       // Act
       const [project] = await list();
-      const sessions = sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions")).body);
+      const sessions = sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions")).body);
 
       // Assert
       expect(project?.sheets).toHaveLength(1);

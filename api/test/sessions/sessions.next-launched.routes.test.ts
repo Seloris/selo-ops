@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { sessionNextLaunches } from "../../src/features/sessions/sessions.table.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -39,7 +39,7 @@ describe("« Action suivante » launched", () => {
   const listed = async (id: string): Promise<Session | undefined> => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    return sessionsResponseSchema.parse(res.body).sessions.find((s) => s.id === id);
+    return sessionsListSchema.parse(res.body).sessions.find((s) => s.id === id);
   };
   const launch = (projectId: string, folder: string, extra: object = {}) =>
     request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder, command: COMMAND, title: "Relire", isAutoMode: false, ...extra });

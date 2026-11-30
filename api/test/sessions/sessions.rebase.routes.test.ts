@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { buildRun, buildSessionFile } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -41,7 +41,7 @@ describe("session commits after a rebase", () => {
     return { root, first, second, rebasedFirst: git("rev-parse", "--short", "HEAD~1"), rebasedSecond: git("rev-parse", "--short", "HEAD") };
   }
 
-  const list = async () => sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions")).body);
+  const list = async () => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions")).body);
 
   it("replaces the recorded shas a rebase rewrote with the branch's commits of the same subject", async () => {
     // Arrange

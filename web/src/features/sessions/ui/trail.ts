@@ -1,5 +1,5 @@
 import { t } from "../../../shared/lib/i18n/index.ts";
-import type { Session } from "../data/sessionView.ts";
+import type { FullSession as Session } from "../data/sessionView.ts";
 import type { SessionTrails } from "../data/useSessionTrailsQuery.ts";
 import { age, LOOP_SUBSTEPS, stepText } from "./sessionText.ts";
 

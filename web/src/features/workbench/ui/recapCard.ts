@@ -2,7 +2,7 @@ import type { components } from "../../../api/schema.d.ts";
 import type { PrFile } from "./prFiles.ts";
 import type { LandingEntry } from "./workbenchView.ts";
 
-type Session = components["schemas"]["Session"];
+type Session = components["schemas"]["SessionRow"];
 type ChangelogLink = components["schemas"]["ChangelogLink"];
 
 // `project` BR-11: what opens the work's PR detail: its landing entry while open, its commit once landed.

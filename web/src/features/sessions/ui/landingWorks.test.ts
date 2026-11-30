@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Session } from "../data/sessionView.ts";
+import type { FullSession as Session } from "../data/sessionView.ts";
 import { landingTimelineOf, mergeHintOf, workViewsOf, type LandingWork } from "./landingWorks.ts";
 
 const T0 = "2026-11-27T19:51:00.000Z";

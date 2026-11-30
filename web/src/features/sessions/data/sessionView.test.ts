@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   agentOf,
+  fullOf,
+  olderArchivedCount,
+  withOlderArchived,
+  type FullSession,
   agentsMissingFrom,
   type Agent,
   isLaunch,
@@ -47,9 +51,8 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     worktreeState: null,
     flow: "free",
     skill: null,
-    trail: [],
-    isTrailCut: false,
     mode: null,
+    isIterating: false,
     request: "Fix the build",
     isRequestCut: false,
     isRequestImage: false,
@@ -95,13 +98,9 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     effort: null,
     permissionMode: null,
     blockers: [],
-    subagents: [],
     usage: null,
-    runUsage: null,
     contextTokens: null,
     autoCompactWindow: null,
-    runs: [],
-    isRunListCut: false,
     touchedFiles: [],
     desktopLink: null,
     origin: null,
@@ -1156,5 +1155,31 @@ describe("baseCheckoutBranchOf (sessions-live FR-155)", () => {
     expect(baseCheckoutBranchOf({ ...plain, folder: "C:/WS/ops/.claude/worktrees/x", branch: "x" })).toBeNull();
     expect(baseCheckoutBranchOf({ ...plain, folder: "C:/WS/notes", branch: null })).toBeNull();
     for (const kind of ["isOrchestrator", "isBugMonitor", "isDevAgent", "isResearch", "isRecette"] as const) expect(baseCheckoutBranchOf({ ...plain, [kind]: true })).toBeNull();
+  });
+});
+
+// `session` BR-64, sessions-live FR-17: the older archived sessions, counted until read, then merged; a session whole for its detail.
+describe("the list's older archived sessions and a session whole", () => {
+  it("counts the older archived sessions of the projects the filter keeps", () => {
+    const older = [{ projectId: "p-ledger", count: 4 }, { projectId: "p-harbor", count: 2 }];
+    expect(olderArchivedCount(older, { projectIds: null, search: "" })).toBe(6);
+    expect(olderArchivedCount(older, { projectIds: new Set(["p-harbor"]), search: "x" })).toBe(2);
+  });
+
+  it("adds the older archived sessions after the list's, none twice", () => {
+    const listed = buildSession({ id: "a" });
+    expect(withOlderArchived([listed], [buildSession({ id: "a", request: "stale" }), buildSession({ id: "b" })]).map((s) => [s.id, s.request])).toEqual([
+      ["a", "Fix the build"],
+      ["b", "Fix the build"],
+    ]);
+  });
+
+  it("gives the listed row its own read's runs, trail and subagents, empty until it is read or for another session", () => {
+    const row = buildSession({ id: "a", state: "job-done" });
+    const trail = [{ at: "2026-10-24T09:00:00.000Z", skill: null, step: null, substep: null, phase: "working" as const }];
+    const whole: FullSession = { ...buildSession({ id: "a", state: "working" }), runs: [], isRunListCut: true, runUsage: null, subagents: [], trail, isTrailCut: false };
+    expect(fullOf(row, whole)).toMatchObject({ state: "job-done", isRunListCut: true, trail });
+    expect(fullOf(row, undefined)).toMatchObject({ trail: [], runs: [], subagents: [], runUsage: null });
+    expect(fullOf(row, { ...whole, id: "b" }).trail).toEqual([]);
   });
 });

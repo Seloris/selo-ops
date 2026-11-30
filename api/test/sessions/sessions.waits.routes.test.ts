@@ -2,7 +2,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, PendingFile } from "../../src/features/sessions/sessions.export.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildPendingFile, buildRun, buildRunningStatusFile, buildRunUsage, buildSessionFile, buildTokens } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -38,7 +38,7 @@ describe("waits of the export", () => {
   const only = async (): Promise<Session> => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const { sessions } = sessionsListSchema.parse(res.body);
     expect(sessions).toHaveLength(1);
     return sessions[0];
   };

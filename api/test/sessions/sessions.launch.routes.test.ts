@@ -1,7 +1,7 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionLaunches, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionScreenSchema, sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionScreenSchema, sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRunningStatusFile, buildSessionFile, rootKeyOf, transcriptFolderOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID } from "../setup.js";
@@ -27,7 +27,7 @@ describe("a launched session not yet seen by the export", () => {
   const list = async (): Promise<Session[]> => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    return sessionsResponseSchema.parse(res.body).sessions;
+    return sessionsListSchema.parse(res.body).sessions;
   };
   const launchOne = async () => {
     const root = slash(ctx.code.repo("ledger-api"));

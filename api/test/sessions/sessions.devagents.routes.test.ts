@@ -9,7 +9,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { DEV_AGENT_REQUEST, landingCommandOf } from "../../src/features/launches/launches.prompt.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { API_URL_TITLE, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLandings, sessionNames, sessionOrchestrators, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildBug, buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -64,7 +64,7 @@ describe("dev agent", () => {
     ctx.seed.session(next);
     return next;
   };
-  const list = async (): Promise<Session[]> => sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
+  const list = async (): Promise<Session[]> => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
   const recorded = async () => {
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "devAgents"));
     return (row?.value ?? {}) as Record<string, { sessionId: string; predecessors: string[] }>;

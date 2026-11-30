@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Session } from "../data/sessionView.ts";
+import type { FullSession as Session } from "../data/sessionView.ts";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, spanText, trailChapters, trailLines, trailPath, type Subagent, type TrailEntry, type TrailRun } from "./trail.ts";
 
 describe("skillColor", () => {

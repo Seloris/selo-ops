@@ -9,7 +9,7 @@ import { createQuestionRepository } from "../../src/features/questions/questions
 import { questionSchema, questionsResponseSchema, type Proposal } from "../../src/features/questions/questions.schema.js";
 import { questions } from "../../src/features/questions/questions.table.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
-import { sessionsListSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildExportBlueprint, buildExportSheet, buildProjectFile, buildQuestion, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -593,7 +593,7 @@ describe("questions", () => {
       const res = await request(ctx.app).get("/v1/sessions");
 
       // Assert
-      const sessions = sessionsResponseSchema.parse(res.body).sessions;
+      const sessions = sessionsListSchema.parse(res.body).sessions;
       expect(sessions).toHaveLength(1);
       expect(sessions.map((s) => s.id)).not.toContain(old.runSessionId);
     });

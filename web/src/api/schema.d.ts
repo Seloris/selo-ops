@@ -645,11 +645,98 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            sessions: components["schemas"]["Session"][];
+                            sessions: components["schemas"]["SessionRow"][];
                             projects: components["schemas"]["Project"][];
                             plugins: components["schemas"]["InstalledPlugin"][];
                             agents: components["schemas"]["Agent"][];
+                            olderArchived: {
+                                projectId: string;
+                                count: number;
+                            }[];
                         };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The archived sessions older than « Archivées récentes », left out of GET /v1/sessions, read when « Archivées » is unfolded */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Those sessions, as the list sends them */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OlderArchivedSessions"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One session whole, its runs, trail and subagents included, archived or not */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The session */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Session"];
+                    };
+                };
+                /** @description No such session */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
             };
@@ -5275,6 +5362,212 @@ export interface components {
             isImage: boolean;
             path: string;
         };
+        SessionRow: {
+            id: string;
+            projectId: string;
+            branch: string | null;
+            folder: string;
+            slot: number | null;
+            /** @enum {string|null} */
+            worktreeState: "present" | "removed" | null;
+            flow: string;
+            skill: string | null;
+            mode: string | null;
+            isIterating: boolean;
+            request: string;
+            isRequestCut: boolean;
+            isRequestImage: boolean;
+            blueprint: string | null;
+            step: string | null;
+            substep: string | null;
+            state: components["schemas"]["SessionState"];
+            isClosed: boolean;
+            isArchived: boolean;
+            /** Format: date-time */
+            archivedAt: string | null;
+            canArchive: boolean;
+            note: string | null;
+            name: string | null;
+            parentId: string | null;
+            isOrchestrator: boolean;
+            isBugMonitor: boolean;
+            isDevAgent: boolean;
+            isResearch: boolean;
+            isRecette: boolean;
+            researchFollows: string | null;
+            researchFollowedBy: string | null;
+            pendingProposals: number;
+            isProposalsRead: boolean;
+            isQuestionRead: boolean;
+            isLanding: boolean;
+            landingOf: string | null;
+            landedBy: string | null;
+            landingEntry: {
+                worktree: string;
+                /** @enum {string} */
+                status: "ready" | "failed";
+            } | null;
+            landingVersion: {
+                version: string;
+                isPlanned: boolean;
+            } | null;
+            landingWorks: components["schemas"]["LandingWork"][];
+            landingRelease: components["schemas"]["LandingRelease"];
+            question: string | null;
+            permissionTool: string | null;
+            waits: components["schemas"]["SessionWait"][];
+            pendingCommit: {
+                subject: string;
+                body: string;
+            } | null;
+            error: string | null;
+            recap: string | null;
+            commits: {
+                sha: string;
+                subject: string;
+            }[];
+            nextAction: string | null;
+            nextSteps: {
+                summary: string;
+                command: string;
+            }[];
+            nextLaunches: {
+                command: string;
+                /** @enum {string} */
+                place: "here" | "new";
+                /** Format: date-time */
+                launchedAt: string;
+            }[];
+            model: string | null;
+            effort: string | null;
+            permissionMode: string | null;
+            blockers: components["schemas"]["CloseBlocker"][];
+            usage: components["schemas"]["Usage"];
+            contextTokens: number | null;
+            autoCompactWindow: number | null;
+            touchedFiles: string[];
+            desktopLink: string | null;
+            /** @enum {string|null} */
+            origin: "cli" | "app" | null;
+            remoteControlLink: string | null;
+            isStopped: boolean;
+            canStop: boolean;
+            hasScreen: boolean;
+            runId: string;
+            canReply: boolean;
+            replyBlock: components["schemas"]["ReplyBlock"];
+            isOutsideSelo: boolean;
+            writtenBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "start-blocked" | "stopped" | "working" | "starting" | "turn-ended" | "job-done";
+        LandingWork: {
+            worktree: string;
+            sessionId: string | null;
+            /** @enum {string} */
+            step: "waiting" | "merging" | "conflict" | "merged" | "later";
+            commit: {
+                sha: string;
+                subject: string;
+                /** Format: date-time */
+                at: string | null;
+            } | null;
+            reason: string | null;
+        };
+        LandingRelease: {
+            sha: string;
+            version: string;
+            /** Format: date-time */
+            at: string | null;
+        } | null;
+        SessionWait: {
+            stamp: string;
+            /** @enum {string} */
+            kind: "question" | "permission";
+            agentId: string | null;
+            /** Format: date-time */
+            at: string;
+            isWaiting: boolean;
+            /** Format: date-time */
+            waitUntil: string | null;
+            isRead: boolean;
+            questions: {
+                question: string;
+                header: string | null;
+                options: {
+                    label: string;
+                    description: string | null;
+                }[];
+                multiSelect: boolean;
+            }[] | null;
+            toolName: string | null;
+            summary: string | null;
+            description: string | null;
+        };
+        /** @enum {string} */
+        CloseBlocker: "not-done" | "pending-commit" | "question" | "dirty-files" | "background-tasks" | "subagents";
+        Usage: {
+            calls: number;
+            tokens: components["schemas"]["Tokens"];
+            byModel: {
+                model: string;
+                calls: number;
+                tokens: components["schemas"]["Tokens"];
+            }[];
+        } | null;
+        Tokens: {
+            input: number;
+            cacheRead: number;
+            cacheWrite: number;
+            output: number;
+        };
+        /** @enum {string|null} */
+        ReplyBlock: "archived" | "cli_off" | "working" | "waiting" | "held" | "replied" | "gone" | null;
+        Project: {
+            id: string;
+            name: string;
+            branch: string | null;
+            changedCount: number | null;
+        };
+        InstalledPlugin: {
+            /** @enum {string} */
+            name: "selo-flow" | "selo-feed";
+            versions: string[];
+        };
+        Agent: {
+            projectId: string;
+            targetId: string;
+            kind: components["schemas"]["AgentKind"];
+            sessionId: string | null;
+            isEnabled: boolean;
+            model: components["schemas"]["AgentModel"];
+            pendingProposals: number;
+            lastRecette: {
+                /** @enum {string} */
+                mode: "targeted" | "free";
+                request: string | null;
+                /** Format: date-time */
+                launchedAt: string;
+                /** @enum {string} */
+                state: "running" | "reported" | "no-report";
+                counts: {
+                    passed: number;
+                    failed: number;
+                    blocked: number;
+                } | null;
+            } | null;
+        };
+        /** @enum {string} */
+        AgentKind: "bugMonitor" | "devAgent" | "researcher" | "qaTester";
+        /** @enum {string|null} */
+        AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
+        OlderArchivedSessions: {
+            sessions: components["schemas"]["SessionRow"][];
+        };
         Session: {
             id: string;
             projectId: string;
@@ -5286,6 +5579,7 @@ export interface components {
             flow: string;
             skill: string | null;
             mode: string | null;
+            isIterating: boolean;
             trail: components["schemas"]["TrailEntry"][];
             isTrailCut: boolean;
             request: string;
@@ -5406,68 +5700,6 @@ export interface components {
             substep: string | null;
             phase: components["schemas"]["SessionState"];
         };
-        /** @enum {string} */
-        SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "start-blocked" | "stopped" | "working" | "starting" | "turn-ended" | "job-done";
-        LandingWork: {
-            worktree: string;
-            sessionId: string | null;
-            /** @enum {string} */
-            step: "waiting" | "merging" | "conflict" | "merged" | "later";
-            commit: {
-                sha: string;
-                subject: string;
-                /** Format: date-time */
-                at: string | null;
-            } | null;
-            reason: string | null;
-        };
-        LandingRelease: {
-            sha: string;
-            version: string;
-            /** Format: date-time */
-            at: string | null;
-        } | null;
-        SessionWait: {
-            stamp: string;
-            /** @enum {string} */
-            kind: "question" | "permission";
-            agentId: string | null;
-            /** Format: date-time */
-            at: string;
-            isWaiting: boolean;
-            /** Format: date-time */
-            waitUntil: string | null;
-            isRead: boolean;
-            questions: {
-                question: string;
-                header: string | null;
-                options: {
-                    label: string;
-                    description: string | null;
-                }[];
-                multiSelect: boolean;
-            }[] | null;
-            toolName: string | null;
-            summary: string | null;
-            description: string | null;
-        };
-        /** @enum {string} */
-        CloseBlocker: "not-done" | "pending-commit" | "question" | "dirty-files" | "background-tasks" | "subagents";
-        Usage: {
-            calls: number;
-            tokens: components["schemas"]["Tokens"];
-            byModel: {
-                model: string;
-                calls: number;
-                tokens: components["schemas"]["Tokens"];
-            }[];
-        } | null;
-        Tokens: {
-            input: number;
-            cacheRead: number;
-            cacheWrite: number;
-            output: number;
-        };
         RunUsage: {
             calls: number;
             tokens: components["schemas"]["Tokens"];
@@ -5493,46 +5725,6 @@ export interface components {
             settled: boolean;
             partial: boolean;
         } | null;
-        /** @enum {string|null} */
-        ReplyBlock: "archived" | "cli_off" | "working" | "waiting" | "held" | "replied" | "gone" | null;
-        Project: {
-            id: string;
-            name: string;
-            branch: string | null;
-            changedCount: number | null;
-        };
-        InstalledPlugin: {
-            /** @enum {string} */
-            name: "selo-flow" | "selo-feed";
-            versions: string[];
-        };
-        Agent: {
-            projectId: string;
-            targetId: string;
-            kind: components["schemas"]["AgentKind"];
-            sessionId: string | null;
-            isEnabled: boolean;
-            model: components["schemas"]["AgentModel"];
-            pendingProposals: number;
-            lastRecette: {
-                /** @enum {string} */
-                mode: "targeted" | "free";
-                request: string | null;
-                /** Format: date-time */
-                launchedAt: string;
-                /** @enum {string} */
-                state: "running" | "reported" | "no-report";
-                counts: {
-                    passed: number;
-                    failed: number;
-                    blocked: number;
-                } | null;
-            } | null;
-        };
-        /** @enum {string} */
-        AgentKind: "bugMonitor" | "devAgent" | "researcher" | "qaTester";
-        /** @enum {string|null} */
-        AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
         QueuedReplies: {
             items: components["schemas"]["QueuedReply"][];
         };
@@ -6115,6 +6307,7 @@ export interface components {
             ticketModel: components["schemas"]["TicketModel"];
             forceFastlane: boolean;
             sounds: components["schemas"]["SoundSettings"];
+            archivedDays: number;
         };
         /** @enum {string} */
         TicketModel: "haiku" | "sonnet";
@@ -6206,6 +6399,7 @@ export interface components {
                 ticketModel?: components["schemas"]["TicketModel"];
                 forceFastlane?: boolean;
                 sounds?: components["schemas"]["SoundSettings"];
+                archivedDays?: number;
             };
         };
         StatsResponse: {

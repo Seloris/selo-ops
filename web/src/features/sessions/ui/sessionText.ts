@@ -35,19 +35,17 @@ function flowLabel(s: Pick<Session, "flow" | "mode" | "isOrchestrator" | "isBugM
 }
 
 // `session` BR-22: a fastlane in its iterate mode runs its loop until its end's first mark past `code` (`tests` first).
+// The list's rows hold no trail (`session` BR-64): the API says whether the session is in its loop (`isIterating`).
 export const LOOP_SUBSTEPS: ReadonlySet<string | null> = new Set([null, "code"]);
 
-export const isIterating = (s: Pick<Session, "mode" | "substep" | "trail">): boolean =>
-  s.mode === "iterate" && LOOP_SUBSTEPS.has(s.substep) && s.trail.every((e) => LOOP_SUBSTEPS.has(e.substep));
-
-type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "isLanding" | "flow" | "skill" | "mode" | "substep" | "trail">;
+type WorkOf = Pick<Session, "isOutsideSelo" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "isLanding" | "flow" | "skill" | "mode" | "substep" | "isIterating">;
 
 // `session` BR-22: the run's flow, then the skill running when it is another, or « itération » in a fastlane's loop;
 // a session outside selo (`session` BR-12) reads « hors selo ».
 export function workLabel(s: WorkOf): string {
   if (s.isOutsideSelo) return t("sessions.lane.outside");
   const flow = flowLabel(s);
-  if (isIterating(s)) return `${flow} › ${t("sessions.lane.iterate")}`;
+  if (s.isIterating) return `${flow} › ${t("sessions.lane.iterate")}`;
   return s.skill && s.skill !== s.flow ? `${flow} › ${s.skill}` : flow;
 }
 
@@ -66,7 +64,7 @@ export function laneColor(s: WorkOf): string | undefined {
   if (s.isRecette) return "var(--qa-agent)";
   if (s.isOrchestrator) return "var(--lane-pilot)";
   if (s.isLanding) return "var(--lane-landing)";
-  if (isIterating(s)) return "var(--lane-iterate)";
+  if (s.isIterating) return "var(--lane-iterate)";
   if (s.skill === "mockup") return "var(--lane-mockup)";
   return LANES.has(s.flow) ? `var(--lane-${s.flow})` : undefined;
 }

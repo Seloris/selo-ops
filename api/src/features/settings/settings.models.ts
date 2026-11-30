@@ -35,3 +35,7 @@ export const DEFAULT_SOUNDS: SoundSettings = {
   quiet: false,
 };
 export const soundsOf = (stored: unknown): SoundSettings => soundsSchema.safeParse(stored).data ?? DEFAULT_SOUNDS;
+// `settings` BR-18: « Archivées récentes », the whole days an archived session stays in the sessions' list, 3 while never set.
+export const ARCHIVED_DAYS_KEY = "archivedDays";
+export const archivedDaysSchema = z.number().int().min(0).max(365);
+export const archivedDaysOf = (stored: unknown): number => archivedDaysSchema.safeParse(stored).data ?? 3;

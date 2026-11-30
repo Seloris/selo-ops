@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionLinks, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildRun, buildRunningStatusFile, buildSessionFile, buildStatusFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -30,7 +30,7 @@ describe("CLI sessions", () => {
   const list = async () => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    return sessionsResponseSchema.parse(res.body);
+    return sessionsListSchema.parse(res.body);
   };
   const only = async (): Promise<Session> => {
     const { sessions } = await list();

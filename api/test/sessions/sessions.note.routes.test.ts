@@ -1,7 +1,7 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionNotes } from "../../src/features/sessions/sessions.table.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildRun, buildRunningStatusFile, buildSessionFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -19,7 +19,7 @@ describe("session note routes", () => {
 
   const only = async (): Promise<Session> => {
     const res = await request(ctx.app).get("/v1/sessions");
-    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const { sessions } = sessionsListSchema.parse(res.body);
     expect(sessions).toHaveLength(1);
     return sessions[0];
   };

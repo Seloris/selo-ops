@@ -7,7 +7,7 @@ import { Fragment, useId, useState, type ComponentProps, type CSSProperties, typ
 import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, stateOf, worktreeOf, type LandingLine, type Session } from "../data/sessionView.ts";
+import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, stateOf, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
 import { panelTabsOf, shownPanelTab, type DetailSection, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { LandingProgressBody, LandingTimeline } from "./LandingWorks.tsx";
 import { landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
@@ -97,7 +97,7 @@ export function SessionDetail({
   narrowTab: NarrowTab;
   onNarrowTab: (tab: NarrowTab) => void;
   between: ReactNode;
-  session: Session;
+  session: FullSession;
   projectName: string;
   // FR-66: the model a new session takes, « Modèle des sessions » (`settings` BR-11), worded.
   newSessionModel: string;

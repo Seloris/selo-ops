@@ -19,7 +19,7 @@ import { linksOf } from "./ticketSessions.ts";
 import { sizeBadge, SIZES, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
 
-type Session = components["schemas"]["Session"];
+type Session = components["schemas"]["SessionRow"];
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
 const TRACK: readonly TicketStatus[] = ["new", "accepted", "in_progress", "ready", "done"];
 const sessionLink = (id: string) => `/?session=${encodeURIComponent(id)}`;

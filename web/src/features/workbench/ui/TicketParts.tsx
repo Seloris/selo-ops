@@ -10,7 +10,7 @@ import type { Ticket, TicketType } from "./board.ts";
 import type { TicketSessionLink } from "./ticketSessions.ts";
 import styles from "./Tickets.module.css";
 
-type Session = components["schemas"]["Session"];
+type Session = components["schemas"]["SessionRow"];
 
 // `workbench` FR-43: a ticket's type read first, its icon and name in its own token.
 export const TYPE_COLOR: Record<TicketType, string> = { dev: "var(--wi-dev)", idea: "var(--wi-idea)", bug: "var(--wi-bug)" };

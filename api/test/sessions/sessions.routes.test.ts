@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BUG_EVENTS_TITLE } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { apiUrlPromptOf, EVENTS_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { olderArchivedSchema, sessionSchema, sessionsListSchema, type Session, type SessionRow } from "../../src/features/sessions/sessions.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildSessionFile, buildStatusFile } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -26,12 +26,19 @@ describe("sessions routes", () => {
   const list = async () => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    return sessionsResponseSchema.parse(res.body);
+    return sessionsListSchema.parse(res.body);
   };
-  const only = async (): Promise<Session> => {
+  const only = async (): Promise<SessionRow> => {
     const { sessions } = await list();
     expect(sessions).toHaveLength(1);
-    return sessions[0];
+    return sessions[0]!;
+  };
+  // `session` BR-64: the only session whole, as its detail reads it.
+  const whole = async (): Promise<Session> => {
+    const { id } = await only();
+    const res = await request(ctx.app).get(`/v1/sessions/${id}`);
+    expect(res.status).toBe(200);
+    return sessionSchema.parse(res.body);
   };
 
   describe("GET /v1/sessions", () => {
@@ -40,7 +47,7 @@ describe("sessions routes", () => {
       const body = await list();
 
       // Assert
-      expect(body).toEqual({ sessions: [], projects: [], plugins: [] });
+      expect(body).toEqual({ sessions: [], projects: [], plugins: [], agents: [], olderArchived: [] });
     });
 
     it.each([
@@ -296,7 +303,7 @@ describe("sessions routes", () => {
       ctx.seed.session(buildSessionFile({ current: main, runs: [runner, main, old] }));
 
       // Act
-      const session = await only();
+      const session = await whole();
 
       // Assert
       expect(session.subagents).toEqual([
@@ -438,7 +445,7 @@ describe("sessions routes", () => {
       ctx.seed.session(buildSessionFile({ transcriptPath, current, runs: [first, current] }));
 
       // Act
-      const session = await only();
+      const session = await whole();
 
       // Assert
       expect(session.isRequestImage).toBe(true);
@@ -453,7 +460,7 @@ describe("sessions routes", () => {
       ctx.seed.session(buildSessionFile({ transcriptPath, current, runs: [current] }));
 
       // Act
-      const session = await only();
+      const session = await whole();
 
       // Assert
       expect(session).toMatchObject({ request: "Message de la session « sibling » : Add the level", isRequestImage: false });
@@ -472,7 +479,7 @@ Selo Ops' events: the states your child sessions entered`;
       ctx.seed.session(buildSessionFile({ current, runs }));
 
       // Act
-      const session = await only();
+      const session = await whole();
 
       // Assert
       expect(session.request).toBe("Ajoute aussi le footer");
@@ -955,6 +962,92 @@ Selo Ops' events`;
 
       // Assert
       expect(res.status).toBe(404);
+    });
+  });
+
+  // `session` BR-64, `settings` BR-18: the list sends rows, the older archived sessions apart, each session whole on its own.
+  describe("the list's weight", () => {
+    const archiveAt = async (id: string, iso: string) => {
+      ctx.clock.set(iso);
+      expect((await request(ctx.app).put(`/v1/sessions/${id}/archive`)).status).toBe(204);
+    };
+
+    it("sends each session without its runs, trail and subagents, and whole from GET /v1/sessions/:id", async () => {
+      // Arrange
+      const main = buildRun({ since: "2026-01-01T10:00:00.000Z" });
+      const runner = buildRun({ agentId: "a-1", request: "selo-flow:runner", since: "2026-01-01T10:05:00.000Z", phase: "working" });
+      ctx.seed.session(buildSessionFile({ sessionId: "s1", current: main, runs: [runner, main] }));
+
+      // Act
+      const raw = (await request(ctx.app).get("/v1/sessions")).body as { sessions: Record<string, unknown>[] };
+      const row = await only();
+      const session = await whole();
+
+      // Assert: on the raw body, the schema's parse dropping unknown keys
+      for (const key of ["runs", "isRunListCut", "runUsage", "subagents", "trail", "isTrailCut"]) expect(raw.sessions[0]).not.toHaveProperty(key);
+      expect(session).toMatchObject({ ...row, subagents: [expect.objectContaining({ type: "selo-flow:runner" })] });
+      expect(session.runs).toHaveLength(1);
+    });
+
+    // `session` BR-22: what the row's « itération » reads now that the trail stays out of the list.
+    it("says a fastlane in its iterate mode iterates until its run's first mark past `code`", async () => {
+      // Arrange
+      const entry = (substep: string | null) => ({ at: "2026-01-01T10:00:00.000Z", skill: "fastlane", step: null, substep, phase: "working" as const });
+      ctx.seed.session(buildSessionFile({ sessionId: "s-loop", current: buildRun({ mode: "iterate", substep: "code", trail: [entry(null), entry("code")] }) }));
+      ctx.seed.session(buildSessionFile({ sessionId: "s-past", current: buildRun({ mode: "iterate", substep: "code", trail: [entry("code"), entry("tests"), entry("code")] }) }));
+
+      // Act
+      const { sessions } = await list();
+
+      // Assert
+      expect(Object.fromEntries(sessions.map((s) => [s.id, s.isIterating]))).toEqual({ "s-loop": true, "s-past": false });
+    });
+
+    it("returns 404 for a session the list does not hold", async () => {
+      // Act
+      const res = await request(ctx.app).get("/v1/sessions/nope");
+
+      // Assert
+      expect(res.status).toBe(404);
+    });
+
+    it("leaves out the sessions archived more than 3 days ago, counted per project, and gives them from GET /v1/sessions/archived", async () => {
+      // Arrange
+      ctx.seed.session(buildSessionFile({ sessionId: "s-old", current: buildRun({ phase: "turn-ended" }) }));
+      ctx.seed.session(buildSessionFile({ sessionId: "s-recent", current: buildRun({ phase: "turn-ended" }) }));
+      ctx.seed.session(buildSessionFile({ sessionId: "s-open", current: buildRun({ phase: "turn-ended" }) }));
+      await archiveAt("s-old", "2026-03-01T08:00:00.000Z");
+      await archiveAt("s-recent", "2026-03-02T09:00:00.000Z");
+      ctx.clock.set("2026-03-05T08:30:00.000Z");
+
+      // Act
+      const body = await list();
+      const older = await request(ctx.app).get("/v1/sessions/archived");
+
+      // Assert
+      expect(body.sessions.map((s) => s.id).sort()).toEqual(["s-open", "s-recent"]);
+      expect(body.olderArchived).toEqual([{ projectId: body.sessions[0]!.projectId, count: 1 }]);
+      expect(older.status).toBe(200);
+      expect(olderArchivedSchema.parse(older.body).sessions.map((s) => s.id)).toEqual(["s-old"]);
+      expect((await request(ctx.app).get("/v1/sessions/s-old")).body).toMatchObject({ id: "s-old", isArchived: true });
+    });
+
+    it("keeps the archived sessions of the days « Archivées récentes » says", async () => {
+      // Arrange
+      ctx.seed.session(buildSessionFile({ sessionId: "s-old", current: buildRun({ phase: "turn-ended" }) }));
+      await archiveAt("s-old", "2026-03-01T08:00:00.000Z");
+      ctx.clock.set("2026-03-05T08:30:00.000Z");
+      expect((await request(ctx.app).patch("/v1/settings").send({ seloOps: { archivedDays: 7 } })).status).toBe(200);
+
+      // Act
+      const kept = await list();
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { archivedDays: 0 } });
+      const none = await list();
+
+      // Assert
+      expect(kept.sessions.map((s) => s.id)).toEqual(["s-old"]);
+      expect(kept.olderArchived).toEqual([]);
+      expect(none.sessions).toEqual([]);
     });
   });
 });

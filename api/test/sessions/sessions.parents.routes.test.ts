@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionArchives, sessionConsultations, sessionLandings, sessionParents, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
 import { createTestContext, LAUNCHED_SESSION_ID, API_URL } from "../setup.js";
 
@@ -38,7 +38,7 @@ describe("sub-sessions", () => {
   const list = async (): Promise<Session[]> => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    return sessionsResponseSchema.parse(res.body).sessions;
+    return sessionsListSchema.parse(res.body).sessions;
   };
   const listed = async (id: string) => (await list()).find((s) => s.id === id);
   // The launched session as the export then sees it.

@@ -48,6 +48,8 @@ export interface SettingsChoices {
   dashboardShortcut: string;
   // app FR-32: « Sons » (`settings` BR-17), saved whole.
   sounds: SeloOpsSettings["sounds"];
+  // app FR-34: « Archivées récentes » as typed (`settings` BR-18).
+  archivedDays: string;
 }
 
 export const WHISPER_PATHS = ["whisperProgram", "whisperModel"] as const;
@@ -95,6 +97,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     switchShortcut: shortcutOf(seloOps.switchShortcut),
     dashboardShortcut: shortcutOf(seloOps.dashboardShortcut, DEFAULT_DASHBOARD_SHORTCUT),
     sounds: seloOps.sounds,
+    archivedDays: String(seloOps.archivedDays),
   };
 }
 
@@ -121,6 +124,12 @@ export function presetModel(preset: string, role: Role, catalog: Catalog): strin
 export function roleModel(choices: SettingsChoices, role: Role, catalog: Catalog): { model: string; isCustom: boolean } {
   const pinned = choices.roles[role];
   return pinned !== "" ? { model: pinned, isCustom: true } : { model: presetModel(choices.preset, role, catalog), isCustom: false };
+}
+
+// `settings` BR-18: « Archivées récentes » as typed, read as whole days from 0 to 365, null otherwise.
+export function archivedDaysOf(typed: string): number | null {
+  const days = /^\d{1,3}$/.test(typed.trim()) ? Number(typed.trim()) : NaN;
+  return days <= 365 ? days : null;
 }
 
 // `settings` BR-03: only the settings whose choice moved; a default choice removes its key (null).
@@ -154,6 +163,9 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   if (current.dashboardShortcut !== initial.dashboardShortcut) seloOps.dashboardShortcut = current.dashboardShortcut === DEFAULT_DASHBOARD_SHORTCUT ? null : current.dashboardShortcut;
   // `settings` BR-17: sent whole once any of its choices moved.
   if (JSON.stringify(current.sounds) !== JSON.stringify(initial.sounds)) seloOps.sounds = current.sounds;
+  // `settings` BR-18: saved once it reads as whole days from 0 to 365, else left as it was.
+  const days = archivedDaysOf(current.archivedDays);
+  if (days !== null && days !== archivedDaysOf(initial.archivedDays)) seloOps.archivedDays = days;
   if (Object.keys(seloOps).length > 0) changes.seloOps = seloOps;
   return changes as SettingChanges;
 }

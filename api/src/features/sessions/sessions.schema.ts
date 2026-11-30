@@ -160,6 +160,8 @@ export const sessionSchema = z
     skill: z.string().nullable(),
     // `session` BR-22: `iterate` for a fastlane run in its iterate mode, `autonomous` for an autonomous pilot, else null.
     mode: z.string().nullable(),
+    // `session` BR-22: a fastlane in its iterate mode still in its loop (no mark past `code` in the current run).
+    isIterating: z.boolean(),
     // sessions-live FR-41: the current run's history, oldest first; empty outside selo and before the run's first change.
     trail: z.array(trailEntrySchema),
     // True once the export dropped the trail's oldest entries.
@@ -345,7 +347,19 @@ export const agentSchema = z
       .nullable(),
   })
   .meta({ id: "Agent" });
-export const sessionsListSchema = sessionsResponseSchema.extend({ agents: z.array(agentSchema) });
+// `session` BR-64: a session as the list sends it, without what only its detail shows (its runs, trail and subagents,
+// read by `GET /v1/sessions/{id}`).
+export const SESSION_DETAIL_ONLY = { runs: true, isRunListCut: true, runUsage: true, subagents: true, trail: true, isTrailCut: true } as const;
+export const sessionRowSchema = sessionSchema.omit(SESSION_DETAIL_ONLY).meta({ id: "SessionRow" });
+export const sessionsListSchema = sessionsResponseSchema.extend({
+  sessions: z.array(sessionRowSchema),
+  agents: z.array(agentSchema),
+  // `session` BR-64: per project, the archived sessions older than « Archivées récentes » (`settings` BR-18), left out.
+  olderArchived: z.array(z.object({ projectId: z.string(), count: z.number().int().positive() })),
+});
+export const olderArchivedSchema = z.object({ sessions: z.array(sessionRowSchema) }).meta({ id: "OlderArchivedSessions" });
+export type SessionRow = z.infer<typeof sessionRowSchema>;
+export type SessionsList = Omit<z.infer<typeof sessionsListSchema>, "agents">;
 export type Agent = z.infer<typeof agentSchema>;
 export type AgentKind = z.infer<typeof agentKindSchema>;
 export const agentParamsSchema = z.object({ id: z.string().min(1), kind: agentKindSchema });
@@ -554,6 +568,24 @@ registry.registerPath({
   summary: "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
   responses: {
     200: { description: "The sessions, projects and each project's agents", content: { "application/json": { schema: sessionsListSchema } } },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/sessions/archived",
+  summary: "The archived sessions older than « Archivées récentes », left out of GET /v1/sessions, read when « Archivées » is unfolded",
+  responses: { 200: { description: "Those sessions, as the list sends them", content: { "application/json": { schema: olderArchivedSchema } } } },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/sessions/{id}",
+  summary: "One session whole, its runs, trail and subagents included, archived or not",
+  request: { params: sessionParamsSchema },
+  responses: {
+    200: { description: "The session", content: { "application/json": { schema: sessionSchema } } },
+    404: problem("No such session"),
   },
 });
 

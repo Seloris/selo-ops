@@ -1,6 +1,6 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { buildRunningStatusFile, buildSessionFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -22,7 +22,7 @@ describe("sessions writer and plugin versions", () => {
   const list = async () => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    return sessionsResponseSchema.parse(res.body);
+    return sessionsListSchema.parse(res.body);
   };
 
   describe("GET /v1/sessions", () => {
@@ -105,7 +105,7 @@ describe("sessions writer and plugin versions", () => {
 
       // Assert
       expect(res.status).toBe(200);
-      expect(sessionsResponseSchema.parse(res.body).plugins).toEqual([]);
+      expect(sessionsListSchema.parse(res.body).plugins).toEqual([]);
     });
 
     it("skips an entry with no version and keeps the others", async () => {

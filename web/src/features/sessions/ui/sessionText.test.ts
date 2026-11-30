@@ -48,9 +48,8 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     worktreeState: null,
     flow: "free",
     skill: null,
-    trail: [],
-    isTrailCut: false,
     mode: null,
+    isIterating: false,
     request: "Fix the build",
     isRequestCut: false,
     isRequestImage: false,
@@ -96,13 +95,9 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     effort: null,
     permissionMode: null,
     blockers: [],
-    subagents: [],
     usage: null,
-    runUsage: null,
     contextTokens: null,
     autoCompactWindow: null,
-    runs: [],
-    isRunListCut: false,
     touchedFiles: [],
     desktopLink: null,
     origin: null,
@@ -685,15 +680,12 @@ describe("workLabel", () => {
     expect(workLabel(buildSession({ flow, skill }))).toBe(label);
   });
 
-  const entry = (substep: string | null) => ({ at: "2026-10-24T09:00:00.000Z", skill: "fastlane", step: null, substep, phase: "working" as const });
-
+  // `session` BR-22, BR-64: the API says whether the fastlane is still in its loop.
   it.each([
-    [null, [], "fastlane › itération"],
-    ["code", [entry(null), entry("code")], "fastlane › itération"],
-    ["tests", [entry("code"), entry("tests")], "fastlane"],
-    ["code", [entry("code"), entry("tests"), entry("code")], "fastlane"],
-  ] as const)("reads an iterate fastlane at substep %s, trail %j, as « %s »", (substep, trail, label) => {
-    expect(workLabel(buildSession({ flow: "fastlane", skill: "fastlane", mode: "iterate", substep, trail: [...trail] }))).toBe(label);
+    [true, "fastlane › itération"],
+    [false, "fastlane"],
+  ] as const)("reads an iterate fastlane whose loop goes on: %s, as « %s »", (isIterating, label) => {
+    expect(workLabel(buildSession({ flow: "fastlane", skill: "fastlane", mode: "iterate", substep: "code", isIterating }))).toBe(label);
   });
 
   it("reads an autonomous pilot as « pilot autonome », its skill after it", () => {
@@ -746,7 +738,7 @@ describe("laneColor", () => {
 
   it("takes the flow's token for a mockup and a fastlane's iterate loop", () => {
     expect(laneColor(buildSession({ flow: "free", skill: "mockup" }))).toBe("var(--lane-mockup)");
-    expect(laneColor(buildSession({ flow: "fastlane", mode: "iterate", substep: "code" }))).toBe("var(--lane-iterate)");
+    expect(laneColor(buildSession({ flow: "fastlane", mode: "iterate", substep: "code", isIterating: true }))).toBe("var(--lane-iterate)");
     expect(laneColor(buildSession({ flow: "fastlane", mode: "iterate", substep: "review" }))).toBe("var(--lane-fastlane)");
   });
 });

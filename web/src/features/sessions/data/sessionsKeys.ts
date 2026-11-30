@@ -1,6 +1,9 @@
 export const sessionsKeys = {
   all: ["sessions"] as const,
   list: () => [...sessionsKeys.all, "list"] as const,
+  // `session` BR-64: under the list's key, so that what refreshes the list refreshes them too.
+  olderArchived: () => [...sessionsKeys.list(), "olderArchived"] as const,
+  session: (id: string) => [...sessionsKeys.list(), "session", id] as const,
   // sessions-live FR-118: the projects' logos, the same on every device.
   logos: () => [...sessionsKeys.all, "logos"] as const,
   usage: () => [...sessionsKeys.all, "usage"] as const,

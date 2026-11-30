@@ -4,7 +4,7 @@ import { LaunchError } from "../../src/features/launches/launches.launcher.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionLinks, sessionStops } from "../../src/features/sessions/sessions.table.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
@@ -36,7 +36,7 @@ describe("POST /v1/sessions/:id/reply", () => {
   const only = async (): Promise<Session> => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const { sessions } = sessionsListSchema.parse(res.body);
     expect(sessions).toHaveLength(1);
     return sessions[0];
   };

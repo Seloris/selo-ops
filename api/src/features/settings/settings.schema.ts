@@ -3,7 +3,7 @@ import { z } from "zod";
 import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { projectParamsSchema } from "../projects/projects.schema.js";
-import { agentModelSchema, launchModelSchema, MODELS, soundsSchema, ticketModelSchema } from "./settings.models.js";
+import { agentModelSchema, archivedDaysSchema, launchModelSchema, MODELS, soundsSchema, ticketModelSchema } from "./settings.models.js";
 
 // Copied from the selo plugin's scripts/manifest.mjs (PRESETS, ROLES): keep in step with it (`settings` BR-02).
 export const PRESETS = {
@@ -78,6 +78,8 @@ export const seloOpsSettingsSchema = z
     forceFastlane: z.boolean(),
     // `settings` BR-17: « Sons », the defaults while never set.
     sounds: soundsSchema,
+    // `settings` BR-18: « Archivées récentes », 3 while never set.
+    archivedDays: archivedDaysSchema,
   })
   .meta({ id: "SeloOpsSettings" });
 
@@ -128,7 +130,7 @@ export const settingChangesSchema = z
     SELO_SINGLE_COMMIT: change(z.literal("on")),
     SELO_MODE: change(z.enum(MODES).exclude(["manual"])),
     SELO_QUESTIONS: change(z.enum(QUESTIONS).exclude(["all"])),
-    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional(), sounds: soundsSchema.optional() }).optional(),
+    seloOps: z.strictObject({ cliLaunch: z.boolean().optional(), bugMonitor: z.boolean().optional(), phone: z.boolean().optional(), whisperProgram: pathChange, whisperModel: pathChange, sessionModel: launchModelSchema.optional(), orchestratorModel: agentModelSchema.optional(), switchShortcut: shortcutChange("Ctrl+Tab"), dashboardShortcut: shortcutChange("Ctrl+D"), ticketModel: ticketModelSchema.optional(), forceFastlane: z.boolean().optional(), sounds: soundsSchema.optional(), archivedDays: archivedDaysSchema.optional() }).optional(),
   })
   .meta({ id: "SeloSettingChanges" });
 

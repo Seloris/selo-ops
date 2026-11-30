@@ -30,6 +30,9 @@ import { FocusIcon, OpenIcon } from "../../../shared/ui/icons.tsx";
 import { Toast, type ToastTone } from "../../../shared/ui/Toast.tsx";
 import {
   archivedSessions,
+  fullOf,
+  olderArchivedCount,
+  withOlderArchived,
   closedSessions,
   countsOf,
   groupSessions,
@@ -58,6 +61,8 @@ import { useUsageQuotasQuery } from "../data/useUsageQuotasQuery.ts";
 import { useArchiveSessionsMutation } from "../data/useArchiveSessionsMutation.ts";
 import { useProjectLogosQuery } from "../data/useProjectLogosQuery.ts";
 import { useSaveProjectLogoMutation } from "../data/useSaveProjectLogoMutation.ts";
+import { useOlderArchivedQuery } from "../data/useOlderArchivedQuery.ts";
+import { useSessionQuery } from "../data/useSessionQuery.ts";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
 import { useConversationQuery } from "../data/useConversationQuery.ts";
@@ -341,7 +346,10 @@ export function SessionsLivePage() {
   const clampedList = (width: number) => clampColumns(width, sideWidth, workWidth()).list;
   const clampedSide = (width: number) => (isFullscreen ? clampColumns(MIN_LIST_COLUMN, width, workWidth() + MIN_LIST_COLUMN + GRIP_COLUMN) : clampColumns(listWidth, width, workWidth())).side;
 
-  const sessions = useMemo(() => withLocalNextLaunches(query.data?.sessions ?? [], localLaunches), [query.data, localLaunches]);
+  // sessions-live FR-17, `session` BR-64: the older archived sessions join the list while « Archivées » is unfolded.
+  const olderArchived = useOlderArchivedQuery(isArchivedOpen);
+  const olderShown = isArchivedOpen ? olderArchived.data : undefined;
+  const sessions = useMemo(() => withLocalNextLaunches(withOlderArchived(query.data?.sessions ?? [], olderShown ?? []), localLaunches), [query.data, olderShown, localLaunches]);
   const projects = useMemo(() => query.data?.projects ?? [], [query.data]);
   const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
@@ -350,7 +358,11 @@ export function SessionsLivePage() {
   const saveLogo = useSaveProjectLogoMutation();
   const logos = logosQuery.data;
   const projectLogo = useCallback((id: string) => <LogoTile logo={logoOf(projectName(id), logos?.[id])} size="xs" name={projectName(id)} />, [logos, projectName]);
-  const selected = sessions.find((s) => s.id === selectedId) ?? null;
+  // `session` BR-64: the selected session whole, its runs, trail and subagents read apart from the list; an older archived
+  // one, opened from a link while « Archivées » is folded, from that read alone.
+  const wholeSelected = useSessionQuery(selectedId ?? "");
+  const selected = sessions.find((s) => s.id === selectedId) ?? wholeSelected.data ?? null;
+  const selectedFull = selected === null ? null : fullOf(selected, wholeSelected.data);
   // sessions-live FR-144, `session` BR-58: what « Archiver le merge » takes, for a landing session.
   const mergedOfSelected = selected?.isLanding ? mergedSessionsOf(sessions, flags.isPinned, selected) : [];
   // sessions-live FR-130: the researcher whose panel shows in the detail's place, while no session does.
@@ -412,8 +424,8 @@ export function SessionsLivePage() {
   );
   // sessions-live FR-41: the earlier prompts' history, read while « Déroulé de la session » is unfolded.
   const isTrailUnfolded = !folded.includes("trail");
-  const latestRun = selected?.runs[selected.runs.length - 1]?.since ?? "";
-  const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selected !== null && !selected.isOutsideSelo && selected.runs.length > 1 && isTrailUnfolded);
+  const latestRun = selectedFull?.runs[selectedFull.runs.length - 1]?.since ?? "";
+  const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selectedFull !== null && !selectedFull.isOutsideSelo && selectedFull.runs.length > 1 && isTrailUnfolded);
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
   // sessions-live FR-68: the transcript is read while its tab shows (a launch not yet seen by the export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", shownTab === "conversation");
@@ -1037,7 +1049,9 @@ export function SessionsLivePage() {
   // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
   const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));
   const archived = archivedSessions(sessions, filters, projectsById, shownIds);
-  const hasArchives = sessions.some((s) => s.isArchived);
+  // `session` BR-64: the older archived sessions count until they are read.
+  const archivedTotal = archived.length + (olderShown === undefined ? olderArchivedCount(query.data?.olderArchived ?? [], filters) : 0);
+  const hasArchives = sessions.some((s) => s.isArchived) || (query.data?.olderArchived.length ?? 0) > 0;
   // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight;
   // FR-91: the rows a fold leaves, and in Cards the cards alone, a sub-session being a line of its parent's card.
   const shownOf = (nested: Nested) => (isCards ? nested.sessions.filter((s) => (nested.nodes.get(s.id)?.depth ?? 0) === 0) : unfoldedSessions(nested, foldedIds));
@@ -1476,7 +1490,7 @@ export function SessionsLivePage() {
                   <SessionGroup
                     isMuted
                     isFlat={!isArchivedOpen || archived.length === 0}
-                    header={<ArchivedToggle count={archived.length} isOpen={isArchivedOpen} onToggle={() => setArchivedOpen((o) => !o)} />}
+                    header={<ArchivedToggle count={archivedTotal} isOpen={isArchivedOpen} onToggle={() => setArchivedOpen((o) => !o)} />}
                   >
                     {isArchivedOpen && archived.length > 0 && renderSessions({ sessions: archived, nodes: new Map() }, true, true)}
                   </SessionGroup>
@@ -1569,7 +1583,7 @@ export function SessionsLivePage() {
             narrowTab={narrowTab}
             onNarrowTab={setNarrowTab}
             between={sideGrip}
-            session={selected}
+            session={fullOf(selected, wholeSelected.data)}
             projectName={projectName(selected.projectId)}
             newSessionModel={newSessionModel}
             now={now}

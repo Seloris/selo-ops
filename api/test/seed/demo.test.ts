@@ -9,7 +9,7 @@ import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
 import { landedPrDetailSchema, landedPrsResponseSchema, prFilesResponseSchema, projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/qa.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
-import { conversationSchema, fileDiffSchema, sessionScreenSchema, sessionsListSchema, sessionsResponseSchema } from "../../src/features/sessions/sessions.schema.js";
+import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionScreenSchema, sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
 import { statsResponseSchema } from "../../src/features/stats/stats.schema.js";
 import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
@@ -48,7 +48,7 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Act
     const { bugs, skippedFiles, isCliLaunchOn, seloOpsProject } = bugsResponseSchema.parse((await request(app).get("/v1/bugs").expect(200)).body);
-    const sessions = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body).sessions;
+    const sessions = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body).sessions;
     const sessionIds = new Set(sessions.map((s) => s.id));
 
     // Assert
@@ -96,7 +96,7 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Assert
     expect(res.status).toBe(200);
-    const waiting = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.state === "awaiting-permission" && !s.waits.some((w) => w.isWaiting));
+    const waiting = sessionsListSchema.parse(res.body).sessions.filter((s) => s.state === "awaiting-permission" && !s.waits.some((w) => w.isWaiting));
     expect(waiting).toHaveLength(1);
     expect(waiting[0]).toMatchObject({ isOutsideSelo: false, flow: "pilot", skill: "fastlane", permissionTool: expect.stringMatching(/\S/) });
   });
@@ -107,7 +107,7 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Act
     const remote = await request(app).get("/v1/remote");
-    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
     const waits = sessions.flatMap((s) => s.waits);
 
     // Assert
@@ -125,6 +125,21 @@ describe("demo", { timeout: 30_000 }, () => {
     expect((await request(app).post(`/v1/sessions/${session!.id}/waits/${single!.stamp}/answer`).send(body)).status).toBe(409);
   });
 
+  // `session` BR-64: « Archivées » loads one older archived session on demand.
+  it("holds sessions archived more than 3 days ago, out of the list, counted and given apart", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const list = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
+    const older = olderArchivedSchema.parse((await request(app).get("/v1/sessions/archived")).body);
+
+    // Assert
+    expect(older.sessions.length).toBeGreaterThan(0);
+    expect(list.sessions.some((s) => older.sessions.some((o) => o.id === s.id))).toBe(false);
+    expect(list.olderArchived.reduce((sum, p) => sum + p.count, 0)).toBe(older.sessions.length);
+  });
+
   it("shows every case of usage the browser test needs", async () => {
     // Arrange
     const app = await demoApp();
@@ -133,7 +148,9 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions");
 
     // Assert
-    const sessions = sessionsResponseSchema.parse(res.body).sessions.filter((s) => !s.isOutsideSelo);
+    const rows = sessionsListSchema.parse(res.body).sessions.filter((s) => !s.isOutsideSelo);
+    // `session` BR-64: each session whole, as its detail reads it.
+    const sessions = await Promise.all(rows.map(async (s) => sessionSchema.parse((await request(app).get(`/v1/sessions/${s.id}`)).body)));
     const runs = sessions.flatMap((s) => (s.runUsage ? [s.runUsage] : []));
     expect(runs.some((r) => !r.settled)).toBe(true);
     expect(runs.some((r) => r.partial)).toBe(true);
@@ -153,7 +170,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions");
 
     // Assert
-    const { sessions, plugins } = sessionsResponseSchema.parse(res.body);
+    const { sessions, plugins } = sessionsListSchema.parse(res.body);
     // A launch not yet seen by the export has no writer (`session` BR-36).
     const exported = sessions.filter((s) => !s.isOutsideSelo && s.flow !== "launch");
     expect(exported.every((s) => s.writtenBy === "2.8.0")).toBe(true);
@@ -171,7 +188,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions");
 
     // Assert
-    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const { sessions } = sessionsListSchema.parse(res.body);
     // A landing session's parent is the session that developed its work (BR-47), no orchestrator.
     const children = sessions.filter((s) => s.parentId !== null && !s.isLanding);
     expect(children).toHaveLength(3);
@@ -186,7 +203,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const app = await demoApp();
 
     // Act
-    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
 
     // Assert
     const train = sessions.find((s) => s.id === "9a4c2e71-3b8d-4f06-a5e9-c1d7b0f38e25");
@@ -204,7 +221,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions");
 
     // Assert
-    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const { sessions } = sessionsListSchema.parse(res.body);
     const orchestrator = sessions.find((s) => s.id === "6f2a4c80-b3d1-4e57-9a08-e5c2d7f13b49");
     expect(orchestrator?.isOrchestrator).toBe(true);
     expect(orchestrator?.isDevAgent).toBe(false);
@@ -218,7 +235,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions");
 
     // Assert
-    const monitors = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.isBugMonitor);
+    const monitors = sessionsListSchema.parse(res.body).sessions.filter((s) => s.isBugMonitor);
     expect(monitors).toHaveLength(1);
     expect(monitors[0]).toMatchObject({ name: "selo-ops/bug-monitor", isArchived: false });
   });
@@ -252,7 +269,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions");
 
     // Assert
-    const runs = sessionsResponseSchema.parse(res.body).sessions.filter((s) => s.name === "Worker Vérificateur");
+    const runs = sessionsListSchema.parse(res.body).sessions.filter((s) => s.name === "Worker Vérificateur");
     expect(runs).toHaveLength(3);
     expect(runs.filter((r) => r.isArchived)).toHaveLength(2);
     expect(JSON.stringify(res.body)).not.toContain("isWorkerRun");
@@ -266,7 +283,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const res = await request(app).get("/v1/sessions");
 
     // Assert
-    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const { sessions } = sessionsListSchema.parse(res.body);
     expect(sessions.some((s) => s.flow === "pilot" && s.mode === null)).toBe(true);
     expect(sessions.some((s) => s.flow === "pilot" && s.mode === "autonomous" && s.skill === "build")).toBe(true);
     expect(sessions.some((s) => s.flow === "autopilot")).toBe(false);
@@ -420,7 +437,7 @@ describe("demo", { timeout: 30_000 }, () => {
     const app = await demoApp();
 
     // Act
-    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
 
     // Assert: the CLI mode stays off in the demo (`bugs` FR-05), so both read it first; the held one takes no reply whatever it.
     expect(sessions.find((s) => s.id === "6e2c9a14-3b7d-4f05-a8c1-d5e0b9f72a36")).toMatchObject({ isClosed: true, canReply: true, replyBlock: "cli_off" });
@@ -429,7 +446,7 @@ describe("demo", { timeout: 30_000 }, () => {
   it("gives the CLI session b81e0c44 and the stuck launch a screen, the frame laid out as plain text, and an App session none", async () => {
     // Arrange
     const app = await demoApp();
-    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
 
     // Act
     const res = await request(app).get("/v1/sessions/b81e0c44-6a2f-4c19-8d3e-5f07a9c2e611/screen");
@@ -448,7 +465,7 @@ describe("demo", { timeout: 30_000 }, () => {
   it("seeds a conversation of over 200 messages with each kind of part, and one for a session outside selo", async () => {
     // Arrange
     const app = await demoApp();
-    const { sessions } = sessionsResponseSchema.parse((await request(app).get("/v1/sessions")).body);
+    const { sessions } = sessionsListSchema.parse((await request(app).get("/v1/sessions")).body);
     const outside = sessions.find((s) => s.isOutsideSelo);
 
     // Act

@@ -1,4 +1,4 @@
-import type { Session } from "../data/sessionView.ts";
+import type { FullSession, Session } from "../data/sessionView.ts";
 import { titleText } from "./sessionText.ts";
 
 export type LandingWork = Session["landingWorks"][number];
@@ -53,7 +53,7 @@ export type LandingEvent =
 // sessions-live FR-158: the landing's start, each worktree's start, its conflict (a wait on the person's answer in the
 // trail while it was the one landing; an event the data does not hold is left out, never guessed), its landing commit or
 // why it was left for later, then a train's release commit and the end, or what is still to come while it runs.
-export function landingTimelineOf(landing: Session, works: readonly WorkView[]): LandingEvent[] {
+export function landingTimelineOf(landing: FullSession, works: readonly WorkView[]): LandingEvent[] {
   const isEnded = isLandingEnded(landing);
   const isTrain = works.length > 1;
   const endEntry = [...landing.trail].reverse().find((e) => e.phase === landing.state);

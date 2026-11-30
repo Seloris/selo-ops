@@ -8,7 +8,7 @@ import type { BackgroundJob } from "../../src/features/launches/launches.launche
 import { BUG_EVENTS_TITLE, BUG_MONITOR_NAME } from "../../src/features/sessions/sessions.bugmonitor.js";
 import { API_URL_TITLE } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { sessionArchives, sessionLinks, sessionNames, sessionParents } from "../../src/features/sessions/sessions.table.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import { buildProjectFile, buildRun, buildRunningStatusFile, buildSessionFile, rootKeyOf } from "../factories.js";
@@ -57,7 +57,7 @@ describe("bug monitor", () => {
     ctx.seed.session(next);
     return next;
   };
-  const list = async (): Promise<Session[]> => sessionsResponseSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
+  const list = async (): Promise<Session[]> => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions").expect(200)).body).sessions;
   const state = async () => {
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "bugMonitorState"));
     return (row?.value ?? { sessionId: null, events: [] }) as { sessionId: string | null; events: { sessionId: string; project: string; folder: string; request: string | null; recap: string | null }[] };

@@ -4,7 +4,7 @@ import { useProjectChangelogQuery } from "../../projects/data/useProjectChangelo
 import { factsOfWork, recapCardOf, workOfSession, type RecapCard } from "../ui/recapCard.ts";
 import { useEntryFilesQuery, useLandedPrQuery, useLandingsQuery } from "./useWorkbench.ts";
 
-type Session = components["schemas"]["Session"];
+type Session = components["schemas"]["SessionRow"];
 
 // `sessions-live` FR-116: the « Récap » card of the work a session developed or lands, from the queries the Dashboard
 // Projet and the Journal already read (the same caches): its project's landing entries and changelog links, then its PR's

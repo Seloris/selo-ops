@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, problemMessage } from "../../../api/client.ts";
 import type { components } from "../../../api/schema.d.ts";
+import { sessionsKeys } from "../../sessions/data/sessionsKeys.ts";
 import { settingsKeys } from "./settingsKeys.ts";
 
 // `settings` BR-03: only the changed keys; the window closes on success, so the next opening reads the file again.
@@ -18,6 +19,8 @@ export function useSaveSettingsMutation() {
       await queryClient.invalidateQueries({ queryKey: settingsKeys.cliLaunch });
       // What a project's « Hérité » stands for (`settings` BR-08).
       await queryClient.invalidateQueries({ queryKey: settingsKeys.projects });
+      // What « Archivées récentes » keeps in the sessions' list (`settings` BR-18).
+      await queryClient.invalidateQueries({ queryKey: sessionsKeys.list() });
     },
   });
 }

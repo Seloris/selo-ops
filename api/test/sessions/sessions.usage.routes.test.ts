@@ -1,6 +1,6 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionSchema, sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import {
   buildRun,
   buildRunningStatusFile,
@@ -31,9 +31,10 @@ describe("sessions usage", () => {
   const only = async (): Promise<Session> => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    const { sessions } = sessionsResponseSchema.parse(res.body);
+    const { sessions } = sessionsListSchema.parse(res.body);
     expect(sessions).toHaveLength(1);
-    return sessions[0];
+    // `session` BR-64: whole, as its detail reads it.
+    return sessionSchema.parse((await request(ctx.app).get(`/v1/sessions/${sessions[0]!.id}`)).body);
   };
 
   describe("GET /v1/sessions", () => {

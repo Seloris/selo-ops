@@ -2,7 +2,9 @@ import type { components } from "../../../api/schema.d.ts";
 
 // What the page derives from the API's list: order, buckets, filters, groups and counts. Pure: no React.
 
-export type Session = components["schemas"]["Session"];
+// `session` BR-64: a session as the list sends it; whole (runs, trail, subagents) only from its own read, for its detail.
+export type Session = components["schemas"]["SessionRow"];
+export type FullSession = components["schemas"]["Session"];
 export type SessionWait = components["schemas"]["SessionWait"];
 export type Project = components["schemas"]["Project"];
 export type InstalledPlugin = components["schemas"]["InstalledPlugin"];
@@ -381,6 +383,22 @@ export const closedSessions = (
 // sessions-live FR-17: those `shownIds` holds under their parent aside.
 export const archivedSessions = (sessions: Session[], filters: Filters, projects: Map<string, Project>, shownIds: Set<string> = new Set()) =>
   sessions.filter((s) => s.isArchived && !shownIds.has(s.id) && matches(s, filters, projects)).sort(byArchive);
+
+// sessions-live FR-17, `session` BR-64: the older archived sessions not read yet, counted by the projects the filter keeps
+// (the search applies once they are read).
+export const olderArchivedCount = (older: readonly { projectId: string; count: number }[], filters: Filters) =>
+  older.reduce((total, p) => total + (filters.projectIds === null || filters.projectIds.has(p.projectId) ? p.count : 0), 0);
+
+// `session` BR-64: the older archived sessions, read, after the list's, none twice.
+export const withOlderArchived = (listed: Session[], older: readonly Session[]) => {
+  const ids = new Set(listed.map((s) => s.id));
+  return [...listed, ...older.filter((s) => !ids.has(s.id))];
+};
+
+const NO_DETAIL = { runs: [], isRunListCut: false, runUsage: null, subagents: [], trail: [], isTrailCut: false };
+
+// `session` BR-64: the detail shows the listed row with what only its own read gives (empty until it is read).
+export const fullOf = (row: Session, whole: FullSession | undefined): FullSession => ({ ...(whole?.id === row.id ? whole : NO_DETAIL), ...row });
 
 // sessions-live FR-103: a project's agent, its session recorded (null: never launched) and its switch.
 export type Agent = components["schemas"]["Agent"];

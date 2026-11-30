@@ -2,7 +2,7 @@ import { join } from "node:path";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionArchives, sessionLinks } from "../../src/features/sessions/sessions.table.js";
-import { sessionsResponseSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
+import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildProjectFile, buildRunningStatusFile, buildSessionFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
 
@@ -37,7 +37,7 @@ describe("sessions outside selo", () => {
   const list = async () => {
     const res = await request(ctx.app).get("/v1/sessions");
     expect(res.status).toBe(200);
-    return sessionsResponseSchema.parse(res.body);
+    return sessionsListSchema.parse(res.body);
   };
   const only = async (): Promise<Session> => {
     const { sessions } = await list();
@@ -81,8 +81,6 @@ describe("sessions outside selo", () => {
         folder: slash(status.cwd),
         flow: "free",
         skill: null,
-        trail: [],
-        isTrailCut: false,
         request: "Fix the build",
         isRequestCut: false,
         isRequestImage: false,
@@ -94,7 +92,6 @@ describe("sessions outside selo", () => {
         recap: null,
         commits: [],
         blockers: [],
-        subagents: [],
         touchedFiles: [],
         nextAction: null,
       });
