@@ -156,7 +156,8 @@ const SESSIONS: DemoSession[] = [
     model: OPUS, effort: "xhigh", perms: "auto", blockers: ["not-done", "question"] },
   // `session` BR-39: an orchestrator whose two children (BR-38, `ORCHESTRATOR_CHILDREN`) rank it « à traiter ».
   // `session` BR-10: its latest prompt a short reply, its row keeping its launch's request (seeded below).
-  { id: ORCHESTRATOR, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 3000, origin: "cli",
+  // `dev-agent` BR-13: harbor-mobile's dev agent, its process ended between turns, still an open session.
+  { id: ORCHESTRATOR, project: "harbor-mobile", flow: "free", phase: "turn-ended", age: 3000, origin: "cli", isClosed: true,
     request: "oui, go",
     recap: "Deux sous-sessions lancées : le mode hors-ligne attend ta réponse, la purge du cache tourne.",
     model: OPUS, effort: "high", perms: "auto", blockers: [] },

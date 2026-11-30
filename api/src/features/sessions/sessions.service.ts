@@ -932,6 +932,8 @@ export function createSessionService({
       const isCliOn = await appSettings.isCliLaunch();
       const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>): Session => ({
         ...session,
+        // `dev-agent` BR-13: an agent's `claude --bg` process ends between turns; its session stays open until archived.
+        isClosed: session.isClosed && (session.isArchived || (session.id !== bugMonitorId && !devAgentIds.has(session.id))),
         // `session` BR-54: the CLI mode comes right after the archive.
         replyBlock: isCliOn || session.replyBlock === "archived" ? session.replyBlock : "cli_off",
         ...launchRequestOf(session.id),

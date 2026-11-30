@@ -357,7 +357,7 @@ describe("bug monitor", () => {
 
       // Assert
       expect(keptWhileWorking).toBe(0);
-      expect(closed).toMatchObject({ isClosed: true, canReply: true });
+      expect(closed).toMatchObject({ isClosed: false, canReply: true });
       const [sent] = ctx.resumes;
       expect(sent!.sessionId).toBe(MONITOR_ID);
       expect(sent!.prompt.startsWith(`${BUG_EVENTS_TITLE}\n`)).toBe(true);

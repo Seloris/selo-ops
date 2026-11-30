@@ -211,7 +211,7 @@ describe("dev agent", () => {
   });
 
   describe("in the list", () => {
-    it("flags the dev agent, an orchestrator named « dev », resumable while closed", async () => {
+    it("flags the dev agent, an orchestrator named « dev », resumable while its process ended", async () => {
       // Arrange
       await start("turn-ended", { status: "ended" });
 
@@ -219,8 +219,44 @@ describe("dev agent", () => {
       const sessions = await list();
 
       // Assert
-      expect(sessions.find((s) => s.id === DEV_ID)).toMatchObject({ isDevAgent: true, isOrchestrator: true, name: DEV_NAME, isClosed: true, canReply: true });
+      expect(sessions.find((s) => s.id === DEV_ID)).toMatchObject({ isDevAgent: true, isOrchestrator: true, name: DEV_NAME, canReply: true });
       expect(sessions.find((s) => s.id === CHILD_ID)).toMatchObject({ isDevAgent: false, parentId: DEV_ID });
+    });
+
+    // `dev-agent` BR-13: its `claude --bg` process ends between turns; a resume runs live, then ends again.
+    it("keeps the dev agent open with its run's state while the export says its process ended, closed only once archived", async () => {
+      // Arrange
+      const ended: Partial<SessionFile> = { status: "ended", close: { ok: true, blockers: [] } };
+      const { dev, child } = await start("turn-ended", ended);
+      move(child, "job-done");
+      const idle = (await list()).find((s) => s.id === DEV_ID);
+      const resumed = move(dev, "working", { status: "live" });
+      const resuming = (await list()).find((s) => s.id === DEV_ID);
+      move(resumed, "turn-ended", ended);
+
+      // Act
+      const endedAgain = (await list()).find((s) => s.id === DEV_ID);
+      await request(ctx.app).put(`/v1/sessions/${DEV_ID}/archive`).expect(204);
+      const archived = (await list()).find((s) => s.id === DEV_ID);
+
+      // Assert
+      expect(idle).toMatchObject({ isClosed: false, isArchived: false, state: "turn-ended", canStop: false, canReply: true });
+      expect(resuming).toMatchObject({ isClosed: false, state: "working" });
+      expect(endedAgain).toMatchObject({ isClosed: false, state: "turn-ended" });
+      expect(archived).toMatchObject({ isClosed: true, isArchived: true });
+    });
+
+    // The export turns a working run into « stopped » when its process ends mid-turn: the agent's own interruption.
+    it("keeps the dev agent open and « Arrêtée » when its process ended mid-turn", async () => {
+      // Arrange
+      const { child } = await start("stopped", { status: "ended", close: { ok: false, blockers: ["not-done"] } });
+      move(child, "job-done");
+
+      // Act
+      const sessions = await list();
+
+      // Assert
+      expect(sessions.find((s) => s.id === DEV_ID)).toMatchObject({ isClosed: false, state: "stopped", isStopped: false });
     });
 
     it("offers a reply to its child in « Commit à valider » while the child's background process and the dev agent's events wait", async () => {
