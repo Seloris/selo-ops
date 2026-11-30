@@ -740,6 +740,32 @@ describe("dev agent", () => {
         expect(after.find((s) => s.id === FREE_ID)).toMatchObject({ landedBy: LANDING_ID, landingEntry: { worktree: WORKTREE, status: "ready" } });
       });
 
+      // `session` BR-26: a landing's stop stored with no reason, by a build from before migration 0040, keeps the state of a session landed.
+      it.each([
+        ["a session landed, its work ended", true, "job-done", 0, { state: "job-done", isStopped: false }],
+        ["a session landed, its turn ended", true, "turn-ended", 0, { state: "turn-ended", isStopped: false }],
+        ["a session landed, stopped at work", true, "working", 0, { state: "stopped", isStopped: true }],
+        ["a session landed, stopped before its landing started", true, "job-done", -60_000, { state: "stopped", isStopped: true }],
+        ["a session never landed", false, "job-done", 0, { state: "stopped", isStopped: true }],
+      ] as const)("reads a stop with no reason on %s", async (_label, isLanded, phase, stoppedFromLaunch, shown) => {
+        // Arrange
+        await arrange();
+        entry();
+        ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+        await launchFromPage();
+        file(LANDING_ID, "working");
+        const commits = isLanded ? [{ sha: "a1b2c3d4e5", subject: "feat(home): tag filter" }] : [];
+        const developed = buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase, commits }) });
+        ctx.seed.session(developed);
+        await ctx.db.insert(sessionStops).values({ sessionId: FREE_ID, runId: developed.current!.id, stoppedAt: new Date(ctx.clock.now().getTime() + stoppedFromLaunch), isBeforeReply: false, reason: null });
+
+        // Act
+        const sessions = await list();
+
+        // Assert
+        expect(sessions.find((s) => s.id === FREE_ID)).toMatchObject({ ...shown, landedBy: isLanded ? LANDING_ID : null });
+      });
+
       // `session` BR-47: the session that developed the work, found at the launch; sessions-live FR-156: the landing a root of the list.
       const developing = (extra: Partial<SessionFile> = {}) =>
         ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done" }), ...extra }));

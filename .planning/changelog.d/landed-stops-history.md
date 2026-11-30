@@ -1,0 +1,1 @@
+- Corrigé — Les sessions livrées avant la correction des arrêts de livraison n'affichent plus « Arrêtée » : elles gardent leur état (« Job done », « Tour terminé »).

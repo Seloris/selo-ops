@@ -181,6 +181,12 @@ const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== u
 // `session` BR-26: a stop its landing made leaves the session in the state it had, never « Arrêtée ».
 const LANDING_STOP = "landing";
 const isShownStoppedOn = (stop: SessionStop | undefined, runId: string) => isStoppedOn(stop, runId) && stop?.reason !== LANDING_STOP;
+// `session` BR-26: a stop stored with no reason (a build from before migration 0040) on a session since landed, made after
+// its landing started and once its run had ended, was its landing's.
+const landedStopOf = (stop: SessionStop | undefined, landedAt: Date | undefined, phase: ExportRun["phase"]): SessionStop | undefined =>
+  stop !== undefined && stop.reason === null && !stop.isBeforeReply && landedAt !== undefined && stop.stoppedAt >= landedAt && (phase === "job-done" || phase === "turn-ended")
+    ? { ...stop, reason: LANDING_STOP }
+    : stop;
 
 // `session` BR-28: the states whose turn ended, or that Selo Ops or an interruption stopped.
 const REPLY_STATES = new Set<Session["state"]>(["awaiting-commit", "turn-ended", "job-done", "stopped"]);
@@ -995,7 +1001,7 @@ export function createSessionService({
             file,
             current,
             byId.get(file.sessionId),
-            stopOf.get(file.sessionId),
+            landedStopOf(stopOf.get(file.sessionId), linkOfLanded.get(file.sessionId)?.linkedAt, current.phase),
             linkOfId.get(file.sessionId),
             projects,
             transcriptStarts.get(file.sessionId),
