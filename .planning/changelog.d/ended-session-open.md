@@ -1,1 +1,0 @@
-- Corrigé — Une session terminée côté Claude Code sans avoir fini son travail (pas de JOB DONE, par exemple une session CLI dont le processus s'arrête en plein travail) reste parmi les sessions ouvertes au lieu de passer dans « Fermées », et les événements de ses sessions filles lui parviennent à sa reprise au lieu d'être perdus.

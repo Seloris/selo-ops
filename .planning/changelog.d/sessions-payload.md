@@ -1,1 +1,0 @@
-- Corrigé — Sessions live ne recharge plus 4,6 Mo toutes les 5 s : la liste ne garde que les sessions ouvertes et celles archivées depuis moins de 3 jours (réglable dans « Réglages »), le détail d'une session et les archives plus anciennes se chargent quand tu les ouvres.

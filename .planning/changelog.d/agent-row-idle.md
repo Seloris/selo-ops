@@ -1,1 +1,0 @@
-- Corrigé — Dans Sessions live, l'agent dev et le moniteur de bugs ne s'affichent plus « Fermé » entre deux tours ni pendant qu'une réponse les relance : leur ligne garde l'état de leur session (« En attente », « Job done », « En cours »), « Fermé » restant pour une session archivée ou disparue.

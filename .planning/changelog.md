@@ -2,6 +2,16 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.117 — 2026-11-30
+
+- Corrigé — Dans Sessions live, l'agent dev et le moniteur de bugs ne s'affichent plus « Fermé » entre deux tours ni pendant qu'une réponse les relance : leur ligne garde l'état de leur session (« En attente », « Job done », « En cours »), « Fermé » restant pour une session archivée ou disparue.
+- Modifié — Dans Sessions live, le chevron sous une session replie aussi les worktrees d'un merge (« 7 worktrees »), en liste comme en cartes, et le repli de chaque session est mémorisé dans le navigateur, même après un rechargement.
+- Corrigé — Une session terminée côté Claude Code sans avoir fini son travail (pas de JOB DONE, par exemple une session CLI dont le processus s'arrête en plein travail) reste parmi les sessions ouvertes au lieu de passer dans « Fermées », et les événements de ses sessions filles lui parviennent à sa reprise au lieu d'être perdus.
+- Corrigé — Une session arrêtée automatiquement par son merge garde son état (« Job done », « Tour terminé ») avec son badge « worktree supprimé », au lieu de s'afficher en rouge « Arrêtée depuis Selo Ops ».
+- Ajouté — La cloche ouvre un centre de notifications : les 50 dernières, un clic ouvre la session, et le choix de ce qui notifie se fait projet par projet.
+- Ajouté — Dans Sessions live, tu fixes l'ordre des projets en glissant les projets dans « Projets affichés » (ou Alt+↑ / Alt+↓ au clavier), il s'applique aux groupes « Par projet » et revient par défaut avec « Tout remettre par défaut ».
+- Corrigé — Sessions live ne recharge plus 4,6 Mo toutes les 5 s : la liste ne garde que les sessions ouvertes et celles archivées depuis moins de 3 jours (réglable dans « Réglages »), le détail d'une session et les archives plus anciennes se chargent quand tu les ouvres.
+
 ## 0.116 — 2026-11-30
 
 - Ajouté — Le Dashboard Projet a des « Réglages » où choisir la branche de base du projet parmi ses branches locales : elle est écrite dans son selo.yaml, signalée « modifié, à commiter », et les merges, PR et le journal la suivent aussitôt.
