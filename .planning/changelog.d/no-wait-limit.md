@@ -1,1 +1,0 @@
-- Modifié — Le réglage « Délai avant Claude Code » disparaît : une question ou une permission attend ta réponse dans Selo Ops ou sur le téléphone aussi longtemps que le plugin le permet (9 min 30 aujourd’hui), sans compte à rebours ; « Répondre dans Claude Code » rend toujours la main au dialogue.

@@ -1,1 +1,0 @@
-- Corrigé — Une session de merge, simple ou train de release, s'affiche désormais sous l'agent dev du projet dans Sessions live, avec ses worktrees en sous-lignes, au lieu d'apparaître à la racine du bloc du projet.

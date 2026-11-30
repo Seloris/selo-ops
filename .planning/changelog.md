@@ -2,6 +2,16 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.116 — 2026-11-30
+
+- Ajouté — Le Dashboard Projet a des « Réglages » où choisir la branche de base du projet parmi ses branches locales : elle est écrite dans son selo.yaml, signalée « modifié, à commiter », et les merges, PR et le journal la suivent aussitôt.
+- Corrigé — Une session de merge, simple ou train de release, s'affiche désormais sous l'agent dev du projet dans Sessions live, avec ses worktrees en sous-lignes, au lieu d'apparaître à la racine du bloc du projet.
+- Modifié — Le réglage « Délai avant Claude Code » disparaît : une question ou une permission attend ta réponse dans Selo Ops ou sur le téléphone aussi longtemps que le plugin le permet (9 min 30 aujourd’hui), sans compte à rebours ; « Répondre dans Claude Code » rend toujours la main au dialogue.
+- Corrigé — Un orchestrateur qui relaie la question d'une session petite-enfant ne reste plus « Attend ta réponse » une fois cette question répondue ; et une question posée dans le texte seul d'une session peut maintenant être marquée « J'ai lu ».
+- Modifié — « Approfondir (recherche) » sur une idée qui a déjà eu sa recherche poursuit cette même session, avec tout son contexte ; si elle n'existe plus, la nouvelle recherche s'affiche sous la première, marquée « Suite de », et la première pointe vers sa suite.
+- Modifié — Les sessions de recherche portent un titre qui dit leur sujet dans la liste et leur détail : « Recherche · #n titre » pour un ticket, « Recherche · … » pour une question, « Retour de bug · … » pour un signalement.
+- Ajouté — Selo Ops joue un son quand une session attend ta réponse, finit son travail ou s'arrête sans toi : chaque son se choisit, se teste et se coupe dans « Réglages » › « Sons », avec un volume et un « Ne pas déranger » partagés par tous tes appareils.
+
 ## 0.115 — 2026-11-30
 
 - Modifié — Une idée devient un ticket dev dès qu'elle est lancée en dev ou acceptée depuis « À trier », son historique disant pourquoi ; un bug, un dev ou une idée déplacée ailleurs gardent leur type.
