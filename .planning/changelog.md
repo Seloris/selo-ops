@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.119 — 2026-11-30
+
+- Corrigé — Un build de l'interface, de l'API ou de l'app de bureau en échec s'affiche en rouge sous l'en-tête (« Build {cible} en échec, l'ancien build est servi »), avec un clic pour voir l'heure, le code et les dernières lignes d'erreur ; un merge qui casserait le typage ne s'applique plus tant qu'il n'est pas corrigé dans son worktree.
+- Corrigé — Les états des sessions ne restent plus figés : une question répondue ou une session arrêtée ne garde plus sa question ni son attente, une session terminée sans pouvoir se fermer repasse en « Tour terminé », et une réponse envoyée juste avant un redémarrage de Selo Ops n'est plus perdue ni bloquée.
+
 ## 0.118 — 2026-11-30
 
 - Corrigé — Les sessions livrées avant la correction des arrêts de livraison n'affichent plus « Arrêtée » : elles gardent leur état (« Job done », « Tour terminé »).

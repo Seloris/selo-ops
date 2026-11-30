@@ -1,1 +1,0 @@
-- Corrigé — Un build de l'interface, de l'API ou de l'app de bureau en échec s'affiche en rouge sous l'en-tête (« Build {cible} en échec, l'ancien build est servi »), avec un clic pour voir l'heure, le code et les dernières lignes d'erreur ; un merge qui casserait le typage ne s'applique plus tant qu'il n'est pas corrigé dans son worktree.
