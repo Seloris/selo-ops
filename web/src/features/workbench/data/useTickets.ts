@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, problemMessage } from "../../../api/client.ts";
 import type { components } from "../../../api/schema.d.ts";
 import { WorkbenchFailure, workbenchKeys } from "./useWorkbench.ts";
@@ -11,19 +11,26 @@ const failureOf = (error: { code?: string }) => new WorkbenchFailure(error.code 
 export const ticketsKey = (projectId: string) => [...workbenchKeys.all, "tickets", projectId] as const;
 const ticketPath = (projectId: string, ticketId: number) => ({ params: { path: { id: projectId, ticketId: String(ticketId) } } });
 
+const fetchTickets = async (projectId: string) => {
+  const { data, error } = await api.GET("/v1/projects/{id}/tickets", { params: { path: { id: projectId } } });
+  if (error !== undefined) throw failureOf(error);
+  return data;
+};
+
 // FR-42: read again every 5 s; a failed refresh keeps the last ones read. Null: not read (`sessions-live` FR-145: no
 // session's detail open, or its project not known).
 export function useTicketsQuery(projectId: string | null) {
   return useQuery({
     queryKey: ticketsKey(projectId ?? ""),
     enabled: projectId !== null,
-    queryFn: async () => {
-      const { data, error } = await api.GET("/v1/projects/{id}/tickets", { params: { path: { id: projectId ?? "" } } });
-      if (error !== undefined) throw failureOf(error);
-      return data;
-    },
+    queryFn: () => fetchTickets(projectId ?? ""),
     refetchInterval: 5_000,
   });
+}
+
+// `sessions-live` FR-156: the tickets of the projects whose landings are listed, the same cache, for their works' tickets.
+export function useTicketsQueries(projectIds: readonly string[]) {
+  return useQueries({ queries: projectIds.map((id) => ({ queryKey: ticketsKey(id), queryFn: () => fetchTickets(id), refetchInterval: 5_000 })) });
 }
 
 function useTicketMutation<V, R>(projectId: string, call: (variables: V) => Promise<{ data?: R; error?: { code?: string } }>) {

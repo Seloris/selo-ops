@@ -704,12 +704,12 @@ describe("dev agent", () => {
         expect(after.find((s) => s.id === FREE_ID)).toMatchObject({ landedBy: LANDING_ID, landingEntry: { worktree: WORKTREE, status: "ready" } });
       });
 
-      // `session` BR-47: the session that developed the work, found at the launch, is the landing's parent on the list.
+      // `session` BR-47: the session that developed the work, found at the launch; sessions-live FR-156: the landing a root of the list.
       const developing = (extra: Partial<SessionFile> = {}) =>
         ctx.seed.session(buildSessionFile({ sessionId: FREE_ID, root: worktree(), repo: `${root}/.git`, current: buildRun({ phase: "job-done" }), ...extra }));
 
-      // `session` BR-40: the developing session, a named child of the dev agent, stays listed while its landing runs.
-      it("archives a consulted developing session in « Job done » only once the landing shown under it is done", async () => {
+      // `session` BR-40, sessions-live FR-156: the landing a root of its own, it never holds nor follows the developing session's archive.
+      it("archives a consulted developing session in « Job done » on its own, its landing done left listed as a root", async () => {
         // Arrange
         await arrange();
         entry();
@@ -731,13 +731,12 @@ describe("dev agent", () => {
         await watch.tick();
 
         // Assert
-        expect((await list()).find((s) => s.id === LANDING_ID)?.parentId).toBe(FREE_ID);
-        expect(whileLanding).toEqual([]);
-        // sessions-live FR-121: the landing done is archived with it.
-        expect((await ctx.db.select().from(sessionArchives)).map((a) => [a.sessionId, a.archivedWith]).sort()).toEqual([[FREE_ID, null], [LANDING_ID, FREE_ID]].sort());
+        expect((await list()).find((s) => s.id === LANDING_ID)?.parentId).toBeNull();
+        expect(whileLanding.map((a) => a.sessionId)).toEqual([FREE_ID]);
+        expect((await ctx.db.select().from(sessionArchives)).map((a) => [a.sessionId, a.archivedWith])).toEqual([[FREE_ID, null]]);
       });
 
-      it("shows a landing launched from the Dashboard Projet under the session that developed the work, its events waking no one", async () => {
+      it("lists a landing launched from the Dashboard Projet as a root, the session that developed the work recorded, its events waking no one", async () => {
         // Arrange
         seedWorktree();
         entry();
@@ -756,7 +755,8 @@ describe("dev agent", () => {
         await watch.tick();
 
         // Assert
-        expect(during.find((s) => s.id === LANDING_ID)?.parentId).toBe(FREE_ID);
+        expect(during.find((s) => s.id === LANDING_ID)?.parentId).toBeNull();
+        expect((await ctx.db.select({ developingSessionId: sessionLandings.developingSessionId }).from(sessionLandings))).toEqual([{ developingSessionId: FREE_ID }]);
         expect(await queued()).toEqual({});
       });
 
@@ -1099,7 +1099,8 @@ describe("dev agent", () => {
 
           // Assert
           expect(await ctx.db.select({ parentId: sessionParents.parentId, how: sessionParents.how }).from(sessionParents).where(eq(sessionParents.sessionId, TRAIN_ID))).toEqual([{ parentId: DEV_ID, how: "named" }]);
-          expect(during.find((s) => s.id === TRAIN_ID)).toMatchObject({ isLanding: true, parentId: DEV_ID });
+          // sessions-live FR-156: a root of the list all the same.
+          expect(during.find((s) => s.id === TRAIN_ID)).toMatchObject({ isLanding: true, parentId: null });
           expect((await queued())[DEV_ID]?.filter((e) => e.sessionId === TRAIN_ID)).toEqual([expect.objectContaining({ state: "job-done" })]);
         });
 

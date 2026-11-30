@@ -5115,6 +5115,8 @@ export interface components {
                 version: string;
                 isPlanned: boolean;
             } | null;
+            landingWorks: components["schemas"]["LandingWork"][];
+            landingRelease: components["schemas"]["LandingRelease"];
             question: string | null;
             permissionTool: string | null;
             waits: components["schemas"]["SessionWait"][];
@@ -5196,6 +5198,25 @@ export interface components {
         };
         /** @enum {string} */
         SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "start-blocked" | "stopped" | "working" | "starting" | "turn-ended" | "job-done";
+        LandingWork: {
+            worktree: string;
+            sessionId: string | null;
+            /** @enum {string} */
+            step: "waiting" | "merging" | "conflict" | "merged" | "later";
+            commit: {
+                sha: string;
+                subject: string;
+                /** Format: date-time */
+                at: string | null;
+            } | null;
+            reason: string | null;
+        };
+        LandingRelease: {
+            sha: string;
+            version: string;
+            /** Format: date-time */
+            at: string | null;
+        } | null;
         SessionWait: {
             stamp: string;
             /** @enum {string} */

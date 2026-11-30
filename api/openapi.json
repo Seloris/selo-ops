@@ -574,6 +574,15 @@
               "isPlanned"
             ]
           },
+          "landingWorks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandingWork"
+            }
+          },
+          "landingRelease": {
+            "$ref": "#/components/schemas/LandingRelease"
+          },
           "question": {
             "type": [
               "string",
@@ -917,6 +926,8 @@
           "landedBy",
           "landingEntry",
           "landingVersion",
+          "landingWorks",
+          "landingRelease",
           "question",
           "permissionTool",
           "waits",
@@ -1003,6 +1014,95 @@
           "starting",
           "turn-ended",
           "job-done"
+        ]
+      },
+      "LandingWork": {
+        "type": "object",
+        "properties": {
+          "worktree": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "merging",
+              "conflict",
+              "merged",
+              "later"
+            ]
+          },
+          "commit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sha": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "sha",
+              "subject",
+              "at"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "worktree",
+          "sessionId",
+          "step",
+          "commit",
+          "reason"
+        ]
+      },
+      "LandingRelease": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "sha": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "sha",
+          "version",
+          "at"
         ]
       },
       "SessionWait": {

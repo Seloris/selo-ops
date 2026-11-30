@@ -5,7 +5,8 @@ export const sessionArchives = pgTable("session_archives", {
   sessionId: text().primaryKey(),
   runId: text().notNull(),
   archivedAt: timestamp({ withTimezone: true }).notNull(),
-  // sessions-live FR-121: the parent whose archive archived this landing session, so that its unarchive brings it back.
+  // The parent whose archive archived this landing session before landings became roots (sessions-live FR-156), so that
+  // its unarchive brings it back; never written since.
   archivedWith: text(),
 });
 
@@ -119,6 +120,9 @@ export const sessionLandings = pgTable("session_landings", {
   developingSessionId: text(),
   // The entry's changelog entry, as landing.mjs wrote it, to find the version the landing gave (sessions-live FR-105).
   changelog: text(),
+  // The entry's commit subject, the landing commit's too, so that a worktree reads merged once its entry is gone
+  // (sessions-live FR-156); null for a landing recorded before.
+  subject: text(),
   linkedAt: timestamp({ withTimezone: true }).notNull(),
 }, (t) => [primaryKey({ columns: [t.sessionId, t.worktreePath] })]);
 

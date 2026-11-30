@@ -129,7 +129,7 @@ export const pathKey = (path: string) => {
 
 const norm = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 // Two shas of one commit, whatever the length git abbreviated either to.
-const sameCommit = (a: string, b: string) => SHA.test(a) && SHA.test(b) && (a.toLowerCase().startsWith(b.toLowerCase()) || b.toLowerCase().startsWith(a.toLowerCase()));
+export const sameCommit = (a: string, b: string) => SHA.test(a) && SHA.test(b) && (a.toLowerCase().startsWith(b.toLowerCase()) || b.toLowerCase().startsWith(a.toLowerCase()));
 
 // `session` BR-47: the session of the worktree whose commits, any run's, hold the entry's commit; the newest one wins.
 export function landedSessionOf(files: SessionFile[], path: string, sha: string): string | null {

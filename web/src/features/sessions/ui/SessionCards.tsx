@@ -11,6 +11,7 @@ import { DevNextButton, LaunchedMark, StartNextButton } from "./NextAction.tsx";
 import { isDevCommand, launchedNextOf } from "./nextLaunched.ts";
 import { launchChoiceOf } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField } from "./InlineReply.tsx";
+import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
 import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, LandedVersion, ModelTag, NoteText, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
@@ -53,16 +54,13 @@ export function SessionCards({
   const cards = sessions.flatMap((s, i) => {
     if (depthOf(s) > 0) return [];
     const next = sessions.findIndex((o, j) => j > i && depthOf(o) === 0);
-    // sessions-live FR-141: the release train that landed it, one line of its card, first.
-    const tree = sessions.slice(i + 1, next === -1 ? undefined : next);
-    // Not when the card's tree holds it already (a train under a session of that tree): one line, one key.
-    const line = actions.landingLines.get(s.id);
-    const train = line && !tree.some((o) => o.id === line.id) ? line : undefined;
-    return [{ s, train, subSessions: [...(train ? [train] : []), ...tree] }];
+    return [{ s, subSessions: sessions.slice(i + 1, next === -1 ? undefined : next) }];
   });
   return (
     <ul className={styles.grid}>
-      {cards.map(({ s, train, subSessions }) => {
+      {cards.map(({ s, subSessions }) => {
+        const works = s.isLanding ? actions.landingWorksOf(s) : [];
+        const hint = actions.mergeHintOf(s);
         const awaited = awaitedOf(s);
         const tint = isTodo(s) ? (s.state === "stopped" ? styles.danger : styles.warn) : "";
         const next = nextCommand(s);
@@ -89,6 +87,8 @@ export function SessionCards({
                 <OriginTag session={s} />
                 <BaseCheckoutTag session={s} />
                 <span className={styles.end}>
+                  {hint && <MergeHint hint={hint} onOpen={actions.onOpen} />}
+                  {works.length > 0 && <LandingProgress works={works} />}
                   <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
                   <AgeLabel session={s} now={now} />
                   {outdatedIds.has(s.id) && <PluginWarning session={s} />}
@@ -139,9 +139,15 @@ export function SessionCards({
                 <span className={styles.value}>{closeText(s)}</span>
               </span>
             </button>
+            {/* sessions-live FR-156: a landing's worktrees, a line each on its card. */}
+            {works.length > 0 && (
+              <div className={styles.command}>
+                <WorkRows works={works} now={now} onOpen={actions.onOpen} isClock={false} />
+              </div>
+            )}
             {subSessions.length > 0 && (
               <div className={styles.command}>
-                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, c === train ? 0 : depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} />
+                <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} />
               </div>
             )}
             {hasNotifySwitch(s, actions.flags) && (

@@ -58,7 +58,8 @@ interface DemoSession {
   subagents?: { type: string; task: string; phase: Phase }[];
   files?: string[];
   recap?: string;
-  commits?: { sha: string; subject: string }[];
+  // `ago`: when the commit was made, in seconds ago.
+  commits?: { sha: string; subject: string; ago?: number }[];
   isClosed?: boolean;
   archivedAge?: number;
   // How the session was started (`session` BR-25): by the desktop app unless said; a CLI one carries its job id and its
@@ -108,11 +109,13 @@ const BUG_MONITOR = "f1c8a3e5-6d29-4b70-9e14-2a7b5c0d8f63";
 const STATS_DEVELOPER = "2b7e94d1-6c3a-4f08-9e15-a4d0c8f37b62";
 const STATS_LANDING = "f60c3a85-1e9d-4b27-8c46-d3a7e2b05f19";
 
-// `session` BR-56, sessions-live FR-141: a release train under harbor-mobile's dev agent, landing two of its worktrees' works.
+// `session` BR-56, sessions-live FR-156: a release train launched by harbor-mobile's dev agent, a root of the list, landing
+// three worktrees' works: the first merged, the second in a conflict (re-squashed), the third waiting, its session gone.
 const TRAIN = "9a4c2e71-3b8d-4f06-a5e9-c1d7b0f38e25";
 const TRAIN_LANDED = [
-  { sessionId: "1f6b9d34-8e2a-4c75-b0d3-6a9e4f2c7b18", worktree: "stop-notes", sha: "6b1e4c9" },
-  { sessionId: "c8e3a5f0-2d7b-4e91-9f46-b3a0d6c1e852", worktree: "driver-signature", sha: "d27f0a3" },
+  { sessionId: "1f6b9d34-8e2a-4c75-b0d3-6a9e4f2c7b18", worktree: "stop-notes", sha: "6b1e4c9", subject: "feat(stop-notes): free note on each stop" },
+  { sessionId: "c8e3a5f0-2d7b-4e91-9f46-b3a0d6c1e852", worktree: "driver-signature", sha: "d27f0a3", subject: "feat(driver-signature): driver signs on delivery" },
+  { sessionId: null, worktree: "route-export", sha: "71c0e5b", subject: "feat(route-export): export a round as a PDF" },
 ] as const;
 
 const TERMINAL_CLOSED = "6e2c9a14-3b7d-4f05-a8c1-d5e0b9f72a36";
@@ -282,8 +285,10 @@ const SESSIONS: DemoSession[] = [
     request: "Faire signer le livreur à la remise du colis", model: SONNET, effort: "medium", perms: "auto", blockers: [],
     recap: "Signature du livreur demandée à la remise, travail squashé et prêt à merger.",
     commits: [{ sha: TRAIN_LANDED[1].sha, subject: "feat(driver-signature): driver signs on delivery" }] },
-  { id: TRAIN, project: "harbor-mobile", flow: "free", phase: "working", age: 20, origin: "cli",
-    request: "Release train of the worktrees stop-notes, driver-signature, landed oldest first on the base branch", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"] },
+  { id: TRAIN, project: "harbor-mobile", flow: "free", phase: "working", age: 300, origin: "cli",
+    request: "Land the release train stop-notes +2: the worktrees stop-notes, driver-signature, route-export, in this order, on the base branch", model: SONNET, effort: "medium", perms: "auto", blockers: ["not-done"],
+    trail: [[300, null, null, null, "working"], [150, null, null, null, "awaiting-answer"], [90, null, null, null, "working"]],
+    commits: [{ sha: "e4a90c2", subject: TRAIN_LANDED[0].subject, ago: 200 }] },
   { id: STATS_LANDING, project: "selo-ops", flow: "free", phase: "job-done", age: 259000, isClosed: true, origin: "cli",
     request: "Land the worktree stats on the base branch, following the sections « Who lands » and « Where commits go » of selo-flow's reference/rules.md", model: SONNET, effort: "medium", perms: "auto", blockers: [],
     recap: "Worktree stats mergé sur main en v0.5, worktree et branche supprimés.",
@@ -682,7 +687,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   });
   for (const s of SESSIONS) {
     const since = at(s.age + 600);
-    const commits = (s.commits ?? []).map((c) => ({ ...c, sha: realShas.get(c.sha) ?? c.sha }));
+    const commits = (s.commits ?? []).map(({ ago, ...c }) => ({ ...c, sha: realShas.get(c.sha) ?? c.sha, ...(ago === undefined ? {} : { at: at(ago) }) }));
     const current: ExportRun = {
       id: `${s.id}:1`, agentId: null, flow: s.flow, skill: s.skill ?? null, mode: s.mode ?? null, request: s.request, task: null, blueprint: s.blueprint ?? null,
       next: (s.nextSteps ?? []).map(([text, prompt]) => ({ text, prompt })),
@@ -737,17 +742,25 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   // `session` BR-47: the statistics PR's landing, recorded at its launch with the session that developed it.
   await createSessionLandingRepository(db).save({
     sessionId: STATS_LANDING, worktree: "stats", worktreePath: worktreeRootOf("selo-ops", "stats"), sha: realShas.get(STATS_PR_SHA) ?? STATS_PR_SHA,
-    landedSessionId: STATS_DEVELOPER, developingSessionId: STATS_DEVELOPER, changelog: `- ${STATS_ENTRY}`, linkedAt: new Date(now - 259000 * 1000),
+    landedSessionId: STATS_DEVELOPER, developingSessionId: STATS_DEVELOPER, changelog: `- ${STATS_ENTRY}`, subject: "feat(stats): statistics page", linkedAt: new Date(now - 259000 * 1000),
   });
-  // `session` BR-56: the train's rows, one per entry, no developing session, its parent the dev agent (below).
+  // `session` BR-56: the train's rows, one per entry, no developing session, its launcher the dev agent (below); the entries
+  // left: the second re-squashed during its conflict, the third « Prêt ».
   for (const [index, l] of TRAIN_LANDED.entries()) {
     await createSessionLandingRepository(db).save({
       sessionId: TRAIN, worktree: l.worktree, worktreePath: worktreeRootOf("harbor-mobile", l.worktree), sha: l.sha,
-      landedSessionId: l.sessionId, developingSessionId: null, changelog: null, linkedAt: new Date(now - 20 * 1000 + index),
+      landedSessionId: l.sessionId, developingSessionId: null, changelog: null, subject: l.subject, linkedAt: new Date(now - 300 * 1000 + index),
+    });
+  }
+  const trainDir = join(`${ROOT}/harbor-mobile`, ".git", "selo", "landings");
+  for (const [l, sha, status] of [[TRAIN_LANDED[1], "f39b2d8", "landing"], [TRAIN_LANDED[2], TRAIN_LANDED[2].sha, "ready"]] as const) {
+    writeJson(trainDir, `${l.worktree}.json`, {
+      worktree: l.worktree, path: worktreeRootOf("harbor-mobile", l.worktree), branch: `claude/${l.worktree}`, baseBranch: "develop", sha, subject: l.subject,
+      body: "", files: [], changelog: null, blueprint: null, readyAt: at(900), status, reason: null,
     });
   }
   const parents = createSessionParentRepository(db);
-  await parents.save({ sessionId: TRAIN, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 20 * 1000) });
+  await parents.save({ sessionId: TRAIN, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 300 * 1000) });
   for (const id of ORCHESTRATOR_CHILDREN) await parents.save({ sessionId: id, parentId: ORCHESTRATOR, how: "named", linkedAt: new Date(now - 900 * 1000) });
   // `session` BR-43: the free session listed under the orchestrator its exchange started, as a launch from it links it.
   await parents.save({ sessionId: FREE_EXCHANGE_SESSION, parentId: ORCHESTRATOR, how: "embedded", linkedAt: new Date(now - 3000 * 1000) });

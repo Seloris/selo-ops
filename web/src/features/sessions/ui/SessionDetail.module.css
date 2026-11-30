@@ -386,6 +386,7 @@
 .hueAgents { --hue: var(--hue-agents); }
 .hueUsage { --hue: var(--hue-usage); }
 .hueTrail { --hue: var(--hue-trail); }
+.hueLanding { --hue: var(--lane-landing); }
 
 .count {
   padding: 0 7px;

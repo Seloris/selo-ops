@@ -181,7 +181,7 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(children.some((c) => c.state === "awaiting-answer")).toBe(true);
   });
 
-  it("holds a release train under harbor-mobile's dev agent, landing two sessions (`session` BR-56, sessions-live FR-141)", async () => {
+  it("holds a release train launched by harbor-mobile's dev agent, a root landing three worktrees (`session` BR-56, sessions-live FR-156)", async () => {
     // Arrange
     const app = await demoApp();
 
@@ -190,7 +190,8 @@ describe("demo", { timeout: 30_000 }, () => {
 
     // Assert
     const train = sessions.find((s) => s.id === "9a4c2e71-3b8d-4f06-a5e9-c1d7b0f38e25");
-    expect(train).toMatchObject({ isLanding: true, parentId: "4b2e8d10-7c3f-4a95-b6e1-0d9f2a7c5e38" });
+    expect(train).toMatchObject({ isLanding: true, parentId: null });
+    expect(train?.landingWorks.map((w) => w.step)).toEqual(["merged", "conflict", "waiting"]);
     expect(sessions.filter((s) => s.landedBy === train?.id).map((s) => s.parentId)).toEqual([null, null]);
   });
 

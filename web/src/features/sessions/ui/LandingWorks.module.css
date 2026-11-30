@@ -1,0 +1,404 @@
+/* sessions-live FR-156: a worktree's step in its own colour, the Dashboard Projet's landing palette (workbench FR-42),
+   « mergé » in --done; never a session state colour otherwise. */
+.wait { --sc: var(--text-muted); }
+.merging { --sc: var(--land-landing); }
+.conflict { --sc: var(--land-failed); }
+.merged { --sc: var(--done); }
+.later { --sc: var(--land-orphan); }
+.landing { --sc: var(--lane-landing); }
+.failed { --sc: var(--danger); }
+
+/* the progress: one segment per worktree, then « n/N » */
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.86em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.progress i {
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sc) 70%, transparent);
+}
+
+.progress i.wait,
+.progress i.later {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--sc);
+}
+
+.progress b {
+  margin-left: 4px;
+  font-weight: 600;
+}
+
+/* FR-157: the work's row hint, opening the landing session */
+.hint {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-right: 6px;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 0.74em;
+  line-height: 1.6;
+  color: var(--lane-landing);
+  border: var(--border-width) solid color-mix(in srgb, var(--lane-landing) 40%, transparent);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.hint:hover {
+  background: color-mix(in srgb, var(--lane-landing) 12%, transparent);
+}
+
+/* the sub-rows */
+.works {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.work {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-areas: "dot title time" ". step step";
+  column-gap: 10px;
+  row-gap: 1px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 12px 4px calc(32px + var(--depth, 0) * var(--guide-step, 20px));
+  font: inherit;
+  font-size: 0.85em;
+  text-align: left;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  border: 0;
+  border-top: var(--border-width) solid var(--border);
+  cursor: pointer;
+}
+
+.work:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.work:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--focus);
+}
+
+.gone {
+  cursor: default;
+}
+
+.gone:hover {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+
+.gone .title {
+  color: var(--text-muted);
+}
+
+.dot {
+  grid-area: dot;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--sc);
+}
+
+.wait .dot {
+  background: transparent;
+  border: 2px solid var(--sc);
+}
+
+.later .dot {
+  background: transparent;
+  border: 2px dashed var(--sc);
+}
+
+.merging .dot,
+.conflict .dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc) 25%, transparent);
+}
+
+.title {
+  grid-area: title;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.ticket {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: var(--text-muted);
+}
+
+.step {
+  grid-area: step;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--sc);
+  font-weight: 500;
+}
+
+.sha,
+.sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.sub {
+  font-family: inherit;
+}
+
+.time {
+  grid-area: time;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.openMark {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+.openMark svg {
+  width: 13px;
+  height: 13px;
+}
+
+.work:hover .openMark,
+.work:focus-visible .openMark {
+  visibility: visible;
+}
+
+@container (min-width: 480px) {
+  .work {
+    grid-template-columns: 10px minmax(0, 1fr) minmax(0, auto) 64px;
+    grid-template-areas: "dot title step time";
+  }
+
+  .step {
+    justify-self: end;
+    max-width: 300px;
+  }
+}
+
+/* FR-158: the detail's progress */
+.big {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bigTop {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.bigCount {
+  font-size: 1.6em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.bigOf {
+  color: var(--text-muted);
+}
+
+.bars {
+  display: flex;
+  gap: 4px;
+}
+
+.bars i {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--sc) 75%, transparent);
+}
+
+.bars i.wait {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--sc);
+}
+
+.bars i.later {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--sc) 40%, transparent) 0 4px, transparent 4px 8px);
+}
+
+.inDetail {
+  overflow: hidden;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.inDetail .work {
+  padding-left: 12px;
+  background: transparent;
+}
+
+.inDetail .work:first-child {
+  border-top: 0;
+}
+
+.version {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 7px;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  font-weight: 600;
+  line-height: 1.7;
+  color: var(--lane-landing);
+  background: color-mix(in srgb, var(--lane-landing) 14%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+/* FR-158: the timeline, oldest first */
+.timeline {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.event {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 18px minmax(0, 1fr);
+  column-gap: 8px;
+  padding: 3px 0 9px;
+  font-size: 0.88em;
+}
+
+.event::before {
+  content: "";
+  position: absolute;
+  left: 60px;
+  top: 14px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--border);
+}
+
+.event:last-child::before {
+  display: none;
+}
+
+.clock {
+  padding-top: 1px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.node {
+  position: relative;
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  margin: 4px 0 0 3.5px;
+  border-radius: 50%;
+  background: var(--sc, var(--text-muted));
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+.event.wait .node {
+  background: var(--surface);
+  border: 2px solid var(--sc);
+}
+
+.event.later .node {
+  background: var(--surface);
+  border: 2px dashed var(--sc);
+}
+
+.now .node {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px color-mix(in srgb, var(--sc) 30%, transparent);
+}
+
+.body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.l1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.l1 b {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.worktree {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  color: var(--text-muted);
+}
+
+.l2 {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--text-muted);
+}
+
+.l2 .sha {
+  color: var(--text);
+}
+
+.l2.sans {
+  font-family: inherit;
+}
+
+/* FR-158: on a phone, a merged worktree's start folds into its « Mergé » line */
+@container (max-width: 479.98px) {
+  .folded {
+    display: none;
+  }
+}

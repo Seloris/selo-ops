@@ -479,8 +479,8 @@ describe("sub-sessions", () => {
     });
   });
 
-  // sessions-live FR-121: a session's landing children (`session` BR-47) archived and unarchived with it.
-  describe("archiving a session with its landing children", () => {
+  // sessions-live FR-156: a landing (`session` BR-47) is a root of the list, never archived with the work it lands.
+  describe("archiving the session that developed a landed work", () => {
     const LANDING_DONE = "a1000000-0000-4000-8000-000000000001";
     const LANDING_RUNNING = "a1000000-0000-4000-8000-000000000002";
     const LANDING_OWN = "a1000000-0000-4000-8000-000000000003";
@@ -498,27 +498,26 @@ describe("sub-sessions", () => {
       await ctx.db.insert(sessionParents).values({ sessionId: CHILD, parentId: PARENT_ID, how: "named", linkedAt: ctx.clock.now() });
     });
 
-    it("archives its landing children not running with it, leaving a running landing and its other children listed", async () => {
+    it("archives it alone, its landings listed as roots and its other children left", async () => {
       // Act
       await request(ctx.app).put(`/v1/sessions/${PARENT_ID}/archive`).expect(204);
 
       // Assert
-      expect(await archived()).toEqual([[LANDING_DONE, PARENT_ID], [LANDING_OWN, PARENT_ID], [PARENT_ID, null]].sort());
-      expect(await listed(LANDING_RUNNING)).toMatchObject({ isArchived: false, parentId: PARENT_ID });
+      expect(await archived()).toEqual([[PARENT_ID, null]]);
+      for (const id of [LANDING_DONE, LANDING_RUNNING, LANDING_OWN]) expect(await listed(id)).toMatchObject({ isArchived: false, parentId: null });
       expect((await listed(CHILD))?.isArchived).toBe(false);
     });
 
-    it("unarchives with it only the landing children archived with it", async () => {
+    it("unarchives with it a landing archived with it before landings became roots", async () => {
       // Arrange
-      await request(ctx.app).put(`/v1/sessions/${LANDING_OWN}/archive`).expect(204);
       await request(ctx.app).put(`/v1/sessions/${PARENT_ID}/archive`).expect(204);
+      await ctx.db.insert(sessionArchives).values({ sessionId: LANDING_DONE, runId: "r", archivedAt: ctx.clock.now(), archivedWith: PARENT_ID });
 
       // Act
       await request(ctx.app).delete(`/v1/sessions/${PARENT_ID}/archive`).expect(204);
 
       // Assert
-      expect(await archived()).toEqual([[LANDING_OWN, null]]);
-      expect((await listed(LANDING_DONE))?.isArchived).toBe(false);
+      expect(await archived()).toEqual([]);
     });
   });
 });

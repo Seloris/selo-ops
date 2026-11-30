@@ -76,6 +76,8 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     landedBy: null,
     landingEntry: null,
     landingVersion: null,
+    landingWorks: [],
+    landingRelease: null,
     question: null,
     permissionTool: null,
     waits: [],

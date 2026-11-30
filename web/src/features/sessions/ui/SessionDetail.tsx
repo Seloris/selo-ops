@@ -4,11 +4,13 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, stateOf, worktreeOf, type LandingLine, type Session } from "../data/sessionView.ts";
 import { panelTabsOf, shownPanelTab, type DetailSection, type NarrowTab, type PanelTab } from "./detailSections.ts";
+import { LandingProgressBody, LandingTimeline } from "./LandingWorks.tsx";
+import { landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
 import { filterPaths } from "./fileTree.ts";
 import { condenseMessages } from "./conversationText.ts";
 import type { FileSummary } from "../data/useFileSummaryQuery.ts";
@@ -74,6 +76,7 @@ export function SessionDetail({
   subSessions,
   parent,
   landing,
+  landingWorks,
   archiveMerge,
   recapCard,
   ticket,
@@ -135,6 +138,8 @@ export function SessionDetail({
   // sessions-live FR-105: the landing line, and what opens the project's Dashboard Projet on the entry (null while the
   // project is not known).
   landing: { line: LandingLine; entryTo: (() => void) | null };
+  // sessions-live FR-158: a landing session's worktrees, for its progress and its timeline; empty for any other.
+  landingWorks: WorkView[];
   // sessions-live FR-144: « Archiver le merge ({n}) » of a landing session, null when {n} is 0.
   archiveMerge: { count: number; isPending: boolean; onArchive: () => void } | null;
   // sessions-live FR-116: the « Récap » card of the work it developed or lands, at the top of the centre; null when none.
@@ -424,6 +429,18 @@ export function SessionDetail({
             </li>
           );
     });
+  // sessions-live FR-158: a landing's progress and its timeline, oldest first.
+  const landingEvents = landingWorks.length === 0 ? [] : landingTimelineOf(s, landingWorks);
+  const landingSections = landingWorks.length > 0 && (
+    <>
+      <Section icon={<TreeIcon />} hue="landing" title={t("sessions.detail.landingProgress")} summary={t("sessions.landingWork.progress", { merged: mergedCount(landingWorks), total: landingWorks.length })} {...fold("landing")}>
+        <LandingProgressBody landing={s} works={landingWorks} now={now} onOpen={actions.onOpen} />
+      </Section>
+      <Section icon={<HistoryIcon />} hue="trail" title={t("sessions.detail.landingTrail")} summary={tn("sessions.detail.landingTrailSummary", landingEvents.length)} {...fold("landingTrail")}>
+        <LandingTimeline events={landingEvents} isTrain={landingWorks.length > 1} />
+      </Section>
+    </>
+  );
   const trailSection = hasTrail(s) && lastChapter && lastLine && (
     <Section
       icon={<TrailIcon />}
@@ -791,6 +808,7 @@ export function SessionDetail({
       {head}
       <div className={styles.sections}>
         {awaitedSection}
+        {landingSections}
         {!isLaunch(s) && (
           <>
             {nextSection}
@@ -923,6 +941,7 @@ const HUES = {
   agents: styles.hueAgents,
   usage: styles.hueUsage,
   trail: styles.hueTrail,
+  landing: styles.hueLanding,
   next: extras.hueNext,
 };
 

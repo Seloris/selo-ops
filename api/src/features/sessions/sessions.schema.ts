@@ -123,6 +123,26 @@ export const sessionWaitSchema = z
   })
   .meta({ id: "SessionWait" });
 
+// sessions-live FR-156: one worktree a landing session lands: its work's session (the one that developed it, else the
+// one landed; null when none is known), its step, its landing commit once merged and the landing's commits hold it, and
+// the entry's reason when it is left for later.
+export const landingWorkSchema = z
+  .object({
+    worktree: z.string(),
+    sessionId: z.string().nullable(),
+    step: z.enum(["waiting", "merging", "conflict", "merged", "later"]),
+    commit: z.object({ sha: z.string(), subject: z.string(), at: z.iso.datetime().nullable() }).nullable(),
+    reason: z.string().nullable(),
+  })
+  .meta({ id: "LandingWork" });
+
+export const landingReleaseSchema = z
+  .object({ sha: z.string(), version: z.string(), at: z.iso.datetime().nullable() })
+  .meta({ id: "LandingRelease" });
+
+export type LandingWork = z.infer<typeof landingWorkSchema>;
+export type LandingRelease = z.infer<typeof landingReleaseSchema>;
+
 export const sessionSchema = z
   .object({
     id: z.string(),
@@ -184,6 +204,10 @@ export const sessionSchema = z
     // sessions-live FR-105: the version the landing gives, on the landing session and the session it lands once linked; planned
     // until the landing wrote its changelog heading; null when the entry has no changelog line or VERSION cannot be read.
     landingVersion: z.object({ version: z.string(), isPlanned: z.boolean() }).nullable(),
+    // sessions-live FR-156: a landing session's worktrees, in the order it lands them, each with its step; empty for any other.
+    landingWorks: z.array(landingWorkSchema),
+    // sessions-live FR-158: a release train's release commit (`session` BR-56), once its commits hold it; null otherwise.
+    landingRelease: landingReleaseSchema.nullable(),
     question: z.string().nullable(),
     // `awaiting-permission` only: the oldest wait's readable line, else the shell command to allow, else the tool's name;
     // null when neither names one.

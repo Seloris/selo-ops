@@ -9,7 +9,8 @@ import { useHandOffMutation, useLaunchQaMutation, useStartResearchMutation, Work
 import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.ts";
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
-import { useTicketsQuery } from "../../workbench/data/useTickets.ts";
+import { useTicketsQueries, useTicketsQuery } from "../../workbench/data/useTickets.ts";
+import { mergeHintOf, workViewsOf } from "../ui/landingWorks.ts";
 import { SessionBug, SessionTicket } from "../../workbench/ui/TicketParts.tsx";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
@@ -38,7 +39,6 @@ import {
   isLaunch,
   isOpen,
   landingLineOf,
-  landingLinesOf,
   mergeArchiveBatchesOf,
   mergedSessionsOf,
   openCountByProject,
@@ -334,7 +334,6 @@ export function SessionsLivePage() {
   const clampedSide = (width: number) => (isFullscreen ? clampColumns(MIN_LIST_COLUMN, width, workWidth() + MIN_LIST_COLUMN + GRIP_COLUMN) : clampColumns(listWidth, width, workWidth())).side;
 
   const sessions = useMemo(() => withLocalNextLaunches(query.data?.sessions ?? [], localLaunches), [query.data, localLaunches]);
-  const landingLines = useMemo(() => landingLinesOf(sessions), [sessions]);
   const projects = useMemo(() => query.data?.projects ?? [], [query.data]);
   const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const projectName = useCallback((id: string) => projectsById.get(id)?.name ?? id, [projectsById]);
@@ -380,6 +379,12 @@ export function SessionsLivePage() {
   // sessions-live FR-152: the bug tickets a research's reports created (`ticket` BR-12), opened as its ticket is.
   const researchBugs = selected?.isResearch ? (projectTickets.data?.tickets ?? []).filter((t) => t.type === "bug" && t.researchSessionId === selected.id) : [];
   const bugTickets = recapProjectId === null || researchBugs.length === 0 ? undefined : { tickets: researchBugs, onOpen: (id: number) => openWorkbench(recapProjectId, "landings", undefined, undefined, id) };
+  // sessions-live FR-156: the listed landings' works, their tickets read from their projects' tickets (the same cache);
+  // FR-157: the running landing of a work's row.
+  const landingProjectIds = [...new Set(sessions.filter((s) => s.isLanding && !s.isArchived).flatMap((s) => projectOfFolder(s.folder, projectsQuery.data?.projects ?? [])?.id ?? []))];
+  const landingTickets = useTicketsQueries(landingProjectIds).flatMap((q) => q.data?.tickets ?? []);
+  const landingWorksOf = (s: Session) => workViewsOf(s, sessions, (id) => ticketOfSession(landingTickets, id));
+  const selectedWorks = selected?.isLanding ? landingWorksOf(selected) : [];
   // sessions-live FR-150: the bugs a research noted (`researcher` BR-04), found in its session; a monitor's entry names
   // the session it watched, so only a research's are read.
   const notedBugs = selected?.isResearch ? (bugs.data?.bugs ?? []).filter((b) => b.sessionId === selected.id) : [];
@@ -982,7 +987,8 @@ export function SessionsLivePage() {
     monitorBugs: monitorCount(bugs.data),
     onOpenBugs: () => void navigate("/bugs"),
     agents: agentActions,
-    landingLines,
+    landingWorksOf,
+    mergeHintOf: (s) => mergeHintOf(s, sessions),
   };
 
   // The checked projects; null while none is unchecked (every project, the ones to come included).
@@ -1582,8 +1588,11 @@ export function SessionsLivePage() {
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
             landing={{ line: landingLineOf(selected, sessions), entryTo: workbenchEntryOf(selected) }}
             archiveMerge={mergedOfSelected.length === 0 ? null : { count: mergedOfSelected.length, isPending: archiveMany.isPending, onArchive: () => archiveMerge(mergedOfSelected) }}
+            landingWorks={selectedWorks}
+            // FR-116: a release train's progress replaces the « Récap » card.
             recapCard={
               recap !== null &&
+              selectedWorks.length <= 1 &&
               recapProjectId !== null && (
                 <RecapCard
                   card={recap}

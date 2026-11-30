@@ -8,7 +8,8 @@ import { createContextReader, createImagePromptReader, createRelayedPromptReader
 
 export const PHASES = ["awaiting-answer", "awaiting-commit", "stopped", "working", "turn-ended", "job-done"] as const;
 
-const commitSchema = z.object({ sha: z.string(), subject: z.string() });
+// `at`: when the commit was made, as git gives it (an offset, not always UTC); absent in an older export.
+const commitSchema = z.object({ sha: z.string(), subject: z.string(), at: z.string().nullish().catch(null) });
 
 // `session` BR-18: what a run, or the whole session, consumed. Read leniently: a usage that does not match becomes null,
 // never a reason to skip the file; a run before its first stop has no `usage` key at all.

@@ -157,18 +157,6 @@ export function landingLineOf(s: Session, sessions: readonly Session[]): Landing
   return by ? { kind: "landed", session: by } : null;
 }
 
-// sessions-live FR-141: by landed session, its landing not archived when that landing's parent is another session (a
-// release train under its dev agent): a compact line under the landed session's row, outside the tree (no count, no rank).
-export function landingLinesOf(sessions: readonly Session[]): Map<string, Session> {
-  const byId = new Map(sessions.map((s) => [s.id, s]));
-  const lines = new Map<string, Session>();
-  for (const s of sessions) {
-    const landing = s.landedBy === null ? undefined : byId.get(s.landedBy);
-    if (landing?.isLanding && !landing.isArchived && landing.parentId !== s.id) lines.set(s.id, landing);
-  }
-  return lines;
-}
-
 // `session` BR-58: a session ended in « Job done » or « Tour terminé ».
 const isEnded = (s: Session) => stateOf(s) === "job-done" || stateOf(s) === "turn-ended";
 
@@ -183,8 +171,7 @@ export function mergedSessionsOf(sessions: readonly Session[], isPinned: (s: Ses
   return sessions.filter((s) => inScope(s) && isMerged(s) && isEnded(s) && !s.isArchived && !isPinned(s));
 }
 
-// sessions-live FR-144, workbench FR-51: the works archived before their landings, so that FR-121's cascade never
-// races a landing's own archive: a landing archived by these buttons is its own archive.
+// sessions-live FR-144, workbench FR-51: the works archived before their landings.
 export const mergeArchiveBatchesOf = (merged: readonly Session[]): string[][] => [merged.filter((s) => !s.isLanding).map((s) => s.id), merged.filter((s) => s.isLanding).map((s) => s.id)];
 
 export interface Counts {
@@ -211,13 +198,7 @@ export interface TreeNode {
   depth: number;
   childCount: number;
   archivedCount: number;
-  // sessions-live FR-122: a landing session shown as its parent's sub-line, no fold, its parent's `childCount` 0.
-  isAttached: boolean;
 }
-
-// sessions-live FR-122: a landing session not archived, the only child of a session that is neither a dev agent nor an orchestrator.
-const isAttachedTo = (s: Session, own: TreeNode, parent: Session, node: TreeNode) =>
-  s.isLanding && !s.isArchived && own.childCount === 0 && own.archivedCount === 0 && !parent.isDevAgent && !parent.isOrchestrator && node.childCount === 1 && node.archivedCount === 0;
 
 // A list as trees, depth-first: each session followed by its children (`nodes` gives the depths).
 export interface Nested {
@@ -305,23 +286,11 @@ function nestedOf(trees: Tree[], archivedCountOf: Map<string, number>): Nested {
     for (const [i, s] of rows.entries()) {
       // A tree's rows after its root have their parent earlier in it.
       const parent = i === 0 || s.parentId === null ? undefined : nodes.get(s.parentId);
-      nodes.set(s.id, { depth: parent === undefined ? 0 : parent.depth + 1, childCount: 0, archivedCount: archivedCountOf.get(s.id) ?? 0, isAttached: false });
+      nodes.set(s.id, { depth: parent === undefined ? 0 : parent.depth + 1, childCount: 0, archivedCount: archivedCountOf.get(s.id) ?? 0 });
       if (parent !== undefined && !s.isArchived) parent.childCount += 1;
     }
   }
-  const sessions = trees.flatMap((t) => t.rows);
-  const byId = new Map(sessions.map((s) => [s.id, s]));
-  for (const s of sessions) {
-    const node = nodes.get(s.id)!;
-    const parent = node.depth === 0 || s.parentId === null ? undefined : byId.get(s.parentId);
-    if (parent === undefined) continue;
-    const parentNode = nodes.get(parent.id)!;
-    if (isAttachedTo(s, node, parent, parentNode)) {
-      node.isAttached = true;
-      parentNode.childCount = 0;
-    }
-  }
-  return { sessions, nodes };
+  return { sessions: trees.flatMap((t) => t.rows), nodes };
 }
 
 export const nestSessions = (
@@ -339,13 +308,7 @@ export function unfoldedSessions({ sessions, nodes }: Nested, foldedIds: Readonl
   const shown: Session[] = [];
   let hideBelow = Infinity;
   for (const s of sessions) {
-    const node = nodes.get(s.id);
-    // FR-122: an attached landing follows its parent, the only row before it, whatever fold the parent once had.
-    if (node?.isAttached) {
-      if (shown.at(-1)?.id === s.parentId) shown.push(s);
-      continue;
-    }
-    const depth = node?.depth ?? 0;
+    const depth = nodes.get(s.id)?.depth ?? 0;
     if (depth > hideBelow) continue;
     hideBelow = foldedIds.has(s.id) ? depth : Infinity;
     shown.push(s);

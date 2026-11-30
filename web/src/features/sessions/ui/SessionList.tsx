@@ -11,6 +11,8 @@ import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, CommitYesButton, ContextGauge, FilesCount, LandedVersion, ModelTag, OriginTag, PickMark, PluginWarning, StateLabel } from "./SessionBits.tsx";
 import type { LaunchPlace } from "./launchChoice.ts";
 import { InlineReplyButton, InlineReplyField, type InlineReply } from "./InlineReply.tsx";
+import { LandingProgress, MergeHint, WorkRows } from "./LandingWorks.tsx";
+import type { mergeHintOf, WorkView } from "./landingWorks.ts";
 import { laneColor, requestText, rowContext, titleText, stateLabel, toneOf, workLabel } from "./sessionText.ts";
 import { PinButton } from "./PinControls.tsx";
 import { FoldButton } from "./SubSessions.tsx";
@@ -59,9 +61,12 @@ export interface SessionActions {
   onOpenBugs: () => void;
   // sessions-live FR-103: the agents' switch and reset, on their rows.
   agents: AgentActions;
-  // sessions-live FR-141: by landed session, the landing shown as a compact line under its row (`landingLinesOf`).
-  landingLines: ReadonlyMap<string, Session>;
+  // sessions-live FR-156: a landing session's worktrees as its sub-rows show them; FR-157: the running landing of a work's row.
+  landingWorksOf: (s: Session) => WorkView[];
+  mergeHintOf: (s: Session) => MergeHintOf;
 }
+
+type MergeHintOf = ReturnType<typeof mergeHintOf>;
 
 // sessions-live FR-91: the list's trees — each row's depth and children —, the parents folded, and their fold.
 export interface TreeView {
@@ -126,11 +131,10 @@ export function SessionList({
 }) {
   const projectOf = new Map(sessions.map((p) => [p.id, p.projectId]));
   const depthOf = (id: string) => tree?.nodes.get(id)?.depth ?? 0;
-  const isAttached = (s: Session) => tree?.nodes.get(s.id)?.isAttached === true;
-  // FR-122: an attached landing is a sub-line of its parent's row, no tree line, the parent not marked open.
-  const guides = treeGuides(sessions.filter((s) => !isAttached(s)), depthOf);
+  const guides = treeGuides(sessions, depthOf);
   const row = (s: Session) => {
-    if (isAttached(s)) return <AttachedLine key={s.id} session={s} depth={depthOf(s.id) - 1} now={now} selectedId={selectedId} actions={actions} pickedIds={pickedIds} />;
+    const works = s.isLanding ? actions.landingWorksOf(s) : [];
+    const hint = actions.mergeHintOf(s);
     const tint = !isTodo(s) ? "" : s.state === "stopped" ? styles.danger : styles.warn;
     const isPickable = pickedIds !== null && s.canArchive;
     const isPicked = isPickable && pickedIds.has(s.id);
@@ -163,7 +167,7 @@ export function SessionList({
               <AgentMark session={s} />
               {titleText(s)}
             </span>
-            <RowContext session={s} now={now} />
+            <RowContext session={s} now={now} lead={hint && <MergeHint hint={hint} onOpen={actions.onOpen} />} />
             <span className={styles.meta}>
               <span className={styles.lane} style={{ color: laneColor(s) }}>
                 {workLabel(s)}
@@ -204,6 +208,7 @@ export function SessionList({
                   <PinIcon isFilled />
                 </span>
               )}
+              {works.length > 0 && <LandingProgress works={works} />}
               <AgeLabel session={s} now={now} />
               {outdatedIds.has(s.id) && <PluginWarning session={s} />}
             </span>
@@ -218,8 +223,8 @@ export function SessionList({
           )}
           <InlineReplyField session={s} place="row" reply={actions.inlineReply} />
         </div>
-        {/* FR-141: the release train that landed it, a line of its own card, no child of it. */}
-        {actions.landingLines.has(s.id) && <AttachedLine session={actions.landingLines.get(s.id)!} depth={depth} now={now} selectedId={selectedId} actions={actions} pickedIds={pickedIds} />}
+        {/* FR-156: a landing's worktrees, a sub-row each under its row. */}
+        {works.length > 0 && <WorkRows works={works} now={now} onOpen={actions.onOpen} depth={depth} />}
         {tree && (childCount > 0 || archivedCount > 0) && (
           <div className={styles.foldRow}>
             <FoldButton
@@ -296,49 +301,6 @@ function AgentRow({ entry, name, now, actions }: { entry: AgentEntry; name: stri
   );
 }
 
-// sessions-live FR-122: a landing session attached under its parent's row, on its card: one compact line, always shown,
-// its state's dot, its title, what it awaits, its type of work and version, its age, and FR-117's « Oui, commit ».
-function AttachedLine({
-  session: s,
-  depth,
-  now,
-  selectedId,
-  actions,
-  pickedIds,
-}: {
-  session: Session;
-  // Its parent's depth: the line starts under its parent's request.
-  depth: number;
-  now: number;
-  selectedId: string | null;
-  actions: SessionActions;
-  pickedIds: ReadonlySet<string> | null;
-}) {
-  const isPickable = pickedIds !== null && s.canArchive;
-  const isPicked = isPickable && pickedIds.has(s.id);
-  const context = rowContext(s);
-  const tint = !isTodo(s) ? "" : s.state === "stopped" ? styles.dangerText : styles.warnText;
-  return (
-    <div style={{ "--depth": Math.min(depth, 3) } as CSSProperties} className={`${styles.subLine} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
-      <button type="button" className={styles.subMain} onClick={() => actions.onOpen(s.id)} aria-current={s.id === selectedId || undefined} aria-pressed={isPickable ? isPicked : undefined}>
-        {isPickable ? <PickMark isPicked={isPicked} /> : <CompactDot session={s} />}
-        <span className={styles.subTitle} title={requestText(s)}>
-          {titleText(s)}
-        </span>
-        {context.kind === "awaited" && <span className={`${styles.subContext} ${tint}`}>{context.awaited.text}</span>}
-        <span className={styles.lane} style={{ color: laneColor(s) }}>
-          {workLabel(s)}
-          <LandedVersion session={s} />
-        </span>
-        <AgeLabel session={s} now={now} />
-      </button>
-      <CommitYesButton session={s} onYes={actions.onYesCommit} busyId={actions.replyingId} />
-      <InlineReplyButton session={s} place="attached" reply={actions.inlineReply} />
-      <InlineReplyField session={s} place="attached" reply={actions.inlineReply} />
-    </div>
-  );
-}
-
 // sessions-live FR-11: the buttons that close a row; FR-82: below 900 px of list, shown over the age on hover or focus.
 function RowActions({ session: s, actions }: { session: Session; actions: SessionActions }) {
   const agent = agentOf(s, actions.agents.agents);
@@ -376,13 +338,15 @@ function CompactDot({ session: s }: { session: Session }) {
 // sessions-live FR-11: what is awaited in its state's colour, else the step at work, else the next action in violet,
 // else nothing (its area kept, so that the row's layout holds);
 // FR-74: the time left of its oldest wait « en attente ».
-function RowContext({ session, now }: { session: Session; now: number }) {
+// FR-157: `lead`, the merge hint of a work's row, first.
+function RowContext({ session, now, lead }: { session: Session; now: number; lead?: ReactNode }) {
   const context = rowContext(session);
   if (context.kind === "awaited") {
     const { kind, text } = context.awaited;
     const left = session.waits.map((w) => timeLeft(w, now)).find((ms) => ms !== null);
     return (
       <span className={`${styles.context} ${kind === "error" ? styles.dangerText : styles.warnText}`}>
+        {lead}
         <AwaitedIcon kind={kind} />
         <span className={styles.text}>{text}</span>
         {left != null && <span className={styles.left}>{countdownText(left)}</span>}
@@ -392,6 +356,7 @@ function RowContext({ session, now }: { session: Session; now: number }) {
   if (context.kind === "next") {
     return (
       <span className={styles.context}>
+        {lead}
         <span className={styles.chip}>
           <PromptIcon />
           <span className={styles.text}>{context.command}</span>
@@ -401,6 +366,7 @@ function RowContext({ session, now }: { session: Session; now: number }) {
   }
   return (
     <span className={`${styles.context} ${styles.calm}`}>
+      {lead}
       {context.kind === "step" && <span className={styles.text}>{context.text}</span>}
     </span>
   );

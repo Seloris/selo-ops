@@ -22,7 +22,7 @@ export interface InlineReply {
   onSend: (key: string, session: Session, prompt: string, onSent: () => void) => void;
 }
 
-type Place = "row" | "card" | "sub" | "attached";
+type Place = "row" | "card" | "sub";
 const keyOf = (place: Place, s: Session) => `${place}:${s.id}`;
 
 // The icon button: greyed while the session takes no reply, its reason on hover and focus (FR-127); kept focusable,

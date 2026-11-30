@@ -20,7 +20,8 @@ import { autoCompactWindowsOf } from "./sessions.compact.js";
 import type { SettingsFile } from "../settings/settings.file.js";
 import { isPidAlive, resumeFolderOf, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
-import { landedSessionOf, landingVersionOf, readLandingBase, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
+import { landingWorksOf } from "./sessions.landings.js";
+import { landedSessionOf, landingVersionOf, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
@@ -88,7 +89,7 @@ function slotOf(folder: string, projectId: string, runsOf: (repo: string) => Slo
 }
 
 // `session` BR-47, sessions-live FR-105: filled by the list, from the landing links and entries.
-type LandingFields = "isLanding" | "landingOf" | "landedBy" | "landingEntry" | "landingVersion";
+type LandingFields = "isLanding" | "landingOf" | "landedBy" | "landingEntry" | "landingVersion" | "landingWorks" | "landingRelease";
 
 // The export keeps a session's latest 100 runs, subagents included.
 const EXPORT_MAX_RUNS = 100;
@@ -164,8 +165,6 @@ const toSubagent = (r: ExportRun) => ({
 const isStoppedOn = (stop: SessionStop | undefined, runId: string) => stop !== undefined && stop.runId === runId;
 
 // `session` BR-28: the states whose turn ended, or that Selo Ops or an interruption stopped.
-// `session` BR-40, BR-49: a landing session open, not archived, neither « Job done » nor « Arrêtée ».
-const isLandingRunning = (s: Session) => s.isLanding && !s.isArchived && !s.isClosed && s.state !== "job-done" && s.state !== "stopped";
 const REPLY_STATES = new Set<Session["state"]>(["awaiting-commit", "turn-ended", "job-done", "stopped"]);
 const WORKING_STATES = new Set<Session["state"]>(["working", "starting", "start-blocked"]);
 const WAITING_STATES = new Set<Session["state"]>(["awaiting-answer", "awaiting-permission"]);
@@ -811,16 +810,6 @@ export function createSessionService({
     return running && { path: running.transcriptPath, folder: running.folder };
   };
 
-  // sessions-live FR-65: an open CLI session not stopped yet is stopped first; a failed stop archives nothing.
-  const archiveOne = async (id: string, archivedWith: string | null): Promise<void> => {
-    const session = await findSession(id);
-    // `session` BR-36: nothing to archive until the export holds the session.
-    if (session.isLaunch === true) throw new ConflictError("launch_not_seen", "The export has not seen the launched session yet");
-    const jobId = session.link?.jobId;
-    if (stopRefusalOf(session, await stops.find(id)) === null && jobId != null) await stopNow(id, session.runId, jobId);
-    await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now(), archivedWith });
-  };
-
   const readWaits = storeOf(appSettings, READ_WAITS_KEY, readWaitsSchema, []);
   const readProposalKeys = storeOf(appSettings, READ_PROPOSALS_KEY, readWaitsSchema, []);
 
@@ -876,12 +865,11 @@ export function createSessionService({
         }),
       );
       const landingOfId = new Map(landingLinksNow.map((l) => [l.sessionId, l.landedSessionId]));
-      // `session` BR-47: a landing shows under the session that developed its work, found at its launch.
-      const developingOf = new Map(landingLinksNow.flatMap((l) => (l.developingSessionId === null ? [] : [[l.sessionId, l.developingSessionId] as const])));
       const landedById = new Map<string, string>();
       for (const l of [...landingLinksNow].sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime())) if (l.landedSessionId !== null) landedById.set(l.landedSessionId, l.sessionId);
-      const entriesByRepo = new Map<string, LandingEntryFile[]>();
-      const entriesOf = (repo: string) => entriesByRepo.get(repo) ?? entriesByRepo.set(repo, landingReader.read(repo).entries).get(repo) ?? [];
+      const readsByRepo = new Map<string, { entries: LandingEntryFile[]; skippedFiles: string[] }>();
+      const readOf = (repo: string) => readsByRepo.get(repo) ?? readsByRepo.set(repo, landingReader.read(repo)).get(repo) ?? { entries: [], skippedFiles: [] };
+      const entriesOf = (repo: string) => readOf(repo).entries;
       // sessions-live FR-105: the « Prêt » or « Échec » entry of the session's worktree, by its name.
       const landingEntryOf = (folder: string, projectId: string): Session["landingEntry"] => {
         const root = WORKTREE_ROOT.exec(folder.replace(/\\/g, "/"))?.[0];
@@ -901,6 +889,22 @@ export function createSessionService({
         const isLive = entriesOf(session.projectId).some((e) => e.worktree === link.worktree && e.status !== "failed");
         return base === undefined ? null : landingVersionOf(base, link.changelog, isLive);
       };
+      // sessions-live FR-156, FR-158: a landing's worktrees and release, from its rows, the project's entries and every
+      // run's commits of the landing session; a row recorded before its subject takes the commit of the session landed.
+      const fileOf = new Map(sessions.map((f) => [f.sessionId, f]));
+      const commitsOfFile = (id: string | null) => {
+        const f = id === null ? undefined : fileOf.get(id);
+        return f === undefined ? [] : [...f.runs, ...(f.current ? [f.current] : [])].flatMap((r) => r.commits ?? []);
+      };
+      const landingOf = (session: Pick<Session, "id" | "projectId" | "isClosed" | "state">): Pick<Session, "landingWorks" | "landingRelease"> => {
+        const rows = landingLinksNow.filter((l) => l.sessionId === session.id).sort((a, b) => a.linkedAt.getTime() - b.linkedAt.getTime());
+        if (rows.length === 0) return { landingWorks: [], landingRelease: null };
+        const isRunning = !session.isClosed && session.state !== "job-done" && session.state !== "stopped" && session.state !== "turn-ended";
+        const subjectOf = (row: (typeof rows)[number]) => commitsOfFile(row.landedSessionId).find((c) => sameCommit(c.sha, row.sha))?.subject ?? null;
+        const { entries, skippedFiles } = readOf(session.projectId);
+        const { works, release } = landingWorksOf(rows, entries, commitsOfFile(session.id), { isRunning, isAwaitingAnswer: session.state === "awaiting-answer" }, subjectOf, skippedFiles);
+        return { landingWorks: works, landingRelease: release };
+      };
       const isCliOn = await appSettings.isCliLaunch();
       const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "autoCompactWindow" | LandingFields>): Session => ({
         ...session,
@@ -911,7 +915,8 @@ export function createSessionService({
         note: noteOf.get(session.id) ?? null,
         name: nameOf.get(session.id) ?? null,
         // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
-        parentId: monitorIds.has(session.id) ? null : (developingOf.get(session.id) ?? parentOf.get(session.id) ?? null),
+        // sessions-live FR-156: a landing is a root of the list, its launcher's link (`session_parents`) still routing its events (BR-41).
+        parentId: monitorIds.has(session.id) || landingOfId.has(session.id) ? null : (parentOf.get(session.id) ?? null),
         isOrchestrator: orchestratorRequestOf.has(session.id),
         isBugMonitor: session.id === bugMonitorId,
         isDevAgent: devAgentIds.has(session.id),
@@ -926,6 +931,7 @@ export function createSessionService({
         landedBy: landedById.get(session.id) ?? null,
         landingEntry: landingEntryOf(session.folder, session.projectId),
         landingVersion: landingVersionOfSession(session),
+        ...landingOf(session),
       });
       const linkOfId = await linksOf(new Set(withRun.map(({ file }) => file.sessionId)));
       // `session` BR-35: a launch leaves once the export or a running process names its session, or after an hour.
@@ -996,20 +1002,15 @@ export function createSessionService({
       };
     },
 
-    // sessions-live FR-121: its landing children not running archived with it, one failing logged, the others archived.
+    // sessions-live FR-65: an open CLI session not stopped yet is stopped first; a failed stop archives nothing. A landing
+    // session is a root of its own (FR-156): never archived with the work it lands.
     async archive(id: string): Promise<void> {
-      await archiveOne(id, null);
-      // The whole list only when a landing may show under it (BR-47: its developing session, else its launch's parent).
-      const parentOf = new Map((await parents.list()).map((p) => [p.sessionId, p.parentId]));
-      if (!(await landingLinks.list()).some((l) => (l.developingSessionId ?? parentOf.get(l.sessionId)) === id)) return;
-      const landings = (await service.list()).sessions.filter((s) => s.isLanding && s.parentId === id && !s.isArchived && !isLandingRunning(s));
-      for (const s of landings) {
-        try {
-          await archiveOne(s.id, id);
-        } catch (error) {
-          console.error(`landing ${s.id} not archived with ${id}:`, error instanceof AppError ? `${error.code} ${error.message}` : error);
-        }
-      }
+      const session = await findSession(id);
+      // `session` BR-36: nothing to archive until the export holds the session.
+      if (session.isLaunch === true) throw new ConflictError("launch_not_seen", "The export has not seen the launched session yet");
+      const jobId = session.link?.jobId;
+      if (stopRefusalOf(session, await stops.find(id)) === null && jobId != null) await stopNow(id, session.runId, jobId);
+      await archives.save({ sessionId: id, runId: session.runId, archivedAt: clock.now(), archivedWith: null });
     },
 
     // sessions-live FR-71, `session` BR-28, BR-29: checked once, before its own stop turns the session « Arrêtée » until the resume goes.
@@ -1139,7 +1140,7 @@ export function createSessionService({
     async unarchive(id: string): Promise<void> {
       await findSession(id);
       await archives.remove(id);
-      // sessions-live FR-121: the landing children archived with it come back with it.
+      // Migration path: the landings archived with it before they became roots (sessions-live FR-156) come back with it.
       await archives.removeArchivedWith(id);
     },
 
@@ -1160,12 +1161,10 @@ export function createSessionService({
       for (const s of list) if (s.isArchived) awaitingArchive.delete(key(s));
       const waiting = list.filter((l) => awaitingArchive.has(key(l)) && l.state === "job-done" && l.landingEntry === null);
       if (waiting.length === 0) return;
-      // A named child holds the session whose launch named it (`session_parents`), not the one it shows under; a landing still
-      // running also holds the session it shows under (BR-47), so that the merge never loses its parent on the list.
+      // A named child holds the session whose launch named it (`session_parents`), not the one it shows under.
       const notArchived = new Set(list.filter((c) => !c.isArchived).map((c) => c.id));
       const openParents = new Set([
         ...(await parents.list()).filter((p) => p.how === "named" && notArchived.has(p.sessionId)).map((p) => p.parentId),
-        ...list.filter(isLandingRunning).map((c) => c.parentId),
       ]);
       const ready = waiting.filter((l) => !openParents.has(l.id));
       if (ready.length === 0) return;
