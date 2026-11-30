@@ -234,4 +234,22 @@ describe("landingCommandOf", () => {
     expect(text).toContain("only a conflict you cannot resolve (a suite still red after fixing) stops the train on it");
     expect(text).toContain("whatever stopped it");
   });
+
+  // ticket #183: a landing that breaks the build does not land, a single one as a train's.
+  it("typechecks the squashed result before the commit and treats a failure as a conflict fixed in the worktree", () => {
+    // Act
+    const single = landingCommandOf("due-date");
+    const train = landingCommandOf(["size-guide", "due-date"]);
+
+    // Assert
+    for (const text of [single, train]) {
+      expect(text).toContain("Between git merge --squash and git commit, before the version bump, when the project has scripts/rebuild-dist.mjs, run node scripts/rebuild-dist.mjs --check");
+      expect(text).toContain("an error only in files outside the entry's files is another session's uncommitted change");
+      expect(text).toContain("git restore --source=HEAD --staged --worktree -- {files}, clean before it, once git diff --quiet -- {files} shows no one wrote them since");
+      expect(text).toContain("squash the branch again, register its entry again with landing.mjs add), then land it");
+      expect(text).not.toContain("npm run build");
+    }
+    expect(single).toContain('landing.mjs fail {worktree} "build failed: {first error}", the worktree left for a later merge');
+    expect(train).toContain("a failure you cannot fix stops the train on that worktree as a conflict you cannot resolve does");
+  });
 });

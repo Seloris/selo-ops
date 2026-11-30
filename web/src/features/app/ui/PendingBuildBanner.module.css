@@ -1,17 +1,54 @@
-/* app FR-22: under the header, in amber, while a rebuild on landing is left behind. */
+/* app FR-22: under the header while a rebuild on landing is left behind, in amber, in red for a failure. */
 .banner {
   display: grid;
-  gap: 10px;
+}
+
+.row {
+  display: grid;
+  gap: 6px;
   padding: 10px 16px;
   color: var(--warn);
   background: var(--warn-soft);
   border-bottom: var(--border-width) solid color-mix(in srgb, var(--warn) 35%, transparent);
 }
 
-.row {
-  display: grid;
-  gap: 6px;
+.row > * {
   max-width: 960px;
+}
+
+.failed {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-bottom-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.lines {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--surface);
+  border-radius: var(--radius-control);
 }
 
 .title {

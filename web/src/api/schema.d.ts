@@ -5458,6 +5458,13 @@ export interface components {
             reason: "install" | "failed";
             /** Format: date-time */
             since: string;
+            failure?: components["schemas"]["BuildFailure"];
+        };
+        BuildFailure: {
+            /** Format: date-time */
+            at: string;
+            exitCode: number | null;
+            lines: string[];
         };
         AppChangelog: {
             text: string;

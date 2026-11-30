@@ -62,6 +62,15 @@ describe("GET /v1/builds/pending", () => {
     });
   });
 
+  it("gives a failed target's last failure: when, its exit code and its last lines", async () => {
+    // Arrange
+    const failure = { at: "2026-11-21T12:19:47.483Z", exitCode: 2, lines: ["src/a.ts(1,1): error TS2322: bad"] };
+    ctx.seed.buildState(JSON.stringify({ pending: { web: { reason: "failed", since: "2026-11-21T12:11:06.790Z", commit: "fbaabd2", failure } } }));
+
+    // Act, Assert
+    expect(await read()).toEqual({ pending: [{ target: "web", reason: "failed", since: "2026-11-21T12:11:06.790Z", failure }] });
+  });
+
   it("skips an entry it cannot read and keeps the others", async () => {
     // Arrange
     ctx.seed.buildState(JSON.stringify({ pending: { api: { reason: "broken" }, web: { reason: "failed", since: "2026-11-17T11:00:00.000Z" }, other: { reason: "failed", since: "2026-11-17T11:00:00.000Z" } } }));

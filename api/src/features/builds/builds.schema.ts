@@ -5,9 +5,15 @@ import { registry } from "../../shared/openapi.js";
 // `app` FR-22: what the rebuild on landing builds, in this order.
 export const BUILD_TARGETS = ["api", "web", "desktop"] as const;
 
-// `app` FR-22: a target whose last rebuild was skipped for an install to run, or failed, and since when.
+// `app` FR-22: a target's last failed rebuild: when, its exit code (null when no command ran), its output's last lines.
+export const buildFailureSchema = z
+  .object({ at: z.iso.datetime(), exitCode: z.number().int().nullable(), lines: z.array(z.string()) })
+  .meta({ id: "BuildFailure" });
+
+// `app` FR-22: a target whose last rebuild was skipped for an install to run, or failed, since when, and its last failure
+// (absent for a skip, as the script wrote it before it recorded one, or unreadable: the row still shows).
 export const pendingBuildSchema = z
-  .object({ target: z.enum(BUILD_TARGETS), reason: z.enum(["install", "failed"]), since: z.iso.datetime() })
+  .object({ target: z.enum(BUILD_TARGETS), reason: z.enum(["install", "failed"]), since: z.iso.datetime(), failure: buildFailureSchema.optional().catch(undefined) })
   .meta({ id: "PendingBuild" });
 
 export const pendingBuildsSchema = z.object({ pending: z.array(pendingBuildSchema) }).meta({ id: "PendingBuilds" });

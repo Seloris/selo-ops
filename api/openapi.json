@@ -303,12 +303,41 @@
           "since": {
             "type": "string",
             "format": "date-time"
+          },
+          "failure": {
+            "$ref": "#/components/schemas/BuildFailure"
           }
         },
         "required": [
           "target",
           "reason",
           "since"
+        ]
+      },
+      "BuildFailure": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "at",
+          "exitCode",
+          "lines"
         ]
       },
       "AppChangelog": {
