@@ -16,7 +16,7 @@ import { AgeLabel, AgentMark, AwaitedIcon, BaseCheckoutTag, BugCountChip, Commit
 import type { SessionActions } from "./SessionList.tsx";
 import { awaitedOf, calmText, closeText, modelText, laneColor, nextCommand, requestText, titleText, workLabel } from "./sessionText.ts";
 import { exactTokens, formatTokens, totalTokens } from "./usage.ts";
-import { SubSessionList } from "./SubSessions.tsx";
+import { FoldButton, SubSessionList } from "./SubSessions.tsx";
 import { WaitView } from "./WaitView.tsx";
 import styles from "./SessionCards.module.css";
 
@@ -32,6 +32,8 @@ export function SessionCards({
   actions,
   pickedIds,
   nodes,
+  foldedIds,
+  onFold,
   projectLogo,
 }: {
   sessions: Session[];
@@ -48,6 +50,9 @@ export function SessionCards({
   pickedIds: ReadonlySet<string> | null;
   // sessions-live FR-91: each session's depth in its tree; a parent's card lists its sub-sessions instead of their cards.
   nodes?: ReadonlyMap<string, TreeNode>;
+  // sessions-live FR-91, FR-156: the parents whose sub-sessions or worktrees are folded on their card, and their fold.
+  foldedIds?: ReadonlySet<string>;
+  onFold?: (id: string) => void;
 }) {
   const depthOf = (s: Session) => nodes?.get(s.id)?.depth ?? 0;
   // A root and the rows after it down to the next root: its sub-sessions, depth-first.
@@ -70,6 +75,8 @@ export function SessionCards({
         const isPickable = pickedIds !== null && s.canArchive;
         const isPicked = isPickable && pickedIds.has(s.id);
         const agent = agentOf(s, actions.agents.agents);
+        const isFolded = foldedIds?.has(s.id) ?? false;
+        const childCount = nodes?.get(s.id)?.childCount ?? subSessions.length;
         return (
           <li key={s.id} className={`${styles.card} ${tint} ${agentClassOf(s, styles)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
             <button
@@ -140,13 +147,19 @@ export function SessionCards({
                 <span className={styles.value}>{closeText(s)}</span>
               </span>
             </button>
+            {/* sessions-live FR-91, FR-156: the chevron folding the card's worktrees and sub-sessions. */}
+            {onFold && (works.length > 0 || childCount > 0) && (
+              <div className={styles.command}>
+                <FoldButton count={childCount}worksCount={works.length} depth={0} isFolded={isFolded} onToggle={() => onFold(s.id)} />
+              </div>
+            )}
             {/* sessions-live FR-156: a landing's worktrees, a line each on its card. */}
-            {works.length > 0 && (
+            {works.length > 0 && !isFolded && (
               <div className={styles.command}>
                 <WorkRows works={works} now={now} onOpen={actions.onOpen} isClock={false} />
               </div>
             )}
-            {subSessions.length > 0 && (
+            {subSessions.length > 0 && !isFolded && (
               <div className={styles.command}>
                 <SubSessionList sessions={subSessions} now={now} depths={new Map(subSessions.map((c) => [c.id, depthOf(c) - 1]))} onOpen={actions.onOpen} onYes={actions.onYesCommit} busyId={actions.replyingId} reply={actions.inlineReply} worksOf={actions.landingWorksOf} />
               </div>

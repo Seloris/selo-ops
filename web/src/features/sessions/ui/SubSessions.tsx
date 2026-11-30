@@ -72,31 +72,33 @@ export function SubSessionList({
   );
 }
 
-// sessions-live FR-91: under a parent's row, its chevron with « {N} sous-sessions », folding them, then its archived
-// children's count, showing or hiding them.
+// sessions-live FR-91: under a parent's row, its chevron with « {N} sous-sessions » (a landing's « {N} worktrees », FR-156),
+// folding them, then its archived children's count, showing or hiding them.
 export function FoldButton({
   count,
+  worksCount = 0,
   isFolded,
   depth,
   onToggle,
-  archivedCount,
-  isArchivedShown,
+  archivedCount = 0,
+  isArchivedShown = false,
   onToggleArchived,
 }: {
   count: number;
+  worksCount?: number;
   isFolded: boolean;
   depth: number;
   onToggle: () => void;
-  archivedCount: number;
-  isArchivedShown: boolean;
-  onToggleArchived: () => void;
+  archivedCount?: number;
+  isArchivedShown?: boolean;
+  onToggleArchived?: () => void;
 }) {
   return (
     <div className={styles.foldBar} style={{ "--depth": Math.min(depth, 3) } as CSSProperties}>
-      {count > 0 && (
+      {(count > 0 || worksCount > 0) && (
         <button type="button" className={styles.fold} aria-expanded={!isFolded} onClick={onToggle}>
           {isFolded ? <ChevronRightIcon /> : <ChevronDownIcon />}
-          {tn("sessions.tree.children", count)}
+          {count > 0 ? tn("sessions.tree.children", count) : tn("sessions.tree.works", worksCount)}
         </button>
       )}
       {archivedCount > 0 && (

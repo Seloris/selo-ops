@@ -223,12 +223,11 @@ export function SessionList({
           )}
           <InlineReplyField session={s} place="row" reply={actions.inlineReply} />
         </div>
-        {/* FR-156: a landing's worktrees, a sub-row each under its row. */}
-        {works.length > 0 && <WorkRows works={works} now={now} onOpen={actions.onOpen} depth={depth} />}
-        {tree && (childCount > 0 || archivedCount > 0) && (
+        {tree && (childCount > 0 || archivedCount > 0 || works.length > 0) && (
           <div className={styles.foldRow}>
             <FoldButton
               count={childCount}
+              worksCount={works.length}
               depth={depth}
               isFolded={tree.foldedIds.has(s.id)}
               onToggle={() => tree.onFold(s.id)}
@@ -238,6 +237,8 @@ export function SessionList({
             />
           </div>
         )}
+        {/* FR-156: a landing's worktrees, a sub-row each under its row, folded with its chevron (FR-91). */}
+        {works.length > 0 && !tree?.foldedIds.has(s.id) && <WorkRows works={works} now={now} onOpen={actions.onOpen} depth={depth} />}
       </Fragment>
     );
   };

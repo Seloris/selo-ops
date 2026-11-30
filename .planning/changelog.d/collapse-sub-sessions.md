@@ -1,0 +1,1 @@
+- Modifié — Dans Sessions live, le chevron sous une session replie aussi les worktrees d'un merge (« 7 worktrees »), en liste comme en cartes, et le repli de chaque session est mémorisé dans le navigateur, même après un rechargement.

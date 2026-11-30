@@ -42,6 +42,7 @@ import {
   mergeArchiveBatchesOf,
   mergedSessionsOf,
   openCountByProject,
+  SUB_SESSIONS_FOLDED_KEY,
   unfoldedSessions,
   type Block,
   type Bucket,
@@ -241,8 +242,9 @@ export function SessionsLivePage() {
   const [showClosed, setShowClosed] = useState(false);
   const [search, setSearch] = useState("");
   const [isArchivedOpen, setArchivedOpen] = useState(false);
-  // sessions-live FR-91: the parents whose sub-sessions the person folded, kept until the page reloads.
-  const [foldedIds, setFoldedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // sessions-live FR-91: the parents whose sub-sessions (or a landing's worktrees, FR-156) the person folded, remembered in this browser.
+  const [foldedIds, setFoldedIds] = useState<ReadonlySet<string>>(() => new Set(parseFolded(readStored(SUB_SESSIONS_FOLDED_KEY))));
+  useEffect(() => writeStored(SUB_SESSIONS_FOLDED_KEY, [...foldedIds]), [foldedIds]);
   // sessions-live FR-91: the parents whose archived children show under them, none at first.
   const [archivedShownIds, setArchivedShownIds] = useState<ReadonlySet<string>>(() => new Set());
   const [nextShown, setNextShown] = useState<Set<string>>(() => new Set());
@@ -1106,10 +1108,11 @@ export function SessionsLivePage() {
     if (!next.delete(id)) next.add(id);
     return next;
   };
+  const onFold = (id: string) => setFoldedIds((ids) => toggled(ids, id));
   const tree = (nested: Nested) => ({
     nodes: nested.nodes,
     foldedIds,
-    onFold: (id: string) => setFoldedIds((ids) => toggled(ids, id)),
+    onFold,
     archivedShownIds,
     // Showing them unfolds the parent, so that they appear.
     onShowArchived: (id: string) => {
@@ -1135,7 +1138,7 @@ export function SessionsLivePage() {
         pickedIds={picked}
       />
     ) : (
-      <SessionCards sessions={nested.sessions} nodes={nested.nodes} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+      <SessionCards sessions={nested.sessions} nodes={nested.nodes} foldedIds={foldedIds} onFold={onFold} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     );
   // sessions-live FR-103, FR-128: a project block's « Agents » line, then its agents' rows (list rows in Cards too), then
   // its other sessions.
