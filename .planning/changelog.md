@@ -2,6 +2,11 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.118 — 2026-11-30
+
+- Corrigé — Les sessions livrées avant la correction des arrêts de livraison n'affichent plus « Arrêtée » : elles gardent leur état (« Job done », « Tour terminé »).
+- Corrigé — Les anciennes sessions terminées sans être closes (sessions de test, workers) ne reviennent plus parmi les sessions ouvertes : seule une session lancée par Selo Ops en CLI, active dans les 7 derniers jours, reste ouverte quand son process s'arrête avant la fin de son travail.
+
 ## 0.117 — 2026-11-30
 
 - Corrigé — Dans Sessions live, l'agent dev et le moniteur de bugs ne s'affichent plus « Fermé » entre deux tours ni pendant qu'une réponse les relance : leur ligne garde l'état de leur session (« En attente », « Job done », « En cours »), « Fermé » restant pour une session archivée ou disparue.
