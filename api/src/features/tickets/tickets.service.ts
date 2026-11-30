@@ -105,6 +105,7 @@ export function createTicketService({
   sessionStates,
   devAgents,
   research,
+  deepen,
   runner,
   appSettings,
   attachments,
@@ -122,7 +123,9 @@ export function createTicketService({
   sessionStates: () => ReadonlyMap<string, "live" | "ended">;
   devAgents: { handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> };
   // `subject`: what the research's name says it is about (`researcher` BR-10).
-  research: (projectId: string, text: string, subject: string) => Promise<{ agentSessionId: string | null }>;
+  research: (projectId: string, text: string, followsSessionId: string | null, subject: string) => Promise<{ agentSessionId: string | null }>;
+  // BR-10: the deepening sent to the earlier research as a reply, the session it went on in; null when that session is gone.
+  deepen: (projectId: string, sessionId: string, text: string) => Promise<{ agentSessionId: string | null } | null>;
   runner: QuestionRunner;
   appSettings: { read(key: string): Promise<unknown> };
   // BR-14: a ticket's attached files, held by Selo Ops.
@@ -470,16 +473,18 @@ export function createTicketService({
       }));
     },
 
-    // `ticket` BR-10: « Approfondir (recherche) », a research of its own on the idea, recorded on it.
+    // `ticket` BR-10: « Approfondir (recherche) », a reply to the ticket's earlier research while it takes one, else a research
+    // of its own on the idea, the successor of the earlier one when there was one, recorded on it.
     async research(projectId: string, id: number): Promise<TicketView> {
       const root = projects.rootOf(projectId);
       const ticket = find(root, id);
       const body = ticket.fields.text ?? ticket.fields.description;
       const text = `Approfondis cette idée (ticket #${String(id)}) : ${ticket.title}${body ? `\n\n${body}` : ""}`.slice(0, 2000);
-      const { agentSessionId } = await research(projectId, text, `#${String(id)} ${ticket.title}`);
+      const earlier = ticket.researchSessionId;
+      const { agentSessionId } = (earlier === null ? null : await deepen(projectId, earlier, text)) ?? (await research(projectId, text, earlier, `#${String(id)} ${ticket.title}`));
       // A research Claude Code did not start is recorded as failed: nothing to link (`researcher` BR-06).
       if (agentSessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the research without naming its session");
-      return view(root, change(root, id, (t) => ({ ...t, researchSessionId: agentSessionId, history: [...t.history, event("research", null, agentSessionId)] })));
+      return view(root, change(root, id, (t) => ({ ...t, researchSessionId: agentSessionId, history: [...t.history, event("research", earlier, agentSessionId)] })));
     },
 
     // `ticket` BR-12: one « Bug · Accepté » ticket per bug research, checked and written in one step, so that a second read

@@ -96,6 +96,7 @@ function worktreeStateOf(folder: string, recorded: Set<string>): Session["worktr
 }
 
 // `session` BR-47, sessions-live FR-105: filled by the list, from the landing links and entries.
+type FollowFields = "researchFollows" | "researchFollowedBy";
 type LandingFields = "isLanding" | "landingOf" | "landedBy" | "landingEntry" | "landingVersion" | "landingWorks" | "landingRelease";
 
 // The export keeps a session's latest 100 runs, subagents included.
@@ -306,7 +307,7 @@ function toSession(
   isFolderPresent: () => boolean = () => false,
   // `session` BR-61: the stamps of the questions the person marked read.
   readStamps: ReadonlySet<string> = new Set(),
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -443,7 +444,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -528,7 +529,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -700,7 +701,8 @@ export function createSessionService({
   landingLinks: Pick<SessionLandingRepository, "list" | "setLanded">;
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
-  tasks?: () => Promise<{ research: Set<string>; recette: Set<string>; proposals: Map<string, string[]> }>;
+  // `ticket` BR-10: each research started as a gone one's successor, mapped to it.
+  tasks?: () => Promise<{ research: Set<string>; follows?: Map<string, string>; recette: Set<string>; proposals: Map<string, string[]> }>;
   replyStopPoll?: { intervalMs: number; attempts: number };
   // Whether a stopped session's process still exists: the system's in the server, a fake in the tests.
   isProcessAlive?: (pid: number) => boolean;
@@ -857,6 +859,8 @@ export function createSessionService({
       const monitorIds = await bugMonitorIdsOf(appSettings);
       const devAgentIds = await devAgentIdsOf(appSettings);
       const taskIds = await tasks();
+      const follows = taskIds.follows ?? new Map<string, string>();
+      const followedBy = new Map([...follows].map(([next, earlier]) => [earlier, next]));
       const autoCompactWindows = autoCompactWindowsOf(claudeSettings);
       // Each repository's slot files read once per list.
       const runsByRepo = new Map<string, SlotRun[]>();
@@ -921,7 +925,7 @@ export function createSessionService({
         return { landingWorks: works, landingRelease: release };
       };
       const isCliOn = await appSettings.isCliLaunch();
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields>): Session => ({
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>): Session => ({
         ...session,
         // `session` BR-54: the CLI mode comes right after the archive.
         replyBlock: isCliOn || session.replyBlock === "archived" ? session.replyBlock : "cli_off",
@@ -933,12 +937,15 @@ export function createSessionService({
         // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
         // sessions-live FR-156: a landing shows under its parent only when that is a dev agent, else a root of the list, its
         // launcher's link (`session_parents`) still routing its events (BR-41).
-        parentId: monitorIds.has(session.id) || (landingOfId.has(session.id) && !devAgentIds.has(parentOf.get(session.id) ?? "")) ? null : (parentOf.get(session.id) ?? null),
+        // sessions-live FR-160: a research with no parent of its own shows under the earlier research it follows.
+        parentId: monitorIds.has(session.id) || (landingOfId.has(session.id) && !devAgentIds.has(parentOf.get(session.id) ?? "")) ? null : (parentOf.get(session.id) ?? follows.get(session.id) ?? null),
         isOrchestrator: orchestratorRequestOf.has(session.id),
         isBugMonitor: session.id === bugMonitorId,
         isDevAgent: devAgentIds.has(session.id),
         isResearch: taskIds.research.has(session.id),
         isRecette: taskIds.recette.has(session.id),
+        researchFollows: follows.get(session.id) ?? null,
+        researchFollowedBy: followedBy.get(session.id) ?? null,
         pendingProposals: taskIds.proposals.get(session.id)?.length ?? 0,
         // `session` BR-62: read while every proposal waiting is marked read, so that a later one is unread.
         isProposalsRead: taskIds.proposals.get(session.id)?.every((key) => readProposals.has(key)) ?? false,

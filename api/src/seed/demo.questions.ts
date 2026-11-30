@@ -37,7 +37,7 @@ export async function seedQuestions(db: Database, now: number, projectId: string
   const settled = (status: "accepted" | "refused", secondsAgo: number) => ({ status, settledAt: at(secondsAgo).toISOString() });
   const base = {
     projectId, error: null, errorDetail: null, preset: null, text: null, answer: null, model: null, durationMs: null, ...columnsOf(null),
-    runSessionId: null, isResearch: false, agentSessionId: researcherId, sentFromRunId: null, startedAt: null, proposals: [],
+    runSessionId: null, isResearch: false, followsSessionId: null, agentSessionId: researcherId, sentFromRunId: null, startedAt: null, proposals: [],
   };
   const rows: Question[] = [
     {
@@ -106,7 +106,7 @@ export async function seedBugReports(db: Database, now: number, project: { id: s
   const report = (text: string, agentSessionId: string, askedAgo: number, answer: string | null, projectId = project.id): Question => ({
     id: randomUUID(), projectId, targetKind: "session", path: sessions.reported, preset: null, text, error: null, errorDetail: null,
     model: answer === null ? null : DEMO_MODEL, durationMs: answer === null ? null : 240_000, ...columnsOf(null), runSessionId: null, isResearch: true,
-    agentSessionId, sentFromRunId: null, startedAt: at(askedAgo), proposals: [], askedAt: at(askedAgo),
+    agentSessionId, followsSessionId: null, sentFromRunId: null, startedAt: at(askedAgo), proposals: [], askedAt: at(askedAgo),
     state: answer === null ? "running" : "answered", answer, answeredAt: answer === null ? null : at(askedAgo - 240),
   });
   const done = report("Le tri des arrêts revient à l'ordre alphabétique après un rafraîchissement", sessions.done, 3 * 3600, BUG_RESEARCH_TITLE);

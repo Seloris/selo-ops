@@ -5308,6 +5308,8 @@ export interface components {
             isDevAgent: boolean;
             isResearch: boolean;
             isRecette: boolean;
+            researchFollows: string | null;
+            researchFollowedBy: string | null;
             pendingProposals: number;
             isProposalsRead: boolean;
             isQuestionRead: boolean;

@@ -80,6 +80,13 @@ const REFUSALS: Record<string, MessageKey> = {
   tickets_write_failed: "workbench.error.ticketsWriteFailed",
   suggest_failed: "workbench.error.suggestFailed",
   suggest_timeout: "workbench.error.suggestTimeout",
+  // `ticket` BR-10: a deepening refused by the earlier research's reply (`session` BR-54).
+  not_resumable: "workbench.error.researchBusy",
+  held_elsewhere: "workbench.error.researchHeld",
+  reply_in_progress: "workbench.error.researchReplying",
+  run_changed: "workbench.error.researchRunChanged",
+  stop_not_landed: "workbench.error.researchNotStopped",
+  no_job_id: "workbench.error.researchNoJob",
   manifest_missing: "workbench.error.manifestMissing",
   manifest_write_failed: "workbench.error.manifestWriteFailed",
   git_failed: "workbench.error.gitFailed",

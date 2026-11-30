@@ -6,7 +6,7 @@ import { BUG_REPORT_FENCE, bugResearchInstructionsOf, RESEARCH_ANSWER_FENCE, res
 import type { LaunchService } from "../launches/launches.service.js";
 import type { ProjectService, QuestionTarget } from "../projects/projects.service.js";
 import { lastFencedBlockOf } from "../qa/qa.service.js";
-import { messageOf } from "../sessions/sessions.orchestrators.js";
+import { cut, messageOf } from "../sessions/sessions.orchestrators.js";
 import type { DevLaunch, Session, SessionsResponse } from "../sessions/sessions.schema.js";
 import type { SessionService } from "../sessions/sessions.service.js";
 import { quietly, READ_ONLY } from "../sessions/sessions.agents.js";
@@ -106,7 +106,7 @@ export function createQuestionService({
   questions: QuestionRepository;
   projects: { questionTarget(id: string, path: string | null, isSpecs: boolean): QuestionTarget } & Pick<ProjectService, "projectIdsHolding" | "rootOf" | "launchTarget">;
   launches: Pick<LaunchService, "launch">;
-  sessions: Pick<SessionService, "lastExchange" | "stop" | "list">;
+  sessions: Pick<SessionService, "lastExchange" | "stop" | "list" | "reply" | "unarchive">;
   appSettings: { isCliLaunch(): Promise<boolean> };
   devAgents: { handOff(projectId: string, input: { title: string; request: string; launch?: DevLaunch }): Promise<unknown> };
   ideas: { appendIdea(projectId: string, input: { text: string }): unknown };
@@ -148,9 +148,10 @@ export function createQuestionService({
     }
   };
 
-  const newQuestion = (id: string, projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch">): Question => ({
+  const newQuestion = (id: string, projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch"> & Partial<Pick<Question, "followsSessionId">>): Question => ({
     id,
     projectId,
+    followsSessionId: null,
     ...fields,
     state: "queued",
     answer: null,
@@ -171,7 +172,7 @@ export function createQuestionService({
     answeredAt: null,
   });
 
-  const insertAndStart = async (projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch">, subject?: string): Promise<QuestionDto> => {
+  const insertAndStart = async (projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch"> & Partial<Pick<Question, "followsSessionId">>, subject?: string): Promise<QuestionDto> => {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
     const question = newQuestion(randomUUID(), projectId, fields);
     await questions.insert(question);
@@ -327,10 +328,55 @@ export function createQuestionService({
     },
 
     // `researcher` BR-06: a question on the whole project, from the launcher (`sessions-live` FR-135).
-    // `subject`: what its name says it is about (`researcher` BR-10), a ticket's number and title for its research.
-    async research(projectId: string, input: Research, subject?: string): Promise<QuestionDto> {
+    // `ticket` BR-10: `followsSessionId`, the ticket's earlier research, gone, that this one follows; `subject`: what its name says it is about (`researcher` BR-10), a ticket's number and title for its research.
+    async research(projectId: string, input: Research, followsSessionId: string | null = null, subject?: string): Promise<QuestionDto> {
       projects.questionTarget(projectId, null, false);
-      return insertAndStart(projectId, { targetKind: "project", path: null, preset: null, text: input.text, isResearch: true }, subject);
+      return insertAndStart(projectId, { targetKind: "project", path: null, preset: null, text: input.text, isResearch: true, followsSessionId }, subject);
+    },
+
+    // `ticket` BR-10: a deepening sent to the ticket's earlier research as a reply (`session` BR-29), a question of its own
+    // read from the turn it starts; null when that session is gone (not listed, its folder gone, archived with its
+    // transcript unreadable), so that the caller starts its successor. Resumed as a copy, the copy Claude Code started
+    // already runs the deepening: it is that successor. Any other refusal is thrown, the session left as it was.
+    async deepen(projectId: string, sessionId: string, text: string): Promise<QuestionDto | null> {
+      const target = projects.questionTarget(projectId, null, false);
+      // Checked before an unarchive, which a refused reply would leave behind.
+      if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+      const find = async () => (await sessions.list()).sessions.find((s) => s.id === sessionId && !s.isOutsideSelo);
+      let session = await find();
+      if (session?.replyBlock === "archived") {
+        const isReadable = await sessions.lastExchange(sessionId).then(
+          () => true,
+          (error: unknown) => {
+            if (error instanceof NotFoundError) return false;
+            throw error;
+          },
+        );
+        if (!isReadable) return null;
+        await sessions.unarchive(sessionId);
+        session = await find();
+      }
+      if (session === undefined || session.replyBlock === "gone") return null;
+      const question: Question = {
+        ...newQuestion(randomUUID(), projectId, { targetKind: "project", path: null, preset: null, text, isResearch: true }),
+        state: "running",
+        agentSessionId: sessionId,
+        sentFromRunId: session.runId,
+        startedAt: clock.now(),
+      };
+      // `session` BR-29: a reply's prompt holds 2000 characters at most, the question's frame included.
+      const prompt = promptOf({ id: question.id, kind: "project", folder: target.root, path: null, preset: null, text: cut(text, 1_800) });
+      try {
+        await sessions.reply(sessionId, { prompt, runId: session.runId });
+      } catch (error) {
+        if (!(error instanceof AppError && error.code === "reply_copy")) throw error;
+        // The copy's id is the refusal's detail; its first run answers.
+        const copy: Question = { ...question, agentSessionId: error.message, sentFromRunId: null, followsSessionId: sessionId };
+        await questions.insert(copy);
+        return toDto(copy);
+      }
+      await questions.insert(question);
+      return toDto(question);
     },
 
     // `researcher` BR-07: a bug research on a session of the export but the bug monitor, in Selo Ops' base checkout, where
@@ -427,7 +473,13 @@ export function createQuestionService({
             for (const q of await questions.listRunning()) await settle(q, list.sessions.find((s) => s.id === q.agentSessionId), list);
             for (const q of await questions.listQueued()) await start(q);
             const ended = new Map(list.sessions.filter((s) => !s.isOutsideSelo && ENDED.has(s.state)).map((s) => [s.id, s]));
+            // `ticket` BR-10: a research a deepening went on in holds several questions; its newest answered one reads its turns.
+            const newest = new Map<string, Question>();
             for (const q of await questions.listAnswered([...ended.keys()])) {
+              const known = newest.get(q.agentSessionId ?? "");
+              if (known === undefined || q.askedAt.getTime() > known.askedAt.getTime()) newest.set(q.agentSessionId ?? "", q);
+            }
+            for (const q of newest.values()) {
               const session = ended.get(q.agentSessionId ?? "");
               if (session === undefined || session.runId === q.sentFromRunId) continue;
               // A tickets file that cannot be written leaves the turn unread, tried again on the next tick.

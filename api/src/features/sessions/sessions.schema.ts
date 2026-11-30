@@ -191,6 +191,10 @@ export const sessionSchema = z
     // `session` BR-22: the session answers a question (`researcher` BR-06) or runs a recette (`qa` BR-01).
     isResearch: z.boolean(),
     isRecette: z.boolean(),
+    // `ticket` BR-10, sessions-live FR-160: the earlier research of its ticket this research follows, gone when it started,
+    // and the research that follows this one; null otherwise.
+    researchFollows: z.string().nullable(),
+    researchFollowedBy: z.string().nullable(),
     // `researcher` BR-05: a research's proposals waiting for the person's yes; 0 for any other session.
     pendingProposals: z.number().int().nonnegative(),
     // `session` BR-62: every proposal waiting marked read (« J'ai lu »); false when none waits.

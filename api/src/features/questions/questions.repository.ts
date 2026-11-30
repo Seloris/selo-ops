@@ -21,6 +21,8 @@ export interface QuestionRepository {
   listQueued(): Promise<Question[]>;
   // `researcher` BR-06: the sessions that answered or answer a question, read as research sessions.
   agentSessionIds(): Promise<Set<string>>;
+  // `ticket` BR-10: each research session started as the successor of a gone one, mapped to that earlier session.
+  successions(): Promise<Map<string, string>>;
   // Only a question still queued: one deleted meanwhile stays deleted.
   start(id: string, sent: Pick<Question, "agentSessionId" | "sentFromRunId" | "startedAt">): Promise<void>;
   // Only a question still queued or running: one deleted meanwhile stays deleted.
@@ -68,6 +70,12 @@ export function createQuestionRepository(db: Database): QuestionRepository {
     listQueued: () => db.select().from(questions).where(eq(questions.state, "queued")).orderBy(asc(questions.askedAt)),
     agentSessionIds: async () =>
       new Set((await db.select({ id: questions.agentSessionId }).from(questions).where(isNotNull(questions.agentSessionId))).flatMap((r) => (r.id === null ? [] : [r.id]))),
+    successions: async () =>
+      new Map(
+        (await db.select({ id: questions.agentSessionId, follows: questions.followsSessionId }).from(questions).where(and(isNotNull(questions.agentSessionId), isNotNull(questions.followsSessionId)))).flatMap((r) =>
+          r.id === null || r.follows === null ? [] : [[r.id, r.follows] as const],
+        ),
+      ),
     start: async (id, sent) => {
       await db
         .update(questions)

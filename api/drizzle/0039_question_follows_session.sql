@@ -1,0 +1,1 @@
+ALTER TABLE "questions" ADD COLUMN "follows_session_id" text;

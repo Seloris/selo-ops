@@ -74,6 +74,7 @@ export function SessionDetail({
   nextRun,
   onShowScreen,
   subSessions,
+  follower,
   parent,
   landing,
   landingWorks,
@@ -135,6 +136,8 @@ export function SessionDetail({
   // sessions-live FR-92: the session's children, oldest first, and its parent, null when it is not listed.
   subSessions: Session[];
   parent: Session | null;
+  // sessions-live FR-160: the research that follows this one, null when none is listed.
+  follower: Session | null;
   // sessions-live FR-105: the landing line, and what opens the project's Dashboard Projet on the entry (null while the
   // project is not known).
   landing: { line: LandingLine; entryTo: (() => void) | null };
@@ -706,7 +709,12 @@ export function SessionDetail({
       </div>
       {parent && (
         <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(parent.id)}>
-          {t("sessions.detail.launchedBy", { title: titleText(parent) })}
+          {t(s.researchFollows === parent.id ? "sessions.detail.follows" : "sessions.detail.launchedBy", { title: titleText(parent) })}
+        </button>
+      )}
+      {follower && (
+        <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(follower.id)}>
+          {t("sessions.detail.followedBy", { title: titleText(follower) })}
         </button>
       )}
       <div className={styles.actions}>

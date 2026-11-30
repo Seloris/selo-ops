@@ -523,6 +523,18 @@
           "isRecette": {
             "type": "boolean"
           },
+          "researchFollows": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "researchFollowedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "pendingProposals": {
             "type": "integer",
             "minimum": 0
@@ -934,6 +946,8 @@
           "isDevAgent",
           "isResearch",
           "isRecette",
+          "researchFollows",
+          "researchFollowedBy",
           "pendingProposals",
           "isProposalsRead",
           "isQuestionRead",

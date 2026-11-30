@@ -35,6 +35,8 @@ export const questions = pgTable("questions", {
   startedAt: timestamp({ withTimezone: true }),
   // `researcher` BR-06: a research, answered by its own sub-session of the researcher (`agentSessionId`), never queued.
   isResearch: boolean().notNull().default(false),
+  // `ticket` BR-10: the earlier research session of its ticket this one follows, gone when it was started; null otherwise.
+  followsSessionId: text(),
   // `researcher` BR-04: the proposals of its answer, each with the person's « Oui » or « Non ».
   proposals: jsonb().$type<Proposal[]>().notNull().default([]),
   askedAt: timestamp({ withTimezone: true }).notNull(),

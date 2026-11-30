@@ -1,0 +1,1 @@
+- Modifié — « Approfondir (recherche) » sur une idée qui a déjà eu sa recherche poursuit cette même session, avec tout son contexte ; si elle n'existe plus, la nouvelle recherche s'affiche sous la première, marquée « Suite de », et la première pointe vers sa suite.

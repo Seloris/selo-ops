@@ -1589,8 +1589,10 @@ export function SessionsLivePage() {
               setFeedbackSend(null);
               setFeedbackFor({ session: s, kind: "other" });
             }}
-            subSessions={sessions.filter((c) => c.parentId === selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
+            // FR-160: the research that follows this one is its « Suite », never among its « Sous-sessions ».
+            subSessions={sessions.filter((c) => c.parentId === selected.id && c.researchFollows !== selected.id).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))}
             parent={sessions.find((c) => c.id === selected.parentId) ?? null}
+            follower={sessions.find((c) => c.id === selected.researchFollowedBy) ?? null}
             landing={{ line: landingLineOf(selected, sessions), entryTo: workbenchEntryOf(selected) }}
             archiveMerge={mergedOfSelected.length === 0 ? null : { count: mergedOfSelected.length, isPending: archiveMany.isPending, onArchive: () => archiveMerge(mergedOfSelected) }}
             landingWorks={selectedWorks}

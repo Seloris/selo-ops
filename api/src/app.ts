@@ -195,7 +195,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     landingReader,
     landingLinks: sessionLandings,
     // `session` BR-22, `researcher` BR-05: the questions are reached at call time, once built.
-    tasks: async () => ({ research: await questionRepository.agentSessionIds(), recette: await qaRunRepository.agentSessionIds(), proposals: await questions.pendingBySession() }),
+    tasks: async () => ({ research: await questionRepository.agentSessionIds(), follows: await questionRepository.successions(), recette: await qaRunRepository.agentSessionIds(), proposals: await questions.pendingBySession() }),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(isProcessAlive === undefined ? {} : { isProcessAlive }),
     clock,
@@ -265,7 +265,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     links: (projectId) => journal.changelogLinks(projectId),
     sessionStates: () => new Map(opsExport.read().sessions.map((s) => [s.sessionId, s.status === "ended" ? "ended" : "live"])),
     devAgents,
-    research: (projectId, text, subject) => questions.research(projectId, { text }, subject),
+    research: (projectId, text, followsSessionId, subject) => questions.research(projectId, { text }, followsSessionId, subject),
+    deepen: (projectId, sessionId, text) => questions.deepen(projectId, sessionId, text),
     runner: todoEstimator,
     appSettings,
     attachments,
