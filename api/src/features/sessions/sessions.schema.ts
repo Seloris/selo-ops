@@ -151,6 +151,9 @@ export const sessionSchema = z
     folder: z.string(),
     // sessions-live FR-97: the slot of the live run of the session's worktree, null outside a worktree or with none.
     slot: z.number().int().nullable(),
+    // sessions-live FR-159: whether the session's worktree is still there (its folder on disk and in git's record), null
+    // outside a worktree.
+    worktreeState: z.enum(["present", "removed"]).nullable(),
     // `session` BR-22: how the current run is driven (`free`, `fastlane`, `blueprint`, `pilot`) and the selo skill
     // running now, null when none.
     flow: z.string(),

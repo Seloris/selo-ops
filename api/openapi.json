@@ -409,6 +409,17 @@
               "null"
             ]
           },
+          "worktreeState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "present",
+              "removed",
+              null
+            ]
+          },
           "flow": {
             "type": "string"
           },
@@ -895,6 +906,7 @@
           "branch",
           "folder",
           "slot",
+          "worktreeState",
           "flow",
           "skill",
           "mode",

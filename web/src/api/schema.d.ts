@@ -5076,6 +5076,8 @@ export interface components {
             branch: string | null;
             folder: string;
             slot: number | null;
+            /** @enum {string|null} */
+            worktreeState: "present" | "removed" | null;
             flow: string;
             skill: string | null;
             mode: string | null;

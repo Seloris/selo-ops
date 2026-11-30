@@ -2,6 +2,10 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.114 — 2026-11-30
+
+- Corrigé — Lancer un merge arrête les sessions terminées de ses worktrees, pour que le merge puisse supprimer le worktree ; chaque session dans un worktree affiche son nom avec « worktree présent » ou « worktree supprimé ».
+
 ## 0.113 — 2026-11-30
 
 - Ajouté — Une session de merge (un merge seul ou un train) se range à la racine de la liste, avec une ligne par travail mergé (titre, ticket, étape) et son avancement « 1/3 » ; son détail montre l’avancement et la chronologie du merge.

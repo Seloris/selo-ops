@@ -44,6 +44,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     branch: "main",
     folder: "~/code/ledger-api",
     slot: null,
+    worktreeState: null,
     flow: "free",
     skill: null,
     trail: [],

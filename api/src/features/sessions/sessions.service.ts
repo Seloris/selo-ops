@@ -21,7 +21,7 @@ import type { SettingsFile } from "../settings/settings.file.js";
 import { isPidAlive, resumeFolderOf, type GitPlace, type OutsideSession, type OutsideSessionReader, type PermissionWait } from "./sessions.outside.js";
 import type { SlotReader, SlotRun } from "../projects/projects.slots.js";
 import { landingWorksOf } from "./sessions.landings.js";
-import { landedSessionOf, landingVersionOf, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
+import { landedSessionOf, landingVersionOf, pathKey, readLandingBase, sameCommit, type LandingBase, type LandingEntryFile, type LandingReader } from "../projects/projects.landings.js";
 import type { SessionArchiveRepository, SessionConsultationRepository, SessionLandingRepository, SessionLaunchRepository, SessionLinkRepository, SessionNameRepository, SessionNextLaunchRepository, SessionNoteRepository, SessionOrchestratorRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.screen.js";
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
@@ -86,6 +86,13 @@ function slotOf(folder: string, projectId: string, runsOf: (repo: string) => Slo
   if (root === undefined) return null;
   const slots = runsOf(projectId).filter((r) => r.isRunning && norm(r.root) === norm(root)).map((r) => r.slot);
   return slots.length === 0 ? null : Math.min(...slots);
+}
+
+// sessions-live FR-159: a worktree's folder still on disk and still in git's record of the repository's worktrees.
+function worktreeStateOf(folder: string, recorded: Set<string>): Session["worktreeState"] {
+  const root = WORKTREE_ROOT.exec(folder.replace(/\\/g, "/"))?.[0];
+  if (root === undefined) return null;
+  return existsSync(root) && recorded.has(pathKey(root)) ? "present" : "removed";
 }
 
 // `session` BR-47, sessions-live FR-105: filled by the list, from the landing links and entries.
@@ -297,7 +304,7 @@ function toSession(
   isFolderPresent: () => boolean = () => false,
   // `session` BR-61: the stamps of the questions the person marked read.
   readStamps: ReadonlySet<string> = new Set(),
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "autoCompactWindow" | LandingFields> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -434,7 +441,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "autoCompactWindow" | LandingFields> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isStoppedOn(stop, runIdOf(outside));
@@ -519,7 +526,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "autoCompactWindow" | LandingFields> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -686,7 +693,8 @@ export function createSessionService({
   // sessions-live FR-97: the repositories' run slots, read-only (`project` BR-05).
   slots: SlotReader;
   // sessions-live FR-105: the repositories' landing entries, read-only (`project` BR-07), and the landing links (`session` BR-47).
-  landingReader: Pick<LandingReader, "read">;
+  // sessions-live FR-159: git's record of the repositories' worktrees, read by plain fs.
+  landingReader: Pick<LandingReader, "read" | "worktrees">;
   landingLinks: Pick<SessionLandingRepository, "list" | "setLanded">;
   // `session` BR-22: the research and recette sessions, and each research's proposals waiting (`researcher` BR-05), keyed
   // `{question id}:{index}`.
@@ -849,6 +857,9 @@ export function createSessionService({
       // Each repository's slot files read once per list.
       const runsByRepo = new Map<string, SlotRun[]>();
       const runsOf = (repo: string) => runsByRepo.get(repo) ?? runsByRepo.set(repo, slots.read(repo)).get(repo) ?? [];
+      // Each repository's worktrees read once per list.
+      const worktreesByRepo = new Map<string, Set<string>>();
+      const worktreesOf = (repo: string) => worktreesByRepo.get(repo) ?? worktreesByRepo.set(repo, landingReader.worktrees(repo)).get(repo) ?? new Set<string>();
       // `session` BR-10: an orchestrator's request is its launch's, so that a short reply never renames it; one recorded
       // before Selo Ops kept it (null) keeps its runs'.
       const launchRequestOf = (id: string) => {
@@ -906,12 +917,13 @@ export function createSessionService({
         return { landingWorks: works, landingRelease: release };
       };
       const isCliOn = await appSettings.isCliLaunch();
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "autoCompactWindow" | LandingFields>): Session => ({
+      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields>): Session => ({
         ...session,
         // `session` BR-54: the CLI mode comes right after the archive.
         replyBlock: isCliOn || session.replyBlock === "archived" ? session.replyBlock : "cli_off",
         ...launchRequestOf(session.id),
         slot: slotOf(session.folder, session.projectId, runsOf),
+        worktreeState: worktreeStateOf(session.folder, worktreesOf(session.projectId)),
         note: noteOf.get(session.id) ?? null,
         name: nameOf.get(session.id) ?? null,
         // `session` BR-38: a monitor, past or current, has no parent, a link recorded before `dev-agent` BR-08's fix (under the dev agent) ignored.
@@ -1159,7 +1171,8 @@ export function createSessionService({
       }
       // A waiting child the person archived leaves the wait: unarchived, it waits for a new run, as any child unarchived.
       for (const s of list) if (s.isArchived) awaitingArchive.delete(key(s));
-      const waiting = list.filter((l) => awaitingArchive.has(key(l)) && l.state === "job-done" && l.landingEntry === null);
+      // A child its landing stopped (BR-26) left « Job done » for « Arrêtée » on that same run: it waits on as in « Job done ».
+      const waiting = list.filter((l) => awaitingArchive.has(key(l)) && (l.state === "job-done" || (l.state === "stopped" && l.isStopped)) && l.landingEntry === null);
       if (waiting.length === 0) return;
       // A named child holds the session whose launch named it (`session_parents`), not the one it shows under.
       const notArchived = new Set(list.filter((c) => !c.isArchived).map((c) => c.id));
@@ -1198,6 +1211,18 @@ export function createSessionService({
       await stopNow(id, session.runId, jobId);
       // `session` BR-35: a launch stopped leaves the list.
       if (session.isLaunch === true) await launches.removeMany([id]);
+    },
+
+    // `session` BR-26: a landing launched (BR-47, BR-56) stops the CLI sessions of its worktrees whose turn ended, so that
+    // no process of theirs still holds a worktree when the landing removes it; a session at work or waiting is left as it
+    // is, and a failed stop is logged, never failing the landing.
+    async stopInWorktrees(paths: string[]): Promise<void> {
+      const roots = new Set(paths.map(pathKey));
+      for (const s of (await service.list()).sessions) {
+        const root = WORKTREE_ROOT.exec(s.folder.replace(/\\/g, "/"))?.[0];
+        if (root === undefined || !roots.has(pathKey(root)) || !s.canStop || (s.state !== "job-done" && s.state !== "turn-ended")) continue;
+        await service.stop(s.id).catch((error: unknown) => console.error(`session ${s.id} not stopped for its landing:`, error instanceof AppError ? `${error.code} ${error.message}` : error));
+      }
     },
 
     // sessions-live FR-76, `session` BR-34: what « Arrêter » accepts, its background process running; the job id of its

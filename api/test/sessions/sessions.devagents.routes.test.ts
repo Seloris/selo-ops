@@ -876,6 +876,47 @@ describe("dev agent", () => {
           expect(ctx.launches).toEqual([]);
         });
 
+        // `session` BR-26: the worktree's own session no longer holds it when the landing removes it.
+        it("stops the worktree's CLI sessions whose turn ended once the landing started, never one at work", async () => {
+          // Arrange
+          const WORKING_ID = "2e7c9b41-5a8d-4f36-b1e0-7d3a6c9f4e25";
+          const IDLE_ID = "5c1a8e37-9b2d-4f60-a7e4-3d8b1f6c2a95";
+          seedWorktree();
+          entry();
+          for (const [id, job] of [[FREE_ID, "bg-9b3e"], [WORKING_ID, "bg-2e7c"], [IDLE_ID, "bg-5c1a"]] as const) {
+            ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: job, sessionId: id }));
+            await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "/selo-flow:pilot Ajoute un tag --worktree", title: "Ajoute un tag", isAutoMode: true }).expect(201);
+          }
+          file(FREE_ID, "job-done", { root: worktree() });
+          file(WORKING_ID, "working", { root: worktree() });
+          file(IDLE_ID, "turn-ended", { root: worktree() });
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+
+          // Act
+          await launchLanding().expect(201);
+
+          // Assert
+          await vi.waitFor(() => expect([...ctx.stops].sort()).toEqual(["bg-5c1a", "bg-9b3e"]));
+          const sessions = await list();
+          expect(sessions.find((s) => s.id === FREE_ID)).toMatchObject({ state: "stopped" });
+          expect(sessions.find((s) => s.id === WORKING_ID)).toMatchObject({ state: "working" });
+        });
+
+        it("stops nothing when the landing is refused", async () => {
+          // Arrange
+          seedWorktree();
+          entry({ status: "landing" });
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-9b3e", sessionId: FREE_ID }));
+          await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "/selo-flow:pilot Ajoute un tag --worktree", title: "Ajoute un tag", isAutoMode: true }).expect(201);
+          file(FREE_ID, "job-done", { root: worktree() });
+
+          // Act
+          await launchLanding().expect(409);
+
+          // Assert
+          expect(ctx.stops).toEqual([]);
+        });
+
         // `session` BR-49: one landing at a time per project, whoever launches it.
         it("refuses a landing while another landing session of the project runs, and takes it once that one is done", async () => {
           // Arrange
@@ -983,6 +1024,25 @@ describe("dev agent", () => {
       const runningOf = async () => ((await request(ctx.app).get(`/v1/projects/${projectId}/landings`).expect(200)).body as { runningLanding: unknown }).runningLanding;
 
       describe("POST /v1/projects/:id/landings/train", () => {
+        // `session` BR-26: each worktree of the train freed of its session whose turn ended.
+        it("stops the CLI sessions of every worktree of the train whose turn ended", async () => {
+          // Arrange
+          const OTHER_ID = "8f2d6a91-3c4b-4e57-b8a0-6e1d9c7f3b24";
+          twoEntries();
+          for (const [id, job, folder] of [[FREE_ID, "bg-9b3e", worktree()], [OTHER_ID, "bg-8f2d", pathOf(OTHER)]] as const) {
+            ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: job, sessionId: id }));
+            await request(ctx.app).post(`/v1/projects/${projectId}/sessions`).send({ folder: root, command: "/selo-flow:pilot Ajoute un tag --worktree", title: "Ajoute un tag", isAutoMode: true }).expect(201);
+            file(id, "job-done", { root: folder });
+          }
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-7e3a", sessionId: TRAIN_ID }));
+
+          // Act
+          await launchTrain([WORKTREE, OTHER]).expect(201);
+
+          // Assert
+          await vi.waitFor(() => expect([...ctx.stops].sort()).toEqual(["bg-8f2d", "bg-9b3e"]));
+        });
+
         it("starts one landing session for the entries, oldest first, recorded as the landing of each, with no developing parent", async () => {
           // Arrange
           twoEntries();

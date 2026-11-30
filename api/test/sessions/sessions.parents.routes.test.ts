@@ -321,6 +321,27 @@ describe("sub-sessions", () => {
       expect(await ctx.db.select().from(sessionArchives)).toEqual([{ sessionId: LAUNCHED_SESSION_ID, runId: file.current!.id, archivedAt: ctx.clock.now(), archivedWith: null }]);
     });
 
+    it("archives once landed a consulted child its landing stopped, still on that run", async () => {
+      // Arrange
+      const { file, watch, entryFile } = await startWorktreeChild();
+      move(file, "job-done");
+      await watch.tick();
+      await consult(file.current!.id);
+      // `session` BR-26: the landing's launch stops the worktree's session.
+      await request(ctx.app).post(`/v1/sessions/${LAUNCHED_SESSION_ID}/stop`).expect(204);
+      await watch.tick();
+      const before = await listed(LAUNCHED_SESSION_ID);
+
+      // Act
+      rmSync(entryFile);
+      await watch.tick();
+
+      // Assert
+      expect(before).toMatchObject({ state: "stopped", isArchived: false });
+      expect((await listed(LAUNCHED_SESSION_ID))?.isArchived).toBe(true);
+      expect(ctx.stops).toEqual(["bg-1234"]);
+    });
+
     it("leaves a landed child in « Job done » until the person consulted it", async () => {
       // Arrange
       const { file, watch, entryFile } = await startWorktreeChild();

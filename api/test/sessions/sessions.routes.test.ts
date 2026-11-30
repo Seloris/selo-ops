@@ -757,6 +757,39 @@ Selo Ops' events`;
         expect(session.slot).toBe(expected);
       });
     });
+
+    describe("worktreeState (sessions-live FR-159)", () => {
+      // A repository whose worktree `kept` is on disk and in git's record, `pruned` on disk only, `deleted` recorded only.
+      const seedWorktrees = () => {
+        const root = ctx.code.repo("ledger-api").replace(/\\/g, "/");
+        const record = (name: string) => {
+          mkdirSync(`${root}/.git/worktrees/${name}`, { recursive: true });
+          writeFileSync(`${root}/.git/worktrees/${name}/gitdir`, `${root}/.claude/worktrees/${name}/.git\n`);
+        };
+        mkdirSync(`${root}/.claude/worktrees/kept/web`, { recursive: true });
+        record("kept");
+        mkdirSync(`${root}/.claude/worktrees/pruned`, { recursive: true });
+        record("deleted");
+        return (folder: string) => ctx.seed.session(buildSessionFile({ root: `${root}${folder}`, repo: `${root}/.git` }));
+      };
+
+      it.each([
+        ["a session in a worktree on disk and recorded by git", "/.claude/worktrees/kept", "present"],
+        ["a session in a subfolder of that worktree", "/.claude/worktrees/kept/web", "present"],
+        ["a session in a worktree folder git no longer records", "/.claude/worktrees/pruned", "removed"],
+        ["a session in a worktree recorded by git whose folder is gone", "/.claude/worktrees/deleted", "removed"],
+        ["a session of the base folder", "", null],
+      ])("gives %s the state %s", async (_, folder, expected) => {
+        // Arrange
+        seedWorktrees()(folder);
+
+        // Act
+        const session = await only();
+
+        // Assert
+        expect(session.worktreeState).toBe(expected);
+      });
+    });
   });
 
   describe("PUT /v1/sessions/:id/archive", () => {

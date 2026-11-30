@@ -4,7 +4,7 @@ import { BranchIcon, BugIcon, CheckIcon, CommitIcon, FileIcon, NoteIcon, Questio
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { baseCheckoutBranchOf, landedVersionOf, type Session } from "../data/sessionView.ts";
+import { baseCheckoutBranchOf, landedVersionOf, worktreeOf, type Session } from "../data/sessionView.ts";
 import { ageDisplay, originLabel, stateLabel, toneOf, type AwaitedKind } from "./sessionText.ts";
 import { modelFamilyOf } from "../../settings/ui/launchModels.ts";
 import { contextGauge, exactTokens } from "./usage.ts";
@@ -54,6 +54,20 @@ export function BaseCheckoutTag({ session }: { session: Session }) {
     <span className={`${styles.origin} ${styles.checkout}`} title={t("sessions.baseCheckout.title", { branch })}>
       <Tag size="sm" color="var(--base-checkout)" icon={<BranchIcon />}>
         {branch}
+      </Tag>
+    </span>
+  );
+}
+
+// sessions-live FR-159: a worktree session's worktree, by its name, and whether it is still there.
+export function WorktreeStateTag({ session }: { session: Session }) {
+  const name = worktreeOf(session.folder);
+  if (name === null || session.worktreeState === null) return null;
+  const label = t(`sessions.worktree.${session.worktreeState}`);
+  return (
+    <span className={`${styles.origin} ${styles.checkout}`} title={`${t("sessions.worktree.name", { name })} · ${label}`}>
+      <Tag size="sm" color={session.worktreeState === "removed" ? "var(--text-muted)" : undefined}>
+        {label} · {name}
       </Tag>
     </span>
   );

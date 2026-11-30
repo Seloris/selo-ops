@@ -386,6 +386,8 @@
   "sessions.worktree.name": "Worktree {name}",
   "sessions.worktree.branch": "Branche",
   "sessions.worktree.label": "Worktree {name}, branche {branch}",
+  "sessions.worktree.present": "worktree présent",
+  "sessions.worktree.removed": "worktree supprimé",
   "sessions.baseCheckout.title": "Sans worktree : la session travaille directement sur {branch}",
   "sessions.slot.label": "Slot {number}",
   "sessions.note.count": "{count} / {max}",

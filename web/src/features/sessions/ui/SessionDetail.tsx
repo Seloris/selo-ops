@@ -21,7 +21,7 @@ import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { formatTokens, runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
-import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel } from "./SessionBits.tsx";
+import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { DevNextButton, LaunchButton, LaunchedMark } from "./NextAction.tsx";
@@ -667,7 +667,8 @@ export function SessionDetail({
         {worktree !== null && (
           <span className={styles.branch} title={t("sessions.worktree.name", { name: worktree })}>
             <TreeIcon />
-            {worktree}
+            {/* sessions-live FR-159: its name with whether it is still there. */}
+            {s.worktreeState === null ? worktree : <WorktreeStateTag session={s} />}
           </span>
         )}
         {landing.line !== null && landing.line.kind !== "entry" && (
