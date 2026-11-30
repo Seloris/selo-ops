@@ -512,7 +512,8 @@ function writeDiffRepository(root: string, branch: string): Map<string, string> 
       git("commit", "-q", "-m", subject);
       return git("rev-parse", "--short", "HEAD");
     };
-    commit("chore(tooling): start", { "package.json": `{
+    // `workbench` FR-58: the manifest whose base branch the Dashboard Projet's « Réglages » changes.
+    commit("chore(tooling): start", { "selo.yaml": "selo: 3.10.0\nname: selo-ops\nbase_branch: main\n", "package.json": `{
   "name": "selo-ops",
   "private": true,
   "scripts": {

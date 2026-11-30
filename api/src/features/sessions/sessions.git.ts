@@ -61,6 +61,8 @@ export interface GitDiffReader {
   commitFiles(root: string, sha: string): Promise<PatchedFile[] | null>;
   // `workbench` FR-03: the files `branch` changes against its merge base with `base` (both full refs); null when git lacks one.
   branchFiles(root: string, base: string, branch: string): Promise<PatchedFile[] | null>;
+  // `workbench` FR-58: the repository's local branches, shared by its worktrees, by name.
+  localBranches(root: string): Promise<string[]>;
 }
 
 export interface FileCommit {
@@ -323,6 +325,12 @@ export function createGitDiffReader(): GitDiffReader {
       const patch = await git(root, ["show", ...PATCH_FLAGS, ...range]);
       if (patch.code !== 0) throw new GitFailedError();
       return patchedFiles(parseStats(wholeLines(stats)), patch);
+    },
+
+    async localBranches(root) {
+      const res = await git(root, ["for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/heads/"]);
+      if (res.code !== 0 || res.isCut) throw new GitFailedError();
+      return res.stdout.split(/\r?\n/).filter((name) => name !== "");
     },
 
     async branchFiles(root, base, branch) {

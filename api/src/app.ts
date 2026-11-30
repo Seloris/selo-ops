@@ -20,6 +20,7 @@ import { createQaHandoffRepository, createQaRunRepository } from "./features/qa/
 import { qaRoutes } from "./features/qa/qa.routes.js";
 import { createQaService } from "./features/qa/qa.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
+import { createBaseBranchService } from "./features/projects/projects.basebranch.js";
 import { createLandService } from "./features/projects/projects.land.js";
 import { createJournalService } from "./features/projects/projects.journal.js";
 import { createLandingReader } from "./features/projects/projects.landings.js";
@@ -226,7 +227,13 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
   const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths) });
-  app.use(landRoutes({ land }));
+  // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
+  const baseBranch = createBaseBranchService({
+    projects,
+    git: createGitDiffReader(),
+    isLandingRunning: async (id) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null,
+  });
+  app.use(landRoutes({ land, baseBranch }));
   app.use(launchesRoutes({ launches }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, apiUrl, clock, debounce: eventDebounce });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });

@@ -227,6 +227,14 @@ export const landedPrDetailSchema = z
 // A sha as git prints it, so that nothing else reaches git.
 export const landedPrParamsSchema = z.object({ id: z.string().min(1), sha: z.string().regex(/^[0-9a-f]{4,40}$/i) });
 
+// `workbench` FR-58, `project` BR-15: the manifest's base branch, the repository's local branches to choose from, and
+// whether the manifest's value differs from the one its last commit holds.
+export const baseBranchResponseSchema = z
+  .object({ branch: z.string(), branches: z.array(z.string()), isUncommitted: z.boolean() })
+  .meta({ id: "BaseBranchResponse" });
+export const saveBaseBranchSchema = z.strictObject({ branch: z.string().min(1).max(255) }).meta({ id: "SaveBaseBranch" });
+export type BaseBranchResponse = z.infer<typeof baseBranchResponseSchema>;
+
 export type Project = z.infer<typeof projectSchema>;
 export type Blueprint = z.infer<typeof blueprintSchema>;
 export type Mockup = z.infer<typeof mockupSchema>;
@@ -395,5 +403,33 @@ registry.registerPath({
   responses: {
     200: { description: "The ideas", content: { "application/json": { schema: ideasResponseSchema } } },
     404: problem("No such project"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/base-branch",
+  summary: "The project's base branch, read from its base checkout's selo.yaml, and the local branches it may take",
+  request: { params: projectParamsSchema },
+  responses: {
+    200: { description: "The base branch", content: { "application/json": { schema: baseBranchResponseSchema } } },
+    404: problem("No such project"),
+    409: problem("The base checkout has no readable selo.yaml (manifest_missing)"),
+    502: problem("git could not list the branches (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/v1/projects/{id}/base-branch",
+  summary: "Write the base_branch key of the base checkout's selo.yaml, the rest of the file kept, never committed",
+  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: saveBaseBranchSchema } } } },
+  responses: {
+    200: { description: "The base branch written", content: { "application/json": { schema: baseBranchResponseSchema } } },
+    400: problem("Not a local branch of the checkout"),
+    404: problem("No such project"),
+    409: problem("A landing session of the project running (landing_running), or no readable selo.yaml (manifest_missing)"),
+    500: problem("selo.yaml could not be written (manifest_write_failed)"),
+    502: problem("git could not list the branches (git_failed)"),
   },
 });

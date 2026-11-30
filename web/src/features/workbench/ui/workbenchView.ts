@@ -80,6 +80,9 @@ const REFUSALS: Record<string, MessageKey> = {
   tickets_write_failed: "workbench.error.ticketsWriteFailed",
   suggest_failed: "workbench.error.suggestFailed",
   suggest_timeout: "workbench.error.suggestTimeout",
+  manifest_missing: "workbench.error.manifestMissing",
+  manifest_write_failed: "workbench.error.manifestWriteFailed",
+  git_failed: "workbench.error.gitFailed",
 };
 
 export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");

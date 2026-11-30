@@ -14,6 +14,7 @@ A project's workbench: its tickets from the idea noted to the work landed, and t
 - **FR-38** — For « {projet}/recherche », no option, a line on what a research does and « Demander… », which opens the « Nouvelle session » window on the project, « {projet}/recherche » chosen in « Agent », the text as its question (`sessions-live` FR-135).
 - **FR-39** — For « {projet}/recette », the options are « Recette », « Ciblée » at each opening or « Libre (30 min) », and « Modèle » (FR-41), then « Lancée tout de suite ; le rapport arrive dans « Recette ». » and « Lancer la recette », which starts at once, without window, a recette of the project (`qa` BR-01, BR-02, BR-07) in that mode, « Ciblée » testing the text as written, « Libre » leaving it aside, with FR-30's toasts and disabled reasons, the text then cleared; « Ciblée » with an empty text disables it, « Écris ce que la recette doit tester, ou choisis « Libre (30 min) » » on hover.
 - **FR-41** — « Modèle », a choice « Opus · Sonnet · Haiku · Fable · Selon Claude Code », is preset at each opening with the model set for that agent in its row's « ⋯ » « Modèle » (`sessions-live` FR-103, `settings` BR-12), marked « {modèle} (modèle de l’agent) », and applies to this launch alone, never written to that setting.
+- **FR-58** — « Réglages », in the header beside « Fermer », opens « Réglages du projet » over the Dashboard Projet, which reads the project's base branch then (`project` BR-15) and offers « Branche de base », a choice among the repository's local branches only, no free text: a choice saves at once, with the toast « Branche de base enregistrée : {branche} », and every reader of the base branch in Selo Ops (« Livré », the « File de merge », a PR's diff) takes it on its next read; « modifié, à commiter » shows while the value in `selo.yaml` differs from its last commit's; a refused or failed read or save is said by its reason (FR-10): a landing session of the project running, the checkout's `selo.yaml` missing, the branches unreadable.
 
 ## Tableau
 
@@ -63,6 +64,6 @@ A project's workbench: its tickets from the idea noted to the work landed, and t
 
 ## Non-goals
 
-- Writing a landing entry, acting on a landed work (no revert, merge or comment in its detail): selo writes the entries; the Dashboard Projet removes an entry (FR-07), deletes a ticket (FR-54) and writes only the tickets file (`ticket` BR-01), never the ideas, the to-do items or the bug list it reads (`ticket` BR-04).
+- Writing a landing entry, acting on a landed work (no revert, merge or comment in its detail): selo writes the entries; the Dashboard Projet removes an entry (FR-07), deletes a ticket (FR-54) and writes only the tickets file (`ticket` BR-01) and the base branch's key of `selo.yaml` (FR-58, never committed), never the ideas, the to-do items or the bug list it reads (`ticket` BR-04).
 
 Retired: FR-02, FR-04, FR-08, FR-09, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-26, FR-34, FR-40, FR-50

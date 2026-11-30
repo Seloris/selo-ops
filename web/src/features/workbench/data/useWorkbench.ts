@@ -15,6 +15,7 @@ export const workbenchKeys = {
   landed: (projectId: string) => [...workbenchKeys.all, "landed", projectId] as const,
   landedPr: (projectId: string, sha: string) => [...workbenchKeys.all, "landedPr", projectId, sha] as const,
   entryFiles: (projectId: string, worktree: string, sha: string) => [...workbenchKeys.all, "entryFiles", projectId, worktree, sha] as const,
+  baseBranch: (projectId: string) => [...workbenchKeys.all, "baseBranch", projectId] as const,
 };
 
 // `workbench` FR-10: a failed call keeps the problem's code, which the page words; the message is never shown.
@@ -159,6 +160,36 @@ export function useRemoveLandingMutation(projectId: string) {
       if (error !== undefined) throw failureOf(error);
     },
     onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }), queryClient.invalidateQueries({ queryKey: projectsKeys.list() })]),
+  });
+}
+
+// `workbench` FR-58: the base branch and the local branches, read while « Réglages du projet » is open (git runs behind it,
+// `session` BR-01: never on the 5 s refresh).
+export function useBaseBranchQuery(projectId: string, isOpen: boolean) {
+  return useQuery({
+    queryKey: workbenchKeys.baseBranch(projectId),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/projects/{id}/base-branch", { params: { path: { id: projectId } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    enabled: isOpen,
+  });
+}
+
+// `workbench` FR-58, `project` BR-15: the manifest written, then every reader of the base branch read again.
+export function useSaveBaseBranchMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (branch: string) => {
+      const { data, error } = await api.PUT("/v1/projects/{id}/base-branch", { params: { path: { id: projectId } }, body: { branch } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    onSuccess: async (data) => {
+      queryClient.setQueryData(workbenchKeys.baseBranch(projectId), data);
+      await Promise.all([queryClient.invalidateQueries({ queryKey: projectsKeys.list() }), queryClient.invalidateQueries({ queryKey: workbenchKeys.landed(projectId) }), queryClient.invalidateQueries({ queryKey: [...workbenchKeys.all, "entryFiles", projectId] })]);
+    },
   });
 }
 

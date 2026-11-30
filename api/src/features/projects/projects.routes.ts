@@ -2,7 +2,8 @@ import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
-import { landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema } from "./projects.schema.js";
+import type { BaseBranchService } from "./projects.basebranch.js";
+import { landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
@@ -11,6 +12,7 @@ const landing = { params: landingParamsSchema };
 const landed = { params: projectParamsSchema, query: landedPrsQuerySchema };
 const landedPr = { params: landedPrParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
+const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
 
 // Public, like the whole application (see app.ts).
 export function projectsRoutes({ projects, journal }: { projects: ProjectService; journal: JournalService }): Router {
@@ -54,8 +56,15 @@ export function projectsRoutes({ projects, journal }: { projects: ProjectService
 }
 
 // Public, like the whole application (see app.ts). Apart: it reaches the dev agents, built after the projects.
-export function landRoutes({ land }: { land: LandService }): Router {
+export function landRoutes({ land, baseBranch }: { land: LandService; baseBranch: BaseBranchService }): Router {
   const router = Router();
+  router.get("/v1/projects/:id/base-branch", validate(project), async (_req, res) => {
+    res.json(await baseBranch.show(inputOf<typeof project>(res).params.id));
+  });
+  router.put("/v1/projects/:id/base-branch", validate(saveBase), async (_req, res) => {
+    const { params, body } = inputOf<typeof saveBase>(res);
+    res.json(await baseBranch.save(params.id, body.branch));
+  });
   router.get("/v1/projects/:id/landings", validate(project), async (_req, res) => {
     res.json(await land.landings(inputOf<typeof project>(res).params.id));
   });

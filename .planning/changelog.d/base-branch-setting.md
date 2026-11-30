@@ -1,0 +1,1 @@
+- Ajouté — Le Dashboard Projet a des « Réglages » où choisir la branche de base du projet parmi ses branches locales : elle est écrite dans son selo.yaml, signalée « modifié, à commiter », et les merges, PR et le journal la suivent aussitôt.

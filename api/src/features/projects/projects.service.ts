@@ -4,6 +4,7 @@ import { AppError, ConflictError, NotFoundError, ValidationError } from "../../s
 import type { FolderOpener } from "../bugs/bugs.opener.js";
 import { developingSessionOf, landedSessionOf, parseIdeas, pathKey, type LandingReader } from "./projects.landings.js";
 import type { ExportBlueprint, ExportSheet, OpsExportReader, ProjectFile, SessionFile } from "../sessions/sessions.export.js";
+import { baseBranchOf, MANIFEST_FILE } from "./projects.manifest.js";
 import type { PlanningReader } from "./projects.planning.js";
 import type { SlotReader } from "./projects.slots.js";
 import type { Blueprint, Idea, LandingEntry, Mockup, Project, ProjectSlot, ProjectFileResponse, ProjectsResponse, SpecSheet } from "./projects.schema.js";
@@ -40,6 +41,9 @@ function groupCheckouts(files: ProjectFile[]): Checkouts[] {
     .filter((f) => baseOf(f) === undefined)
     .map((base) => ({ base, worktrees: files.filter((f) => baseOf(f) === base) }));
 }
+
+// `project` BR-15: the base checkout's manifest, read on each request, the export's copy only when it cannot be read.
+const baseBranchIn = (base: ProjectFile, planning: PlanningReader) => baseBranchOf(planning.read(base.root, MANIFEST_FILE)) ?? base.baseBranch ?? null;
 
 // `project` BR-04: a folder with no sheet nor blueprint read, and no manifest read cleanly, is no project of Selo Ops:
 // listed nowhere, its sessions shown on Sessions live alone.
@@ -172,7 +176,7 @@ function toProject(checkouts: Checkouts, liveSessions: SessionFile[], planning: 
     name: base.manifest?.name ?? lastSegment(base.root),
     root: base.root,
     branch: base.branch ?? null,
-    baseBranch: base.baseBranch ?? null,
+    baseBranch: baseBranchIn(base, planning),
     seloVersion: base.selo ?? null,
     changedCount: base.changedCount ?? null,
     unpushedCount: base.unpushedCount ?? null,
@@ -340,10 +344,10 @@ export function createProjectService({
       if (group === undefined) throw new NotFoundError("Project", id);
       return group.base.root;
     },
-    // `workbench` FR-26: the base checkout and its base branch as the export gives them, null when it gives none.
+    // `workbench` FR-26, `project` BR-15: the base checkout and its base branch, null when neither its manifest nor the export gives one.
     baseOf: (id: string): { root: string; baseBranch: string | null } => {
       const { base } = groupOf(id).group;
-      return { root: base.root, baseBranch: base.baseBranch ?? null };
+      return { root: base.root, baseBranch: baseBranchIn(base, planning) };
     },
     // `bug-monitor` BR-01: the project one of whose checkouts is this folder, null when the export lists none.
     projectIdOf: (folder: string): string | null => {

@@ -35,7 +35,7 @@ describe("workbenchView", () => {
   it("words a failure by its code, any other one as unknown", () => {
     expect(errorText("no_dev_agent")).not.toBe(errorText(null));
     expect(errorText("worktree_not_recorded")).not.toBe(errorText(null));
-    for (const code of ["landing_launched", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout"]) expect(errorText(code)).not.toBe(errorText(null));
+    for (const code of ["landing_launched", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout", "manifest_missing", "manifest_write_failed", "git_failed"]) expect(errorText(code)).not.toBe(errorText(null));
     expect(errorText("agent_disabled")).toBe("l'agent dev est désactivé");
     expect(errorText("something")).toBe(errorText(null));
   });

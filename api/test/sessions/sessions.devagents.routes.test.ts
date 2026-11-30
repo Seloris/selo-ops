@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -974,6 +975,29 @@ describe("dev agent", () => {
           expect(running.isLandingRunning).toBe(true);
           expect(running.runningLanding).toEqual({ sessionId: LANDING_ID, worktree: WORKTREE, worktrees: [WORKTREE] });
           expect(taken.status).toBe(201);
+        });
+
+        // `workbench` FR-58: the base branch never changes under a landing.
+        it("refuses to change the base branch while a landing session of the project runs, the manifest untouched", async () => {
+          // Arrange
+          seedWorktree();
+          entry();
+          writeFileSync(join(root, "selo.yaml"), "name: ledger\nbase_branch: main\n");
+          // A real repository holding the branch, so that only the running landing refuses it.
+          const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+          git("init", "-q", "-b", "main");
+          git("-c", "user.email=test@example.com", "-c", "user.name=Test", "commit", "-q", "--allow-empty", "-m", "start");
+          git("branch", WORKTREE);
+          ctx.answerLaunch(() => Promise.resolve<BackgroundJob>({ id: "bg-6d2f", sessionId: LANDING_ID }));
+          await launchLanding().expect(201);
+
+          // Act
+          const refused = await request(ctx.app).put(`/v1/projects/${projectId}/base-branch`).send({ branch: WORKTREE });
+
+          // Assert
+          expect(refused.status).toBe(409);
+          expect(refused.body.code).toBe("landing_running");
+          expect(readFileSync(join(root, "selo.yaml"), "utf8")).toBe("name: ledger\nbase_branch: main\n");
         });
 
         // `session` BR-49: two launches racing, from the person and the dev agent, never both start.

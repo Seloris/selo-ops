@@ -44,7 +44,7 @@ export function changelogLinksOf(lines: JournalLine[], rows: SessionLanding[], f
 // `workbench` FR-26: 30 PRs per page.
 export const LANDED_PAGE = 30;
 // A branch name as a file spells it; anything else never reaches git, and `refs/heads/` keeps it from reading as an option.
-const BRANCH = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]+$/;
+export const BRANCH = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]+$/;
 const VERSION_LINE = /^Version:\s*(\d+\.\d+)\s*$/m;
 const VERSION_HEADING = /^## (\d+\.\d+) — /;
 
@@ -288,12 +288,14 @@ export function createJournalService({
       };
     },
 
-    // `workbench` FR-03: the entry's branch against its merge base with the entry's base branch, in the base checkout.
+    // `workbench` FR-03, `project` BR-15: the entry's branch against its merge base with the project's base branch today (the
+    // entry's own when none is known), in the base checkout: the landing reads the manifest, not the entry.
     async entryFiles(id: string, worktree: string): Promise<PrFilesResponse> {
       const entry = projects.landingEntry(id, worktree);
-      const { root } = projects.baseOf(id);
-      if (!BRANCH.test(entry.branch) || !BRANCH.test(entry.baseBranch)) return { files: null };
-      return { files: await git.branchFiles(root, `refs/heads/${entry.baseBranch}`, `refs/heads/${entry.branch}`) };
+      const { root, baseBranch } = projects.baseOf(id);
+      const base = baseBranch ?? entry.baseBranch;
+      if (!BRANCH.test(entry.branch) || !BRANCH.test(base)) return { files: null };
+      return { files: await git.branchFiles(root, `refs/heads/${base}`, `refs/heads/${entry.branch}`) };
     },
 
     // Only the project's base checkout and its changelog reach git; git failing (no repository, a timeout) gives no link.

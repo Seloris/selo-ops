@@ -41,7 +41,9 @@ import {
   useLaunchLandingMutation,
   useLaunchTrainMutation,
   useLaunchQaMutation,
+  useBaseBranchQuery,
   useOpenWorktreeMutation,
+  useSaveBaseBranchMutation,
   useQaRunQuery,
   useQaRunsQuery,
   useRemoveLandingMutation,
@@ -72,6 +74,7 @@ import { TicketDetail } from "../ui/TicketDetail.tsx";
 import type { TicketDraft } from "../ui/TicketForm.tsx";
 import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton } from "../ui/WorkbenchParts.tsx";
 import { errorText, launchAvailability, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
+import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -125,6 +128,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const launchTrain = useLaunchTrainMutation(projectId);
   const remove = useRemoveLandingMutation(projectId);
   const openFolder = useOpenWorktreeMutation(projectId);
+  // `workbench` FR-58: « Réglages du projet », its base branch read only while it is open.
+  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const baseBranch = useBaseBranchQuery(projectId, isSettingsOpen);
+  const saveBaseBranch = useSaveBaseBranchMutation(projectId);
   const launch = useLaunchSessionMutation();
   // sessions-live FR-61: the recap's « Modèle » preset (`settings` BR-11, BR-12).
   const cliLaunch = useCliLaunchQuery();
@@ -607,6 +614,11 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     <Modal
       title={t("workbench.page.title", { project: project?.name ?? "…" })}
       subtitle={mode !== null ? t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) }) : undefined}
+      aside={
+        <Button size="sm" onClick={() => setSettingsOpen(true)}>
+          {t("workbench.settings.open")}
+        </Button>
+      }
       size="wide"
       inline={isInline}
       closeLabel={t("workbench.page.close")}
@@ -810,6 +822,19 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
         }}
         onCancel={() => setDeleting(null)}
       />
+      {isSettingsOpen && (
+        <ProjectSettingsDialog
+          baseBranch={baseBranch.data}
+          readError={baseBranch.isError ? errorText(codeOf(baseBranch.error)) : null}
+          saving={saveBaseBranch.isPending ? saveBaseBranch.variables : undefined}
+          saveError={saveBaseBranch.isError ? errorText(codeOf(saveBaseBranch.error)) : null}
+          onSave={(branch) => saveBaseBranch.mutate(branch, { onSuccess: () => showToast(t("workbench.settings.saved", { branch }), "done") })}
+          onClose={() => {
+            saveBaseBranch.reset();
+            setSettingsOpen(false);
+          }}
+        />
+      )}
       {toast && (
         <Toast key={toast.id} title={toast.title} tone={toast.tone} duration={toast.hint ? 6_000 : 3_500} closeLabel={t("app.toast.close")} onClose={() => setToast(null)}>
           {toast.hint && <span className={styles.hint}>{toast.hint}</span>}
