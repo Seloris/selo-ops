@@ -66,7 +66,7 @@ describe("a research's ticket update", () => {
   it("updates the ticket from a later turn the person asked for, once however often it is read, its status, launch and sessions untouched", async () => {
     // Arrange
     await createIdea();
-    await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "accepted" }).expect(200);
+    await request(ctx.app).patch(`/v1/projects/${id}/tickets/1`).send({ status: "archived" }).expect(200);
     const question = await ask();
     turn({ id: "run-b" }, `Voici.\n\n${answered(question.id)}`);
     await ctx.watch().tick();
@@ -79,7 +79,7 @@ describe("a research's ticket update", () => {
 
     // Assert
     const [ticket] = await tickets();
-    expect(ticket).toMatchObject({ title: "Dossier .selo/ séparé", fields: { text: "Tout selo dans .selo/.", scope: "app" }, status: "accepted", isStatusManual: true, handedAt: null, sessionId: null });
+    expect(ticket).toMatchObject({ title: "Dossier .selo/ séparé", fields: { text: "Tout selo dans .selo/.", scope: "app" }, status: "archived", isStatusManual: true, handedAt: null, sessionId: null });
     expect(ticket?.researchSessionId).toBe(before?.researchSessionId);
     expect(ticket?.history.filter((h) => h.kind === "edited")).toEqual([{ at: expect.any(String) as string, kind: "edited", from: "research", to: SUB }]);
     expect(await rowOf(question.id)).toMatchObject({ sentFromRunId: "run-c", answer: "Voici l'idée complète." });

@@ -308,9 +308,10 @@ export function TicketDetail({
 // `ticket` BR-12: the research errors worded; any other one shows as its code.
 const RESEARCH_ERRORS: ReadonlySet<string> = new Set(["timeout", "malformed", "agent-stopped"]);
 
-// FR-49: the history's words: a status or a type by its label.
-function historyText(h: { kind: string; from: string | null; to: string | null }): string {
+// FR-49: the history's words: a status or a type by its label, an idea made a dev on its own with why (`ticket` BR-17).
+function historyText(h: { kind: string; from: string | null; to: string | null; reason?: "launched" | "accepted" }): string {
   const label = (v: string | null) => (v === null ? "" : h.kind === "type" ? typeLabel(v as Card["type"]) : (COLUMNS as readonly string[]).includes(v) ? columnLabel(v as TicketStatus) : v.slice(0, 12));
+  if (h.kind === "type" && h.reason !== undefined) return `${label(h.from)} → ${label(h.to)} · ${t(`workbench.ticket.typeReason.${h.reason}`)}`;
   if (h.kind === "type" || h.kind === "status" || h.kind === "launched") return h.from === null ? label(h.to) : `${label(h.from)} → ${label(h.to)}`;
   if (h.kind === "created") return t("workbench.ticket.createdIn", { status: label(h.to) });
   // `ticket` BR-12: a bug research that failed or answered out of shape, its error worded.

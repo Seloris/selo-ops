@@ -6111,6 +6111,8 @@ export interface components {
             kind: "created" | "type" | "status" | "edited" | "launched" | "research" | "research_failed" | "session" | "landed";
             from: string | null;
             to: string | null;
+            /** @enum {string} */
+            reason?: "launched" | "accepted";
         };
         TicketInput: {
             type: components["schemas"]["TicketType"];

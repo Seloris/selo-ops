@@ -159,7 +159,10 @@ export function createTicketService({
   };
   const stallOf = (projectId: string, t: StoredTicket): Stall | null => stallsOf(projectId, [t]).get(t.id) ?? null;
   const view = (root: string, t: StoredTicket, stall: Stall | null = null): TicketView => ({ ...t, isEstimating: estimating.has(keyOf(root, t.id)), stall });
-  const event = (kind: StoredTicket["history"][number]["kind"], from: string | null = null, to: string | null = null) => ({ at: now(), kind, from, to });
+  type TicketEvent = StoredTicket["history"][number];
+  const event = (kind: TicketEvent["kind"], from: string | null = null, to: string | null = null, reason?: TicketEvent["reason"]) => ({ at: now(), kind, from, to, ...(reason === undefined ? {} : { reason }) });
+  // BR-17: an idea becomes a dev, its fiche kept whole, its text as the description a dev shows when it has none.
+  const asDev = (t: StoredTicket): Pick<StoredTicket, "type" | "fields"> => ({ type: "dev", fields: t.fields.description === undefined && t.fields.text !== undefined ? { ...t.fields, description: t.fields.text } : t.fields });
 
   // Read again before each write, read and written in one synchronous step, as the to-do list (`todo` BR-01).
   const update = (root: string, change: (doc: TicketDoc) => TicketDoc | null): TicketDoc => {
@@ -374,10 +377,13 @@ export function createTicketService({
         if (researchSessionId !== undefined && Object.keys(patch.fields ?? {}).some((k) => !FICHE_OF[t.type].includes(k))) throw new BusinessRuleError("field_outside_fiche", `A ${t.type} ticket has no such field`);
         const history = [...t.history];
         const isFilesChanged = files !== undefined && files.map((f) => f.id).join() !== (t.attachments ?? []).map((f) => f.id).join();
-        if (patch.type !== undefined && patch.type !== t.type) history.push(event("type", t.type, patch.type));
+        // BR-17: an idea accepted out of triage becomes a dev, unless the same edit makes it a bug.
+        const isAccepted = t.type === "idea" && t.status === "new" && patch.status === "accepted" && patch.type !== "bug";
+        if (isAccepted) history.push(event("type", t.type, "dev", "accepted"));
+        else if (patch.type !== undefined && patch.type !== t.type) history.push(event("type", t.type, patch.type));
         if (patch.status !== undefined && patch.status !== t.status) history.push(event("status", t.status, patch.status));
         if (patch.title !== undefined || patch.fields !== undefined || isFilesChanged) history.push(researchSessionId === undefined ? event("edited") : event("edited", "research", researchSessionId));
-        return {
+        const edited: StoredTicket = {
           ...t,
           ...(patch.title === undefined ? {} : { title: patch.title }),
           ...(patch.type === undefined ? {} : { type: patch.type }),
@@ -387,12 +393,14 @@ export function createTicketService({
           ...(patch.size === undefined ? {} : { estimate: { size: patch.size, weeklyPercent: t.estimate?.weeklyPercent ?? null, fiveHourPercent: t.estimate?.fiveHourPercent ?? null, duration: t.estimate?.duration ?? null, isSizeChosen: true } }),
           history,
         };
+        return isAccepted ? { ...edited, ...asDev(edited) } : edited;
       });
       if (changed.type === "dev" && changed.estimate === null && !estimating.has(keyOf(root, id))) void estimate(root, changed);
       return view(root, changed, stallOf(projectId, changed));
     },
 
-    // `ticket` BR-06: a dev, idea or bug ticket handed to the dev agent once, with its number; an idea stays an idea.
+    // `ticket` BR-06: a dev, idea or bug ticket handed to the dev agent once, with its number; BR-17: an idea not handed
+    // before becomes a dev.
     // BR-15: once more while it stalls, its new session recorded in place of the old one, which its history keeps.
     async launch(projectId: string, id: number, launch?: DevLaunch): Promise<TicketView> {
       const root = projects.rootOf(projectId);
@@ -405,12 +413,28 @@ export function createTicketService({
         const origin = ticket.source?.kind === "bug" && ticket.handedAt === null ? { origin: { kind: "bug" as const, key: ticket.source.key } } : {};
         const files = (ticket.attachments ?? []).map((a) => a.id);
         await devAgents.handOff(projectId, { title: `#${String(id)} ${ticket.title}`.slice(0, 80), request: requestOf(ticket), ticketId: id, ...origin, ...(files.length === 0 ? {} : { attachments: files }), ...(launch === undefined ? {} : { launch }) });
+        const becomesDev = (t: StoredTicket) => t.type === "idea" && t.handedAt === null;
         try {
-          return view(root, change(root, id, (t) => ({ ...t, handedAt: now(), sessionId: null, status: "in_progress", isStatusManual: false, history: [...t.history, event("launched", t.status, "in_progress")] })));
+          let isConverted = false;
+          const changed = change(root, id, (t) => {
+            isConverted = becomesDev(t);
+            return {
+              ...t,
+              ...(isConverted ? asDev(t) : {}),
+              handedAt: now(),
+              sessionId: null,
+              status: "in_progress",
+              isStatusManual: false,
+              history: [...t.history, ...(isConverted ? [event("type", t.type, "dev", "launched")] : []), event("launched", t.status, "in_progress")],
+            };
+          });
+          // BR-02: a ticket that becomes a dev gets its size.
+          if (isConverted && changed.estimate === null && !estimating.has(key)) void estimate(root, changed);
+          return view(root, changed);
         } catch (error) {
           // The dev agent has it already: a refusal now would invite a second hand-off.
           console.error(`ticket ${String(id)} launch not recorded:`, error instanceof Error ? error.message : error);
-          return view(root, { ...ticket, handedAt: now(), sessionId: null, status: "in_progress" });
+          return view(root, { ...ticket, ...(becomesDev(ticket) ? asDev(ticket) : {}), handedAt: now(), sessionId: null, status: "in_progress" });
         }
       } finally {
         launching.delete(key);

@@ -39,13 +39,14 @@ export const ticketEstimateSchema = z
   .meta({ id: "TicketEstimate" });
 
 // `ticket` BR-09: what the history keeps; `research_failed`: a bug research that failed or answered out of shape
-// (BR-12), its error as `to`.
+// (BR-12), its error as `to`; BR-17: `reason`, why an idea became a dev on its own (launched, or accepted out of triage).
 export const ticketEventSchema = z
   .object({
     at: z.string(),
     kind: z.enum(["created", "type", "status", "edited", "launched", "research", "research_failed", "session", "landed"]),
     from: z.string().nullable(),
     to: z.string().nullable(),
+    reason: z.enum(["launched", "accepted"]).optional(),
   })
   .meta({ id: "TicketEvent" });
 

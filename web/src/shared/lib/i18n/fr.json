@@ -2096,6 +2096,8 @@
   "workbench.ticket.statusClose": "Fermer le menu du statut",
   "workbench.ticket.created": "créé il y a {age}",
   "workbench.ticket.createdIn": "dans « {status} »",
+  "workbench.ticket.typeReason.launched": "au lancement",
+  "workbench.ticket.typeReason.accepted": "à l’acceptation",
   "workbench.ticket.manualStatus": "statut choisi à la main",
   "workbench.ticket.intake.auto": "saisi en Auto",
   "workbench.ticket.intake.manual": "saisi à la main",

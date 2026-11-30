@@ -39,6 +39,7 @@ describe("tickets", () => {
   const stored = () => JSON.parse(readFileSync(join(root, ".planning/tickets.json"), "utf8")) as { next: number; tickets: { id: number; status: string }[] };
   const list = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body).tickets;
   const create = (body: object) => request(ctx.app).post(`/v1/projects/${id}/tickets`).send(body);
+  const historyOf = (body: unknown) => (body as { history: { kind: string; from: string | null; to: string | null; reason?: string }[] }).history.map((h) => [h.kind, h.from, h.to, h.reason]);
   const recordDevAgent = () => ctx.db.insert(appSettings).values({ key: "devAgents", value: { [id]: { sessionId: DEV_ID, predecessors: [] } } });
   const queued = async () => {
     const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "orchestratorEvents"));
@@ -142,6 +143,58 @@ describe("tickets", () => {
     });
   });
 
+  describe("an idea accepted (BR-17)", () => {
+    const patch = (ticketId: number, body: object) => request(ctx.app).patch(`/v1/projects/${id}/tickets/${String(ticketId)}`).send(body).expect(200);
+
+    it("becomes a dev once moved from « À trier » to « Accepté », its fiche kept and its history saying why", async () => {
+      // Arrange
+      await create({ type: "idea", title: "Raccourci", fields: { text: "Ctrl+K", scope: "web" } });
+
+      // Act
+      const res = await patch(1, { status: "accepted" });
+
+      // Assert
+      expect(res.body).toMatchObject({ id: 1, type: "dev", status: "accepted", isStatusManual: true, fields: { text: "Ctrl+K", scope: "web", description: "Ctrl+K" } });
+      expect(historyOf(res.body)).toEqual([
+        ["created", null, "new", undefined],
+        ["type", "idea", "dev", "accepted"],
+        ["status", "new", "accepted", undefined],
+      ]);
+    });
+
+    it("records « Accepter en dev » with its reason, keeping a description the idea already had", async () => {
+      // Arrange
+      await create({ type: "idea", title: "Raccourci", fields: { text: "Ctrl+K", description: "Ouvre la recherche" } });
+
+      // Act
+      const res = await patch(1, { type: "dev", status: "accepted" });
+
+      // Assert
+      expect(res.body).toMatchObject({ type: "dev", fields: { text: "Ctrl+K", description: "Ouvre la recherche" } });
+      expect(historyOf(res.body).filter((h) => h[0] === "type")).toEqual([["type", "idea", "dev", "accepted"]]);
+    });
+
+    it("leaves a bug accepted, an idea archived, moved back from « Archivé » or created in « Accepté », as they are", async () => {
+      // Arrange
+      await create({ type: "bug", title: "Compteur à 0" });
+      await create({ type: "idea", title: "Archivée" });
+      await create({ type: "idea", title: "Restaurée", status: "accepted" });
+      await patch(3, { status: "archived" });
+
+      // Act
+      await patch(1, { status: "accepted" });
+      await patch(2, { status: "archived" });
+      await patch(3, { status: "accepted" });
+
+      // Assert
+      expect((await list()).map((t) => [t.id, t.type, t.status])).toEqual([
+        [1, "bug", "accepted"],
+        [2, "idea", "archived"],
+        [3, "idea", "accepted"],
+      ]);
+    });
+  });
+
   describe("launch (BR-06)", () => {
     it("hands a dev ticket to the dev agent with its number, then refuses a second launch with 409 already_launched", async () => {
       // Arrange
@@ -172,7 +225,7 @@ describe("tickets", () => {
       expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Export: En Markdown", bugId: null, ticketId: 1, launch: { lane: "blueprint", model: "haiku" } } }] });
     });
 
-    it("hands an idea as it is, its text and scope with its number and choices, once, the ticket staying an idea", async () => {
+    it("hands an idea as it is, its text and scope with its number and choices, once, the ticket becoming a dev (BR-17)", async () => {
       // Arrange
       await recordDevAgent();
       await create({ type: "idea", title: "Raccourci", fields: { text: "Ctrl+K ouvre la recherche", scope: "web" } });
@@ -183,7 +236,14 @@ describe("tickets", () => {
 
       // Assert
       expect(launched.status).toBe(200);
-      expect(launched.body).toMatchObject({ type: "idea", status: "in_progress", handedAt: "2026-11-23T10:00:00.000Z" });
+      expect(launched.body).toMatchObject({ id: 1, type: "dev", status: "in_progress", handedAt: "2026-11-23T10:00:00.000Z", fields: { text: "Ctrl+K ouvre la recherche", scope: "web", description: "Ctrl+K ouvre la recherche" } });
+      expect(historyOf(launched.body)).toEqual([
+        ["created", null, "new", undefined],
+        ["type", "idea", "dev", "launched"],
+        ["launched", "new", "in_progress", undefined],
+      ]);
+      await expect.poll(() => ctx.todoRuns.length).toBe(1);
+      expect(ctx.todoRuns[0]?.input.prompt).toContain("Ctrl+K ouvre la recherche");
       expect(await queued()).toEqual({ [DEV_ID]: [{ work: { request: "#1 Raccourci: Ctrl+K ouvre la recherche\n\nScope: web", bugId: null, ticketId: 1, launch: { singleCommit: true } } }] });
       expect([again.status, again.body.code]).toEqual([409, "already_launched"]);
     });
