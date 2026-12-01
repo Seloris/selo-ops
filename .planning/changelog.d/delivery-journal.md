@@ -1,0 +1,1 @@
+- Ajouté — Une nouvelle page « Livraisons » liste ce qui a été livré chaque jour, projet par projet : les versions, chaque entrée du changelog avec son commit, son ticket et sa session, sur les 30 derniers jours et plus à la demande.

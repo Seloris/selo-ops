@@ -1,9 +1,11 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { BlameLine, FileCommit, GitDiffReader } from "../sessions/sessions.git.js";
 import type { OpsExportReader, SessionFile } from "../sessions/sessions.export.js";
 import type { SessionLandingRepository } from "../sessions/sessions.repository.js";
 import type { SessionLanding } from "../sessions/sessions.table.js";
 import { committingSessionOf, developingSessionOf, pathKey } from "./projects.landings.js";
-import type { ChangelogLink, LandedPrDetail, LandedPrsResponse, PrFilesResponse } from "./projects.schema.js";
+import type { ChangelogLink, DeliveriesResponse, LandedPrDetail, LandedPrsResponse, PrFilesResponse } from "./projects.schema.js";
 import { CHANGELOG_FILE, type ProjectService } from "./projects.service.js";
 
 const BULLET = /^[-*+]\s+/;
@@ -39,6 +41,18 @@ export function changelogLinksOf(lines: JournalLine[], rows: SessionLanding[], f
     links.push({ entry, sha: line.sha, subject: line.subject, sessionId, at: line.at });
   }
   return links;
+}
+
+// `deliveries` FR-03: each entry's version, the `## {version} — ` heading it sits under (null under another heading), the
+// first line of an entry written twice winning, as in changelogLinksOf.
+export function versionsOf(lines: { text: string }[]): Map<string, string | null> {
+  const versions = new Map<string, string | null>();
+  let version: string | null = null;
+  for (const { text } of lines) {
+    if (text.startsWith("## ")) version = VERSION_HEADING.exec(text)?.[1] ?? null;
+    else if (BULLET.test(text) && entryKeyOf(text) !== "" && !versions.has(entryKeyOf(text))) versions.set(entryKeyOf(text), version);
+  }
+  return versions;
 }
 
 // `workbench` FR-26: 30 PRs per page.
@@ -122,7 +136,7 @@ export function createJournalService({
   git,
   landings,
 }: {
-  projects: Pick<ProjectService, "rootOf" | "baseOf" | "landingEntry">;
+  projects: Pick<ProjectService, "list" | "rootOf" | "baseOf" | "landingEntry">;
   opsExport: OpsExportReader;
   git: Pick<GitDiffReader, "blame" | "fileLog" | "fileCommit" | "fileAt" | "commitFiles" | "branchFiles">;
   landings: Pick<SessionLandingRepository, "list">;
@@ -216,14 +230,15 @@ export function createJournalService({
   };
 
   // `project` BR-14: each line a release commit wrote takes the commit that added its entry's fragment.
-  const linksOf = async (root: string) => {
+  const linkedLinesOf = async (root: string) => {
     const { folded } = await releases(root, "HEAD");
     const lines = (await linesOf(root)).map((l) => {
       const adder = l.sha === null || !BULLET.test(l.text) ? undefined : folded.get(l.sha)?.get(entryKeyOf(l.text));
       return adder === undefined ? l : { ...l, sha: adder.sha, subject: adder.subject, at: adder.date };
     });
-    return changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions);
+    return { lines, links: changelogLinksOf(lines, await landingsIn(root), opsExport.read().sessions) };
   };
+  const linksOf = async (root: string) => (await linkedLinesOf(root)).links;
   const refOf = (baseBranch: string | null) => (baseBranch !== null && BRANCH.test(baseBranch) ? `refs/heads/${baseBranch}` : "HEAD");
 
   return {
@@ -296,6 +311,30 @@ export function createJournalService({
       const base = baseBranch ?? entry.baseBranch;
       if (!BRANCH.test(entry.branch) || !BRANCH.test(base)) return { files: null };
       return { files: await git.branchFiles(root, `refs/heads/${base}`, `refs/heads/${entry.branch}`) };
+    },
+
+    // `deliveries` FR-01, FR-03, FR-05: every project's entries with a landing commit, the Journal's links (`projects` FR-18)
+    // with their version; a project without a changelog has none, one whose git fails gives its error, the others still read.
+    async deliveries(): Promise<DeliveriesResponse> {
+      const files = opsExport.read().projects;
+      return {
+        projects: await Promise.all(
+          projects.list().projects.map(async ({ id: projectId, name, root }) => {
+            // `sessions-live` FR-05 orders the projects by their id in Sessions live: the repository the export names.
+            const file = files.find((f) => pathKey(f.root) === pathKey(root));
+            const project = { id: projectId, sessionsProjectId: file?.repo ?? file?.root ?? root, name };
+            if (!existsSync(join(root, CHANGELOG_FILE))) return { ...project, error: null, entries: [] };
+            try {
+              const { lines, links } = await linkedLinesOf(root);
+              const versions = versionsOf(lines);
+              const entries = links.flatMap((l) => (l.sha === null || l.at === null ? [] : [{ entry: l.entry, sha: l.sha, at: new Date(l.at).toISOString(), version: versions.get(l.entry) ?? null, sessionId: l.sessionId }]));
+              return { ...project, error: null, entries };
+            } catch (error) {
+              return { ...project, error: error instanceof Error ? error.message : String(error), entries: [] };
+            }
+          }),
+        ),
+      };
     },
 
     // Only the project's base checkout and its changelog reach git; git failing (no repository, a timeout) gives no link.

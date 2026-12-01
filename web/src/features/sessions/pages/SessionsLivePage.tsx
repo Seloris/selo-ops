@@ -127,7 +127,7 @@ import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
-import { movedTo, orderedBy } from "../ui/projectOrder.ts";
+import { SESSIONS_SETTINGS_KEY, movedTo, orderedBy, projectOrderOf } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
 import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
@@ -139,7 +139,6 @@ import styles from "./SessionsLivePage.module.css";
 
 // sessions-live FR-08, FR-27, FR-31, FR-58 and FR-83: the view, the grouping, the columns' widths, the panel's tab, the
 // folded sections and the zen mode are remembered in the browser.
-const SETTINGS_KEY = "selo-ops/sessions-live/settings";
 interface Settings {
   view: View;
   grouping: Grouping;
@@ -158,7 +157,7 @@ interface Settings {
 }
 
 function readSettings(): Settings {
-  const raw = readStored(SETTINGS_KEY);
+  const raw = readStored(SESSIONS_SETTINGS_KEY);
   const o = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   return {
     view: o.view === "cards" ? "cards" : "list",
@@ -168,7 +167,7 @@ function readSettings(): Settings {
     panelTab: parsePanelTab(o.panelTab),
     foldedSections: parseFoldedSections(o.foldedSections),
     hiddenProjectIds: Array.isArray(o.hiddenProjectIds) ? o.hiddenProjectIds.filter((id): id is string => typeof id === "string") : [],
-    projectOrder: Array.isArray(o.projectOrder) ? o.projectOrder.filter((id): id is string => typeof id === "string") : [],
+    projectOrder: projectOrderOf(o),
     isZen: o.isZen === true,
     areCategoriesShown: o.areCategoriesShown !== false,
   };
@@ -320,7 +319,7 @@ export function SessionsLivePage() {
   const updateSettings = (patch: Partial<Settings>) => {
     const next = { ...settings, ...patch };
     setSettings(next);
-    writeStored(SETTINGS_KEY, next);
+    writeStored(SESSIONS_SETTINGS_KEY, next);
   };
 
   // sessions-live FR-58: the zen mode hides the header's line; FR-37: so does the full screen.

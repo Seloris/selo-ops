@@ -2649,6 +2649,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every project's changelog entries with a landing commit, its time, version and developing session, read from git blame in each base checkout */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Each project with its entries, or the error git gave on its history */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeliveriesResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/landed": {
         parameters: {
             query?: never;
@@ -6137,6 +6173,23 @@ export interface components {
             subject: string | null;
             sessionId: string | null;
             at: string | null;
+        };
+        DeliveriesResponse: {
+            projects: components["schemas"]["ProjectDeliveries"][];
+        };
+        ProjectDeliveries: {
+            id: string;
+            sessionsProjectId: string;
+            name: string;
+            error: string | null;
+            entries: components["schemas"]["Delivery"][];
+        };
+        Delivery: {
+            entry: string;
+            sha: string;
+            at: string;
+            version: string | null;
+            sessionId: string | null;
         };
         LandedPrsResponse: {
             prs: components["schemas"]["LandedPr"][];

@@ -8,6 +8,16 @@ export function orderedBy<T>(items: readonly T[], idOf: (item: T) => string, ord
   return [...items].sort((a, b) => rank(a) - rank(b));
 }
 
+// sessions-live FR-08: where Sessions live keeps its settings in the browser, the projects' order among them, which
+// `deliveries` FR-03 reads too.
+export const SESSIONS_SETTINGS_KEY = "selo-ops/sessions-live/settings";
+
+// sessions-live FR-05: the projects' order as the browser stored it, empty until the person moved one.
+export function projectOrderOf(stored: unknown): string[] {
+  const order = typeof stored === "object" && stored !== null ? (stored as { projectOrder?: unknown }).projectOrder : undefined;
+  return Array.isArray(order) ? order.filter((id): id is string => typeof id === "string") : [];
+}
+
 // sessions-live FR-05: the whole list's ids once `id` takes the place `to` (clamped to the list), so that every project
 // shown is placed from the first move on.
 export function movedTo(ids: readonly string[], id: string, to: number): string[] {

@@ -72,6 +72,7 @@ export function AppHeader({
         tabs={[
           { label: t("app.nav.live"), to: "/", end: true },
           { label: t("app.nav.projects"), to: "/projects" },
+          { label: t("app.nav.deliveries"), to: "/deliveries" },
           { label: t("app.nav.stats"), to: "/stats" },
           { label: t("app.nav.bugs"), to: "/bugs", ...(openBugs > 0 ? { count: { text: String(openBugs), title: tn("app.nav.bugsOpen", openBugs) } } : {}) },
         ]}

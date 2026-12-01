@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { movedTo, orderedBy } from "./projectOrder.ts";
+import { movedTo, orderedBy, projectOrderOf } from "./projectOrder.ts";
+
+describe("projectOrderOf", () => {
+  it("reads the stored order of Sessions live, empty when absent or malformed", () => {
+    expect(projectOrderOf({ projectOrder: ["b", 3, "a"] })).toEqual(["b", "a"]);
+    expect(projectOrderOf(null)).toEqual([]);
+    expect(projectOrderOf({ projectOrder: "b" })).toEqual([]);
+  });
+});
 
 const id = (s: string) => s;
 

@@ -3571,6 +3571,86 @@
           "at"
         ]
       },
+      "DeliveriesResponse": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectDeliveries"
+            }
+          }
+        },
+        "required": [
+          "projects"
+        ]
+      },
+      "ProjectDeliveries": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sessionsProjectId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Delivery"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "sessionsProjectId",
+          "name",
+          "error",
+          "entries"
+        ]
+      },
+      "Delivery": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entry",
+          "sha",
+          "at",
+          "version",
+          "sessionId"
+        ]
+      },
       "LandedPrsResponse": {
         "type": "object",
         "properties": {
@@ -9115,6 +9195,23 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deliveries": {
+      "get": {
+        "summary": "Every project's changelog entries with a landing commit, its time, version and developing session, read from git blame in each base checkout",
+        "responses": {
+          "200": {
+            "description": "Each project with its entries, or the error git gave on its history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveriesResponse"
                 }
               }
             }

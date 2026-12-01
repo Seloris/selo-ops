@@ -1,0 +1,44 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 18px 32px 10px;
+}
+
+.sub {
+  margin: 0;
+  font-size: 0.93em;
+  color: var(--text-muted);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 960px;
+  padding: 0 32px 32px;
+  box-sizing: border-box;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  .top {
+    padding: 14px 16px 8px;
+  }
+
+  .content {
+    padding: 0 16px 32px;
+  }
+}

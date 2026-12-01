@@ -124,6 +124,18 @@ export const changelogLinkSchema = z
   .meta({ id: "ChangelogLink" });
 export const changelogLinksResponseSchema = z.object({ links: z.array(changelogLinkSchema) }).meta({ id: "ChangelogLinksResponse" });
 
+// `deliveries` FR-01 to FR-05: one landed entry of a project, its landing commit's sha and committer time (ISO 8601), the
+// version heading it sits under and the session that developed it, as the Journal links them.
+export const deliverySchema = z
+  .object({ entry: z.string(), sha: z.string(), at: z.string(), version: z.string().nullable(), sessionId: z.string().nullable() })
+  .meta({ id: "Delivery" });
+// `sessionsProjectId`: its id in Sessions live (its repository), which orders it (`sessions-live` FR-05); `error`: git
+// failing on its history (its entries then empty); a project without a changelog has none and no error.
+export const projectDeliveriesSchema = z
+  .object({ id: z.string(), sessionsProjectId: z.string(), name: z.string(), error: z.string().nullable(), entries: z.array(deliverySchema) })
+  .meta({ id: "ProjectDeliveries" });
+export const deliveriesResponseSchema = z.object({ projects: z.array(projectDeliveriesSchema) }).meta({ id: "DeliveriesResponse" });
+
 // `project` BR-07: a landing entry selo wrote for one of the project's worktrees.
 export const landingEntrySchema = z
   .object({
@@ -246,6 +258,7 @@ export type LandingsResponse = z.infer<typeof landingsResponseSchema>;
 export type Idea = z.infer<typeof ideaSchema>;
 export type ProjectFileResponse = z.infer<typeof projectFileResponseSchema>;
 export type ChangelogLink = z.infer<typeof changelogLinkSchema>;
+export type DeliveriesResponse = z.infer<typeof deliveriesResponseSchema>;
 export type LandedPr = z.infer<typeof landedPrSchema>;
 export type LandedPrsResponse = z.infer<typeof landedPrsResponseSchema>;
 export type LandedPrDetail = z.infer<typeof landedPrDetailSchema>;
@@ -285,6 +298,15 @@ registry.registerPath({
   responses: {
     200: { description: "The entries with a commit or a session found; none when git cannot read the history", content: { "application/json": { schema: changelogLinksResponseSchema } } },
     404: problem("No such project"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/deliveries",
+  summary: "Every project's changelog entries with a landing commit, its time, version and developing session, read from git blame in each base checkout",
+  responses: {
+    200: { description: "Each project with its entries, or the error git gave on its history", content: { "application/json": { schema: deliveriesResponseSchema } } },
   },
 });
 

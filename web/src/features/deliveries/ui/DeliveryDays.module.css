@@ -1,0 +1,145 @@
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dayHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.relative,
+.count {
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.project {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.projectHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.projectName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.version {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Kind, text and links on one row from a tablet's width; the links go under the text on a phone. */
+.entry {
+  display: grid;
+  /* Fixed outer columns, so the texts and the links line up from one entry to the next. */
+  grid-template-columns: 6.5em minmax(0, 1fr) 15em;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.kind {
+  display: inline-flex;
+}
+
+.text {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.links {
+  justify-content: flex-end;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.85em;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link:hover,
+.link:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.sha {
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 640px) {
+  .project {
+    padding: 10px 12px;
+  }
+
+  .entry {
+    grid-template-columns: 6.5em minmax(0, 1fr);
+  }
+
+  .links {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}

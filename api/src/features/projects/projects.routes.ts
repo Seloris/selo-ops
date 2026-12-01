@@ -20,6 +20,9 @@ export function projectsRoutes({ projects, journal }: { projects: ProjectService
   router.get("/v1/projects", (_req, res) => {
     res.json(projects.list());
   });
+  router.get("/v1/deliveries", async (_req, res) => {
+    res.json(await journal.deliveries());
+  });
   router.get("/v1/projects/:id/file", validate(file), (_req, res) => {
     const { params, query } = inputOf<typeof file>(res);
     res.json(projects.readFile(params.id, query.path));
