@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { createContextReader, createImagePromptReader, createRelayedPromptReader, createTranscriptStartReader } from "./sessions.transcript.js";
@@ -280,10 +280,48 @@ export function isFolderGone(path: string): boolean {
   }
 }
 
-const DEAD_PROJECT_FILE_MS = 7 * 24 * 60 * 60 * 1000;
+const DEAD_PROJECT_FILE_MS = 24 * 60 * 60 * 1000;
+const STALE_LIVE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 
-// `project` BR-10, at the API's start: a project file whose folder is gone and that no hook wrote for more than 7 days is
-// deleted; one gone more recently stays, skipped by the reader.
+// `session` BR-66, at the API's start and once a day: a session file still `live` that no live process names and that no
+// hook wrote for more than 7 days is rewritten `ended`, from the raw file so that every other key stays, its mtime kept.
+export function endStaleLiveSessions(opsDir: string, now: Date, liveSessionIds: ReadonlySet<string>): { ended: number } {
+  const dir = join(opsDir, "sessions");
+  let ended = 0;
+  for (const name of jsonNamesOf(dir)) {
+    const path = join(dir, name);
+    const tmp = `${path}.${String(process.pid)}.tmp`;
+    try {
+      const before = statSync(path);
+      if (now.getTime() - before.mtimeMs <= STALE_LIVE_SESSION_MS) continue;
+      const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
+      if (typeof raw !== "object" || raw === null || !("status" in raw) || raw.status !== "live") continue;
+      if ("sessionId" in raw && typeof raw.sessionId === "string" && liveSessionIds.has(raw.sessionId)) continue;
+      writeFileSync(tmp, `${JSON.stringify({ ...raw, status: "ended" }, null, 2)}\n`);
+      utimesSync(tmp, before.atime, before.mtime);
+      // A hook that wrote meanwhile wins: its file is left as it wrote it. shortcut: a hook's rename between this stat and
+      // ours is lost (the plugin's locks/{sessionId} not taken); take that lock if it ever shows.
+      const current = statSync(path);
+      if (current.mtimeMs !== before.mtimeMs || current.size !== before.size || current.ino !== before.ino) {
+        unlinkSync(tmp);
+        continue;
+      }
+      renameSync(tmp, path);
+      ended++;
+    } catch {
+      // unreadable, half-written, removed or held meanwhile: left as it is, its temporary file removed
+      try {
+        unlinkSync(tmp);
+      } catch {
+        // none written
+      }
+    }
+  }
+  return { ended };
+}
+
+// `project` BR-10, at the API's start and once a day: a project file whose folder is gone and that no hook wrote for more
+// than 24 hours is deleted; one gone more recently stays, skipped by the reader.
 export function pruneDeadProjectFiles(opsDir: string, now: Date, folderGone: (path: string) => boolean = isFolderGone): { skipped: number; deleted: number } {
   const dir = join(opsDir, "projects");
   let skipped = 0;

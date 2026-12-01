@@ -12,7 +12,8 @@ import { createClaudeRunner } from "./features/questions/questions.runner.js";
 import { ESTIMATE_MODEL } from "./features/todos/todos.estimate.js";
 import { createClaudeScreenReader } from "./features/sessions/sessions.screen.js";
 import { createClaudeStopper } from "./features/sessions/sessions.stopper.js";
-import { pruneDeadProjectFiles } from "./features/sessions/sessions.export.js";
+import { endStaleLiveSessions, pruneDeadProjectFiles } from "./features/sessions/sessions.export.js";
+import { isPidAlive, readStatusFiles } from "./features/sessions/sessions.outside.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
 import { createClaudeUsageReader } from "./features/usage/usage.reader.js";
 import { systemClock } from "./shared/clock.js";
@@ -37,13 +38,24 @@ try {
 } catch (error) {
   console.warn("phone mode not turned on:", error instanceof Error ? error.message : error);
 }
-// `project` BR-10: the export files of folders gone for good are deleted, those gone more recently skipped by the reader.
-try {
-  const { skipped, deleted } = pruneDeadProjectFiles(config.opsDir, systemClock.now());
-  console.log(`dead project export files: ${String(deleted)} deleted, ${String(skipped)} skipped`);
-} catch (error) {
-  console.warn("dead project export files not pruned:", error instanceof Error ? error.message : error);
-}
+// `session` BR-66, `project` BR-10: the export's dead files purged at start, then once a day; the reader's cache drops them.
+const purgeOpsExport = () => {
+  try {
+    const live = new Set(readStatusFiles(config.claudeSessionsDir).filter((s) => isPidAlive(s.pid)).map((s) => s.sessionId));
+    const { ended } = endStaleLiveSessions(config.opsDir, systemClock.now(), live);
+    console.log(`stale live export sessions: ${String(ended)} ended`);
+  } catch (error) {
+    console.warn("stale live export sessions not ended:", error instanceof Error ? error.message : error);
+  }
+  try {
+    const { skipped, deleted } = pruneDeadProjectFiles(config.opsDir, systemClock.now());
+    console.log(`dead project export files: ${String(deleted)} deleted, ${String(skipped)} skipped`);
+  } catch (error) {
+    console.warn("dead project export files not pruned:", error instanceof Error ? error.message : error);
+  }
+};
+purgeOpsExport();
+setInterval(purgeOpsExport, 24 * 60 * 60 * 1000);
 const app = createApp({
   db,
   clock: systemClock,

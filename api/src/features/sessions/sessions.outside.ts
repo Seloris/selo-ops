@@ -174,7 +174,7 @@ export function gitPlaceOf(folder: string): GitPlace | null {
   }
 }
 
-function readStatusFiles(statusDir: string): RunningStatusFile[] {
+export function readStatusFiles(statusDir: string): RunningStatusFile[] {
   let names: string[];
   try {
     // `*.json` only: the folder also holds `{pid}.{hash}.key` files, never opened.

@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createOpsExportReader, isFolderGone, pruneDeadProjectFiles } from "../../src/features/sessions/sessions.export.js";
+import { createOpsExportReader, endStaleLiveSessions, isFolderGone, pruneDeadProjectFiles } from "../../src/features/sessions/sessions.export.js";
 import { buildProjectFile, buildSessionFile, rootKeyOf } from "../factories.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -110,7 +110,7 @@ describe("ops export reader", () => {
       expect(isFolderGone(join(codeDir, "file.txt", "sub"))).toBe(true);
     });
 
-    it("deletes at start a file whose folder is gone and untouched for more than 7 days, keeping recent and present ones", () => {
+    it("deletes a file whose folder is gone and untouched for more than 24 hours, keeping recent and present ones", () => {
       // Arrange
       const age = (root: string, days: number) => {
         const at = new Date(NOW.getTime() - days * DAY_MS);
@@ -119,9 +119,9 @@ describe("ops export reader", () => {
       const goneOld = join(codeDir, "gone-old");
       const goneRecent = join(codeDir, "gone-recent");
       writeProject(goneOld, "gone-old");
-      age(goneOld, 8);
+      age(goneOld, 25 / 24);
       writeProject(goneRecent, "gone-recent");
-      age(goneRecent, 6);
+      age(goneRecent, 23 / 24);
       writeProject(codeDir, "present-old");
       age(codeDir, 30);
 
@@ -150,6 +150,70 @@ describe("ops export reader", () => {
       expect(result).toEqual({ skipped: 0, deleted: 0 });
       expect(existsSync(projectPath(unstatable))).toBe(true);
       expect(read.projects.map((p) => p.manifest?.name)).toEqual(["unstatable"]);
+    });
+  });
+
+  describe("stale live sessions (`session` BR-66)", () => {
+    const sessionPath = (id: string) => join(dir, "sessions", `${id}.json`);
+    // An unknown key too: the rewrite keeps every key, not only those the schema declares.
+    const writeSession = (id: string, status: string, days: number) => {
+      mkdirSync(join(dir, "sessions"), { recursive: true });
+      writeFileSync(sessionPath(id), `${JSON.stringify({ ...buildSessionFile({ sessionId: id, status }), futureKey: { kept: true } }, null, 2)}
+`);
+      const at = new Date(NOW.getTime() - days * DAY_MS);
+      utimesSync(sessionPath(id), at, at);
+    };
+    const read = (id: string) => JSON.parse(readFileSync(sessionPath(id), "utf8")) as Record<string, unknown>;
+
+    it("ends a live session no live process names and no hook wrote for more than 7 days, every other key and its mtime kept", () => {
+      // Arrange
+      writeSession("s-stale", "live", 8);
+      const before = read("s-stale");
+      const mtimeBefore = statSync(sessionPath("s-stale")).mtimeMs;
+
+      // Act
+      const result = endStaleLiveSessions(dir, NOW, new Set());
+
+      // Assert
+      expect(result).toEqual({ ended: 1 });
+      expect(read("s-stale")).toEqual({ ...before, status: "ended" });
+      expect(statSync(sessionPath("s-stale")).mtimeMs).toBe(mtimeBefore);
+    });
+
+    it("leaves a recent live session, one a live process names, and an ended one as they are", () => {
+      // Arrange
+      writeSession("s-recent", "live", 6);
+      writeSession("s-running", "live", 30);
+      writeSession("s-ended", "ended", 30);
+      const before = ["s-recent", "s-running", "s-ended"].map((id) => readFileSync(sessionPath(id), "utf8"));
+
+      // Act
+      const result = endStaleLiveSessions(dir, NOW, new Set(["s-running"]));
+
+      // Assert
+      expect(result).toEqual({ ended: 0 });
+      expect(["s-recent", "s-running", "s-ended"].map((id) => readFileSync(sessionPath(id), "utf8"))).toEqual(before);
+    });
+
+    it("gives the reader the purged files on its next read, its cache dropping them", () => {
+      // Arrange
+      writeSession("s-stale", "live", 8);
+      const gone = join(codeDir, "gone");
+      writeProject(gone, "gone");
+      utimesSync(projectPath(gone), new Date(NOW.getTime() - 2 * DAY_MS), new Date(NOW.getTime() - 2 * DAY_MS));
+      const reader = createOpsExportReader(dir);
+      const first = reader.read();
+
+      // Act
+      endStaleLiveSessions(dir, NOW, new Set());
+      pruneDeadProjectFiles(dir, NOW);
+      const second = reader.read();
+
+      // Assert
+      expect(first.sessions.map((s) => s.status)).toEqual(["live"]);
+      expect(first.goneProjects).toHaveLength(1);
+      expect(second.sessions.map((s) => s.status)).toEqual(["ended"]);
+      expect(second.goneProjects).toHaveLength(0);
     });
   });
 
