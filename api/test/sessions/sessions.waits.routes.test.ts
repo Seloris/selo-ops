@@ -1,6 +1,8 @@
+import { eq } from "drizzle-orm";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ExportRun, PendingFile } from "../../src/features/sessions/sessions.export.js";
+import { appSettings } from "../../src/features/settings/settings.table.js";
 import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
 import { buildPendingFile, buildRun, buildRunningStatusFile, buildRunUsage, buildSessionFile, buildTokens } from "../factories.js";
@@ -71,7 +73,6 @@ describe("waits of the export", () => {
           at: wait.at,
           isWaiting: true,
           waitUntil: wait.waitUntil,
-          isRead: false,
           questions: [
             { question: "Which colour?", header: "Colour", options: [{ label: "Blue", description: "The brand's" }, { label: "Red", description: null }], multiSelect: false },
           ],
@@ -580,118 +581,136 @@ describe("waits of the export", () => {
     });
   });
 
-  describe("POST /v1/sessions/:id/waits/:stamp/read", () => {
-    const read = (sessionId: string, stamp: string) => request(ctx.app).post(`/v1/sessions/${sessionId}/waits/${stamp}/read`);
+  // sessions-live FR-153, `session` BR-61: « J'ai lu » on what a session asks of the person.
+  describe("POST /v1/sessions/:id/attention/read", () => {
+    const readAttention = (sessionId: string, runId: string, stamps: string[] = []) => request(ctx.app).post(`/v1/sessions/${sessionId}/attention/read`).send({ runId, stamps });
 
-    it("marks a question read, kept across reads, the state, the question and the hook's wait untouched", async () => {
+    it("marks a question's waits read, kept across reads, the state, the question and the hook's wait untouched", async () => {
       // Arrange
       const wait = buildPendingFile();
       const file = exported("working", wait);
+      expect((await only()).attention).toEqual({ kind: "question", isRead: false });
 
       // Act
-      const res = await read(file.sessionId, wait.stamp);
+      const res = await readAttention(file.sessionId, file.current!.id, [wait.stamp]);
 
       // Assert
       expect(res.status).toBe(204);
       for (const pass of [1, 2]) {
         const session = await only();
-        expect(session, `read ${String(pass)}`).toMatchObject({ state: "awaiting-answer", question: "Which colour?" });
-        expect(session.waits[0]).toMatchObject({ stamp: wait.stamp, isRead: true, isWaiting: true });
+        expect(session, `read ${String(pass)}`).toMatchObject({ state: "awaiting-answer", question: "Which colour?", attention: { kind: "question", isRead: true } });
+        expect(session.waits[0]).toMatchObject({ stamp: wait.stamp, isWaiting: true });
       }
       expect(ctx.written.answer(wait.stamp)).toBeNull();
+      const [row] = await ctx.db.select().from(appSettings).where(eq(appSettings.key, "readWaits"));
+      expect(row?.value).toEqual([wait.stamp]);
     });
 
     it("marks a read-only question read too", async () => {
       // Arrange
       const wait = buildPendingFile({ waiting: false, waitUntil: null });
       const file = exported("working", wait);
+      ctx.seed.running(buildRunningStatusFile({ sessionId: file.sessionId, cwd: file.root, status: "waiting", waitingFor: "input needed" }));
 
       // Act
-      const res = await read(file.sessionId, wait.stamp);
+      const res = await readAttention(file.sessionId, file.current!.id, [wait.stamp]);
 
       // Assert
       expect(res.status).toBe(204);
+      expect((await only()).attention).toEqual({ kind: "question", isRead: true });
     });
 
-    it("leaves a later question of the session unread", async () => {
+    it("is unread again once a later wait comes", async () => {
       // Arrange
       const first = buildPendingFile({ at: at(1_000) });
-      const later = buildPendingFile({ at: at(2_000) });
-      const file = exported("working", first, later);
+      const file = exported("working", first);
+      await readAttention(file.sessionId, file.current!.id, [first.stamp]).expect(204);
 
       // Act
-      await read(file.sessionId, first.stamp);
+      ctx.seed.pending({ ...buildPendingFile({ at: at(2_000) }), sessionId: file.sessionId });
 
       // Assert
-      expect((await only()).waits.map((w) => [w.stamp, w.isRead])).toEqual([
-        [first.stamp, true],
-        [later.stamp, false],
-      ]);
+      expect((await only()).attention).toEqual({ kind: "question", isRead: false });
     });
 
-    it("refuses a permission's wait (400)", async () => {
+    it("leaves unread a wait come after the one the person saw, and refuses when none was seen (409 attention_changed)", async () => {
+      // Arrange
+      const seen = buildPendingFile({ at: at(1_000) });
+      const file = exported("working", seen);
+      const unseen = permission({ at: at(2_000) });
+      ctx.seed.pending({ ...unseen, sessionId: file.sessionId });
+
+      // Act
+      const res = await readAttention(file.sessionId, file.current!.id, [seen.stamp]);
+      const none = await readAttention(file.sessionId, file.current!.id, []);
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect((await only()).attention).toEqual({ kind: "permission", isRead: false });
+      expect(none.status).toBe(409);
+      expect(none.body.code).toBe("attention_changed");
+    });
+
+    it("marks a permission's wait read", async () => {
+      // Arrange
       const wait = permission();
       const file = exported("working", wait);
-      expect((await read(file.sessionId, wait.stamp)).status).toBe(400);
-      expect((await only()).waits[0]?.isRead).toBe(false);
+      expect((await only()).attention).toEqual({ kind: "permission", isRead: false });
+
+      // Act
+      const res = await readAttention(file.sessionId, file.current!.id, [wait.stamp]);
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(await only()).toMatchObject({ state: "awaiting-permission", attention: { kind: "permission", isRead: true } });
     });
 
-    it.each([
-      ["has no pending file", () => ({ sessionId: exported("working").sessionId, stamp: buildPendingFile().stamp })],
-      [
-        "is another session's",
-        () => {
-          const wait = buildPendingFile();
-          exported("working", wait);
-          return { sessionId: exported("working").sessionId, stamp: wait.stamp };
-        },
-      ],
-    ])("refuses a wait that %s (409 wait_resolved)", async (_case, arrange) => {
-      const { sessionId, stamp } = arrange();
-      const res = await read(sessionId, stamp);
-      expect(res.status).toBe(409);
-      expect(res.body.code).toBe("wait_resolved");
-    });
-  });
-
-  describe("POST /v1/sessions/:id/question/read", () => {
-    const readQuestion = (sessionId: string, runId: string) => request(ctx.app).post(`/v1/sessions/${sessionId}/question/read`).send({ runId });
-
-    it("marks read a question asked in the text alone, on its run only, the state and the question untouched", async () => {
+    it.each<[string, ExportRun["phase"], "question" | "commit"]>([
+      ["a question asked in the text alone", "awaiting-answer", "question"],
+      ["a commit to validate", "awaiting-commit", "commit"],
+    ])("marks read %s on its run only, the state untouched", async (_case, phase, kind) => {
       // Arrange
-      const file = exported("awaiting-answer");
+      const file = exported(phase);
       const runId = file.current!.id;
 
       // Act
-      const res = await readQuestion(file.sessionId, runId);
+      const res = await readAttention(file.sessionId, runId);
 
       // Assert
       expect(res.status).toBe(204);
-      expect(await only()).toMatchObject({ state: "awaiting-answer", isQuestionRead: true });
+      expect(await only()).toMatchObject({ state: phase, attention: { kind, isRead: true } });
       ctx.seed.session({ ...file, current: { ...file.current!, id: "next-turn" }, runs: [{ ...file.current!, id: "next-turn" }] });
-      expect(await only()).toMatchObject({ state: "awaiting-answer", isQuestionRead: false });
+      expect(await only()).toMatchObject({ state: phase, attention: { kind, isRead: false } });
     });
 
     it("refuses a run that is no longer the current one (409 run_changed)", async () => {
       const file = exported("awaiting-answer");
-      const res = await readQuestion(file.sessionId, "older-run");
+      const res = await readAttention(file.sessionId, "older-run");
       expect(res.status).toBe(409);
       expect(res.body.code).toBe("run_changed");
     });
 
-    it.each<[string, () => ReturnType<typeof exported>]>([
-      ["asks no question", () => exported("turn-ended")],
-      ["holds its question in a wait", () => exported("working", buildPendingFile())],
-    ])("refuses a session that %s (409 no_text_question)", async (_case, arrange) => {
-      const file = arrange();
-      const res = await readQuestion(file.sessionId, file.current!.id);
+    it.each(["turn-ended", "working", "job-done"] as const)("refuses a session %s, which asks nothing (409 no_attention)", async (phase) => {
+      const file = exported(phase);
+      expect((await only()).attention).toBeNull();
+      const res = await readAttention(file.sessionId, file.current!.id);
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe("no_text_question");
-      expect((await only()).isQuestionRead).toBe(false);
+      expect(res.body.code).toBe("no_attention");
+    });
+
+    it("asks nothing once archived", async () => {
+      // Arrange
+      const file = exported("awaiting-commit");
+
+      // Act
+      await request(ctx.app).put(`/v1/sessions/${file.sessionId}/archive`).expect((r) => expect(r.status).toBeLessThan(300));
+
+      // Assert
+      expect((await only()).attention).toBeNull();
     });
 
     it("refuses an unknown session (404)", async () => {
-      expect((await readQuestion("unknown", "run")).status).toBe(404);
+      expect((await readAttention("unknown", "run")).status).toBe(404);
     });
   });
 });

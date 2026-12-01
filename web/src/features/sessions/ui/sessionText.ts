@@ -2,7 +2,7 @@ import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 import type { DotTone } from "../../../shared/ui/StatusDot.tsx";
-import { ageMs, bucketOf, isFinished, isLaunch, isOpen, isQuestionRead, isTodo, landingWorktreeOf, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
+import { ageMs, bucketOf, isAttentionRead, isFinished, isLaunch, isOpen, isTodo, landingWorktreeOf, stateOf, type InstalledPlugin, type Project, type Session } from "../data/sessionView.ts";
 import { formatTokens, totalTokens } from "./usage.ts";
 import { ActionFailure } from "../data/actionFailure.ts";
 import type { BulkArchiveResult } from "../data/useArchiveSessionsMutation.ts";
@@ -118,7 +118,7 @@ const IMPLIED_BY_COMMIT: ReadonlySet<Session["blockers"][number]> = new Set(["no
 
 export function shownBlockers(s: Session): Session["blockers"] {
   // `session` BR-61: a question marked read is no « Question ouverte ».
-  const blockers = isQuestionRead(s) ? s.blockers.filter((b) => b !== "question") : s.blockers;
+  const blockers = isAttentionRead(s) ? s.blockers.filter((b) => b !== "question") : s.blockers;
   return blockers.includes("pending-commit") ? blockers.filter((b) => !IMPLIED_BY_COMMIT.has(b)) : blockers;
 }
 

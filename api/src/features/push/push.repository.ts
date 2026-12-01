@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import type { PushTarget } from "./push.pusher.js";
 import { notifications, pushDevices } from "./push.table.js";
@@ -36,6 +36,8 @@ export interface NotificationRepository {
   // An unknown or already read id changes nothing.
   markRead(id: number, at: Date): Promise<void>;
   markAllRead(at: Date): Promise<void>;
+  // app FR-35, `session` BR-61: the unread ones in one of `states` of each session given, but those in its `keep` state.
+  markReadOf(sessions: { sessionId: string; keep: string | null }[], states: readonly string[], at: Date): Promise<void>;
 }
 
 export function createNotificationRepository(db: Database): NotificationRepository {
@@ -54,6 +56,11 @@ export function createNotificationRepository(db: Database): NotificationReposito
     },
     markAllRead: async (at) => {
       await db.update(notifications).set({ readAt: at }).where(isNull(notifications.readAt));
+    },
+    markReadOf: async (sessions, states, at) => {
+      if (sessions.length === 0) return;
+      const ofSession = sessions.map(({ sessionId, keep }) => and(eq(notifications.sessionId, sessionId), keep === null ? undefined : ne(notifications.state, keep)));
+      await db.update(notifications).set({ readAt: at }).where(and(isNull(notifications.readAt), inArray(notifications.state, [...states]), or(...ofSession)));
     },
   };
 }

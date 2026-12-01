@@ -27,6 +27,7 @@ import { renderScreen, ScreenError, type SessionScreenReader } from "./sessions.
 import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
+import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
 import { closeBlockerSchema, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
@@ -230,14 +231,13 @@ const isPassed = (wait: PendingFile, file: SessionFile | undefined) => {
     && (later(r.since) || (r.usage?.prompts ?? []).some((p) => later(p.at)) || r.trail.some((t) => t.phase !== "working" && later(t.at))));
 };
 
-const toWait = (wait: PendingFile, now: number, readStamps: ReadonlySet<string>): SessionWait => ({
+const toWait = (wait: PendingFile, now: number): SessionWait => ({
   stamp: wait.stamp,
   kind: wait.kind,
   agentId: wait.agentId ?? null,
   at: wait.at,
   isWaiting: isHeld(wait, now),
   waitUntil: wait.waitUntil ?? null,
-  isRead: wait.kind === "question" && readStamps.has(wait.stamp),
   questions:
     wait.kind === "question"
       ? (wait.questions ?? []).map((q) => ({
@@ -287,14 +287,12 @@ interface FoundSession {
 const stopRefusalOf = (session: FoundSession, stop: SessionStop | undefined) =>
   session.isClosed ? "session_closed" : session.link?.origin !== "cli" ? "not_cli_session" : isStoppedOn(stop, session.runId) ? "already_stopped" : session.link.jobId === null ? "no_job_id" : null;
 
-// `session` BR-61: the questions' waits the person marked read, by stamp, oldest first.
-const READ_WAITS_KEY = "readWaits";
+// `session` BR-61: what the person marked read (« J'ai lu »), oldest first, one store per kind of key (sessions.attention.ts):
+// the waits by stamp, the research proposals by `{question id}:{index}`, the runs (a question in the text alone, a commit,
+// a permission with no wait) by `[{kind}:]{session id}:{run id}`; the keys kept their names from before the one rule.
+const READ_KEYS: Record<AttentionStore, string> = { stamps: "readWaits", proposals: "readProposals", runs: "readQuestionRuns" };
 const READ_WAITS_MAX = 500;
 const readWaitsSchema = z.array(z.string());
-// `session` BR-62: the research proposals the person marked read, `{question id}:{index}`, oldest first.
-const READ_PROPOSALS_KEY = "readProposals";
-// `session` BR-61: the runs whose question, asked in the text alone (no wait), the person marked read, `{session id}:{run id}`.
-const READ_QUESTION_RUNS_KEY = "readQuestionRuns";
 
 // `session` BR-23: how long an open run reads « En cours » with no live process and no write to its export file.
 export const DEAD_RUN_MS = 10 * 60_000;
@@ -328,9 +326,7 @@ function toSession(
   isRelayAnswered = false,
   // `session` BR-28: the folder of a closed session exists, asked only when nothing else refuses the reply.
   isFolderPresent: () => boolean = () => false,
-  // `session` BR-61: the stamps of the questions the person marked read.
-  readStamps: ReadonlySet<string> = new Set(),
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
+): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -425,7 +421,7 @@ function toSession(
     canArchive: !isArchived,
     question,
     permissionTool: waitSummary ?? permissionWait?.tool ?? null,
-    waits: waits.map((w) => toWait(w, now, readStamps)),
+    waits: waits.map((w) => toWait(w, now)),
     pendingCommit: current.pendingCommit ? { subject: current.pendingCommit.subject, body: current.pendingCommit.body ?? "" } : null,
     error: current.error ?? null,
     recap: current.recap?.text ?? null,
@@ -474,7 +470,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isShownStoppedOn(stop, runIdOf(outside));
@@ -559,7 +555,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -851,9 +847,12 @@ export function createSessionService({
     return running && { path: running.transcriptPath, folder: running.folder };
   };
 
-  const readWaits = storeOf(appSettings, READ_WAITS_KEY, readWaitsSchema, []);
-  const readProposalKeys = storeOf(appSettings, READ_PROPOSALS_KEY, readWaitsSchema, []);
-  const readQuestionRunKeys = storeOf(appSettings, READ_QUESTION_RUNS_KEY, readWaitsSchema, []);
+  const readStores: Record<AttentionStore, ReturnType<typeof storeOf<string[]>>> = {
+    stamps: storeOf(appSettings, READ_KEYS.stamps, readWaitsSchema, []),
+    proposals: storeOf(appSettings, READ_KEYS.proposals, readWaitsSchema, []),
+    runs: storeOf(appSettings, READ_KEYS.runs, readWaitsSchema, []),
+  };
+  const readSetOf = async (store: AttentionStore) => new Set(readWaitsSchema.safeParse(await appSettings.read(READ_KEYS[store])).data ?? []);
 
   // `session` BR-64: archived before the last « Archivées récentes » days (`settings` BR-18).
   const olderThan = async () => {
@@ -867,9 +866,7 @@ export function createSessionService({
       // `project` BR-10: a session in a removed folder keeps the project, branch and repository its project file names.
       const projects = [...presentProjects, ...goneProjects];
       const now = clock.now().getTime();
-      const readStamps = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_WAITS_KEY)).data ?? []);
-      const readProposals = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_PROPOSALS_KEY)).data ?? []);
-      const readQuestionRuns = new Set(readWaitsSchema.safeParse(await appSettings.read(READ_QUESTION_RUNS_KEY)).data ?? []);
+      const reads: AttentionReads = { stamps: await readSetOf("stamps"), proposals: await readSetOf("proposals"), runs: await readSetOf("runs") };
       const repliedRuns = await readRepliedRuns();
       const pendingOf = new Map<string, PendingFile[]>();
       for (const wait of [...pending].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) pendingOf.set(wait.sessionId, [...(pendingOf.get(wait.sessionId) ?? []), wait]);
@@ -961,10 +958,11 @@ export function createSessionService({
         return { landingWorks: works, landingRelease: release };
       };
       const isCliOn = await appSettings.isCliLaunch();
-      const withNote = (session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "isProposalsRead" | "isQuestionRead" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>): Session => ({
+      // `dev-agent` BR-13: an agent's `claude --bg` process ends between turns; its session stays open until archived.
+      const isClosedOf = (session: Pick<Session, "id" | "isClosed" | "isArchived">) => session.isClosed && (session.isArchived || (session.id !== bugMonitorId && !devAgentIds.has(session.id)));
+      const withNote =(session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>): Session => ({
         ...session,
-        // `dev-agent` BR-13: an agent's `claude --bg` process ends between turns; its session stays open until archived.
-        isClosed: session.isClosed && (session.isArchived || (session.id !== bugMonitorId && !devAgentIds.has(session.id))),
+        isClosed: isClosedOf(session),
         // `session` BR-54: the CLI mode comes right after the archive.
         replyBlock: isCliOn || session.replyBlock === "archived" ? session.replyBlock : "cli_off",
         ...launchRequestOf(session.id),
@@ -986,10 +984,8 @@ export function createSessionService({
         researchFollows: follows.get(session.id) ?? null,
         researchFollowedBy: followedBy.get(session.id) ?? null,
         pendingProposals: taskIds.proposals.get(session.id)?.length ?? 0,
-        // `session` BR-62: read while every proposal waiting is marked read, so that a later one is unread.
-        isProposalsRead: taskIds.proposals.get(session.id)?.every((key) => readProposals.has(key)) ?? false,
-        // `session` BR-61: a question asked in the text alone, marked read on this run, so that a new turn is unread.
-        isQuestionRead: session.state === "awaiting-answer" && session.waits.length === 0 && readQuestionRuns.has(`${session.id}:${session.runId}`),
+        // `session` BR-61: read while every key it holds is marked read, so that a later wait, run or proposal is unread.
+        attention: attentionOf(attentionKeysOf({ ...session, isClosed: isClosedOf(session), isResearch: taskIds.research.has(session.id) }, taskIds.proposals.get(session.id) ?? []), reads),
         autoCompactWindow: autoCompactWindows.get(session.model ?? "") ?? null,
         isLanding: landingOfId.has(session.id),
         landingOf: landingOfId.get(session.id) ?? null,
@@ -1035,7 +1031,6 @@ export function createSessionService({
             file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
             isRelayAnswered,
             () => existsSync(file.root),
-            readStamps,
           ));
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
@@ -1056,7 +1051,8 @@ export function createSessionService({
       // A landing holds the session whose launch named it, not the one it shows under (BR-47).
       const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (s.state === "working" || s.state === "starting")).map((s) => (monitorIds.has(s.id) ? null : parentOf.get(s.id))));
       const isCarried = (s: Session) => !s.isClosed && (s.state === "turn-ended" || s.state === "job-done") && heldBy.has(s.id);
-      const carried = listed.map((s) => (isCarried(s) ? { ...s, state: "working" as const } : s));
+      // A session carried « En cours » asks nothing meanwhile (`session` BR-61).
+      const carried = listed.map((s) => (isCarried(s) ? { ...s, state: "working" as const, attention: null } : s));
       const followedSessions: Session[] = [];
       for (let i = 0; i < carried.length; i += GIT_PARALLEL) {
         followedSessions.push(...(await Promise.all(carried.slice(i, i + GIT_PARALLEL).map(async (s) => (s.isClosed || s.isArchived ? s : { ...s, commits: await followRewrite(s.folder, s.commits) })))));
@@ -1215,36 +1211,21 @@ export function createSessionService({
       waitFiles.write(answerOf(wait, body));
     },
 
-    // sessions-live FR-153, `session` BR-61: « J'ai lu » on a question's wait, kept by its stamp; nothing written to the
-    // export, the hook still waits. A read-only wait counts: Claude Code's dialog may hold it.
-    async readWait(id: string, stamp: string): Promise<void> {
-      const wait = waitFiles.pending(stamp);
-      if (wait === null || wait.sessionId !== id) throw new ConflictError("wait_resolved", "The wait is gone or another session's");
-      if (wait.kind !== "question") throw new ValidationError({ stamp: ["Only a question's wait is marked read"] });
-      // shortcut: the latest READ_WAITS_MAX stamps kept, never pruned against the export; enough while waits go within hours.
-      await readWaits((stamps) => (stamps.includes(stamp) ? stamps : [...stamps, stamp].slice(-READ_WAITS_MAX)));
-    },
-
-    // sessions-live FR-153, `session` BR-61: « J'ai lu » on a question asked in the session's text alone, kept by its run;
-    // nothing sent to the session.
-    async readQuestion(id: string, runId: string): Promise<void> {
+    // sessions-live FR-153, `session` BR-61: « J'ai lu » on what the session asks of the person, kept by the keys it holds
+    // now (sessions.attention.ts), of its waits only those the person saw (`seenStamps`), so that one come since stays
+    // unread; nothing sent to the session nor written to the export, so that it still takes its answer.
+    async readAttention(id: string, runId: string, seenStamps: readonly string[]): Promise<void> {
       const session = (await service.list()).sessions.find((s) => s.id === id);
       if (session === undefined) throw new NotFoundError("Session", id);
       if (session.runId !== runId) throw new ConflictError("run_changed", REPLY_REFUSALS.run_changed);
-      if (session.state !== "awaiting-answer" || session.waits.length > 0) throw new ConflictError("no_text_question", "The session asks no question in its text alone");
-      const key = `${id}:${runId}`;
-      // shortcut: the latest READ_WAITS_MAX runs kept, never pruned against the export; enough while questions go within hours.
-      await readQuestionRunKeys((keys) => (keys.includes(key) ? keys : [...keys, key].slice(-READ_WAITS_MAX)));
-    },
-
-    // sessions-live FR-154, `session` BR-62: « J'ai lu » on a research's proposals waiting, kept by their keys; nothing sent,
-    // each proposal still settled as before.
-    async readProposals(id: string): Promise<void> {
-      await findSession(id);
-      const keys = (await tasks()).proposals.get(id) ?? [];
-      if (keys.length === 0) throw new ConflictError("proposals_settled", "No proposal of the session waits");
-      // shortcut: the latest READ_WAITS_MAX keys kept, never pruned against the questions; enough while proposals get settled.
-      await readProposalKeys((read) => [...read, ...keys.filter((k) => !read.includes(k))].slice(-READ_WAITS_MAX));
+      const found = attentionKeysOf(session, (await tasks()).proposals.get(id) ?? []);
+      if (found === null) throw new ConflictError("no_attention", "The session asks nothing of the person");
+      // shortcut: a proposal come between the last refresh and the click is marked unseen, as before the one rule.
+      const attention = found.store === "stamps" ? { ...found, keys: found.keys.filter((k) => seenStamps.includes(k)) } : found;
+      if (attention.keys.length === 0) throw new ConflictError("attention_changed", "None of the session's waits is one shown");
+      // shortcut: the latest READ_WAITS_MAX keys of each store kept, never pruned against the export; enough while what a
+      // session asks gets answered within hours.
+      await readStores[attention.store]((read) => [...read, ...attention.keys.filter((k) => !read.includes(k))].slice(-READ_WAITS_MAX));
     },
 
     async unarchive(id: string): Promise<void> {

@@ -1681,7 +1681,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sessions/{id}/waits/{stamp}/read": {
+    "/v1/sessions/{id}/attention/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -1690,62 +1690,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark a question's wait read (« J'ai lu »): the session no longer counts as waiting on the person for it; nothing is written to the export, the hook still waits */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    stamp: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Kept by its stamp */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description The stamp is no UUID, or the wait is a permission's */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The wait is gone or another session's (wait_resolved) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/sessions/{id}/question/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark read (« J'ai lu ») the question a session « Attend ta réponse » asks in its text alone, with no wait: kept by its run, so that a new turn is unread again; nothing is sent to the session */
+        /** Mark read (« J'ai lu ») what the session asks of the person (its question, permission, commit or proposals): it no longer counts as waiting on the person for it; nothing is sent to the session nor written to the export, so that it still takes its answer */
         post: {
             parameters: {
                 query?: never;
@@ -1759,11 +1704,12 @@ export interface paths {
                 content: {
                     "application/json": {
                         runId: string;
+                        stamps: string[];
                     };
                 };
             };
             responses: {
-                /** @description Kept by the run */
+                /** @description Kept by its waits (those sent only), its run or its proposals */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -1788,61 +1734,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description The current run is not the one sent (run_changed), or the session is not « Attend ta réponse » on a question in its text alone (no_text_question) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/sessions/{id}/proposals/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark a research's proposals waiting read (« J'ai lu »): the session no longer counts as waiting on the person for them; nothing is sent, each proposal is still settled as before */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Kept by the proposals' keys */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description No such session */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No proposal of the session waits (proposals_settled) */
+                /** @description The current run is not the one sent (run_changed), the session asks nothing of the person (no_attention), or none of its waits is one sent (attention_changed) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5673,8 +5565,7 @@ export interface components {
             researchFollows: string | null;
             researchFollowedBy: string | null;
             pendingProposals: number;
-            isProposalsRead: boolean;
-            isQuestionRead: boolean;
+            attention: components["schemas"]["SessionAttention"];
             isLanding: boolean;
             landingOf: string | null;
             landedBy: string | null;
@@ -5741,6 +5632,11 @@ export interface components {
         };
         /** @enum {string} */
         SessionState: "awaiting-answer" | "awaiting-permission" | "awaiting-commit" | "start-blocked" | "stopped" | "working" | "starting" | "turn-ended" | "job-done";
+        SessionAttention: {
+            /** @enum {string} */
+            kind: "question" | "permission" | "commit" | "proposals";
+            isRead: boolean;
+        } | null;
         LandingWork: {
             worktree: string;
             sessionId: string | null;
@@ -5770,7 +5666,6 @@ export interface components {
             isWaiting: boolean;
             /** Format: date-time */
             waitUntil: string | null;
-            isRead: boolean;
             questions: {
                 question: string;
                 header: string | null;
@@ -5881,8 +5776,7 @@ export interface components {
             researchFollows: string | null;
             researchFollowedBy: string | null;
             pendingProposals: number;
-            isProposalsRead: boolean;
-            isQuestionRead: boolean;
+            attention: components["schemas"]["SessionAttention"];
             isLanding: boolean;
             landingOf: string | null;
             landedBy: string | null;

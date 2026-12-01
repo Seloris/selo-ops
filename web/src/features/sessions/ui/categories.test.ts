@@ -18,8 +18,7 @@ const session = (overrides: Partial<Session> = {}): Session => {
     isResearch: false,
     isRecette: false,
     pendingProposals: 0,
-    isProposalsRead: false,
-    isQuestionRead: false,
+    attention: null,
     isLanding: false,
     isOrchestrator: false,
     updatedAt: "2026-11-23T10:00:00.000Z",
@@ -54,7 +53,7 @@ describe("splitCategories (sessions-live FR-137)", () => {
 describe("categoryBadges and categoryCount (sessions-live FR-138)", () => {
   it("rolls up the sessions to validate, at work and stopped, a closed research waiting counted", () => {
     const list = [
-      session({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 2 }),
+      session({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 2, attention: { kind: "proposals", isRead: false } }),
       session({ isResearch: true, state: "working" }),
       session({ isResearch: true, state: "stopped" }),
       session({ isResearch: true, isArchived: true, state: "working" }),
@@ -66,7 +65,7 @@ describe("categoryBadges and categoryCount (sessions-live FR-138)", () => {
 
 describe("categoryAutoText (sessions-live FR-139)", () => {
   it("says why the line unfolded by itself, nothing while none waits", () => {
-    expect(categoryAutoText("research", [session({ isResearch: true, state: "turn-ended", pendingProposals: 1 })])).toBe("Déplié de lui-même : une recherche attend ton oui");
+    expect(categoryAutoText("research", [session({ isResearch: true, state: "turn-ended", pendingProposals: 1, attention: { kind: "proposals", isRead: false } })])).toBe("Déplié de lui-même : une recherche attend ton oui");
     expect(categoryAutoText("recette", [session({ isRecette: true, state: "stopped" })])).toBe("Déplié de lui-même : une recette s’est arrêtée");
     expect(categoryAutoText("recette", [session({ isRecette: true, state: "working" })])).toBeNull();
   });

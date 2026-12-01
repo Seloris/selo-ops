@@ -7,7 +7,7 @@ import { Fragment, useId, useState, type ComponentProps, type CSSProperties, typ
 import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
-import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, stateOf, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
+import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
 import { panelTabsOf, shownPanelTab, type DetailSection, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { LandingProgressBody, LandingTimeline } from "./LandingWorks.tsx";
 import { landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
@@ -31,6 +31,7 @@ import { launchChoiceOf } from "./launchChoice.ts";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { ReplyForm } from "./ReplyForm.tsx";
 import { hasFeedback } from "./feedback.ts";
+import { AttentionRead } from "./AttentionRead.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
@@ -201,21 +202,8 @@ export function SessionDetail({
           <div>
             <b>{awaited.label}</b>
             {s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : <p className={`${styles.pre} ${awaited.isCode ? styles.mono : ""}`}>{awaited.full}</p>}
-            {/* sessions-live FR-153: « J'ai lu » on a question asked in the text alone, not read yet. */}
-            {stateOf(s) === "awaiting-answer" && s.waits.length === 0 && !s.isQuestionRead && (
-              <div className={styles.readProposals}>
-                <Button size="sm" variant="quiet" title={t("sessions.wait.readHint")} disabled={waitAnswers.isReadingQuestion} onClick={waitAnswers.onReadQuestion}>
-                  {t("sessions.wait.read")}
-                </Button>
-              </div>
-            )}
-            {stateOf(s) === "to-validate" && (
-              <div className={styles.readProposals}>
-                <Button size="sm" variant="quiet" title={t("sessions.proposals.readHint")} disabled={waitAnswers.isReadingProposals} onClick={waitAnswers.onReadProposals}>
-                  {t("sessions.wait.read")}
-                </Button>
-              </div>
-            )}
+            {/* sessions-live FR-153: « J'ai lu » on what the session asks, not read yet. */}
+            {isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}
           </div>
         </div>
       )}

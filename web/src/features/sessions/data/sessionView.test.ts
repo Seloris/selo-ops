@@ -22,8 +22,7 @@ import {
   stateOf,
   groupSessions,
   isFinished,
-  isProposalsReadOf,
-  isQuestionRead,
+  isAttentionRead,
   isTodo,
   matches,
   worktreeOf,
@@ -75,8 +74,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     researchFollows: null,
     researchFollowedBy: null,
     pendingProposals: 0,
-    isProposalsRead: false,
-    isQuestionRead: false,
+    attention: null,
     isLanding: false,
     landingOf: null,
     landedBy: null,
@@ -624,29 +622,25 @@ describe("isFinished", () => {
   });
 });
 
-describe("a question marked read (`session` BR-61)", () => {
-  const wait = (kind: "question" | "permission", isRead: boolean, stamp: string): Session["waits"][number] => ({
-    stamp,
-    kind,
-    agentId: null,
-    at: "2026-11-16T09:55:00.000Z",
-    isWaiting: true,
-    waitUntil: "2026-11-16T10:08:12.000Z",
-    isRead,
-    questions: kind === "question" ? [{ question: "Which colour?", header: null, options: [], multiSelect: false }] : null,
-    toolName: null,
-    summary: null,
-    description: null,
-  });
+describe("what a session asks, marked read (`session` BR-61)", () => {
+  const asks = (kind: "question" | "permission" | "commit", isRead: boolean) => ({ attention: { kind, isRead } });
 
-  it("is no longer « à traiter » once every question's wait is read", () => {
-    const session = buildSession({ state: "awaiting-answer", waits: [wait("question", true, "a")] });
-    expect([isQuestionRead(session), isTodo(session)]).toEqual([true, false]);
+  it("is no longer « à traiter » once marked read, whatever it asks, its state kept", () => {
+    const cases = [
+      buildSession({ state: "awaiting-answer", ...asks("question", true) }),
+      buildSession({ state: "awaiting-permission", ...asks("permission", true) }),
+      buildSession({ state: "awaiting-commit", ...asks("commit", true) }),
+    ];
+    expect(cases.map((s) => [stateOf(s), isAttentionRead(s), isTodo(s)])).toEqual([
+      ["awaiting-answer", true, false],
+      ["awaiting-permission", true, false],
+      ["awaiting-commit", true, false],
+    ]);
   });
 
   it("groups by status with the turns ended, its block counting it in no « à traiter »", () => {
     // Arrange
-    const sessions = [buildSession({ id: "read", state: "awaiting-answer", waits: [wait("question", true, "a")] }), buildSession({ id: "commit", state: "awaiting-commit" })];
+    const sessions = [buildSession({ id: "read", state: "awaiting-answer", ...asks("question", true) }), buildSession({ id: "commit", state: "awaiting-commit", ...asks("commit", false) })];
 
     // Act
     const blocks = groupSessions(sessions, "status", { projectIds: null, search: "" }, byId);
@@ -658,22 +652,9 @@ describe("a question marked read (`session` BR-61)", () => {
     ]);
   });
 
-  it("stays « à traiter » while a question is unread, a permission waits, or the question has no wait", () => {
-    const cases = [
-      buildSession({ state: "awaiting-answer", waits: [wait("question", true, "a"), wait("question", false, "b")] }),
-      buildSession({ state: "awaiting-answer", waits: [wait("question", true, "a"), wait("permission", false, "b")] }),
-      buildSession({ state: "awaiting-answer", waits: [] }),
-    ];
-    expect(cases.map((s) => [isQuestionRead(s), isTodo(s)])).toEqual([
-      [false, true],
-      [false, true],
-      [false, true],
-    ]);
-  });
-
-  it("is no longer « à traiter » once a question asked in the text alone is read on its run", () => {
-    const session = buildSession({ state: "awaiting-answer", waits: [], isQuestionRead: true });
-    expect([isQuestionRead(session), isTodo(session)]).toEqual([true, false]);
+  it("stays « à traiter » while not marked read", () => {
+    const session = buildSession({ state: "awaiting-permission", ...asks("permission", false) });
+    expect([isAttentionRead(session), isTodo(session)]).toEqual([false, true]);
   });
 });
 
@@ -879,7 +860,7 @@ describe("agents (sessions-live FR-103)", () => {
 
   it("keeps a closed research whose proposal waits among the open sessions, out of « Fermées » (sessions-live FR-06, FR-137)", () => {
     // Arrange
-    const waiting = buildSession({ id: "r-wait", isResearch: true, isClosed: true, state: "job-done", pendingProposals: 1 });
+    const waiting = buildSession({ id: "r-wait", isResearch: true, isClosed: true, state: "job-done", pendingProposals: 1, attention: { kind: "proposals", isRead: false } });
     const settled = buildSession({ id: "r-done", isResearch: true, isClosed: true, state: "job-done" });
     const filters = { projectIds: null, search: "" };
 
@@ -1037,9 +1018,11 @@ describe("an agent's states (`dev-agent` BR-09, `bug-monitor` BR-13)", () => {
 });
 
 describe("research and recette sessions (`researcher` BR-05, sessions-live FR-09)", () => {
+  const proposals = (isRead: boolean) => ({ attention: { kind: "proposals", isRead } as const });
+
   it("reads « À valider » for a research done whose proposal waits, « à traiter » even closed", () => {
     // Arrange
-    const done = buildSession({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 1 });
+    const done = buildSession({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 1, ...proposals(false) });
 
     // Act / Assert
     expect(stateOf(done)).toBe("to-validate");
@@ -1047,10 +1030,10 @@ describe("research and recette sessions (`researcher` BR-05, sessions-live FR-09
     expect(countsOf([done]).todo).toBe(1);
   });
 
-  it("leaves « À valider » and « à traiter » once its proposals are marked read (`session` BR-62), ranked with the turns ended", () => {
+  it("leaves « À valider » and « à traiter » once its proposals are marked read (`session` BR-61), ranked with the turns ended", () => {
     // Arrange
-    const read = buildSession({ id: "r-read", isResearch: true, state: "turn-ended", pendingProposals: 2, isProposalsRead: true });
-    const waiting = buildSession({ id: "r-wait", isResearch: true, state: "turn-ended", pendingProposals: 1, updatedAt: "2026-01-01T00:00:00.000Z" });
+    const read = buildSession({ id: "r-read", isResearch: true, state: "turn-ended", pendingProposals: 2, ...proposals(true) });
+    const waiting = buildSession({ id: "r-wait", isResearch: true, state: "turn-ended", pendingProposals: 1, updatedAt: "2026-01-01T00:00:00.000Z", ...proposals(false) });
 
     // Act / Assert
     expect(stateOf(read)).toBe("turn-ended");
@@ -1062,26 +1045,25 @@ describe("research and recette sessions (`researcher` BR-05, sessions-live FR-09
   it("leaves « à traiter » once read whatever state « À valider » replaced, « Arrêtée » and « Commit à valider » included", () => {
     // Arrange
     const cases = [
-      buildSession({ isResearch: true, state: "stopped", isClosed: true, pendingProposals: 1, isProposalsRead: true }),
-      buildSession({ isResearch: true, state: "stopped", pendingProposals: 1, isProposalsRead: true }),
-      buildSession({ isResearch: true, state: "awaiting-commit", pendingProposals: 1, isProposalsRead: true }),
-      buildSession({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 1, isProposalsRead: true }),
+      buildSession({ isResearch: true, state: "stopped", isClosed: true, pendingProposals: 1, ...proposals(true) }),
+      buildSession({ isResearch: true, state: "stopped", pendingProposals: 1, ...proposals(true) }),
+      buildSession({ isResearch: true, state: "awaiting-commit", pendingProposals: 1, ...proposals(true) }),
+      buildSession({ isResearch: true, state: "job-done", isClosed: true, pendingProposals: 1, ...proposals(true) }),
     ];
 
     // Act / Assert
-    expect(cases.map((s) => [isProposalsReadOf(s), isTodo(s)])).toEqual([
+    expect(cases.map((s) => [isAttentionRead(s), isTodo(s)])).toEqual([
       [true, false],
       [true, false],
       [true, false],
       [true, false],
     ]);
-    expect(isProposalsReadOf(buildSession({ isResearch: true, state: "working", pendingProposals: 1, isProposalsRead: true }))).toBe(false);
   });
 
   it("keeps a research's other states over « À valider », and never pins it", () => {
     expect(stateOf(buildSession({ isResearch: true, state: "working", pendingProposals: 1 }))).toBe("working");
-    expect(stateOf(buildSession({ isResearch: true, state: "awaiting-answer", pendingProposals: 1 }))).toBe("awaiting-answer");
-    expect(stateOf(buildSession({ isResearch: true, state: "turn-ended", pendingProposals: 1 }))).toBe("to-validate");
+    expect(stateOf(buildSession({ isResearch: true, state: "awaiting-answer", pendingProposals: 1, attention: { kind: "question", isRead: false } }))).toBe("awaiting-answer");
+    expect(stateOf(buildSession({ isResearch: true, state: "turn-ended", pendingProposals: 1, ...proposals(false) }))).toBe("to-validate");
     expect(stateOf(buildSession({ isRecette: true, state: "stopped", isStopped: true }))).toBe("stopped");
     expect(isAlwaysPinned(buildSession({ isResearch: true }))).toBe(false);
   });

@@ -454,7 +454,7 @@ export function createQuestionService({
     },
 
     // `researcher` BR-05: the research sessions whose proposals wait, each proposal keyed `{question id}:{index}`
-    // (`session` BR-62's read mark).
+    // (`session` BR-61's read mark).
     async pendingBySession(): Promise<Map<string, string[]>> {
       const keys = new Map<string, string[]>();
       for (const q of await questions.listWithProposals()) {

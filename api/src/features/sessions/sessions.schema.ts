@@ -103,8 +103,6 @@ export const sessionWaitSchema = z
     isWaiting: z.boolean(),
     // When the hook stops waiting; null when it never waited (phone mode off), past once the deadline passed.
     waitUntil: z.iso.datetime().nullable(),
-    // `session` BR-61: a question the person marked read (« J'ai lu »); always false for a permission.
-    isRead: z.boolean(),
     // `question` only: its 1 to 4 questions.
     questions: z
       .array(
@@ -122,6 +120,13 @@ export const sessionWaitSchema = z
     description: z.string().nullable(),
   })
   .meta({ id: "SessionWait" });
+
+// `session` BR-61: what a session asks of the person (a question, a permission, a commit to validate, a research's proposals
+// waiting), read once every wait, run or proposal it holds is marked read.
+export const sessionAttentionSchema = z
+  .object({ kind: z.enum(["question", "permission", "commit", "proposals"]), isRead: z.boolean() })
+  .meta({ id: "SessionAttention" });
+export type SessionAttention = z.infer<typeof sessionAttentionSchema>;
 
 // sessions-live FR-156: one worktree a landing session lands: its work's session (the one that developed it, else the
 // one landed; null when none is known), its step, its landing commit once merged and the landing's commits hold it, and
@@ -199,11 +204,9 @@ export const sessionSchema = z
     researchFollowedBy: z.string().nullable(),
     // `researcher` BR-05: a research's proposals waiting for the person's yes; 0 for any other session.
     pendingProposals: z.number().int().nonnegative(),
-    // `session` BR-62: every proposal waiting marked read (« J'ai lu »); false when none waits.
-    isProposalsRead: z.boolean(),
-    // `session` BR-61: « Attend ta réponse » on a question asked in the text alone (no wait), marked read (« J'ai lu ») on
-    // the current run; false otherwise.
-    isQuestionRead: z.boolean(),
+    // `session` BR-61: what the session asks of the person, and whether the person marked it read (« J'ai lu »); null
+    // when it asks nothing.
+    attention: sessionAttentionSchema.nullable(),
     // `session` BR-47: Selo Ops launched the session as the landing of a worktree's work, and the session it lands, null
     // until the export shows it.
     isLanding: z.boolean(),
@@ -412,6 +415,8 @@ export type ReplyBody = z.infer<typeof replyBodySchema>;
 
 // sessions-live FR-111, `session` BR-40: the run the detail showed in « Job done ».
 export const consultBodySchema = z.object({ runId: z.string().min(1).max(200) });
+// sessions-live FR-153, `session` BR-61: the run and the waits' stamps the detail showed, so that a wait come since stays unread.
+export const attentionReadBodySchema = consultBodySchema.extend({ stamps: z.array(z.uuid()).max(100) });
 
 // `session` BR-33: the stamp names a file, so it is a UUID, nothing else.
 export const waitParamsSchema = z.object({ id: z.string().min(1), stamp: z.uuid() });
@@ -809,38 +814,14 @@ registry.registerPath({
 
 registry.registerPath({
   method: "post",
-  path: "/v1/sessions/{id}/waits/{stamp}/read",
-  summary: "Mark a question's wait read (« J'ai lu »): the session no longer counts as waiting on the person for it; nothing is written to the export, the hook still waits",
-  request: { params: waitParamsSchema },
+  path: "/v1/sessions/{id}/attention/read",
+  summary: "Mark read (« J'ai lu ») what the session asks of the person (its question, permission, commit or proposals): it no longer counts as waiting on the person for it; nothing is sent to the session nor written to the export, so that it still takes its answer",
+  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: attentionReadBodySchema } } } },
   responses: {
-    204: { description: "Kept by its stamp" },
-    400: problem("The stamp is no UUID, or the wait is a permission's"),
-    409: problem("The wait is gone or another session's (wait_resolved)"),
-  },
-});
-
-registry.registerPath({
-  method: "post",
-  path: "/v1/sessions/{id}/question/read",
-  summary: "Mark read (« J'ai lu ») the question a session « Attend ta réponse » asks in its text alone, with no wait: kept by its run, so that a new turn is unread again; nothing is sent to the session",
-  request: { params: sessionParamsSchema, body: { content: { "application/json": { schema: consultBodySchema } } } },
-  responses: {
-    204: { description: "Kept by the run" },
+    204: { description: "Kept by its waits (those sent only), its run or its proposals" },
     400: problem("The body is not valid"),
     404: problem("No such session"),
-    409: problem("The current run is not the one sent (run_changed), or the session is not « Attend ta réponse » on a question in its text alone (no_text_question)"),
-  },
-});
-
-registry.registerPath({
-  method: "post",
-  path: "/v1/sessions/{id}/proposals/read",
-  summary: "Mark a research's proposals waiting read (« J'ai lu »): the session no longer counts as waiting on the person for them; nothing is sent, each proposal is still settled as before",
-  request: { params: sessionParamsSchema },
-  responses: {
-    204: { description: "Kept by the proposals' keys" },
-    404: problem("No such session"),
-    409: problem("No proposal of the session waits (proposals_settled)"),
+    409: problem("The current run is not the one sent (run_changed), the session asks nothing of the person (no_attention), or none of its waits is one sent (attention_changed)"),
   },
 });
 

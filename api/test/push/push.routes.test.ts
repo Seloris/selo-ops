@@ -464,7 +464,7 @@ describe("web push", () => {
     const list = async () => notificationsSchema.parse((await request(ctx.app).get("/v1/notifications")).body).notifications;
     // One notification per state the session enters, each a checked one.
     const raise = async (phases: ExportRun["phase"][]) => {
-      await choose({ states: ["awaiting-answer", "awaiting-commit"] });
+      await choose({ states: ["awaiting-answer", "awaiting-commit", "stopped", "job-done"] });
       const file = seedSession("working");
       const watch = ctx.watch();
       await watch.tick();
@@ -475,7 +475,7 @@ describe("web push", () => {
       return file;
     };
 
-    it("records what is raised, newest first, unread, even with no device registered", async () => {
+    it("records what is raised, newest first, even with no device registered, a question the session moved on from read", async () => {
       // Arrange
       ctx.clock.set(new Date("2026-11-30T10:00:00Z"));
 
@@ -488,7 +488,7 @@ describe("web push", () => {
       const row = { sessionId: file.sessionId, projectId, projectName: "ledger-api", request: "Add the due date", createdAt: "2026-11-30T10:00:00.000Z", isRead: false };
       expect(await list()).toEqual([
         { id: expect.any(Number), ...row, state: "awaiting-commit" },
-        { id: expect.any(Number), ...row, state: "awaiting-answer" },
+        { id: expect.any(Number), ...row, state: "awaiting-answer", isRead: true },
       ]);
     });
 
@@ -506,7 +506,7 @@ describe("web push", () => {
 
     it("marks one read, then all read, the read state read back", async () => {
       // Arrange
-      await raise(["awaiting-answer", "awaiting-commit"]);
+      await raise(["stopped", "job-done"]);
       const [newest, oldest] = await list();
 
       // Act
@@ -520,6 +520,65 @@ describe("web push", () => {
       expect(all.status).toBe(204);
       const rows = await ctx.db.select({ readAt: notifications.readAt }).from(notifications);
       expect(rows.every((r) => r.readAt !== null)).toBe(true);
+    });
+
+    // `session` BR-61: the unread follows what the session asks of the person.
+    it("reads a notification once what its session asks is marked read", async () => {
+      // Arrange
+      const file = await raise(["awaiting-commit"]);
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      await request(ctx.app).post(`/v1/sessions/${file.sessionId}/attention/read`).send({ runId: file.current!.id, stamps: [] }).expect(204);
+      await watch.tick();
+
+      // Assert
+      expect((await list()).map((n) => [n.state, n.isRead])).toEqual([["awaiting-commit", true]]);
+    });
+
+    it("reads a notification once the session no longer asks, and leaves the others unread", async () => {
+      // Arrange
+      const file = await raise(["job-done", "awaiting-answer"]);
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      move(file, "working");
+      await watch.tick();
+
+      // Assert
+      expect((await list()).map((n) => [n.state, n.isRead])).toEqual([["awaiting-answer", true], ["job-done", false]]);
+    });
+
+    it("catches up on its first tick, as after a restart, the notification of a session that no longer asks", async () => {
+      // Arrange
+      const file = await raise(["awaiting-answer"]);
+      move(file, "turn-ended");
+
+      // Act
+      await ctx.watch().tick();
+
+      // Assert
+      expect((await list()).map((n) => [n.state, n.isRead])).toEqual([["awaiting-answer", true]]);
+    });
+
+    it("reads at once a notification raised while what its session asks is already marked read", async () => {
+      // Arrange
+      await choose({ states: ["awaiting-commit"] });
+      const file = seedSession("awaiting-commit");
+      const watch = ctx.watch();
+      await watch.tick();
+      await request(ctx.app).post(`/v1/sessions/${file.sessionId}/attention/read`).send({ runId: file.current!.id, stamps: [] }).expect(204);
+      move(file, "working");
+      await watch.tick();
+
+      // Act
+      move(file, "awaiting-commit");
+      await watch.tick();
+
+      // Assert
+      expect((await list()).map((n) => [n.state, n.isRead])).toEqual([["awaiting-commit", true]]);
     });
 
     it("answers 204 for an unknown id and 400 for one that is no positive integer", async () => {

@@ -4,7 +4,7 @@ import type { Agents } from "./sessions.agents.js";
 import type { DevAgents } from "./sessions.devagents.js";
 import type { ProjectLogoService } from "./sessions.logos.js";
 import type { ReplyQueue } from "./sessions.queue.js";
-import { agentParamsSchema, agentSwitchBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
+import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
 
 const byId = { params: sessionParamsSchema };
@@ -14,12 +14,12 @@ const agentSwitch = { params: agentParamsSchema, body: agentSwitchBodySchema };
 const note = { params: sessionParamsSchema, body: noteBodySchema };
 const name = { params: sessionParamsSchema, body: nameBodySchema };
 const consult = { params: sessionParamsSchema, body: consultBodySchema };
+const attentionRead = { params: sessionParamsSchema, body: attentionReadBodySchema };
 const reply = { params: sessionParamsSchema, body: replyBodySchema };
 const queued = { params: sessionParamsSchema, body: queuedReplyBodySchema };
 const queuedItem = { params: queuedReplyParamsSchema };
 const diff = { params: sessionParamsSchema, query: fileDiffQuerySchema };
 const answer = { params: waitParamsSchema, body: waitAnswerBodySchema };
-const waitRead = { params: waitParamsSchema };
 const conversation = { params: sessionParamsSchema, query: conversationQuerySchema };
 const logo = { body: projectLogoChangeSchema };
 
@@ -117,18 +117,9 @@ export function sessionsRoutes({
     sessions.answerWait(params.id, params.stamp, body);
     res.status(204).end();
   });
-  router.post("/v1/sessions/:id/waits/:stamp/read", validate(waitRead), async (_req, res) => {
-    const { params } = inputOf<typeof waitRead>(res);
-    await sessions.readWait(params.id, params.stamp);
-    res.status(204).end();
-  });
-  router.post("/v1/sessions/:id/question/read", validate(consult), async (_req, res) => {
-    const { params, body } = inputOf<typeof consult>(res);
-    await sessions.readQuestion(params.id, body.runId);
-    res.status(204).end();
-  });
-  router.post("/v1/sessions/:id/proposals/read", validate(byId), async (_req, res) => {
-    await sessions.readProposals(inputOf<typeof byId>(res).params.id);
+  router.post("/v1/sessions/:id/attention/read", validate(attentionRead), async (_req, res) => {
+    const { params, body } = inputOf<typeof attentionRead>(res);
+    await sessions.readAttention(params.id, body.runId, body.stamps);
     res.status(204).end();
   });
   router.delete("/v1/sessions/:id/archive", validate(byId), async (_req, res) => {

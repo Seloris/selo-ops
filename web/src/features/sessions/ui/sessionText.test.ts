@@ -72,8 +72,7 @@ function buildSession(overrides: Partial<Session> = {}): Session {
     researchFollows: null,
     researchFollowedBy: null,
     pendingProposals: 0,
-    isProposalsRead: false,
-    isQuestionRead: false,
+    attention: null,
     isLanding: false,
     landingOf: null,
     landedBy: null,
@@ -260,7 +259,7 @@ describe("toneOf", () => {
     [{ state: "working", isArchived: true }, "off"],
     [{ state: "stopped", isStopped: true, isDevAgent: true }, "idle"],
     [{ state: "turn-ended", isBugMonitor: true }, "idle"],
-    [{ state: "stopped", isStopped: true, isClosed: true, isResearch: true, pendingProposals: 1 }, "warn"],
+    [{ state: "stopped", isStopped: true, isClosed: true, isResearch: true, pendingProposals: 1, attention: { kind: "proposals", isRead: false } }, "warn"],
   ] as const)("colours %o as %s", (overrides, tone) => {
     // Act, Assert
     expect(toneOf(buildSession(overrides))).toBe(tone);

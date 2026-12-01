@@ -3,9 +3,13 @@ import type { SoundSettings } from "../../../shared/lib/sounds.ts";
 import type { Session, SessionState } from "../../sessions/data/sessionView.ts";
 import { soundEventOf, soundsOf, soundToPlay } from "./sessionSounds.ts";
 
-// Only what these rules read; the rest of a session does not matter here.
-const session = (id: string, state: SessionState, extra: Partial<Session> = {}) =>
-  ({ id, state, isClosed: false, isArchived: false, isStopped: false, isBugMonitor: false, isDevAgent: false, isResearch: false, pendingProposals: 0, waits: [], ...extra }) as Session;
+// Only what these rules read; the rest of a session does not matter here. What it asks follows its state, as the API's
+// `session` BR-61 gives it, unless `extra` says otherwise.
+const ASKS: Partial<Record<SessionState, NonNullable<Session["attention"]>["kind"]>> = { "awaiting-answer": "question", "awaiting-permission": "permission", "awaiting-commit": "commit" };
+const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => {
+  const kind = ASKS[state];
+  return { id, state, isClosed: false, isArchived: false, isStopped: false, isBugMonitor: false, isDevAgent: false, isResearch: false, pendingProposals: 0, waits: [], attention: kind ? { kind, isRead: false } : null, ...extra } as Session;
+};
 const sounds: SoundSettings = {
   waiting: { on: true, sound: "alert" },
   done: { on: true, sound: "pop" },
@@ -15,15 +19,21 @@ const sounds: SoundSettings = {
 };
 
 describe("soundEventOf", () => {
-  it("maps a question or a permission to waiting, a job done to done, a stop or a blocked start to failed", () => {
+  it("maps whatever asks for the person to waiting, a job done to done, a stop or a blocked start to failed", () => {
     expect(soundEventOf(session("a", "awaiting-answer"))).toBe("waiting");
     expect(soundEventOf(session("a", "awaiting-permission"))).toBe("waiting");
+    expect(soundEventOf(session("a", "awaiting-commit"))).toBe("waiting");
+    expect(soundEventOf(session("a", "turn-ended", { isResearch: true, pendingProposals: 1, attention: { kind: "proposals", isRead: false } }))).toBe("waiting");
     expect(soundEventOf(session("a", "job-done"))).toBe("done");
     expect(soundEventOf(session("a", "stopped"))).toBe("failed");
     expect(soundEventOf(session("a", "start-blocked"))).toBe("failed");
     expect(soundEventOf(session("a", "turn-ended"))).toBeNull();
-    expect(soundEventOf(session("a", "awaiting-commit"))).toBeNull();
     expect(soundEventOf(session("a", "working"))).toBeNull();
+  });
+
+  it("rings nothing for what the person marked read, a research's replaced « Arrêtée » included", () => {
+    expect(soundEventOf(session("a", "awaiting-commit", { attention: { kind: "commit", isRead: true } }))).toBeNull();
+    expect(soundEventOf(session("a", "stopped", { isResearch: true, pendingProposals: 1, attention: { kind: "proposals", isRead: true } }))).toBeNull();
   });
 
   it("never rings for a stop Selo Ops made, nor for an agent other than waiting on the person", () => {
@@ -60,6 +70,19 @@ describe("soundsOf", () => {
     // Assert
     expect(asked.raised.map(({ event }) => event)).toEqual(["waiting"]);
     expect(permission.raised).toEqual([]);
+  });
+
+  it("rings no more once marked read, and again for a later ask", () => {
+    // Arrange
+    const first = soundsOf(null, [session("a", "awaiting-answer")]);
+    const read = soundsOf(first.seen, [session("a", "awaiting-answer", { attention: { kind: "question", isRead: true } })]);
+
+    // Act
+    const later = soundsOf(read.seen, [session("a", "awaiting-answer")]);
+
+    // Assert
+    expect(read.raised).toEqual([]);
+    expect(later.raised.map(({ event }) => event)).toEqual(["waiting"]);
   });
 
   it("keeps a session missing from one read, and skips archived ones", () => {

@@ -78,9 +78,7 @@ import { useStopSessionMutation } from "../data/useStopSessionMutation.ts";
 import { useReplyQueue } from "../data/useReplyQueue.ts";
 import { useReplySessionMutation } from "../data/useReplySessionMutation.ts";
 import { useAnswerWaitMutation, type WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
-import { useReadProposalsMutation } from "../data/useReadProposalsMutation.ts";
-import { useReadQuestionMutation } from "../data/useReadQuestionMutation.ts";
-import { useReadWaitMutation } from "../data/useReadWaitMutation.ts";
+import { useReadAttentionMutation } from "../data/useReadAttentionMutation.ts";
 import { isResolvedCode, sentOutcomeOf, type WaitOutcome } from "../ui/waits.ts";
 import type { WaitAnswers } from "../ui/WaitList.tsx";
 import { isQueueable, replyBlockText, replyErrorText, replyOptions } from "../ui/reply.ts";
@@ -220,9 +218,7 @@ export function SessionsLivePage() {
   // sessions-live FR-126: the one « Répondre » field unfolded on the page, folded once its reply is sent.
   const [inlineReplyKey, setInlineReplyKey] = useState<string | null>(null);
   const answerWait = useAnswerWaitMutation();
-  const readWait = useReadWaitMutation();
-  const readProposals = useReadProposalsMutation();
-  const readQuestion = useReadQuestionMutation();
+  const readAttention = useReadAttentionMutation();
   // sessions-live FR-75: what became of each wait answered here, by its stamp, until it goes.
   const [waitOutcomes, setWaitOutcomes] = useState<ReadonlyMap<string, WaitOutcome>>(new Map());
   const unarchive = useUnarchiveSessionMutation();
@@ -707,15 +703,9 @@ export function SessionsLivePage() {
           },
         );
       },
-      // sessions-live FR-153: « J'ai lu », a failure shown as a toast.
-      readingStamp: readWait.isPending ? readWait.variables.stamp : null,
-      onRead: (stamp: string) => readWait.mutate({ id: s.id, stamp }, { onError: failed }),
-      // sessions-live FR-154: « J'ai lu » on a research's proposals, a failure shown as a toast.
-      isReadingProposals: readProposals.isPending && readProposals.variables === s.id,
-      onReadProposals: () => readProposals.mutate(s.id, { onError: failed }),
-      // sessions-live FR-153: « J'ai lu » on a question asked in the text alone, a failure shown as a toast.
-      isReadingQuestion: readQuestion.isPending && readQuestion.variables.id === s.id,
-      onReadQuestion: () => readQuestion.mutate({ id: s.id, runId: s.runId }, { onError: failed }),
+      // sessions-live FR-153: « J'ai lu » on what the session asks, a failure shown as a toast.
+      isReadingAttention: readAttention.isPending && readAttention.variables.id === s.id,
+      onReadAttention: () => readAttention.mutate({ id: s.id, runId: s.runId, stamps: s.waits.map((w) => w.stamp) }, { onError: failed }),
     };
   };
 

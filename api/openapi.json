@@ -562,11 +562,8 @@
             "type": "integer",
             "minimum": 0
           },
-          "isProposalsRead": {
-            "type": "boolean"
-          },
-          "isQuestionRead": {
-            "type": "boolean"
+          "attention": {
+            "$ref": "#/components/schemas/SessionAttention"
           },
           "isLanding": {
             "type": "boolean"
@@ -888,8 +885,7 @@
           "researchFollows",
           "researchFollowedBy",
           "pendingProposals",
-          "isProposalsRead",
-          "isQuestionRead",
+          "attention",
           "isLanding",
           "landingOf",
           "landedBy",
@@ -942,6 +938,30 @@
           "starting",
           "turn-ended",
           "job-done"
+        ]
+      },
+      "SessionAttention": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "question",
+              "permission",
+              "commit",
+              "proposals"
+            ]
+          },
+          "isRead": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "isRead"
         ]
       },
       "LandingWork": {
@@ -1066,9 +1086,6 @@
             ],
             "format": "date-time"
           },
-          "isRead": {
-            "type": "boolean"
-          },
           "questions": {
             "type": [
               "array",
@@ -1145,7 +1162,6 @@
           "at",
           "isWaiting",
           "waitUntil",
-          "isRead",
           "questions",
           "toolName",
           "summary",
@@ -1591,11 +1607,8 @@
             "type": "integer",
             "minimum": 0
           },
-          "isProposalsRead": {
-            "type": "boolean"
-          },
-          "isQuestionRead": {
-            "type": "boolean"
+          "attention": {
+            "$ref": "#/components/schemas/SessionAttention"
           },
           "isLanding": {
             "type": "boolean"
@@ -2002,8 +2015,7 @@
           "researchFollows",
           "researchFollowedBy",
           "pendingProposals",
-          "isProposalsRead",
-          "isQuestionRead",
+          "attention",
           "isLanding",
           "landingOf",
           "landedBy",
@@ -8408,59 +8420,9 @@
         }
       }
     },
-    "/v1/sessions/{id}/waits/{stamp}/read": {
+    "/v1/sessions/{id}/attention/read": {
       "post": {
-        "summary": "Mark a question's wait read (« J'ai lu »): the session no longer counts as waiting on the person for it; nothing is written to the export, the hook still waits",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "stamp",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Kept by its stamp"
-          },
-          "400": {
-            "description": "The stamp is no UUID, or the wait is a permission's",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The wait is gone or another session's (wait_resolved)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sessions/{id}/question/read": {
-      "post": {
-        "summary": "Mark read (« J'ai lu ») the question a session « Attend ta réponse » asks in its text alone, with no wait: kept by its run, so that a new turn is unread again; nothing is sent to the session",
+        "summary": "Mark read (« J'ai lu ») what the session asks of the person (its question, permission, commit or proposals): it no longer counts as waiting on the person for it; nothing is sent to the session nor written to the export, so that it still takes its answer",
         "parameters": [
           {
             "schema": {
@@ -8482,10 +8444,19 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "stamps": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 100
                   }
                 },
                 "required": [
-                  "runId"
+                  "runId",
+                  "stamps"
                 ]
               }
             }
@@ -8493,7 +8464,7 @@
         },
         "responses": {
           "204": {
-            "description": "Kept by the run"
+            "description": "Kept by its waits (those sent only), its run or its proposals"
           },
           "400": {
             "description": "The body is not valid",
@@ -8516,48 +8487,7 @@
             }
           },
           "409": {
-            "description": "The current run is not the one sent (run_changed), or the session is not « Attend ta réponse » on a question in its text alone (no_text_question)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sessions/{id}/proposals/read": {
-      "post": {
-        "summary": "Mark a research's proposals waiting read (« J'ai lu »): the session no longer counts as waiting on the person for them; nothing is sent, each proposal is still settled as before",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Kept by the proposals' keys"
-          },
-          "404": {
-            "description": "No such session",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "No proposal of the session waits (proposals_settled)",
+            "description": "The current run is not the one sent (run_changed), the session asks nothing of the person (no_attention), or none of its waits is one sent (attention_changed)",
             "content": {
               "application/problem+json": {
                 "schema": {

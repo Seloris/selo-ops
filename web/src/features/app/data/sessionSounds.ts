@@ -6,35 +6,35 @@ import { isAlwaysPinned, isClosedToValidate, isOpen, stateOf, type Session, type
 export type SoundEvent = "waiting" | "done" | "failed";
 
 const EVENT_OF: Partial<Record<ShownState, SoundEvent>> = {
-  "awaiting-answer": "waiting",
-  "awaiting-permission": "waiting",
   "job-done": "done",
   stopped: "failed",
   "start-blocked": "failed",
 };
 
-// A stop Selo Ops made (`session` BR-26) is the person's own, never a failure; a project's agents ring only when they wait
-// on the person, as they count only for « question » in the app icon (app FR-24).
+// `session` BR-61: whatever the session asks of the person (a question, a permission, a commit, proposals) rings
+// « waiting » until marked read, then nothing. A stop Selo Ops made (`session` BR-26) is the person's own, never a failure;
+// a project's agents ring only when they wait on the person, as they count only for « question » in the app icon (app FR-24).
 export function soundEventOf(s: Session): SoundEvent | null {
+  if (s.attention !== null) return s.attention.isRead ? null : "waiting";
   const event = EVENT_OF[stateOf(s)] ?? null;
   if (event === "failed" && s.isStopped) return null;
-  return isAlwaysPinned(s) && event !== "waiting" ? null : event;
+  return isAlwaysPinned(s) ? null : event;
 }
 
-export type SeenEvents = Map<string, ShownState>;
+export type SeenEvents = Map<string, SoundEvent | null>;
 
 // As `noticesOf` (app FR-15, `desktop` FR-06): the first read is a baseline, so that a reload or a page opened late rings
 // nothing; then a session rings once when it enters one of the three events: a move between two states of the same event
-// (a question, then a permission) rings no more.
+// (a question, then a permission) rings no more, and a session marked read rings again only for a later ask.
 export function soundsOf(previous: SeenEvents | null, sessions: Session[]): { seen: SeenEvents; raised: { session: Session; event: SoundEvent }[] } {
   const listed = sessions.filter((s) => isOpen(s) || isClosedToValidate(s));
-  // Merged, never replaced: a session missing from one read keeps its last state.
-  const seen: SeenEvents = new Map([...(previous ?? []), ...listed.map((s): [string, ShownState] => [s.id, stateOf(s)])]);
+  const events = new Map(listed.map((s): [string, SoundEvent | null] => [s.id, soundEventOf(s)]));
+  // Merged, never replaced: a session missing from one read keeps its last event.
+  const seen: SeenEvents = new Map([...(previous ?? []), ...events]);
   if (previous === null) return { seen, raised: [] };
   const raised = listed.flatMap((session) => {
-    const before = previous.get(session.id);
-    const event = soundEventOf(session);
-    return event === null || before === stateOf(session) || (before !== undefined && EVENT_OF[before] === event) ? [] : [{ session, event }];
+    const event = events.get(session.id) ?? null;
+    return event === null || previous.get(session.id) === event ? [] : [{ session, event }];
   });
   return { seen, raised };
 }

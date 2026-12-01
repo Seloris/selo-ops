@@ -20,14 +20,10 @@ type AgentFlags = "isBugMonitor" | "isDevAgent";
 
 // `dev-agent` BR-09: an agent Selo Ops stopped (switched off or « Arrêter ») is « En pause »; its open session whose turn
 // ended, « En attente »; an error of its own stays « Arrêtée »; `researcher` BR-05: a research whose proposal waits,
-// « À valider » once its turn or its job is over, until the person marks its proposals read (`session` BR-62).
-export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "isResearch" | "pendingProposals" | "isProposalsRead" | AgentFlags>): ShownState {
-  const shown = agentOwnStateOf(s);
-  return s.isResearch && s.pendingProposals > 0 && !s.isProposalsRead && VALIDATABLE.has(shown) ? "to-validate" : shown;
+// « À valider » while it asks the person its proposals (`session` BR-61), until the person marks them read.
+export function stateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "attention" | AgentFlags>): ShownState {
+  return s.attention?.kind === "proposals" && !s.attention.isRead ? "to-validate" : agentOwnStateOf(s);
 }
-
-// `researcher` BR-05: the states « À valider » replaces.
-const VALIDATABLE: ReadonlySet<string> = new Set<ShownState>(["turn-ended", "job-done", "awaiting-commit", "stopped"]);
 
 function agentOwnStateOf(s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | AgentFlags>): ShownState {
   if (!s.isBugMonitor && !s.isDevAgent) return s.state;
@@ -81,23 +77,17 @@ export const isLaunch = (s: Pick<Session, "flow">) => s.flow === "launch";
 // sessions-live FR-06, FR-137: a closed research whose proposal waits stays among the open sessions, out of « Fermées ».
 export const isClosedToValidate = (s: Pick<Session, "isClosed" | "isArchived" | "pendingProposals">) => s.isClosed && !s.isArchived && s.pendingProposals > 0;
 // `session` BR-04; a research done (closed) whose proposal waits is « à traiter » too (`researcher` BR-05).
-// `session` BR-61: « Attend ta réponse » on questions' waits the person all marked read (« J'ai lu »), no permission waiting,
-// or on a question asked in its text alone (no wait) marked read on its run.
-export const isQuestionRead = (s: Pick<Session, "state" | "waits" | "isQuestionRead">) =>
-  s.state === "awaiting-answer" &&
-  (s.waits.length === 0 ? s.isQuestionRead : s.waits.some((w) => w.kind === "question") && s.waits.every((w) => w.kind === "question" && w.isRead));
-// `session` BR-62: a research « À valider » would read, its proposals waiting all marked read: out of « à traiter » even
-// when the state it shows instead (« Arrêtée », « Commit à valider ») would be.
-export const isProposalsReadOf = (s: Pick<Session, "state" | "isStopped" | "isClosed" | "isArchived" | "isResearch" | "pendingProposals" | "isProposalsRead" | AgentFlags>) =>
-  s.isResearch && s.pendingProposals > 0 && s.isProposalsRead && VALIDATABLE.has(agentOwnStateOf(s));
-export const isTodo = (s: Session) => (isOpen(s) || isClosedToValidate(s)) && bucketOf(stateOf(s)) === "todo" && !isQuestionRead(s) && !isProposalsReadOf(s);
+// `session` BR-61: what the session asks of the person (a question, a permission, a commit, a research's proposals) marked
+// read (« J'ai lu »): out of « à traiter », even when the state a research shows instead (« Arrêtée ») would be.
+export const isAttentionRead = (s: Pick<Session, "attention">) => s.attention?.isRead === true;
+export const isTodo = (s: Session) => (isOpen(s) || isClosedToValidate(s)) && bucketOf(stateOf(s)) === "todo" && !isAttentionRead(s);
 const isListed = (s: Session) => isOpen(s) || isClosedToValidate(s);
 
 // The age a row shows: since the archive for an archived session, since the last update otherwise.
 export const ageMs = (s: Session, now: number) => now - Date.parse(s.isArchived && s.archivedAt ? s.archivedAt : s.updatedAt);
 
-// `session` BR-61, BR-62: a question or a research's proposals marked read rank as a turn ended, out of « à traiter ».
-const rankStateOf = (s: Session): ShownState => (isQuestionRead(s) || isProposalsReadOf(s) ? "turn-ended" : stateOf(s));
+// `session` BR-61: what a session asks, marked read, ranks as a turn ended, out of « à traiter ».
+const rankStateOf = (s: Session): ShownState => (isAttentionRead(s) ? "turn-ended" : stateOf(s));
 const compare = (a: Session, b: Session) => STATE_ORDER[rankStateOf(a)] - STATE_ORDER[rankStateOf(b)] || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 
 export const sortSessions = (list: Session[]) => [...list].sort(compare);

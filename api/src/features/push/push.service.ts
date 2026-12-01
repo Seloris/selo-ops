@@ -11,15 +11,10 @@ const VAPID_KEYS = "vapidKeys";
 const NOTIFY_CHOICE = "notifyChoice";
 
 // `session` BR-02, `dev-agent` BR-09: an agent Selo Ops stopped reads « En pause », its open session whose turn ended
-// « En attente », a research whose proposal waits « Proposition à valider » (`researcher` BR-05), as web's `stateOf`; the
-// raw state stays for the rules that act on it.
+// « En attente », a research whose proposals it asks the person (`session` BR-61, read or not: the raising stays as it was)
+// « Proposition à valider » (`researcher` BR-05), as web's `stateOf`; the raw state stays for the rules that act on it.
 type ShownState = SessionState | "paused" | "waiting" | "to-validate";
-const shownStateOf = (s: Session): ShownState => {
-  const shown = agentOwnStateOf(s);
-  return s.isResearch && s.pendingProposals > 0 && VALIDATABLE.has(shown) ? "to-validate" : shown;
-};
-// `researcher` BR-05: the states « Proposition à valider » replaces: a research's turn or job over.
-const VALIDATABLE = new Set<ShownState>(["turn-ended", "job-done", "awaiting-commit", "stopped"]);
+const shownStateOf = (s: Session): ShownState => (s.attention?.kind === "proposals" ? "to-validate" : agentOwnStateOf(s));
 const agentOwnStateOf = (s: Session): ShownState => {
   if (!s.isBugMonitor && !s.isDevAgent) return s.state;
   if (s.isStopped) return "paused";
@@ -44,6 +39,8 @@ const STATE_LABELS: Record<ShownState, string> = {
 // app FR-07: a flagged session with its switch on notifies at the end of a turn or of its job, a dev agent's turn end
 // read « En attente »; an agent's « En pause » and « En attente » are no state the bell checks.
 const FLAG_STATES: ReadonlySet<ShownState> = new Set(["turn-ended", "waiting", "job-done"]);
+// `session` BR-61: the states of a notification that ask for the person.
+const ATTENTION_STATES: readonly ShownState[] = ["awaiting-answer", "awaiting-permission", "awaiting-commit", "to-validate"];
 // A push payload holds about 4 KB: a longer request is cut, short enough in characters for 4-byte ones too.
 const BODY_MAX = 500;
 // The push service says the device is gone: it is unregistered (app FR-15).
@@ -167,54 +164,72 @@ export function createPushService({
       let previous: Map<string, SessionState> | null = null;
       // The state each session shows, so that « Proposition à valider » raises once, whatever its raw state does.
       let previousShown = new Map<string, ShownState>();
+      // app FR-35, `session` BR-61: each session's state while it asks the person something not marked read, else null.
+      let previousAsking: Map<string, ShownState | null> | null = null;
       return {
         async tick(list: SessionsResponse): Promise<Session[]> {
-          // A closed session is followed too: a child that ends its job and its process within a tick is still done.
-          const seen = list.sessions.filter((s) => !s.isArchived);
-          const before = previous;
-          const shownBefore = previousShown;
-          // Merged, never replaced: a session missing from one read (a file locked for a moment) keeps its last state.
-          previous = new Map([...(before ?? []), ...seen.map((s): [string, SessionState] => [s.id, s.state])]);
-          const shownOf = new Map(seen.map((s): [string, ShownState] => [s.id, shownStateOf(s)]));
-          previousShown = new Map([...shownBefore, ...shownOf]);
-          if (before === null) return [];
-          const changed = seen.filter((s) => before.get(s.id) !== s.state);
-          // A research done is closed, its proposal still waiting on the person.
-          const raisable = seen.filter((s) => shownBefore.get(s.id) !== shownOf.get(s.id) && (!s.isClosed || shownOf.get(s.id) === "to-validate"));
-          if (raisable.length === 0) return changed;
-          // A push that fails never costs the tick's changes.
+          const raisedIds = new Set<string>();
           try {
-            const choice = await readChoice();
-            const raised = raisable.filter(
-              // sessions-live FR-42: the bug monitor has no « Me notifier », a switch stored before included.
-              (s) => {
-                const state = shownOf.get(s.id) ?? s.state;
-                return statesOf(choice, s.projectId).includes(state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state));
-              },
-            );
-            if (raised.length === 0) return changed;
-            const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
-            const createdAt = clock.now();
-            const rows = raised.map((s): NewNotification => ({
-              sessionId: s.id,
-              projectId: s.projectId,
-              projectName: projectNames.get(s.projectId) ?? s.projectId,
-              state: shownOf.get(s.id) ?? s.state,
-              request: requestOf(s),
-              createdAt,
-            }));
-            // app FR-35: recorded whether a device gets it or not; a failed write never costs the push.
-            await notifications.add(rows).catch((error: unknown) => console.error("notifications not recorded:", error instanceof Error ? error.message : error));
-            const targets = await devices.list();
-            if (targets.length === 0) return changed;
-            const vapid = await keys();
-            await Promise.allSettled(rows.flatMap((n) => targets.map((device) => send(device, payloadOf(n), vapid))));
-          } catch (error) {
-            console.error("push failed:", error instanceof Error ? error.message : error);
+            return await raiseOf(list, raisedIds);
+          } finally {
+            // app FR-35, `session` BR-61: once what a session asked is marked read or answered, its notifications of a state
+            // that asks for the person read too, all but those of the state it still asks in; from the first tick on, so that
+            // a restart catches up, and after raising, so that one raised while its ask is already read reads at once.
+            const asking = new Map(list.sessions.map((s): [string, ShownState | null] => [s.id, s.attention !== null && !s.attention.isRead ? shownStateOf(s) : null]));
+            const lifted = [...asking].filter(([id, keep]) => previousAsking === null || previousAsking.get(id) !== keep || raisedIds.has(id)).map(([sessionId, keep]) => ({ sessionId, keep }));
+            // Merged, never replaced: a session missing from one read keeps its last state.
+            previousAsking = new Map([...(previousAsking ?? []), ...asking]);
+            await notifications.markReadOf(lifted, ATTENTION_STATES, clock.now()).catch((error: unknown) => console.error("notifications not marked read:", error instanceof Error ? error.message : error));
           }
-          return changed;
         },
       };
+      async function raiseOf(list: SessionsResponse, raisedIds: Set<string>): Promise<Session[]> {
+        // A closed session is followed too: a child that ends its job and its process within a tick is still done.
+        const seen = list.sessions.filter((s) => !s.isArchived);
+        const before = previous;
+        const shownBefore = previousShown;
+        // Merged, never replaced: a session missing from one read (a file locked for a moment) keeps its last state.
+        previous = new Map([...(before ?? []), ...seen.map((s): [string, SessionState] => [s.id, s.state])]);
+        const shownOf = new Map(seen.map((s): [string, ShownState] => [s.id, shownStateOf(s)]));
+        previousShown = new Map([...shownBefore, ...shownOf]);
+        if (before === null) return [];
+        const changed = seen.filter((s) => before.get(s.id) !== s.state);
+        // A research done is closed, its proposal still waiting on the person.
+        const raisable = seen.filter((s) => shownBefore.get(s.id) !== shownOf.get(s.id) && (!s.isClosed || shownOf.get(s.id) === "to-validate"));
+        if (raisable.length === 0) return changed;
+        // A push that fails never costs the tick's changes.
+        try {
+          const choice = await readChoice();
+          const raised = raisable.filter(
+            // sessions-live FR-42: the bug monitor has no « Me notifier », a switch stored before included.
+            (s) => {
+              const state = shownOf.get(s.id) ?? s.state;
+              return statesOf(choice, s.projectId).includes(state) || (choice.notify.includes(s.id) && !s.isBugMonitor && FLAG_STATES.has(state));
+            },
+          );
+          if (raised.length === 0) return changed;
+          for (const s of raised) raisedIds.add(s.id);
+          const projectNames = new Map(list.projects.map((p) => [p.id, p.name]));
+          const createdAt = clock.now();
+          const rows = raised.map((s): NewNotification => ({
+            sessionId: s.id,
+            projectId: s.projectId,
+            projectName: projectNames.get(s.projectId) ?? s.projectId,
+            state: shownOf.get(s.id) ?? s.state,
+            request: requestOf(s),
+            createdAt,
+          }));
+          // app FR-35: recorded whether a device gets it or not; a failed write never costs the push.
+          await notifications.add(rows).catch((error: unknown) => console.error("notifications not recorded:", error instanceof Error ? error.message : error));
+          const targets = await devices.list();
+          if (targets.length === 0) return changed;
+          const vapid = await keys();
+          await Promise.allSettled(rows.flatMap((n) => targets.map((device) => send(device, payloadOf(n), vapid))));
+        } catch (error) {
+          console.error("push failed:", error instanceof Error ? error.message : error);
+        }
+        return changed;
+      }
     },
   };
 }
