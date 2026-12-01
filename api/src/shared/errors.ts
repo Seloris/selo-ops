@@ -10,6 +10,8 @@ export const problemDetailsSchema = z
     detail: z.string().optional(),
     code: z.string().optional(),
     errors: z.record(z.string(), z.array(z.string())).optional(),
+    // `session` BR-68: a quota_near refusal's window, its used share in percent and when it resets (an RFC 9457 extension).
+    quota: z.object({ window: z.enum(["fiveHour", "sevenDay"]), utilization: z.number(), resetsAt: z.string().nullable() }).optional(),
   })
   .meta({ id: "ProblemDetails" });
 

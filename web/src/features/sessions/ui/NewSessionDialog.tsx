@@ -42,6 +42,7 @@ import {
   NAME_MAX,
   offersNewWorktree,
   mockupChoiceOf,
+  isOwnRefusal,
   launchErrorKey,
   projectOfFolder,
   shownCommandOf,
@@ -971,7 +972,7 @@ function RecapFoot({ launch, onBack, onStart }: { launch: LaunchState; onBack():
       {launch.error !== null && errorKey !== null && (
         <ErrorMessage>
           {t(errorKey)}
-          {launch.error.message !== "" && <span className={styles.errorDetail}>{launch.error.message}</span>}
+          {launch.error.message !== "" && !isOwnRefusal(launch.error.code) && <span className={styles.errorDetail}>{launch.error.message}</span>}
         </ErrorMessage>
       )}
       <div className={styles.footRow}>

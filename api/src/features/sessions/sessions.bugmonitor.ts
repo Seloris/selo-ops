@@ -223,6 +223,7 @@ export function createBugMonitor({
   apiUrl,
   clock,
   debounce,
+  isHeld = () => Promise.resolve(false),
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch" | "isBugMonitor">;
   stops: Pick<SessionStopRepository, "list">;
@@ -237,6 +238,8 @@ export function createBugMonitor({
   apiUrl: string;
   clock: Clock;
   debounce?: EventDebounce | undefined;
+  // `session` BR-68: the quota guard; nothing is started nor sent while it holds, the events staying queued.
+  isHeld?: () => Promise<boolean>;
 }) {
   const update = storeOf<BugMonitorState>(appSettings, STATE, stateSchema, { sessionId: null, events: [], predecessors: [], delivered: [], startedAt: null, failedAt: null, apiUrlGiven: null });
 
@@ -376,7 +379,7 @@ export function createBugMonitor({
             if (state.sessionId !== null) await fixLegacyName(state.sessionId, BUG_MONITOR_ROLE, () => BUG_MONITOR_NAME).catch((error: unknown) => console.error("bug monitor not renamed:", messageOf(error)));
             // `bug-monitor` BR-02: switched off, the recorded monitor stays as it is and is sent nothing; started only while
             // listening.
-            if (!isOn) return;
+            if (!isOn || (await isHeld())) return;
             if (state.sessionId === null) {
               if (isListening) start();
               return;

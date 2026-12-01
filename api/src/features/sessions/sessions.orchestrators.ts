@@ -191,6 +191,7 @@ export function eventSender({
   inFlight,
   label,
   debounce = EVENT_DEBOUNCE,
+  isHeld = () => Promise.resolve(false),
 }: {
   sessions: Pick<SessionService, "reply">;
   stops: Pick<SessionStopRepository, "list">;
@@ -198,6 +199,8 @@ export function eventSender({
   inFlight: Set<string>;
   label: string;
   debounce?: EventDebounce | undefined;
+  // `session` BR-68: while the quota holds Selo Ops' own starts, nothing is sent; the events stay queued.
+  isHeld?: () => Promise<boolean>;
 }) {
   const retryAt = new Map<string, number>();
   // Each recipient's queue as last seen, and when it was first and last seen changing; a queue kept across a restart
@@ -208,6 +211,7 @@ export function eventSender({
     // resume; a reply's own stop (BR-29) does not. The debounce runs whatever the recipient does, so that events kept
     // while it works go as soon as its turn ends.
     async readiness(): Promise<(recipient: Recipient, queued: unknown[]) => boolean> {
+      if (await isHeld()) return () => false;
       const now = clock.now().getTime();
       const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply && s.reason !== "landing").map((s) => [s.sessionId, s.runId]));
       return (r, queued) => {
@@ -257,6 +261,7 @@ export function createOrchestratorEvents({
   apiUrl,
   clock,
   debounce,
+  isHeld,
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   orchestrators: Pick<SessionOrchestratorRepository, "list">;
@@ -267,6 +272,8 @@ export function createOrchestratorEvents({
   apiUrl: string;
   clock: Clock;
   debounce?: EventDebounce | undefined;
+  // `session` BR-68: the quota guard; the events stay queued while it holds.
+  isHeld?: () => Promise<boolean>;
 }) {
   const store = storeOf(appSettings, QUEUE, queueSchema, {});
   const relays = storeOf(appSettings, RELAYS_KEY, relaysSchema, {});
@@ -306,7 +313,7 @@ export function createOrchestratorEvents({
     // state entered while Selo Ops was not running is no event; the queue is sent from the first tick on.
     watch() {
       const missing = new Map<string, number>();
-      const sender = eventSender({ sessions, stops, clock, inFlight, label: "orchestrator", debounce });
+      const sender = eventSender({ sessions, stops, clock, inFlight, label: "orchestrator", debounce, ...(isHeld === undefined ? {} : { isHeld }) });
 
       return {
         async tick(list: SessionsResponse, changed: Session[]): Promise<void> {

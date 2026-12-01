@@ -378,7 +378,7 @@ describe("settings routes", () => {
       const settings = await read();
 
       // Assert
-      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false, sounds: DEFAULT_SOUNDS, archivedDays: 3 });
+      expect(settings.seloOps).toEqual({ cliLaunch: false, bugMonitor: false, phone: false, whisperProgram: null, whisperModel: null, sessionModel: "opus", orchestratorModel: "default", switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku", forceFastlane: false, sounds: DEFAULT_SOUNDS, archivedDays: 3, quotaThreshold: 90 });
     });
 
     // `settings` BR-18: « Archivées récentes ».
@@ -391,6 +391,18 @@ describe("settings routes", () => {
       expect(settingsSchema.parse(saved.body).seloOps.archivedDays).toBe(10);
       expect(refused.map((r) => r.status)).toEqual([400, 400, 400]);
       expect((await read()).seloOps.archivedDays).toBe(10);
+    });
+
+    // `settings` BR-19: « Seuil de quota ».
+    it("saves « Seuil de quota » in whole percents from 1 to 100 and refuses any other", async () => {
+      // Act
+      const saved = await save({ seloOps: { quotaThreshold: 75 } });
+      const refused = await Promise.all([0, 101, 80.5].map((quotaThreshold) => save({ seloOps: { quotaThreshold } })));
+
+      // Assert
+      expect(settingsSchema.parse(saved.body).seloOps.quotaThreshold).toBe(75);
+      expect(refused.map((r) => r.status)).toEqual([400, 400, 400]);
+      expect((await read()).seloOps.quotaThreshold).toBe(75);
     });
 
     // `settings` BR-17: « Sons ».

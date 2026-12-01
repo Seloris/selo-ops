@@ -102,6 +102,7 @@ describe("askErrorText", () => {
     expect(askErrorText(409)).toBe("« Lancer les sessions en CLI » est désactivé : la recherche ne peut pas démarrer.");
     expect(askErrorText(404)).toBe("Ce fichier n’est plus dans le projet.");
     expect(askErrorText(null)).toBe("Selo Ops ne répond pas.");
+    expect(askErrorText(409, "quota_near")).toBe("Quota proche : la recherche ne démarrera qu’une fois le quota sous le seuil de « Réglages ».");
   });
 });
 

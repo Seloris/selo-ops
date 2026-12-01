@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../../shared/lib/i18n/index.ts";
-import { QUESTIONS, archivedDaysOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
+import { QUESTIONS, archivedDaysOf, quotaThresholdOf, canChooseBugMonitor, changesOf, choicesOf, isCliLaunchOn, newSessionBlock, presetSummary, previewOf, refusedPaths, roleModel, type Catalog, type SeloSettings, type SettingValues } from "./settingsForm.ts";
 
 const catalog: Catalog = {
   defaultPreset: "standard",
@@ -26,7 +26,7 @@ const empty: SettingValues = {
 };
 
 // `settings` BR-05: Selo Ops' own settings, at their defaults (`settings` BR-06: 570 s).
-const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false, sounds: { waiting: { on: true, sound: "alert" as const }, done: { on: true, sound: "pop" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, archivedDays: 3 };
+const off = { cliLaunch: false, bugMonitor: false, phone: true, whisperProgram: null, whisperModel: null, sessionModel: "opus" as const, orchestratorModel: "default" as const, switchShortcut: null, dashboardShortcut: null, ticketModel: "haiku" as const, forceFastlane: false, sounds: { waiting: { on: true, sound: "alert" as const }, done: { on: true, sound: "pop" as const }, failed: { on: true, sound: "low" as const }, volume: 60, quiet: false }, archivedDays: 3, quotaThreshold: 90 };
 
 describe("roleModel", () => {
   it("follows the preset when the role is not set", () => {
@@ -140,6 +140,15 @@ describe("changesOf", () => {
     expect(changesOf(initial, { ...initial, archivedDays: "0" }, catalog)).toEqual({ seloOps: { archivedDays: 0 } });
     expect(["", "366", "1.5", "-1", "7"].map(archivedDaysOf)).toEqual([null, null, null, null, 7]);
     for (const typed of ["", "366", "1.5", "-1", "3"]) expect(changesOf(initial, { ...initial, archivedDays: typed }, catalog), typed).toEqual({});
+  });
+
+  // `settings` BR-19: « Seuil de quota ».
+  it("saves « Seuil de quota » once it reads as a whole percent from 1 to 100", () => {
+    const initial = choicesOf(empty, catalog, off);
+    expect(initial.quotaThreshold).toBe("90");
+    expect(changesOf(initial, { ...initial, quotaThreshold: " 75 " }, catalog)).toEqual({ seloOps: { quotaThreshold: 75 } });
+    expect(["", "0", "101", "80.5", "100"].map(quotaThresholdOf)).toEqual([null, null, null, null, 100]);
+    for (const typed of ["", "0", "101", "90"]) expect(changesOf(initial, { ...initial, quotaThreshold: typed }, catalog), typed).toEqual({});
   });
 
   it("saves « Sons » whole once one of its choices moved, nothing while none did (app FR-32, `settings` BR-17)", () => {

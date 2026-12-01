@@ -14,6 +14,7 @@ import { agentModelOf, isAgentDisabled } from "../sessions/sessions.agents.js";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
 import { argLengthOf, devAgentInstructionsOf, EXCHANGE_MAX, EXCHANGE_MIN, exchangeOf, fastlaneForcedOf, FIRST_PROMPT_MAX, optionsApart, orchestratorInstructionsOf } from "./launches.prompt.js";
 import type { LaunchedSession, LaunchSession } from "./launches.schema.js";
+import type { UsageService } from "../usage/usage.service.js";
 
 // `dev-agent` BR-08: a selo skill that does project work.
 // The command opens with the skill, or with a grill handing off to it (`sessions-live` FR-134):
@@ -44,6 +45,7 @@ export function createLaunchService({
   attachments,
   apiUrl,
   tickets,
+  usage,
   clock,
 }: {
   projects: Pick<ProjectService, "launchTarget" | "holdsCheckout" | "landingEntry" | "projectIdsHolding" | "developingSession">;
@@ -64,6 +66,8 @@ export function createLaunchService({
   apiUrl: string;
   // `ticket` BR-06: the ticket a session works on records it; reached at call time, the tickets built after.
   tickets?: { sessionLaunched(projectId: string, ticketId: number, sessionId: string): void };
+  // `session` BR-68: the quota guard.
+  usage: Pick<UsageService, "assertBelow">;
   clock: Clock;
 }) {
   // The project's recorded dev agent, none when its row's switch is off (`dev-agent` BR-06).
@@ -96,6 +100,8 @@ export function createLaunchService({
   // (`bug-monitor` BR-01), never a route's.
   async function launchSession(projectId: string, input: LaunchSession, { isDevAgent = false, isBugMonitor = false, agent: sleepingAgent, disallowedTools }: LaunchFlags = {}): Promise<LaunchedSession> {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    // `session` BR-68: whoever asks, unless the person said « lancer quand même ».
+    if (input.isQuotaOverride !== true) await usage.assertBelow();
     const target = projects.launchTarget(projectId, input.folder);
     const name = remoteControlNameOf(target.name, input.title);
     if (input.bugId !== undefined) bugs.assertFixable(input.bugId, projectId);

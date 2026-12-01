@@ -4,12 +4,13 @@ import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
 import type { CleanupService } from "./projects.cleanup.js";
-import { cleanupRequestSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
+import { cleanupRequestSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchLandingSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
 const project = { params: projectParamsSchema };
 const landing = { params: landingParamsSchema };
+const launchLanding = { params: landingParamsSchema, body: launchLandingSchema };
 const landed = { params: projectParamsSchema, query: landedPrsQuerySchema };
 const landedPr = { params: landedPrParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
@@ -82,11 +83,11 @@ export function landRoutes({ land, baseBranch, cleanup }: { land: LandService; b
   });
   router.post("/v1/projects/:id/landings/train", validate(train), async (_req, res) => {
     const { params, body } = inputOf<typeof train>(res);
-    res.status(201).json(await land.launchTrain(params.id, body.worktrees));
+    res.status(201).json(await land.launchTrain(params.id, body.worktrees, body.isQuotaOverride));
   });
-  router.post("/v1/projects/:id/landings/:worktree/launch", validate(landing), async (_req, res) => {
-    const { params } = inputOf<typeof landing>(res);
-    res.status(201).json(await land.launchLanding(params.id, params.worktree));
+  router.post("/v1/projects/:id/landings/:worktree/launch", validate(launchLanding), async (_req, res) => {
+    const { params, body } = inputOf<typeof launchLanding>(res);
+    res.status(201).json(await land.launchLanding(params.id, params.worktree, body?.isQuotaOverride));
   });
   return router;
 }

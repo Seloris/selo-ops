@@ -1520,7 +1520,7 @@ export function SessionsLivePage() {
                   isPending={researcherQuestions.ask.isPending}
                   error={
                     researcherQuestions.ask.isError
-                      ? askErrorText(researcherQuestions.ask.error instanceof AskError && researcherQuestions.ask.error.status < 500 ? researcherQuestions.ask.error.status : null)
+                      ? askErrorText(researcherQuestions.ask.error instanceof AskError && researcherQuestions.ask.error.status < 500 ? researcherQuestions.ask.error.status : null, researcherQuestions.ask.error instanceof AskError ? researcherQuestions.ask.error.code : null)
                       : null
                   }
                   onAsk={(body) =>

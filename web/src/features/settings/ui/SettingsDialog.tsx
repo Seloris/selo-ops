@@ -19,6 +19,7 @@ import {
   choicesOf,
   presetSummary,
   previewOf,
+  quotaThresholdOf,
   roleModel,
   type Catalog,
   type Role,
@@ -217,6 +218,15 @@ export function SettingsDialog({
             <Switch label={t("settings.forceFastlane.label")} checked={choices.isFastlaneForced} onChange={(isFastlaneForced) => setChoices((c) => ({ ...c, isFastlaneForced }))} />
             <span className={styles.flag}>{t("settings.forceFastlane.where")}</span>
             <span className={styles.desc}>{t("settings.forceFastlane.desc")}</span>
+          </div>
+          {/* `settings` BR-19: « Seuil de quota », `session` BR-68. */}
+          <div className={styles.dictation}>
+            <Field label={t("settings.quotaThreshold.label")} error={quotaThresholdOf(choices.quotaThreshold) === null ? t("settings.quotaThreshold.invalid") : null}>
+              {(control) => (
+                <TextInput {...control} type="number" inputMode="numeric" min={1} max={100} step={1} value={choices.quotaThreshold} onChange={(event) => setChoices((c) => ({ ...c, quotaThreshold: event.target.value }))} />
+              )}
+            </Field>
+            <span className={styles.desc}>{t("settings.quotaThreshold.desc")}</span>
           </div>
           {/* app FR-13, `settings` BR-11, BR-12: Selo Ops' own, the same for every browser. */}
           <div className={styles.model}>

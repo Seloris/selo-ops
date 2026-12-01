@@ -99,7 +99,7 @@ export function ProjectsPage() {
         isPending: questionsOf.query.isPending,
         error: questionsOf.query.isError ? questionsOf.query.error.message : null,
         isAsking: questionsOf.ask.isPending,
-        askError: questionsOf.ask.isError ? askErrorText(questionsOf.ask.error instanceof AskError && questionsOf.ask.error.status < 500 ? questionsOf.ask.error.status : null) : null,
+        askError: questionsOf.ask.isError ? askErrorText(questionsOf.ask.error instanceof AskError && questionsOf.ask.error.status < 500 ? questionsOf.ask.error.status : null, questionsOf.ask.error instanceof AskError ? questionsOf.ask.error.code : null) : null,
         isDeleting: questionsOf.remove.isPending,
         deleteError: questionsOf.remove.isError ? t("projects.questions.deleteError", { message: questionsOf.remove.error.message || t("projects.page.errorUnknown") }) : null,
         onAsk: (body) =>

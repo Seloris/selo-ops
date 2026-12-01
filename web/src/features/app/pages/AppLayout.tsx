@@ -22,6 +22,9 @@ import { useNotifications } from "../data/useNotifications.ts";
 import { usePushDevice } from "../data/usePushDevice.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.ts";
+import { useUsageQuotasQuery } from "../../sessions/data/useUsageQuotasQuery.ts";
+import { QuotaConfirmProvider } from "../../sessions/ui/QuotaConfirm.tsx";
+import { quotaHoldName, quotaHoldText } from "../../sessions/ui/usageQuotas.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
 import { useTranscribe } from "../data/useTranscribe.ts";
 import { entriesBetween, offeredUpdate } from "../data/update.ts";
@@ -67,6 +70,9 @@ export function AppLayout() {
     logos: useProjectLogosQuery().data,
     now: useNow(30_000),
   };
+  // app FR-37: the window holding Selo Ops' own starts, as the usage gives it (`session` BR-68).
+  const hold = useUsageQuotasQuery().data?.hold ?? null;
+  const quotaHold = hold === null ? null : { text: quotaHoldText(hold, notify.now), title: quotaHoldName(hold) };
   // app FR-17: the phone mode as read, on until read otherwise (its default), so that the indicator never flashes.
   const remote = useRemoteQuery();
   // app FR-03: the version the running API reports.
@@ -197,90 +203,93 @@ export function AppLayout() {
   }, [isHeaderHidden]);
 
   return (
-    <div ref={shellRef}>
-      {!isHeaderHidden && (
-        <div ref={headerRef}>
-          <AppHeader
-            theme={theme}
-            onTheme={setTheme}
-            look={look}
-            notify={notify}
-            isPhoneOn={remote.data?.phone ?? true}
-            phoneUrl={health.data?.phoneUrl ?? null}
-            version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
-            update={
-              offered === null
-                ? null
-                : {
-                    version: offered.version,
-                    running: offered.from,
-                    isOpen: updateOpening !== null,
-                    onToggle: () => {
-                      // A refusal shown at the last opening is gone at the next one, unless a run still goes on.
-                      if (updateOpening === null && !runUpdate.isPending) runUpdate.reset();
-                      setUpdateOpening(updateOpening === null ? Date.now() : null);
-                    },
-                    onClose: () => setUpdateOpening(null),
-                    changelog: {
-                      groups: appChangelog.data === undefined ? null : entriesBetween(parseChangelog(appChangelog.data), offered.from, offered.version),
-                      error: appChangelog.isError ? appChangelog.error.message || t("app.update.unknownError") : null,
-                    },
-                    isRunning: runUpdate.isPending,
-                    runError: runUpdate.isError ? runUpdate.error.message || t("app.update.unknownError") : null,
-                    onRun: () => runUpdate.mutate({ action: offered.action, runningApi: health.data?.version ?? null }),
-                  }
+    <QuotaConfirmProvider>
+      <div ref={shellRef}>
+        {!isHeaderHidden && (
+          <div ref={headerRef}>
+            <AppHeader
+              theme={theme}
+              onTheme={setTheme}
+              look={look}
+              notify={notify}
+              isPhoneOn={remote.data?.phone ?? true}
+              quotaHold={quotaHold}
+              phoneUrl={health.data?.phoneUrl ?? null}
+              version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
+              update={
+                offered === null
+                  ? null
+                  : {
+                      version: offered.version,
+                      running: offered.from,
+                      isOpen: updateOpening !== null,
+                      onToggle: () => {
+                        // A refusal shown at the last opening is gone at the next one, unless a run still goes on.
+                        if (updateOpening === null && !runUpdate.isPending) runUpdate.reset();
+                        setUpdateOpening(updateOpening === null ? Date.now() : null);
+                      },
+                      onClose: () => setUpdateOpening(null),
+                      changelog: {
+                        groups: appChangelog.data === undefined ? null : entriesBetween(parseChangelog(appChangelog.data), offered.from, offered.version),
+                        error: appChangelog.isError ? appChangelog.error.message || t("app.update.unknownError") : null,
+                      },
+                      isRunning: runUpdate.isPending,
+                      runError: runUpdate.isError ? runUpdate.error.message || t("app.update.unknownError") : null,
+                      onRun: () => runUpdate.mutate({ action: offered.action, runningApi: health.data?.version ?? null }),
+                    }
+              }
+              openBugs={openCount(bugs.data?.bugs ?? [])}
+              isHelpPage={pathname === "/help"}
+              onHelp={() => setHelpOpenOn(pathname)}
+              onSettings={openSettings}
+              startSlotRef={setStartSlot}
+              endSlotRef={setEndSlot}
+            />
+            {/* Inside the measured block: a page that fills the rest of the screen leaves room for it. */}
+            {pendingBuilds.length > 0 && <PendingBuildBanner builds={pendingBuilds} />}
+          </div>
+        )}
+        <AppHeaderContext value={headerContext}>
+          <DictationContext value={dictation}>
+            <Outlet />
+          </DictationContext>
+        </AppHeaderContext>
+        {atelierId !== null && pathname !== "/" && (
+          <Suspense fallback={null}>
+            <WorkbenchModal key={atelierId} projectId={atelierId} onClose={closeWorkbench} />
+          </Suspense>
+        )}
+        {isHelpOpen && <HelpDialog onClose={() => setHelpOpenOn(null)} />}
+        {settingsOpening !== null && (
+          <SettingsDialog
+            settings={settingsQuery.data ?? null}
+            loadError={settingsQuery.isError ? settingsQuery.error.message || t("settings.dialog.errorUnknown") : null}
+            isSaving={saveSettings.isPending}
+            saveError={saveSettings.isError ? saveSettings.error.message || t("settings.dialog.errorUnknown") : null}
+            refused={saveSettings.isError ? refusedPaths(saveSettings.error.cause, saveSettings.variables) : {}}
+            desktopMode={desktopMode()}
+            onDesktopMode={switchDesktopMode}
+            onSave={(changes) =>
+              saveSettings.mutate(changes, {
+                // app FR-11: the window closes, a toast says so.
+                onSuccess: () => {
+                  closeSettings();
+                  // app FR-17, FR-18: the phone mode is saved with the settings; the header follows at once.
+                  void remote.refetch();
+                  setSavedToast({ id: Date.now(), isEnv: Object.keys(changes).some((key) => key !== "seloOps") });
+                },
+              })
             }
-            openBugs={openCount(bugs.data?.bugs ?? [])}
-            isHelpPage={pathname === "/help"}
-            onHelp={() => setHelpOpenOn(pathname)}
-            onSettings={openSettings}
-            startSlotRef={setStartSlot}
-            endSlotRef={setEndSlot}
+            onClose={closeSettings}
           />
-          {/* Inside the measured block: a page that fills the rest of the screen leaves room for it. */}
-          {pendingBuilds.length > 0 && <PendingBuildBanner builds={pendingBuilds} />}
-        </div>
-      )}
-      <AppHeaderContext value={headerContext}>
-        <DictationContext value={dictation}>
-          <Outlet />
-        </DictationContext>
-      </AppHeaderContext>
-      {atelierId !== null && pathname !== "/" && (
-        <Suspense fallback={null}>
-          <WorkbenchModal key={atelierId} projectId={atelierId} onClose={closeWorkbench} />
-        </Suspense>
-      )}
-      {isHelpOpen && <HelpDialog onClose={() => setHelpOpenOn(null)} />}
-      {settingsOpening !== null && (
-        <SettingsDialog
-          settings={settingsQuery.data ?? null}
-          loadError={settingsQuery.isError ? settingsQuery.error.message || t("settings.dialog.errorUnknown") : null}
-          isSaving={saveSettings.isPending}
-          saveError={saveSettings.isError ? saveSettings.error.message || t("settings.dialog.errorUnknown") : null}
-          refused={saveSettings.isError ? refusedPaths(saveSettings.error.cause, saveSettings.variables) : {}}
-          desktopMode={desktopMode()}
-          onDesktopMode={switchDesktopMode}
-          onSave={(changes) =>
-            saveSettings.mutate(changes, {
-              // app FR-11: the window closes, a toast says so.
-              onSuccess: () => {
-                closeSettings();
-                // app FR-17, FR-18: the phone mode is saved with the settings; the header follows at once.
-                void remote.refetch();
-                setSavedToast({ id: Date.now(), isEnv: Object.keys(changes).some((key) => key !== "seloOps") });
-              },
-            })
-          }
-          onClose={closeSettings}
-        />
-      )}
-      {savedToast !== null && (
-        <Toast key={savedToast.id} title={t("settings.toast.title")} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setSavedToast(null)}>
-          {savedToast.isEnv && <span>{t("settings.toast.detail")}</span>}
-        </Toast>
-      )}
-      <ScrollRestoration />
-    </div>
+        )}
+        {savedToast !== null && (
+          <Toast key={savedToast.id} title={t("settings.toast.title")} duration={3_500} closeLabel={t("app.toast.close")} onClose={() => setSavedToast(null)}>
+            {savedToast.isEnv && <span>{t("settings.toast.detail")}</span>}
+          </Toast>
+        )}
+        <ScrollRestoration />
+      </div>
+    </QuotaConfirmProvider>
   );
 }

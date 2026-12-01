@@ -47,6 +47,8 @@ export const launchSessionSchema = z
     model: launchModelSchema.optional(),
     // `session` BR-55: the files attached to the request, each one's reference already in the command.
     attachments: attachmentIdsSchema.optional(),
+    // `session` BR-68: the person's « lancer quand même » to a launch held by the quota; nothing else sets it.
+    isQuotaOverride: z.boolean().optional(),
   });
 
 export const launchedSessionSchema = z
@@ -81,7 +83,7 @@ registry.registerPath({
     201: { description: "The session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("A folder that is no checkout nor worktree of the project, an empty or invalid command, a name over 80 characters, a free session of another project or whose exchange cannot be read, or a request leaving no room for that exchange, a landing (only the Dashboard Projet starts one), more than 5 files attached, one Selo Ops does not hold (attachment_unknown) or whose reference the command lacks (attachment_not_in_command)"),
     404: problem("No such project, no such free session, or no such bug"),
-    409: problem("« Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open)"),
+    409: problem("« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)"),
     422: problem("A bug's fix launched in another project than Selo Ops' own (bug_fix_elsewhere)"),
     502: problem("Claude Code was not found, or failed to start the session: its own words as the detail"),
     504: problem("Claude Code did not return within 30 s"),

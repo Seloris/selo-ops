@@ -50,6 +50,8 @@ export interface SettingsChoices {
   sounds: SeloOpsSettings["sounds"];
   // app FR-34: « Archivées récentes » as typed (`settings` BR-18).
   archivedDays: string;
+  // `settings` BR-19: « Seuil de quota » as typed.
+  quotaThreshold: string;
 }
 
 export const WHISPER_PATHS = ["whisperProgram", "whisperModel"] as const;
@@ -98,6 +100,7 @@ export function choicesOf(values: SettingValues, catalog: Catalog, seloOps: Selo
     dashboardShortcut: shortcutOf(seloOps.dashboardShortcut, DEFAULT_DASHBOARD_SHORTCUT),
     sounds: seloOps.sounds,
     archivedDays: String(seloOps.archivedDays),
+    quotaThreshold: String(seloOps.quotaThreshold),
   };
 }
 
@@ -130,6 +133,12 @@ export function roleModel(choices: SettingsChoices, role: Role, catalog: Catalog
 export function archivedDaysOf(typed: string): number | null {
   const days = /^\d{1,3}$/.test(typed.trim()) ? Number(typed.trim()) : NaN;
   return days <= 365 ? days : null;
+}
+
+// `settings` BR-19: « Seuil de quota » as typed, read as a whole percent from 1 to 100, null otherwise.
+export function quotaThresholdOf(typed: string): number | null {
+  const percent = /^\d{1,3}$/.test(typed.trim()) ? Number(typed.trim()) : NaN;
+  return percent >= 1 && percent <= 100 ? percent : null;
 }
 
 // `settings` BR-03: only the settings whose choice moved; a default choice removes its key (null).
@@ -166,6 +175,9 @@ export function changesOf(initial: SettingsChoices, current: SettingsChoices, ca
   // `settings` BR-18: saved once it reads as whole days from 0 to 365, else left as it was.
   const days = archivedDaysOf(current.archivedDays);
   if (days !== null && days !== archivedDaysOf(initial.archivedDays)) seloOps.archivedDays = days;
+  // `settings` BR-19: saved once it reads as a whole percent from 1 to 100, else left as it was.
+  const threshold = quotaThresholdOf(current.quotaThreshold);
+  if (threshold !== null && threshold !== quotaThresholdOf(initial.quotaThreshold)) seloOps.quotaThreshold = threshold;
   if (Object.keys(seloOps).length > 0) changes.seloOps = seloOps;
   return changes as SettingChanges;
 }

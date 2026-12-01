@@ -43,6 +43,32 @@
                 "type": "string"
               }
             }
+          },
+          "quota": {
+            "type": "object",
+            "properties": {
+              "window": {
+                "type": "string",
+                "enum": [
+                  "fiveHour",
+                  "sevenDay"
+                ]
+              },
+              "utilization": {
+                "type": "number"
+              },
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "window",
+              "utilization",
+              "resetsAt"
+            ]
           }
         },
         "required": [
@@ -3016,6 +3042,9 @@
               "format": "uuid"
             },
             "maxItems": 5
+          },
+          "isQuotaOverride": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -3987,6 +4016,9 @@
             },
             "minItems": 2,
             "maxItems": 50
+          },
+          "isQuotaOverride": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5333,6 +5365,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 365
+          },
+          "quotaThreshold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
           }
         },
         "required": [
@@ -5348,7 +5385,8 @@
           "ticketModel",
           "forceFastlane",
           "sounds",
-          "archivedDays"
+          "archivedDays",
+          "quotaThreshold"
         ]
       },
       "TicketModel": {
@@ -5807,6 +5845,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 365
+              },
+              "quotaThreshold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
               }
             },
             "additionalProperties": false
@@ -6821,7 +6864,7 @@
         ],
         "additionalProperties": false
       },
-      "UsageQuotas": {
+      "UsageAnswer": {
         "type": "object",
         "properties": {
           "fiveHour": {
@@ -6829,11 +6872,15 @@
           },
           "sevenDay": {
             "$ref": "#/components/schemas/UsageQuota"
+          },
+          "hold": {
+            "$ref": "#/components/schemas/QuotaHold"
           }
         },
         "required": [
           "fiveHour",
-          "sevenDay"
+          "sevenDay",
+          "hold"
         ]
       },
       "UsageQuota": {
@@ -6855,6 +6902,37 @@
           }
         },
         "required": [
+          "utilization",
+          "resetsAt"
+        ]
+      },
+      "QuotaHold": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "window": {
+            "type": "string",
+            "enum": [
+              "fiveHour",
+              "sevenDay"
+            ]
+          },
+          "utilization": {
+            "type": "number",
+            "minimum": 0
+          },
+          "resetsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "window",
           "utilization",
           "resetsAt"
         ]
@@ -9126,7 +9204,7 @@
             }
           },
           "409": {
-            "description": "« Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open)",
+            "description": "« Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9559,6 +9637,22 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isQuotaOverride": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "The landing session started",
@@ -9591,7 +9685,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), or another landing session of the project running (landing_running)",
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9678,7 +9772,7 @@
             }
           },
           "409": {
-            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), or another landing session of the project running (landing_running)",
+            "description": "An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12052,14 +12146,14 @@
     },
     "/v1/usage": {
       "get": {
-        "summary": "The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once every 5 minutes; while unavailable, the last quotas read, a window past its reset time null; both null when none has been read",
+        "summary": "The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once every 5 minutes; while unavailable, the last quotas read, a window past its reset time null; both null when none has been read; and the window holding Selo Ops' own starts (`session` BR-68), null when none does",
         "responses": {
           "200": {
             "description": "The usage quotas",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UsageQuotas"
+                  "$ref": "#/components/schemas/UsageAnswer"
                 }
               }
             }

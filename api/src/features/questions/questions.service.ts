@@ -16,6 +16,7 @@ import { bugReportPromptOf, promptOf, type TargetKind } from "./questions.prompt
 import type { QuestionOutcome, QuestionRepository, QuestionScope } from "./questions.repository.js";
 import { proposalKindSchema, type AskQuestion, type Proposal, type QuestionDto, type Research } from "./questions.schema.js";
 import type { Question } from "./questions.table.js";
+import { QuotaNearError, type UsageService } from "../usage/usage.service.js";
 
 // `question` BR-04: unanswered this long into its turn, a question fails and its session is stopped.
 export const TURN_TIMEOUT_MS = 15 * 60_000;
@@ -101,6 +102,7 @@ export function createQuestionService({
   seloOps,
   tickets,
   apiUrl,
+  usage,
   clock,
 }: {
   questions: QuestionRepository;
@@ -117,6 +119,8 @@ export function createQuestionService({
   tickets: { reported(projectId: string, bug: ReportedBug): void; update(projectId: string, id: number, patch: TicketPatch, researchSessionId: string): unknown };
   // `researcher` BR-08: the API a bug research reads the session through.
   apiUrl: string;
+  // `session` BR-68: a research asked while the quota holds starts are refused before it is written.
+  usage: Pick<UsageService, "assertBelow">;
   clock: Clock;
 }) {
   // One settling at a time per question: its proposals are written back whole, and a double « Oui » hands its work once.
@@ -142,6 +146,8 @@ export function createQuestionService({
       if (launched.sessionId === null) throw new AppError(502, "agent_unnamed", "Claude Code started the research without naming its session");
       await questions.start(q.id, { agentSessionId: launched.sessionId, sentFromRunId: null, startedAt: clock.now() });
     } catch (error) {
+      // `session` BR-68: a held start leaves the question « En file », started by a later tick.
+      if (error instanceof QuotaNearError) return;
       await questions.finish(q.id, failure("agent-failed", messageOf(error), clock.now()));
     } finally {
       starting.delete(q.id);
@@ -174,6 +180,7 @@ export function createQuestionService({
 
   const insertAndStart = async (projectId: string, fields: Pick<Question, "targetKind" | "path" | "preset" | "text" | "isResearch"> & Partial<Pick<Question, "followsSessionId">>, subject?: string): Promise<QuestionDto> => {
     if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+    await usage.assertBelow();
     const question = newQuestion(randomUUID(), projectId, fields);
     await questions.insert(question);
     await start(question, subject);
@@ -342,6 +349,8 @@ export function createQuestionService({
       const target = projects.questionTarget(projectId, null, false);
       // Checked before an unarchive, which a refused reply would leave behind.
       if (!(await appSettings.isCliLaunch())) throw new ConflictError("cli_launch_off", "« Lancer les sessions en CLI » is off");
+      // `session` BR-68: a research asked while the quota holds starts, as insertAndStart.
+      await usage.assertBelow();
       const find = async () => (await sessions.list()).sessions.find((s) => s.id === sessionId && !s.isOutsideSelo);
       let session = await find();
       if (session?.replyBlock === "archived") {

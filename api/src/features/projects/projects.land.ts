@@ -56,19 +56,20 @@ export function createLandService({
 
     // `workbench` FR-11: the landing session of a « Prêt » entry, not orphan, started in the project's checkout in auto mode,
     // whatever the mode and the dev agent; the launch refuses a second one for the same commit (`session` BR-49).
-    async launchLanding(projectId: string, worktree: string): Promise<LaunchedSession> {
+    // `session` BR-68: `isQuotaOverride`, the person's « lancer quand même ».
+    async launchLanding(projectId: string, worktree: string, isQuotaOverride?: boolean): Promise<LaunchedSession> {
       const entry = projects.landingEntry(projectId, worktree);
       if (entry.isOrphan) throw new ConflictError("landing_orphan", "git records no worktree at the entry's folder");
       if (entry.status !== "ready") throw new ConflictError("landing_not_ready", `The entry is ${entry.status}`);
-      return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(entry.worktree), title: `Land ${entry.worktree}`, isAutoMode: true, landing: entry.worktree }, [entry.path]);
+      return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(entry.worktree), title: `Land ${entry.worktree}`, isAutoMode: true, landing: entry.worktree, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, [entry.path]);
     },
 
     // `session` BR-56, `workbench` FR-35: one landing session for several « Prêt » entries, oldest first, started in the
     // project's checkout in auto mode, whatever the mode and the dev agent; the launch checks each entry.
-    async launchTrain(projectId: string, worktrees: string[]): Promise<LaunchedSession> {
+    async launchTrain(projectId: string, worktrees: string[], isQuotaOverride?: boolean): Promise<LaunchedSession> {
       const entries = worktrees.map((w) => projects.landingEntry(projectId, w)).sort(byReadyAt);
       const names = entries.map((e) => e.worktree);
-      return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(names), title: trainTitleOf(names), isAutoMode: true, landing: names }, entries.map((e) => e.path));
+      return launchAndRelease(projectId, { folder: projects.rootOf(projectId), command: landingCommandOf(names), title: trainTitleOf(names), isAutoMode: true, landing: names, ...(isQuotaOverride === true ? { isQuotaOverride } : {}) }, entries.map((e) => e.path));
     },
   };
 }

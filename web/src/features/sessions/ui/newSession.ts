@@ -403,9 +403,12 @@ const LAUNCH_ERRORS: Record<string, MessageKey> = {
   attachment_not_in_command: "sessions.attach.notInCommand",
   // FR-103, `bug-monitor` BR-02: the monitor's row clicked while its listening is off, none recorded.
   bug_monitor_not_listening: "sessions.agent.notListening",
+  // `session` BR-68: held by the quota, the person said no (or nothing asked them).
+  quota_near: "sessions.recap.error.quotaNear",
 };
 export const launchErrorKey = (code: string | null): MessageKey => LAUNCH_ERRORS[code ?? ""] ?? "sessions.recap.error.failed";
 // FR-62: the page's reason, then the API's detail (Claude Code's words); a refusal of Selo Ops itself is said alone.
-const OWN_REFUSALS = new Set(["bug_monitor_not_listening"]);
+const OWN_REFUSALS = new Set(["bug_monitor_not_listening", "quota_near"]);
+export const isOwnRefusal = (code: string | null): boolean => OWN_REFUSALS.has(code ?? "");
 export const launchFailureText = (code: string | null, message: string): string =>
-  [t(launchErrorKey(code)), OWN_REFUSALS.has(code ?? "") ? "" : message].filter(Boolean).join(" ");
+  [t(launchErrorKey(code)), isOwnRefusal(code) ? "" : message].filter(Boolean).join(" ");

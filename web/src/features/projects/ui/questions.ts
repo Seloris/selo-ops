@@ -76,8 +76,9 @@ export function failureText(q: Question): string {
   return q.errorDetail ? t("projects.questions.error.withDetail", { reason, detail: q.errorDetail }) : reason;
 }
 
-// projects FR-22: why a question was not sent; `status` null when Selo Ops did not answer.
-export function askErrorText(status: number | null): string {
+// projects FR-22: why a question was not sent; `status` null when Selo Ops did not answer; `session` BR-68: the quota's hold.
+export function askErrorText(status: number | null, code: string | null = null): string {
+  if (code === "quota_near") return t("projects.questions.refused.quotaNear");
   if (status === 409) return t("projects.questions.refused.cliOff");
   if (status === 404) return t("projects.questions.refused.gone");
   if (status === 400) return t("projects.questions.refused.invalid");

@@ -2356,7 +2356,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description « Lancer les sessions en CLI » is off, or the bug is not open (bug_not_open) */
+                /** @description « Lancer les sessions en CLI » is off, the bug is not open (bug_not_open), or the 5-hour or weekly quota is at or above « Seuil de quota » without isQuotaOverride (quota_near, its window, share and reset time in `quota`) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2843,7 +2843,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isQuotaOverride?: boolean;
+                    };
+                };
+            };
             responses: {
                 /** @description The landing session started */
                 201: {
@@ -2872,7 +2878,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), or another landing session of the project running (landing_running) */
+                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2959,7 +2965,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), or another landing session of the project running (landing_running) */
+                /** @description An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5396,7 +5402,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once every 5 minutes; while unavailable, the last quotas read, a window past its reset time null; both null when none has been read */
+        /** The account's Claude usage quotas, the 5-hour and the weekly window, read from Claude at most once every 5 minutes; while unavailable, the last quotas read, a window past its reset time null; both null when none has been read; and the window holding Selo Ops' own starts (`session` BR-68), null when none does */
         get: {
             parameters: {
                 query?: never;
@@ -5412,7 +5418,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UsageQuotas"];
+                        "application/json": components["schemas"]["UsageAnswer"];
                     };
                 };
             };
@@ -5440,6 +5446,12 @@ export interface components {
             code?: string;
             errors?: {
                 [key: string]: string[];
+            };
+            quota?: {
+                /** @enum {string} */
+                window: "fiveHour" | "sevenDay";
+                utilization: number;
+                resetsAt: string | null;
             };
         };
         BugsResponse: {
@@ -6074,6 +6086,7 @@ export interface components {
             ticketId?: number;
             model?: components["schemas"]["LaunchModel"];
             attachments?: string[];
+            isQuotaOverride?: boolean;
         };
         ProjectsResponse: {
             projects: components["schemas"]["ProjectOverview"][];
@@ -6268,6 +6281,7 @@ export interface components {
         };
         LaunchTrain: {
             worktrees: string[];
+            isQuotaOverride?: boolean;
         };
         IdeasResponse: {
             ideas: components["schemas"]["Idea"][];
@@ -6543,6 +6557,7 @@ export interface components {
             forceFastlane: boolean;
             sounds: components["schemas"]["SoundSettings"];
             archivedDays: number;
+            quotaThreshold: number;
         };
         /** @enum {string} */
         TicketModel: "haiku" | "sonnet";
@@ -6635,6 +6650,7 @@ export interface components {
                 forceFastlane?: boolean;
                 sounds?: components["schemas"]["SoundSettings"];
                 archivedDays?: number;
+                quotaThreshold?: number;
             };
         };
         StatsResponse: {
@@ -6849,11 +6865,19 @@ export interface components {
             title: string | null;
             text: string;
         };
-        UsageQuotas: {
+        UsageAnswer: {
             fiveHour: components["schemas"]["UsageQuota"];
             sevenDay: components["schemas"]["UsageQuota"];
+            hold: components["schemas"]["QuotaHold"];
         };
         UsageQuota: {
+            utilization: number;
+            /** Format: date-time */
+            resetsAt: string | null;
+        } | null;
+        QuotaHold: {
+            /** @enum {string} */
+            window: "fiveHour" | "sevenDay";
             utilization: number;
             /** Format: date-time */
             resetsAt: string | null;

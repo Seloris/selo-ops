@@ -90,6 +90,8 @@ const REFUSALS: Record<string, MessageKey> = {
   manifest_missing: "workbench.error.manifestMissing",
   manifest_write_failed: "workbench.error.manifestWriteFailed",
   git_failed: "workbench.error.gitFailed",
+  // `session` BR-68: a start held by the quota.
+  quota_near: "workbench.error.quotaNear",
 };
 
 export const errorText = (code: string | null) => t(REFUSALS[code ?? ""] ?? "workbench.error.unknown");

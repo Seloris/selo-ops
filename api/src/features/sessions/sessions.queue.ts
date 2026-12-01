@@ -24,12 +24,15 @@ export function createReplyQueue({
   stops,
   attachments,
   clock,
+  isHeld = () => Promise.resolve(false),
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   sessions: Pick<SessionService, "list" | "reply">;
   stops: Pick<SessionStopRepository, "list">;
   attachments: Pick<AttachmentService, "referencesOf">;
   clock: Clock;
+  // `session` BR-68: while the quota holds Selo Ops' own starts, the tick sends nothing; the messages stay queued.
+  isHeld?: () => Promise<boolean>;
 }) {
   const store = storeOf(appSettings, KEY, storeSchema, {});
   // A session with no message left leaves the store.
@@ -101,7 +104,7 @@ export function createReplyQueue({
         const byId = new Map(list.sessions.map((s) => [s.id, s]));
         const isLost = (id: string) => byId.get(id)?.isArchived === true || byId.get(id)?.replyBlock === "gone";
         const queue = await update((before) => Object.fromEntries(Object.entries(before).filter(([id]) => inFlight.has(id) || !isLost(id))));
-        if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch())) return;
+        if (Object.keys(queue).length === 0 || !(await appSettings.isCliLaunch()) || (await isHeld())) return;
         const personStops = new Map((await stops.list()).filter((s) => !s.isBeforeReply && s.reason !== "landing").map((s) => [s.sessionId, s.runId]));
         const now = clock.now().getTime();
         for (const [id, items] of Object.entries(queue)) {

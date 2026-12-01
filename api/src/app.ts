@@ -65,6 +65,7 @@ import { createSettingsFile, isIgnoredByGit } from "./features/settings/settings
 import { createAppSettingsRepository } from "./features/settings/settings.repository.js";
 import { settingsRoutes } from "./features/settings/settings.routes.js";
 import { createSettingsService } from "./features/settings/settings.service.js";
+import { QUOTA_THRESHOLD_KEY, quotaThresholdOf } from "./features/settings/settings.models.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
 import { artifactsRoutes } from "./features/artifacts/artifacts.routes.js";
@@ -218,14 +219,17 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(settingsRoutes({ settings }));
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
   const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, folderOpener, clock });
-  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId) => tickets.sessionLaunched(projectId, ticketId, sessionId) }, clock });
+  // `session` BR-68: the quota guard of every start and of the ticks' sends.
+  const usage = createUsageService({ reader: usageReader, clock, threshold: async () => quotaThresholdOf(await appSettings.read(QUOTA_THRESHOLD_KEY)) });
+  const isQuotaHeld = async () => (await usage.hold()) !== null;
+  const launches = createLaunchService({ projects, sessions, appSettings, launcher: sessionLauncher, links: sessionLinks, launches: sessionLaunches, nextLaunches: sessionNextLaunches, parents: sessionParents, landings: sessionLandings, orchestrators: sessionOrchestrators, names: sessionNames, bugs, attachments, apiUrl, tickets: { sessionLaunched: (projectId, ticketId, sessionId) => tickets.sessionLaunched(projectId, ticketId, sessionId) }, usage, clock });
 
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, clock });
   app.use(pushRoutes({ push }));
-  app.use(usageRoutes({ usage: createUsageService({ reader: usageReader, clock }) }));
+  app.use(usageRoutes({ usage }));
   app.use(artifactsRoutes({ artifacts: createArtifactService({ fetch: artifactFetch }) }));
   app.use(buildsRoutes({ builds }));
-  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce });
+  const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
   const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths) });
   // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
@@ -242,7 +246,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(landRoutes({ land, baseBranch, cleanup }));
   app.use(launchesRoutes({ launches }));
-  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, apiUrl, clock, debounce: eventDebounce });
+  const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });
   const todos = createTodoService({ projects, runner: todoEstimator, devAgents, clock, estimateRuns, ...(todoEstimateTimeoutMs === undefined ? {} : { estimateTimeoutMs: todoEstimateTimeoutMs }) });
   // `researcher` BR-04: Selo Ops' own project, whose « Bug » proposals go to the bug list.
@@ -262,6 +266,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     seloOps,
     tickets: { reported: (projectId, bug) => tickets.reported(projectId, bug), update: (projectId, id, patch, researchSessionId) => tickets.update(projectId, id, patch, researchSessionId) },
     apiUrl,
+    usage,
     clock,
   });
   app.use(questionsRoutes({ questions }));
@@ -286,7 +291,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // After the monitor, whose row they serve (sessions-live FR-103).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
   // `session` BR-59: the messages typed while a session works, sent on the watch's tick.
-  const replyQueue = createReplyQueue({ appSettings, sessions, stops: sessionStops, attachments, clock });
+  const replyQueue = createReplyQueue({ appSettings, sessions, stops: sessionStops, attachments, clock, isHeld: isQuotaHeld });
   app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));

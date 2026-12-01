@@ -4,6 +4,8 @@ import { api, problemMessage } from "../../../api/client.ts";
 import type { components } from "../../../api/schema.d.ts";
 import { projectsKeys } from "../../projects/data/projectsKeys.ts";
 import { sessionsKeys } from "../../sessions/data/sessionsKeys.ts";
+import { useQuotaConfirm } from "../../sessions/ui/QuotaConfirm.tsx";
+import { sendAskingQuota } from "../../sessions/ui/usageQuotas.ts";
 
 export const workbenchKeys = {
   all: ["workbench"] as const,
@@ -129,11 +131,13 @@ const path = (projectId: string, worktree: string) => ({ params: { path: { id: p
 
 // `workbench` FR-35: the release train of several entries started (`session` BR-56), the list read again so that they read
 // launched at once.
+// `session` BR-68: held by the quota, it asks the person first, and goes on their yes.
 export function useLaunchTrainMutation(projectId: string) {
   const queryClient = useQueryClient();
+  const askQuota = useQuotaConfirm();
   return useMutation({
     mutationFn: async (worktrees: string[]) => {
-      const { error } = await api.POST("/v1/projects/{id}/landings/train", { params: { path: { id: projectId } }, body: { worktrees } });
+      const { error } = await sendAskingQuota((isQuotaOverride) => api.POST("/v1/projects/{id}/landings/train", { params: { path: { id: projectId } }, body: isQuotaOverride ? { worktrees, isQuotaOverride } : { worktrees } }), askQuota);
       if (error !== undefined) throw failureOf(error);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),
@@ -141,11 +145,13 @@ export function useLaunchTrainMutation(projectId: string) {
 }
 
 // `workbench` FR-11: the landing session started, the list read again so that the entry reads launched at once.
+// `session` BR-68: held by the quota, it asks the person first, and goes on their yes.
 export function useLaunchLandingMutation(projectId: string) {
   const queryClient = useQueryClient();
+  const askQuota = useQuotaConfirm();
   return useMutation({
     mutationFn: async (worktree: string) => {
-      const { error } = await api.POST("/v1/projects/{id}/landings/{worktree}/launch", path(projectId, worktree));
+      const { error } = await sendAskingQuota((isQuotaOverride) => api.POST("/v1/projects/{id}/landings/{worktree}/launch", { ...path(projectId, worktree), ...(isQuotaOverride ? { body: { isQuotaOverride } } : {}) }), askQuota);
       if (error !== undefined) throw failureOf(error);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: workbenchKeys.landings(projectId) }),

@@ -182,7 +182,9 @@ export const ideasResponseSchema = z.object({ ideas: z.array(ideaSchema) }).meta
 
 export const landingParamsSchema = z.object({ id: z.string().min(1), worktree: z.string().regex(WORKTREE_NAME) });
 // `workbench` FR-35: the entries of a release train (`session` BR-56), landed oldest first whatever their order here.
-export const launchTrainSchema = z.strictObject({ worktrees: trainWorktreesSchema }).meta({ id: "LaunchTrain" });
+// `session` BR-68: the person's « lancer quand même » to a landing held by the quota.
+export const launchLandingSchema = z.strictObject({ isQuotaOverride: z.boolean().optional() }).optional();
+export const launchTrainSchema = z.strictObject({ worktrees: trainWorktreesSchema, isQuotaOverride: z.boolean().optional() }).meta({ id: "LaunchTrain" });
 
 // `workbench` FR-26: a commit of the base branch's first-parent line adding an entry to its changelog.
 export const landedPrSchema = z
@@ -383,12 +385,12 @@ registry.registerPath({
   method: "post",
   path: "/v1/projects/{id}/landings/{worktree}/launch",
   summary: "Start the landing session of a « Prêt » entry in the project's checkout, in auto mode",
-  request: { params: landingParamsSchema },
+  request: { params: landingParamsSchema, body: { required: false, content: { "application/json": { schema: launchLandingSchema } } } },
   responses: {
     201: { description: "The landing session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("Not a worktree name"),
     404: problem("No such project, or no entry for that worktree"),
-    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), or another landing session of the project running (landing_running)"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan), « Lancer les sessions en CLI » off (cli_launch_off), a landing session already launched for this commit (landing_launched), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)"),
     502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
     504: problem("Claude Code did not return within 30 s (launch_timeout)"),
   },
@@ -403,7 +405,7 @@ registry.registerPath({
     201: { description: "The landing session started", content: { "application/json": { schema: launchedSessionSchema } } },
     400: problem("Fewer than two worktrees, one twice, or not a worktree name"),
     404: problem("No such project, or no entry for one of the worktrees"),
-    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), or another landing session of the project running (landing_running)"),
+    409: problem("An entry not « Prêt » (landing_not_ready), orphan (landing_orphan) or whose landing session was launched (landing_launched), the detail naming its worktree; « Lancer les sessions en CLI » off (cli_launch_off), another landing session of the project running (landing_running), or the quota at or above « Seuil de quota » without isQuotaOverride (quota_near)"),
     502: problem("Claude Code was not found (claude_not_found), or failed to start the session (launch_failed)"),
     504: problem("Claude Code did not return within 30 s (launch_timeout)"),
   },

@@ -9,15 +9,17 @@ import styles from "./AppHeader.module.css";
 import { NotificationCenter } from "./NotificationCenter.tsx";
 import { PhoneIndicator } from "./PhoneIndicator.tsx";
 import { PhoneQrMenu } from "./PhoneQrMenu.tsx";
+import { QuotaHoldIndicator } from "./QuotaHoldIndicator.tsx";
 import { UpdateBadge } from "./UpdateBadge.tsx";
 
-// app FR-02, FR-03, FR-05, FR-08, FR-17, FR-23, FR-27 and FR-30: the header every page shares, one line; a page fills its two slots.
+// app FR-02, FR-03, FR-05, FR-08, FR-17, FR-23, FR-27, FR-30 and FR-37: the header every page shares, one line; a page fills its two slots.
 export function AppHeader({
   theme,
   onTheme,
   look,
   notify,
   isPhoneOn,
+  quotaHold,
   phoneUrl,
   version,
   update,
@@ -35,6 +37,8 @@ export function AppHeader({
   notify: ComponentProps<typeof NotificationCenter>;
   // app FR-17: the phone mode as read; off, its indicator shows.
   isPhoneOn: boolean;
+  // app FR-37: while the quota holds Selo Ops' own starts, its text and its window; null otherwise.
+  quotaHold: { text: string; title: string } | null;
   // app FR-30: the address a phone opens, null when none is set.
   phoneUrl: string | null;
   // app FR-03: the version shown, and the interface's own when it differs (shownVersions).
@@ -85,6 +89,7 @@ export function AppHeader({
         ]}
       />
       <PhoneQrMenu url={phoneUrl} />
+      {quotaHold !== null && <QuotaHoldIndicator {...quotaHold} />}
       {!isPhoneOn && <PhoneIndicator onClick={onSettings} />}
       <NotificationCenter {...notify} />
       <NavTabs label={t("settings.nav.open")} tabs={[{ label: t("settings.nav.open"), onClick: onSettings, icon: <GearIcon />, isIconOnly: true }]} />

@@ -21,6 +21,8 @@ export function useSaveSettingsMutation() {
       await queryClient.invalidateQueries({ queryKey: settingsKeys.projects });
       // What « Archivées récentes » keeps in the sessions' list (`settings` BR-18).
       await queryClient.invalidateQueries({ queryKey: sessionsKeys.list() });
+      // Whether « Seuil de quota » holds the starts now (`settings` BR-19, app FR-37).
+      await queryClient.invalidateQueries({ queryKey: sessionsKeys.usage() });
     },
   });
 }

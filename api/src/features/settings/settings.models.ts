@@ -39,3 +39,8 @@ export const soundsOf = (stored: unknown): SoundSettings => soundsSchema.safePar
 export const ARCHIVED_DAYS_KEY = "archivedDays";
 export const archivedDaysSchema = z.number().int().min(0).max(365);
 export const archivedDaysOf = (stored: unknown): number => archivedDaysSchema.safeParse(stored).data ?? 3;
+// `settings` BR-19: « Seuil de quota », the used share in percent of the 5-hour or the weekly window from which Selo Ops
+// starts nothing on its own (`session` BR-68), 90 while never set.
+export const QUOTA_THRESHOLD_KEY = "quotaThreshold";
+export const quotaThresholdSchema = z.number().int().min(1).max(100);
+export const quotaThresholdOf = (stored: unknown): number => quotaThresholdSchema.safeParse(stored).data ?? 90;

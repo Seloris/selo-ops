@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasQuotas, quotaView } from "./usageQuotas.ts";
+import { hasQuotas, quotaHoldName, quotaHoldText, quotaView, sendAskingQuota } from "./usageQuotas.ts";
 
 const NOW = new Date(2026, 10, 18, 10, 0).getTime();
 const at = (day: number, hour: number) => new Date(2026, 10, day, hour, 0).toISOString();
@@ -23,10 +23,43 @@ describe("quotaView", () => {
   });
 });
 
+describe("quota hold (`session` BR-68, app FR-37)", () => {
+  it("names the window and its share rounded", () => {
+    expect(quotaHoldName({ window: "fiveHour", utilization: 92.6, resetsAt: null })).toBe("Quota 5 h à 93 %");
+    expect(quotaHoldName({ window: "sevenDay", utilization: 90, resetsAt: null })).toBe("Quota hebdomadaire à 90 %");
+  });
+
+  it("says until when the launches pause, the day before the time when it is not today", () => {
+    expect(quotaHoldText({ window: "fiveHour", utilization: 95, resetsAt: at(18, 13) }, NOW)).toBe("Quota proche : lancements en pause jusqu’à 13:00");
+    expect(quotaHoldText({ window: "sevenDay", utilization: 95, resetsAt: at(21, 8) }, NOW)).toBe("Quota proche : lancements en pause jusqu’à 21 nov. 08:00");
+    expect(quotaHoldText({ window: "sevenDay", utilization: 95, resetsAt: null }, NOW)).toBe("Quota proche : lancements en pause");
+  });
+});
+
+describe("sendAskingQuota (`session` BR-68)", () => {
+  const hold = { window: "fiveHour" as const, utilization: 95, resetsAt: null };
+  const refused = { error: { code: "quota_near", quota: hold } };
+
+  it("sends again with the override on the person's yes", async () => {
+    const sent: boolean[] = [];
+    const result = await sendAskingQuota((isOverride) => (sent.push(isOverride), Promise.resolve(isOverride ? {} : refused)), () => Promise.resolve(true));
+    expect(sent).toEqual([false, true]);
+    expect(result).toEqual({});
+  });
+
+  it("keeps the refusal on a no, and asks nothing for another failure", async () => {
+    let asked = 0;
+    const ask = () => (asked++, Promise.resolve(false));
+    expect(await sendAskingQuota(() => Promise.resolve(refused), ask)).toBe(refused);
+    expect(await sendAskingQuota(() => Promise.resolve({ error: { code: "launch_failed" } }), ask)).toEqual({ error: { code: "launch_failed" } });
+    expect(asked).toBe(1);
+  });
+});
+
 describe("hasQuotas", () => {
   it("is false until one window is known", () => {
     expect(hasQuotas(undefined)).toBe(false);
-    expect(hasQuotas({ fiveHour: null, sevenDay: null })).toBe(false);
-    expect(hasQuotas({ fiveHour: null, sevenDay: { utilization: 1, resetsAt: null } })).toBe(true);
+    expect(hasQuotas({ fiveHour: null, sevenDay: null, hold: null })).toBe(false);
+    expect(hasQuotas({ fiveHour: null, sevenDay: { utilization: 1, resetsAt: null }, hold: null })).toBe(true);
   });
 });

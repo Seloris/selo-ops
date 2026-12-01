@@ -30,6 +30,7 @@ describe("createLaunchService", () => {
       attachments: { referencesOf: () => [] },
       names: { save: ok },
       apiUrl: "http://127.0.0.1:3000",
+      usage: { assertBelow: () => Promise.resolve() },
       clock: createTestClock(),
     });
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -67,6 +68,7 @@ describe("createLaunchService", () => {
       attachments: { referencesOf: () => [] },
       names: { save: ok },
       apiUrl: "http://127.0.0.1:3000",
+      usage: { assertBelow: () => Promise.resolve() },
       clock: createTestClock(),
     });
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -96,6 +98,7 @@ describe("createLaunchService", () => {
       names: { save: () => Promise.reject(new Error("disk full")) },
       attachments: { referencesOf: () => [] },
       apiUrl: "http://127.0.0.1:3000",
+      usage: { assertBelow: () => Promise.resolve() },
       clock: createTestClock(),
     });
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -133,6 +136,7 @@ describe("createLaunchService", () => {
         attachments: { referencesOf: () => [] },
         names: { save: ok },
         apiUrl: "http://127.0.0.1:3000",
+        usage: { assertBelow: () => Promise.resolve() },
         clock: createTestClock(),
       });
       await service.launch("C--WS-webapp-factory", { folder: "C:/WS/webapp-factory", command, title: "Travail", isAutoMode: true, ...extra }, flags);

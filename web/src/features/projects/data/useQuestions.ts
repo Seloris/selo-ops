@@ -10,9 +10,12 @@ export type AskQuestion = components["schemas"]["AskQuestion"];
 
 export class AskError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  // `session` BR-68: the problem's code, quota_near among the 409s.
+  readonly code: string | null;
+  constructor(status: number, message: string, code: string | null = null) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -63,7 +66,7 @@ export function useQuestions(projectId: string | null, target: QuestionTarget) {
         body: { ...body, path, ...(isSpecs ? { kind: "specs" as const } : {}) },
       });
       // The status says why in French (projects FR-22); the API's own words are English.
-      if (error !== undefined) throw new AskError(response.status, problemMessage(error));
+      if (error !== undefined) throw new AskError(response.status, problemMessage(error), error.code ?? null);
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
