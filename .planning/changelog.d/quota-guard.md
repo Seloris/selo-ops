@@ -1,1 +1,0 @@
-- Ajouté — Près de la limite du quota de 5 heures ou hebdomadaire (seuil réglable dans « Réglages », 90 % par défaut), Selo Ops ne lance plus de session de lui-même et l'en-tête l'annonce ; un lancement fait à la main demande confirmation.

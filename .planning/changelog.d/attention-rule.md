@@ -1,1 +1,0 @@
-- Modifié — Une seule règle pour tout ce qui attend ta réponse : question, permission, commit ou propositions à valider ont le même « J'ai lu », le même son et disparaissent d'eux-mêmes une fois répondus ailleurs ; les notifications correspondantes passent en lues de la même façon.

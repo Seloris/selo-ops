@@ -1,1 +1,0 @@
-- Ajouté — « Nettoyer » sur le Dashboard Projet supprime d'un clic les worktrees dont le travail est déjà mergé, avec leur branche, et dit la place libérée ; un merge supprime aussi lui-même ses worktrees et signale ceux qu'il n'a pas pu retirer.

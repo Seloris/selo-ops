@@ -1,1 +1,0 @@
-- Corrigé — Les sessions mortes sans clôture depuis plus de 7 jours ne restent plus ouvertes dans Selo Ops : elles passent en terminées au démarrage puis chaque jour, et les fichiers des worktrees supprimés depuis plus de 24 heures sont nettoyés, ce qui allège la lecture.

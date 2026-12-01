@@ -2,6 +2,14 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.120 — 2026-12-01
+
+- Modifié — Une seule règle pour tout ce qui attend ta réponse : question, permission, commit ou propositions à valider ont le même « J'ai lu », le même son et disparaissent d'eux-mêmes une fois répondus ailleurs ; les notifications correspondantes passent en lues de la même façon.
+- Ajouté — Une nouvelle page « Livraisons » liste ce qui a été livré chaque jour, projet par projet : les versions, chaque entrée du changelog avec son commit, son ticket et sa session, sur les 30 derniers jours et plus à la demande.
+- Ajouté — « Nettoyer » sur le Dashboard Projet supprime d'un clic les worktrees dont le travail est déjà mergé, avec leur branche, et dit la place libérée ; un merge supprime aussi lui-même ses worktrees et signale ceux qu'il n'a pas pu retirer.
+- Corrigé — Les sessions mortes sans clôture depuis plus de 7 jours ne restent plus ouvertes dans Selo Ops : elles passent en terminées au démarrage puis chaque jour, et les fichiers des worktrees supprimés depuis plus de 24 heures sont nettoyés, ce qui allège la lecture.
+- Ajouté — Près de la limite du quota de 5 heures ou hebdomadaire (seuil réglable dans « Réglages », 90 % par défaut), Selo Ops ne lance plus de session de lui-même et l'en-tête l'annonce ; un lancement fait à la main demande confirmation.
+
 ## 0.119 — 2026-11-30
 
 - Corrigé — Un build de l'interface, de l'API ou de l'app de bureau en échec s'affiche en rouge sous l'en-tête (« Build {cible} en échec, l'ancien build est servi »), avec un clic pour voir l'heure, le code et les dernières lignes d'erreur ; un merge qui casserait le typage ne s'applique plus tant qu'il n'est pas corrigé dans son worktree.
