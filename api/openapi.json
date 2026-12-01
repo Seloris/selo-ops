@@ -4061,6 +4061,154 @@
         ],
         "additionalProperties": false
       },
+      "CleanupPreview": {
+        "type": "object",
+        "properties": {
+          "worktrees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CleanupWorktree"
+            }
+          }
+        },
+        "required": [
+          "worktrees"
+        ]
+      },
+      "CleanupWorktree": {
+        "type": "object",
+        "properties": {
+          "worktree": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skip": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "merge_queue",
+              "live_session",
+              "running_app",
+              "locked",
+              "uncommitted",
+              null
+            ]
+          }
+        },
+        "required": [
+          "worktree",
+          "path",
+          "branch",
+          "sizeBytes",
+          "skip"
+        ]
+      },
+      "CleanupResult": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "worktree": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "worktree",
+                "sizeBytes"
+              ]
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "worktree": {
+                  "type": "string"
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "merge_queue",
+                        "live_session",
+                        "running_app",
+                        "locked",
+                        "uncommitted"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "not_cleanable",
+                        "remove_failed",
+                        "branch_kept"
+                      ]
+                    }
+                  ]
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "worktree",
+                "reason",
+                "message"
+              ]
+            }
+          },
+          "freedBytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "removed",
+          "failed",
+          "freedBytes"
+        ]
+      },
+      "CleanupRequest": {
+        "type": "object",
+        "properties": {
+          "worktrees": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+            },
+            "minItems": 1,
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "worktrees"
+        ],
+        "additionalProperties": false
+      },
       "PushKey": {
         "type": "object",
         "properties": {
@@ -9932,6 +10080,129 @@
           },
           "502": {
             "description": "git could not list the branches (git_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/worktrees/cleanup": {
+      "get": {
+        "summary": "The worktrees whose work is on the base branch, with their size and, for those never removed, the reason",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The worktrees",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "git could not list the worktrees (git_failed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Remove the worktrees named, each only while its work is on the base branch and nothing holds it, then their branches",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleanupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was removed and what was not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a list of worktree names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A landing session of the project running (landing_running)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "git could not list the worktrees (git_failed)",
             "content": {
               "application/problem+json": {
                 "schema": {

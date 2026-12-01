@@ -19,7 +19,7 @@ import { createSessionArchiveRepository, createSessionLandingRepository, createS
 import type { SessionLink } from "../features/sessions/sessions.table.js";
 import type { Clock } from "../shared/clock.js";
 import { DEMO_STUCK_JOB_ID } from "./demo.launcher.js";
-import { OPEN_PR_SHA, seedPrs, STATS_ENTRY, STATS_PR_SHA } from "./demo.prs.js";
+import { OPEN_PR_SHA, seedLandedWorktrees, seedPrs, STATS_ENTRY, STATS_PR_SHA } from "./demo.prs.js";
 
 // The demo's data, inserted at each start of `npm run demo`: each feature adds the rows its browser
 // tests need, through its repository, so the demo shows every screen with something on it.
@@ -584,6 +584,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       git("commit", "-q", "-m", "docs(app): changelog");
       realShas.set("e5c3a9b", git("rev-parse", "--short", "HEAD"));
       for (const [demo, real] of seedPrs(`${ROOT}/selo-ops`, at(1200))) realShas.set(demo, real);
+      seedLandedWorktrees(`${ROOT}/selo-ops`);
     } catch {
       // Without git the Journal shows no link, as for the other projects.
     }

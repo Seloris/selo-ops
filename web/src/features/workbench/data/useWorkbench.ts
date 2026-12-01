@@ -16,6 +16,7 @@ export const workbenchKeys = {
   landedPr: (projectId: string, sha: string) => [...workbenchKeys.all, "landedPr", projectId, sha] as const,
   entryFiles: (projectId: string, worktree: string, sha: string) => [...workbenchKeys.all, "entryFiles", projectId, worktree, sha] as const,
   baseBranch: (projectId: string) => [...workbenchKeys.all, "baseBranch", projectId] as const,
+  cleanup: (projectId: string) => [...workbenchKeys.all, "cleanup", projectId] as const,
 };
 
 // `workbench` FR-10: a failed call keeps the problem's code, which the page words; the message is never shown.
@@ -190,6 +191,34 @@ export function useSaveBaseBranchMutation(projectId: string) {
       queryClient.setQueryData(workbenchKeys.baseBranch(projectId), data);
       await Promise.all([queryClient.invalidateQueries({ queryKey: projectsKeys.list() }), queryClient.invalidateQueries({ queryKey: workbenchKeys.landed(projectId) }), queryClient.invalidateQueries({ queryKey: [...workbenchKeys.all, "entryFiles", projectId] })]);
     },
+  });
+}
+
+// `workbench` FR-59: the worktrees whose work landed, read while « Nettoyer les worktrees » is open (git and a walk of
+// each folder run behind it: never on the 5 s refresh), read anew at each opening.
+export function useCleanupQuery(projectId: string, isOpen: boolean) {
+  return useQuery({
+    queryKey: workbenchKeys.cleanup(projectId),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/v1/projects/{id}/worktrees/cleanup", { params: { path: { id: projectId } } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    enabled: isOpen,
+    gcTime: 0,
+  });
+}
+
+// `workbench` FR-59: the worktrees shown removed with their branches; the projects (worktrees, slots) read again.
+export function useCleanupMutation(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (worktrees: string[]) => {
+      const { data, error } = await api.POST("/v1/projects/{id}/worktrees/cleanup", { params: { path: { id: projectId } }, body: { worktrees } });
+      if (error !== undefined) throw failureOf(error);
+      return data;
+    },
+    onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: workbenchKeys.cleanup(projectId) }), queryClient.invalidateQueries({ queryKey: projectsKeys.list() })]),
   });
 }
 

@@ -3,7 +3,8 @@ import { inputOf, validate } from "../../shared/validate.js";
 import type { JournalService } from "./projects.journal.js";
 import type { LandService } from "./projects.land.js";
 import type { BaseBranchService } from "./projects.basebranch.js";
-import { landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
+import type { CleanupService } from "./projects.cleanup.js";
+import { cleanupRequestSchema, landedPrParamsSchema, landedPrsQuerySchema, landingParamsSchema, launchTrainSchema, projectFileQuerySchema, projectParamsSchema, saveBaseBranchSchema } from "./projects.schema.js";
 import type { ProjectService } from "./projects.service.js";
 
 const file = { params: projectParamsSchema, query: projectFileQuerySchema };
@@ -13,6 +14,7 @@ const landed = { params: projectParamsSchema, query: landedPrsQuerySchema };
 const landedPr = { params: landedPrParamsSchema };
 const train = { params: projectParamsSchema, body: launchTrainSchema };
 const saveBase = { params: projectParamsSchema, body: saveBaseBranchSchema };
+const clean = { params: projectParamsSchema, body: cleanupRequestSchema };
 
 // Public, like the whole application (see app.ts).
 export function projectsRoutes({ projects, journal }: { projects: ProjectService; journal: JournalService }): Router {
@@ -59,8 +61,15 @@ export function projectsRoutes({ projects, journal }: { projects: ProjectService
 }
 
 // Public, like the whole application (see app.ts). Apart: it reaches the dev agents, built after the projects.
-export function landRoutes({ land, baseBranch }: { land: LandService; baseBranch: BaseBranchService }): Router {
+export function landRoutes({ land, baseBranch, cleanup }: { land: LandService; baseBranch: BaseBranchService; cleanup: CleanupService }): Router {
   const router = Router();
+  router.get("/v1/projects/:id/worktrees/cleanup", validate(project), async (_req, res) => {
+    res.json(await cleanup.preview(inputOf<typeof project>(res).params.id));
+  });
+  router.post("/v1/projects/:id/worktrees/cleanup", validate(clean), async (_req, res) => {
+    const { params, body } = inputOf<typeof clean>(res);
+    res.json(await cleanup.clean(params.id, body.worktrees));
+  });
   router.get("/v1/projects/:id/base-branch", validate(project), async (_req, res) => {
     res.json(await baseBranch.show(inputOf<typeof project>(res).params.id));
   });

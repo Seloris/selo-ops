@@ -208,6 +208,18 @@ describe("landingCommandOf", () => {
     expect(command).toContain("remove the worktree and its branch, and remove the entry");
   });
 
+  it("reports a refused worktree removal with its reason and leaves it for « Nettoyer », a single landing and a train alike (session BR-67)", () => {
+    // Act
+    const commands = [landingCommandOf("due-date"), landingCommandOf(["due-date", "tags"])];
+
+    // Assert
+    for (const command of commands) {
+      expect(command).toContain("once its squash commit is on the base branch");
+      expect(command).toContain("never forced: say it in your report with its reason");
+      expect(command).toContain("left for « Nettoyer » of Selo Ops' Dashboard Projet");
+    }
+  });
+
   it("resolves a conflict in the worktree as a developer would, asking the person only a business choice", () => {
     // Act
     const command = landingCommandOf("due-date");

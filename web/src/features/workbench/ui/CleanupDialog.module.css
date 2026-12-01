@@ -1,0 +1,42 @@
+/* `workbench` FR-59: one line per worktree, its name and branch on the left, its size or reason on the right. */
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.branch,
+.size {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.size {
+  flex: none;
+}
+
+.heading {
+  margin: 12px 0 4px;
+  color: var(--text-muted);
+}

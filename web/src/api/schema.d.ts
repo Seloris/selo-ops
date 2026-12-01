@@ -3422,6 +3422,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{id}/worktrees/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The worktrees whose work is on the base branch, with their size and, for those never removed, the reason */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The worktrees */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CleanupPreview"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description git could not list the worktrees (git_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Remove the worktrees named, each only while its work is on the base branch and nothing holds it, then their branches */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CleanupRequest"];
+                };
+            };
+            responses: {
+                /** @description What was removed and what was not */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CleanupResult"];
+                    };
+                };
+                /** @description Not a list of worktree names */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A landing session of the project running (landing_running) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description git could not list the worktrees (git_failed) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/push/key": {
         parameters: {
             query?: never;
@@ -6273,6 +6391,32 @@ export interface components {
         };
         SaveBaseBranch: {
             branch: string;
+        };
+        CleanupPreview: {
+            worktrees: components["schemas"]["CleanupWorktree"][];
+        };
+        CleanupWorktree: {
+            worktree: string;
+            path: string;
+            branch: string;
+            sizeBytes: number;
+            /** @enum {string|null} */
+            skip: "merge_queue" | "live_session" | "running_app" | "locked" | "uncommitted" | null;
+        };
+        CleanupResult: {
+            removed: {
+                worktree: string;
+                sizeBytes: number;
+            }[];
+            failed: {
+                worktree: string;
+                reason: ("merge_queue" | "live_session" | "running_app" | "locked" | "uncommitted") | ("not_cleanable" | "remove_failed" | "branch_kept");
+                message: string | null;
+            }[];
+            freedBytes: number;
+        };
+        CleanupRequest: {
+            worktrees: string[];
         };
         PushKey: {
             publicKey: string;

@@ -21,6 +21,7 @@ import { qaRoutes } from "./features/qa/qa.routes.js";
 import { createQaService } from "./features/qa/qa.service.js";
 import { createPlanningReader } from "./features/projects/projects.planning.js";
 import { createBaseBranchService } from "./features/projects/projects.basebranch.js";
+import { createCleanupService } from "./features/projects/projects.cleanup.js";
 import { createLandService } from "./features/projects/projects.land.js";
 import { createJournalService } from "./features/projects/projects.journal.js";
 import { createLandingReader } from "./features/projects/projects.landings.js";
@@ -233,7 +234,13 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     git: createGitDiffReader(),
     isLandingRunning: async (id) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null,
   });
-  app.use(landRoutes({ land, baseBranch }));
+  // `workbench` FR-59: refused while a landing runs or starts, as the base branch's save.
+  const cleanup = createCleanupService({
+    projects,
+    liveFolders: async () => (await sessions.list()).sessions.filter((s) => !s.isArchived && !s.isClosed).map((s) => s.folder),
+    isLandingRunning: async (id) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null,
+  });
+  app.use(landRoutes({ land, baseBranch, cleanup }));
   app.use(launchesRoutes({ launches }));
   const orchestratorEvents = createOrchestratorEvents({ appSettings, orchestrators: sessionOrchestrators, parents: sessionParents, stops: sessionStops, sessions, devAgents: { ids: () => devAgentIdsOf(appSettings), disabledIds: () => disabledDevAgentIdsOf(appSettings), footer: DEV_AGENT_REMINDER }, apiUrl, clock, debounce: eventDebounce });
   const devAgents = createDevAgents({ appSettings, projects, launches, launcher: sessionLauncher, links: sessionLinks, names: sessionNames, parents: sessionParents, orchestrators: sessionOrchestrators, orchestratorEvents, bugs, notify: push, sessions, clock });

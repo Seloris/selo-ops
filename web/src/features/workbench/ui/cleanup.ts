@@ -1,0 +1,27 @@
+import type { components } from "../../../api/schema.d.ts";
+import { t, tn } from "../../../shared/lib/i18n/index.ts";
+
+type CleanupResult = components["schemas"]["CleanupResult"];
+export type CleanupReason = CleanupResult["failed"][number]["reason"];
+
+// `workbench` FR-59: a size in French units of 1024, one decimal from the gigabyte.
+export function sizeText(bytes: number): string {
+  const units = ["o", "Ko", "Mo", "Go", "To"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  const digits = unit >= 3 ? 1 : 0;
+  return `${value.toLocaleString("fr-FR", { maximumFractionDigits: digits, minimumFractionDigits: digits })} ${units[unit] ?? "o"}`;
+}
+
+export const reasonText = (reason: CleanupReason): string => t(`workbench.cleanup.reason.${reason}`);
+
+// `workbench` FR-59: « {n} worktree(s) supprimé(s) · {taille} libérés », those not removed named with their reason.
+export function cleanupToastOf(result: CleanupResult): { title: string; hint: string | undefined } {
+  const title = tn("workbench.cleanup.done", result.removed.length, { size: sizeText(result.freedBytes) });
+  const hint = result.failed.length === 0 ? undefined : t("workbench.cleanup.notRemoved", { list: result.failed.map((f) => `${f.worktree} (${reasonText(f.reason)})`).join(", ") });
+  return { title, hint };
+}

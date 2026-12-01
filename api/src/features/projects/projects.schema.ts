@@ -247,6 +247,25 @@ export const baseBranchResponseSchema = z
 export const saveBaseBranchSchema = z.strictObject({ branch: z.string().min(1).max(255) }).meta({ id: "SaveBaseBranch" });
 export type BaseBranchResponse = z.infer<typeof baseBranchResponseSchema>;
 
+// `workbench` FR-59, `project` BR-16: why a worktree whose work landed is not removed.
+const cleanupSkipSchema = z.enum(["merge_queue", "live_session", "running_app", "locked", "uncommitted"]);
+export const cleanupWorktreeSchema = z
+  .object({ worktree: z.string(), path: z.string(), branch: z.string(), sizeBytes: z.number().int().nonnegative(), skip: cleanupSkipSchema.nullable() })
+  .meta({ id: "CleanupWorktree" });
+export const cleanupPreviewSchema = z.object({ worktrees: z.array(cleanupWorktreeSchema) }).meta({ id: "CleanupPreview" });
+export const cleanupRequestSchema = z.strictObject({ worktrees: z.array(z.string().regex(WORKTREE_NAME)).min(1).max(200) }).meta({ id: "CleanupRequest" });
+export const cleanupResultSchema = z
+  .object({
+    removed: z.array(z.object({ worktree: z.string(), sizeBytes: z.number().int().nonnegative() })),
+    // `not_cleanable`: no longer a worktree whose work landed; `remove_failed`: git refused the removal, `branch_kept`: the
+    // worktree removed, its branch kept (moved since the read); git's message given for the log, never shown.
+    failed: z.array(z.object({ worktree: z.string(), reason: z.union([cleanupSkipSchema, z.enum(["not_cleanable", "remove_failed", "branch_kept"])]), message: z.string().nullable() })),
+    freedBytes: z.number().int().nonnegative(),
+  })
+  .meta({ id: "CleanupResult" });
+export type CleanupWorktree = z.infer<typeof cleanupWorktreeSchema>;
+export type CleanupResult = z.infer<typeof cleanupResultSchema>;
+
 export type Project = z.infer<typeof projectSchema>;
 export type Blueprint = z.infer<typeof blueprintSchema>;
 export type Mockup = z.infer<typeof mockupSchema>;
@@ -453,5 +472,31 @@ registry.registerPath({
     409: problem("A landing session of the project running (landing_running), or no readable selo.yaml (manifest_missing)"),
     500: problem("selo.yaml could not be written (manifest_write_failed)"),
     502: problem("git could not list the branches (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/v1/projects/{id}/worktrees/cleanup",
+  summary: "The worktrees whose work is on the base branch, with their size and, for those never removed, the reason",
+  request: { params: projectParamsSchema },
+  responses: {
+    200: { description: "The worktrees", content: { "application/json": { schema: cleanupPreviewSchema } } },
+    404: problem("No such project"),
+    502: problem("git could not list the worktrees (git_failed)"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/v1/projects/{id}/worktrees/cleanup",
+  summary: "Remove the worktrees named, each only while its work is on the base branch and nothing holds it, then their branches",
+  request: { params: projectParamsSchema, body: { content: { "application/json": { schema: cleanupRequestSchema } } } },
+  responses: {
+    200: { description: "What was removed and what was not", content: { "application/json": { schema: cleanupResultSchema } } },
+    400: problem("Not a list of worktree names"),
+    404: problem("No such project"),
+    409: problem("A landing session of the project running (landing_running)"),
+    502: problem("git could not list the worktrees (git_failed)"),
   },
 });

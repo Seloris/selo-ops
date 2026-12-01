@@ -65,3 +65,27 @@ export function seedPrs(root: string, readyAt: string): Map<string, string> {
     return new Map();
   }
 }
+
+// `workbench` FR-59, `project` BR-16: worktrees whose work landed, for « Nettoyer »: one merged, one squash-landed (its
+// commit's subject on the base branch), one left with a change not committed. Without git, none.
+export function seedLandedWorktrees(root: string): void {
+  try {
+    const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const add = (name: string, from: string) => {
+      const path = `${root}/.claude/worktrees/${name}`;
+      git(root, "worktree", "add", "-q", "-b", `claude/${name}`, path, from);
+      return path;
+    };
+    add("merged-tags", "HEAD");
+    const squashed = add("squashed-fix", "HEAD");
+    // The same change under the same subject in both: the worktree's squash, then its landing commit.
+    for (const cwd of [squashed, root]) {
+      writeFileSync(join(cwd, "squash.txt"), "fix\n");
+      git(cwd, "add", "--", "squash.txt");
+      git(cwd, "commit", "-q", "-m", "fix(demo): squashed fix");
+    }
+    writeFileSync(join(add("draft-notes", "HEAD"), "notes.txt"), "draft\n");
+  } catch {
+    // Without git « Nettoyer » finds none.
+  }
+}

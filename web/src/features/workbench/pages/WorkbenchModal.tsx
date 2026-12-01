@@ -43,6 +43,8 @@ import {
   useLaunchTrainMutation,
   useLaunchQaMutation,
   useBaseBranchQuery,
+  useCleanupMutation,
+  useCleanupQuery,
   useOpenWorktreeMutation,
   useSaveBaseBranchMutation,
   useQaRunQuery,
@@ -76,6 +78,8 @@ import type { TicketDraft } from "../ui/TicketForm.tsx";
 import { EntryDetail, Gone, LandedDetail, LandingQueue, LaunchButton } from "../ui/WorkbenchParts.tsx";
 import { errorText, launchAvailability, segmentOf, waitingOf, type LandingEntry } from "../ui/workbenchView.ts";
 import { ProjectSettingsDialog } from "../ui/ProjectSettingsDialog.tsx";
+import { CleanupDialog } from "../ui/CleanupDialog.tsx";
+import { cleanupToastOf } from "../ui/cleanup.ts";
 import styles from "./WorkbenchModal.module.css";
 
 interface ToastState {
@@ -136,6 +140,10 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const baseBranch = useBaseBranchQuery(projectId, isSettingsOpen);
   const saveBaseBranch = useSaveBaseBranchMutation(projectId);
+  // `workbench` FR-59: « Nettoyer les worktrees », its worktrees read only while it is open.
+  const [isCleanupOpen, setCleanupOpen] = useState(false);
+  const cleanupList = useCleanupQuery(projectId, isCleanupOpen);
+  const cleanup = useCleanupMutation(projectId);
   const launch = useLaunchSessionMutation();
   // sessions-live FR-61: the recap's « Modèle » preset (`settings` BR-11, BR-12).
   const cliLaunch = useCliLaunchQuery();
@@ -619,9 +627,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       title={t("workbench.page.title", { project: project?.name ?? "…" })}
       subtitle={mode !== null ? t("workbench.page.mode", { mode: t(`settings.mode.${mode}`) }) : undefined}
       aside={
-        <Button size="sm" onClick={() => setSettingsOpen(true)}>
-          {t("workbench.settings.open")}
-        </Button>
+        <>
+          <Button size="sm" onClick={() => setCleanupOpen(true)}>
+            {t("workbench.cleanup.open")}
+          </Button>
+          <Button size="sm" onClick={() => setSettingsOpen(true)}>
+            {t("workbench.settings.open")}
+          </Button>
+        </>
       }
       size="wide"
       inline={isInline}
@@ -836,6 +849,28 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           onClose={() => {
             saveBaseBranch.reset();
             setSettingsOpen(false);
+          }}
+        />
+      )}
+      {isCleanupOpen && (
+        <CleanupDialog
+          worktrees={cleanupList.data?.worktrees}
+          readError={cleanupList.isError ? errorText(codeOf(cleanupList.error)) : null}
+          isRemoving={cleanup.isPending}
+          removeError={cleanup.isError ? errorText(codeOf(cleanup.error)) : null}
+          onRemove={(names) =>
+            cleanup.mutate(names, {
+              onSuccess: (result) => {
+                const { title, hint } = cleanupToastOf(result);
+                showToast(title, result.removed.length > 0 ? "done" : "danger", hint);
+                cleanup.reset();
+                setCleanupOpen(false);
+              },
+            })
+          }
+          onClose={() => {
+            cleanup.reset();
+            setCleanupOpen(false);
           }}
         />
       )}
