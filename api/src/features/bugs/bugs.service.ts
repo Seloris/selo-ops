@@ -1,12 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { devAgentsByProjectOf } from "../sessions/sessions.devagents.js";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { z } from "zod";
 import type { Clock } from "../../shared/clock.js";
 import { AppError, BusinessRuleError, ConflictError, NotFoundError } from "../../shared/errors.js";
 import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
-import type { FolderOpener } from "./bugs.opener.js";
 import { BUG_ID_PATTERN, bugFixSessionSchema, bugSchema, type Bug, type BugsResponse, type BugStatus } from "./bugs.schema.js";
 
 interface Entry {
@@ -20,13 +19,12 @@ interface Entry {
 const FIX_SESSIONS = "bugFixSessions";
 const fixSessionsSchema = z.record(z.string(), bugFixSessionSchema);
 
-// `bugs` FR-01 to FR-06, `bug-monitor` BR-06 to BR-09: the monitor's bug list, read on each request; a bug's status set by hand, its fix launched from Selo Ops.
+// `bug-monitor` BR-06 to BR-09: the monitor's bug list, read on each request; a bug's fix launched from Selo Ops.
 export function createBugService({
   bugsDir,
   root,
   appSettings,
   projects,
-  folderOpener,
   clock,
 }: {
   bugsDir: string;
@@ -34,7 +32,6 @@ export function createBugService({
   root: string;
   appSettings: Pick<AppSettingsRepository, "isCliLaunch" | "read" | "write">;
   projects: Pick<ProjectService, "projectIdOf">;
-  folderOpener: FolderOpener;
   clock: Clock;
 }) {
   // A bad file is logged once, not on every 5 s refresh.
@@ -45,7 +42,7 @@ export function createBugService({
     console.error(`bug ${name} skipped: ${why}`);
   };
 
-  // A missing folder is an empty list; one that exists but cannot be read is said (`bugs` FR-01).
+  // A missing folder is an empty list; one that exists but cannot be read is said (`bug-monitor` BR-09).
   const names = (): string[] => {
     try {
       return readdirSync(bugsDir).filter((name) => name.endsWith(".json"));
@@ -102,11 +99,6 @@ export function createBugService({
   };
 
   const fixSessions = async () => fixSessionsSchema.safeParse(await appSettings.read(FIX_SESSIONS)).data ?? {};
-  // A status set by hand or a deletion ends the fix session's tie: the detail never names an older session.
-  const dropFixSession = async (id: string) => {
-    const { [id]: dropped, ...rest } = await fixSessions();
-    if (dropped !== undefined) await appSettings.write(FIX_SESSIONS, rest);
-  };
 
   return {
     async list(): Promise<BugsResponse> {
@@ -127,31 +119,7 @@ export function createBugService({
       };
     },
 
-    // `bugs` FR-06: any of the four, reopening included.
-    async setStatus(id: string, status: BugStatus): Promise<Bug> {
-      const bug = setStatusOf(entryById(id), status);
-      await dropFixSession(id);
-      return bug;
-    },
-
-    // `bugs` FR-09, `bug-monitor` BR-09: the entry's file and the fix session kept for it, whatever its status.
-    async remove(id: string): Promise<void> {
-      rmSync(entryById(id).file);
-      await dropFixSession(id);
-    },
-
-    // `bugs` FR-08: a missing folder is said, never opened (the explorer would show another one).
-    async openFolder(): Promise<void> {
-      if (!existsSync(bugsDir)) throw new ConflictError("bugs_folder_missing", `${bugsDir} does not exist yet`);
-      try {
-        // Resolved: a BUGS_DIR written with forward slashes would make Explorer open its default folder instead.
-        await folderOpener(resolve(bugsDir));
-      } catch (error) {
-        throw new AppError(502, "bugs_folder_open_failed", error instanceof Error ? error.message : String(error));
-      }
-    },
-
-    // `bugs` FR-05: checked before the launch, so that a bug gone or no longer open never starts a session, nor one
+    // `bug-monitor` BR-17: checked before the launch, so that a bug gone or no longer open never starts a session, nor one
     // outside Selo Ops' own project (`bug-monitor` BR-06).
     assertFixable(id: string, projectId: string): void {
       const entry = entryById(id);

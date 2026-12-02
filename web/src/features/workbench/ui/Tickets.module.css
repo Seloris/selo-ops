@@ -615,9 +615,11 @@
   background: var(--item-bg);
   border: var(--item-border);
   border-radius: var(--item-radius);
+}
+
+/* The ticket opens; FR-150's bug is a plain line. */
+button.sessionTicket {
   cursor: pointer;
-  /* FR-150's bug is a link. */
-  text-decoration: none;
 }
 
 .sessionTicket b {
@@ -658,7 +660,7 @@
   border-radius: var(--item-radius);
 }
 
-.sessionTicket:hover,
+button.sessionTicket:hover,
 a.ticketSession:hover {
   border-color: var(--text-muted);
 }

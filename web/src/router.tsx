@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, redirect } from "react-router";
 import { AppLayout } from "./features/app/pages/AppLayout.tsx";
 
 // One lazy route per feature page, all under the shared header (app FR-03). app FR-01: the home address opens Sessions live.
@@ -22,10 +22,8 @@ export const router = createBrowserRouter([
         path: "stats",
         lazy: async () => ({ Component: (await import("./features/stats/pages/StatsPage.tsx")).StatsPage }),
       },
-      {
-        path: "bugs",
-        lazy: async () => ({ Component: (await import("./features/bugs/pages/BugsPage.tsx")).BugsPage }),
-      },
+      // app FR-01: the former bugs page's address opens Sessions live.
+      { path: "bugs", loader: () => redirect("/") },
       {
         path: "help",
         lazy: async () => ({ Component: (await import("./features/help/pages/HelpPage.tsx")).HelpPage }),

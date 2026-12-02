@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConversationMessage } from "../../sessions/data/conversation.ts";
-import { bugsNotedIn, deleteErrorText, folderErrorText, filterBugs, filterCounts, fixAvailability, fixRequestOf, fixTextOf, monitorCount, openCount, readErrorText, staleText, statusColor, statusErrorText, statusLabel, type Bug } from "./bugView.ts";
+import { bugsNotedIn, fixBlockOf, fixRequestOf, fixTextOf, monitorCount, openCount, type Bug } from "./bugView.ts";
 
 const bug = (overrides: Partial<Bug> = {}): Bug => ({
   id: "20261117-101500-1",
@@ -16,22 +16,18 @@ const bug = (overrides: Partial<Bug> = {}): Bug => ({
   fixSession: null,
   ...overrides,
 });
-describe("fixAvailability", () => {
+describe("fixBlockOf", () => {
   const project = { id: "C--code-selo-ops", folder: "C:/code/selo-ops", devAgentId: "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" };
 
-  it("is ready for an open bug while new sessions can start and Selo Ops' project has a dev agent", () => {
-    expect(fixAvailability(bug(), project, null)).toBe("ready");
+  it("is null while new sessions can start and Selo Ops' project has a dev agent", () => {
+    expect(fixBlockOf(project, null)).toBeNull();
   });
 
-  it("hides the button for a bug that is not open", () => {
-    expect(fixAvailability(bug({ status: "launched" }), project, null)).toBe("hidden");
-  });
-
-  it("gives the new session's block first, then the missing project", () => {
-    expect(fixAvailability(bug(), null, "cliOff")).toBe("cliOff");
-    expect(fixAvailability(bug(), null, "apiDown")).toBe("apiDown");
-    expect(fixAvailability(bug(), null, null)).toBe("noProject");
-    expect(fixAvailability(bug(), { ...project, devAgentId: null }, null)).toBe("noDevAgent");
+  it("gives the new session's block first, then the missing project, then the missing dev agent", () => {
+    expect(fixBlockOf(null, "cliOff")).toBe("cliOff");
+    expect(fixBlockOf(null, "apiDown")).toBe("apiDown");
+    expect(fixBlockOf(null, null)).toBe("noProject");
+    expect(fixBlockOf({ ...project, devAgentId: null }, null)).toBe("noDevAgent");
   });
 });
 
@@ -40,32 +36,6 @@ describe("fixRequestOf", () => {
     expect(fixRequestOf("/selo-flow:pilot  Garde le filtre au retour")).toBe("Garde le filtre au retour");
     expect(fixRequestOf("Garde le filtre au retour")).toBe("Garde le filtre au retour");
     expect(fixRequestOf("  /selo-flow:pilot\nGarde le filtre")).toBe("Garde le filtre");
-  });
-});
-
-describe("filterBugs and filterCounts", () => {
-  const bugs = [
-    bug({ id: "20261117-101500-1", status: "open", title: "Export CSV vide" }),
-    bug({ id: "20261117-101500-2", status: "open", evidence: "le fichier export.csv est vide" }),
-    bug({ id: "20261117-101500-3", status: "launched", description: "Le diff d'un fichier renommé" }),
-    bug({ id: "20261117-101500-4", status: "fixed" }),
-    bug({ id: "20261117-101500-5", status: "dismissed" }),
-  ];
-
-  it("counts each status and all of them", () => {
-    expect(filterCounts(bugs)).toEqual({ open: 2, launched: 1, fixed: 1, dismissed: 1, all: 5 });
-  });
-
-  it("keeps the bugs of the status chosen, or every bug for « Tous »", () => {
-    expect(filterBugs(bugs, "open", "").map((b) => b.id)).toEqual(["20261117-101500-1", "20261117-101500-2"]);
-    expect(filterBugs(bugs, "all", "")).toHaveLength(5);
-  });
-
-  it("searches the id, title, description and evidence, ignoring case and accents", () => {
-    expect(filterBugs(bugs, "all", "EXPORT").map((b) => b.id)).toEqual(["20261117-101500-1", "20261117-101500-2"]);
-    expect(filterBugs(bugs, "all", "renomme").map((b) => b.id)).toEqual(["20261117-101500-3"]);
-    expect(filterBugs(bugs, "all", "101500-4").map((b) => b.id)).toEqual(["20261117-101500-4"]);
-    expect(filterBugs(bugs, "open", "renommé")).toEqual([]);
   });
 });
 
@@ -80,49 +50,6 @@ describe("openCount and monitorCount", () => {
     expect(monitorCount(data)).toEqual({ open: 2, total: 3 });
     expect(monitorCount({ bugs: [bug({ status: "fixed" })] })).toBeNull();
     expect(monitorCount(undefined)).toBeNull();
-  });
-});
-
-describe("statusLabel and statusColor", () => {
-  it("names each status in French, each in its own colour", () => {
-    expect(["open", "launched", "fixed", "dismissed"].map((s) => statusLabel(s as Bug["status"]))).toEqual(["ouvert", "lancé", "corrigé", "écarté"]);
-    expect(new Set(["open", "launched", "fixed", "dismissed"].map((s) => statusColor(s as Bug["status"]))).size).toBe(4);
-  });
-});
-
-describe("statusErrorText", () => {
-  it("words a refused status change by its code, any other failure as unknown (FR-07)", () => {
-    expect(statusErrorText("not_found")).toBe("Statut non modifié : ce bug n’est plus dans la liste");
-    expect(statusErrorText("validation_failed")).toBe("Statut non modifié : statut invalide");
-    expect(statusErrorText("bugs_unreadable")).toBe("Statut non modifié : dossier inaccessible");
-    expect(statusErrorText("internal")).toBe("Statut non modifié : erreur inconnue");
-    expect(statusErrorText(null)).toBe("Statut non modifié : erreur inconnue");
-  });
-});
-
-describe("deleteErrorText and folderErrorText", () => {
-  it("words a refused deletion by its code, any other failure as unknown (FR-07, FR-09)", () => {
-    expect(deleteErrorText("not_found")).toBe("Bug non supprimé : ce bug n’est plus dans la liste");
-    expect(deleteErrorText("internal")).toBe("Bug non supprimé : erreur inconnue");
-  });
-
-  it("words a folder that cannot be opened by its code, any other failure as unknown (FR-07, FR-08)", () => {
-    expect(folderErrorText("bugs_folder_missing")).toBe("Dossier non ouvert : le dossier des bugs n'existe pas encore");
-    expect(folderErrorText("bugs_folder_open_failed")).toBe("Dossier non ouvert : l'explorateur de fichiers n'a pas pu démarrer");
-    expect(folderErrorText(null)).toBe("Dossier non ouvert : erreur inconnue");
-  });
-});
-
-describe("readErrorText and staleText", () => {
-  it("names the unreadable folder, any other read failure as unknown (FR-01, FR-07)", () => {
-    expect(readErrorText("bugs_unreadable", "C:/code/selo-ops/.claude/local/bugs")).toBe("Liste des bugs illisible : le dossier C:/code/selo-ops/.claude/local/bugs est inaccessible.");
-    expect(readErrorText("internal", "Something broke")).toBe("Impossible de lire les bugs : erreur inconnue");
-    expect(readErrorText(null, null)).toBe("Impossible de lire les bugs : erreur inconnue");
-  });
-
-  it("says why a refresh failed in French, the list kept", () => {
-    expect(staleText("bugs_unreadable")).toBe("Rafraîchissement impossible (dossier inaccessible) : la liste est celle de la dernière lecture");
-    expect(staleText(null)).toBe("Rafraîchissement impossible (erreur inconnue) : la liste est celle de la dernière lecture");
   });
 });
 

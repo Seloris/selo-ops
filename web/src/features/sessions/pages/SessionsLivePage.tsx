@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
 import { useCloseWorkbench, useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { fixBlockOf, fixBlockText, fixTextOf, monitorCount, type Bug } from "../../bugs/ui/bugView.ts";
@@ -261,9 +261,8 @@ export function SessionsLivePage() {
   }
   const searchRef = useRef<HTMLInputElement>(null);
   const slots = useAppHeaderSlots();
-  // sessions-live FR-100: the monitor's count of open bugs, the bugs page's query.
+  // sessions-live FR-100, FR-107, FR-150: the bug list, for the monitor's chip, its thread's fixes and a research's bugs.
   const bugs = useBugsQuery();
-  const navigate = useNavigate();
   const openWorkbench = useOpenWorkbench();
   const [toast, setToast] = useState<ToastState | null>(null);
   // sessions-live FR-22, FR-64, FR-65: the session whose archive or stop waits for the person's confirmation, with its words.
@@ -835,7 +834,7 @@ export function SessionsLivePage() {
   const launchFailed = (error: Error) =>
     showToast({ title: t("sessions.toast.failed"), hint: launchFailureText(error instanceof LaunchFailure ? error.code : null, error.message), tone: "danger" });
   // sessions-live FR-107: in the bug monitor's or an analysis session's thread, an « ouvert » bug's fix is handed to Selo
-  // Ops' dev agent, as « Lancer la correction » of « Bugs » does (`bugs` FR-05, `dev-agent` BR-10).
+  // Ops' dev agent, as `bug-monitor` BR-17 says (`dev-agent` BR-10).
   const seloOpsProject = bugs.data?.seloOpsProject ?? null;
   const handOff = useHandOffMutation(seloOpsProject?.id ?? null);
   const handBugFix = (bug: Bug, launch: DevLaunch | undefined) =>
@@ -1016,7 +1015,6 @@ export function SessionsLivePage() {
     flags,
     busyId,
     monitorBugs: monitorCount(bugs.data),
-    onOpenBugs: () => void navigate("/bugs"),
     agents: agentActions,
     landingWorksOf,
     mergeHintOf: (s) => mergeHintOf(s, sessions),

@@ -37,14 +37,13 @@ export function SessionTicket({ ticket, onOpen }: { ticket: Pick<Ticket, "id" | 
   );
 }
 
-// `sessions-live` FR-150: a bug a research noted, its type and title, under the session's ticket; a click opens it in
-// « Bugs ».
+// `sessions-live` FR-150: a bug a research noted, its type and title, under the session's ticket.
 export function SessionBug({ bug }: { bug: { id: string; title: string } }) {
   return (
-    <Link className={styles.sessionTicket} title={t("bugs.detail.openInBugs")} to={`/bugs?${new URLSearchParams({ bug: bug.id }).toString()}`}>
+    <div className={styles.sessionTicket}>
       <TypeChip type="bug" />
       <span className={styles.oneLine}>{bug.title}</span>
-    </Link>
+    </div>
   );
 }
 

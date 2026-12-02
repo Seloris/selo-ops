@@ -231,7 +231,7 @@ export function createLaunchService({
         console.error("session name not recorded:", error instanceof Error ? error.message : error);
       }
     }
-    // bugs FR-05: the bug turns « lancé » with its fix session; the session started whatever the record does.
+    // `bug-monitor` BR-09: the bug turns « lancé » with its fix session; the session started whatever the record does.
     if (input.bugId !== undefined) {
       try {
         await bugs.fixLaunched(input.bugId, { sessionId, title: input.title });

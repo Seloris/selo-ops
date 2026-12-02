@@ -12,8 +12,6 @@ export interface NavTab {
   icon?: ReactNode;
   // The icon alone, its label as its name and tooltip (app FR-03).
   isIconOnly?: boolean;
-  // A count in a small badge after the label, `title` on hover (app FR-23).
-  count?: { text: string; title: string };
 }
 
 // Links between pages; the current one stands out on a neutral fill.
@@ -29,11 +27,6 @@ export function NavTabs({ label, tabs }: { label: string; tabs: NavTab[] }) {
             <>
               {tab.icon}
               {tab.label}
-              {tab.count && (
-                <span className={styles.count} title={tab.count.title}>
-                  {tab.count.text}
-                </span>
-              )}
             </>
           );
           return (

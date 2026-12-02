@@ -13,7 +13,7 @@ import styles from "./DevLaunchButton.module.css";
 // `workbench` FR-53: a dev launch button made double: its main part launches with the defaults (`launch` undefined), its
 // chevron opens the launch settings of this launch only, reset at each opening. `isDetailsOnly`: Modèle, single commit
 // and no browser alone (an « Action suivante », sessions-live FR-149, whose command holds the lane). `isBlocked`: focusable, its reason
-// read (`bugs` FR-11), the menu shut; `disabled`: both parts disabled. `place`: an « Action suivante » (sessions-live
+// read (`sessions-live` FR-107), the menu shut; `disabled`: both parts disabled. `place`: an « Action suivante » (sessions-live
 // FR-149), launched where FR-66 says, « Modèle » held in this session.
 export function DevLaunchButton({
   label,

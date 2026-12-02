@@ -1,5 +1,5 @@
 import type { ComponentProps, Ref } from "react";
-import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { t } from "../../../shared/lib/i18n/index.ts";
 import type { Theme } from "../../../shared/lib/theme.ts";
 import type { Look } from "../data/desktop.ts";
 import { GearIcon, MoonIcon, QuestionIcon, SunIcon } from "../../../shared/ui/icons.tsx";
@@ -23,7 +23,6 @@ export function AppHeader({
   phoneUrl,
   version,
   update,
-  openBugs,
   isHelpPage,
   onHelp,
   onSettings,
@@ -45,8 +44,6 @@ export function AppHeader({
   version: { version: string; built: string | null };
   // app FR-27: the update offered beside the version, null when none.
   update: ComponentProps<typeof UpdateBadge> | null;
-  // app FR-23: the open bugs, in the « Bugs » tab's badge, none at 0.
-  openBugs: number;
   // On the help page itself, « Aide » is its current link, not a popup.
   isHelpPage: boolean;
   onHelp(): void;
@@ -78,7 +75,6 @@ export function AppHeader({
           { label: t("app.nav.projects"), to: "/projects" },
           { label: t("app.nav.deliveries"), to: "/deliveries" },
           { label: t("app.nav.stats"), to: "/stats" },
-          { label: t("app.nav.bugs"), to: "/bugs", ...(openBugs > 0 ? { count: { text: String(openBugs), title: tn("app.nav.bugsOpen", openBugs) } } : {}) },
         ]}
       />
       <div ref={startSlotRef} className={styles.slot} />

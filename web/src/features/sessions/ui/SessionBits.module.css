@@ -86,11 +86,6 @@
   background: var(--surface-2);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.bugChip:hover {
-  border-color: var(--text-muted);
 }
 
 .bugChip svg {

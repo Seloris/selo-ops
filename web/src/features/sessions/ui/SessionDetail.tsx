@@ -645,7 +645,7 @@ export function SessionDetail({
           </span>
           <OriginTag session={s} />
           {tag.isTag && <Tag>{tag.text}</Tag>}
-          <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
+          <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
         </span>
         {!recapCard && !ticket && !notedBugs && headButtons}
       </div>

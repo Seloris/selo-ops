@@ -30,8 +30,6 @@ import { useTranscribe } from "../data/useTranscribe.ts";
 import { entriesBetween, offeredUpdate } from "../data/update.ts";
 import { useAppChangelogQuery, useDesktopVersionQuery, useRunUpdateMutation } from "../data/useUpdate.ts";
 import { parseChangelog } from "../../projects/ui/changelog.ts";
-import { useBugsQuery } from "../../bugs/data/useBugsQuery.ts";
-import { openCount } from "../../bugs/ui/bugView.ts";
 import { HelpDialog } from "../../help/ui/HelpDialog.tsx";
 import { useCloseWorkbench, useOpenWorkbench } from "../../workbench/data/useOpenWorkbench.ts";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
@@ -94,8 +92,6 @@ export function AppLayout() {
   const dictation = useTranscribe();
   // app FR-22: the rebuilds left behind; a failed read keeps what was last read, the next one in 5 s.
   const pendingBuilds = usePendingBuildsQuery().data ?? [];
-  // app FR-23: the open bugs of the « Bugs » tab, read every 5 s, the page's query.
-  const bugs = useBugsQuery();
   const { pathname } = useLocation();
   // `workbench` FR-01: a project's Dashboard Projet, over whatever page is open, while the address names it; Sessions live
   // (the home address) shows it itself, in the zone of a session's detail.
@@ -238,7 +234,6 @@ export function AppLayout() {
                       onRun: () => runUpdate.mutate({ action: offered.action, runningApi: health.data?.version ?? null }),
                     }
               }
-              openBugs={openCount(bugs.data?.bugs ?? [])}
               isHelpPage={pathname === "/help"}
               onHelp={() => setHelpOpenOn(pathname)}
               onSettings={openSettings}

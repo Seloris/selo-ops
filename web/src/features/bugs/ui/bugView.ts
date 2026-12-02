@@ -1,52 +1,9 @@
 import type { components } from "../../../api/schema.d.ts";
-import { dayTime } from "../../../shared/lib/dayTime.ts";
-import { formatAge } from "../../../shared/lib/formatAge.ts";
-import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
+import { t } from "../../../shared/lib/i18n/index.ts";
 import type { ConversationMessage } from "../../sessions/data/conversation.ts";
 
 export type Bug = components["schemas"]["BugEntry"];
-type BugStatus = Bug["status"];
 type BugsResponse = components["schemas"]["BugsResponse"];
-
-export const STATUSES: BugStatus[] = ["open", "launched", "fixed", "dismissed"];
-
-// bugs FR-01: each status in its own colour, never a state colour.
-const STATUS_COLORS: Record<BugStatus, string> = {
-  open: "var(--bug-open)",
-  launched: "var(--bug-launched)",
-  fixed: "var(--bug-fixed)",
-  dismissed: "var(--bug-dismissed)",
-};
-
-// bugs FR-01: how long ago the monitor noted it.
-export const ageText = (iso: string, now: number) => formatAge(now - Date.parse(iso), { s: t("app.age.s"), min: t("app.age.min"), h: t("app.age.h"), d: t("app.age.d") });
-
-// bugs FR-02: a date of the detail, « 17 nov. à 10:15 ».
-export function dateText(iso: string, now: number): string {
-  const { day, time } = dayTime(iso, now);
-  return t("bugs.detail.at", { day, time });
-}
-
-export const statusLabel = (status: BugStatus) => t(`bugs.status.${status}`);
-export const statusColor = (status: BugStatus) => STATUS_COLORS[status];
-
-// bugs FR-04: the status filters, « Ouverts » first and chosen on opening.
-export type BugFilter = BugStatus | "all";
-export const FILTERS: BugFilter[] = [...STATUSES, "all"];
-
-export function filterCounts(bugs: Bug[]): Record<BugFilter, number> {
-  const counts = { open: 0, launched: 0, fixed: 0, dismissed: 0, all: bugs.length };
-  for (const b of bugs) counts[b.status] += 1;
-  return counts;
-}
-
-const folded = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-
-// bugs FR-04: the bugs of the filter whose id, title, description or evidence holds the search, case and accents aside.
-export function filterBugs(bugs: Bug[], filter: BugFilter, query: string): Bug[] {
-  const q = folded(query.trim());
-  return bugs.filter((b) => (filter === "all" || b.status === filter) && (q === "" || [b.id, b.title, b.description, b.evidence].some((field) => folded(field).includes(q))));
-}
 
 export const openCount = (bugs: Bug[]) => bugs.filter((b) => b.status === "open").length;
 
@@ -61,29 +18,23 @@ export function monitorCount(data: Pick<BugsResponse, "bugs"> | undefined): Moni
   return data && open > 0 ? { open, total: data.bugs.length } : null;
 }
 
-// bugs FR-05: « Lancer la correction » on an open bug only; disabled with sessions-live FR-60's reason, else while the
-// export holds no project for Selo Ops' checkout, else while that project has no dev agent to hand the fix to.
-export type FixAvailability = "hidden" | "ready" | "cliOff" | "apiDown" | "noProject" | "noDevAgent";
+// `bug-monitor` BR-17, sessions-live FR-107: why no fix can be handed now, sessions-live FR-60's reason first, then the
+// export holding no project for Selo Ops' checkout, then that project having no dev agent; null when one can.
+export type FixBlock = "cliOff" | "apiDown" | "noProject" | "noDevAgent";
 
-export function fixAvailability(bug: Pick<Bug, "status">, seloOpsProject: BugsResponse["seloOpsProject"], newSessionBlock: "cliOff" | "apiDown" | null): FixAvailability {
-  if (bug.status !== "open") return "hidden";
-  return fixBlockOf(seloOpsProject, newSessionBlock) ?? "ready";
-}
-
-// bugs FR-05, sessions-live FR-107: why no fix can be handed now, whatever the bug; null when one can.
-export function fixBlockOf(seloOpsProject: BugsResponse["seloOpsProject"], newSessionBlock: "cliOff" | "apiDown" | null): Exclude<FixAvailability, "hidden" | "ready"> | null {
+export function fixBlockOf(seloOpsProject: BugsResponse["seloOpsProject"], newSessionBlock: "cliOff" | "apiDown" | null): FixBlock | null {
   if (newSessionBlock !== null) return newSessionBlock;
   if (seloOpsProject === null) return "noProject";
   return seloOpsProject.devAgentId === null ? "noDevAgent" : null;
 }
 
-export const fixBlockText = (block: Exclude<FixAvailability, "hidden" | "ready">) =>
+export const fixBlockText = (block: FixBlock) =>
   block === "noProject" ? t("bugs.fix.noProject") : block === "noDevAgent" ? t("bugs.fix.noDevAgent") : t(`sessions.new.${block}`);
 
-// bugs FR-05: the fix prompt without its leading `/selo-flow:pilot`, which the dev agent adds with its own options.
+// `bug-monitor` BR-17: the fix prompt without its leading `/selo-flow:pilot`, which the dev agent adds with its own options.
 export const fixRequestOf = (fixPrompt: string) => fixPrompt.trim().replace(/^\/selo-flow:pilot\s+/, "");
 
-// bugs FR-05, sessions-live FR-107: what the fix is asked, the session it was found in to read first.
+// `bug-monitor` BR-17, sessions-live FR-107: what the fix is asked, the session it was found in to read first.
 export const fixTextOf = (bug: Bug) =>
   `${fixRequestOf(bug.fixPrompt)} Read the session ${bug.sessionId} it was found in through Selo Ops (its entry and its conversation), reproduce the bug first, then fix it.`;
 
@@ -108,32 +59,3 @@ export function bugsNotedIn(messages: readonly ConversationMessage[], bugs: read
   }
   return noted;
 }
-
-// bugs FR-07: every failure in the page's own words, by the problem's code, never the API's English detail.
-const STATUS_REFUSALS: Record<string, "bugs.status.notFound" | "bugs.status.invalid" | "bugs.page.folderUnreadable"> = {
-  not_found: "bugs.status.notFound",
-  validation_failed: "bugs.status.invalid",
-  bugs_unreadable: "bugs.page.folderUnreadable",
-};
-
-const FOLDER_REFUSALS: Record<string, "bugs.folder.missing" | "bugs.folder.openFailed"> = {
-  bugs_folder_missing: "bugs.folder.missing",
-  bugs_folder_open_failed: "bugs.folder.openFailed",
-};
-
-const reasonOf = (refusals: Record<string, MessageKey>, code: string | null) => t(code !== null && Object.hasOwn(refusals, code) ? refusals[code]! : "bugs.status.unknown");
-
-export const statusErrorText = (code: string | null) => t("bugs.status.failed", { message: reasonOf(STATUS_REFUSALS, code) });
-
-// bugs FR-09: a deletion refused, in the status' words for the same codes.
-export const deleteErrorText = (code: string | null) => t("bugs.delete.failed", { message: reasonOf(STATUS_REFUSALS, code) });
-
-// bugs FR-08: the folder missing or the explorer not started.
-export const folderErrorText = (code: string | null) => t("bugs.folder.failed", { message: reasonOf(FOLDER_REFUSALS, code) });
-
-// bugs FR-01: the first read's failure, the folder named when it cannot be read.
-export const readErrorText = (code: string | null, detail: string | null) =>
-  code === "bugs_unreadable" ? t("bugs.page.unreadable", { folder: detail ?? "" }) : t("bugs.page.error", { message: t("bugs.page.errorUnknown") });
-
-// bugs FR-01: a failed refresh, the list kept as last read.
-export const staleText = (code: string | null) => t("bugs.page.stale", { message: t(code === "bugs_unreadable" ? "bugs.page.folderUnreadable" : "bugs.page.errorUnknown") });

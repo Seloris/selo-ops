@@ -749,7 +749,7 @@ export const devAgentWorkBodySchema = z
   .strictObject({
     title: z.string().trim().max(NAME_MAX).optional(),
     request: z.string().trim().min(1).max(9_900),
-    // `workbench` FR-16, `bugs` FR-05, `todo` BR-04: the idea, the bug or the to-do item it was made from.
+    // `workbench` FR-16, `bug-monitor` BR-17, `todo` BR-04: the idea, the bug or the to-do item it was made from.
     origin: z
       .discriminatedUnion("kind", [
         z.strictObject({ kind: z.literal("idea"), key: z.string().regex(/^[A-Za-z0-9-]{1,100}$/) }),

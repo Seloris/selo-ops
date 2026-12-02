@@ -55,9 +55,8 @@ export interface SessionActions {
   onCopyId: (session: Session) => void;
   // sessions-live FR-42: the pins, kept by Selo Ops.
   flags: SessionFlags;
-  // sessions-live FR-100: the bug monitor's session and its open bugs, null at 0; its chip opens « Bugs ».
+  // sessions-live FR-100: the bug monitor's session and its open bugs, null at 0.
   monitorBugs: MonitorBugs | null;
-  onOpenBugs: () => void;
   // sessions-live FR-103: the agents' switch and reset, on their rows.
   agents: AgentActions;
   // sessions-live FR-156: a landing session's worktrees as its sub-rows show them; FR-157: the running landing of a work's row.
@@ -197,7 +196,7 @@ export function SessionList({
               <span className={styles.tokens}>{s.usage && <TokenCount count={totalTokens(s.usage.tokens)} />}</span>
             </span>
             <span className={styles.age}>
-              <BugCountChip session={s} monitorBugs={actions.monitorBugs} onOpenBugs={actions.onOpenBugs} />
+              <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
               {s.note && (
                 <span className={styles.noteMark} title={s.note}>
                   <NoteIcon />

@@ -36,7 +36,7 @@ export const launchSessionSchema = z
     freeSessionId: z.string().min(1).max(200).optional(),
     // sessions-live FR-61, `session` BR-37: the session's name, as its rename takes it; empty starts it unnamed.
     name: z.string().trim().max(NAME_MAX).optional(),
-    // bugs FR-05: the bug whose fix this session is; once started, the bug turns « lancé » (`bug-monitor` BR-09).
+    // `bug-monitor` BR-17: the bug whose fix this session is; once started, the bug turns « lancé » (`bug-monitor` BR-09).
     bugId: z.string().regex(BUG_ID_PATTERN).optional(),
     // `ticket` BR-06: the project's ticket this session works on; once started, the ticket records the session.
     ticketId: z.number().int().positive().optional(),

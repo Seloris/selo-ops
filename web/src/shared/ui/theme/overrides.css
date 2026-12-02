@@ -21,9 +21,9 @@
    --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
    --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
    --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
-   --hue-bugs            the bug icon of the monitor's count and the « Bugs » page (sessions-live FR-100, bugs FR-01): stone
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
    --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
-   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status on the bugs page (bugs FR-01), in its tag, its dot and its selected row's outline: coral, sky, emerald, slate; no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
    --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
    --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
    --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour

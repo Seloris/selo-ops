@@ -660,7 +660,7 @@ export function MoreIcon() {
   );
 }
 
-// A bug: the bug monitor's session (sessions-live FR-98), its count of open bugs (FR-100) and the « Bugs » page.
+// A bug: the bug monitor's session (sessions-live FR-98), and its count of open bugs (FR-100).
 export function BugIcon() {
   return (
     <svg {...iconProps}>

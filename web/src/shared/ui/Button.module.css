@@ -26,7 +26,7 @@
   transform: translate(1px, 1px);
 }
 
-/* aria-disabled: blocked but still focusable, so its reason is read (bugs FR-11). */
+/* aria-disabled: blocked but still focusable, so its reason is read (sessions-live FR-107). */
 .btn:disabled,
 .btn[aria-disabled="true"] {
   opacity: 0.55;

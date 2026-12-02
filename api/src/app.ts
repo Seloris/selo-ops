@@ -109,7 +109,7 @@ export interface AppContext {
   usageReader: UsageReader;
   // Reads a claude.ai artifact's headers (sessions-live FR-146): fetch in the server, a fake in the tests and the demo.
   artifactFetch: typeof globalThis.fetch;
-  // Opens the bug list's folder (`bugs` FR-08): the system's file explorer in the server, a fake in the tests and the demo.
+  // Opens the bug list's folder (`workbench` FR-06): the system's file explorer in the server, a fake in the tests and the demo.
   folderOpener: FolderOpener;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
   replyStopPoll?: { intervalMs: number; attempts: number };
@@ -218,7 +218,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   });
   app.use(settingsRoutes({ settings }));
   app.use(dictationRoutes({ dictation: createDictationService({ appSettings, transcriber }) }));
-  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, folderOpener, clock });
+  const bugs = createBugService({ bugsDir: bugMonitor.bugsDir, root: bugMonitor.root, appSettings, projects, clock });
   // `session` BR-68: the quota guard of every start and of the ticks' sends.
   const usage = createUsageService({ reader: usageReader, clock, threshold: async () => quotaThresholdOf(await appSettings.read(QUOTA_THRESHOLD_KEY)) });
   const isQuotaHeld = async () => (await usage.hold()) !== null;

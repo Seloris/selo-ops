@@ -2,8 +2,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Bug } from "../features/bugs/bugs.schema.js";
 
-// `bugs` FR-01 to FR-06: the bug monitor's list, one of each case the page shows: open with a project, open without one,
-// launched, fixed and dismissed, and a malformed file named above the list; found in sessions the demo lists, so that their
+// `bug-monitor` BR-06, BR-09: the bug monitor's list, one of each case: open with a project, open without one,
+// launched, fixed and dismissed, and a malformed file; found in sessions the demo lists, so that their
 // link opens one.
 // Returns the ids written, in the list's order (open, open, launched, fixed, dismissed).
 export function seedBugs(bugsDir: string, root: string, at: (secondsAgo: number) => string): string[] {

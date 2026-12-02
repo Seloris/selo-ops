@@ -14,9 +14,8 @@ const projectsQuery = {
   },
 };
 
-// `enabled`: a page that reads it only while it needs it (bugs FR-05).
-export function useProjectsQuery({ enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery({ ...projectsQuery, enabled, refetchInterval: REFRESH_MS });
+export function useProjectsQuery() {
+  return useQuery({ ...projectsQuery, refetchInterval: REFRESH_MS });
 }
 
 // sessions-live FR-66: the projects read once, when an « Action suivante » starts a new session, from the cache when fresh.

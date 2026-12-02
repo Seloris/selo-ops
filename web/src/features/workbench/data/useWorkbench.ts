@@ -117,7 +117,7 @@ export function useIdeasQuery(projectId: string) {
   });
 }
 
-// `dev-agent` BR-10, `workbench` FR-16, `bugs` FR-05: a work handed to the project's dev agent; none while no project is known.
+// `dev-agent` BR-10, `workbench` FR-16, `bug-monitor` BR-17: a work handed to the project's dev agent; none while no project is known.
 export function useHandOffMutation(projectId: string | null) {
   return useMutation({
     mutationFn: async (work: components["schemas"]["DevAgentWork"]) => {

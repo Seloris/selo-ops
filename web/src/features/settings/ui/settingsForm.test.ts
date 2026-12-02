@@ -160,7 +160,7 @@ describe("changesOf", () => {
 
   it("words « Moniteur de bugs : écoute des sessions » as the listening it is (app FR-13, `bug-monitor` BR-03)", () => {
     expect(t("settings.bugMonitor.label")).toBe("Moniteur de bugs : écoute des sessions");
-    expect(t("settings.bugMonitor.desc")).toBe("Le moniteur de bugs analyse chaque session « Job done » et note les bugs trouvés dans « Bugs » ; éteint, il ne fait rien.");
+    expect(t("settings.bugMonitor.desc")).toBe("Le moniteur de bugs analyse chaque session « Job done » et note les bugs trouvés ; éteint, il ne fait rien.");
   });
 
   it("saves « Modèle des sessions » and « Modèle des orchestrateurs », « Selon Claude Code » as null (app FR-13)", () => {

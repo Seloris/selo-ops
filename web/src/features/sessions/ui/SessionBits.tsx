@@ -156,22 +156,12 @@ export function NoteText({ note }: { note: string }) {
   );
 }
 
-// sessions-live FR-100: the bug monitor's session's count of open bugs, its totals on hover; a click opens « Bugs », not
-// the session (a span: the row is a button already; the « Bugs » tab's badge is the keyboard's way there).
-export function BugCountChip({ session, monitorBugs, onOpenBugs }: { session: Session; monitorBugs: MonitorBugs | null; onOpenBugs: () => void }) {
+// sessions-live FR-100: the bug monitor's session's count of open bugs, its totals on hover.
+export function BugCountChip({ session, monitorBugs }: { session: Session; monitorBugs: MonitorBugs | null }) {
   if (monitorBugs === null || !session.isBugMonitor) return null;
   const label = `${tn("bugs.chip.open", monitorBugs.open)} · ${tn("bugs.chip.total", monitorBugs.total)}`;
   return (
-    <span
-      role="link"
-      className={styles.bugChip}
-      title={label}
-      aria-label={label}
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpenBugs();
-      }}
-    >
+    <span className={styles.bugChip} title={label} aria-label={label}>
       <BugIcon />
       {monitorBugs.open}
     </span>

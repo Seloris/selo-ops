@@ -1,6 +1,6 @@
 import { spawn as nodeSpawn } from "node:child_process";
 
-// Opens a folder in this machine's file explorer (`bugs` FR-08): the system's in the server, a fake in the tests and the demo.
+// Opens a folder in this machine's file explorer (`workbench` FR-06): the system's in the server, a fake in the tests and the demo.
 export type FolderOpener = (folder: string) => Promise<void>;
 
 type Spawn = (command: string, args: string[], options: { detached: boolean; stdio: "ignore" }) => {

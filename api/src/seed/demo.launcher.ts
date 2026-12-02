@@ -56,7 +56,7 @@ export function createDemoTranscriber(): Transcriber {
   return { transcribe: () => new Promise((resolve) => setTimeout(() => resolve(DEMO_TRANSCRIPTION), DEMO_TRANSCRIBE_DELAY_MS)) };
 }
 
-// `bugs` FR-08: the demo never opens a window on the machine.
+// `workbench` FR-06: the demo never opens a window on the machine.
 export const demoFolderOpener: FolderOpener = () => Promise.resolve();
 
 export function createDemoStopper(delayMs = DEMO_STOP_DELAY_MS): SessionStopper {

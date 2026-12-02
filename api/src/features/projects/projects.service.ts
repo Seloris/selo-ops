@@ -315,7 +315,7 @@ export function createProjectService({
         throw new AppError(500, "landing_remove_failed", error instanceof Error ? error.message : String(error));
       }
     },
-    // `workbench` FR-06: the entry's worktree folder, as `bugs` FR-08 opens the bug list's; the entry's path is the file's
+    // `workbench` FR-06: the entry's worktree folder; the entry's path is the file's
     // word, so only a folder git records as that worktree is opened: Explorer would run a file with its handler.
     openWorktree: async (id: string, worktree: string): Promise<void> => {
       const { entry } = entryOf(id, worktree);

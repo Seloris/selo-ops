@@ -26,20 +26,18 @@ export const bugSchema = z
 // `bug-monitor` BR-09: the fix session started from « Lancer la correction », kept in Selo Ops' own data.
 export const bugFixSessionSchema = z.object({ sessionId: z.string(), title: z.string(), launchedAt: z.iso.datetime({ offset: true }) });
 
-// `bugs` FR-01, FR-03 to FR-05: the list newest first with each bug's fix session, the files skipped, the CLI mode a
+// `bug-monitor` BR-09, BR-17: the list newest first with each bug's fix session, the files skipped, the CLI mode a
 // fix needs and Selo Ops' own project (where fixes run).
 export const bugsResponseSchema = z
   .object({
     bugs: z.array(bugSchema.extend({ fixSession: bugFixSessionSchema.nullable() }).meta({ id: "BugEntry" })),
     skippedFiles: z.array(z.string()),
     isCliLaunchOn: z.boolean(),
-    // `bugs` FR-05: its dev agent (`dev-agent` BR-10), which every fix is handed to; null when none is recorded.
+    // `bug-monitor` BR-17: its dev agent (`dev-agent` BR-10), which every fix is handed to; null when none is recorded.
     seloOpsProject: z.object({ id: z.string(), folder: z.string(), devAgentId: z.string().nullable() }).nullable(),
   })
   .meta({ id: "BugsResponse" });
 
-export const bugParamsSchema = z.object({ id: z.string().regex(BUG_ID_PATTERN) });
-export const bugStatusBodySchema = z.strictObject({ status: bugStatusSchema });
 export type Bug = z.infer<typeof bugSchema>;
 export type BugStatus = z.infer<typeof bugStatusSchema>;
 export type BugFixSession = z.infer<typeof bugFixSessionSchema>;
@@ -54,40 +52,5 @@ registry.registerPath({
   responses: {
     200: { description: "The bugs", content: { "application/json": { schema: bugsResponseSchema } } },
     503: problem("The bug list's folder exists but cannot be read (bugs_unreadable), the folder as the detail"),
-  },
-});
-
-registry.registerPath({
-  method: "patch",
-  path: "/v1/bugs/{id}",
-  summary: "Sets a bug's status by hand: only its status and its date of last change are rewritten",
-  request: { params: bugParamsSchema, body: { content: { "application/json": { schema: bugStatusBodySchema } } } },
-  responses: {
-    200: { description: "The bug, its status set", content: { "application/json": { schema: bugSchema } } },
-    400: problem("The id is not a bug id, or the status is not one of the four"),
-    404: problem("No such bug in the list"),
-  },
-});
-
-registry.registerPath({
-  method: "delete",
-  path: "/v1/bugs/{id}",
-  summary: "Deletes a bug for good: its entry's file and the fix session Selo Ops kept for it",
-  request: { params: bugParamsSchema },
-  responses: {
-    204: { description: "The bug deleted" },
-    400: problem("The id is not a bug id"),
-    404: problem("No such bug in the list"),
-  },
-});
-
-registry.registerPath({
-  method: "post",
-  path: "/v1/bugs/open-folder",
-  summary: "Opens the bug list's folder in the file explorer of the machine the API runs on",
-  responses: {
-    204: { description: "The explorer started on the folder" },
-    409: problem("The bug list's folder does not exist yet (bugs_folder_missing)"),
-    502: problem("The file explorer could not be started (bugs_folder_open_failed)"),
   },
 });

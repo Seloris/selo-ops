@@ -108,7 +108,7 @@ export function createDevAgents({
       return { sessionId: await startOnce(projectId) };
     },
 
-    // BR-10, `workbench` FR-16, `bugs` FR-05: an idea or a bug's fix handed to the project's dev agent, which starts it as
+    // BR-10, `workbench` FR-16, `bug-monitor` BR-17: an idea or a bug's fix handed to the project's dev agent, which starts it as
     // its child; a bug's fix once while its event waits unsent.
     async handOff(projectId: string, input: DevAgentWork): Promise<{ devAgentId: string }> {
       projects.rootOf(projectId);

@@ -163,7 +163,7 @@
   background: var(--entry-color);
 }
 
-/* bugs FR-05: the fix session started for a « lancé » bug. */
+/* `bug-monitor` BR-09: the fix session started for a « lancé » bug. */
 .launched {
   display: flex;
   align-items: center;
