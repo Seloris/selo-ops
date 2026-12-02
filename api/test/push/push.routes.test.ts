@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { notifications, pushDevices } from "../../src/features/push/push.table.js";
 import { notificationsSchema, notifyChoiceSchema, pushKeySchema } from "../../src/features/push/push.schema.js";
 import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
-import { createSessionLandingRepository } from "../../src/features/sessions/sessions.repository.js";
+import { createSessionLandingRepository, createSessionParentRepository } from "../../src/features/sessions/sessions.repository.js";
 import { appSettings } from "../../src/features/settings/settings.table.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildProjectFile, buildRun, buildSessionFile } from "../factories.js";
@@ -232,6 +232,56 @@ describe("web push", () => {
 
       // Assert
       expect(ctx.pushes.map((p) => p.payload.title)).toEqual(["Commit à valider · ledger-api"]);
+    });
+
+    // `session` BR-70: a reply's resume reads « En cours », then its run's state again when its prompt never shows.
+    it("raises nothing again for a session back in its state after a reply, once for its new run", async () => {
+      // Arrange
+      await choose({ states: ["job-done"] });
+      await register(PHONE);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      const run = buildRun({ phase: "job-done" });
+      const file = buildSessionFile({ current: run });
+      ctx.seed.session(file);
+      const watch = ctx.watch();
+      await watch.tick();
+      const reply = () => request(ctx.app).post(`/v1/sessions/${file.sessionId}/reply`).send({ prompt: "Continue", runId: run.id }).expect(204);
+
+      // Act
+      await reply();
+      await watch.tick();
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+      await watch.tick();
+      const onceBack = ctx.pushes.length;
+      await reply();
+      await watch.tick();
+      const next = buildRun({ phase: "job-done" });
+      ctx.seed.session({ ...file, current: next, runs: [next, run] });
+      await watch.tick();
+
+      // Assert
+      expect(onceBack).toBe(0);
+      expect(ctx.pushes).toHaveLength(1);
+    });
+
+    it("raises nothing for a session its first tick read while a reply resumed it, nor for its parent", async () => {
+      // Arrange
+      await choose({ states: ["job-done"] });
+      await register(PHONE);
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: true } }).expect(200);
+      const file = seedSession("job-done");
+      const parent = seedSession("job-done");
+      await createSessionParentRepository(ctx.db).save({ sessionId: file.sessionId, parentId: parent.sessionId, how: "named", linkedAt: ctx.clock.now() });
+      await request(ctx.app).post(`/v1/sessions/${file.sessionId}/reply`).send({ prompt: "Continue", runId: file.current!.id }).expect(204);
+      const watch = ctx.watch();
+      await watch.tick();
+
+      // Act
+      ctx.clock.set(new Date(ctx.clock.now().getTime() + 2 * 60_000));
+      await watch.tick();
+
+      // Assert
+      expect(ctx.pushes).toEqual([]);
     });
 
     it("raises nothing on its first tick, for a session already in a checked state", async () => {

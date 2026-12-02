@@ -1,12 +1,12 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LaunchError } from "../../src/features/launches/launches.launcher.js";
-import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
+import { createSessionLinkRepository, createSessionParentRepository, createSessionStopRepository } from "../../src/features/sessions/sessions.repository.js";
 import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
 import { StopError } from "../../src/features/sessions/sessions.stopper.js";
 import { sessionLinks, sessionStops } from "../../src/features/sessions/sessions.table.js";
 import { sessionsListSchema, type Session } from "../../src/features/sessions/sessions.schema.js";
-import type { ExportRun } from "../../src/features/sessions/sessions.export.js";
+import type { ExportRun, SessionFile } from "../../src/features/sessions/sessions.export.js";
 import { attachmentSchema } from "../../src/features/attachments/attachments.schema.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildPendingFile, buildRun, buildRunUsage, buildRunningStatusFile, buildTokens, buildSessionFile } from "../factories.js";
@@ -505,6 +505,164 @@ describe("POST /v1/sessions/:id/reply", () => {
     expect(order).toEqual(["stop", "ended", "resume"]);
   });
 
+  // `session` BR-70: what Claude Code and the selo-feed hooks write around a reply: the stop ends the process (its close ok
+  // after a JOB DONE), the resume starts a new one (live), its prompt opens the new run.
+  describe("the session and its sub-sessions while a reply stops and resumes it", () => {
+    const CLOSED: Partial<SessionFile> = { status: "ended", close: { ok: true, blockers: [] } };
+    const listed = async () => sessionsListSchema.parse((await request(ctx.app).get("/v1/sessions")).body).sessions;
+    const one = async (id: string) => (await listed()).find((s) => s.id === id);
+    const answerStopped = (then: () => void) =>
+      ctx.answerStop(() => {
+        ctx.clearStatus();
+        then();
+        return Promise.resolve();
+      });
+    // A resume the test settles, and the moment it was asked.
+    const heldResume = () => {
+      let settle: { resolve: (job: { id: string; sessionId: string }) => void; reject: (error: Error) => void } | undefined;
+      const asked = new Promise<void>((isAsked) => {
+        ctx.answerResume(
+          () =>
+            new Promise((resolve, reject) => {
+              settle = { resolve, reject };
+              isAsked();
+            }),
+        );
+      });
+      return { asked, resolve: (id: string) => settle?.resolve({ id: NEW_JOB_ID, sessionId: id }), reject: (error: Error) => settle?.reject(error) };
+    };
+
+    it("keeps an orchestrator listed « En cours », its sub-sessions under it at every depth, until its new run shows", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle("job-done");
+      const [child, grandchild] = [buildSessionFile(), buildSessionFile()];
+      ctx.seed.session(child);
+      ctx.seed.session(grandchild);
+      const parents = createSessionParentRepository(ctx.db);
+      await parents.save({ sessionId: child.sessionId, parentId: file.sessionId, how: "embedded", linkedAt: ctx.clock.now() });
+      await parents.save({ sessionId: grandchild.sessionId, parentId: child.sessionId, how: "embedded", linkedAt: ctx.clock.now() });
+      seedRunning(file.sessionId);
+      answerStopped(() => ctx.seed.session({ ...file, ...CLOSED }));
+      const resume = heldResume();
+      const tree = async () => (await listed()).map((s) => ({ id: s.id, parentId: s.parentId, state: s.state, isClosed: s.isClosed })).sort((a, b) => a.id.localeCompare(b.id));
+      const expected = [
+        { id: file.sessionId, parentId: null, state: "working", isClosed: false },
+        { id: child.sessionId, parentId: file.sessionId, state: "working", isClosed: false },
+        { id: grandchild.sessionId, parentId: child.sessionId, state: "working", isClosed: false },
+      ].sort((a, b) => a.id.localeCompare(b.id));
+
+      // Act
+      const sent = reply(file.sessionId, { prompt: "Continue", runId: run.id }).then((res) => res.status);
+      await resume.asked;
+      const whileResuming = await tree();
+      resume.resolve(file.sessionId);
+      const status = await sent;
+      const onceResumed = await tree();
+      ctx.seed.session({ ...file, status: "live" });
+      const onceLive = await tree();
+      const next = buildRun({ phase: "turn-ended" });
+      ctx.seed.session({ ...file, current: next, runs: [next, run] });
+      const onceRun = await one(file.sessionId);
+
+      // Assert
+      expect(status).toBe(204);
+      expect(whileResuming).toEqual(expected);
+      expect(onceResumed).toEqual(expected);
+      expect(onceLive).toEqual(expected);
+      expect(onceRun).toMatchObject({ runId: next.id, isClosed: false, state: "turn-ended", replyBlock: null });
+    });
+
+    it("gives the session back its real state, and the error, when the resume fails", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle("job-done", { ...CLOSED, root: ctx.code.folder("ledger-api") });
+      const resume = heldResume();
+
+      // Act
+      const sent = reply(file.sessionId, { prompt: "Continue", runId: run.id }).then((res) => res);
+      await resume.asked;
+      const whileResuming = await one(file.sessionId);
+      resume.reject(new LaunchError("launch-failed", "Not logged in"));
+      const res = await sent;
+
+      // Assert
+      expect(whileResuming).toMatchObject({ state: "working", isClosed: false, canReply: false, replyBlock: "replied" });
+      expect(res.body as ProblemDetails).toMatchObject({ code: "reply_failed", detail: "Not logged in" });
+      expect(await one(file.sessionId)).toMatchObject({ state: "job-done", isClosed: true, canReply: true });
+    });
+
+    it("gives the real state back to one stopped, opened elsewhere, ended on an error or archived since its reply", async () => {
+      // Arrange
+      await turnCliOn();
+      const { file, run } = await seedIdle("turn-ended");
+      await reply(file.sessionId, { prompt: "Continue", runId: run.id }).expect(204);
+      const at = ctx.clock.now().getTime();
+      const stops = createSessionStopRepository(ctx.db);
+      const stopAt = (ms: number) => stops.save({ sessionId: file.sessionId, runId: run.id, stoppedAt: new Date(ms), isBeforeReply: false, reason: null });
+
+      // Act
+      const replied = await one(file.sessionId);
+      await stopAt(at + 1_000);
+      const stopped = await one(file.sessionId);
+      await stopAt(at - 1_000);
+      const stoppedBefore = await one(file.sessionId);
+      seedRunning(file.sessionId, { kind: "interactive", jobId: null });
+      const held = await one(file.sessionId);
+      ctx.clearStatus();
+      const failed = { ...run, phase: "stopped" as const, error: "API error", updatedAt: new Date(at + 1_000).toISOString() };
+      ctx.seed.session({ ...file, current: failed, runs: [failed] });
+      const onError = await one(file.sessionId);
+      ctx.seed.session(file);
+      await request(ctx.app).put(`/v1/sessions/${file.sessionId}/archive`).expect(204);
+      const archived = await one(file.sessionId);
+
+      // Assert
+      expect(replied).toMatchObject({ state: "working" });
+      expect(stopped).toMatchObject({ state: "stopped", isStopped: true });
+      expect(stoppedBefore).toMatchObject({ state: "working", isStopped: false });
+      expect(held).toMatchObject({ state: "stopped", replyBlock: "held" });
+      expect(onError).toMatchObject({ state: "stopped" });
+      expect(archived).toMatchObject({ isArchived: true, state: "stopped" });
+    });
+
+    it("shows no commit to validate while it resumes, its reply's reason kept with the CLI mode off", async () => {
+      // Arrange
+      await turnCliOn();
+      const run = buildRun({ phase: "awaiting-commit", pendingCommit: { subject: "fix(home): keep the filter", body: "" } });
+      const { file } = await seedIdle("awaiting-commit", { current: run, close: { ok: false, blockers: ["pending-commit", "dirty-files"] } });
+      await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id }).expect(204);
+
+      // Act
+      await request(ctx.app).patch("/v1/settings").send({ seloOps: { cliLaunch: false } }).expect(200);
+      const session = (await request(ctx.app).get(`/v1/sessions/${file.sessionId}`)).body as Session;
+
+      // Assert
+      expect(session).toMatchObject({ state: "working", replyBlock: "replied", pendingCommit: null, blockers: ["dirty-files"] });
+    });
+
+    it("keeps a session outside selo listed while its process is stopped and resumed", async () => {
+      // Arrange
+      await turnCliOn();
+      const status = buildRunningStatusFile({ kind: "bg", jobId: JOB_ID, status: "idle", cwd: ctx.code.folder("outside") });
+      ctx.seed.running(status);
+      const before = await only();
+      answerStopped(() => undefined);
+      const resume = heldResume();
+
+      // Act
+      const sent = reply(status.sessionId, { prompt: "Continue", runId: before.runId }).then((res) => res.status);
+      await resume.asked;
+      const whileResuming = await listed();
+      resume.reject(new LaunchError("launch-failed", "Not logged in"));
+      await sent;
+
+      // Assert
+      expect(whileResuming).toMatchObject([{ id: status.sessionId, projectId: before.projectId, state: "working", isClosed: false, replyBlock: "replied" }]);
+      expect(await listed()).toEqual([]);
+    });
+  });
+
   it("returns 504 stop_not_landed and resumes nothing when the process outlives the stop", async () => {
     // Arrange
     await turnCliOn();
@@ -684,7 +842,7 @@ describe("POST /v1/sessions/:id/reply", () => {
 
     // Act: the export goes on with the same run, which ends in « Job done ».
     const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
-    ctx.seed.session({ ...file, current: { ...run, phase: "job-done" } });
+    ctx.seed.session({ ...file, current: { ...run, phase: "job-done", updatedAt: new Date(ctx.clock.now().getTime() + 1_000).toISOString() } });
 
     // Assert
     expect(res.status).toBe(204);
@@ -707,7 +865,7 @@ describe("POST /v1/sessions/:id/reply", () => {
 
     // Act
     const res = await reply(file.sessionId, { prompt: "Oui, commit", runId: run.id });
-    ctx.seed.session({ ...file, current: { ...run, phase: "job-done" } });
+    ctx.seed.session({ ...file, current: { ...run, phase: "job-done", updatedAt: new Date(ctx.clock.now().getTime() + 1_000).toISOString() } });
 
     // Assert
     expect(res.status).toBe(204);

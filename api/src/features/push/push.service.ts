@@ -103,6 +103,9 @@ const payloadOf = (n: NewNotification) =>
     url: `/?session=${encodeURIComponent(n.sessionId)}`,
   });
 
+// `session` BR-70: a reply stops and resumes the session, its new run not shown yet.
+const isResuming = (s: Session) => s.state === "working" && s.replyBlock === "replied";
+
 export function createPushService({
   appSettings,
   devices,
@@ -166,6 +169,8 @@ export function createPushService({
       let previousShown = new Map<string, ShownState>();
       // app FR-35, `session` BR-61: each session's state while it asks the person something not marked read, else null.
       let previousAsking: Map<string, ShownState | null> | null = null;
+      // `session` BR-70: the run each session being resumed by a reply showed.
+      const resumedRuns = new Map<string, string>();
       return {
         async tick(list: SessionsResponse): Promise<Session[]> {
           const raisedIds = new Set<string>();
@@ -185,9 +190,24 @@ export function createPushService({
       };
       async function raiseOf(list: SessionsResponse, raisedIds: Set<string>): Promise<Session[]> {
         // A closed session is followed too: a child that ends its job and its process within a tick is still done.
-        const seen = list.sessions.filter((s) => !s.isArchived);
+        // One a reply is resuming keeps its last state (`session` BR-70), so that a failed resume raises nothing again.
+        const seen = list.sessions.filter((s) => !s.isArchived && !isResuming(s));
         const before = previous;
         const shownBefore = previousShown;
+        // Its new run, over within one tick, still worked since; one the baseline read while it resumed has its state as baseline.
+        // shortcut: an answer that goes on in the same run and ends in the same state within one tick raises nothing; compare the run's last write if it bites.
+        for (const s of seen) {
+          const resumedRun = resumedRuns.get(s.id);
+          if (before !== null && resumedRun !== undefined && resumedRun !== s.runId) {
+            before.set(s.id, "working");
+            shownBefore.set(s.id, "working");
+          } else if (before !== null && resumedRun !== undefined && !before.has(s.id)) {
+            before.set(s.id, s.state);
+            shownBefore.set(s.id, shownStateOf(s));
+          }
+          resumedRuns.delete(s.id);
+        }
+        for (const s of list.sessions) if (isResuming(s)) resumedRuns.set(s.id, s.runId);
         // Merged, never replaced: a session missing from one read (a file locked for a moment) keeps its last state.
         previous = new Map([...(before ?? []), ...seen.map((s): [string, SessionState] => [s.id, s.state])]);
         const shownOf = new Map(seen.map((s): [string, ShownState] => [s.id, shownStateOf(s)]));

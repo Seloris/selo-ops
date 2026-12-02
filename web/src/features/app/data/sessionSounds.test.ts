@@ -45,6 +45,18 @@ describe("soundEventOf", () => {
 });
 
 describe("soundsOf", () => {
+  it("rings nothing again for a session a reply was resuming, back in its state (`session` BR-70)", () => {
+    // Arrange
+    const first = soundsOf(null, [session("a", "job-done")]);
+
+    // Act
+    const resuming = soundsOf(first.seen, [session("a", "working", { replyBlock: "replied" })]);
+    const back = soundsOf(resuming.seen, [session("a", "job-done")]);
+
+    // Assert
+    expect([...resuming.raised, ...back.raised]).toEqual([]);
+  });
+
   it("rings nothing on the first read, then once per change into an event", () => {
     // Arrange
     const first = soundsOf(null, [session("a", "awaiting-answer"), session("b", "working")]);

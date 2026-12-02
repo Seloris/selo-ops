@@ -1,5 +1,5 @@
 import type { SoundId, SoundSettings } from "../../../shared/lib/sounds.ts";
-import { isAlwaysPinned, isClosedToValidate, isOpen, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
+import { isAlwaysPinned, isClosedToValidate, isOpen, isResuming, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
 
 // app FR-33: which sessions ring, and with which event. Pure: no React, no audio.
 
@@ -27,7 +27,7 @@ export type SeenEvents = Map<string, SoundEvent | null>;
 // nothing; then a session rings once when it enters one of the three events: a move between two states of the same event
 // (a question, then a permission) rings no more, and a session marked read rings again only for a later ask.
 export function soundsOf(previous: SeenEvents | null, sessions: Session[]): { seen: SeenEvents; raised: { session: Session; event: SoundEvent }[] } {
-  const listed = sessions.filter((s) => isOpen(s) || isClosedToValidate(s));
+  const listed = sessions.filter((s) => (isOpen(s) || isClosedToValidate(s)) && !isResuming(s));
   const events = new Map(listed.map((s): [string, SoundEvent | null] => [s.id, soundEventOf(s)]));
   // Merged, never replaced: a session missing from one read keeps its last event.
   const seen: SeenEvents = new Map([...(previous ?? []), ...events]);

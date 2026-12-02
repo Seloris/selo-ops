@@ -299,6 +299,9 @@ export const DEAD_RUN_MS = 10 * 60_000;
 // `session` BR-03: how long an ended CLI session whose close was refused stays open after its last activity.
 const REFUSED_CLOSE_OPEN_MS = 7 * 24 * 60 * 60_000;
 
+// What the export, a status file or a launch gives of a session; the list adds the rest.
+type ListedSession = Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>;
+
 function toSession(
   file: SessionFile,
   current: ExportRun,
@@ -326,7 +329,7 @@ function toSession(
   isRelayAnswered = false,
   // `session` BR-28: the folder of a closed session exists, asked only when nothing else refuses the reply.
   isFolderPresent: () => boolean = () => false,
-): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
+): ListedSession {
   // An archive covers the run it was made on: a new run brings the session back (`session` BR-09).
   const isArchived = archive !== undefined && archive.runId === current.id;
   const ownProject = projectFiles.find((p) => norm(p.root) === norm(file.root));
@@ -470,7 +473,7 @@ const projectIdOfOutside = (outside: OutsideSession) => outside.git?.repo ?? out
 // `session` BR-09: the last person prompt starts a run; before any, the process's start does.
 const runIdOf = (outside: OutsideSession) => outside.transcript?.runKey ?? `started:${outside.status.startedAt}`;
 
-function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
+function toOutsideSession(outside: OutsideSession, archive: SessionArchive | undefined, stop: SessionStop | undefined, isReplied: boolean): ListedSession {
   const { status, transcript } = outside;
   const isArchived = archive !== undefined && archive.runId === runIdOf(outside);
   const isStopped = isShownStoppedOn(stop, runIdOf(outside));
@@ -555,7 +558,7 @@ const isLaunchLive = (launch: SessionLaunch, now: number) => now - launch.launch
 
 // `session` BR-36: its launch's project, folder, request and origin, nothing the export gives; a screen and a stop
 // through its launch's job id.
-function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields> {
+function toLaunchedSession(launch: SessionLaunch, projectFiles: ProjectFile[], now: number): ListedSession {
   const project = projectFiles.find((p) => norm(p.root) === norm(launch.folder));
   const launchedAt = launch.launchedAt.toISOString();
   return {
@@ -821,6 +824,11 @@ export function createSessionService({
   // `session` BR-28: one reply at a time per session, as one stop, and one per run: a second one would stop the process
   // the first one resumed, the export still showing the run it answered until the new one starts.
   const replying = new Set<string>();
+  // `session` BR-70: the replies between their stop and their resume, read as the run's guard meanwhile; in memory as
+  // `replying`, a restart ends the request with it.
+  const resuming = new Map<string, RepliedRuns[string]>();
+  // `session` BR-70: the sessions outside selo last listed: one a reply stops has no status file until its resume writes one.
+  let outsideSeen: OutsideSession[] = [];
   const readRepliedRuns = async (): Promise<RepliedRuns> => repliedRunsSchema.safeParse(await appSettings.read(REPLIED_RUNS_KEY)).data ?? {};
   // A guard whose hold lapsed is dropped at each write; a copy's stays, it holds its run for good.
   const updateRepliedRuns = storeOf<RepliedRuns>(appSettings, REPLIED_RUNS_KEY, repliedRunsSchema, {});
@@ -867,7 +875,9 @@ export function createSessionService({
       const projects = [...presentProjects, ...goneProjects];
       const now = clock.now().getTime();
       const reads: AttentionReads = { stamps: await readSetOf("stamps"), proposals: await readSetOf("proposals"), runs: await readSetOf("runs") };
-      const repliedRuns = await readRepliedRuns();
+      // Taken before the guards are read: a reply whose resume just went is in one or the other.
+      const resumingNow = new Map(resuming);
+      const repliedRuns = { ...(await readRepliedRuns()), ...Object.fromEntries(resumingNow) };
       const pendingOf = new Map<string, PendingFile[]>();
       for (const wait of [...pending].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) pendingOf.set(wait.sessionId, [...(pendingOf.get(wait.sessionId) ?? []), wait]);
       // A session with no run yet holds no request: nothing to show.
@@ -878,7 +888,12 @@ export function createSessionService({
       // Every file of the export, run or not, keeps its session out of those outside selo (`session` BR-12).
       const open = withRun.filter(({ file }) => file.status !== "ended").map(({ file: { sessionId, root, rootKey } }) => ({ sessionId, root, rootKey }));
       const closedAt = new Map(withRun.filter(({ file }) => file.status === "ended").map(({ file }) => [file.sessionId, Date.parse(file.writtenAt)]));
-      const { outside, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground } = outsideSessions.read({ exported: await exportedIds(sessions, deletedSessionIds), open, closedAt, now: clock.now().getTime() });
+      const exported = await exportedIds(sessions, deletedSessionIds);
+      const { outside: running, permissionWaits, answerWaits, idleSince, heldElsewhere, inBackground } = outsideSessions.read({ exported, open, closedAt, now: clock.now().getTime() });
+      const isResumingOutside = ({ status: { sessionId } }: OutsideSession, runId: string) =>
+        !exported.has(sessionId) && !running.some((o) => o.status.sessionId === sessionId) && repliedRuns[sessionId]?.isCopy === false && isRepliedTo(repliedRuns[sessionId], runId);
+      const outside = [...running, ...outsideSeen.filter((o) => isResumingOutside(o, runIdOf(o)))];
+      outsideSeen = outside;
       const byId = new Map((await archives.list()).map((a) => [a.sessionId, a]));
       const stopOf = new Map((await stops.list()).map((s) => [s.sessionId, s]));
       const noteOf = new Map((await notes.list()).map((n) => [n.sessionId, n.text]));
@@ -960,11 +975,27 @@ export function createSessionService({
       const isCliOn = await appSettings.isCliLaunch();
       // `dev-agent` BR-13: an agent's `claude --bg` process ends between turns; its session stays open until archived.
       const isClosedOf = (session: Pick<Session, "id" | "isClosed" | "isArchived">) => session.isClosed && (session.isArchived || (session.id !== bugMonitorId && !devAgentIds.has(session.id)));
-      const withNote =(session: Omit<Session, "note" | "name" | "parentId" | "isOrchestrator" | "isBugMonitor" | "isDevAgent" | "isResearch" | "isRecette" | "pendingProposals" | "attention" | "slot" | "worktreeState" | "autoCompactWindow" | LandingFields | FollowFields>): Session => ({
+      // `session` BR-70: the own state of each session shown as resuming, which its parent's still follows (BR-44, BR-48).
+      const resumingStates = new Map<string, Session["state"]>();
+      const ownStateOf = (s: Session) => resumingStates.get(s.id) ?? s.state;
+      // `session` BR-70: a session a reply stops and resumes is open and « En cours » until its run moves on; not one archived,
+      // held elsewhere or waiting on the person (`replyBlock`), stopped by a later stop, nor one whose run the export wrote
+      // since the resume. A reply's copy is a failed reply.
+      const shownResuming = (session: ListedSession, run?: ExportRun): ListedSession => {
+        const replied = repliedRuns[session.id];
+        const stop = stopOf.get(session.id);
+        if (replied === undefined || replied.isCopy || !isRepliedTo(replied, session.runId, run?.usage?.prompts)) return session;
+        if (session.replyBlock !== "replied" && session.replyBlock !== "working") return session;
+        if (stop !== undefined && isStoppedOn(stop, session.runId) && !stop.isBeforeReply && stop.stoppedAt.getTime() > replied.at) return session;
+        if (!resumingNow.has(session.id) && run !== undefined && Date.parse(run.updatedAt) > replied.at) return session;
+        resumingStates.set(session.id, session.state);
+        return { ...session, state: "working", isClosed: false, isStopped: false, question: null, pendingCommit: null, blockers: session.blockers.filter((b) => b !== "question" && b !== "pending-commit") };
+      };
+      const withNote =(session: ListedSession): Session => ({
         ...session,
         isClosed: isClosedOf(session),
-        // `session` BR-54: the CLI mode comes right after the archive.
-        replyBlock: isCliOn || session.replyBlock === "archived" ? session.replyBlock : "cli_off",
+        // `session` BR-54: the CLI mode comes right after the archive; a reply under way keeps its own reason (BR-70).
+        replyBlock: isCliOn || session.replyBlock === "archived" || resumingStates.has(session.id) ? session.replyBlock : "cli_off",
         ...launchRequestOf(session.id),
         slot: slotOf(session.folder, session.projectId, runsOf),
         worktreeState: worktreeStateOf(session.folder, worktreesOf(session.projectId)),
@@ -1005,7 +1036,7 @@ export function createSessionService({
       const exportProjects = new Set(exportIds);
       const outsideGit = new Map(outside.filter((o) => !exportProjects.has(projectIdOfOutside(o))).map((o) => [projectIdOfOutside(o), o.git]));
       const exportSession = ({ file, current }: (typeof withRun)[number], isRelayAnswered = false) =>
-        withNote(toSession(
+        withNote(shownResuming(toSession(
             file,
             current,
             byId.get(file.sessionId),
@@ -1031,15 +1062,15 @@ export function createSessionService({
             file.sessionId === bugMonitorId || devAgentIds.has(file.sessionId),
             isRelayAnswered,
             () => existsSync(file.root),
-          ));
+          ), current));
       const firstListed: Session[] = [
         ...withRun.map((r) => exportSession(r)),
-        ...outside.map((o) => withNote(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId), isRepliedTo(repliedRuns[o.status.sessionId], runIdOf(o))))),
+        ...outside.map((o) => withNote(shownResuming(toOutsideSession(o, byId.get(o.status.sessionId), stopOf.get(o.status.sessionId), isRepliedTo(repliedRuns[o.status.sessionId], runIdOf(o)))))),
         ...launched.map(withNote),
       ];
       // `session` BR-48: an orchestrator asking about its children's waits, each of them answered since, ends its turn.
       const relays = relaysSchema.safeParse(await appSettings.read(RELAYS_KEY)).data ?? {};
-      const waitingIds = new Set(firstListed.filter((s) => !s.isArchived && !s.isClosed && RELAYED_STATES.has(s.state)).map((s) => s.id));
+      const waitingIds = new Set(firstListed.filter((s) => !s.isArchived && !s.isClosed && RELAYED_STATES.has(ownStateOf(s))).map((s) => s.id));
       const isAnswered = (id: string) => {
         const children = relays[id] ?? [];
         return children.length > 0 && !children.some((child) => waitingIds.has(child));
@@ -1049,7 +1080,7 @@ export function createSessionService({
       // own run's (BR-28) so that its children's events still reach it.
       const namedChildren = new Set(parentLinks.filter((p) => p.how === "named").map((p) => p.sessionId));
       // A landing holds the session whose launch named it, not the one it shows under (BR-47).
-      const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (s.state === "working" || s.state === "starting")).map((s) => (monitorIds.has(s.id) ? null : parentOf.get(s.id))));
+      const heldBy = new Set(listed.filter((s) => namedChildren.has(s.id) && !s.isClosed && !s.isArchived && (ownStateOf(s) === "working" || ownStateOf(s) === "starting")).map((s) => (monitorIds.has(s.id) ? null : parentOf.get(s.id))));
       const isCarried = (s: Session) => !s.isClosed && (s.state === "turn-ended" || s.state === "job-done") && heldBy.has(s.id);
       // A session carried « En cours » asks nothing meanwhile (`session` BR-61).
       const carried = listed.map((s) => (isCarried(s) ? { ...s, state: "working" as const, attention: null } : s));
@@ -1140,6 +1171,7 @@ export function createSessionService({
         if (live.some((status) => status.kind !== BACKGROUND_KIND && status.startedAt > closedAt)) throw new ConflictError("held_elsewhere", REPLY_REFUSALS.held_elsewhere);
         const running = live.find((status) => status.kind === BACKGROUND_KIND);
         if (!session.canReply && !(isWorking && running !== undefined)) throw new ConflictError("not_resumable", REPLY_REFUSALS.not_resumable);
+        resuming.set(id, { runId, at: clock.now().getTime(), isCopy: false });
         // A process still running would make Claude Code start a copy: Claude Code's own stop first, then its end awaited.
         if (running !== undefined) {
           // A monitor with no run yet is no session `findSession` finds: its link, written when it was followed (`bug-monitor` BR-11).
@@ -1190,6 +1222,7 @@ export function createSessionService({
           }
         }
       } finally {
+        resuming.delete(id);
         replying.delete(id);
       }
     },

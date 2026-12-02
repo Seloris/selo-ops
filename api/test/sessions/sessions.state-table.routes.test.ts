@@ -244,7 +244,39 @@ describe("the session state machine", () => {
         await s.reply();
         ctx.clock.set(new Date(NOW + MINUTE));
       },
-      expected: base((b, p) => (p === "working" ? {} : { replyBlock: "replied" })),
+      expected: base((b, p) => (p === "working" ? {} : { state: "working", replyBlock: "replied", question: null })),
+    },
+    {
+      name: "a reply sent to its run 1 minute ago, its process ended with its close ok, the resume not shown yet",
+      rule: "BR-70",
+      arrange: async (s) => {
+        s.rewrite({ status: "ended", close: { ok: true, blockers: [] }, root: ctx.code.folder("ledger-api") });
+        await s.reply();
+        ctx.clock.set(new Date(NOW + MINUTE));
+      },
+      // A run « En cours » takes no reply: it stays closed.
+      expected: base((b, p) => (p === "working" ? { isClosed: true } : { state: "working", replyBlock: "replied", question: null, hasQuestionBlocker: false })),
+    },
+    {
+      name: "a reply sent to its run 2 minutes ago, its process ended with its close ok, the resume never shown",
+      rule: "BR-70",
+      arrange: async (s) => {
+        s.rewrite({ status: "ended", close: { ok: true, blockers: [] }, root: ctx.code.folder("ledger-api") });
+        await s.reply();
+        ctx.clock.set(new Date(NOW + 2 * MINUTE));
+      },
+      expected: base(() => ({ isClosed: true })),
+    },
+    {
+      name: "a reply that started a copy 1 minute ago, its process ended with its close ok",
+      rule: "BR-29, BR-70",
+      arrange: async (s) => {
+        s.rewrite({ status: "ended", close: { ok: true, blockers: [] }, root: ctx.code.folder("ledger-api") });
+        ctx.answerResume(() => Promise.resolve({ id: "copy0001", sessionId: "9e8d7c6b-1a2b-4c3d-8e9f-0a1b2c3d4e5f" }));
+        await s.reply();
+        ctx.clock.set(new Date(NOW + MINUTE));
+      },
+      expected: base((b, p) => ({ isClosed: true, ...(p === "working" ? {} : { replyBlock: "replied" }) })),
     },
     {
       name: "a reply sent to its run 2 minutes ago, its prompt not shown",
@@ -507,7 +539,7 @@ describe("the session state machine", () => {
       ctx.clock.set(new Date(NOW + minutes * MINUTE));
 
       // Act / Assert
-      expect(await only()).toMatchObject({ state: "turn-ended", replyBlock });
+      expect(await only()).toMatchObject({ state: replyBlock === null ? "turn-ended" : "working", replyBlock });
     });
   });
 });

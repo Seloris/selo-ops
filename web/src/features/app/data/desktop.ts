@@ -1,5 +1,5 @@
 import { statesOf, type NotifyChoice } from "../../../shared/lib/flags.ts";
-import { isAlwaysPinned, isOpen, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
+import { isAlwaysPinned, isOpen, isResuming, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
 
 // `desktop` FR-05, FR-06: what the page sends the Windows app, through the bridge its window alone exposes. Pure: no React.
 
@@ -63,7 +63,7 @@ export type SeenStates = Map<string, ShownState>;
 // agent's « En pause » and « En attente » are no state the bell checks (`dev-agent` BR-09).
 export function noticesOf(previous: SeenStates | null, sessions: Session[], choice: NotifyChoice): { seen: SeenStates; raised: Session[] } {
   // `researcher` BR-05: a research done whose proposal waits notifies too.
-  const open = sessions.filter((s) => isOpen(s) || isTodo(s));
+  const open = sessions.filter((s) => (isOpen(s) || isTodo(s)) && !isResuming(s));
   // Merged, never replaced: a session missing from one read keeps its last state.
   const seen: SeenStates = new Map([...(previous ?? []), ...open.map((s): [string, ShownState] => [s.id, stateOf(s)])]);
   if (previous === null) return { seen, raised: [] };

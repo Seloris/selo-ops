@@ -49,6 +49,20 @@ describe("todoCount", () => {
 });
 
 describe("noticesOf", () => {
+  it("raises nothing again for a session a reply was resuming, back in its state (`session` BR-70)", () => {
+    // Arrange
+    const choice = { states: ["job-done"], flagged: [], notify: [], projects: {} } as unknown as NotifyChoice;
+    const session = (extra: Partial<Session>) => ({ id: "a", projectId: "p", state: "job-done", replyBlock: null, isClosed: false, isArchived: false, isStopped: false, isBugMonitor: false, isDevAgent: false, pendingProposals: 0, attention: null, ...extra }) as Session;
+    const first = noticesOf(null, [session({})], choice);
+
+    // Act
+    const resuming = noticesOf(first.seen, [session({ state: "working", replyBlock: "replied" })], choice);
+    const back = noticesOf(resuming.seen, [session({})], choice);
+
+    // Assert
+    expect([...resuming.raised, ...back.raised]).toEqual([]);
+  });
+
   const checked = choice({ states: ["awaiting-answer"] });
 
   it("raises nothing on the first read, whatever the states", () => {

@@ -68,6 +68,10 @@ export const bucketOf = (state: ShownState): Bucket => BUCKET[state];
 // `session` BR-07: only a run that waits on nobody is archived without a question.
 export const isFinished = (s: Session) => bucketOf(s.state) === "rest" || bucketOf(s.state) === "done";
 export const isOpen = (s: Pick<Session, "isClosed" | "isArchived">) => !s.isClosed && !s.isArchived;
+// `session` BR-70: a reply stops and resumes the session, its new run not shown yet: it raises no notice nor sound, then or
+// back in its state when the resume fails.
+// shortcut: a new run over in the same state within one read raises none here (the API's push does); keep its run id if it bites.
+export const isResuming = (s: Pick<Session, "state" | "replyBlock">) => s.state === "working" && s.replyBlock === "replied";
 // sessions-live FR-42: a project's agents are always pinned (FR-103).
 export const isAlwaysPinned = (s: Pick<Session, AgentFlags>) => s.isBugMonitor || s.isDevAgent;
 // sessions-live FR-42: a stored pin, or a session always pinned.
