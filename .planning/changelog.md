@@ -2,6 +2,16 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.121 — 2026-12-02
+
+- Corrigé — Les orchestrateurs, l'agent dev et le moniteur de bugs répondent de nouveau en français après une longue session : chaque message que Selo Ops leur envoie le leur rappelle.
+- Corrigé — Dans la fenêtre de l'app de bureau, « Par projet » n'affiche plus « Notifications bloquées par le navigateur » : les notifications y sont celles de Windows, selon les mêmes choix par projet.
+- Modifié — L'onglet « Bugs » disparaît de l'en-tête avec sa page : son adresse ouvre Sessions live, et les bugs du moniteur restent visibles dans son fil, sur sa pastille et dans les tickets.
+- Corrigé — Quand un message ou un événement relance une session (agent dev, orchestrateur ou autre), elle reste à sa place dans la liste, « En cours », avec ses sous-sessions sous elle ; elle ne disparaît plus le temps de la reprise.
+- Modifié — Dans Sessions live, une recherche ou une recette épinglée reste en tête de son groupe « Recherche » ou « Recette », même replié, et les sessions du groupe s'affichent sur une carte neutre avec seulement un liseré coloré.
+- Ajouté — Dans la conversation d'une session, une autre session citée par son identifiant (complet ou court) s'affiche en pastille avec le début de son titre ; un clic l'ouvre.
+- Corrigé — Un ticket ne reste plus sur « Merging… » quand aucun merge ne tourne : il affiche « Merge interrompu » et se relance depuis « File de merge », ou « Déjà mergé » si son travail est déjà sur la branche de base. Il suit aussi le travail de son worktree quand une autre session l'a enregistré à nouveau, au lieu de passer « Bloqué ».
+
 ## 0.120 — 2026-12-01
 
 - Modifié — Une seule règle pour tout ce qui attend ta réponse : question, permission, commit ou propositions à valider ont le même « J'ai lu », le même son et disparaissent d'eux-mêmes une fois répondus ailleurs ; les notifications correspondantes passent en lues de la même façon.

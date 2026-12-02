@@ -1,1 +1,0 @@
-- Modifié — Dans Sessions live, une recherche ou une recette épinglée reste en tête de son groupe « Recherche » ou « Recette », même replié, et les sessions du groupe s'affichent sur une carte neutre avec seulement un liseré coloré.

@@ -1,1 +1,0 @@
-- Modifié — L'onglet « Bugs » disparaît de l'en-tête avec sa page : son adresse ouvre Sessions live, et les bugs du moniteur restent visibles dans son fil, sur sa pastille et dans les tickets.

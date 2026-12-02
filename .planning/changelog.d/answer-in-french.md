@@ -1,1 +1,0 @@
-- Corrigé — Les orchestrateurs, l'agent dev et le moniteur de bugs répondent de nouveau en français après une longue session : chaque message que Selo Ops leur envoie le leur rappelle.

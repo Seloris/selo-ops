@@ -1,1 +1,0 @@
-- Ajouté — Dans la conversation d'une session, une autre session citée par son identifiant (complet ou court) s'affiche en pastille avec le début de son titre ; un clic l'ouvre.

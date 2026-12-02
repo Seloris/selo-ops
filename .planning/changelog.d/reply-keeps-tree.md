@@ -1,1 +1,0 @@
-- Corrigé — Quand un message ou un événement relance une session (agent dev, orchestrateur ou autre), elle reste à sa place dans la liste, « En cours », avec ses sous-sessions sous elle ; elle ne disparaît plus le temps de la reprise.
