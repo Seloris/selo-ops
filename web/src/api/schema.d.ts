@@ -6106,6 +6106,8 @@ export interface components {
             reason: string | null;
             isOrphan: boolean;
             isLaunched: boolean;
+            /** @enum {string|null} */
+            stall: "interrupted" | "on_base" | null;
             sessionId: string | null;
         };
         LaunchTrain: {
@@ -6580,6 +6582,7 @@ export interface components {
             isEstimating: boolean;
             /** @enum {string|null} */
             stall: "no_session" | "session_ended" | "session_gone" | null;
+            landingWorktree: string | null;
         };
         /** @enum {string} */
         TicketType: "dev" | "idea" | "bug";

@@ -1,0 +1,135 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import request from "supertest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { sessionLandings } from "../../src/features/sessions/sessions.table.js";
+import { ticketsResponseSchema } from "../../src/features/tickets/tickets.schema.js";
+import { buildProjectFile, buildRun, buildSessionFile, rootKeyOf } from "../factories.js";
+import { createTestContext } from "../setup.js";
+
+// `ticket` BR-18: another session of the ticket's worktree registered its work again, or landed it.
+
+const WORKTREE = "export";
+
+describe("a ticket follows the work of its worktree", () => {
+  let ctx: Awaited<ReturnType<typeof createTestContext>>;
+  let root: string;
+  let id: string;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  beforeEach(async () => {
+    await ctx.reset();
+    root = ctx.code.repo("ledger-api").replace(/\\/g, "/");
+    id = rootKeyOf(root);
+    ctx.seed.project(buildProjectFile({ root }));
+    ctx.clock.set("2026-11-23T10:00:00.000Z");
+  });
+
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const list = async () => ticketsResponseSchema.parse((await request(ctx.app).get(`/v1/projects/${id}/tickets`).expect(200)).body).tickets;
+  const path = () => `${root}/.claude/worktrees/${WORKTREE}`;
+  const session = (sessionId: string, sha: string, folder = path()) =>
+    ctx.seed.session(buildSessionFile({ sessionId, root: folder, status: "ended", current: buildRun({ phase: "job-done", commits: [{ sha, subject: "feat(home): export" }] }) }));
+  // A dev ticket the dev agent started `sessionId` for.
+  const ticket = (n: number, sessionId: string, handedAt = "2026-11-23T09:00:00.000Z") => ({
+    id: n, type: "dev", status: "in_progress", isStatusManual: false, title: `Export ${String(n)}`, fields: {}, estimate: null, intake: "manual", rawText: null, suggestedType: null, source: null,
+    createdAt: handedAt, handedAt, sessionId, landed: null, researchSessionId: null,
+    history: [{ at: handedAt, kind: "launched", from: "new", to: "in_progress" }, { at: handedAt, kind: "session", from: null, to: sessionId }],
+  });
+  const tickets = (...list: object[]) => write(".planning/tickets.json", JSON.stringify({ next: list.length + 1, tickets: list }));
+  const entry = (sha: string, readyAt = "2026-11-23T09:30:00.000Z") =>
+    write(`.git/selo/landings/${WORKTREE}.json`, JSON.stringify({ worktree: WORKTREE, path: path(), branch: WORKTREE, baseBranch: "main", sha, subject: "feat(home): export", changelog: "- Ajouté — Export.", readyAt, status: "ready" }));
+
+  it("keeps its work, with no stall, once another session of its worktree registered it again", async () => {
+    // Arrange
+    session("s-first", "aaaaaaa1");
+    session("s-again", "bbbbbbb2");
+    tickets(ticket(1, "s-first"));
+    entry("bbbbbbb2");
+
+    // Act
+    const [followed] = await list();
+
+    // Assert
+    expect(followed).toMatchObject({ stall: null, sessionId: "s-first", landingWorktree: WORKTREE });
+  });
+
+  it("keeps its work while a session outside its worktree registered it again, as a landing does after a conflict", async () => {
+    // Arrange
+    session("s-first", "aaaaaaa1");
+    tickets(ticket(1, "s-first"));
+    entry("bbbbbbb2");
+
+    // Act, Assert
+    expect((await list())[0]).toMatchObject({ stall: null, landingWorktree: WORKTREE });
+  });
+
+  it("leaves the work to the ticket that recorded its session when the worktree's name is reused", async () => {
+    // Arrange
+    session("s-first", "aaaaaaa1");
+    session("s-other", "bbbbbbb2");
+    tickets(ticket(1, "s-first"), ticket(2, "s-other"));
+    entry("bbbbbbb2");
+
+    // Act, Assert
+    expect((await list()).map((t) => [t.landingWorktree, t.stall])).toEqual([[null, "session_ended"], [WORKTREE, null]]);
+  });
+
+  it("gives the work of a session no ticket recorded to the ticket of the worktree handed last", async () => {
+    // Arrange
+    session("s-first", "aaaaaaa1");
+    session("s-second", "ccccccc3");
+    session("s-again", "bbbbbbb2");
+    tickets(ticket(1, "s-first", "2026-11-23T08:00:00.000Z"), ticket(2, "s-second"));
+    entry("bbbbbbb2");
+
+    // Act, Assert
+    expect((await list()).map((t) => t.landingWorktree)).toEqual([null, WORKTREE]);
+  });
+
+  it("never takes a work registered before its hand-off, nor one of the project's own checkout", async () => {
+    // Arrange
+    session("s-first", "aaaaaaa1");
+    session("s-again", "bbbbbbb2");
+    tickets(ticket(1, "s-first"));
+    entry("bbbbbbb2", "2026-11-23T08:00:00.000Z");
+    const older = await list();
+    session("s-first", "aaaaaaa1", root);
+    session("s-again", "bbbbbbb2", root);
+    entry("bbbbbbb2");
+
+    // Act
+    const inCheckout = await list();
+
+    // Assert
+    for (const read of [older, inCheckout]) expect(read.map((t) => [t.landingWorktree, t.stall])).toEqual([[null, "session_ended"]]);
+  });
+
+  it("reads « Livré » once the work landed under another session of its worktree, the board not read meanwhile", async () => {
+    // Arrange
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-23T09:45:00Z" } }).trim();
+    git("init", "-q", "-b", "main");
+    for (const [key, value] of [["user.email", "test@example.com"], ["user.name", "Test"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]] as const) git("config", key, value);
+    write(".planning/changelog.md", "# Changelog\n\n## 0.2 — 2026-11-23\n\n- Ajouté — Export.\n");
+    git("add", "--", ".planning/changelog.md");
+    git("commit", "-q", "-m", "feat(home): export");
+    session("s-first", "aaaaaaa1");
+    session("s-again", "bbbbbbb2");
+    await ctx.db.insert(sessionLandings).values({ sessionId: "s-landing", worktree: WORKTREE, worktreePath: path(), sha: "bbbbbbb2", landedSessionId: "s-again", developingSessionId: "s-again", changelog: "- Ajouté — Export.", subject: "feat(home): export", linkedAt: new Date("2026-11-23T09:40:00Z") });
+    tickets(ticket(1, "s-first"));
+
+    // Act
+    const [landed] = await list();
+
+    // Assert
+    expect(landed).toMatchObject({ status: "done", stall: null });
+    expect(git("rev-parse", "HEAD").startsWith(landed?.landed?.sha ?? "none")).toBe(true);
+  });
+});

@@ -137,6 +137,29 @@ describe("worktree cleanup routes", () => {
     expect(worktrees).toEqual([]);
   });
 
+  it("lists a worktree whose changelog fragment its landing folded, not one whose fragment is gone without its entry", async () => {
+    // Arrange
+    const repo = newRepo("ledger");
+    mkdirSync(join(repo.root, ".planning"));
+    repo.commit(repo.root, "docs: changelog", ".planning/changelog.md", "# Changelog\n");
+    for (const [name, landed] of [["folded", "- Ajouté — folded.\n"], ["lost", "- Ajouté — Autre chose.\n"]] as const) {
+      const path = repo.worktree(name);
+      mkdirSync(join(path, ".planning", "changelog.d"), { recursive: true });
+      writeFileSync(join(path, `${name}.txt`), "work\n");
+      execFileSync("git", ["add", "--", `${name}.txt`], { cwd: path });
+      repo.commit(path, `feat(home): ${name}`, `.planning/changelog.d/${name}.md`, `- Ajouté — ${name}.\n`);
+      writeFileSync(join(repo.root, `${name}.txt`), "work\n");
+      repo.git("add", "--", `${name}.txt`);
+      repo.commit(repo.root, `feat(home): ${name}`, ".planning/changelog.md", `# Changelog\n\n${landed}`);
+    }
+
+    // Act
+    const worktrees = await preview(repo.id);
+
+    // Assert
+    expect(worktrees.map((w) => w.worktree)).toEqual(["folded"]);
+  });
+
   it("removes a squash-landed worktree and its branch, a stale Claude Code lock lifted, and skips one a live lock holds", async () => {
     // Arrange
     const repo = newRepo("ledger");

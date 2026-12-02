@@ -76,14 +76,23 @@ export function EntryDetail({
       )}
       <div className={styles.actions}>
         <LaunchButton launch={launch} isPending={isLaunchPending} onLaunch={onLaunch} />
-        <SessionLink sessionId={entry.sessionId} />
-        <Button size="sm" variant="quiet" onClick={onOpenFolder}>
-          {t("workbench.detail.openFolder")}
-        </Button>
+        {status !== "on_base" && (
+          <>
+            <SessionLink sessionId={entry.sessionId} />
+            <Button size="sm" variant="quiet" onClick={onOpenFolder}>
+              {t("workbench.detail.openFolder")}
+            </Button>
+          </>
+        )}
         <Button size="sm" variant="danger" onClick={onRemove}>
           {t("workbench.remove.button")}
         </Button>
       </div>
+      {status === "on_base" && (
+        <p className={styles.launched}>
+          <span className={styles.launchedText}>{t("workbench.detail.onBase")}</span>
+        </p>
+      )}
       {entry.status === "failed" && entry.reason !== null && (
         <p className={styles.launched}>
           <span className={styles.launchedText}>{t("workbench.detail.reason", { reason: entry.reason })}</span>

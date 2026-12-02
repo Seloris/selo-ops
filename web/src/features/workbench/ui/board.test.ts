@@ -24,16 +24,17 @@ const ticket = (overrides: Partial<Ticket> = {}): Ticket => ({
   history: [],
   isEstimating: false,
   stall: null,
+  landingWorktree: null,
   ...overrides,
 });
 const entry = (worktree: string, sessionId: string | null, readyAt = "2026-11-22T10:00:00.000Z") => ({ worktree, sessionId, subject: `feat: ${worktree}`, readyAt }) as unknown as LandingEntry;
 const pr = (sha: string, date: string) => ({ sha, subject: `feat: ${sha}`, version: "0.80", date }) as unknown as components["schemas"]["LandedPr"];
 
 describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
-  it("moves a ticket to « Prêt à merger » on its session's entry, to « Livré » once landed", () => {
+  it("moves a ticket to « Prêt à merger » on the entry holding its work, whatever its session, to « Livré » once landed", () => {
     const cards = cardsOf(
-      [ticket({ id: 1, status: "in_progress", sessionId: "s1" }), ticket({ id: 2, status: "in_progress", sessionId: "s2", landed: { sha: "abc1234", at: "2026-11-21T00:00:00.000Z" } })],
-      [entry("wt1", "s1")],
+      [ticket({ id: 1, status: "in_progress", sessionId: "s1", landingWorktree: "wt1" }), ticket({ id: 2, status: "in_progress", sessionId: "s2", landed: { sha: "abc1234", at: "2026-11-21T00:00:00.000Z" } })],
+      [entry("wt1", "s9")],
       [pr("abc1234ffff", "2026-11-21T09:00:00.000Z")],
     );
     expect(cards.find((c) => c.key === "1")).toMatchObject({ status: "ready", entry: { worktree: "wt1" } });
@@ -42,7 +43,7 @@ describe("cardsOf (workbench FR-42, `ticket` BR-07, BR-08)", () => {
   });
 
   it("keeps the person's status over the derived one", () => {
-    const [card] = cardsOf([ticket({ status: "archived", isStatusManual: true, sessionId: "s1" })], [entry("wt1", "s1")], []);
+    const [card] = cardsOf([ticket({ status: "archived", isStatusManual: true, sessionId: "s1", landingWorktree: "wt1" })], [entry("wt1", "s1")], []);
     expect(card?.status).toBe("archived");
   });
 
@@ -72,7 +73,7 @@ describe("filters and counts (workbench FR-43)", () => {
 
 describe("selectedKeyOf (workbench FR-01)", () => {
   it("maps a PR's links onto its card", () => {
-    const cards = cardsOf([ticket({ id: 4, sessionId: "s1" })], [entry("wt1", "s1")], []);
+    const cards = cardsOf([ticket({ id: 4, sessionId: "s1", landingWorktree: "wt1" })], [entry("wt1", "s1")], []);
     expect(selectedKeyOf({ ticket: "7", entry: null, pr: null }, cards)).toBe("7");
     expect(selectedKeyOf({ ticket: null, entry: "wt1", pr: null }, cards)).toBe("4");
     expect(selectedKeyOf({ ticket: null, entry: null, pr: "abc" }, cards)).toBe("pr:abc");
@@ -99,7 +100,7 @@ describe("actionsOf (workbench FR-48)", () => {
     expect(of({ type: "dev", ...handed })).toEqual(["launchDev", "archive"]);
     expect(of({ type: "bug", ...handed })).toEqual(["launchFix", "archive"]);
     expect(of({ type: "idea", ...handed })).toEqual(["launchDev", "archive"]);
-    const [card] = cardsOf([ticket({ type: "dev", ...handed })], [entry("w", "s-1")], []);
+    const [card] = cardsOf([ticket({ type: "dev", ...handed, landingWorktree: "w" })], [entry("w", "s-1")], []);
     expect(card?.status).toBe("ready");
     expect(card === undefined ? null : actionsOf(card)).toEqual([]);
   });

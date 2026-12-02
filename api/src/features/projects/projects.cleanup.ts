@@ -84,6 +84,40 @@ const inside = (folder: string, root: string) => {
   return f === root || f.startsWith(`${root}/`);
 };
 
+// `project` BR-16, BR-17, on the commit read (a later commit keeps its branch): merged, or its subject on a commit the base
+// branch received since their common ancestor whose files the work changed hold the same content as the commit's.
+export async function isLanded(root: string, base: string, head: string): Promise<boolean> {
+  const ahead = await git(root, ["rev-list", "--count", `refs/heads/${base}..${head}`]);
+  if (!ahead.isOk) return false;
+  if (ahead.out.trim() === "0") return true;
+  const [mergeBase, tip] = await Promise.all([git(root, ["merge-base", `refs/heads/${base}`, head]), git(root, ["log", "-1", "--format=%s", head])]);
+  if (!mergeBase.isOk || !tip.isOk) return false;
+  const from = mergeBase.out.trim();
+  const [log, changed] = await Promise.all([git(root, ["log", "--first-parent", "--format=%H%x09%s", `${from}..refs/heads/${base}`]), git(root, ["diff", "--name-only", "-z", from, head])]);
+  if (!log.isOk || !changed.isOk) return false;
+  const files = changed.out.split("\0").filter((f) => f !== "");
+  const subject = tip.out.trim();
+  for (const line of log.out.split(/\r?\n/)) {
+    const tab = line.indexOf("\t");
+    if (tab < 0 || line.slice(tab + 1) !== subject) continue;
+    const landing = line.slice(0, tab);
+    const differing = await git(root, ["diff", "--name-only", "--no-renames", "-z", landing, head, "--", ...files]);
+    if (!differing.isOk) continue;
+    const folded = await Promise.all(differing.out.split("\0").filter((f) => f !== "").map((f) => isFolded(root, landing, head, f)));
+    if (folded.every(Boolean)) return true;
+  }
+  return false;
+}
+
+// A changelog fragment a landing folds: gone from its commit, each of its lines in that commit's changelog.
+async function isFolded(root: string, landing: string, head: string, file: string): Promise<boolean> {
+  if (!file.startsWith(".planning/changelog.d/")) return false;
+  const [kept, fragment, changelog] = await Promise.all([git(root, ["cat-file", "-e", `${landing}:${file}`]), git(root, ["show", `${head}:${file}`]), git(root, ["show", `${landing}:.planning/changelog.md`])]);
+  if (kept.isOk || !fragment.isOk || !changelog.isOk) return false;
+  const lines = new Set(changelog.out.split(/\r?\n/).map((l) => l.trim()));
+  return fragment.out.split(/\r?\n/).every((l) => l.trim() === "" || lines.has(l.trim()));
+}
+
 // shortcut: removals run 4 at a time so that 40 worktrees fit in the HTTP request's 300 s; a job with its own progress if they do not.
 const REMOVE_CONCURRENCY = 4;
 
@@ -102,27 +136,6 @@ export function createCleanupService({
   isLandingRunning: (projectId: string) => Promise<boolean>;
   alive?: (pid: number) => boolean;
 }) {
-  // `project` BR-16, on the commit read (a later commit keeps its branch): merged, or its subject on a commit the base
-  // branch received since their common ancestor whose files the work changed hold the same content as the commit's.
-  const isLanded = async (root: string, base: string, head: string): Promise<boolean> => {
-    const ahead = await git(root, ["rev-list", "--count", `refs/heads/${base}..${head}`]);
-    if (!ahead.isOk) return false;
-    if (ahead.out.trim() === "0") return true;
-    const [mergeBase, tip] = await Promise.all([git(root, ["merge-base", `refs/heads/${base}`, head]), git(root, ["log", "-1", "--format=%s", head])]);
-    if (!mergeBase.isOk || !tip.isOk) return false;
-    const from = mergeBase.out.trim();
-    const [log, changed] = await Promise.all([git(root, ["log", "--first-parent", "--format=%H%x09%s", `${from}..refs/heads/${base}`]), git(root, ["diff", "--name-only", "-z", from, head])]);
-    if (!log.isOk || !changed.isOk) return false;
-    const files = changed.out.split("\0").filter((f) => f !== "");
-    const subject = tip.out.trim();
-    for (const line of log.out.split(/\r?\n/)) {
-      const tab = line.indexOf("\t");
-      if (tab < 0 || line.slice(tab + 1) !== subject) continue;
-      if ((await git(root, ["diff", "--quiet", line.slice(0, tab), head, "--", ...files])).isOk) return true;
-    }
-    return false;
-  };
-
   const read = async (projectId: string, withSizes: boolean) => {
     const { root, baseBranch } = projects.baseOf(projectId);
     const base = baseBranch ?? "main";

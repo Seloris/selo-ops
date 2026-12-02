@@ -49,11 +49,11 @@ export interface Card {
 
 const sameSha = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
 
-// BR-07: the person's status wins; else a landing recorded, else an entry of its session waiting, else its own.
+// BR-07: the person's status wins; else a landing recorded, else the entry holding its work (BR-18) waiting, else its own.
 export function cardsOf(tickets: readonly Ticket[], entries: readonly LandingEntry[], landedPrs: readonly LandedPr[]): Card[] {
   const claimed = new Set<string>();
   const cards: Card[] = tickets.map((t) => {
-    const entry = t.sessionId === null || t.landed !== null ? undefined : entries.find((e) => e.sessionId === t.sessionId);
+    const entry = t.landingWorktree === null ? undefined : entries.find((e) => e.worktree === t.landingWorktree);
     if (entry !== undefined) claimed.add(entry.worktree);
     const pr = t.landed === null ? undefined : landedPrs.find((p) => sameSha(p.sha, t.landed?.sha ?? ""));
     const status: TicketStatus = t.isStatusManual ? t.status : t.landed !== null ? "done" : entry !== undefined ? "ready" : t.status;

@@ -16,12 +16,22 @@ describe("workbenchView", () => {
   });
 
   it("reads an orphan entry « Orphelin » whatever its status", () => {
-    expect(statusOf({ status: "ready", isOrphan: true })).toBe("orphan");
-    expect(statusOf({ status: "failed", isOrphan: false })).toBe("failed");
+    expect(statusOf({ status: "ready", isOrphan: true, stall: null })).toBe("orphan");
+    expect(statusOf({ status: "failed", isOrphan: false, stall: null })).toBe("failed");
+  });
+
+  it("reads a stalled entry interrupted, launched as a « Prêt » one, or already landed, never launched (project BR-17)", () => {
+    const stalled = { status: "landing" as const, isOrphan: false, isLaunched: false };
+    expect(statusOf({ ...stalled, stall: "interrupted" })).toBe("interrupted");
+    expect(launchAvailability({ ...stalled, stall: "interrupted" })).toBe("ready");
+    expect(launchAvailability({ ...stalled, stall: "interrupted" }, true)).toBe("running");
+    expect(statusOf({ ...stalled, stall: "on_base" })).toBe("on_base");
+    expect(launchAvailability({ ...stalled, stall: "on_base" })).toBe("hidden");
+    expect(statusOf({ ...stalled, stall: null })).toBe("landing");
   });
 
   it("shows « Lancer le merge » for a « Prêt » entry not orphan, disabled once launched for its commit", () => {
-    const ready = { status: "ready" as const, isOrphan: false, isLaunched: false };
+    const ready = { status: "ready" as const, isOrphan: false, stall: null, isLaunched: false };
     expect(launchAvailability(ready)).toBe("ready");
     expect(launchAvailability({ ...ready, isLaunched: true })).toBe("launched");
     // `session` BR-49: another landing of the project runs.
@@ -35,7 +45,7 @@ describe("workbenchView", () => {
   it("words a failure by its code, any other one as unknown", () => {
     expect(errorText("no_dev_agent")).not.toBe(errorText(null));
     expect(errorText("worktree_not_recorded")).not.toBe(errorText(null));
-    for (const code of ["landing_launched", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout", "manifest_missing", "manifest_write_failed", "git_failed"]) expect(errorText(code)).not.toBe(errorText(null));
+    for (const code of ["landing_launched", "landing_on_base", "cli_launch_off", "claude_not_found", "launch_failed", "launch_timeout", "manifest_missing", "manifest_write_failed", "git_failed"]) expect(errorText(code)).not.toBe(errorText(null));
     expect(errorText("agent_disabled")).toBe("l'agent dev est désactivé");
     expect(errorText("something")).toBe(errorText(null));
   });
@@ -43,16 +53,18 @@ describe("workbenchView", () => {
 
 describe("waitingOf (workbench FR-25)", () => {
   it("keeps the « Prêt » entries not orphan and not launched, oldest first", () => {
-    const at = (w: string, readyAt: string, rest: Partial<{ status: "ready" | "landing" | "failed"; isOrphan: boolean; isLaunched: boolean }> = {}) => ({ worktree: w, readyAt, status: "ready" as const, isOrphan: false, isLaunched: false, ...rest });
+    const at = (w: string, readyAt: string, rest: Partial<{ status: "ready" | "landing" | "failed"; isOrphan: boolean; stall: "interrupted" | "on_base"; isLaunched: boolean }> = {}) => ({ worktree: w, readyAt, status: "ready" as const, isOrphan: false, stall: null, isLaunched: false, ...rest });
     const entries = [
       at("newest", "2026-11-19T10:00:00.000Z"),
       at("oldest", "2026-11-18T10:00:00.000Z"),
       at("launched", "2026-11-17T10:00:00.000Z", { isLaunched: true }),
       at("orphan", "2026-11-17T10:00:00.000Z", { isOrphan: true }),
       at("merging", "2026-11-17T10:00:00.000Z", { status: "landing" }),
+      at("landed", "2026-11-17T10:00:00.000Z", { status: "landing", stall: "on_base" }),
+      at("interrupted", "2026-11-18T12:00:00.000Z", { status: "landing", stall: "interrupted" }),
       at("failed", "2026-11-17T10:00:00.000Z", { status: "failed" }),
     ];
-    expect(waitingOf(entries).map((e) => e.worktree)).toEqual(["oldest", "newest"]);
+    expect(waitingOf(entries).map((e) => e.worktree)).toEqual(["oldest", "interrupted", "newest"]);
     expect(waitingOf([])).toEqual([]);
   });
 });

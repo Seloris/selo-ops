@@ -584,7 +584,7 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
       git("commit", "-q", "-m", "docs(app): changelog");
       realShas.set("e5c3a9b", git("rev-parse", "--short", "HEAD"));
       for (const [demo, real] of seedPrs(`${ROOT}/selo-ops`, at(1200))) realShas.set(demo, real);
-      seedLandedWorktrees(`${ROOT}/selo-ops`);
+      seedLandedWorktrees(`${ROOT}/selo-ops`, new Date(at(3600)));
     } catch {
       // Without git the Journal shows no link, as for the other projects.
     }
@@ -656,10 +656,17 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
     sha: "a81d3f4", subject: "feat(dark-mode): dark theme", readyAt: at(2400), status: "ready", body: "", files: ["web/src/app/theme.css"],
     changelog: "- Ajouté — Le site suit le thème sombre de l’appareil.",
   });
+  // `project` BR-17: a landing interrupted an hour ago, « Merge interrompu ».
+  landing("stock-alerts", {
+    sha: "c93f0a7", subject: "feat(stock-alerts): alert when a product is back", readyAt: at(7200), status: "landing", body: "", files: ["web/src/features/catalog/ui/StockAlert.tsx"],
+    changelog: "- Ajouté — Une alerte prévient du retour d’un produit en stock.",
+  });
+  const interruptedAt = new Date(at(3600));
+  utimesSync(join(landingsDir, "stock-alerts.json"), interruptedAt, interruptedAt);
   mkdirSync(landingsDir, { recursive: true });
   writeFileSync(join(landingsDir, "broken.json"), "{ \"worktree\": ");
   // git records the worktrees still there; wishlist-v1's is gone, so its entry reads « Orphelin ».
-  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
+  for (const name of ["size-guide", "one-step-checkout", "gift-cards", "dark-mode", "stock-alerts"]) writeWorktree(`${ROOT}/atelier-web`, worktreeRootOf("atelier-web", name), name);
 
   // app FR-21: a program and a model saved, so that « Dicter » runs at once: empty files, the demo's transcriber being a fake.
   const whisperDir = join(folders.scratchDir, "whisper");

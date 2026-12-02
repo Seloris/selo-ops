@@ -55,7 +55,7 @@ import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
-import { createSessionService } from "./features/sessions/sessions.service.js";
+import { createSessionService, worktreeKeyOf } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
@@ -231,7 +231,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.
-  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths) });
+  const land = createLandService({ projects, launch: (projectId, input) => launches.launch(projectId, input), launchedLandings: launches.launchedLandings, isLandingStarting: launches.isLandingStarting, runningLandingSession: launches.runningLandingSession, stopInWorktrees: (paths) => sessions.stopInWorktrees(paths), clock });
   // `workbench` FR-58: refused while a landing runs or starts, as the queue says (`session` BR-49).
   const baseBranch = createBaseBranchService({
     projects,
@@ -275,7 +275,7 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     projects,
     bugs,
     links: (projectId) => journal.changelogLinks(projectId),
-    sessionStates: () => new Map(opsExport.read().sessions.map((s) => [s.sessionId, s.status === "ended" ? "ended" : "live"])),
+    sessionsById: () => new Map(opsExport.read().sessions.map((s) => [s.sessionId, { state: s.status === "ended" ? "ended" : "live", worktree: worktreeKeyOf(s.root) }])),
     devAgents,
     research: (projectId, text, followsSessionId, subject) => questions.research(projectId, { text }, followsSessionId, subject),
     deepen: (projectId, sessionId, text) => questions.deepen(projectId, sessionId, text),

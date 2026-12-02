@@ -3908,6 +3908,17 @@
           "isLaunched": {
             "type": "boolean"
           },
+          "stall": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "interrupted",
+              "on_base",
+              null
+            ]
+          },
           "sessionId": {
             "type": [
               "string",
@@ -3931,6 +3942,7 @@
           "reason",
           "isOrphan",
           "isLaunched",
+          "stall",
           "sessionId"
         ]
       },
@@ -6234,6 +6246,12 @@
               "session_gone",
               null
             ]
+          },
+          "landingWorktree": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6255,7 +6273,8 @@
           "researchSessionId",
           "history",
           "isEstimating",
-          "stall"
+          "stall",
+          "landingWorktree"
         ]
       },
       "TicketType": {

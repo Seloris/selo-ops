@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 // `workbench` FR-26 to FR-28: selo-ops' demo repository, once its changelog is committed, gets landed PRs past one page of
@@ -68,7 +68,7 @@ export function seedPrs(root: string, readyAt: string): Map<string, string> {
 
 // `workbench` FR-59, `project` BR-16: worktrees whose work landed, for « Nettoyer »: one merged, one squash-landed (its
 // commit's subject on the base branch), one left with a change not committed. Without git, none.
-export function seedLandedWorktrees(root: string): void {
+export function seedLandedWorktrees(root: string, interruptedAt: Date): void {
   try {
     const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     const add = (name: string, from: string) => {
@@ -85,6 +85,17 @@ export function seedLandedWorktrees(root: string): void {
       git(cwd, "commit", "-q", "-m", "fix(demo): squashed fix");
     }
     writeFileSync(join(add("draft-notes", "HEAD"), "notes.txt"), "draft\n");
+    // `project` BR-17: a landing interrupted after its commit, its entry left « landing ».
+    const landed = add("landed-fix", "HEAD");
+    for (const cwd of [landed, root]) {
+      writeFileSync(join(cwd, "landed.txt"), "fix\n");
+      git(cwd, "add", "--", "landed.txt");
+      git(cwd, "commit", "-q", "-m", "fix(demo): landed fix");
+    }
+    const entry = join(root, ".git", "selo", "landings", "landed-fix.json");
+    mkdirSync(dirname(entry), { recursive: true });
+    writeFileSync(entry, JSON.stringify({ worktree: "landed-fix", path: landed, branch: "claude/landed-fix", baseBranch: "main", sha: git(landed, "rev-parse", "--short", "HEAD"), subject: "fix(demo): landed fix", files: ["landed.txt"], readyAt: interruptedAt.toISOString(), status: "landing" }, null, 2));
+    utimesSync(entry, interruptedAt, interruptedAt);
   } catch {
     // Without git « Nettoyer » finds none.
   }

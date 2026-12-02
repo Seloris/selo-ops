@@ -4,7 +4,7 @@ import { t, type MessageKey } from "../../../shared/lib/i18n/index.ts";
 export type LandingEntry = components["schemas"]["LandingEntry"];
 export type RunningLanding = components["schemas"]["LandingsResponse"]["runningLanding"];
 export type Tab = "landings" | "todos" | "ideas" | "qa" | "bugs";
-export type EntryStatus = "ready" | "landing" | "failed" | "orphan";
+export type EntryStatus = "ready" | "landing" | "failed" | "orphan" | "interrupted" | "on_base";
 
 // `workbench` FR-01: « Tableau » on opening and for any address but « Recette » (the former segments' names included,
 // their links opening the board).
@@ -14,24 +14,26 @@ export const segmentOf = (value: string | null): Segment => (value === "qa" ? "q
 // `workbench` FR-01, FR-03: the address parameters that open a project's Dashboard Projet, on a segment or on an entry.
 export const workbenchParams = (projectId: string, tab: Tab, entry?: string): Record<string, string> => ({ atelier: projectId, tab, ...(entry === undefined ? {} : { entry }) });
 
-// `project` BR-07: an orphan entry reads « Orphelin », whatever selo wrote.
-export const statusOf = (e: Pick<LandingEntry, "status" | "isOrphan">): EntryStatus => (e.isOrphan ? "orphan" : e.status);
+// `project` BR-07, BR-17: an orphan entry reads « Orphelin », whatever selo wrote; a stalled one « Merge interrompu », or
+// « Déjà mergé » once its work is on the base branch.
+export const statusOf = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall">): EntryStatus => (e.isOrphan ? "orphan" : (e.stall ?? e.status));
+const isLandable = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall">) => ["ready", "interrupted"].includes(statusOf(e));
 
 export const statusLabel = (status: EntryStatus) => t(`workbench.status.${status}` as MessageKey);
 
 // Each status in its own token (web CLAUDE.md, Design), in its tag and its dot.
-export const statusColor = (status: EntryStatus) => `var(--land-${status})`;
+export const statusColor = (status: EntryStatus) => `var(--land-${status.replace("_", "-")})`;
 
-// `workbench` FR-11: « Lancer le merge » for a « Prêt » entry not orphan, whatever the mode and the dev agent; disabled
+// `workbench` FR-11: « Lancer le merge » for a « Prêt » or interrupted entry not orphan, whatever the mode and the dev agent; disabled
 // once a landing session was launched for its commit, or while another landing session of the project runs (`session` BR-49).
 export type LaunchAvailability = "hidden" | "launched" | "running" | "ready";
 
-export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "isLaunched">, isLandingRunning = false): LaunchAvailability =>
-  statusOf(e) !== "ready" ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
+export const launchAvailability = (e: Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched">, isLandingRunning = false): LaunchAvailability =>
+  !isLandable(e) ? "hidden" : e.isLaunched ? "launched" : isLandingRunning ? "running" : "ready";
 
-// `workbench` FR-25: the « Prêt » entries not orphan whose landing session was not launched, oldest first.
-export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
-  entries.filter((e) => statusOf(e) === "ready" && !e.isLaunched).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
+// `workbench` FR-25: the « Prêt » and interrupted entries not orphan whose landing session was not launched, oldest first.
+export const waitingOf = <E extends Pick<LandingEntry, "status" | "isOrphan" | "stall" | "isLaunched" | "readyAt">>(entries: E[]): E[] =>
+  entries.filter((e) => isLandable(e) && !e.isLaunched).sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
 
 // `workbench` FR-35: what « Tout merger » or « Merger la sélection » lands: the checked entries still waiting once two are,
 // else every waiting one, in the queue's order; a single one is landed on its own (FR-11).
@@ -49,6 +51,7 @@ const REFUSALS: Record<string, MessageKey> = {
   validation_failed: "workbench.error.invalid",
   landing_not_ready: "workbench.error.notReady",
   landing_orphan: "workbench.error.orphan",
+  landing_on_base: "workbench.error.onBase",
   worktree_not_recorded: "workbench.error.notRecorded",
   no_dev_agent: "workbench.error.noAgent",
   landing_remove_failed: "workbench.error.removeFailed",

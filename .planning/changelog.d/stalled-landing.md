@@ -1,0 +1,1 @@
+- Corrigé — Un ticket ne reste plus sur « Merging… » quand aucun merge ne tourne : il affiche « Merge interrompu » et se relance depuis « File de merge », ou « Déjà mergé » si son travail est déjà sur la branche de base. Il suit aussi le travail de son worktree quand une autre session l'a enregistré à nouveau, au lieu de passer « Bloqué ».

@@ -156,6 +156,9 @@ export const landingEntrySchema = z
     isOrphan: z.boolean(),
     // `session` BR-49, `workbench` FR-11: a landing session already launched for this commit.
     isLaunched: z.boolean(),
+    // `project` BR-17: a « landing » entry no landing is at work on any more: `interrupted`, landed as a « Prêt » one, or
+    // `on_base`, its work already on the base branch, never landed again; null for any other entry.
+    stall: z.enum(["interrupted", "on_base"]).nullable(),
     // `session` BR-47: the session whose commits hold the entry's commit; null when the export shows none.
     sessionId: z.string().nullable(),
   })

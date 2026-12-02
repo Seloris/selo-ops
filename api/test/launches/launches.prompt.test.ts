@@ -250,6 +250,15 @@ describe("landingCommandOf", () => {
     expect(text).toContain("whatever stopped it");
   });
 
+  // ticket #193: the landing session never takes an interrupted entry for a landing at work.
+  it("lands an entry left at status landing as a ready one, a single landing and a train alike", () => {
+    // Act
+    const commands = [landingCommandOf("due-date"), landingCommandOf(["due-date", "tags"])];
+
+    // Assert
+    for (const command of commands) expect(command).toMatch(/An entry already at status landing was left by an interrupted landing.*git diff --quiet \{branch\} -- \{files\}/);
+  });
+
   // ticket #183: a landing that breaks the build does not land, a single one as a train's.
   it("typechecks the squashed result before the commit and treats a failure as a conflict fixed in the worktree", () => {
     // Act

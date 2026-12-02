@@ -355,12 +355,15 @@
 }
 
 /* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
-   « Prêt » emerald, « Merging… » sky, « Échec » coral, « Orphelin » slate; no state colour. */
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
 :root {
   --land-ready: var(--bug-fixed);
   --land-landing: var(--bug-launched);
   --land-failed: var(--bug-open);
   --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
 }
 
 /* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
