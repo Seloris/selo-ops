@@ -22,6 +22,7 @@
   "app.notify.close": "Fermer les notifications",
   "app.notify.heading": "Me notifier quand une session passe à un état coché :",
   "app.notify.denied": "Notifications bloquées par le navigateur",
+  "app.notify.desktop": "Notifications Windows, affichées par l’app de bureau",
   "app.notify.activate": "Activer les notifications sur cet appareil",
   "app.notify.failed": "Activation impossible : {error}",
   "app.notify.toValidate": "Proposition à valider",

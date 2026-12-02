@@ -2,11 +2,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, problemMessage } from "../../../api/client.ts";
 import type { components } from "../../../api/schema.d.ts";
-import { isPushSupported, isSameKey, keyBytes } from "../../../shared/lib/notifications.ts";
+import { isSameKey, keyBytes } from "../../../shared/lib/notifications.ts";
 import { settingsKeys } from "../../settings/data/settingsKeys.ts";
+import { desktopInvoke, isWebPushUsed } from "./desktop.ts";
 
-// null while still checking.
-export type PushDeviceState = "unsupported" | "denied" | "unregistered" | "registered" | null;
+// null while still checking; "desktop": the desktop app's window, notified through Windows (`desktop` FR-06).
+export type PushDeviceState = "desktop" | "unsupported" | "denied" | "unregistered" | "registered" | null;
 
 export interface PushDevice {
   state: PushDeviceState;
@@ -22,7 +23,7 @@ const READY_MS = 10_000;
 // app FR-05, FR-16: whether this device receives the pushes, and its registration from a tap, never on its own.
 export function usePushDevice(): PushDevice {
   const queryClient = useQueryClient();
-  const isSupported = isPushSupported();
+  const isSupported = isWebPushUsed();
   const { data: key } = useQuery({
     queryKey: settingsKeys.pushKey,
     queryFn: async () => {
@@ -78,5 +79,5 @@ export function usePushDevice(): PushDevice {
     }
   };
 
-  return { state: isSupported ? state : "unsupported", isActivating, error, activate: () => void (key !== undefined && activate(key)) };
+  return { state: isSupported ? state : desktopInvoke() !== null ? "desktop" : "unsupported", isActivating, error, activate: () => void (key !== undefined && activate(key)) };
 }

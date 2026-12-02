@@ -238,6 +238,7 @@ function ByProject({
           {device.error !== null && <DropdownNote>{t("app.notify.failed", { error: device.error })}</DropdownNote>}
         </div>
       )}
+      {device.state === "desktop" && <DropdownNote>{t("app.notify.desktop")}</DropdownNote>}
       <DropdownNote>{t("app.notify.heading")}</DropdownNote>
       <div className={`${styles.projectBlock} ${unfolded === DEFAULT_KEY ? styles.unfolded : ""}`}>
         {row(DEFAULT_KEY, <span className={styles.defaultTile} aria-hidden="true" />, t("app.notify.default"), countText(choice.states), false)}

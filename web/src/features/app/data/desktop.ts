@@ -1,4 +1,5 @@
 import { statesOf, type NotifyChoice } from "../../../shared/lib/flags.ts";
+import { isPushSupported } from "../../../shared/lib/notifications.ts";
 import { isAlwaysPinned, isOpen, isResuming, isTodo, stateOf, type Session, type ShownState } from "../../sessions/data/sessionView.ts";
 
 // `desktop` FR-05, FR-06: what the page sends the Windows app, through the bridge its window alone exposes. Pure: no React.
@@ -22,6 +23,10 @@ export const desktopMode = (): DesktopMode | null => (desktopInvoke() === null ?
 
 // `desktop` FR-11: the app stops what it started and opens the other mode, the window reloaded on it.
 export const switchDesktopMode = (mode: DesktopMode) => void desktopInvoke()?.("set_mode", { mode }).catch(() => undefined);
+
+// `desktop` FR-06, app FR-36: the app's window notifies through Windows (`notify`), never through web push, whose permission
+// WebView2 denies: in it, the page neither asks that permission nor registers.
+export const isWebPushUsed = () => desktopInvoke() === null && isPushSupported();
 
 // `desktop` FR-05: the badge's count, the sessions « à traiter » (`session` BR-04).
 export const todoCount = (sessions: Session[]) => sessions.filter(isTodo).length;

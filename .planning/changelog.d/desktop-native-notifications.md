@@ -1,0 +1,1 @@
+- Corrigé — Dans la fenêtre de l'app de bureau, « Par projet » n'affiche plus « Notifications bloquées par le navigateur » : les notifications y sont celles de Windows, selon les mêmes choix par projet.

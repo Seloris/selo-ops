@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_CHOICE, type NotifyChoice } from "../../../shared/lib/flags.ts";
 import type { Session, SessionState } from "../../sessions/data/sessionView.ts";
-import { DONE_MS, desktopInvoke, desktopMode, doneEndsAt, lookOf, noticesOf, switchDesktopMode, todoCount } from "./desktop.ts";
+import { DONE_MS, desktopInvoke, desktopMode, doneEndsAt, isWebPushUsed, lookOf, noticesOf, switchDesktopMode, todoCount } from "./desktop.ts";
 
 // Only what these rules read; the rest of a session does not matter here.
 const session = (id: string, state: SessionState, extra: Partial<Session> = {}) => ({ id, state, isClosed: false, isArchived: false, waits: [], ...extra }) as Session;
@@ -24,6 +24,35 @@ describe("desktopInvoke", () => {
       // Assert: Vitest serves the code as Vite's dev server does.
       expect(mode).toBe("dev");
       expect(invoke).toHaveBeenCalledWith("set_mode", { mode: "build" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("isWebPushUsed", () => {
+  // WebView2 has the web push APIs but denies their permission: the window showed « Notifications bloquées par le navigateur ».
+  const pushApis = { PushManager: class {}, Notification: class {} };
+
+  it("is true in a browser with web push", () => {
+    // Arrange
+    vi.stubGlobal("window", { ...pushApis });
+    vi.stubGlobal("navigator", { serviceWorker: {} });
+    try {
+      // Act, Assert
+      expect(isWebPushUsed()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("is false in the desktop app's window, which notifies through Windows", () => {
+    // Arrange
+    vi.stubGlobal("window", { ...pushApis, __TAURI__: { core: { invoke: vi.fn() } } });
+    vi.stubGlobal("navigator", { serviceWorker: {} });
+    try {
+      // Act, Assert
+      expect(isWebPushUsed()).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }
