@@ -12,6 +12,7 @@ import type { ConversationThread as Thread } from "../data/useConversationQuery.
 import { AttachmentPreview } from "./Attachments.tsx";
 import { bugTicketsUnder, condenseMessages, groupTools, pasteLineCount, type ToolPart } from "./conversationText.ts";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
+import { SessionRefText } from "./SessionRefText.tsx";
 import { runTimeText } from "./usage.ts";
 import styles from "./ConversationThread.module.css";
 
@@ -253,7 +254,12 @@ function ClaudeParts({ parts }: { parts: ConversationPart[] }) {
 // A paste and a tool line fold and unfold on a tap; the rest shows as it is.
 function Part({ part, count = 1 }: { part: ConversationPart; count?: number }) {
   const [isOpen, setIsOpen] = useState(false);
-  if (part.kind === "text") return <p className={styles.text}>{part.text}</p>;
+  if (part.kind === "text")
+    return (
+      <p className={styles.text}>
+        <SessionRefText text={part.text} />
+      </p>
+    );
   if (part.kind === "image") return <span className={styles.image}>{t("sessions.conversation.image")}</span>;
   // FR-69: a file attached from Selo Ops (`session` BR-55), its reference not shown.
   if (part.kind === "attachment") return <AttachmentPreview id={part.id} name={part.name} isImage={part.isImage} />;
@@ -268,18 +274,23 @@ function Part({ part, count = 1 }: { part: ConversationPart; count?: number }) {
       </div>
     );
   }
-  const line = (
+  const head = (
     <>
       <span className={styles.toolName}>{part.name}</span>
       {count > 1 && <span className={styles.repeat}>{t("sessions.conversation.repeat", { count })}</span>}
-      {part.target && <span className={isOpen ? styles.targetWhole : styles.target}>{part.target}</span>}
     </>
   );
+  // FR-161: the target's session chips are buttons of their own, so the tool's name is the toggle and the target sits beside it.
   return part.target ? (
-    <button type="button" className={styles.tool} aria-expanded={isOpen} title={part.target} onClick={() => setIsOpen(!isOpen)}>
-      {line}
-    </button>
+    <div className={styles.tool} title={part.target}>
+      <button type="button" className={styles.toolToggle} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+        {head}
+      </button>
+      <span className={isOpen ? styles.targetWhole : styles.target} onClick={(e) => e.target === e.currentTarget && setIsOpen(!isOpen)}>
+        <SessionRefText text={part.target} />
+      </span>
+    </div>
   ) : (
-    <div className={styles.tool}>{line}</div>
+    <div className={styles.tool}>{head}</div>
   );
 }

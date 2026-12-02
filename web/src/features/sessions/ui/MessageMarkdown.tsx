@@ -7,6 +7,8 @@ import { CheckIcon, CommitIcon, CopyIcon, PromptIcon } from "../../../shared/ui/
 import { highlight } from "./highlight.ts";
 import { ArtifactLink } from "./ArtifactLink.tsx";
 import { isArtifactHref, safeHref, splitShapes, type DoneShape } from "./markdownShapes.ts";
+import { SessionRefChip, SessionRefText } from "./SessionRefText.tsx";
+import { markRefs } from "./sessionRefs.ts";
 import styles from "./MessageMarkdown.module.css";
 
 // sessions-live FR-85: a message of Claude as Markdown, and selo's shapes as their own. The transcript is untrusted
@@ -17,13 +19,13 @@ export const MessageMarkdown = memo(function MessageMarkdown({ text }: { text: s
     <div className={styles.markdown}>
       {splitShapes(text).map((shape, i) =>
         shape.kind === "markdown" ? (
-          <Markdown key={i} remarkPlugins={[remarkGfm]} components={COMPONENTS} urlTransform={(url) => safeHref(url) ?? ""}>
+          <Markdown key={i} remarkPlugins={PLUGINS} components={COMPONENTS} urlTransform={(url) => safeHref(url) ?? ""}>
             {shape.text}
           </Markdown>
         ) : shape.kind === "status" ? (
           <p key={i} className={styles.status}>
             <span className={styles.statusKey}>{t("sessions.markdown.status")}</span>
-            {shape.text}
+            <SessionRefText text={shape.text} />
           </p>
         ) : shape.kind === "commit" ? (
           <div key={i} className={styles.commit}>
@@ -50,7 +52,11 @@ function DoneCard({ done }: { done: DoneShape }) {
         <CheckIcon />
         {t("sessions.markdown.done")}
       </div>
-      {done.recap && <p className={styles.recap}>{done.recap}</p>}
+      {done.recap && (
+        <p className={styles.recap}>
+          <SessionRefText text={done.recap} />
+        </p>
+      )}
       {done.commits.length > 0 && (
         <ul className={styles.doneList}>
           {done.commits.map((c) => (
@@ -117,6 +123,9 @@ function CopyButton({ text }: { text: string }) {
 
 const textOf = (children: ReactNode): string => (Array.isArray(children) ? children.map(textOf).join("") : typeof children === "string" || typeof children === "number" ? String(children) : "");
 
+const remarkSessionRefs = () => markRefs;
+const PLUGINS = [remarkGfm, remarkSessionRefs];
+
 const COMPONENTS: Components = {
   // A fenced block reaches `code` inside `pre`: the block is drawn here, its language from its class.
   pre: ({ children }) => {
@@ -126,6 +135,12 @@ const COMPONENTS: Components = {
     return <CodeBlock language={language} code={textOf(props?.children).replace(/\n$/, "")} />;
   },
   code: ({ children }) => <code className={styles.inline}>{children}</code>,
+  // sessions-live FR-161: a session id marked by `markRefs`, as its chip, else as written (inline code kept as code).
+  span: ({ children, ...props }) => {
+    const ref = (props as Record<string, unknown>)["data-session-ref"];
+    if (typeof ref !== "string") return <span>{children}</span>;
+    return <SessionRefChip text={ref} fallback={(props as Record<string, unknown>)["data-code"] === "true" ? <code className={styles.inline}>{ref}</code> : ref} />;
+  },
   a: ({ href, children }) =>
     href && isArtifactHref(href) ? (
       <ArtifactLink href={href}>{children}</ArtifactLink>

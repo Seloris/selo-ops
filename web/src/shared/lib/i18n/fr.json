@@ -564,6 +564,7 @@
   "sessions.conversation.moreTools_one": "+ {count} autre appel",
   "sessions.conversation.moreTools_other": "+ {count} autres appels",
   "sessions.conversation.repeat": "×{count}",
+  "sessions.conversation.sessionRef": "Ouvrir la session « {title} »",
   "sessions.markdown.commit": "Commit à valider",
   "sessions.markdown.code": "Code",
   "sessions.markdown.copied": "Copié",

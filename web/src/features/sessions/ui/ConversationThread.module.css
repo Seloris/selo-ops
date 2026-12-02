@@ -182,6 +182,9 @@
   gap: 6px;
   min-width: 0;
   max-width: 100%;
+}
+
+.toggle {
   padding: 0;
   border: 0;
   background: none;
@@ -226,7 +229,22 @@
   font-weight: 600;
 }
 
-button.tool {
+/* The tool's name toggles its target, whole or cut; the target toggles too on a tap. */
+.toolToggle {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tool .target,
+.tool .targetWhole {
   cursor: pointer;
 }
 

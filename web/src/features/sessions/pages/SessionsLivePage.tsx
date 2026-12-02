@@ -63,6 +63,9 @@ import { useProjectLogosQuery } from "../data/useProjectLogosQuery.ts";
 import { useSaveProjectLogoMutation } from "../data/useSaveProjectLogoMutation.ts";
 import { useOlderArchivedQuery } from "../data/useOlderArchivedQuery.ts";
 import { useSessionQuery } from "../data/useSessionQuery.ts";
+import { useSessionLookupsQuery } from "../data/useSessionLookupsQuery.ts";
+import { SessionRefsContext, type SessionRefs } from "../ui/SessionRefText.tsx";
+import { fullIdsIn, resolveRef } from "../ui/sessionRefs.ts";
 import { useSessionsQuery } from "../data/useSessionsQuery.ts";
 import { useFileDiffQuery } from "../data/useFileDiffQuery.ts";
 import { useConversationQuery } from "../data/useConversationQuery.ts";
@@ -424,6 +427,22 @@ export function SessionsLivePage() {
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
   // sessions-live FR-68: the transcript is read while its tab shows (a launch not yet seen by the export has none, FR-80).
   const conversation = useConversationQuery(selected?.id ?? "", shownTab === "conversation");
+  // sessions-live FR-161: the sessions the conversation names, from the list (with « Archivées » once unfolded), the open
+  // one, and those its full ids name, each read once.
+  const lookupIds = useMemo(() => {
+    const known = new Set([...sessions.map((s) => s.id), ...(wholeSelected.data ? [wholeSelected.data.id] : [])]);
+    // A fenced block's ids never become chips: not looked up.
+    const textIds = (text: string) => fullIdsIn(text.replace(/```[\s\S]*?```/g, ""));
+    const ids = conversation.messages.flatMap((m) => m.parts.flatMap((p) => (p.kind === "text" ? textIds(p.text) : p.kind === "tool" && p.target ? fullIdsIn(p.target) : [])));
+    return [...new Set(ids)].filter((id) => !known.has(id));
+  }, [conversation.messages, sessions, wholeSelected.data]);
+  const lookedUp = useSessionLookupsQuery(lookupIds);
+  const openRef = useRef<(id: string) => void>(() => {});
+  const sessionRefs = useMemo<SessionRefs>(() => {
+    const byId = new Map([...sessions, ...(wholeSelected.data ? [wholeSelected.data] : []), ...lookedUp].map((s) => [s.id, { id: s.id, title: titleText(s) }]));
+    const refs = [...byId.values()];
+    return { resolve: (ref) => resolveRef(ref, refs), onOpen: (id) => openRef.current(id) };
+  }, [sessions, wholeSelected.data, lookedUp]);
   // sessions-live FR-151: the messages queued for the open session.
   const replyQueue = useReplyQueue(selected?.id ?? "");
   // sessions-live FR-76: the screen is read while its tab shows (`session` BR-34); the tab exists only with a screen.
@@ -1002,6 +1021,10 @@ export function SessionsLivePage() {
     landingWorksOf,
     mergeHintOf: (s) => mergeHintOf(s, sessions),
   };
+  // sessions-live FR-161: a session's chip opens it as its row does.
+  useEffect(() => {
+    openRef.current = actions.onOpen;
+  });
 
   // The checked projects; null while none is unchecked (every project, the ones to come included).
   const hidden = new Set(settings.hiddenProjectIds);
@@ -1565,6 +1588,7 @@ export function SessionsLivePage() {
             />
           )}
           {selected && (
+          <SessionRefsContext value={sessionRefs}>
           <SessionDetail
             key={selected.id}
             layout={isNarrow ? "tabs" : "columns"}
@@ -1635,6 +1659,7 @@ export function SessionsLivePage() {
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
           />
+          </SessionRefsContext>
           )}
         </div>
         {/* sessions-live FR-123: hidden behind the session, kept mounted with its state (scroll, segment, draft). */}
