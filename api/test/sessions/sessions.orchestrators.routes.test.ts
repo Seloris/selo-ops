@@ -150,6 +150,8 @@ describe("orchestrator events", () => {
       const [sent] = ctx.resumes;
       expect(sent!.sessionId).toBe(ORCHESTRATOR_ID);
       expect(sent!.prompt.startsWith(`${EVENTS_TITLE}\n`)).toBe(true);
+      // `session` BR-69, ticket #189.
+      expect(sent!.prompt.endsWith("\n\nAnswer the person in French.")).toBe(true);
       expect(sent!.prompt).toContain(apiUrlLineOf(API_URL));
       expect(sent!.prompt).toContain(`1. Child ${CHILD_ID} · state ${phase}\n   Request: Ajoute un tag\n   Question: ${phase === "awaiting-answer" ? "Quel nom ?" : "(none)"}\n   Recap: Où j'en suis`);
     });

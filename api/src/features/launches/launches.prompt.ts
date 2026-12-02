@@ -1,5 +1,5 @@
 import type { ConversationMessage } from "../sessions/sessions.schema.js";
-import { EVENTS_TITLE } from "../sessions/sessions.orchestrators.js";
+import { ANSWER_IN_FRENCH, EVENTS_TITLE } from "../sessions/sessions.orchestrators.js";
 
 // `session` BR-43: the first prompt is an argument of `claude`, under Windows' 32 767 characters of command line.
 export const EXCHANGE_MAX = 10_000;
@@ -175,7 +175,7 @@ ${DEV_AGENT_RULES}`;
 export const DEV_AGENT_REMINDER = `
 
 Reminder: you are this project's dev agent (« ${DEV_AGENT_ROLE} »), an orchestrator: the person talks to you alone, you relay to your children only the answers the person gives you, you ask the person a question only through your question tool, never in your text, you never repeat in a relay of Selo Ops' events a question you asked earlier and the person has not answered (it stays where you asked it), a turn that asks the person a question never ends with the « ✅ JOB DONE » footer, your replies to the person stay short (the outcome first, a few lines, no narration of your steps), and:
-${DEV_AGENT_RULES}`;
+${DEV_AGENT_RULES}${ANSWER_IN_FRENCH}`;
 
 // `researcher` BR-03: the fenced block of a research's reply, read by Selo Ops.
 export const RESEARCH_ANSWER_FENCE = "research-answer";

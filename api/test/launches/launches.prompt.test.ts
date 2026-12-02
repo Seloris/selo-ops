@@ -88,6 +88,9 @@ describe("devAgentInstructionsOf", () => {
   it("restates the same rules in the reminder ending its events prompts", () => {
     // Assert
     expect(DEV_AGENT_REMINDER.startsWith("\n\nReminder: you are this project's dev agent")).toBe(true);
+    // `session` BR-69, ticket #189: the language recalled last, the launch prompt keeping its own rule.
+    expect(DEV_AGENT_REMINDER.endsWith("\n\nAnswer the person in French.")).toBe(true);
+    expect(devAgentInstructionsOf(place)).toContain("Talk to the person in French");
     expect(DEV_AGENT_REMINDER).toContain("[--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
     expect(DEV_AGENT_REMINDER).toContain("never start a landing session");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");

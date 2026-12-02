@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEV_AGENT_REMINDER } from "../../src/features/launches/launches.prompt.js";
-import { apiUrlLineOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, relayedOf, waitingDescendantsOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
+import { apiUrlLineOf, apiUrlPromptOf, EVENT_DEBOUNCE, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, eventsPromptOf, isEvent, relayedOf, waitingDescendantsOf, type OrchestratorEvent } from "../../src/features/sessions/sessions.orchestrators.js";
 import type { Session } from "../../src/features/sessions/sessions.schema.js";
 import { createTestClock } from "../setup.js";
 
@@ -62,6 +62,19 @@ describe("eventsPromptOf", () => {
     }
   });
 
+  // Ticket #189: a long orchestrator answered in English once its launch prompt's language rule was compacted away.
+  it("ends every prompt an orchestrator or a dev agent gets after its launch with the language line (`session` BR-69)", () => {
+    // Act
+    const prompts = [
+      eventsPromptOf([event()], API).prompt,
+      eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }], API, DEV_AGENT_REMINDER).prompt,
+      apiUrlPromptOf(API),
+    ];
+
+    // Assert
+    for (const prompt of prompts) expect(prompt.endsWith("\n\nAnswer the person in French.")).toBe(true);
+  });
+
   it("gives a work handed to the dev agent as a new subject, a bug's with its id for the child's body", () => {
     // Act
     const { prompt } = eventsPromptOf([{ work: { request: "Ajoute un filtre", bugId: null } }, { work: { request: "Corrige le bouton", bugId: "20261117-101500-1" } }], API);
@@ -114,7 +127,7 @@ describe("eventsPromptOf", () => {
     expect(prompt.length).toBeLessThanOrEqual(EVENTS_PROMPT_MAX);
     expect(prompt).toMatch(/Request: r+…\n/);
     expect(prompt).toMatch(/Question: q+…\n/);
-    expect(prompt).toMatch(/Recap: c+…$/);
+    expect(prompt).toMatch(/Recap: c+…\n\nAnswer the person in French\.$/);
   });
 
   it("sends the oldest events that fit within 20 000 characters, the rest left for the next prompt", () => {

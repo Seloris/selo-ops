@@ -80,7 +80,10 @@ export const API_URL_TITLE = "Selo Ops : adresse de l'API changée";
 // `session` BR-60: in every prompt Selo Ops sends a kept agent, since Selo Ops may have moved port since its launch.
 export const apiUrlLineOf = (apiUrl: string) =>
   `Selo Ops' API is now at ${apiUrl}: use this address for every call to Selo Ops' API, in place of any other address your launch prompt or your earlier turns gave for it.`;
-export const apiUrlPromptOf = (apiUrl: string) => `${API_URL_TITLE}\n\n${apiUrlLineOf(apiUrl)} This prompt comes from Selo Ops, not from the person: reply in one short line.`;
+// `session` BR-69: the last line of every prompt Selo Ops sends a kept agent after its launch, since a compaction may drop
+// the launch prompt's language rule.
+export const ANSWER_IN_FRENCH = "\n\nAnswer the person in French.";
+export const apiUrlPromptOf = (apiUrl: string) => `${API_URL_TITLE}\n\n${apiUrlLineOf(apiUrl)} This prompt comes from Selo Ops, not from the person: reply in one short line.${ANSWER_IN_FRENCH}`;
 // `session` BR-60: per dev agent, the API address Selo Ops last gave it.
 const API_URLS = "devAgentApiUrls";
 const apiUrlsSchema = z.record(z.string(), z.string());
@@ -143,7 +146,7 @@ export function batchOf<E>(header: string, events: E[], linesOf: (event: E, inde
   return { prompt: `${prompt}${footer}`, sent };
 }
 
-export const eventsPromptOf = (events: OrchestratorEvent[], apiUrl: string, footer = "") => batchOf(`${HEADER}\n\n${apiUrlLineOf(apiUrl)}`, events, eventLines, footer);
+export const eventsPromptOf = (events: OrchestratorEvent[], apiUrl: string, footer = ANSWER_IN_FRENCH) => batchOf(`${HEADER}\n\n${apiUrlLineOf(apiUrl)}`, events, eventLines, footer);
 
 // `dev-agent` BR-04: the dev agents, kept and sent their events while closed, and the restatement ending their prompt.
 export interface DevAgentEvents {
@@ -359,7 +362,7 @@ export function createOrchestratorEvents({
               const isDevAgent = devAgentIds.has(id);
               const orchestrator = recipientOf(id);
               if (orchestrator === undefined || disabledIds.has(id) || !isReady(orchestrator, events)) continue;
-              const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? devAgents.footer : "");
+              const { prompt, sent } = eventsPromptOf(events, apiUrl, isDevAgent ? devAgents.footer : ANSWER_IN_FRENCH);
               const sentEvents = events.slice(0, sent);
               void sender.send(orchestrator, prompt, () => Promise.all([update((q) => ({ ...q, [id]: afterSent(q[id] ?? [], sentEvents) })), relays((r) => ({ ...r, [id]: [...new Set([...relayedOf(sentEvents), ...waitingDescendantsOf(id, list.sessions, descendantParentOf)])] })), ...(isDevAgent ? [apiUrlGiven(id)] : [])]));
             }

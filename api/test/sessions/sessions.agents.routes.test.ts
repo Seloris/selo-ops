@@ -155,6 +155,7 @@ describe("agents", () => {
       expect(ctx.resumes.map((r) => r.sessionId)).toEqual([AGENT_ID]);
       expect(ctx.resumes[0]!.prompt.startsWith(AGENT_RESUME_TITLE)).toBe(true);
       expect(ctx.resumes[0]!.prompt).toContain(`Selo Ops' API is now at ${API_URL}`);
+      expect(ctx.resumes[0]!.prompt.endsWith("\n\nAnswer the person in French.")).toBe(true);
       expect(await read("devAgentApiUrls")).toEqual({ [AGENT_ID]: API_URL });
     });
 
@@ -252,6 +253,7 @@ describe("agents", () => {
       expect(ctx.resumes.map((r) => r.sessionId)).toEqual([AGENT_ID]);
       expect(ctx.resumes[0]!.prompt.startsWith(AGENT_RESUME_TITLE)).toBe(true);
       expect(ctx.resumes[0]!.prompt).toContain(apiUrlLineOf(API_URL));
+      expect(ctx.resumes[0]!.prompt.endsWith("\n\nAnswer the person in French.")).toBe(true);
     });
 
     it("switched on with no monitor recorded, starts it while listening", async () => {

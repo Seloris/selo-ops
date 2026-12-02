@@ -66,6 +66,8 @@ describe("bugEventsPromptOf", () => {
     restatesTheRules(prompt);
     expect(prompt).toContain(`1. Session ${SESSION_ID} · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: Tag ajouté`);
     expect(prompt).toContain("2. Session other · project ledger-api · folder C:/code/ledger-api\n   Request: Ajoute un tag\n   Recap: (none)");
+    // `session` BR-69, ticket #189: the language recalled last.
+    expect(prompt.endsWith("\n\nAnswer the person in French.")).toBe(true);
   });
 
   // Ticket #147: the URL of the API that sends the events, in place of the launch's.

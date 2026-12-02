@@ -392,7 +392,7 @@ describe("dev agent", () => {
       expect(resumed!.sessionId).toBe(DEV_ID);
       expect(resumed!.prompt.startsWith(EVENTS_TITLE)).toBe(true);
       expect(resumed!.prompt).toContain(CHILD_ID);
-      expect(resumed!.prompt).toMatch(/Reminder: you are this project's dev agent[\s\S]*landing question[\s\S]*never do project work yourself[^\n]*$/);
+      expect(resumed!.prompt).toMatch(/Reminder: you are this project's dev agent[\s\S]*landing question[\s\S]*never do project work yourself[^\n]*\n\nAnswer the person in French\.$/);
       await vi.waitFor(async () => expect(await queued()).toEqual({}));
     });
 

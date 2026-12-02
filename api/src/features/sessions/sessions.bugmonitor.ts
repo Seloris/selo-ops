@@ -8,7 +8,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { isAgentDisabled, NOT_LISTENING } from "./sessions.agents.js";
-import { afterSent, AGENT_RESUME_TITLE, apiUrlLineOf, apiUrlPromptOf, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
+import { afterSent, AGENT_RESUME_TITLE, ANSWER_IN_FRENCH, apiUrlLineOf, apiUrlPromptOf, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -128,7 +128,7 @@ const eventLines = (e: BugEvent, index: number) =>
 // `bug-monitor` BR-04: the oldest queued events that fit within the bound, in queue order (only a prefix is ever
 // sent, `afterSent`); those left over wait.
 export function bugEventsPromptOf(place: Place, events: BugEvent[]): { prompt: string; sent: number } {
-  const promptOf = (batch: BugEvent[]) => `${BUG_EVENTS_TITLE}\n\n${rulesOf(place)}\n\nEvents, oldest first:\n${batch.map(eventLines).join("\n")}`;
+  const promptOf = (batch: BugEvent[]) => `${BUG_EVENTS_TITLE}\n\n${rulesOf(place)}\n\nEvents, oldest first:\n${batch.map(eventLines).join("\n")}${ANSWER_IN_FRENCH}`;
   let sent = 0;
   while (sent < events.length && promptOf(events.slice(0, sent + 1)).length <= EVENTS_PROMPT_MAX) sent += 1;
   return { prompt: promptOf(events.slice(0, sent)), sent };
@@ -302,7 +302,7 @@ export function createBugMonitor({
     wake,
     // The old monitor never an event (BR-03); the next one gets the events not sent (BR-02).
     forget: (old: string | null) => update((state) => (state.sessionId === old ? { ...state, sessionId: null, predecessors: old === null ? state.predecessors : [...state.predecessors, old] } : state)),
-    resumePrompt: `${AGENT_RESUME_TITLE}\n\n${bugMonitorInstructionsOf(place)}`,
+    resumePrompt: `${AGENT_RESUME_TITLE}\n\n${bugMonitorInstructionsOf(place)}${ANSWER_IN_FRENCH}`,
     // `session` BR-60: a resume gave the recorded monitor the current address.
     apiUrlGiven: () => update((state) => (state.sessionId === null ? state : { ...state, apiUrlGiven: { sessionId: state.sessionId, apiUrl } })),
     // `bug-monitor` BR-02: the listening, without which nothing starts nor resumes the monitor.
