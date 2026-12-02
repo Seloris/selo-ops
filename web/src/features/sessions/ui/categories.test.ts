@@ -42,10 +42,25 @@ describe("splitCategories (sessions-live FR-137)", () => {
     ]);
   });
 
-  it("leaves a pinned research at the root, and an empty category out", () => {
+  it("keeps a pinned research in its category, its tree in `pinned` too, shown folded", () => {
+    const pinned = session({ id: "r1", isResearch: true });
+    const child = session({ id: "r1-child", parentId: "r1" });
+    const other = session({ id: "r2", isResearch: true });
+    const { rest, groups } = splitCategories(nestSessions([pinned, child, other]), new Set(["r1"]));
+    expect(rest.sessions).toEqual([]);
+    expect(groups.map((g) => [g.category, g.nested.sessions.map((s) => s.id), g.pinned.sessions.map((s) => s.id)])).toEqual([["research", ["r1", "r1-child", "r2"], ["r1", "r1-child"]]]);
+  });
+
+  it("counts a research tree as pinned when a sub-session not archived is", () => {
     const research = session({ id: "r1", isResearch: true });
-    const { rest, groups } = splitCategories(nestSessions([research]), new Set(["r1"]));
-    expect(rest.sessions.map((s) => s.id)).toEqual(["r1"]);
+    const child = session({ id: "r1-child", parentId: "r1" });
+    const { groups } = splitCategories(nestSessions([research, child]), new Set(["r1-child"]));
+    expect(groups[0]?.pinned.sessions.map((s) => s.id)).toEqual(["r1", "r1-child"]);
+  });
+
+  it("leaves an empty category out", () => {
+    const { rest, groups } = splitCategories(nestSessions([session({ id: "free" })]), new Set());
+    expect(rest.sessions.map((s) => s.id)).toEqual(["free"]);
     expect(groups).toEqual([]);
   });
 });

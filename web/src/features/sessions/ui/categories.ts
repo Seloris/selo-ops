@@ -16,18 +16,31 @@ export interface CategoryGroup {
   category: Category;
   // Its trees, with the block's depths.
   nested: Nested;
+  // Its pinned trees, still shown while the line is folded (FR-139).
+  pinned: Nested;
 }
 
 // FR-137: a block's trees whose root is a research or a recette, by category, the rest kept in order; a pinned root stays
-// out, first in its block (FR-42); an empty category is left out.
+// in its category, first as the block sorts it (FR-09); an empty category is left out.
 export function splitCategories(nested: Nested, pinnedIds: ReadonlySet<string>): { rest: Nested; groups: CategoryGroup[] } {
-  const rows = new Map<Category | null, Session[]>();
-  let current: Category | null = null;
+  const trees: Session[][] = [];
   for (const s of nested.sessions) {
-    if ((nested.nodes.get(s.id)?.depth ?? 0) === 0) current = pinnedIds.has(s.id) ? null : categoryOf(s);
-    rows.set(current, [...(rows.get(current) ?? []), s]);
+    if ((nested.nodes.get(s.id)?.depth ?? 0) === 0 || trees.length === 0) trees.push([]);
+    trees[trees.length - 1]!.push(s);
   }
-  const groups = CATEGORIES.filter((c) => rows.has(c)).map((category) => ({ category, nested: { sessions: rows.get(category)!, nodes: nested.nodes } }));
+  const rows = new Map<Category | null, Session[]>();
+  const pinned = new Map<Category, Session[]>();
+  for (const tree of trees) {
+    const category = categoryOf(tree[0]!);
+    rows.set(category, [...(rows.get(category) ?? []), ...tree]);
+    // A tree counts as pinned when one of its rows not archived is (FR-09).
+    if (category !== null && tree.some((s) => !s.isArchived && pinnedIds.has(s.id))) pinned.set(category, [...(pinned.get(category) ?? []), ...tree]);
+  }
+  const groups = CATEGORIES.filter((c) => rows.has(c)).map((category) => ({
+    category,
+    nested: { sessions: rows.get(category)!, nodes: nested.nodes },
+    pinned: { sessions: pinned.get(category) ?? [], nodes: nested.nodes },
+  }));
   return { rest: { sessions: rows.get(null) ?? [], nodes: nested.nodes }, groups };
 }
 

@@ -1094,13 +1094,13 @@ export function SessionsLivePage() {
     setUnfoldedCategories(next);
     writeStored(UNFOLDED_KEY, next);
   };
-  // FR-78: the agents a folded line hides are not shown, nor the sessions of a folded category.
+  // FR-78: the agents a folded line hides are not shown, nor the unpinned sessions of a folded category (FR-139).
   const blockShown = (b: Block) => {
     const strip = strips.get(b.key);
     const cats = categories.get(b.key);
     const agents = strip && !strip.isFolded ? shownOf(strip.agents) : [];
     if (!strip && !cats?.groups.length) return shownOf(b);
-    return [...agents, ...(cats?.groups ?? []).flatMap((g) => (g.isFolded ? [] : shownOf(g.nested))), ...shownOf(cats?.rest ?? b)];
+    return [...agents, ...(cats?.groups ?? []).flatMap((g) => shownOf(g.isFolded ? g.pinned : g.nested)), ...shownOf(cats?.rest ?? b)];
   };
   const pickable = [...blocks.flatMap(blockShown), ...(showClosed ? shownOf(closed) : [])].filter((s) => s.canArchive);
   const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
@@ -1196,7 +1196,8 @@ export function SessionsLivePage() {
                 actions={agentActions}
                 recetteOff={isRecetteFull(projectSessions) ? t("sessions.category.recetteFull") : null}
               />
-              {!g.isFolded && renderSessions(g.nested, false)}
+              {/* FR-139: folded, its pinned sessions stay shown. */}
+              {(!g.isFolded || g.pinned.sessions.length > 0) && renderSessions(g.isFolded ? g.pinned : g.nested, false)}
             </Fragment>
           );
         })}

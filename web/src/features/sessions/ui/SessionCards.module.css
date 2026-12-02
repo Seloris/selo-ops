@@ -37,9 +37,8 @@
   box-shadow: inset 3px 0 0 var(--dev-agent), 0 0 0 1.5px var(--text-muted);
 }
 
-/* sessions-live FR-129: the researcher's card in orchid, the qa-tester's in deep cyan. */
+/* sessions-live FR-129: the researcher's card on the neutral card, its stripe in orchid, the qa-tester's in deep cyan. */
 .researcher {
-  background: var(--researcher-soft);
   box-shadow: inset 3px 0 0 var(--researcher);
 }
 
@@ -48,7 +47,6 @@
 }
 
 .qaTester {
-  background: var(--qa-agent-soft);
   box-shadow: inset 3px 0 0 var(--qa-agent);
 }
 

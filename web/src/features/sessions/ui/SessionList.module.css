@@ -81,10 +81,8 @@
   box-shadow: inset 3px 0 0 var(--dev-agent), inset 0 0 0 1.5px var(--text-muted);
 }
 
-/* sessions-live FR-129: the researcher's row in orchid, the qa-tester's in deep cyan; a waiting state's tint wins. */
-.researcher,
-.researcher:hover {
-  background: var(--researcher-soft);
+/* sessions-live FR-129: the researcher's row on the neutral row, its stripe in orchid, the qa-tester's in deep cyan. */
+.researcher {
   box-shadow: inset 3px 0 0 var(--researcher);
 }
 
@@ -92,9 +90,7 @@
   box-shadow: inset 3px 0 0 var(--researcher), inset 0 0 0 1.5px var(--text-muted);
 }
 
-.qaTester,
-.qaTester:hover {
-  background: var(--qa-agent-soft);
+.qaTester {
   box-shadow: inset 3px 0 0 var(--qa-agent);
 }
 
