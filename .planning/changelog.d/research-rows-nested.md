@@ -1,0 +1,1 @@
+- Modifié — Dans Sessions live, les recherches s’affichent imbriquées sous leur ligne « Recherche », avec le retrait et le trait de liaison des sous-sessions de l’agent dev, en Liste, en Cartes et sur téléphone.

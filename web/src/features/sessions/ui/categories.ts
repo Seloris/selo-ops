@@ -44,6 +44,9 @@ export function splitCategories(nested: Nested, pinnedIds: ReadonlySet<string>):
   return { rest: { sessions: rows.get(null) ?? [], nodes: nested.nodes }, groups };
 }
 
+// FR-137: a category's trees as the children of its line, one level deeper; the look alone, no parent is recorded.
+export const underLine = ({ sessions, nodes }: Nested): Nested => ({ sessions, nodes: new Map([...nodes].map(([id, n]) => [id, { ...n, depth: n.depth + 1 }])) });
+
 // FR-138: the badges a category's line rolls up from its sessions not archived.
 export interface CategoryBadges {
   toValidate: number;

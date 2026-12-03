@@ -106,7 +106,7 @@ import { AgentsLine } from "../ui/AgentsLine.tsx";
 import { agentEntriesOf, agentName, autoUnfoldOf, FOLDED_KEY, parseFolded, toggleFolded } from "../ui/agentsStrip.ts";
 import { ResearcherPanel } from "../ui/ResearcherPanel.tsx";
 import { CategoryLine } from "../ui/CategoryLine.tsx";
-import { CATEGORY_AGENT, categoryAutoText, categoryBadges, categoryCalmText, categoryCount, categoryKey, isRecetteFull, splitCategories, UNFOLDED_KEY, type CategoryGroup } from "../ui/categories.ts";
+import { CATEGORY_AGENT, categoryAutoText, categoryBadges, categoryCalmText, categoryCount, categoryKey, isRecetteFull, splitCategories, underLine, UNFOLDED_KEY, type CategoryGroup } from "../ui/categories.ts";
 import { useShownProjectQuestions } from "../../settings/data/useProjectSettingsQuery.ts";
 import { newSessionBlock } from "../../settings/ui/settingsForm.ts";
 import { PREFS_KEY, canOrchestrateFrom, launchFailureText, nextLaunchOf, orchestratePresetOf, subSessionPresetOf, canAddSubSession, parsePrefs, projectOfFolder, type LaunchRequest, type NewSessionForm } from "../ui/newSession.ts";
@@ -1115,13 +1115,18 @@ export function SessionsLivePage() {
     setUnfoldedCategories(next);
     writeStored(UNFOLDED_KEY, next);
   };
+  // FR-137: the researches show as list rows in Cards too, so all their rows count.
+  const categoryShown = (g: CategoryGroup & { isFolded: boolean }) => {
+    const shown = g.isFolded ? g.pinned : g.nested;
+    return g.category === "research" ? unfoldedSessions(shown, foldedIds) : shownOf(shown);
+  };
   // FR-78: the agents a folded line hides are not shown, nor the unpinned sessions of a folded category (FR-139).
   const blockShown = (b: Block) => {
     const strip = strips.get(b.key);
     const cats = categories.get(b.key);
     const agents = strip && !strip.isFolded ? shownOf(strip.agents) : [];
     if (!strip && !cats?.groups.length) return shownOf(b);
-    return [...agents, ...(cats?.groups ?? []).flatMap((g) => shownOf(g.isFolded ? g.pinned : g.nested)), ...shownOf(cats?.rest ?? b)];
+    return [...agents, ...(cats?.groups ?? []).flatMap(categoryShown), ...shownOf(cats?.rest ?? b)];
   };
   const pickable = [...blocks.flatMap(blockShown), ...(showClosed ? shownOf(closed) : [])].filter((s) => s.canArchive);
   const pickedShown = picked === null ? [] : pickable.filter((s) => picked.has(s.id));
@@ -1147,8 +1152,9 @@ export function SessionsLivePage() {
   // sessions-live FR-82: the list beside an open session, in either view, its rows laid out by its width; FR-91: the cards
   // list the sub-sessions in their parent's card.
   // FR-120: `withLogo`, the project's small logo before its name (« Fermées », « Archivées »).
-  const renderSessions = (nested: Nested, showProject: boolean, withLogo = false) =>
-    isPanelOpen || isList ? (
+  // FR-137: `isRows`, the researches under their line, list rows in Cards too, as the agents' (FR-103).
+  const renderSessions = (nested: Nested, showProject: boolean, withLogo = false, isRows = isPanelOpen || isList) =>
+    isRows ? (
       <SessionList
         sessions={unfoldedSessions(nested, foldedIds)}
         tree={tree(nested)}
@@ -1202,6 +1208,7 @@ export function SessionsLivePage() {
         )}
         {cats?.groups.map((g) => {
           const badges = categoryBadges(g.nested.sessions);
+          const shown = g.isFolded ? g.pinned : g.nested;
           const agent = agentList.find((a) => a.projectId === b.key && a.kind === CATEGORY_AGENT[g.category]);
           return (
             <Fragment key={g.key}>
@@ -1218,7 +1225,7 @@ export function SessionsLivePage() {
                 recetteOff={isRecetteFull(projectSessions) ? t("sessions.category.recetteFull") : null}
               />
               {/* FR-139: folded, its pinned sessions stay shown. */}
-              {(!g.isFolded || g.pinned.sessions.length > 0) && renderSessions(g.isFolded ? g.pinned : g.nested, false)}
+              {shown.sessions.length > 0 && (g.category === "research" ? renderSessions(underLine(shown), false, false, true) : renderSessions(shown, false))}
             </Fragment>
           );
         })}

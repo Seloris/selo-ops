@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { nestSessions, type Agent, type Session } from "../data/sessionView.ts";
-import { categoryAutoText, categoryBadges, categoryCalmText, categoryCount, isRecetteFull, splitCategories } from "./categories.ts";
+import { nestSessions, treeCards, treeGuides, type Agent, type Session } from "../data/sessionView.ts";
+import { categoryAutoText, categoryBadges, categoryCalmText, categoryCount, isRecetteFull, splitCategories, underLine } from "./categories.ts";
 
 let counter = 0;
 const session = (overrides: Partial<Session> = {}): Session => {
@@ -62,6 +62,24 @@ describe("splitCategories (sessions-live FR-137)", () => {
     const { rest, groups } = splitCategories(nestSessions([session({ id: "free" })]), new Set());
     expect(rest.sessions.map((s) => s.id)).toEqual(["free"]);
     expect(groups).toEqual([]);
+  });
+});
+
+describe("underLine (sessions-live FR-137)", () => {
+  it("puts every tree one level deeper, on one card, its line stopping at the last one", () => {
+    const first = session({ id: "r1", isResearch: true });
+    const successor = session({ id: "r1-next", isResearch: true, parentId: "r1" });
+    const last = session({ id: "r2", isResearch: true, updatedAt: "2026-11-23T09:00:00.000Z" });
+    const nested = nestSessions([first, successor, last]);
+    const { sessions, nodes } = underLine(nested);
+    const depthOf = (id: string) => nodes.get(id)?.depth ?? 0;
+    expect(sessions.map((s) => [s.id, depthOf(s.id)])).toEqual([["r1", 1], ["r1-next", 2], ["r2", 1]]);
+    expect(treeCards(sessions, depthOf)).toHaveLength(1);
+    const guides = treeGuides(sessions, depthOf);
+    expect(guides.get("r1")).toMatchObject({ isLast: false, hasChildShown: true });
+    expect(guides.get("r1-next")).toMatchObject({ isLast: true, openLevels: [true] });
+    expect(guides.get("r2")).toMatchObject({ isLast: true });
+    expect(nested.nodes.get("r1")).toMatchObject({ depth: 0, childCount: 1 });
   });
 });
 

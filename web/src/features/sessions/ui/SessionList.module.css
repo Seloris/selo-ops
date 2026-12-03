@@ -369,6 +369,7 @@
 
 /* sessions-live FR-91: the parent's fold, inside its card, between it and its children. */
 .foldRow {
+  position: relative;
   display: flex;
   padding-left: 4px;
 }

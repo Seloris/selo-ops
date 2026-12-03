@@ -85,15 +85,15 @@ function treeOf(s: Session, tree: TreeView | undefined) {
 
 
 // sessions-live FR-91: in a child's indent, a line per ancestor level that goes on below, and the elbow to it, its line
-// going on while a sibling follows.
-function TreeLines({ depth, guide }: { depth: number; guide: TreeGuide | undefined }) {
+// going on while a sibling follows; `isElbow` false, the lines alone, across a row's fold.
+function TreeLines({ depth, guide, isElbow = true }: { depth: number; guide: TreeGuide | undefined; isElbow?: boolean }) {
   if (depth === 0 || guide === undefined) return null;
   const level = Math.min(depth, 3) - 1;
   return (
     <span className={styles.guides} aria-hidden="true">
       {guide.openLevels.map((isOpenLevel, k) => isOpenLevel && <span key={k} className={styles.guide} style={{ "--level": k } as CSSProperties} />)}
       {!guide.isLast && <span className={styles.guide} style={{ "--level": level } as CSSProperties} />}
-      <span className={styles.elbow} style={{ "--level": level } as CSSProperties} />
+      {isElbow && <span className={styles.elbow} style={{ "--level": level } as CSSProperties} />}
     </span>
   );
 }
@@ -137,8 +137,8 @@ export function SessionList({
     const isPickable = pickedIds !== null && s.canArchive;
     const isPicked = isPickable && pickedIds.has(s.id);
     const { depth, childCount, archivedCount, style } = treeOf(s, tree);
-    // FR-91: a child's project shows when it differs from its parent's.
-    const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.get(s.parentId) !== s.projectId);
+    // FR-91: a child's project shows when it differs from its parent's (a research under its line, FR-137, may have none here).
+    const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.has(s.parentId) && projectOf.get(s.parentId) !== s.projectId);
     return (
       <Fragment key={s.id}>
         <div style={style} className={`${styles.row} ${tint} ${agentClassOf(s, styles)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
@@ -224,6 +224,7 @@ export function SessionList({
         </div>
         {tree && (childCount > 0 || archivedCount > 0 || works.length > 0) && (
           <div className={styles.foldRow}>
+            <TreeLines depth={depth} guide={guides.get(s.id)} isElbow={false} />
             <FoldButton
               count={childCount}
               worksCount={works.length}
@@ -247,7 +248,8 @@ export function SessionList({
     ...treeCards(sessions, depthOf).map((card) => ({
       rank: agentRankOf(card[0]!),
       node: (
-        <li key={card[0]!.id} className={styles.card}>
+        // FR-137: one key for the card under a category line, so that a new first row never remounts it.
+        <li key={depthOf(card[0]!.id) > 0 ? "line" : card[0]!.id} className={styles.card}>
           {card.map(row)}
         </li>
       ),
