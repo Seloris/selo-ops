@@ -1,0 +1,46 @@
+/* FR-19: the dock under the thread, a thin edge in the colour of what leads it (--tone); a part that scrolls gives its room
+first, « Répondre » and the buttons never. */
+.dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-height: 62%;
+  padding: 4px 18px 10px;
+  overflow: hidden;
+  container: dock / inline-size;
+  border-top: var(--edge, 2px solid var(--tone));
+}
+
+.folded {
+  padding-bottom: 6px;
+}
+
+/* A height chosen with the grip: the parts' own ceilings go. */
+.dock[data-sized] {
+  --ask-cap: none;
+  --scroll-cap: none;
+  flex-shrink: 1;
+  min-height: 0;
+  max-height: var(--dock-h);
+}
+
+.dock[data-sized="exact"] {
+  --field-fill: 100%;
+  --field-sizing: fixed;
+  --field-max: none;
+  height: var(--dock-h);
+}
+
+@media (max-width: 639px) {
+  .dock {
+    --scroll-cap: none;
+    gap: 6px;
+    padding: 4px 8px 8px 12px;
+  }
+
+  .awaited:not([data-sized]) {
+    max-height: 85%;
+  }
+}

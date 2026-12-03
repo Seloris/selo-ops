@@ -17,6 +17,8 @@ export function ReplyForm({
   isQueue,
   error,
   onSend,
+  onUse,
+  onIdle,
   onUpload,
 }: {
   options: readonly string[];
@@ -29,6 +31,9 @@ export function ReplyForm({
   error: string | null;
   // `attachments`: the ids of the files stored; `onSent`: called once the reply is sent, to clear the text and the files.
   onSend: (prompt: string, attachments: string[], onSent: () => void) => void;
+  // FR-19: the person is in the form; `onIdle`: its text was sent, or they left it with nothing typed nor attached.
+  onUse: () => void;
+  onIdle: (isSent: boolean) => void;
   onUpload: UploadAttachment;
 }) {
   const [text, setText] = useState("");
@@ -40,12 +45,21 @@ export function ReplyForm({
       onSend(text.trim(), attachments.ids, () => {
         setText("");
         attachments.clear();
+        onIdle(true);
       });
   };
   return (
     <form
       className={styles.reply}
       aria-label={t("sessions.reply.title")}
+      onFocus={onUse}
+      onChange={onUse}
+      onDrop={onUse}
+      onBlur={(event) => {
+        // The window losing the focus (the file picker, Alt+Tab) keeps the active element in the form.
+        const isLeft = !event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.contains(document.activeElement);
+        if (isLeft && text === "" && attachments.files.length === 0) onIdle(false);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -57,7 +71,6 @@ export function ReplyForm({
         </p>
       )}
       {reason !== null && <p className={styles.reason}>{reason}</p>}
-      {isQueue && <p className={styles.reason}>{t("sessions.reply.queueHint")}</p>}
       {/* FR-133: the whole line is the drop target, the attached files in a row under it. */}
       <AttachmentDrop attachments={attachments}>
         <div className={styles.line}>
@@ -72,6 +85,8 @@ export function ReplyForm({
             <TextArea
               isGrowing
               rows={1}
+              // FR-19: what the dock's height never takes, one line.
+              data-give={40}
               aria-label={t("sessions.reply.label")}
               aria-invalid={error !== null}
               aria-describedby={error ? errorId : undefined}
@@ -95,6 +110,7 @@ export function ReplyForm({
           </Button>
         </div>
       </AttachmentDrop>
+      {isQueue && <p className={styles.reason}>{t("sessions.reply.queueHint")}</p>}
     </form>
   );
 }

@@ -24,7 +24,8 @@ export function WaitStatus({ wait, now }: { wait: SessionWait; now: number }) {
 
 // sessions-live FR-73: the wait whole — each question with its options and their descriptions, or the permission's tool,
 // readable line and description — a subagent's tagged; then why it is read-only, when it is.
-export function WaitView({ wait, now }: { wait: SessionWait; now: number }) {
+// `isToolNamed` false: its place already names the tool.
+export function WaitView({ wait, now, isToolNamed = true }: { wait: SessionWait; now: number; isToolNamed?: boolean }) {
   return (
     <span className={styles.wait}>
       {wait.agentId !== null && (
@@ -48,7 +49,7 @@ export function WaitView({ wait, now }: { wait: SessionWait; now: number }) {
       ))}
       {wait.kind === "permission" && (
         <span className={styles.question}>
-          {wait.toolName && <b>{wait.toolName}</b>}
+          {isToolNamed && wait.toolName && <b>{wait.toolName}</b>}
           {wait.summary && <span className={styles.mono}>{wait.summary}</span>}
           {wait.description && <span className={styles.muted}>{wait.description}</span>}
         </span>

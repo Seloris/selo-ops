@@ -1,0 +1,1 @@
+- Modifié — Dans « Ce qui est attendu », la question et le sujet du commit se lisent toujours en entier, les onglets et les boutons restent en vue pendant que les options défilent, et le bord haut du dock se tire pour régler sa hauteur, sur PC comme sur téléphone.

@@ -31,6 +31,12 @@
   position: relative;
 }
 
+/* A container that sets --field-fill to 100% has its growing field take the height it gives (sessions-live FR-19). */
+.dictated:has(.growing) {
+  grid-template-rows: minmax(0, 1fr);
+  height: var(--field-fill, auto);
+}
+
 /* A strip at the bottom for the « Dicter » button, which widens while it records: the text never runs under it. */
 .withMic {
   display: block;
@@ -52,10 +58,11 @@
 /* shortcut: a browser without `field-sizing` keeps one line that scrolls; size it by script if one still matters. */
 .area.growing[rows="1"] {
   display: block;
-  field-sizing: content;
+  field-sizing: var(--field-sizing, content);
   /* A long word never widens it. */
   contain: inline-size;
-  max-height: calc(1.45em * 6 + 16px);
+  height: var(--field-fill, auto) !important;
+  max-height: var(--field-max, calc(1.45em * 6 + 16px));
   padding-block: 8px;
   overflow: auto;
   scrollbar-width: thin;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../data/sessionView.ts";
-import { detailActionsOf, dockKindOf, isEndOfThread, parseFoldedSections, toggleSection, waitKeyOf, type FoldedSections, panelTabsOf, parsePanelTab, shownPanelTab } from "./detailSections.ts";
+import { detailActionsOf, dockKindOf, isEndOfThread, wholeQuestion, parseFoldedSections, toggleSection, waitKeyOf, type FoldedSections, panelTabsOf, parsePanelTab, shownPanelTab } from "./detailSections.ts";
 
 const DEFAULTS = { panel: ["trail", "mergeClose"], fullscreen: [], version: 6 };
 
@@ -108,6 +108,21 @@ describe("isEndOfThread", () => {
     expect(isEndOfThread("On valide ?", [claude("On valide ?"), { ...claude("On valide ?"), role: "person" }])).toBe(false);
     expect(isEndOfThread("On valide ?", [])).toBe(false);
     expect(isEndOfThread(" ", [claude("Fait.")])).toBe(false);
+  });
+});
+
+describe("wholeQuestion", () => {
+  const claude = (text: string) => [{ role: "claude" as const, parts: [{ kind: "text" as const, text }] }];
+  const question = `${"Un long contexte, ".repeat(14)}on valide ?`;
+
+  it("gives a question the export cut as the thread ends on it", () => {
+    expect(wholeQuestion(question.slice(0, 200), claude(`Fait.\n\n${question}`))).toBe(question);
+  });
+
+  it("keeps the export's text when it is whole or the thread ends otherwise", () => {
+    expect(wholeQuestion("On valide ?", claude("Fait. On valide ?"))).toBe("On valide ?");
+    expect(wholeQuestion(question.slice(0, 200), claude(`${question}\n\nDis-moi.`))).toBe(question.slice(0, 200));
+    expect(wholeQuestion(question.slice(0, 200), [])).toBe(question.slice(0, 200));
   });
 });
 

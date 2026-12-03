@@ -75,7 +75,7 @@ export function dockKindOf(s: Pick<Session, "isLanding" | "state">, has: { isAwa
 }
 
 // sessions-live FR-19: whether what the session waits on ends the thread's last message, Markdown's marks and the line
-// breaks aside: the dock then names it on one line instead of repeating it whole.
+// breaks aside: the dock then leaves a commit's body to the thread.
 const bare = (text: string) => text.replace(/[*_`~#>\\]/g, "").replace(/\s+/g, " ").trim();
 export function isEndOfThread(awaited: string, messages: readonly Pick<ConversationMessage, "role" | "parts">[]): boolean {
   const last = messages[messages.length - 1];
@@ -84,6 +84,15 @@ export function isEndOfThread(awaited: string, messages: readonly Pick<Conversat
   if (bare(text).endsWith(bare(awaited))) return true;
   // The export keeps the first 200 characters of a question, the message's last line.
   return awaited.length >= 200 && bare(text.slice(text.lastIndexOf("\n") + 1)).startsWith(bare(awaited));
+}
+
+// sessions-live FR-19: a question whole, though the export cuts it at 200 characters: the line the thread ends on.
+export function wholeQuestion(question: string, messages: Parameters<typeof isEndOfThread>[1]): string {
+  if (question.length < 200 || !isEndOfThread(question, messages)) return question;
+  const parts = messages[messages.length - 1]?.parts ?? [];
+  const text = parts.map((part) => (part.kind === "text" ? part.text : "")).join("\n").trim();
+  const line = text.slice(text.lastIndexOf("\n") + 1).trim();
+  return line.length > question.length ? line : question;
 }
 
 // sessions-live FR-19: what the session waits on now, so that a folded dock unfolds once a new wait arrives; "" while

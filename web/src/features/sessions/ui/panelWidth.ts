@@ -27,6 +27,13 @@ export const DEFAULT_SIDE_COLUMN = 420;
 export const GRIP_COLUMN = 12;
 export const GRIPS_WIDTH = 2 * GRIP_COLUMN;
 
+// sessions-live FR-19: the dock's height the person gives it, bounded by its least content (`min`) and by what the
+// thread keeps (`thread`) of the `room` both share; its content goes first when the room is too short for both.
+export const DOCK_HEIGHT_STEP = 16;
+export function clampDockHeight(height: number, { min, room, thread }: { min: number; room: number; thread: number }): number {
+  return Math.round(Math.min(room, Math.max(min, Math.min(height, room - thread))));
+}
+
 const within = (width: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, width)));
 
 export function clampColumns(list: number, side: number, totalWidth: number): { list: number; side: number } {

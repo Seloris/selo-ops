@@ -1,7 +1,15 @@
 .reply {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
+}
+
+/* FR-19: the dock's height chosen, the field takes the room left. */
+.reply > div {
+  flex: 1 0 auto;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 /* sessions-live FR-71: everything on the field's line, level with its last one while it grows. */
@@ -19,22 +27,49 @@
 .options {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .field {
   flex: 1 1 0;
+  align-self: stretch;
   min-width: 0;
 }
 
-/* The dock too narrow for all: the usual replies on a line above the field. */
+/* The dock too narrow for all: the field alone on its line, the usual replies, « Joindre » and « Envoyer » under it. */
 @container (max-width: 560px) {
   .line {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-rows: minmax(var(--control-h), 1fr) auto;
+    grid-template-columns: minmax(0, auto) 1fr auto auto;
+    align-items: center;
   }
 
-  .options {
-    flex-basis: 100%;
+  .line > * {
+    grid-row: 2;
+  }
+
+  .line > :not(.field) {
+    margin-bottom: 1px;
+  }
+
+  .line > .field {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  .line > .count {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .line > button {
+    grid-column: 3;
+  }
+
+  .line > [type="submit"] {
+    grid-column: 4;
   }
 }
 

@@ -3,12 +3,12 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
-import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
-import { detailActionsOf, dockKindOf, isEndOfThread, panelTabsOf, shownPanelTab, waitKeyOf, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
+import { detailActionsOf, dockKindOf, isEndOfThread, panelTabsOf, shownPanelTab, waitKeyOf, wholeQuestion, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { LandingProgress, LandingProgressBody, LandingTimeline, MergeHint } from "./LandingWorks.tsx";
 import { isLandingEnded, landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
 import { filterPaths } from "./fileTree.ts";
@@ -21,7 +21,7 @@ import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { formatTokens, runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
-import { BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
+import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { DevNextButton, LaunchButton, LaunchedMark } from "./NextAction.tsx";
@@ -32,6 +32,7 @@ import { Dropdown, DropdownItem, DropdownSeparator } from "../../../shared/ui/Dr
 import { ReplyForm } from "./ReplyForm.tsx";
 import { hasFeedback } from "./feedback.ts";
 import { AttentionRead } from "./AttentionRead.tsx";
+import { Dock } from "./Dock.tsx";
 import { WaitList, type WaitAnswers } from "./WaitList.tsx";
 import { age, ageDisplay, awaitedOf, blockerHint, blockerLabel, blockerTone, calmText, closeText, createdText, laneColor, nextCommands, requestText, resumeCommand, stageText, titleText, toneOf, workLabel, shownBlockers, stateLabel, writtenByText } from "./sessionText.ts";
 import styles from "./SessionDetail.module.css";
@@ -39,6 +40,20 @@ import extras from "./NextAction.module.css";
 
 // sessions-live FR-142: Claude Code's deep review in the cloud, sent as the session's reply.
 const CODE_REVIEW_COMMAND = "/code-review ultra";
+
+// FR-19, FR-75: the dock's phone, narrower than the page's one column.
+const SMALL = "(max-width: 639px)";
+const subscribeSmall = (onChange: () => void) => {
+  const media = window.matchMedia(SMALL);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+};
+const isSmallNow = () => window.matchMedia(SMALL).matches;
+
+export interface DockHeights {
+  reply: number | null;
+  content: number | null;
+}
 
 // sessions-live FR-19 to FR-23: everything the export knows of one session, and its actions. A session outside selo
 // (sessions-live FR-30) shows no recap, commits, subagents, files modified nor blueprint: only the export gives them.
@@ -54,6 +69,8 @@ export function SessionDetail({
   onNarrowTab,
   isDockFolded,
   onDockFolded,
+  dockHeights,
+  onDockHeight,
   between,
   session: s,
   projectName,
@@ -106,6 +123,9 @@ export function SessionDetail({
   // FR-19: the dock folded to its head, remembered by the page; unfolded again by a new wait.
   isDockFolded: boolean;
   onDockFolded: (isFolded: boolean) => void;
+  // FR-19: its heights chosen with its grip, with the reply field open and without it; null: automatic.
+  dockHeights: DockHeights;
+  onDockHeight: (kind: keyof DockHeights, height: number | null) => void;
   between: ReactNode;
   session: FullSession;
   projectName: string;
@@ -131,7 +151,7 @@ export function SessionDetail({
   // sessions-live FR-76: the session's screen, undefined until its first read while its « Écran » tab shows.
   screen: { text: string | undefined; isFailed: boolean };
   // sessions-live FR-71: « Répondre », null when the session takes no reply or the CLI mode is off.
-  reply: ComponentProps<typeof ReplyForm> | null;
+  reply: Omit<ComponentProps<typeof ReplyForm>, "onUse" | "onIdle"> | null;
   // sessions-live FR-75: the answers to the session's waits « en attente ».
   waitAnswers: WaitAnswers;
   onClose: () => void;
@@ -184,8 +204,11 @@ export function SessionDetail({
   const toggleRun = (id: string, isOpen: boolean) => setRunChoices((choices) => new Map(choices).set(id, !isOpen));
   // sessions-live FR-54: the text the files are filtered on.
   const [fileFilter, setFileFilter] = useState("");
-  // sessions-live FR-19: under « Action suivante » or a landing's end, the reply on one line until the person opens it.
-  const [isReplyOpen, setReplyOpen] = useState(false);
+  // sessions-live FR-19: under « Action suivante », a landing's end or a wait it cannot go to, the reply on one line until the
+  // person opens it; a field they are in never folds under them, one sent does.
+  // Opened by its line, until a text is sent; or in use, until the person leaves it empty.
+  const [replyHeld, setReplyHeld] = useState<"opened" | "used" | null>(null);
+  const isSmall = useSyncExternalStore(subscribeSmall, isSmallNow);
   // sessions-live FR-19: a new wait unfolds the dock the person folded.
   // Compared with the key seen first, so that opening a session already waiting keeps the fold the person chose.
   const waitKey = waitKeyOf(s);
@@ -214,15 +237,13 @@ export function SessionDetail({
   const unknown = t("sessions.facts.unknown");
   // An empty section says it all in its heading: it neither folds nor unfolds.
   const fold = (section: DetailSection, isEmpty = false) => ({ isEmpty, isFolded: foldedSections.includes(section), onToggle: () => onToggleSection(section) });
-  // sessions-live FR-19: what the session waits on, once: on one line of the dock's head when the thread ends on it or
-  // the dock is folded (while the thread loads too, so that the dock does not jump), else whole under it; FR-73: its waits whole.
-  const isAwaitedInline = isDockFolded || (!isLaunch(s) && conversation.isLoading) || (conversation.error === null && isEndOfThread(awaited?.full ?? "", conversation.messages));
-  const awaitedText = awaited && (s.waits.length === 0 || isDockFolded) && (
-    <span className={`${isAwaitedInline ? styles.awaitedLine : styles.awaitedText} ${awaited.isCode ? styles.mono : ""}`} title={isAwaitedInline ? awaited.full : undefined}>
-      {awaited.full}
-    </span>
-  );
-  const awaitedBody = awaited && (s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : !isAwaitedInline && awaitedText);
+  // sessions-live FR-19: what the session waits on, once, whole in the dock's band while it is open: a question, a commit's
+  // subject (its body under the band unless the thread ends on it, nor while the thread loads, so that the dock does not
+  // jump), a single permission's tool; the other waits show in full under it (FR-73). Folded, one cut line.
+  const onlyWait = s.waits.length === 1 ? s.waits[0] : undefined;
+  const awaitedText = awaited && (isDockFolded || s.waits.length === 0 ? (awaited.kind === "question" ? wholeQuestion(awaited.full, conversation.messages) : awaited.text) : onlyWait?.kind === "permission" ? onlyWait.toolName : null);
+  const isCommitInThread = (!isLaunch(s) && conversation.isLoading) || (conversation.error === null && isEndOfThread(awaited?.full ?? "", conversation.messages));
+  const commitBody = awaited?.kind === "commit" && s.waits.length === 0 && !isCommitInThread && s.pendingCommit?.body;
   // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer; FR-66: each with its launch
   // button while the CLI mode is on, else « Copier » alone and why.
   const next = nextCommands(s);
@@ -918,17 +939,27 @@ export function SessionDetail({
   // then « Répondre »; folded to its head with its chevron.
   const dockKind = dockKindOf(s, { isAwaited: awaited !== null, hasNext: next.length > 0 });
   const dockHead = {
-    awaited: { icon: <HourglassIcon />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
+    awaited: { icon: awaited && <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
     mergeDone: { icon: <CheckIcon />, hue: styles.dockLanding, title: t("sessions.dock.mergeDone"), aside: undefined },
     next: { icon: <PromptIcon />, hue: styles.dockNext, title: t("sessions.actions.next"), aside: undefined },
     reply: { icon: <ChatIcon />, hue: styles.dockCalm, title: calmText(s), aside: undefined },
   }[dockKind];
-  const isReplyFolded = (dockKind === "next" || dockKind === "mergeDone") && !isReplyOpen;
+  const waitReason = s.waits.length > 0 ? (reply?.reason ?? null) : null;
+  const isReplyFolded = reply !== null && (dockKind === "next" || dockKind === "mergeDone" || waitReason !== null) && replyHeld === null;
+  const replyLineText = waitReason === null ? t("sessions.dock.replyLine") : t("sessions.reply.inlineOff", { reason: waitReason });
+  const replyLine = isReplyFolded && (
+    <button type="button" className={styles.replyLine} title={waitReason ?? undefined} onClick={() => setReplyHeld("opened")}>
+      {replyLineText}
+    </button>
+  );
+  // On a phone, under a single wait, it scrolls with the options.
+  const isLineInWait = isSmall && onlyWait !== undefined && dockKind === "awaited";
   // What leads the dock scrolls on its own, so that « Répondre » stays in sight under it.
   const dockBody = (
     <>
-      <div className={styles.dockMain}>
-        {dockKind === "awaited" && awaitedBody}
+      <div className={styles.dockMain} data-give={48}>
+        {dockKind === "awaited" && s.waits.length > 0 && <WaitList waits={s.waits} now={now} answers={waitAnswers} isPhone={isSmall} end={isLineInWait && replyLine} />}
+        {dockKind === "awaited" && commitBody && <pre className={styles.commitBody}>{commitBody}</pre>}
         {dockKind === "next" && nextBody}
         {dockKind === "mergeDone" && archiveMerge !== null && (
           <div className={styles.mergeDone}>
@@ -943,26 +974,44 @@ export function SessionDetail({
       </div>
       {reply &&
         (isReplyFolded ? (
-          <button type="button" className={styles.replyLine} onClick={() => setReplyOpen(true)}>
-            {t("sessions.dock.replyLine")}
-          </button>
+          !isLineInWait && replyLine
         ) : (
-          <ReplyForm {...reply} />
+          <div className={styles.reply}>
+            <ReplyForm
+              {...reply}
+              onUse={() => setReplyHeld((held) => held ?? "used")}
+              onIdle={(isSent) => setReplyHeld((held) => (isSent || held === "used" ? null : held))}
+            />
+          </div>
         ))}
     </>
   );
   const dockId = useId();
+  const isFieldOpen = reply !== null && !isReplyFolded;
   // An archived session with nothing to lead and no reply has no dock.
   const dock = (dockKind !== "reply" || reply !== null || (queued && isLaunch(s))) && (
-    <section className={`${styles.dock} ${dockHead.hue}`} aria-label={dockHead.title}>
-      <div className={styles.dockHead}>
+    <Dock
+      label={dockHead.title}
+      tone={dockHead.hue}
+      isAwaited={dockKind === "awaited"}
+      isFolded={isDockFolded}
+      isExact={isFieldOpen}
+      height={isFieldOpen ? dockHeights.reply : dockHeights.content}
+      onHeight={(height) => onDockHeight(isFieldOpen ? "reply" : "content", height)}
+    >
+      <div className={styles.dockHead} data-hold>
         <span className={styles.dockIcon}>{dockHead.icon}</span>
-        <span className={styles.dockName}>
-          <b className={styles.dockTitle}>{dockHead.title}</b>
-          {dockHead.aside && <span className={styles.dockAside}>{dockHead.aside}</span>}
+        <span className={`${styles.dockSay} ${isDockFolded ? styles.cut : ""}`} data-give={33}>
+          <span className={styles.dockName}>
+            <b className={styles.dockTitle}>{dockHead.title}</b>
+            {dockHead.aside && <span className={styles.dockAside}>{dockHead.aside}</span>}
+          </span>
+          {dockKind === "awaited" && awaitedText && (
+            <span className={`${styles.dockText} ${awaited.isCode ? styles.mono : ""}`} title={isDockFolded ? awaitedText : undefined} data-give={33}>
+              {awaitedText}
+            </span>
+          )}
         </span>
-        {dockKind === "awaited" && isAwaitedInline && awaitedText}
-        <span className={styles.spacer} />
         {/* sessions-live FR-153: « J'ai lu » on what the session asks, not read yet. */}
         {dockKind === "awaited" && isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}
         {(dockKind === "next" || dockKind === "mergeDone") && closeChip}
@@ -973,7 +1022,7 @@ export function SessionDetail({
       <div id={dockId} className={styles.dockBody} hidden={isDockFolded}>
         {dockBody}
       </div>
-    </section>
+    </Dock>
   );
   // sessions-live FR-67: the thread, the centre's main surface; a launch the export has not seen yet has none (FR-80).
   const threadBody = (

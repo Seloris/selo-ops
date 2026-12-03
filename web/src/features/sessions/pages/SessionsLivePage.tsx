@@ -116,7 +116,7 @@ import { launchedNextOf, nextWithOptions, relaunchConfirmOf, withLocalNextLaunch
 import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
 import type { BugFixes } from "../ui/ConversationThread.tsx";
-import { SessionDetail } from "../ui/SessionDetail.tsx";
+import { SessionDetail, type DockHeights } from "../ui/SessionDetail.tsx";
 import { RenameDialog } from "../ui/RenameDialog.tsx";
 import { useSaveNameMutation } from "../data/useSaveNameMutation.ts";
 import { NoteText } from "../ui/SessionBits.tsx";
@@ -138,7 +138,7 @@ import { ActionFailure } from "../data/actionFailure.ts";
 import { buildFileTree, orderedFiles } from "../ui/fileTree.ts";
 import styles from "./SessionsLivePage.module.css";
 
-// sessions-live FR-08, FR-27, FR-31, FR-58 and FR-83: the view, the grouping, the columns' widths, the panel's tab, the
+// sessions-live FR-08, FR-19, FR-27, FR-31, FR-58 and FR-83: the view, the grouping, the columns' widths, the dock's heights, the panel's tab, the
 // folded sections and the zen mode are remembered in the browser.
 interface Settings {
   view: View;
@@ -150,6 +150,8 @@ interface Settings {
   // sessions-live FR-83: the panel open on its tab, else folded into its rail (the default); FR-19: the dock folded.
   isSideOpen: boolean;
   isDockFolded: boolean;
+  // FR-19: the dock's heights set with its grip, null: automatic.
+  dockHeights: DockHeights;
   foldedSections: FoldedSections;
   // The unchecked projects, not the checked ones: a project that appears later shows by default.
   hiddenProjectIds: string[];
@@ -163,6 +165,7 @@ interface Settings {
 function readSettings(): Settings {
   const raw = readStored(SESSIONS_SETTINGS_KEY);
   const o = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  const dock = typeof o.dockHeights === "object" && o.dockHeights !== null ? (o.dockHeights as Record<string, unknown>) : {};
   return {
     view: o.view === "cards" ? "cards" : "list",
     grouping: o.grouping === "status" || o.grouping === "none" ? o.grouping : "project",
@@ -171,6 +174,7 @@ function readSettings(): Settings {
     panelTab: parsePanelTab(o.panelTab),
     isSideOpen: o.isSideOpen === true,
     isDockFolded: o.isDockFolded === true,
+    dockHeights: { reply: parsePanelWidth(dock.reply), content: parsePanelWidth(dock.content) },
     foldedSections: parseFoldedSections(o.foldedSections),
     hiddenProjectIds: Array.isArray(o.hiddenProjectIds) ? o.hiddenProjectIds.filter((id): id is string => typeof id === "string") : [],
     projectOrder: projectOrderOf(o),
@@ -1618,6 +1622,8 @@ export function SessionsLivePage() {
             onNarrowTab={setNarrowTab}
             isDockFolded={settings.isDockFolded}
             onDockFolded={(isDockFolded) => isDockFolded !== settings.isDockFolded && updateSettings({ isDockFolded })}
+            dockHeights={settings.dockHeights}
+            onDockHeight={(kind, height) => updateSettings({ dockHeights: { ...settings.dockHeights, [kind]: height } })}
             // FR-27: folded, the panel has no grip; a spacer keeps the grid's columns.
             between={settings.isSideOpen ? sideGrip : <span aria-hidden="true" />}
             session={fullOf(selected, wholeSelected.data)}

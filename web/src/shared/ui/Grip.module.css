@@ -30,6 +30,44 @@
   background: var(--focus);
 }
 
+/* Between two rows: it takes no room, over the edge they share. */
+.flat {
+  z-index: 2;
+  flex: none;
+  height: 14px;
+  margin: -8px 0 -6px;
+  cursor: row-resize;
+}
+
+.flat::after {
+  top: 9px;
+  width: 40px;
+  height: 4px;
+  background: color-mix(in srgb, var(--text-muted) 55%, var(--bg));
+  transition: background 0.15s ease, width 0.15s ease;
+}
+
+.flat:hover::after,
+.flat:active::after,
+.flat:focus-visible::after {
+  width: 72px;
+  height: 4px;
+}
+
+/* 24 px for a finger, short enough to leave the rows' own scroll its touches. */
+@media (max-width: 639px), (pointer: coarse) {
+  .flat {
+    align-self: center;
+    width: 120px;
+    height: 24px;
+    margin: -14px 0 -10px;
+  }
+
+  .flat::after {
+    top: 15px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .grip::after {
     transition: none;

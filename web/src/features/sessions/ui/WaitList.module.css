@@ -1,7 +1,25 @@
 .list {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   min-width: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* FR-19: alone, its options give their room first; several scroll as one. */
+.list:not(:has(> .item + .item)),
+.item:only-child {
+  min-height: 0;
+}
+
+.item:not(:only-child) {
+  --ask-cap: none;
+  --scroll-cap: none;
 }
 
 .item + .item {

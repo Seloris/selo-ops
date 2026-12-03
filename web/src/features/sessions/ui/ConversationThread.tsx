@@ -115,7 +115,9 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
     shown.current = { first, height: box.scrollHeight };
   });
   // FR-19: the dock growing under the thread takes its height, not its bottom, from a person reading there.
+  const keptHeight = useRef(0);
   const keepBottom = useEffectEvent((box: HTMLElement) => {
+    keptHeight.current = box.clientHeight;
     if (isReadingBottom) box.scrollTop = box.scrollHeight;
   });
   const isThreadShown = thread.error === null && !thread.isLoading && thread.isAvailable && messages.length > 0;
@@ -159,6 +161,8 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
       className={styles.thread}
       onScroll={(event) => {
         const box = event.currentTarget;
+        // Resized since: the observer answers for it, this is not the person leaving the bottom.
+        if (box.clientHeight !== keptHeight.current) return;
         const isBottom = isAtBottom(box);
         setReadingBottom(isBottom);
         if (isBottom) setSeenOffset(messages[messages.length - 1]?.offset ?? -1);

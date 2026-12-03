@@ -163,34 +163,30 @@
 .thread {
   flex: 1;
   min-height: 0;
+  overflow: auto;
   display: flex;
   flex-direction: column;
 }
 
-/* FR-19: the dock under the thread, a thin edge and its icon in the colour of what leads it, its body scrolling past a share
-of the height. */
-.dock {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  max-height: 62%;
-  container: dock / inline-size;
-  border-top: 2px solid var(--tone);
-}
-
+/* FR-19: what leads the dock (Dock.module.css) colours its edge and its icon. */
 .dockWarn { --tone: var(--warn); }
 .dockDanger { --tone: var(--danger); }
 .dockNext { --tone: var(--hue-next); }
 .dockLanding { --tone: var(--lane-landing); }
-.dockCalm { --tone: var(--text-muted); border-top: var(--border-width) solid var(--border); }
+.dockCalm { --tone: var(--text-muted); --edge: var(--border-width) solid var(--border); }
 
 .dockHead {
   display: flex;
-  flex: none;
-  align-items: center;
+  flex: 0 1 auto;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
-  padding: 4px 12px 4px 18px;
+  min-height: 0;
+  margin-right: -6px;
+}
+
+.dockHead > :not(.dockSay) {
+  flex: none;
 }
 
 .dockIcon {
@@ -199,6 +195,7 @@ of the height. */
   place-items: center;
   width: 24px;
   height: 24px;
+  margin-top: 4px;
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 14%, transparent);
   border-radius: var(--radius-pill);
@@ -209,78 +206,99 @@ of the height. */
   height: 14px;
 }
 
-.dockTitle {
-  font-weight: 600;
-  white-space: nowrap;
+/* The title, the kind and what the session waits on, one running text, whole: past five lines it scrolls, a half-seen sixth
+and the bar saying so. */
+.dockSay {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  max-height: var(--ask-cap, 121px);
+  margin: 5px 0 3px;
+  overflow: auto;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
 }
 
-.dockName {
-  display: flex;
-  flex: none;
-  gap: 0 6px;
+.dockTitle {
+  font-weight: 600;
 }
 
 .dockAside {
-  white-space: nowrap;
   color: var(--text-muted);
 }
 
 .dockAside::before {
-  content: "· ";
+  content: " · ";
 }
 
-/* FR-19: what the session waits on, on one line of the head, whole on hover. */
-.awaitedLine {
-  min-width: 0;
+.dockText::before {
+  content: " · ";
+  font-family: var(--font-sans);
+  color: var(--text-muted);
+}
+
+/* Folded, one line, whole on hover. */
+.cut {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.awaitedText {
-  max-height: 34vh;
-  overflow: auto;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* A narrow dock gives it a line of its own under the title. */
-@container dock (max-width: 640px) {
-  .dockHead:has(> .awaitedLine) {
-    flex-wrap: wrap;
-    row-gap: 2px;
+/* On a phone, the kind under the title, within the buttons' height, then the text on the whole width. */
+@media (max-width: 639px) {
+  .dockHead {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 6px 8px;
+    margin-right: 0;
   }
 
-  .awaitedLine {
-    order: 1;
-    flex-basis: 100%;
+  .dockSay {
+    display: contents;
   }
-}
 
-/* On a phone, the kind under the title, within the buttons' height. */
-@container dock (max-width: 480px) {
   .dockName {
+    display: flex;
     flex-direction: column;
-    line-height: 1.2;
+    align-self: center;
+    line-height: 17px;
   }
 
   .dockAside {
     font-size: 0.85em;
   }
 
-  .dockAside::before {
+  .dockAside::before,
+  .dockText::before {
     content: none;
+  }
+
+  .dockHead > button:last-child {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .dockText {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-height: var(--ask-cap, 121px);
+    overflow: auto;
+    font-weight: 600;
+    line-height: 22px;
+    scrollbar-width: thin;
+  }
+
+  .cut > .dockText {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
+/* Its parts share the dock's height. */
 .dockBody {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 18px 10px;
-  overflow: hidden;
+  display: contents;
 }
 
 .dockBody[hidden] {
@@ -288,7 +306,11 @@ of the height. */
 }
 
 .dockMain {
-  flex: 0 1 auto;
+  /* Only « Répondre » fills the dock's height: the waits' own fields grow with their text. */
+  --field-fill: initial;
+  --field-sizing: initial;
+  --field-max: initial;
+  flex: 0 9999 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -302,6 +324,25 @@ of the height. */
 
 .dockBody > :not(.dockMain) {
   flex: none;
+}
+
+.dockBody > .reply {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A commit's body the thread does not end on. */
+.commitBody {
+  flex: none;
+  max-height: var(--scroll-cap, 33vh);
+  margin: 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .mergeDone {
@@ -346,10 +387,13 @@ of the height. */
   box-shadow: 0 0 0 3px var(--focus);
 }
 
-/* FR-19: the reply on one line under « Action suivante », opened by a click. */
+/* FR-19: the reply on one line under « Action suivante » or a wait, opened by a click. */
 .replyLine {
   min-height: var(--control-h);
   padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font: inherit;
   text-align: left;
   color: var(--text-muted);
@@ -583,14 +627,9 @@ of the height. */
   .sections,
   .screenTab,
   .head,
-  .dockBody,
   .mergeStrip {
     padding-left: 12px;
     padding-right: 12px;
-  }
-
-  .dockHead {
-    padding-left: 12px;
   }
 }
 
