@@ -8,6 +8,7 @@ import { StateLabel } from "../../sessions/ui/SessionBits.tsx";
 import { titleText } from "../../sessions/ui/sessionText.ts";
 import type { Ticket, TicketType } from "./board.ts";
 import type { TicketSessionLink } from "./ticketSessions.ts";
+import { sizeParts, type EffortTint } from "./todoView.ts";
 import styles from "./Tickets.module.css";
 
 type Session = components["schemas"]["SessionRow"];
@@ -22,6 +23,32 @@ export function TypeChip({ type, isBig = false }: { type: TicketType; isBig?: bo
     <span className={styles.type} data-big={isBig || undefined} style={{ "--t": TYPE_COLOR[type] } as CSSProperties}>
       {TYPE_ICON[type]}
       {typeLabel(type)}
+    </span>
+  );
+}
+
+// FR-60: an effort's tint behind its text, never the only sign.
+export function EffortPill({ tint, isStrong = false, children }: { tint: EffortTint; isStrong?: boolean; children: ReactNode }) {
+  return (
+    <span className={styles.effort} data-tint={tint} data-strong={isStrong || undefined}>
+      {children}
+    </span>
+  );
+}
+
+// FR-60: a dev's size, then its quota shares or its earlier duration.
+export function SizeBadge(props: Parameters<typeof sizeParts>[0]) {
+  return (
+    <span className={styles.sizeBadge}>
+      {sizeParts(props).map(({ text, tint }, i) =>
+        tint === null ? (
+          <span key={i}>{text}</span>
+        ) : (
+          <EffortPill key={i} tint={tint} isStrong={i === 0}>
+            {text}
+          </EffortPill>
+        ),
+      )}
     </span>
   );
 }

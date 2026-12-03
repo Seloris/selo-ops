@@ -22,10 +22,9 @@ import {
   type TicketType,
 } from "./board.ts";
 import { statusColor, statusLabel, statusOf } from "./workbenchView.ts";
-import { sizeBadge } from "./todoView.ts";
 import type { DevLaunch, DevLaunchDefaults } from "./devLaunch.ts";
 import { DevLaunchButton } from "./DevLaunchButton.tsx";
-import { TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
+import { SizeBadge, TypeChip, TYPE_COLOR, TYPE_ICON } from "./TicketParts.tsx";
 import styles from "./Tickets.module.css";
 
 const AGE_UNITS = { s: "s", min: "min", h: "h", d: "j" };
@@ -169,7 +168,7 @@ export function TicketBoard({
                 {c.landed.date !== null && <span>{formatAge(now - new Date(c.landed.date).getTime(), AGE_UNITS)}</span>}
               </>
             )}
-            {c.type === "dev" && c.ticket?.estimate && c.status !== "done" && c.status !== "ready" && <span>{sizeBadge({ ...c.ticket.estimate, isEstimating: c.ticket.isEstimating })}</span>}
+            {c.type === "dev" && c.ticket?.estimate && c.status !== "done" && c.status !== "ready" && <SizeBadge {...c.ticket.estimate} isEstimating={c.ticket.isEstimating} />}
             {c.ticket?.fields.scope !== undefined && <span>{c.ticket.fields.scope}</span>}
             {c.ticket?.fields.where !== undefined && <span>{c.ticket.fields.where}</span>}
           </span>

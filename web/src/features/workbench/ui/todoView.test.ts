@@ -1,26 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { launchBlock, sizeBadge, TITLE_MAX, todoCheck } from "./todoView.ts";
+import { launchBlock, sizeParts, TITLE_MAX, todoCheck } from "./todoView.ts";
 
 const item = { size: null, weeklyPercent: null, fiveHourPercent: null, duration: null, isEstimating: false, launchedOn: null };
 
-describe("sizeBadge (workbench FR-19, todo BR-02, BR-03)", () => {
+const badge = (it: Parameters<typeof sizeParts>[0]) => sizeParts(it).map((p) => p.text).join(" · ");
+const tints = (it: Parameters<typeof sizeParts>[0]) => sizeParts(it).map((p) => p.tint);
+
+describe("sizeParts (workbench FR-60, todo BR-02, BR-03)", () => {
   it("shows the size and its shares of the weekly and 5-hour quotas, a decimal with a comma", () => {
-    expect(sizeBadge({ ...item, size: "M", weeklyPercent: 3, fiveHourPercent: 30 })).toBe("M · 3 % sem. · 30 % 5 h");
-    expect(sizeBadge({ ...item, size: "S", weeklyPercent: 0.5, fiveHourPercent: 12.5 })).toBe("S · 0,5 % sem. · 12,5 % 5 h");
+    expect(badge({ ...item, size: "M", weeklyPercent: 3, fiveHourPercent: 30 })).toBe("M · 3 % sem. · 30 % 5 h");
+    expect(badge({ ...item, size: "S", weeklyPercent: 0.5, fiveHourPercent: 12.5 })).toBe("S · 0,5 % sem. · 12,5 % 5 h");
+  });
+
+  it("tints each size from light to strong, no size apart, an earlier duration not at all", () => {
+    expect((["S", "M", "L", "XL"] as const).map((size) => tints({ ...item, size })[0])).toEqual(["s", "m", "l", "xl"]);
+    expect(tints(item)).toEqual(["none"]);
+    expect(tints({ ...item, size: "L", duration: "~1 j" })).toEqual(["l", null]);
+  });
+
+  it("tints each quota share by its own thresholds, whatever the size", () => {
+    expect(tints({ ...item, size: "S", weeklyPercent: 0.9, fiveHourPercent: 29.9 })).toEqual(["s", "s", "s"]);
+    expect(tints({ ...item, size: "S", weeklyPercent: 1, fiveHourPercent: 30 })).toEqual(["s", "m", "m"]);
+    expect(tints({ ...item, size: "S", weeklyPercent: 2, fiveHourPercent: 100 })).toEqual(["s", "l", "l"]);
   });
 
   it("shows a duration written before the shares as it is, and a size chosen with neither alone", () => {
-    expect(sizeBadge({ ...item, size: "M", duration: "1–4 h" })).toBe("M · 1–4 h");
-    expect(sizeBadge({ ...item, size: "XL" })).toBe("XL");
+    expect(badge({ ...item, size: "M", duration: "1–4 h" })).toBe("M · 1–4 h");
+    expect(badge({ ...item, size: "XL" })).toBe("XL");
   });
 
   it("reads « Estimation… » while estimated, « Taille ? » when none", () => {
-    expect(sizeBadge({ ...item, isEstimating: true })).toBe("Estimation…");
-    expect(sizeBadge(item)).toBe("Taille ?");
+    expect(badge({ ...item, isEstimating: true })).toBe("Estimation…");
+    expect(badge(item)).toBe("Taille ?");
   });
 
   it("shows a size chosen while its estimate still runs, never « Estimation… »", () => {
-    expect(sizeBadge({ ...item, size: "L", duration: "~1 j", isEstimating: true })).toBe("L · ~1 j");
+    expect(badge({ ...item, size: "L", duration: "~1 j", isEstimating: true })).toBe("L · ~1 j");
   });
 });
 

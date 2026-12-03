@@ -523,6 +523,61 @@
   color: var(--text-muted);
 }
 
+/* FR-60: the size and its quota shares, one ramp from light to strong effort; no size yet, a dashed outline. */
+.sizeBadge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.effort {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+  /* On its own ground: the choice in force sits on a mint button. */
+  background: color-mix(in srgb, var(--effort) var(--effort-fill), var(--pop-bg));
+  border: var(--border-width) solid color-mix(in srgb, var(--effort) 55%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.effort[data-strong] {
+  font-weight: 700;
+}
+
+.effort[data-tint="none"] {
+  color: var(--text-muted);
+  background: none;
+  border: var(--border-width) dashed var(--text-muted);
+}
+
+.effort[data-tint="s"] {
+  --effort-fill: 8%;
+}
+
+.effort[data-tint="m"] {
+  --effort-fill: 24%;
+}
+
+.effort[data-tint="l"] {
+  --effort-fill: 42%;
+}
+
+.effort[data-tint="xl"] {
+  --effort-fill: 100%;
+  color: var(--effort-text);
+}
+
+.sizes .sizeBadge {
+  margin-right: 8px;
+  font-size: 0.86em;
+}
+
 .sizes {
   display: flex;
   flex-wrap: wrap;

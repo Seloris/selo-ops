@@ -27,7 +27,7 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
           signal.removeEventListener("abort", onAbort);
           // `ticket` BR-03: Auto's suggestion, always a bug with its fiche, as the validated mockup shows it.
           const isIntake = prompt.startsWith(INTAKE_MARK);
-          resolve({ answer: isIntake ? DEMO_SUGGESTION : '{"size":"M","weekly":3,"fiveHour":30}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: isIntake ? DEMO_INTAKE_TOKENS : null });
+          resolve({ answer: isIntake ? DEMO_SUGGESTION : '{"size":"M","weekly":0.7,"fiveHour":30}', model: "claude-haiku-4-5", durationMs: delayMs, tokens: isIntake ? DEMO_INTAKE_TOKENS : null });
         }, delayMs);
         signal.addEventListener("abort", onAbort, { once: true });
       }),
@@ -35,7 +35,7 @@ export function createDemoEstimator(delayMs = DEMO_ESTIMATE_DELAY_MS): QuestionR
 }
 
 const ITEMS: TodoItem[] = [
-  { id: "d3m0a001", title: "Filtrer la liste par branche", description: "Un sélecteur de branche au-dessus de la liste.", size: "M", weeklyPercent: 3, fiveHourPercent: 30, duration: null, isSizeChosen: false, launchedOn: null },
+  { id: "d3m0a001", title: "Filtrer la liste par branche", description: "Un sélecteur de branche au-dessus de la liste.", size: "M", weeklyPercent: 0.7, fiveHourPercent: 30, duration: null, isSizeChosen: false, launchedOn: null },
   // An item sized before the quota shares: its duration stays, shown as it is.
   { id: "d3m0a002", title: "Exporter les statistiques en CSV", description: null, size: "L", weeklyPercent: null, fiveHourPercent: null, duration: "~1 j", isSizeChosen: true, launchedOn: "2026-10-20" },
   { id: "d3m0a003", title: "Revoir les libellés des erreurs", description: "Certains messages restent en anglais.", size: null, weeklyPercent: null, fiveHourPercent: null, duration: null, isSizeChosen: false, launchedOn: null },

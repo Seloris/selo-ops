@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { QuestionRunner, RunInput, RunResult } from "../../src/features/questions/questions.runner.js";
 import { itemsOf, readTodos } from "../../src/features/todos/todos.file.js";
-import { parseEstimate } from "../../src/features/todos/todos.estimate.js";
+import { estimatePromptOf, parseEstimate } from "../../src/features/todos/todos.estimate.js";
 import { createTodoService } from "../../src/features/todos/todos.service.js";
 import { createTestClock } from "../setup.js";
 
@@ -28,6 +28,14 @@ describe("parseEstimate", () => {
     expect(parseEstimate('{"size":"S","weekly":0,"fiveHour":5}')).toBeNull();
     expect(parseEstimate('{"size":"XL","weekly":120,"fiveHour":500}')).toBeNull();
     expect(parseEstimate('{"size":"XL","weekly":40,"fiveHour":1200}')).toBeNull();
+  });
+});
+
+describe("estimatePromptOf", () => {
+  it("gives the sizes as agents' working time and the shares of the guide (BR-02)", () => {
+    const prompt = estimatePromptOf("Filtre", null);
+    expect(prompt).toContain("S under 15 minutes, M 15 to 30 minutes, L 30 minutes to an hour, XL over an hour");
+    expect(prompt).toContain("S about 0.4 % weekly and 10 % 5-hour, M about 0.7 % and 30 %, L about 1.3 % and 100 %, XL 2 % or more and 200 % or more");
   });
 });
 

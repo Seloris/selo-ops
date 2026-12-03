@@ -28,6 +28,7 @@
    --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
    --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
    --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --effort, --effort-text   a ticket's size and quota shares (workbench FR-60): olive, its fill the stronger the bigger the effort, and the text on a full fill; no state, ticket type, lane nor agent colour
    --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
    --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
    --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
@@ -103,6 +104,8 @@
     --qa-agent: #0e6e80;
     --base-checkout: #8b5a2b;
     --base-checkout-soft: rgba(139,90,43,.12);
+    --effort: #5f6b12;
+    --effort-text: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -173,6 +176,8 @@
     --qa-agent: #3fb3c4;
     --base-checkout: #d6a46c;
     --base-checkout-soft: rgba(214,164,108,.16);
+    --effort: #c3cf6a;
+    --effort-text: #1b1f04;
   }
 }
 
@@ -262,6 +267,8 @@
   --qa-agent: #0e6e80;
   --base-checkout: #8b5a2b;
   --base-checkout-soft: rgba(139,90,43,.12);
+  --effort: #5f6b12;
+  --effort-text: #ffffff;
   color-scheme: light;
 }
 
@@ -351,6 +358,8 @@
   --qa-agent: #3fb3c4;
   --base-checkout: #d6a46c;
   --base-checkout-soft: rgba(214,164,108,.16);
+  --effort: #c3cf6a;
+  --effort-text: #1b1f04;
   color-scheme: dark;
 }
 

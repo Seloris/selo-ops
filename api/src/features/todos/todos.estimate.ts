@@ -6,14 +6,16 @@ import { SIZES, type Size } from "./todos.file.js";
 export const ESTIMATE_MODEL = "haiku";
 export const ESTIMATE_TIMEOUT_MS = 60_000;
 
+// `todo` BR-02: the sizes are measured on landed tickets, the weekly shares approximated from one quota reading, the 5-hour ones only a guide.
 export function estimatePromptOf(title: string, description: string | null): string {
   return [
-    "Estimate the effort of this to-do item of a software project, done by a developer through Claude Code on a Claude subscription.",
+    "Estimate the effort of this to-do item of a software project, done by Claude Code agents on a Claude subscription.",
     'Answer with one JSON object and nothing else: {"size": "S" | "M" | "L" | "XL", "weekly": number, "fiveHour": number}.',
-    "Sizes: S under an hour, M a few hours, L about a day, XL several days.",
+    "Size by the agents' working time, not a developer's: S under 15 minutes, M 15 to 30 minutes, L 30 minutes to an hour, XL over an hour.",
+    "Past items, as a base rate: about 30 % were S, 55 % M, 12 % L, 2 % XL; half took under 20 minutes.",
     "weekly: the percentage of the subscription's weekly usage limit the work would use, above 0 and at most 100.",
     "fiveHour: the percentage of the subscription's 5-hour usage limit it would use, above 0 and at most 1000 (above 100 when it spans several 5-hour windows).",
-    "As a guide: S about 1 % weekly and 10 % 5-hour, M about 3 % and 30 %, L about 10 % and 100 %, XL 20 % or more and 200 % or more.",
+    "As a guide: S about 0.4 % weekly and 10 % 5-hour, M about 0.7 % and 30 %, L about 1.3 % and 100 %, XL 2 % or more and 200 % or more.",
     "",
     `Title: ${title}`,
     ...(description === null ? [] : ["Description:", description]),

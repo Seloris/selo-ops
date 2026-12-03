@@ -14,9 +14,9 @@ import { editedFieldsOf, isDraftValid, TicketForm, type TicketDraft } from "./Ti
 import type { UploadAttachment } from "../../sessions/ui/useAttachments.ts";
 import { TicketFiles } from "./TicketFiles.tsx";
 import { intakeTokensText } from "./ticketTokens.ts";
-import { TicketSessions, TypeChip, typeLabel } from "./TicketParts.tsx";
+import { EffortPill, SizeBadge, TicketSessions, TypeChip, typeLabel } from "./TicketParts.tsx";
 import { linksOf } from "./ticketSessions.ts";
-import { sizeBadge, SIZES, type TodoSize } from "./todoView.ts";
+import { SIZES, sizeTint, type TodoSize } from "./todoView.ts";
 import styles from "./Tickets.module.css";
 
 type Session = components["schemas"]["SessionRow"];
@@ -221,10 +221,12 @@ export function TicketDetail({
             <div className={styles.fact}>
               <span className={styles.label}>{t("workbench.ticket.size")}</span>
               <div className={styles.sizes}>
-                <span className={styles.factValue}>{sizeBadge({ size: ticket.estimate?.size ?? null, weeklyPercent: ticket.estimate?.weeklyPercent ?? null, fiveHourPercent: ticket.estimate?.fiveHourPercent ?? null, duration: ticket.estimate?.duration ?? null, isEstimating: ticket.isEstimating })}</span>
+                <SizeBadge size={ticket.estimate?.size ?? null} weeklyPercent={ticket.estimate?.weeklyPercent ?? null} fiveHourPercent={ticket.estimate?.fiveHourPercent ?? null} duration={ticket.estimate?.duration ?? null} isEstimating={ticket.isEstimating} />
                 {SIZES.map((size) => (
                   <Button key={size} size="sm" variant={ticket.estimate?.size === size && ticket.estimate.isSizeChosen ? "primary" : "quiet"} disabled={isPending} onClick={() => onSize(size)}>
-                    {size}
+                    <EffortPill tint={sizeTint(size)} isStrong>
+                      {size}
+                    </EffortPill>
                   </Button>
                 ))}
               </div>
