@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSendReply, isQueueable, replyBlockText, replyErrorText, replyOptions } from "./reply.ts";
+import { canSendReply, isNearLimit, isQueueable, replyBlockText, replyErrorText, replyOptions } from "./reply.ts";
 
 describe("isQueueable (sessions-live FR-151)", () => {
   it("queues a message only for a session at work in the background", () => {
@@ -26,6 +26,13 @@ describe("canSendReply", () => {
     expect(canSendReply(" Relance les tests ")).toBe(true);
     expect(canSendReply("a".repeat(2000))).toBe(true);
     expect(canSendReply("a".repeat(2001))).toBe(false);
+  });
+});
+
+describe("isNearLimit (sessions-live FR-71)", () => {
+  it("shows the count from 1800 characters", () => {
+    expect(isNearLimit("a".repeat(1799))).toBe(false);
+    expect(isNearLimit("a".repeat(1800))).toBe(true);
   });
 });
 

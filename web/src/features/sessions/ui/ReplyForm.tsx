@@ -1,16 +1,15 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { Field } from "../../../shared/ui/Field.tsx";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { AttachButton, AttachmentDrop } from "./Attachments.tsx";
-import { canSendReply, REPLY_MAX } from "./reply.ts";
+import { canSendReply, isNearLimit, REPLY_MAX } from "./reply.ts";
 import { useAttachments, type UploadAttachment } from "./useAttachments.ts";
 import styles from "./ReplyForm.module.css";
 
-// sessions-live FR-71, FR-72: « Répondre » at the end of « Ce qui est attendu »: the usual replies, each sent as its
-// label, then a text of the person's own with its attached files (FR-133); every control waits while a reply is sent, a
-// sent one clears the text and the files.
+// sessions-live FR-71, FR-72: « Répondre » at the dock's end, on one line: the usual replies, each sent as its label, then a
+// text of the person's own, its field growing with it, with its attached files (FR-133); every control waits while a
+// reply is sent, a sent one clears the text and the files.
 export function ReplyForm({
   options,
   isPending,
@@ -33,6 +32,7 @@ export function ReplyForm({
   onUpload: UploadAttachment;
 }) {
   const [text, setText] = useState("");
+  const errorId = useId();
   const attachments = useAttachments(onUpload);
   const isSendable = canSendReply(text) && !isPending && reason === null && !attachments.isStoring;
   const send = () => {
@@ -43,52 +43,58 @@ export function ReplyForm({
       });
   };
   return (
-    <div className={styles.reply}>
-      <b className={styles.title}>{t("sessions.reply.title")}</b>
-      <div className={styles.options} role="group" aria-label={t("sessions.reply.options")}>
-        {options.map((label) => (
-          <Button key={label} size="sm" disabled={isPending || reason !== null || isQueue} onClick={() => onSend(label, [], () => undefined)}>
-            {label}
-          </Button>
-        ))}
-      </div>
-      <form
-        className={styles.form}
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
-        }}
-      >
-        <AttachmentDrop attachments={attachments}>
-          <Field label={t("sessions.reply.label")} error={error}>
-            {(control) => (
-              <TextArea
-                {...control}
-                rows={3}
-                value={text}
-                maxLength={REPLY_MAX}
-                disabled={isPending}
-                onChange={(event) => setText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                    event.preventDefault();
-                    send();
-                  }
-                }}
-              />
-            )}
-          </Field>
-        </AttachmentDrop>
-        {reason !== null && <p className={styles.reason}>{reason}</p>}
-        {isQueue && <p className={styles.reason}>{t("sessions.reply.queueHint")}</p>}
-        <div className={styles.foot}>
-          <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: REPLY_MAX })}</span>
+    <form
+      className={styles.reply}
+      aria-label={t("sessions.reply.title")}
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+    >
+      {error && (
+        <p id={errorId} className={styles.error}>
+          {error}
+        </p>
+      )}
+      {reason !== null && <p className={styles.reason}>{reason}</p>}
+      {isQueue && <p className={styles.reason}>{t("sessions.reply.queueHint")}</p>}
+      {/* FR-133: the whole line is the drop target, the attached files in a row under it. */}
+      <AttachmentDrop attachments={attachments}>
+        <div className={styles.line}>
+          <div className={styles.options} role="group" aria-label={t("sessions.reply.options")}>
+            {options.map((label) => (
+              <Button key={label} size="sm" disabled={isPending || reason !== null || isQueue} onClick={() => onSend(label, [], () => undefined)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className={styles.field}>
+            <TextArea
+              isGrowing
+              rows={1}
+              aria-label={t("sessions.reply.label")}
+              aria-invalid={error !== null}
+              aria-describedby={error ? errorId : undefined}
+              placeholder={t("sessions.reply.label")}
+              value={text}
+              maxLength={REPLY_MAX}
+              disabled={isPending}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                  event.preventDefault();
+                  send();
+                }
+              }}
+            />
+          </div>
+          {isNearLimit(text) && <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: REPLY_MAX })}</span>}
           <AttachButton attachments={attachments} disabled={isPending} />
           <Button type="submit" size="sm" variant="primary" disabled={!isSendable} title={t("sessions.reply.shortcut")}>
             {isPending ? t("sessions.reply.sending") : isQueue ? t("sessions.reply.queue") : t("sessions.reply.send")}
           </Button>
         </div>
-      </form>
-    </div>
+      </AttachmentDrop>
+    </form>
   );
 }

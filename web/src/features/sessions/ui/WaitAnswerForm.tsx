@@ -9,7 +9,7 @@ import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import type { SessionWait } from "../data/sessionView.ts";
 import type { WaitAnswerBody } from "../data/useAnswerWaitMutation.ts";
 import { QuestionHead, WaitStatus, WaitView } from "./WaitView.tsx";
-import { REPLY_MAX as ANSWER_MAX } from "./reply.ts";
+import { isNearLimit, REPLY_MAX as ANSWER_MAX } from "./reply.ts";
 import { answersOf, isAnswerComplete, isAnswered, isLabelsOnly, isOneTap, permissionAnswerOf, type AnswerDraft } from "./waits.ts";
 import styles from "./WaitAnswerForm.module.css";
 
@@ -70,9 +70,11 @@ export function WaitAnswerForm({
   if (wait.kind === "permission") {
     return (
       <div className={styles.answer}>
-        <WaitView wait={wait} now={now} />
+        <div className={styles.scroll}>
+          <WaitView wait={wait} now={now} />
+        </div>
         <Field label={t("sessions.wait.message")} error={null}>
-          {(control) => <TextArea {...control} rows={2} value={message} maxLength={ANSWER_MAX} disabled={isLocked} onChange={(event) => setMessage(event.target.value)} />}
+          {(control) => <TextArea {...control} isGrowing rows={1} value={message} maxLength={ANSWER_MAX} disabled={isLocked} onChange={(event) => setMessage(event.target.value)} />}
         </Field>
         {error && (
           <p className={styles.error} role="alert">
@@ -152,80 +154,83 @@ export function WaitAnswerForm({
           <span className={styles.step}>{t("sessions.wait.step", { index: slide + 1, count: questions.length })}</span>
         </div>
       )}
-      {shown.map((q) => {
-        const picked = draft[q.question]?.picked ?? [];
-        const text = draft[q.question]?.text ?? "";
-        return (
-          <fieldset
-            key={q.question}
-            ref={focusIf("slide")}
-            tabIndex={isSlides ? -1 : undefined}
-            className={`${styles.question} ${isSlides ? styles.slide : ""}`}
-            disabled={isLocked}
-          >
-            <legend className={styles.legend}>
-              <QuestionHead question={q} />
-            </legend>
-            <div className={`${styles.options} ${isLabelsOnly(q) ? styles.row : ""}`}>
-              {q.options.map((o) =>
-                q.multiSelect ? (
-                  <label key={o.label} className={styles.check}>
-                    <Checkbox
-                      checked={picked.includes(o.label)}
-                      onChange={(event) => edit(q, { picked: event.target.checked ? [...picked, o.label] : picked.filter((l) => l !== o.label) })}
-                    />
-                    <span className={styles.option}>
-                      <span>{o.label}</span>
-                      {o.description && <span className={styles.muted}>{o.description}</span>}
-                    </span>
-                  </label>
-                ) : (
-                  <button
-                    key={o.label}
-                    type="button"
-                    className={`${styles.choice} ${picked.includes(o.label) ? styles.picked : ""}`}
-                    aria-pressed={isTap ? undefined : picked.includes(o.label)}
-                    onClick={() => (isTap ? send(`option:${o.label}`, { answers: { [q.question]: o.label } }) : pick(q, o.label))}
-                  >
-                    <span className={styles.option}>
-                      <b>{sending(`option:${o.label}`, o.label)}</b>
-                      {o.description && <span className={styles.muted}>{o.description}</span>}
-                    </span>
-                  </button>
-                ),
+      {/* Keyed by the slide: the next question opens at its top. */}
+      <div key={slide} className={styles.scroll}>
+        {shown.map((q) => {
+          const picked = draft[q.question]?.picked ?? [];
+          const text = draft[q.question]?.text ?? "";
+          return (
+            <fieldset
+              key={q.question}
+              ref={focusIf("slide")}
+              tabIndex={isSlides ? -1 : undefined}
+              className={`${styles.question} ${isSlides ? styles.slide : ""}`}
+              disabled={isLocked}
+            >
+              <legend className={styles.legend}>
+                <QuestionHead question={q} />
+              </legend>
+              <div className={`${styles.options} ${isLabelsOnly(q) ? styles.row : ""}`}>
+                {q.options.map((o) =>
+                  q.multiSelect ? (
+                    <label key={o.label} className={styles.check}>
+                      <Checkbox
+                        checked={picked.includes(o.label)}
+                        onChange={(event) => edit(q, { picked: event.target.checked ? [...picked, o.label] : picked.filter((l) => l !== o.label) })}
+                      />
+                      <span className={styles.option}>
+                        <span>{o.label}</span>
+                        {o.description && <span className={styles.muted}>{o.description}</span>}
+                      </span>
+                    </label>
+                  ) : (
+                    <button
+                      key={o.label}
+                      type="button"
+                      className={`${styles.choice} ${picked.includes(o.label) ? styles.picked : ""}`}
+                      aria-pressed={isTap ? undefined : picked.includes(o.label)}
+                      onClick={() => (isTap ? send(`option:${o.label}`, { answers: { [q.question]: o.label } }) : pick(q, o.label))}
+                    >
+                      <span className={styles.option}>
+                        <b>{sending(`option:${o.label}`, o.label)}</b>
+                        {o.description && <span className={styles.muted}>{o.description}</span>}
+                      </span>
+                    </button>
+                  ),
+                )}
+              </div>
+              {q.multiSelect && <span className={styles.muted}>{t("sessions.wait.multi")}</span>}
+              {isOtherOpen(q) ? (
+                <>
+                  <Field label={t("sessions.wait.other")} error={null}>
+                    {(control) => (
+                      <TextArea
+                        {...control}
+                        rows={2}
+                        value={text}
+                        maxLength={ANSWER_MAX}
+                        ref={focusIf(q.question)}
+                        onChange={(event) => edit(q, { text: event.target.value })}
+                        onKeyDown={onKeyDown}
+                      />
+                    )}
+                  </Field>
+                  {isNearLimit(text) && <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: ANSWER_MAX })}</span>}
+                </>
+              ) : (
+                <span>
+                  <Button size="sm" variant="ghost" onClick={() => {
+                      focusNext.current = q.question;
+                      setOpened((o) => [...o, q.question]);
+                    }}>
+                    {t("sessions.wait.otherOpen")}
+                  </Button>
+                </span>
               )}
-            </div>
-            {q.multiSelect && <span className={styles.muted}>{t("sessions.wait.multi")}</span>}
-            {isOtherOpen(q) ? (
-              <>
-                <Field label={t("sessions.wait.other")} error={null}>
-                  {(control) => (
-                    <TextArea
-                      {...control}
-                      rows={2}
-                      value={text}
-                      maxLength={ANSWER_MAX}
-                      ref={focusIf(q.question)}
-                      onChange={(event) => edit(q, { text: event.target.value })}
-                      onKeyDown={onKeyDown}
-                    />
-                  )}
-                </Field>
-                <span className={styles.count}>{t("sessions.reply.count", { count: text.length, max: ANSWER_MAX })}</span>
-              </>
-            ) : (
-              <span>
-                <Button size="sm" variant="ghost" onClick={() => {
-                    focusNext.current = q.question;
-                    setOpened((o) => [...o, q.question]);
-                  }}>
-                  {t("sessions.wait.otherOpen")}
-                </Button>
-              </span>
-            )}
-          </fieldset>
-        );
-      })}
+            </fieldset>
+          );
+        })}
+      </div>
       {isSlides && (
         <div className={styles.nav}>
           <Button size="sm" disabled={isLocked || slide === 0} onClick={() => setSlide(slide - 1)}>

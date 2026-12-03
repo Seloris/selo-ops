@@ -1,0 +1,1 @@
+- Modifié — Dans une session, la zone de réponse tient en une bande fine : la question n'est plus répétée et le champ grandit avec ton texte, ce qui laisse la place à la conversation. Le mode zen garde sa marge en haut et s'ouvre aussi avec Ctrl+F11, même depuis un champ de texte.

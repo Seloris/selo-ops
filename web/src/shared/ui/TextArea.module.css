@@ -49,6 +49,36 @@
   translate: 0 -50%;
 }
 
+/* shortcut: a browser without `field-sizing` keeps one line that scrolls; size it by script if one still matters. */
+.area.growing[rows="1"] {
+  display: block;
+  field-sizing: content;
+  /* A long word never widens it. */
+  contain: inline-size;
+  max-height: calc(1.45em * 6 + 16px);
+  padding-block: 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+/* The « Dicter » button leaves the scrollbar its edge. */
+.area.growing[rows="1"].withMic {
+  padding-right: calc(var(--control-h) + 8px);
+}
+
+/* Grown, the « Dicter » button stays at its bottom right; recording, it widens over a line of its own. */
+.growing[rows="1"] + .mic {
+  top: auto;
+  right: 14px;
+  bottom: 4px;
+  translate: none;
+}
+
+.area.growing[rows="1"]:has(+ .recording),
+.area.growing[rows="1"]:has(+ .transcribing) {
+  padding-bottom: var(--control-h);
+}
+
 .mic {
   position: absolute;
   right: 6px;

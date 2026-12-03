@@ -39,8 +39,9 @@ function LevelMeter({ analyser }: { analyser: AnalyserNode }) {
   );
 }
 
-// The text field's recipe, on several lines, with its « Dicter » button inside the app shell (app FR-19, FR-20).
-export function TextArea({ ref, ...props }: Omit<ComponentProps<"textarea">, "className">) {
+// The text field's recipe, on several lines, with its « Dicter » button inside the app shell (app FR-19, FR-20);
+// `isGrowing`, with one row: one line that grows with its text up to six, then scrolls (sessions-live FR-71).
+export function TextArea({ ref, isGrowing = false, ...props }: Omit<ComponentProps<"textarea">, "className"> & { isGrowing?: boolean }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const dictation = useDictation(field);
   const setRef = (element: HTMLTextAreaElement | null) => {
@@ -48,13 +49,14 @@ export function TextArea({ ref, ...props }: Omit<ComponentProps<"textarea">, "cl
     if (typeof ref === "function") ref(element);
     else if (ref) ref.current = element;
   };
-  if (dictation === null) return <textarea ref={setRef} className={`${inputStyles.input} ${styles.area}`} {...props} />;
+  const area = `${inputStyles.input} ${styles.area} ${isGrowing ? styles.growing : ""}`;
+  if (dictation === null) return <textarea ref={setRef} className={area} {...props} />;
   const { phase, startedAt, analyser, note, isBlocked, toggle } = dictation;
   const label = phase === "recording" ? t("app.dictation.stop") : phase === "transcribing" ? t("app.dictation.transcribing") : t("app.dictation.start");
   return (
     <div className={styles.dictated}>
       <div className={styles.wrap}>
-        <textarea ref={setRef} className={`${inputStyles.input} ${styles.area} ${styles.withMic}`} {...props} />
+        <textarea ref={setRef} className={`${area} ${styles.withMic}`} {...props} />
         <button
           type="button"
           className={`${styles.mic} ${isBlocked ? styles.blocked : ""} ${phase === "recording" ? styles.recording : ""} ${phase === "transcribing" ? styles.transcribing : ""}`}

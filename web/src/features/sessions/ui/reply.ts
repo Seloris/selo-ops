@@ -10,6 +10,9 @@ export const replyOptions = (s: Pick<Session, "state">): string[] => [...(s.stat
 
 export const canSendReply = (text: string) => text.trim() !== "" && text.length <= REPLY_MAX;
 
+// sessions-live FR-71, FR-75: the count shows on the last tenth of the limit only.
+export const isNearLimit = (text: string) => text.length >= REPLY_MAX * 0.9;
+
 // sessions-live FR-151, `session` BR-59: a CLI session at work in the background takes a message, queued until its turn ends.
 export const isQueueable = (s: Pick<Session, "replyBlock" | "hasScreen">) => s.replyBlock === "working" && s.hasScreen;
 

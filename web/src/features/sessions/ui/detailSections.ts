@@ -1,3 +1,4 @@
+import type { ConversationMessage } from "../data/conversation.ts";
 import { isTodo, type Session } from "../data/sessionView.ts";
 
 // sessions-live FR-31: the sections of the panel's « Session » and « Détails » the person folded, remembered in the
@@ -71,6 +72,18 @@ export function dockKindOf(s: Pick<Session, "isLanding" | "state">, has: { isAwa
   // FR-144: after « Job done » or « Tour terminé », never a stopped or failed train.
   if (s.isLanding && (s.state === "job-done" || s.state === "turn-ended")) return "mergeDone";
   return has.hasNext ? "next" : "reply";
+}
+
+// sessions-live FR-19: whether what the session waits on ends the thread's last message, Markdown's marks and the line
+// breaks aside: the dock then names it on one line instead of repeating it whole.
+const bare = (text: string) => text.replace(/[*_`~#>\\]/g, "").replace(/\s+/g, " ").trim();
+export function isEndOfThread(awaited: string, messages: readonly Pick<ConversationMessage, "role" | "parts">[]): boolean {
+  const last = messages[messages.length - 1];
+  if (last?.role !== "claude" || bare(awaited) === "") return false;
+  const text = last.parts.map((part) => (part.kind === "text" ? part.text : "")).join("\n").trim();
+  if (bare(text).endsWith(bare(awaited))) return true;
+  // The export keeps the first 200 characters of a question, the message's last line.
+  return awaited.length >= 200 && bare(text.slice(text.lastIndexOf("\n") + 1)).startsWith(bare(awaited));
 }
 
 // sessions-live FR-19: what the session waits on now, so that a folded dock unfolds once a new wait arrives; "" while

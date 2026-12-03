@@ -58,6 +58,11 @@
   padding: 0 6px 12px;
 }
 
+/* FR-58: with no header above, the open session's columns keep the margin of their sides and bottom. */
+.zen.open .work {
+  padding-top: 14px;
+}
+
 /* FR-37: the centre and the panel alone; the list stays mounted beneath, hidden. */
 .fullscreen {
   /* The browser's full screen puts this element alone on the screen: it brings the page's background. */
@@ -163,6 +168,10 @@ grid area: it takes no cell, so the auto-placed columns of the session keep thei
 
   .open .work {
     padding: 0 8px 8px;
+  }
+
+  .zen.open .work {
+    padding-top: 8px;
   }
 
   .open .list {

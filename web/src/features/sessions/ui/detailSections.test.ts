@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../data/sessionView.ts";
-import { detailActionsOf, dockKindOf, parseFoldedSections, toggleSection, waitKeyOf, type FoldedSections, panelTabsOf, parsePanelTab, shownPanelTab } from "./detailSections.ts";
+import { detailActionsOf, dockKindOf, isEndOfThread, parseFoldedSections, toggleSection, waitKeyOf, type FoldedSections, panelTabsOf, parsePanelTab, shownPanelTab } from "./detailSections.ts";
 
 const DEFAULTS = { panel: ["trail", "mergeClose"], fullscreen: [], version: 6 };
 
@@ -86,6 +86,28 @@ describe("dockKindOf", () => {
     expect(dockKindOf(session({ isLanding: true, state: "stopped" }), { isAwaited: false, hasNext: false })).toBe("reply");
     expect(dockKindOf(session({ state: "job-done" }), { isAwaited: false, hasNext: true })).toBe("next");
     expect(dockKindOf(session({ state: "turn-ended" }), { isAwaited: false, hasNext: false })).toBe("reply");
+  });
+});
+
+describe("isEndOfThread", () => {
+  const claude = (...texts: string[]) => ({ role: "claude" as const, parts: texts.map((text) => ({ kind: "text" as const, text })) });
+
+  it("finds the awaited text at the end of Claude's last message, whatever its Markdown and line breaks", () => {
+    expect(isEndOfThread("Autre chose, ou on valide ?", [claude("Fait.", "Status: prêt\n\n**Autre chose**, ou\non valide ?")])).toBe(true);
+    expect(isEndOfThread("fix(a): b\n\nSpec: none", [claude("Je commite ?\n\n```\nfix(a): b\n\nSpec: none\n```\n")])).toBe(true);
+  });
+
+  it("finds a question the export cut at 200 characters", () => {
+    const question = `${"Un long contexte, ".repeat(14)}on valide ?`;
+    expect(isEndOfThread(question.slice(0, 200), [claude(`Fait.\n\n${question}`)])).toBe(true);
+    expect(isEndOfThread(question.slice(0, 200), [claude(`${question}\n\nDis-moi.`)])).toBe(false);
+  });
+
+  it("is false when the thread ends otherwise, on the person's message, or holds none", () => {
+    expect(isEndOfThread("On valide ?", [claude("On valide ? Dis-moi.")])).toBe(false);
+    expect(isEndOfThread("On valide ?", [claude("On valide ?"), { ...claude("On valide ?"), role: "person" }])).toBe(false);
+    expect(isEndOfThread("On valide ?", [])).toBe(false);
+    expect(isEndOfThread(" ", [claude("Fait.")])).toBe(false);
   });
 });
 

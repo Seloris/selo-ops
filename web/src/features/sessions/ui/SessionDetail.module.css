@@ -167,21 +167,22 @@
   flex-direction: column;
 }
 
-/* FR-19: the dock under the thread, its head tinted by what leads it, its body scrolling past a share of the height. */
+/* FR-19: the dock under the thread, a thin edge and its icon in the colour of what leads it, its body scrolling past a share
+of the height. */
 .dock {
   flex: none;
   display: flex;
   flex-direction: column;
   max-height: 62%;
-  border-top: var(--border-width) solid var(--border);
-  background: color-mix(in srgb, var(--tone) 6%, var(--surface));
+  container: dock / inline-size;
+  border-top: 2px solid var(--tone);
 }
 
 .dockWarn { --tone: var(--warn); }
 .dockDanger { --tone: var(--danger); }
 .dockNext { --tone: var(--hue-next); }
 .dockLanding { --tone: var(--lane-landing); }
-.dockCalm { --tone: var(--text-muted); }
+.dockCalm { --tone: var(--text-muted); border-top: var(--border-width) solid var(--border); }
 
 .dockHead {
   display: flex;
@@ -189,7 +190,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 6px 12px 6px 18px;
+  padding: 4px 12px 4px 18px;
 }
 
 .dockIcon {
@@ -213,19 +214,72 @@
   white-space: nowrap;
 }
 
-.dockHead > .muted {
+.dockName {
+  display: flex;
+  flex: none;
+  gap: 0 6px;
+}
+
+.dockAside {
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.dockAside::before {
+  content: "· ";
+}
+
+/* FR-19: what the session waits on, on one line of the head, whole on hover. */
+.awaitedLine {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+.awaitedText {
+  max-height: 34vh;
+  overflow: auto;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A narrow dock gives it a line of its own under the title. */
+@container dock (max-width: 640px) {
+  .dockHead:has(> .awaitedLine) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .awaitedLine {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+/* On a phone, the kind under the title, within the buttons' height. */
+@container dock (max-width: 480px) {
+  .dockName {
+    flex-direction: column;
+    line-height: 1.2;
+  }
+
+  .dockAside {
+    font-size: 0.85em;
+  }
+
+  .dockAside::before {
+    content: none;
+  }
+}
+
 .dockBody {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 0 18px 12px;
+  gap: 8px;
+  padding: 0 18px 10px;
   overflow: hidden;
 }
 
@@ -679,27 +733,6 @@
   color: var(--text-muted);
 }
 
-.ask {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 8px 12px;
-  line-height: 1.45;
-  border-radius: var(--radius-control);
-}
-
-.ask > span:first-child {
-  margin-top: 3px;
-}
-
-.warn {
-  background: var(--warn-soft);
-}
-
-.danger {
-  background: var(--danger-soft);
-}
-
 .neutral {
   background: var(--surface-2);
 }
@@ -719,12 +752,6 @@
   font-size: 0.82em;
   line-height: 1.35;
   white-space: pre;
-}
-
-.section .pre {
-  margin: 4px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .verdict {

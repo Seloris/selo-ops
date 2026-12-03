@@ -8,7 +8,7 @@ import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIc
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
-import { detailActionsOf, dockKindOf, panelTabsOf, shownPanelTab, waitKeyOf, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
+import { detailActionsOf, dockKindOf, isEndOfThread, panelTabsOf, shownPanelTab, waitKeyOf, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
 import { LandingProgress, LandingProgressBody, LandingTimeline, MergeHint } from "./LandingWorks.tsx";
 import { isLandingEnded, landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
 import { filterPaths } from "./fileTree.ts";
@@ -21,7 +21,7 @@ import { FileTree, LineCounts } from "./FileTree.tsx";
 import { bareStep, currentRunPrompt, currentRunSince, earlierRuns, hasTrail, lineColor, skillColor, trailChapters, trailLines, trailPath, type Chapter, type TrailLine, type TrailRun } from "./trail.ts";
 import { formatTokens, runRequestText, runTimeText, totalTokens, usageSummary } from "./usage.ts";
 import { TokenCount, UsageDashboard } from "./UsageParts.tsx";
-import { AwaitedIcon, BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
+import { BaseCheckoutTag, BugCountChip, ContextGauge, NoteText, OriginTag, PluginWarning, StateLabel, WorktreeStateTag } from "./SessionBits.tsx";
 import type { SessionActions } from "./SessionList.tsx";
 import { PinButton, NotifySwitch } from "./PinControls.tsx";
 import { DevNextButton, LaunchButton, LaunchedMark } from "./NextAction.tsx";
@@ -214,16 +214,15 @@ export function SessionDetail({
   const unknown = t("sessions.facts.unknown");
   // An empty section says it all in its heading: it neither folds nor unfolds.
   const fold = (section: DetailSection, isEmpty = false) => ({ isEmpty, isFolded: foldedSections.includes(section), onToggle: () => onToggleSection(section) });
-  // sessions-live FR-73: what the session waits on, whole, at the top of the dock.
-  const awaitedBody = awaited && (
-    <div className={`${styles.ask} ${!isTodo(s) ? styles.neutral : awaited.kind === "error" ? styles.danger : styles.warn}`}>
-      <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
-      <div>
-        <b>{awaited.label}</b>
-        {s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : <p className={`${styles.pre} ${awaited.isCode ? styles.mono : ""}`}>{awaited.full}</p>}
-      </div>
-    </div>
+  // sessions-live FR-19: what the session waits on, once: on one line of the dock's head when the thread ends on it or
+  // the dock is folded (while the thread loads too, so that the dock does not jump), else whole under it; FR-73: its waits whole.
+  const isAwaitedInline = isDockFolded || (!isLaunch(s) && conversation.isLoading) || (conversation.error === null && isEndOfThread(awaited?.full ?? "", conversation.messages));
+  const awaitedText = awaited && (s.waits.length === 0 || isDockFolded) && (
+    <span className={`${isAwaitedInline ? styles.awaitedLine : styles.awaitedText} ${awaited.isCode ? styles.mono : ""}`} title={isAwaitedInline ? awaited.full : undefined}>
+      {awaited.full}
+    </span>
   );
+  const awaitedBody = awaited && (s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : !isAwaitedInline && awaitedText);
   // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer; FR-66: each with its launch
   // button while the CLI mode is on, else « Copier » alone and why.
   const next = nextCommands(s);
@@ -958,8 +957,11 @@ export function SessionDetail({
     <section className={`${styles.dock} ${dockHead.hue}`} aria-label={dockHead.title}>
       <div className={styles.dockHead}>
         <span className={styles.dockIcon}>{dockHead.icon}</span>
-        <b className={styles.dockTitle}>{dockHead.title}</b>
-        {dockHead.aside && <span className={styles.muted}>{` · ${dockHead.aside}`}</span>}
+        <span className={styles.dockName}>
+          <b className={styles.dockTitle}>{dockHead.title}</b>
+          {dockHead.aside && <span className={styles.dockAside}>{dockHead.aside}</span>}
+        </span>
+        {dockKind === "awaited" && isAwaitedInline && awaitedText}
         <span className={styles.spacer} />
         {/* sessions-live FR-153: « J'ai lu » on what the session asks, not read yet. */}
         {dockKind === "awaited" && isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}

@@ -1,8 +1,23 @@
+/* sessions-live FR-19: past about a third of the height, the question and its options scroll between the tabs and the buttons. */
 .answer {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: max(34vh, 240px);
   min-width: 0;
   line-height: 1.45;
+}
+
+.answer > * {
+  flex: none;
+}
+
+/* Its padding keeps the options' focus ring inside it. A wrapper: a fieldset does not clip what overflows it. */
+.answer > .scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 3px;
+  overflow: auto;
 }
 
 .question {

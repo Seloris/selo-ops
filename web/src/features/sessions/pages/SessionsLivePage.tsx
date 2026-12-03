@@ -207,6 +207,10 @@ const isFreeKey = (e: KeyboardEvent) => {
   return !(target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select")));
 };
 
+// sessions-live FR-58: Z outside a text field, or Ctrl+F11 from one too, with no window open.
+const isZenKey = (e: KeyboardEvent) =>
+  e.key === "F11" ? e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !document.querySelector("dialog[open]") : (e.key === "z" || e.key === "Z") && isFreeKey(e);
+
 // sessions-live FR-20: a link click, not a page navigation, so a browser with no handler for `claude://`
 // keeps the dashboard.
 function openLink(link: string) {
@@ -532,17 +536,17 @@ export function SessionsLivePage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [isFiltersOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending, isWorkbenchShown]);
 
-  // sessions-live FR-58: Z switches the zen mode; FR-07: « / » focuses the search, while the list shows.
+  // sessions-live FR-58: Z and Ctrl+F11 switch the zen mode; FR-07: « / » focuses the search, while the list shows.
   const onZenKey = useEffectEvent(toggleZen);
   const isListHidden = selectedId !== null && (isFullscreen || isNarrow);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isDialogOpen || !isFreeKey(e)) return;
+      if (isDialogOpen) return;
       // Not in the full screen, where nothing would show the change.
-      if ((e.key === "z" || e.key === "Z") && !isFullscreen) {
+      if (isZenKey(e) && !isFullscreen) {
         e.preventDefault();
         onZenKey();
-      } else if (e.key === "/" && !isListHidden) {
+      } else if (e.key === "/" && !isListHidden && isFreeKey(e)) {
         e.preventDefault();
         searchRef.current?.focus();
       }
@@ -1414,7 +1418,7 @@ export function SessionsLivePage() {
   return (
     <div
       ref={appRef}
-      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${selected && !isNarrow && !settings.isSideOpen ? styles.railed : ""} ${isOnlyDetail ? styles.fullscreen : ""} ${isSwitching ? styles.switching : ""}`}
+      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${selected && !isNarrow && !settings.isSideOpen ? styles.railed : ""} ${settings.isZen ? styles.zen : ""} ${isOnlyDetail ? styles.fullscreen : ""} ${isSwitching ? styles.switching : ""}`}
       style={{ "--list-w": `${listWidth}px`, "--side-w": `${sideWidth}px` } as CSSProperties}
     >
       {/* sessions-live FR-01, FR-02, FR-43 and FR-58: the page's part of the header's line. */}

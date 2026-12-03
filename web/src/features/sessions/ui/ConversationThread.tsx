@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { bugsNotedIn, type Bug } from "../../bugs/ui/bugView.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
@@ -114,6 +114,18 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
     else if (before === null || (isReadingBottom && !isUnfolding.current && box.scrollHeight > before.height)) box.scrollTop = box.scrollHeight;
     shown.current = { first, height: box.scrollHeight };
   });
+  // FR-19: the dock growing under the thread takes its height, not its bottom, from a person reading there.
+  const keepBottom = useEffectEvent((box: HTMLElement) => {
+    if (isReadingBottom) box.scrollTop = box.scrollHeight;
+  });
+  const isThreadShown = thread.error === null && !thread.isLoading && thread.isAvailable && messages.length > 0;
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || !isThreadShown) return;
+    const observer = new ResizeObserver(() => keepBottom(box));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [isThreadShown]);
   if (thread.error !== null) return <div className={styles.notice}><ErrorMessage>{thread.error}</ErrorMessage></div>;
   if (thread.isLoading) return <div className={styles.notice}><LoadingState>{t("sessions.conversation.loading")}</LoadingState></div>;
   // FR-151: the queued messages show whatever the transcript gives.

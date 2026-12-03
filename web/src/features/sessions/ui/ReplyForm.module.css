@@ -1,39 +1,57 @@
 .reply {
   display: grid;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 6px;
+  min-width: 0;
 }
 
-.title {
-  font-size: 0.9em;
+/* sessions-live FR-71: everything on the field's line, level with its last one while it grows. */
+.line {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.line > :not(.field) {
+  margin-bottom: 5px;
 }
 
 .options {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   gap: 8px;
 }
 
-.form {
-  display: grid;
-  gap: 8px;
+.field {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
-.foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+/* The dock too narrow for all: the usual replies on a line above the field. */
+@container (max-width: 560px) {
+  .line {
+    flex-wrap: wrap;
+  }
+
+  .options {
+    flex-basis: 100%;
+  }
 }
 
-.reason {
+.reason,
+.error {
   margin: 0;
   font-size: 0.85em;
   color: var(--text-muted);
 }
 
+.error {
+  color: var(--danger);
+}
+
 .count {
   font-size: 0.8em;
   font-variant-numeric: tabular-nums;
+  line-height: calc(var(--control-h) - 10px);
   color: var(--text-muted);
 }
