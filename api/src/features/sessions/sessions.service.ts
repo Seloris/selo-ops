@@ -12,6 +12,7 @@ import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile,
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
 import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
+import { isSheetPrompt } from "../question-sheets/question-sheets.prompt.js";
 import { EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema, storeOf } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
@@ -166,9 +167,13 @@ export function modelOf(file: SessionFile): string | null {
 const mainRunsOf = (file: SessionFile, current: ExportRun) =>
   [...file.runs.filter((r) => !r.agentId && r.id !== current.id), ...(current.agentId ? [] : [current])].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 
-// `session` BR-10: Selo Ops' events prompt, an orchestrator's (BR-42) or the bug monitor's (`bug-monitor` BR-04), is never the
+// `session` BR-10: Selo Ops' events prompt, an orchestrator's (BR-42) or the bug monitor's (`bug-monitor` BR-04), or a
+// question sheet's request or answers (`question-sheet` BR-02, BR-08), is never the
 // session's request: the latest main run whose request is not one gives it, the current run when every run the export keeps is one.
-const isEventsRun = (r: ExportRun) => isSeloOpsPrompt(cleanRequest(r.request ?? "").text);
+const isEventsRun = (r: ExportRun) => {
+  const text = cleanRequest(r.request ?? "").text;
+  return isSeloOpsPrompt(text) || isSheetPrompt(text);
+};
 
 const toSubagent = (r: ExportRun) => ({
   type: r.request ?? "",
@@ -687,6 +692,7 @@ export function createSessionService({
   landingReader,
   landingLinks,
   tasks = () => Promise.resolve({ research: new Set<string>(), recette: new Set<string>(), proposals: new Map<string, string[]>() }),
+  discussionFilter = () => Promise.resolve(() => false),
   replyStopPoll = REPLY_STOP_POLL,
   isProcessAlive = isPidAlive,
   clock,
@@ -735,6 +741,8 @@ export function createSessionService({
   // `{question id}:{index}`.
   // `ticket` BR-10: each research started as a gone one's successor, mapped to it.
   tasks?: () => Promise<{ research: Set<string>; follows?: Map<string, string>; recette: Set<string>; proposals: Map<string, string[]> }>;
+  // `question-sheet` BR-13: which sessions are a question sheet's discussion.
+  discussionFilter?: () => Promise<(session: Pick<Session, "id" | "request">) => boolean>;
   replyStopPoll?: { intervalMs: number; attempts: number };
   // Whether a stopped session's process still exists: the system's in the server, a fake in the tests.
   isProcessAlive?: (pid: number) => boolean;
@@ -889,7 +897,20 @@ export function createSessionService({
   };
 
   const service = {
+    // `question-sheet` BR-13: the list, the sheets' discussions left out: what everything but their own sheet and their
+    // messages reads.
     async list(): Promise<SessionsResponse> {
+      return (await service.both()).list;
+    },
+
+    // The list, and every session with the discussions, in one read.
+    async both(): Promise<{ list: SessionsResponse; all: SessionsResponse }> {
+      const all = await service.all();
+      const isDiscussion = await discussionFilter();
+      return { list: { ...all, sessions: all.sessions.filter((s) => !isDiscussion(s)) }, all };
+    },
+
+    async all(): Promise<SessionsResponse> {
       const { sessions, projects: presentProjects, goneProjects, deletedSessionIds, transcriptStarts, contextTokens, imageRequestRunIds, pending } = opsExport.read();
       // `project` BR-10: a session in a removed folder keeps the project, branch and repository its project file names.
       const projects = [...presentProjects, ...goneProjects];
@@ -1137,7 +1158,7 @@ export function createSessionService({
     // `session` BR-64: one session whole, read while its detail shows.
     // shortcut: builds the whole list for one session (twice per 5 s with a detail open); cache list() if the server strains.
     async one(id: string): Promise<Session> {
-      const session = (await service.list()).sessions.find((s) => s.id === id);
+      const session = (await service.all()).sessions.find((s) => s.id === id);
       if (session === undefined) throw new NotFoundError("Session", id);
       return session;
     },
@@ -1166,7 +1187,7 @@ export function createSessionService({
       if (replying.has(id)) throw new ConflictError("reply_in_progress", REPLY_REFUSALS.reply_in_progress);
       replying.add(id);
       try {
-        const listed = (await service.list()).sessions.find((s) => s.id === id);
+        const listed = (await service.all()).sessions.find((s) => s.id === id);
         // The list lifts the run's reply once its prompt shows (`isRepliedTo`): only then does a second one go.
         // A kept agent's successor with no run yet is not listed: its own reply's hold read directly.
         // A working run hides its reply's hold: an interrupt reads it from the reply's own time alone (shortcut: a reply
@@ -1350,7 +1371,7 @@ export function createSessionService({
     // is, and a failed stop is logged, never failing the landing.
     async stopInWorktrees(paths: string[]): Promise<void> {
       const roots = new Set(paths.map(pathKey));
-      for (const s of (await service.list()).sessions) {
+      for (const s of (await service.all()).sessions) {
         const root = WORKTREE_ROOT.exec(s.folder.replace(/\\/g, "/"))?.[0];
         if (root === undefined || !roots.has(pathKey(root)) || !s.canStop || (s.state !== "job-done" && s.state !== "turn-ended")) continue;
         await service.stop(s.id, LANDING_STOP).catch((error: unknown) => console.error(`session ${s.id} not stopped for its landing:`, error instanceof AppError ? `${error.code} ${error.message}` : error));

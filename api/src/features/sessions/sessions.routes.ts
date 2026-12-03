@@ -2,6 +2,7 @@ import { Router } from "express";
 import { inputOf, validate } from "../../shared/validate.js";
 import type { Agents } from "./sessions.agents.js";
 import type { DevAgents } from "./sessions.devagents.js";
+import type { QuestionSheetService } from "../question-sheets/question-sheets.service.js";
 import type { ProjectLogoService } from "./sessions.logos.js";
 import type { ReplyQueue } from "./sessions.queue.js";
 import { agentParamsSchema, agentSwitchBodySchema, attentionReadBodySchema, consultBodySchema, devAgentWorkBodySchema, conversationQuerySchema, fileDiffQuerySchema, nameBodySchema, noteBodySchema, projectLogoChangeSchema, queuedReplyBodySchema, queuedReplyParamsSchema, replyBodySchema, sessionParamsSchema, waitAnswerBodySchema, waitParamsSchema } from "./sessions.schema.js";
@@ -29,12 +30,14 @@ export function sessionsRoutes({
   devAgents,
   agents,
   replyQueue,
+  questionSheets,
   logos,
 }: {
   sessions: SessionService;
   devAgents: Pick<DevAgents, "open" | "handOff">;
   agents: Pick<Agents, "listFor" | "setEnabled" | "setModel" | "reset" | "openBugMonitor">;
   replyQueue: ReplyQueue;
+  questionSheets: Pick<QuestionSheetService, "summaries">;
   logos: ProjectLogoService;
 }): Router {
   const router = Router();
@@ -68,8 +71,8 @@ export function sessionsRoutes({
   });
   router.get("/v1/sessions", async (_req, res) => {
     // `session` BR-64: the agents read from the whole list, the response cut to what the list shows.
-    const list = await sessions.list();
-    res.json({ ...(await sessions.shown(list)), agents: await agents.listFor(list) });
+    const { list, all } = await sessions.both();
+    res.json({ ...(await sessions.shown(list)), agents: await agents.listFor(list), questionSheets: await questionSheets.summaries(all.sessions) });
   });
   // Before `/v1/sessions/:id`, which would take « archived » as an id.
   router.get("/v1/sessions/archived", async (_req, res) => {

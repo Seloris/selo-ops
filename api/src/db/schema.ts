@@ -4,3 +4,5 @@ export * from "../features/questions/questions.table.js";
 export * from "../features/settings/settings.table.js";
 export * from "../features/push/push.table.js";
 export * from "../features/qa/qa.table.js";
+export * from "../features/question-sheets/question-sheets.discussions.table.js";
+export * from "../features/question-sheets/question-sheets.table.js";

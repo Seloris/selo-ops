@@ -4,7 +4,7 @@ import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SheetIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
@@ -49,6 +49,7 @@ const subscribeSmall = (onChange: () => void) => {
   return () => media.removeEventListener("change", onChange);
 };
 const isSmallNow = () => window.matchMedia(SMALL).matches;
+export const useIsSmall = () => useSyncExternalStore(subscribeSmall, isSmallNow);
 
 export interface DockHeights {
   reply: number | null;
@@ -110,6 +111,8 @@ export function SessionDetail({
   bugReportOff,
   onReportBug,
   onFeedback,
+  sheetLine,
+  sheetMore = [],
 }: {
   layout: "columns" | "tabs";
   // FR-83: the tab chosen and whether the panel is open, remembered by the page; the tab shown only when the session
@@ -192,6 +195,9 @@ export function SessionDetail({
   onReportBug: (session: Session) => void;
   // sessions-live FR-147: « Faire un autre retour »'s dialog, disabled as « Nouvelle session » is (`newSessionOff`).
   onFeedback: (session: Session) => void;
+  // sessions-live FR-166: the question sheet's button before « Archiver », and its lines atop « Plus d'actions ».
+  sheetLine?: ReactNode;
+  sheetMore?: { label: string; hint: string | null; disabled: boolean; onSelect: () => void }[];
 }) {
   // sessions-live FR-88: « Plus d'actions » open.
   const [isMoreOpen, setMoreOpen] = useState(false);
@@ -208,7 +214,7 @@ export function SessionDetail({
   // person opens it; a field they are in never folds under them, one sent does.
   // Opened by its line, until a text is sent; or in use, until the person leaves it empty.
   const [replyHeld, setReplyHeld] = useState<"opened" | "used" | null>(null);
-  const isSmall = useSyncExternalStore(subscribeSmall, isSmallNow);
+  const isSmall = useIsSmall();
   // sessions-live FR-19: a new wait unfolds the dock the person folded.
   // Compared with the key seen first, so that opening a session already waiting keeps the fold the person chose.
   const waitKey = waitKeyOf(s);
@@ -752,7 +758,7 @@ export function SessionDetail({
         return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.more.stopArchive")} tone="danger" onSelect={more(() => actions.onArchive(s))} />;
     }
   };
-  const moreMenu = moreGroups.length > 0 && (
+  const moreMenu = (moreGroups.length > 0 || sheetMore.length > 0) && (
     <Dropdown
       trigger={<MoreIcon />}
       triggerLabel={t("sessions.actions.more")}
@@ -766,9 +772,12 @@ export function SessionDetail({
       closeLabel={t("sessions.more.close")}
       panelLabel={t("sessions.actions.more")}
     >
+      {sheetMore.map((item) => (
+        <DropdownItem key={item.label} icon={<SheetIcon />} label={item.label} hint={item.hint} disabled={item.disabled} onSelect={more(item.onSelect)} />
+      ))}
       {moreGroups.map((group, i) => (
         <Fragment key={group[0]}>
-          {i > 0 && <DropdownSeparator />}
+          {(i > 0 || sheetMore.length > 0) && <DropdownSeparator />}
           {group.map(moreItem)}
         </Fragment>
       ))}
@@ -871,6 +880,7 @@ export function SessionDetail({
       {meta}
       <div className={styles.actions}>
         {line.filter((a) => a !== "archive" && a !== "unarchive").map(lineButton)}
+        {sheetLine}
         <span className={styles.spacer} />
         {line.filter((a) => a === "archive" || a === "unarchive").map(lineButton)}
         {moreMenu}

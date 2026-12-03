@@ -8,6 +8,8 @@ import { migrateDatabase, openDatabase } from "../../src/db/client.js";
 import { bugsResponseSchema } from "../../src/features/bugs/bugs.schema.js";
 import { landedPrDetailSchema, landedPrsResponseSchema, prFilesResponseSchema, projectFileResponseSchema, projectsResponseSchema } from "../../src/features/projects/projects.schema.js";
 import { qaRunDetailSchema, qaRunsResponseSchema } from "../../src/features/qa/qa.schema.js";
+import { sheetThreadSchema } from "../../src/features/question-sheets/question-sheets.discussions.schema.js";
+import { questionSheetSchema } from "../../src/features/question-sheets/question-sheets.schema.js";
 import { questionsResponseSchema } from "../../src/features/questions/questions.schema.js";
 import { conversationSchema, fileDiffSchema, olderArchivedSchema, sessionSchema, sessionScreenSchema, sessionsListSchema } from "../../src/features/sessions/sessions.schema.js";
 import { settingsSchema } from "../../src/features/settings/settings.schema.js";
@@ -47,6 +49,26 @@ async function demoApp() {
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
+  it("seeds an open question sheet, a closed one, an unreadable one and a dev agent's, each on a session it lists", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const { sessions, questionSheets } = sessionsListSchema.parse((await request(app).get("/v1/sessions").expect(200)).body);
+
+    // Assert
+    expect(questionSheets.map((s) => [s.state, s.treatedCount, s.pointCount]).sort()).toEqual([["closed", 2, 2], ["open", 1, 3], ["open", 3, 7], ["unreadable", 0, 0]]);
+    expect(questionSheets.every((sheet) => sessions.some((s) => s.id === sheet.sessionId))).toBe(true);
+    const read = await Promise.all(questionSheets.map(async (sheet) => questionSheetSchema.parse((await request(app).get(`/v1/sessions/${sheet.sessionId}/question-sheet`).expect(200)).body)));
+    const discussions = read.flatMap((sheet) => sheet.discussions.map((d) => ({ ...d, sheetSessionId: sheet.sessionId })));
+    expect(discussions.map((d) => [d.isMain, d.state, d.numbers])).toEqual([[true, "to-validate", ["Q3"]], [false, "to-validate", ["Q1"]]]);
+    for (const d of discussions) {
+      expect(sessions.some((s) => s.id === d.sessionId)).toBe(false);
+      const { messages } = sheetThreadSchema.parse((await request(app).get(`/v1/sessions/${d.sheetSessionId}/question-sheet/discussions/${d.id}/conversation`).expect(200)).body);
+      expect(messages.map((m) => [m.numbers, m.offset])).toEqual([[d.numbers, 0], [[], d.conclusions[0]?.offset]]);
+    }
+  });
+
   // `servers` FR-01 to FR-13: the mockup's states on the demo's projects, its actions on its fakes only.
   it("seeds servers of every state the servers page shows, and its start rewrites its own records", async () => {
     // Arrange

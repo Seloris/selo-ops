@@ -32,6 +32,9 @@ import { createPushService } from "./features/push/push.service.js";
 import { landRoutes, projectsRoutes } from "./features/projects/projects.routes.js";
 import { createProjectService } from "./features/projects/projects.service.js";
 import { createQuestionRepository } from "./features/questions/questions.repository.js";
+import { createQuestionSheetRepository } from "./features/question-sheets/question-sheets.repository.js";
+import { questionSheetsRoutes } from "./features/question-sheets/question-sheets.routes.js";
+import { createQuestionSheetService } from "./features/question-sheets/question-sheets.service.js";
 import { questionsRoutes } from "./features/questions/questions.routes.js";
 import type { QuestionRunner } from "./features/questions/questions.runner.js";
 import { createQuestionService } from "./features/questions/questions.service.js";
@@ -204,6 +207,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     landingLinks: sessionLandings,
     // `session` BR-22, `researcher` BR-05: the questions are reached at call time, once built.
     tasks: async () => ({ research: await questionRepository.agentSessionIds(), follows: await questionRepository.successions(), recette: await qaRunRepository.agentSessionIds(), proposals: await questions.pendingBySession() }),
+    // Reached at call time, the sheets built after.
+    discussionFilter: () => questionSheets.discussionFilter(),
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     ...(isProcessAlive === undefined ? {} : { isProcessAlive }),
     clock,
@@ -272,7 +277,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // `workbench` FR-59: refused while a landing runs or starts, as the base branch's save.
   const cleanup = createCleanupService({
     projects,
-    liveFolders: async () => (await sessions.list()).sessions.filter((s) => !s.isArchived && !s.isClosed).map((s) => s.folder),
+    // A question sheet's discussion holds its folder too.
+    liveFolders: async () => (await sessions.all()).sessions.filter((s) => !s.isArchived && !s.isClosed).map((s) => s.folder),
     isLandingRunning: async (id) => launches.isLandingStarting(id) || (await launches.runningLandingSession(id)) !== null,
   });
   app.use(landRoutes({ land, baseBranch, cleanup }));
@@ -322,8 +328,10 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   // After the monitor, whose row they serve (sessions-live FR-103).
   const agents = createAgents({ appSettings, projects, sessions, bugMonitor: bugMonitors, devAgents, devAgentResume: { prompt: devAgentResumePromptOf(apiUrl), given: (id) => orchestratorEvents.apiUrlGiven(id) }, pendingProposals: () => questions.pendingProposals(), lastRecettes: () => qa.lastRecettes() });
   // `session` BR-59: the messages typed while a session works, sent on the watch's tick.
-  const replyQueue = createReplyQueue({ appSettings, sessions, stops: sessionStops, attachments, clock, isHeld: isQuotaHeld });
-  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, logos: createProjectLogoService({ appSettings }) }));
+  const replyQueue = createReplyQueue({ appSettings, sessions: { list: sessions.all, reply: sessions.reply }, stops: sessionStops, attachments, clock, isHeld: isQuotaHeld, onSettled: (id, itemIds, isSent) => questionSheets.queueSettled(id, itemIds, isSent) });
+  const questionSheets = createQuestionSheetService({ sheets: createQuestionSheetRepository(db), sessions, opsExport, replyQueue, launches, projects, apiUrl, clock });
+  app.use(questionSheetsRoutes({ questionSheets }));
+  app.use(sessionsRoutes({ sessions, devAgents, agents, replyQueue, questionSheets, logos: createProjectLogoService({ appSettings }) }));
   app.use(todosRoutes({ todos }));
   app.use(bugsRoutes({ bugs }));
   app.use(qaRoutes({ qa }));
@@ -345,7 +353,8 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
     const qaWatch = qa.watch();
     return {
       async tick(): Promise<void> {
-        const list = await sessions.list();
+        // `question-sheet` BR-13: a discussion reaches its sheet and its queued messages alone.
+        const { list, all } = await sessions.both();
         const changed = await pushes.tick(list);
         // `dev-agent` BR-02, BR-05: its successor and its forgetting first, so that its events go to the right session.
         await devAgentWatch.tick(list);
@@ -353,7 +362,9 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
         await questionWatch.tick(list);
         await qaWatch.tick(list);
         await events.tick(list, changed);
-        await replyQueue.tick(list);
+        // `question-sheet` BR-03: the turn that ended, read before the queue starts another.
+        await questionSheets.tick({ list, all });
+        await replyQueue.tick(all);
         await monitor.tick(list, changed);
         await sessions.archiveDoneChildren(changed, list.sessions);
       },

@@ -710,6 +710,16 @@ export function SparkIcon() {
   );
 }
 
+// A question sheet: two checked lines (sessions-live FR-166).
+export function SheetIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="m7.5 8.5 1.3 1.3 2.2-2.3M14 9h3M7.5 15.5l1.3 1.3 2.2-2.3M14 16h3" />
+    </svg>
+  );
+}
+
 // A subagent's report or message in the conversation (sessions-live FR-162).
 export function SubagentIcon() {
   return (
@@ -726,6 +736,25 @@ export function SendIcon() {
     <svg {...iconProps}>
       <path d="M22 2 11 13" />
       <path d="M22 2 15 22l-4-9-9-4z" />
+    </svg>
+  );
+}
+
+// A reply: what the person answered, or what waits on their answer.
+export function ReplyIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h11a5 5 0 0 1 5 5v6" />
+    </svg>
+  );
+}
+
+export function PenIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
     </svg>
   );
 }

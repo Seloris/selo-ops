@@ -87,8 +87,29 @@ export function QueuedList({ queued }: { queued: QueuedReplies }) {
   );
 }
 
+// sessions-live FR-171, FR-172: what a question sheet's discussion adds to a message shown, by its offset: in its head (its
+// points' numbers), and under it (its conclusions, an unreadable one).
+export interface MessageExtras {
+  head: (offset: number) => ReactNode;
+  below: (offset: number) => ReactNode;
+}
+
 // sessions-live FR-67 to FR-70: the session's transcript as a read-only thread, oldest first, scrolling inside its tab.
-export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }: { thread: Thread; now: number; bugFixes?: BugFixes; bugTickets?: BugTickets; queued?: QueuedReplies }) {
+export function ConversationThread({
+  thread,
+  now,
+  bugFixes,
+  bugTickets,
+  queued,
+  extras,
+}: {
+  thread: Thread;
+  now: number;
+  bugFixes?: BugFixes;
+  bugTickets?: BugTickets;
+  queued?: QueuedReplies;
+  extras?: MessageExtras;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
   // FR-68: whether the person reads the bottom, and the newest message they saw there, for the chip of new messages.
   const [isReadingBottom, setReadingBottom] = useState(true);
@@ -180,7 +201,8 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
           if ("received" in row) return <ReceivedRow key={`received-${row.received[0]?.offset}`} messages={row.received} now={now} open={open} onOpenChange={changeOpen} />;
           const m = row.message;
           return (
-            <Message key={m.offset} message={m} now={now}>
+            <Message key={m.offset} message={m} now={now} head={extras?.head(m.offset)}>
+              {extras?.below(m.offset)}
               {bugFixes && noted?.get(m.offset)?.map((bug) => <BugFix key={bug.id} bug={bug} fixes={bugFixes} />)}
               {bugTickets &&
                 reported?.get(m.offset)?.map((ticket) => (
@@ -206,13 +228,14 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
   );
 }
 
-function Message({ message, now, children }: { message: ConversationMessage; now: number; children?: ReactNode }) {
+function Message({ message, now, head, children }: { message: ConversationMessage; now: number; head?: ReactNode; children?: ReactNode }) {
   const isPerson = message.role === "person";
   return (
     <li className={`${styles.message} ${isPerson ? styles.person : styles.claude}`}>
       <div className={styles.head}>
         <b>{t(isPerson ? "sessions.conversation.person" : "sessions.conversation.claude")}</b>
         {message.at && <span className={styles.muted}>{runTimeText(message.at, now)}</span>}
+        {head}
       </div>
       {isPerson ? message.parts.map((part, i) => <Part key={i} part={part} />) : <ClaudeParts parts={message.parts} />}
       {children}

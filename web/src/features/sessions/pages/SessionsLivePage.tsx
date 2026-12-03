@@ -120,6 +120,9 @@ import type { BugFixes } from "../ui/ConversationThread.tsx";
 import { SessionDetail, type DockHeights } from "../ui/SessionDetail.tsx";
 import { RenameDialog } from "../ui/RenameDialog.tsx";
 import { useSaveNameMutation } from "../data/useSaveNameMutation.ts";
+import { QuestionSheetView } from "../../question-sheets/pages/QuestionSheetView.tsx";
+import { useSheetEntry } from "../../question-sheets/pages/useSheetEntry.tsx";
+import { SheetChips } from "../../question-sheets/ui/SheetEntry.tsx";
 import { NoteText } from "../ui/SessionBits.tsx";
 import { LogoEditor, LogoTile } from "../ui/ProjectLogo.tsx";
 import { logoOf } from "../ui/projectLogo.ts";
@@ -329,6 +332,8 @@ export function SessionsLivePage() {
   // sessions-live FR-37: the session alone on the screen, the header's line and the list hidden, the browser in full
   // screen when it allows it; not remembered.
   const [isFullscreen, setFullscreen] = useState(false);
+  // sessions-live FR-175: a question sheet's « Plein écran », the list hidden, the header kept; not remembered.
+  const [isSheetWide, setSheetWide] = useState(false);
 
   const updateSettings = (patch: Partial<Settings>) => {
     const next = { ...settings, ...patch };
@@ -472,11 +477,13 @@ export function SessionsLivePage() {
 
   const closeDetail = useCallback(() => {
     setFullscreen(false);
+    setSheetWide(false);
     setParams((p) => {
       const next = new URLSearchParams(p);
       next.delete("session");
       next.delete("front");
       next.delete("researcher");
+      next.delete("fiche");
       return next;
     });
   }, [setParams]);
@@ -539,12 +546,13 @@ export function SessionsLivePage() {
       if (isDialogOpen || document.querySelector("dialog:modal")) return;
       if (isFiltersOpen) setFiltersOpen(false);
       else if (isFullscreen) setFullscreen(false);
+      else if (isSheetWide) setSheetWide(false);
       else if (selectedId) closeDetail();
       else if (!archiveMany.isPending) setPicked(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isFiltersOpen, isFullscreen, selectedId, closeDetail, isDialogOpen, archiveMany.isPending, isWorkbenchShown]);
+  }, [isFiltersOpen, isFullscreen, isSheetWide, selectedId, closeDetail, isDialogOpen, archiveMany.isPending, isWorkbenchShown]);
 
   // sessions-live FR-58: Z and Ctrl+F11 switch the zen mode; FR-07: « / » focuses the search, while the list shows.
   const onZenKey = useEffectEvent(toggleZen);
@@ -688,6 +696,40 @@ export function SessionsLivePage() {
         onError: (error) => showToast({ title: t("sessions.queue.sendFailed"), hint: error instanceof ActionFailure ? replyErrorText(error.code, error.message) : errorText(error), tone: "danger" }),
       }),
   };
+  // sessions-live FR-166 to FR-168: each session's question sheet, its entry, and the sheet shown at `?fiche={session}`.
+  const sheetSummaries = new Map((query.data?.questionSheets ?? []).map((sheet) => [sheet.sessionId, sheet]));
+  const isSheetShown = selected !== null && params.get("fiche") === selected.id;
+  const isSheetWideShown = isSheetShown && isSheetWide && !isNarrow;
+  const showSheet = (id: string, isShown = true) => {
+    setSheetWide(false);
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      if (!isShown) {
+        next.delete("fiche");
+        return next;
+      }
+      // From a row or a card (FR-168), the session opens with it.
+      next.set("session", id);
+      next.set("front", "session");
+      next.delete("researcher");
+      next.set("fiche", id);
+      return next;
+    });
+  };
+  // Asking and sending go as a reply or a queued message: refused as « Répondre » is (FR-71, FR-127, FR-151).
+  const sheetAgentOff = selected?.isDevAgent && selectedDevAgent?.isEnabled === false ? t("sessions.reply.agentOff", { project: projectName(selected.projectId) }) : null;
+  const isSheetQueue = selected !== null && sheetAgentOff === null && isQueueable(selected);
+  const sheetBlock = selected === null ? null : selected.isArchived ? t("sessions.reply.block.archived") : (sheetAgentOff ?? (isSheetQueue ? null : replyBlockText(selected.replyBlock)));
+  const isSheetAgent = selected !== null && (selected.isOrchestrator || selected.isDevAgent);
+  const sheetEntry = useSheetEntry({
+    session: selected,
+    summary: selected === null ? undefined : sheetSummaries.get(selected.id),
+    subSessionCount: isSheetAgent ? sessions.filter((c) => c.parentId === selected.id && !c.isArchived).length : 0,
+    reason: sheetBlock,
+    isPhone: isNarrow,
+    onShow: (id) => showSheet(id),
+    onFailed: (title, hint) => showToast({ title, hint, tone: "danger" }),
+  });
   const inlineReply: InlineReply = {
     openKey: inlineReplyKey,
     onToggle: (key) => {
@@ -1034,6 +1076,7 @@ export function SessionsLivePage() {
     agents: agentActions,
     landingWorksOf: (s) => landingWorksOf(s).map((w) => ({ ...w, isSelected: w.sessionId !== null && w.sessionId === selectedId && hiddenWorks.get(w.sessionId) === s.id })),
     mergeHintOf: (s) => mergeHintOf(s, sessions),
+    sheetChips: (s) => <SheetChips summary={sheetSummaries.get(s.id)} onOpen={() => showSheet(s.id)} />,
   };
   // sessions-live FR-165: the context menu open, on a session's row or card, or an agent's; none on a launch not seen yet, on
   // a session gone, nor on an agent whose switch or reset runs when no session's id is left to copy.
@@ -1456,7 +1499,7 @@ export function SessionsLivePage() {
   return (
     <div
       ref={appRef}
-      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${selected && !isNarrow && !settings.isSideOpen ? styles.railed : ""} ${settings.isZen ? styles.zen : ""} ${isOnlyDetail ? styles.fullscreen : ""} ${isSwitching ? styles.switching : ""}`}
+      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${selected && !isNarrow && !settings.isSideOpen ? styles.railed : ""} ${settings.isZen ? styles.zen : ""} ${isOnlyDetail ? styles.fullscreen : ""} ${isSheetWideShown ? styles.sheetWide : ""} ${isSwitching ? styles.switching : ""}`}
       style={{ "--list-w": `${listWidth}px`, "--side-w": `${sideWidth}px` } as CSSProperties}
     >
       {/* sessions-live FR-01, FR-02, FR-43 and FR-58: the page's part of the header's line. */}
@@ -1560,7 +1603,7 @@ export function SessionsLivePage() {
             )}
           </div>
         </section>
-        {selected && !isNarrow && !isFullscreen && listGrip}
+        {selected && !isNarrow && !isFullscreen && !isSheetWideShown && listGrip}
         {selected && workbenchId !== null && front !== null && (
           <div className={styles.switch}>
             <DetailSwitch
@@ -1635,7 +1678,24 @@ export function SessionsLivePage() {
               onClose={closeDetail}
             />
           )}
-          {selected && (
+          {selected && isSheetShown && (
+            <QuestionSheetView
+              key={selected.id}
+              session={selected}
+              isAgent={isSheetAgent}
+              block={sheetBlock}
+              isQueue={isSheetQueue}
+              now={now}
+              isPhone={isNarrow}
+              wide={{ isOn: isSheetWideShown, onToggle: () => setSheetWide((on) => !on) }}
+              waitAnswersOf={waitAnswersOf}
+              onThread={() => showSheet(selected.id, false)}
+              onClose={closeDetail}
+              onCopy={(text) => void copy(text, t("questionSheets.toast.copied"), "")}
+              onFailed={(title, hint) => showToast({ title, hint, tone: "danger" })}
+            />
+          )}
+          {selected && !isSheetShown && (
           <SessionRefsContext value={sessionRefs}>
           <SessionDetail
             key={selected.id}
@@ -1709,6 +1769,8 @@ export function SessionsLivePage() {
               recapProjectId !== null && <SessionTicket ticket={selectedTicket} onOpen={() => openWorkbench(recapProjectId, "landings", undefined, undefined, selectedTicket.id)} />
             }
             notedBugs={notedBugs.length > 0 ? notedBugs.map((b) => <SessionBug key={b.id} bug={b} />) : null}
+            sheetLine={sheetEntry.line}
+            sheetMore={sheetEntry.more}
             onClose={closeDetail}
             onToggleFullscreen={toggleFullscreen}
             onToggleSection={(section) => updateSettings({ foldedSections: toggleSection(settings.foldedSections, isFullscreen ? "fullscreen" : "panel", section) })}
@@ -1802,6 +1864,7 @@ export function SessionsLivePage() {
           onClose={() => setFeedbackFor(null)}
         />
       )}
+      {sheetEntry.dialog}
       {rowMenu && menuTarget && <SessionMenu key={`${rowMenu.x} ${rowMenu.y} ${rowMenu.row.dataset.menu}`} menu={rowMenu} {...menuTarget} actions={actions} onClose={() => setRowMenu(null)} />}
       {renameFor && (
         <RenameDialog

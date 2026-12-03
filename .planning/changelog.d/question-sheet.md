@@ -1,0 +1,1 @@
+- Ajouté — Dans Sessions live, « Questions à plat » demande à une session ses décisions et ses questions ouvertes sous forme de fiche : tu valides ou réponds point par point, tu en discutes dans des sous-sessions qui proposent une conclusion, puis tu renvoies tes réponses à la session en un seul message.

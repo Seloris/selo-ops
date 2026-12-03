@@ -97,6 +97,7 @@ export function SessionCards({
                 <span className={styles.end}>
                   {hint && <MergeHint hint={hint} onOpen={actions.onOpen} />}
                   {works.length > 0 && <LandingProgress works={works} />}
+                  {actions.sheetChips(s)}
                   <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
                   <AgeLabel session={s} now={now} />
                   {outdatedIds.has(s.id) && <PluginWarning session={s} />}

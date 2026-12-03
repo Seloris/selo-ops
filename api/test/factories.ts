@@ -1,5 +1,7 @@
 import type { Bug } from "../src/features/bugs/bugs.schema.js";
 import type { QaRun } from "../src/features/qa/qa.table.js";
+import type { PointInput } from "../src/features/question-sheets/question-sheets.points.js";
+import type { SheetPoint } from "../src/features/question-sheets/question-sheets.table.js";
 import type { Question } from "../src/features/questions/questions.table.js";
 import type { ClaudeStatusFile } from "../src/features/sessions/sessions.links.js";
 import type { ExportBlueprint, ExportMockup, ExportRun, ExportRunUsage, ExportSheet, ExportUsage, PendingFile, ProjectFileInput, SessionFile } from "../src/features/sessions/sessions.export.js";
@@ -269,6 +271,30 @@ export function buildBug(overrides: Partial<Bug> = {}): Bug {
     fixPrompt: "Count credit notes in the monthly balance.",
     createdAt: EPOCH,
     updatedAt: EPOCH,
+    ...overrides,
+  };
+}
+
+// `question-sheet` BR-02: a point as the session's shape gives it, the same texts as `buildSheetPoint`'s.
+export function buildPointInput(overrides: Partial<PointInput> = {}): PointInput {
+  return { number: "D1", title: "Horaires de retrait", context: "La boulangerie ouvre à 6 h 30.", proposal: "Retrait de 7 h à 19 h.", sourceSessionId: null, sourceSessionName: null, ...overrides };
+}
+
+// A point « à traiter » of a sheet already there.
+export function buildSheetPoint(overrides: Partial<SheetPoint> = {}): SheetPoint {
+  return {
+    ...buildPointInput(),
+    sessionId: "s1",
+    position: 0,
+    presence: "active",
+    previous: null,
+    isNew: false,
+    text: "",
+    isAgreed: false,
+    isReopened: false,
+    discussionId: null,
+    sent: null,
+    pending: [],
     ...overrides,
   };
 }

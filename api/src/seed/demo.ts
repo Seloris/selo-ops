@@ -11,6 +11,7 @@ import { seedConversation, seedFreeExchange, seedMonitorExchange } from "./demo.
 import { seedPlanning } from "./demo.planning.js";
 import { QA_MALFORMED, QA_NO_REPORT, QA_REPORTED, QA_RUNNING, seedQaRuns, seedQaTranscript } from "./demo.qa.js";
 import { seedBugReports, seedBugResearchTranscript, seedQuestions } from "./demo.questions.js";
+import { seedQuestionSheets } from "./demo.sheets.js";
 import { seedWaits } from "./demo.waits.js";
 import { historySessions } from "./demo.stats.js";
 import { createAppSettingsRepository } from "../features/settings/settings.repository.js";
@@ -800,6 +801,13 @@ export async function seedDemo(db: Database, clock: Clock, folders: DemoFolders)
   seedWaits(opsDir, folders.claudeSessionsDir, (id) => { const s = sessionOf(id); return s ? rootOf(s) : ROOT; }, now);
   await seedQuestions(db, now, keyOf(`${ROOT}/ledger-api`), LEDGER_RESEARCHER);
   await seedBugReports(db, now, { id: keyOf(`${ROOT}/harbor-mobile`), root: `${ROOT}/harbor-mobile` }, keyOf(`${ROOT}/selo-ops`), { reported: HARBOR_REPORTED, done: HARBOR_BUG_RESEARCH, running: HARBOR_BUG_RESEARCH_RUNNING });
+  await seedQuestionSheets(db, now, folders, {
+    open: "d3b16f74-e0a9-4c25-87d1-4f9e2b6c0a58",
+    closed: "1e7b3c90-5a4d-4e82-b0f6-d2c8a9e41f37",
+    unreadable: HARBOR_REPORTED,
+    devAgent: ORCHESTRATOR,
+    child: { id: ORCHESTRATOR_CHILDREN[0]!, name: "Mode hors-ligne pour la liste des tournées" },
+  });
   seedInstalledPlugins(folders.claudePluginsFile, ROOT);
   writeJson(dirname(folders.claudeSettingsFile), basename(folders.claudeSettingsFile), {
     model: "opus",

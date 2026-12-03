@@ -90,6 +90,15 @@
   grid-template-columns: minmax(420px, 1fr) 12px auto;
 }
 
+/* sessions-live FR-175: a question sheet's full screen: the list hidden, the header kept, the sheet alone in one column. */
+.open.sheetWide .work {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sheetWide .list {
+  display: none;
+}
+
 /* `workbench` FR-01: the Dashboard Projet over the session's centre and panel, or in their place with none open. Absolute in its
 grid area: it takes no cell, so the auto-placed columns of the session keep theirs. */
 .workbench {
@@ -101,7 +110,8 @@ grid area: it takes no cell, so the auto-placed columns of the session keep thei
   z-index: 2;
 }
 
-.fullscreen .workbench {
+.fullscreen .workbench,
+.sheetWide .workbench {
   grid-column: 1 / -1;
 }
 
@@ -134,7 +144,8 @@ grid area: it takes no cell, so the auto-placed columns of the session keep thei
   grid-row: 2 / 3;
 }
 
-.fullscreen.switching .work > .switch {
+.fullscreen.switching .work > .switch,
+.sheetWide.switching .work > .switch {
   grid-column: 1 / -1;
 }
 

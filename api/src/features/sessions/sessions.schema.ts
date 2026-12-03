@@ -3,6 +3,7 @@ import { problemDetailsSchema } from "../../shared/errors.js";
 import { registry } from "../../shared/openapi.js";
 import { attachmentIdsSchema } from "../attachments/attachments.schema.js";
 import { BUG_ID_PATTERN } from "../bugs/bugs.schema.js";
+import { sheetSummarySchema } from "../question-sheets/question-sheets.schema.js";
 import { agentModelSchema, launchModelSchema } from "../settings/settings.models.js";
 import { TODO_ID } from "../todos/todos.file.js";
 import type { ExportRun } from "./sessions.export.js";
@@ -357,12 +358,14 @@ export const sessionRowSchema = sessionSchema.omit(SESSION_DETAIL_ONLY).meta({ i
 export const sessionsListSchema = sessionsResponseSchema.extend({
   sessions: z.array(sessionRowSchema),
   agents: z.array(agentSchema),
+  // Each question sheet's state and counts (sessions-live FR-166, FR-168), whatever its session's.
+  questionSheets: z.array(sheetSummarySchema),
   // `session` BR-64: per project, the archived sessions older than « Archivées récentes » (`settings` BR-18), left out.
   olderArchived: z.array(z.object({ projectId: z.string(), count: z.number().int().positive() })),
 });
 export const olderArchivedSchema = z.object({ sessions: z.array(sessionRowSchema) }).meta({ id: "OlderArchivedSessions" });
 export type SessionRow = z.infer<typeof sessionRowSchema>;
-export type SessionsList = Omit<z.infer<typeof sessionsListSchema>, "agents">;
+export type SessionsList = Omit<z.infer<typeof sessionsListSchema>, "agents" | "questionSheets">;
 export type Agent = z.infer<typeof agentSchema>;
 export type AgentKind = z.infer<typeof agentKindSchema>;
 export const agentParamsSchema = z.object({ id: z.string().min(1), kind: agentKindSchema });
@@ -595,7 +598,7 @@ registry.registerPath({
   path: "/v1/sessions",
   summary: "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
   responses: {
-    200: { description: "The sessions, projects and each project's agents", content: { "application/json": { schema: sessionsListSchema } } },
+    200: { description: "The sessions, projects, each project's agents and each question sheet's counts", content: { "application/json": { schema: sessionsListSchema } } },
   },
 });
 
@@ -678,7 +681,8 @@ export const QUEUED_MAX = 5;
 export const queuedReplyBodySchema = replyBodySchema.pick({ prompt: true, attachments: true });
 export type QueuedReplyBody = z.infer<typeof queuedReplyBodySchema>;
 export const queuedReplySchema = z
-  .object({ id: z.uuid(), prompt: z.string(), attachments: z.array(z.uuid()), queuedAt: z.iso.datetime() })
+  // `sheet`: the question sheet's own message (`question-sheet` BR-02, BR-08, BR-10), its request, the person's answers or a discussion's.
+  .object({ id: z.uuid(), prompt: z.string(), attachments: z.array(z.uuid()), queuedAt: z.iso.datetime(), sheet: z.enum(["request", "answers", "discussion"]).optional() })
   .meta({ id: "QueuedReply" });
 export type QueuedReply = z.infer<typeof queuedReplySchema>;
 export const queuedRepliesResponseSchema = z.object({ items: z.array(queuedReplySchema) }).meta({ id: "QueuedReplies" });

@@ -11,9 +11,9 @@ export const buildFailureSchema = z
   .meta({ id: "BuildFailure" });
 
 // `app` FR-22: a target whose last rebuild was skipped for an install to run, or failed, since when, and its last failure
-// (absent for a skip, as the script wrote it before it recorded one, or unreadable: the row still shows).
+// (absent for a skip, as the script wrote it before it recorded one, or unreadable).
 export const pendingBuildSchema = z
-  .object({ target: z.enum(BUILD_TARGETS), reason: z.enum(["install", "failed"]), since: z.iso.datetime(), failure: buildFailureSchema.optional().catch(undefined) })
+  .object({ target: z.enum(BUILD_TARGETS), reason: z.enum(["install", "failed"]), since: z.iso.datetime(), failure: buildFailureSchema.optional() })
   .meta({ id: "PendingBuild" });
 
 export const pendingBuildsSchema = z.object({ pending: z.array(pendingBuildSchema) }).meta({ id: "PendingBuilds" });

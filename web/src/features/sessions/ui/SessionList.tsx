@@ -63,6 +63,8 @@ export interface SessionActions {
   // sessions-live FR-156: a landing session's worktrees as its sub-rows show them; FR-157: the running landing of a work's row.
   landingWorksOf: (s: Session) => WorkView[];
   mergeHintOf: (s: Session) => MergeHintOf;
+  // sessions-live FR-168: an open question sheet's counts on its session's row and card.
+  sheetChips: (s: Session) => ReactNode;
 }
 
 type MergeHintOf = ReturnType<typeof mergeHintOf>;
@@ -197,6 +199,7 @@ export function SessionList({
               <span className={styles.tokens}>{s.usage && <TokenCount count={totalTokens(s.usage.tokens)} />}</span>
             </span>
             <span className={styles.age}>
+              {actions.sheetChips(s)}
               <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
               {s.note && (
                 <span className={styles.noteMark} title={s.note}>

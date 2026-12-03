@@ -421,6 +421,762 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/question-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A session's question sheet, its points and the person's answers */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sheet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description The session has no question sheet */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sheet's current points as the session wrote them, for the session to copy; never an answer */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The session's own text */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheetSource"];
+                    };
+                };
+                /** @description The session has no question sheet */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the session to prepare or update its question sheet: as a reply, or queued while it works in the background */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AskQuestionSheet"];
+                };
+            };
+            responses: {
+                /** @description The sheet, its request under way */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description The session is not listed */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A request is already under way (sheet_request_pending) or an action on the sheet is (sheet_busy), the session is outside the export or not seen yet (sheet_unavailable), no orchestrator nor dev agent while sub-sessions are asked (sheet_no_sub_sessions), archived (session_archived), or the reply refused as POST /v1/sessions/{id}/reply says */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code failed to stop or resume the session, or started a copy */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code or the session's process timed out */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/points/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the person's answer to one point: their text, « D'accord »; the last write wins */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    number: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AnswerSheetPoint"];
+                };
+            };
+            responses: {
+                /** @description The sheet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description A text over 2000 characters, or nothing to save */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such sheet or point */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The sheet is closed (sheet_closed), or the point has no decision nor recommendation to agree with (sheet_no_proposal) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The very message a send of these points gives the session; nothing is sent */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SendQuestionSheet"];
+                };
+            };
+            responses: {
+                /** @description The message, the points it carries and those left open */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheetPreview"];
+                    };
+                };
+                /** @description The session has no question sheet */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The sheet is closed (sheet_closed) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Nothing treated to send (sheet_nothing_to_send), a point picked that is not treated (sheet_point_not_treated), or a message over 20 000 characters (sheet_message_too_long) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the session the answers of these points, or of every treated one not sent yet: one reply, or one queued message */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SendQuestionSheet"];
+                };
+            };
+            responses: {
+                /** @description The sheet, its points marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description The session has no question sheet */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The sheet is closed (sheet_closed), an action on it is under way (sheet_busy), archived (session_archived), or the reply refused as POST /v1/sessions/{id}/reply says */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description As the preview */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code failed to stop or resume the session, or started a copy */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code or the session's process timed out */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the sheet, read-only; with isSending, what is treated and not sent goes first, a refused send leaving it open */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CloseQuestionSheet"];
+                };
+            };
+            responses: {
+                /** @description The sheet closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description The session has no question sheet */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The sheet is closed already (sheet_closed), has no point yet (sheet_not_ready), an action on it is under way (sheet_busy); with isSending, archived (session_archived), or the reply refused as POST /v1/sessions/{id}/reply says */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The message is over 20 000 characters (sheet_message_too_long) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code failed to stop or resume the session, or started a copy */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code or the session's process timed out */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen a closed sheet */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sheet open */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description The session has no question sheet */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The sheet is not closed (sheet_not_closed), or an action on it is under way (sheet_busy) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/discussions/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a discussion the person's message: the first one starts its session, read-only; queued while it works, else a reply */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SendSheetDiscussionMessage"];
+                };
+            };
+            responses: {
+                /** @description The sheet, the message's points in that discussion */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description A blank text or one over 2000 characters, or no point for a discussion opened apart */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such sheet, point or discussion */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The sheet is closed (sheet_closed) or has no point yet (sheet_not_ready), an action on it is under way (sheet_busy), the discussion is closed (discussion_ended), a point is in another one opened apart (sheet_point_elsewhere), the quota is near its threshold (quota_near, the first message), the CLI mode is off (cli_launch_off), the queue refuses it (not_queueable, queue_full), archived (session_archived), or the reply refused as POST /v1/sessions/{id}/reply says */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No project holds the session's folder (session_outside_project) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code failed to start, stop or resume the discussion's session */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Claude Code or the session's process timed out */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/discussions/{discussionId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a discussion opened apart, its session stopped */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    discussionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sheet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description No such sheet or discussion */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description « Fiche » closes with the sheet (discussion_is_main), closed already (discussion_ended), sheet_closed or sheet_busy */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions/{id}/question-sheet/discussions/{discussionId}/conclusions/{conclusionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Settle a conclusion a discussion proposed: make it the point's answer, or drop it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    discussionId: string;
+                    conclusionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SettleSheetConclusion"];
+                };
+            };
+            responses: {
+                /** @description The sheet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionSheet"];
+                    };
+                };
+                /** @description No such sheet, discussion or conclusion */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description It no longer waits (conclusion_settled), the discussion is closed (discussion_ended), « accept » on a point with a text of the person's (sheet_text_present), sheet_closed or sheet_busy */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions": {
         parameters: {
             query?: never;
@@ -438,7 +1194,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The sessions, projects and each project's agents */
+                /** @description The sessions, projects, each project's agents and each question sheet's counts */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -449,6 +1205,7 @@ export interface paths {
                             projects: components["schemas"]["Project"][];
                             plugins: components["schemas"]["InstalledPlugin"][];
                             agents: components["schemas"]["Agent"][];
+                            questionSheets: components["schemas"]["QuestionSheetSummary"][];
                             olderArchived: {
                                 projectId: string;
                                 count: number;
@@ -3735,6 +4492,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/{id}/question-sheet/discussions/{discussionId}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A discussion's thread, paged as GET /v1/sessions/{id}/conversation, Selo Ops' frame and the conclusions read left out */
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                    from?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    discussionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The messages, oldest first, or isAvailable false while its transcript cannot be read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SheetThread"];
+                    };
+                };
+                /** @description As GET /v1/sessions/{id}/conversation */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such sheet or discussion */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{id}/questions": {
         parameters: {
             query?: never;
@@ -4156,6 +4973,667 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every project's servers per checkout, its services and the seen ones, read from the selo plugin's run records */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The servers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServersResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servers/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts servers of a checkout (or services) through the installed selo plugin's run.mjs, launched by Selo Ops */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        checkout: string | null;
+                        names: string[];
+                        isConfirmed?: boolean;
+                        pids?: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A checkout or a name that is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, checkout or server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The run failed (server_start_failed, server_stop_failed), its reason as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servers/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops servers of a checkout (or services) through run.mjs --stop */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        checkout: string | null;
+                        names: string[];
+                        isConfirmed?: boolean;
+                        pids?: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A checkout or a name that is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, checkout or server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The run failed (server_start_failed, server_stop_failed), its reason as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servers/{id}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops then starts servers of a checkout (or services) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        checkout: string | null;
+                        names: string[];
+                        isConfirmed?: boolean;
+                        pids?: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A checkout or a name that is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, checkout or server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The run failed (server_start_failed, server_stop_failed), its reason as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servers/{id}/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops the processes of servers « Lancé ailleurs » of a checkout, then starts them through Selo Ops */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        checkout: string | null;
+                        names: string[];
+                        isConfirmed?: boolean;
+                        pids?: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A checkout or a name that is not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, checkout or server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description The run failed (server_start_failed, server_stop_failed), its reason as the detail */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servers/{id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A server's or a service's latest 500 log lines and Selo Ops' own events */
+        get: {
+            parameters: {
+                query: {
+                    checkout?: string;
+                    name: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its log */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServerLog"];
+                    };
+                };
+                /** @description No such project, checkout or server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servers/{id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project's server settings and the dev services suggested */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectServerSettings"];
+                    };
+                };
+                /** @description No such project */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Changes a project's forced fixed ports, seen services or a component's reload */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        isFixedPortsForced?: boolean;
+                        seenServices?: components["schemas"]["SeenService"][];
+                        reloads?: {
+                            name: string;
+                            value: boolean | null;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Its settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectServerSettings"];
+                    };
+                };
+                /** @description Not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project or component */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servers/{id}/server-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes a server's « Garder lancé » or « Relancer sur changement » */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        checkout: string | null;
+                        name: string;
+                        isKeepAlive?: boolean;
+                        isRestartOnChange?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not valid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description A Host or an Origin that is not allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description No such project, checkout or server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -5231,692 +6709,10 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/servers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Every project's servers per checkout, its services and the seen ones, read from the selo plugin's run records */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The servers */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ServersResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/servers/{id}/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Starts servers of a checkout (or services) through the installed selo plugin's run.mjs, launched by Selo Ops */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        checkout: string | null;
-                        names: string[];
-                        isConfirmed?: boolean;
-                        pids?: number[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Done */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description A checkout or a name that is not valid */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A Host or an Origin that is not allowed */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, checkout or server */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The run failed (server_start_failed, server_stop_failed), its reason as the detail */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/servers/{id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stops servers of a checkout (or services) through run.mjs --stop */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        checkout: string | null;
-                        names: string[];
-                        isConfirmed?: boolean;
-                        pids?: number[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Done */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description A checkout or a name that is not valid */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A Host or an Origin that is not allowed */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, checkout or server */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The run failed (server_start_failed, server_stop_failed), its reason as the detail */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/servers/{id}/restart": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stops then starts servers of a checkout (or services) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        checkout: string | null;
-                        names: string[];
-                        isConfirmed?: boolean;
-                        pids?: number[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Done */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description A checkout or a name that is not valid */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A Host or an Origin that is not allowed */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, checkout or server */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The run failed (server_start_failed, server_stop_failed), its reason as the detail */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/servers/{id}/take-over": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stops the processes of servers « Lancé ailleurs » of a checkout, then starts them through Selo Ops */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        checkout: string | null;
-                        names: string[];
-                        isConfirmed?: boolean;
-                        pids?: number[];
-                    };
-                };
-            };
-            responses: {
-                /** @description Done */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description A checkout or a name that is not valid */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A Host or an Origin that is not allowed */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, checkout or server */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description The run failed (server_start_failed, server_stop_failed), its reason as the detail */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/servers/{id}/log": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A server's or a service's latest 500 log lines and Selo Ops' own events */
-        get: {
-            parameters: {
-                query: {
-                    checkout?: string;
-                    name: string;
-                };
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Its log */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ServerLog"];
-                    };
-                };
-                /** @description No such project, checkout or server */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/servers/{id}/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A project's server settings and the dev services suggested */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Its settings */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ProjectServerSettings"];
-                    };
-                };
-                /** @description No such project */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        /** Changes a project's forced fixed ports, seen services or a component's reload */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        isFixedPortsForced?: boolean;
-                        seenServices?: components["schemas"]["SeenService"][];
-                        reloads?: {
-                            name: string;
-                            value: boolean | null;
-                        };
-                    };
-                };
-            };
-            responses: {
-                /** @description Its settings */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ProjectServerSettings"];
-                    };
-                };
-                /** @description Not valid */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A Host or an Origin that is not allowed */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project or component */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/servers/{id}/server-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Changes a server's « Garder lancé » or « Relancer sur changement » */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        checkout: string | null;
-                        name: string;
-                        isKeepAlive?: boolean;
-                        isRestartOnChange?: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description Saved */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Not valid */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description A Host or an Origin that is not allowed */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description No such project, checkout or server */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ProblemDetails: {
-            type: string;
-            title: string;
-            status: number;
-            detail?: string;
-            code?: string;
-            errors?: {
-                [key: string]: string[];
-            };
-            quota?: {
-                /** @enum {string} */
-                window: "fiveHour" | "sevenDay";
-                utilization: number;
-                resetsAt: string | null;
-            };
-            held?: {
-                port: number;
-                program: string | null;
-                pid: number | null;
-            };
-        };
         BugsResponse: {
             bugs: components["schemas"]["BugEntry"][];
             skippedFiles: string[];
@@ -5950,6 +6746,27 @@ export interface components {
                 /** Format: date-time */
                 launchedAt: string;
             } | null;
+        };
+        ProblemDetails: {
+            type: string;
+            title: string;
+            status: number;
+            detail?: string;
+            code?: string;
+            errors?: {
+                [key: string]: string[];
+            };
+            quota?: {
+                /** @enum {string} */
+                window: "fiveHour" | "sevenDay";
+                utilization: number;
+                resetsAt: string | null;
+            };
+            held?: {
+                port: number;
+                program: string | null;
+                pid: number | null;
+            };
         };
         PendingBuilds: {
             pending: components["schemas"]["PendingBuild"][];
@@ -5986,6 +6803,148 @@ export interface components {
             name: string;
             isImage: boolean;
             path: string;
+        };
+        QuestionSheet: {
+            sessionId: string;
+            id: string;
+            state: components["schemas"]["QuestionSheetState"];
+            /** Format: date-time */
+            preparedAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            isWithSubSessions: boolean;
+            request: {
+                /** Format: date-time */
+                askedAt: string;
+                queueItemId: string | null;
+            } | null;
+            unreadable: {
+                reason: string;
+                raw: string;
+                /** Format: date-time */
+                at: string;
+            } | null;
+            pointCount: number;
+            treatedCount: number;
+            decisionCount: number;
+            validatedDecisionCount: number;
+            lastSend: {
+                count: number;
+                openCount: number;
+                /** Format: date-time */
+                at: string;
+            } | null;
+            discussions: components["schemas"]["SheetDiscussion"][];
+            points: components["schemas"]["SheetPoint"][];
+        };
+        /** @enum {string} */
+        QuestionSheetState: "requested" | "unreadable" | "open" | "closed";
+        SheetDiscussion: {
+            id: string;
+            isMain: boolean;
+            sessionId: string;
+            /** @enum {string} */
+            state: "answering" | "to-validate" | "your-turn" | "ended";
+            numbers: string[];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            conclusions: {
+                id: string;
+                number: string;
+                text: string;
+                /** Format: date-time */
+                at: string;
+                offset: number;
+                /** @enum {string} */
+                state: "waiting" | "accepted" | "refused" | "replaced" | "dropped";
+                /** Format: date-time */
+                settledAt: string | null;
+            }[];
+            pendingMessages: {
+                id: string;
+                text: string;
+                numbers: string[];
+                /** Format: date-time */
+                at: string;
+                isQueued: boolean;
+            }[];
+        };
+        SheetPoint: {
+            number: string;
+            /** @enum {string} */
+            kind: "decision" | "question";
+            title: string;
+            context: string;
+            proposal: string | null;
+            source: {
+                sessionId: string;
+                name: string;
+            } | null;
+            /** @enum {string} */
+            status: "open" | "validated" | "answered" | "discussed";
+            discussionId: string | null;
+            text: string;
+            isAgreed: boolean;
+            isNew: boolean;
+            isWithdrawn: boolean;
+            previous: {
+                title: string;
+                context: string;
+                proposal: string | null;
+                /** Format: date-time */
+                at: string;
+                /** @enum {string} */
+                status: "validated" | "answered";
+            } | null;
+            send: {
+                /** @enum {string} */
+                state: "queued" | "sent" | "changed";
+                /** Format: date-time */
+                at: string | null;
+            } | null;
+        };
+        QuestionSheetSource: {
+            sheetId: string;
+            points: {
+                number: string;
+                title: string;
+                context: string;
+                proposal: string | null;
+                sessionId: string | null;
+            }[];
+        };
+        AskQuestionSheet: {
+            /** @default false */
+            isWithSubSessions: boolean;
+        };
+        AnswerSheetPoint: {
+            text?: string;
+            isAgreed?: boolean;
+        };
+        QuestionSheetPreview: {
+            message: string;
+            numbers: string[];
+            openNumbers: string[];
+        };
+        SendQuestionSheet: {
+            numbers?: string[];
+        };
+        CloseQuestionSheet: {
+            isSending: boolean;
+        };
+        SendSheetDiscussionMessage: {
+            discussion: ("main" | "new") | string;
+            text: string;
+            /** @default [] */
+            numbers: string[];
+            /** @default false */
+            isQuotaOverride: boolean;
+        };
+        SettleSheetConclusion: {
+            /** @enum {string} */
+            action: "accept" | "replace" | "refuse";
         };
         SessionRow: {
             id: string;
@@ -6193,6 +7152,14 @@ export interface components {
         AgentKind: "bugMonitor" | "devAgent" | "researcher" | "qaTester";
         /** @enum {string|null} */
         AgentModel: "opus" | "sonnet" | "haiku" | "fable" | "default" | null;
+        QuestionSheetSummary: {
+            sessionId: string;
+            state: components["schemas"]["QuestionSheetState"];
+            pointCount: number;
+            treatedCount: number;
+            discussionCount: number;
+            isDiscussionWorking: boolean;
+        };
         OlderArchivedSessions: {
             sessions: components["schemas"]["SessionRow"][];
         };
@@ -6362,6 +7329,8 @@ export interface components {
             attachments: string[];
             /** Format: date-time */
             queuedAt: string;
+            /** @enum {string} */
+            sheet?: "request" | "answers" | "discussion";
         };
         DevAgent: {
             sessionId: string;
@@ -6887,6 +7856,31 @@ export interface components {
                 }[];
             } | null;
         };
+        SheetThread: {
+            isAvailable: boolean;
+            messages: components["schemas"]["SheetThreadMessage"][];
+            before: number | null;
+        };
+        SheetThreadMessage: {
+            offset: number;
+            /** @enum {string} */
+            role: "person" | "claude";
+            at: string | null;
+            parts: components["schemas"]["ConversationPart"][];
+            received: {
+                /** @enum {string} */
+                kind: "report" | "agent" | "session" | "selo-ops";
+                sender: string | null;
+                sessionId: string | null;
+                isFailed: boolean;
+                text: string;
+                frame: string;
+                typed: components["schemas"]["ConversationPart"][];
+            } | null;
+            messageIds: string[];
+            numbers: string[];
+            unreadable: string | null;
+        };
         QuestionsResponse: {
             questions: components["schemas"]["Question"][];
         };
@@ -6955,6 +7949,143 @@ export interface components {
             phone: boolean;
             /** Format: date-time */
             at: string | null;
+        };
+        ServersResponse: {
+            projects: components["schemas"]["ServersProject"][];
+            crashedCount: number;
+        };
+        ServersProject: {
+            id: string;
+            name: string;
+            root: string;
+            /** @enum {string} */
+            manifest: "ok" | "missing" | "error";
+            error: string | null;
+            fixedPorts: boolean;
+            isFixedPortsForced: boolean;
+            checkouts: components["schemas"]["ServerCheckout"][];
+            services: components["schemas"]["ProjectService"][];
+            seenServices: components["schemas"]["SeenServiceState"][];
+        };
+        ServerCheckout: {
+            root: string;
+            branch: string | null;
+            isBase: boolean;
+            worktree: string | null;
+            slot: number | null;
+            holdsPorts: boolean;
+            heldBy: {
+                branch: string | null;
+                components: string[];
+            } | null;
+            desktopPorts: number[];
+            servers: components["schemas"]["Server"][];
+            error: string | null;
+        };
+        Server: {
+            name: string;
+            url: string | null;
+            port: number | null;
+            state: components["schemas"]["ServerState"];
+            exitCode: number | string | null;
+            lastLine: string | null;
+            startedAt: string | null;
+            exitedAt: string | null;
+            startedBy: components["schemas"]["ServerStartedBy"];
+            isKeepAlive: boolean;
+            givenUp: {
+                at: string;
+                failures: number;
+                durationMs: number;
+                line: string | null;
+            } | null;
+            hasLog: boolean;
+            isDemo: boolean;
+            foreign: {
+                pid: number;
+                program: string | null;
+                folder: string;
+            } | null;
+            reloads: boolean;
+            isRestartOnChange: boolean;
+            changes: {
+                count: number;
+                folder: string;
+                newestAt: string;
+            } | null;
+            missingServices: string[];
+        };
+        /** @enum {string} */
+        ServerState: "running" | "starting" | "stopped" | "crashed";
+        ServerStartedBy: {
+            /** @enum {string} */
+            kind: "selo-ops" | "session" | "terminal";
+            sessionId: string | null;
+            sessionTitle: string | null;
+            isSessionOpen: boolean;
+            isSessionLinkable: boolean;
+        } | null;
+        ProjectService: {
+            name: string;
+            url: string;
+            port: number;
+            state: components["schemas"]["ServerState"];
+            exitCode: number | string | null;
+            lastLine: string | null;
+            startedAt: string | null;
+            exitedAt: string | null;
+            startedBy: components["schemas"]["ServerStartedBy"];
+            isKeepAlive: boolean;
+            givenUp: {
+                at: string;
+                failures: number;
+                durationMs: number;
+                line: string | null;
+            } | null;
+            hasLog: boolean;
+            isOutside: boolean;
+            usedBy: string[];
+        };
+        SeenServiceState: {
+            name: string;
+            port: number | null;
+            windowsService: string | null;
+            processName: string | null;
+            isRunning: boolean;
+        };
+        ServerLog: {
+            state: components["schemas"]["ServerState"];
+            command: string | null;
+            folder: string;
+            port: number | null;
+            lines: string[];
+            events: {
+                at: string;
+                /** @enum {string} */
+                kind: "start" | "stop" | "crash";
+                exitCode: number | string | null;
+                startedBy: components["schemas"]["ServerStartedBy"];
+            }[];
+        };
+        ProjectServerSettings: {
+            isFixedPortsForced: boolean;
+            isFixedPortsInManifest: boolean;
+            components: {
+                name: string;
+                reloads: boolean;
+                isGuess: boolean;
+            }[];
+            seenServices: components["schemas"]["SeenService"][];
+            suggestedServices: {
+                name: string;
+                port: number;
+            }[];
+        };
+        SeenService: {
+            name: string;
+            port?: number;
+            windowsService?: string;
+            processName?: string;
         };
         SeloSettings: {
             path: string;
@@ -7342,143 +8473,6 @@ export interface components {
             /** Format: date-time */
             resetsAt: string | null;
         } | null;
-        ServersResponse: {
-            projects: components["schemas"]["ServersProject"][];
-            crashedCount: number;
-        };
-        ServersProject: {
-            id: string;
-            name: string;
-            root: string;
-            /** @enum {string} */
-            manifest: "ok" | "missing" | "error";
-            error: string | null;
-            fixedPorts: boolean;
-            isFixedPortsForced: boolean;
-            checkouts: components["schemas"]["ServerCheckout"][];
-            services: components["schemas"]["ProjectService"][];
-            seenServices: components["schemas"]["SeenServiceState"][];
-        };
-        ServerCheckout: {
-            root: string;
-            branch: string | null;
-            isBase: boolean;
-            worktree: string | null;
-            slot: number | null;
-            holdsPorts: boolean;
-            heldBy: {
-                branch: string | null;
-                components: string[];
-            } | null;
-            desktopPorts: number[];
-            servers: components["schemas"]["Server"][];
-            error: string | null;
-        };
-        Server: {
-            name: string;
-            url: string | null;
-            port: number | null;
-            state: components["schemas"]["ServerState"];
-            exitCode: number | string | null;
-            lastLine: string | null;
-            startedAt: string | null;
-            exitedAt: string | null;
-            startedBy: components["schemas"]["ServerStartedBy"];
-            isKeepAlive: boolean;
-            givenUp: {
-                at: string;
-                failures: number;
-                durationMs: number;
-                line: string | null;
-            } | null;
-            hasLog: boolean;
-            isDemo: boolean;
-            foreign: {
-                pid: number;
-                program: string | null;
-                folder: string;
-            } | null;
-            reloads: boolean;
-            isRestartOnChange: boolean;
-            changes: {
-                count: number;
-                folder: string;
-                newestAt: string;
-            } | null;
-            missingServices: string[];
-        };
-        /** @enum {string} */
-        ServerState: "running" | "starting" | "stopped" | "crashed";
-        ServerStartedBy: {
-            /** @enum {string} */
-            kind: "selo-ops" | "session" | "terminal";
-            sessionId: string | null;
-            sessionTitle: string | null;
-            isSessionOpen: boolean;
-            isSessionLinkable: boolean;
-        } | null;
-        ProjectService: {
-            name: string;
-            url: string;
-            port: number;
-            state: components["schemas"]["ServerState"];
-            exitCode: number | string | null;
-            lastLine: string | null;
-            startedAt: string | null;
-            exitedAt: string | null;
-            startedBy: components["schemas"]["ServerStartedBy"];
-            isKeepAlive: boolean;
-            givenUp: {
-                at: string;
-                failures: number;
-                durationMs: number;
-                line: string | null;
-            } | null;
-            hasLog: boolean;
-            isOutside: boolean;
-            usedBy: string[];
-        };
-        SeenServiceState: {
-            name: string;
-            port: number | null;
-            windowsService: string | null;
-            processName: string | null;
-            isRunning: boolean;
-        };
-        ServerLog: {
-            state: components["schemas"]["ServerState"];
-            command: string | null;
-            folder: string;
-            port: number | null;
-            lines: string[];
-            events: {
-                at: string;
-                /** @enum {string} */
-                kind: "start" | "stop" | "crash";
-                exitCode: number | string | null;
-                startedBy: components["schemas"]["ServerStartedBy"];
-            }[];
-        };
-        ProjectServerSettings: {
-            isFixedPortsForced: boolean;
-            isFixedPortsInManifest: boolean;
-            components: {
-                name: string;
-                reloads: boolean;
-                isGuess: boolean;
-            }[];
-            seenServices: components["schemas"]["SeenService"][];
-            suggestedServices: {
-                name: string;
-                port: number;
-            }[];
-        };
-        SeenService: {
-            name: string;
-            port?: number;
-            windowsService?: string;
-            processName?: string;
-        };
     };
     responses: never;
     parameters: never;

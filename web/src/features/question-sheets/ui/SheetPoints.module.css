@@ -1,0 +1,280 @@
+/* sessions-live FR-170: a group of points, its title and count, its rows in one card. */
+.group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.86em;
+  font-weight: 600;
+}
+
+.count {
+  padding: 0 7px;
+  font-size: 0.86em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
+.rows {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.rows > * + * {
+  border-top: var(--border-width) solid var(--border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.9em;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.row > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.num {
+  flex: none;
+  min-width: 26px;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  color: var(--text-muted);
+}
+
+.sub {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kind {
+  flex: none;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.changed {
+  flex: none;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--qs-changed);
+}
+
+.sent {
+  flex: none;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.status {
+  --c: var(--text-muted);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  font-size: 0.78em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.status svg {
+  width: 12px;
+  height: 12px;
+}
+
+.treated {
+  --c: var(--qs-treated);
+}
+
+.working {
+  --c: var(--working);
+}
+
+.working i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.waiting {
+  --c: var(--warn);
+}
+
+/* The point open: its texts, its field and its buttons. */
+.card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  font-size: 0.92em;
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--text-muted);
+}
+
+.card > * {
+  min-width: 0;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cardHead .sub {
+  flex: 1 1 180px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -4px;
+  padding-left: 34px;
+}
+
+.meta:empty {
+  display: none;
+}
+
+.body {
+  display: grid;
+  gap: 10px;
+  padding-left: 34px;
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.answer {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.before {
+  display: block;
+  padding: 2px 6px;
+  color: var(--delta-remove);
+  background: color-mix(in srgb, var(--delta-remove) 10%, transparent);
+}
+
+.after {
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--delta-add) 12%, transparent);
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.saved {
+  margin-left: auto;
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.failed {
+  margin-left: auto;
+  font-size: 0.8em;
+  color: var(--danger);
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 0.88em;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.note > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.noteChanged {
+  border-color: color-mix(in srgb, var(--qs-changed) 50%, var(--border));
+  background: color-mix(in srgb, var(--qs-changed) 9%, var(--surface));
+}
+
+.note b {
+  font-weight: 600;
+}
+
+@media (max-width: 1023px) {
+  .row {
+    min-height: 44px;
+  }
+
+  .row .sub {
+    white-space: normal;
+  }
+
+  .meta,
+  .body {
+    padding-left: 0;
+  }
+}

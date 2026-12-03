@@ -6,91 +6,6 @@
   },
   "components": {
     "schemas": {
-      "ProblemDetails": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "status": {
-            "type": "integer"
-          },
-          "detail": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          },
-          "errors": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "quota": {
-            "type": "object",
-            "properties": {
-              "window": {
-                "type": "string",
-                "enum": [
-                  "fiveHour",
-                  "sevenDay"
-                ]
-              },
-              "utilization": {
-                "type": "number"
-              },
-              "resetsAt": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "window",
-              "utilization",
-              "resetsAt"
-            ]
-          },
-          "held": {
-            "type": "object",
-            "properties": {
-              "port": {
-                "type": "integer"
-              },
-              "program": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "pid": {
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "port",
-              "program",
-              "pid"
-            ]
-          }
-        },
-        "required": [
-          "type",
-          "title",
-          "status"
-        ]
-      },
       "BugsResponse": {
         "type": "object",
         "properties": {
@@ -235,6 +150,91 @@
           "createdAt",
           "updatedAt",
           "fixSession"
+        ]
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "quota": {
+            "type": "object",
+            "properties": {
+              "window": {
+                "type": "string",
+                "enum": [
+                  "fiveHour",
+                  "sevenDay"
+                ]
+              },
+              "utilization": {
+                "type": "number"
+              },
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "window",
+              "utilization",
+              "resetsAt"
+            ]
+          },
+          "held": {
+            "type": "object",
+            "properties": {
+              "port": {
+                "type": "integer"
+              },
+              "program": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pid": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "port",
+              "program",
+              "pid"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status"
         ]
       },
       "PendingBuilds": {
@@ -382,6 +382,626 @@
           "isImage",
           "path"
         ]
+      },
+      "QuestionSheet": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/QuestionSheetState"
+          },
+          "preparedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "isWithSubSessions": {
+            "type": "boolean"
+          },
+          "request": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "askedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "queueItemId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "askedAt",
+              "queueItemId"
+            ]
+          },
+          "unreadable": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "raw": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "reason",
+              "raw",
+              "at"
+            ]
+          },
+          "pointCount": {
+            "type": "integer"
+          },
+          "treatedCount": {
+            "type": "integer"
+          },
+          "decisionCount": {
+            "type": "integer"
+          },
+          "validatedDecisionCount": {
+            "type": "integer"
+          },
+          "lastSend": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "openCount": {
+                "type": "integer"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "count",
+              "openCount",
+              "at"
+            ]
+          },
+          "discussions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SheetDiscussion"
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SheetPoint"
+            }
+          }
+        },
+        "required": [
+          "sessionId",
+          "id",
+          "state",
+          "preparedAt",
+          "closedAt",
+          "isWithSubSessions",
+          "request",
+          "unreadable",
+          "pointCount",
+          "treatedCount",
+          "decisionCount",
+          "validatedDecisionCount",
+          "lastSend",
+          "discussions",
+          "points"
+        ]
+      },
+      "QuestionSheetState": {
+        "type": "string",
+        "enum": [
+          "requested",
+          "unreadable",
+          "open",
+          "closed"
+        ]
+      },
+      "SheetDiscussion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "isMain": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "answering",
+              "to-validate",
+              "your-turn",
+              "ended"
+            ]
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "conclusions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "offset": {
+                  "type": "integer"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "accepted",
+                    "refused",
+                    "replaced",
+                    "dropped"
+                  ]
+                },
+                "settledAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "text",
+                "at",
+                "offset",
+                "state",
+                "settledAt"
+              ]
+            }
+          },
+          "pendingMessages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "numbers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "isQueued": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "numbers",
+                "at",
+                "isQueued"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "isMain",
+          "sessionId",
+          "state",
+          "numbers",
+          "startedAt",
+          "endedAt",
+          "conclusions",
+          "pendingMessages"
+        ]
+      },
+      "SheetPoint": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "decision",
+              "question"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "proposal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId",
+              "name"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "validated",
+              "answered",
+              "discussed"
+            ]
+          },
+          "discussionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "isAgreed": {
+            "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
+          },
+          "isWithdrawn": {
+            "type": "boolean"
+          },
+          "previous": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "context": {
+                "type": "string"
+              },
+              "proposal": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "validated",
+                  "answered"
+                ]
+              }
+            },
+            "required": [
+              "title",
+              "context",
+              "proposal",
+              "at",
+              "status"
+            ]
+          },
+          "send": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "sent",
+                  "changed"
+                ]
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "state",
+              "at"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "kind",
+          "title",
+          "context",
+          "proposal",
+          "source",
+          "status",
+          "discussionId",
+          "text",
+          "isAgreed",
+          "isNew",
+          "isWithdrawn",
+          "previous",
+          "send"
+        ]
+      },
+      "QuestionSheetSource": {
+        "type": "object",
+        "properties": {
+          "sheetId": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "context": {
+                  "type": "string"
+                },
+                "proposal": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sessionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "number",
+                "title",
+                "context",
+                "proposal",
+                "sessionId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "sheetId",
+          "points"
+        ]
+      },
+      "AskQuestionSheet": {
+        "type": "object",
+        "properties": {
+          "isWithSubSessions": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "AnswerSheetPoint": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "isAgreed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "QuestionSheetPreview": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "openNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "message",
+          "numbers",
+          "openNumbers"
+        ]
+      },
+      "SendQuestionSheet": {
+        "type": "object",
+        "properties": {
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 10
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          }
+        },
+        "additionalProperties": false
+      },
+      "CloseQuestionSheet": {
+        "type": "object",
+        "properties": {
+          "isSending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isSending"
+        ],
+        "additionalProperties": false
+      },
+      "SendSheetDiscussionMessage": {
+        "type": "object",
+        "properties": {
+          "discussion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "new"
+                ]
+              },
+              {
+                "type": "string",
+                "format": "uuid"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 10
+            },
+            "maxItems": 1000,
+            "default": []
+          },
+          "isQuotaOverride": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "discussion",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "SettleSheetConclusion": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "replace",
+              "refuse"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
       },
       "SessionRow": {
         "type": "object",
@@ -1405,6 +2025,37 @@
           null
         ]
       },
+      "QuestionSheetSummary": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/QuestionSheetState"
+          },
+          "pointCount": {
+            "type": "integer"
+          },
+          "treatedCount": {
+            "type": "integer"
+          },
+          "discussionCount": {
+            "type": "integer"
+          },
+          "isDiscussionWorking": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sessionId",
+          "state",
+          "pointCount",
+          "treatedCount",
+          "discussionCount",
+          "isDiscussionWorking"
+        ]
+      },
       "OlderArchivedSessions": {
         "type": "object",
         "properties": {
@@ -2217,6 +2868,14 @@
           "queuedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "sheet": {
+            "type": "string",
+            "enum": [
+              "request",
+              "answers",
+              "discussion"
+            ]
           }
         },
         "required": [
@@ -4747,6 +5406,139 @@
           "report"
         ]
       },
+      "SheetThread": {
+        "type": "object",
+        "properties": {
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SheetThreadMessage"
+            }
+          },
+          "before": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "isAvailable",
+          "messages",
+          "before"
+        ]
+      },
+      "SheetThreadMessage": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "person",
+              "claude"
+            ]
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationPart"
+            }
+          },
+          "received": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "report",
+                  "agent",
+                  "session",
+                  "selo-ops"
+                ]
+              },
+              "sender": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sessionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "isFailed": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              },
+              "frame": {
+                "type": "string"
+              },
+              "typed": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ConversationPart"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "sender",
+              "sessionId",
+              "isFailed",
+              "text",
+              "frame",
+              "typed"
+            ]
+          },
+          "messageIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unreadable": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "offset",
+          "role",
+          "at",
+          "parts",
+          "received",
+          "messageIds",
+          "numbers",
+          "unreadable"
+        ]
+      },
       "QuestionsResponse": {
         "type": "object",
         "properties": {
@@ -5072,6 +5864,713 @@
         "required": [
           "phone",
           "at"
+        ]
+      },
+      "ServersResponse": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServersProject"
+            }
+          },
+          "crashedCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projects",
+          "crashedCount"
+        ]
+      },
+      "ServersProject": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "manifest": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "missing",
+              "error"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fixedPorts": {
+            "type": "boolean"
+          },
+          "isFixedPortsForced": {
+            "type": "boolean"
+          },
+          "checkouts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServerCheckout"
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectService"
+            }
+          },
+          "seenServices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeenServiceState"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "root",
+          "manifest",
+          "error",
+          "fixedPorts",
+          "isFixedPortsForced",
+          "checkouts",
+          "services",
+          "seenServices"
+        ]
+      },
+      "ServerCheckout": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isBase": {
+            "type": "boolean"
+          },
+          "worktree": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slot": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "holdsPorts": {
+            "type": "boolean"
+          },
+          "heldBy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "components": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "branch",
+              "components"
+            ]
+          },
+          "desktopPorts": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "servers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Server"
+            }
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "root",
+          "branch",
+          "isBase",
+          "worktree",
+          "slot",
+          "holdsPorts",
+          "heldBy",
+          "desktopPorts",
+          "servers",
+          "error"
+        ]
+      },
+      "Server": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ServerState"
+          },
+          "exitCode": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastLine": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exitedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedBy": {
+            "$ref": "#/components/schemas/ServerStartedBy"
+          },
+          "isKeepAlive": {
+            "type": "boolean"
+          },
+          "givenUp": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "failures": {
+                "type": "integer"
+              },
+              "durationMs": {
+                "type": "integer"
+              },
+              "line": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "failures",
+              "durationMs",
+              "line"
+            ]
+          },
+          "hasLog": {
+            "type": "boolean"
+          },
+          "isDemo": {
+            "type": "boolean"
+          },
+          "foreign": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "pid": {
+                "type": "integer"
+              },
+              "program": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "folder": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "pid",
+              "program",
+              "folder"
+            ]
+          },
+          "reloads": {
+            "type": "boolean"
+          },
+          "isRestartOnChange": {
+            "type": "boolean"
+          },
+          "changes": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "folder": {
+                "type": "string"
+              },
+              "newestAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "count",
+              "folder",
+              "newestAt"
+            ]
+          },
+          "missingServices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "port",
+          "state",
+          "exitCode",
+          "lastLine",
+          "startedAt",
+          "exitedAt",
+          "startedBy",
+          "isKeepAlive",
+          "givenUp",
+          "hasLog",
+          "isDemo",
+          "foreign",
+          "reloads",
+          "isRestartOnChange",
+          "changes",
+          "missingServices"
+        ]
+      },
+      "ServerState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "starting",
+          "stopped",
+          "crashed"
+        ]
+      },
+      "ServerStartedBy": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "selo-ops",
+              "session",
+              "terminal"
+            ]
+          },
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isSessionOpen": {
+            "type": "boolean"
+          },
+          "isSessionLinkable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "sessionId",
+          "sessionTitle",
+          "isSessionOpen",
+          "isSessionLinkable"
+        ]
+      },
+      "ProjectService": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ServerState"
+          },
+          "exitCode": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastLine": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exitedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedBy": {
+            "$ref": "#/components/schemas/ServerStartedBy"
+          },
+          "isKeepAlive": {
+            "type": "boolean"
+          },
+          "givenUp": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "failures": {
+                "type": "integer"
+              },
+              "durationMs": {
+                "type": "integer"
+              },
+              "line": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "failures",
+              "durationMs",
+              "line"
+            ]
+          },
+          "hasLog": {
+            "type": "boolean"
+          },
+          "isOutside": {
+            "type": "boolean"
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "port",
+          "state",
+          "exitCode",
+          "lastLine",
+          "startedAt",
+          "exitedAt",
+          "startedBy",
+          "isKeepAlive",
+          "givenUp",
+          "hasLog",
+          "isOutside",
+          "usedBy"
+        ]
+      },
+      "SeenServiceState": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "windowsService": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "processName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isRunning": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "port",
+          "windowsService",
+          "processName",
+          "isRunning"
+        ]
+      },
+      "ServerLog": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ServerState"
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folder": {
+            "type": "string"
+          },
+          "port": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "start",
+                    "stop",
+                    "crash"
+                  ]
+                },
+                "exitCode": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startedBy": {
+                  "$ref": "#/components/schemas/ServerStartedBy"
+                }
+              },
+              "required": [
+                "at",
+                "kind",
+                "exitCode",
+                "startedBy"
+              ]
+            }
+          }
+        },
+        "required": [
+          "state",
+          "command",
+          "folder",
+          "port",
+          "lines",
+          "events"
+        ]
+      },
+      "ProjectServerSettings": {
+        "type": "object",
+        "properties": {
+          "isFixedPortsForced": {
+            "type": "boolean"
+          },
+          "isFixedPortsInManifest": {
+            "type": "boolean"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "reloads": {
+                  "type": "boolean"
+                },
+                "isGuess": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "reloads",
+                "isGuess"
+              ]
+            }
+          },
+          "seenServices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeenService"
+            }
+          },
+          "suggestedServices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "port": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "port"
+              ]
+            }
+          }
+        },
+        "required": [
+          "isFixedPortsForced",
+          "isFixedPortsInManifest",
+          "components",
+          "seenServices",
+          "suggestedServices"
+        ]
+      },
+      "SeenService": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "windowsService": {
+            "type": "string",
+            "pattern": "^[\\w .-]{1,100}$"
+          },
+          "processName": {
+            "type": "string",
+            "pattern": "^[\\w .-]{1,100}$"
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "SeloSettings": {
@@ -6958,713 +8457,6 @@
           "utilization",
           "resetsAt"
         ]
-      },
-      "ServersResponse": {
-        "type": "object",
-        "properties": {
-          "projects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServersProject"
-            }
-          },
-          "crashedCount": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "projects",
-          "crashedCount"
-        ]
-      },
-      "ServersProject": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "root": {
-            "type": "string"
-          },
-          "manifest": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "missing",
-              "error"
-            ]
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "fixedPorts": {
-            "type": "boolean"
-          },
-          "isFixedPortsForced": {
-            "type": "boolean"
-          },
-          "checkouts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServerCheckout"
-            }
-          },
-          "services": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProjectService"
-            }
-          },
-          "seenServices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SeenServiceState"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "root",
-          "manifest",
-          "error",
-          "fixedPorts",
-          "isFixedPortsForced",
-          "checkouts",
-          "services",
-          "seenServices"
-        ]
-      },
-      "ServerCheckout": {
-        "type": "object",
-        "properties": {
-          "root": {
-            "type": "string"
-          },
-          "branch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "isBase": {
-            "type": "boolean"
-          },
-          "worktree": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "slot": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "holdsPorts": {
-            "type": "boolean"
-          },
-          "heldBy": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "branch": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "components": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": [
-              "branch",
-              "components"
-            ]
-          },
-          "desktopPorts": {
-            "type": "array",
-            "items": {
-              "type": "integer"
-            }
-          },
-          "servers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Server"
-            }
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "root",
-          "branch",
-          "isBase",
-          "worktree",
-          "slot",
-          "holdsPorts",
-          "heldBy",
-          "desktopPorts",
-          "servers",
-          "error"
-        ]
-      },
-      "Server": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "port": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "state": {
-            "$ref": "#/components/schemas/ServerState"
-          },
-          "exitCode": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lastLine": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "startedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "exitedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "startedBy": {
-            "$ref": "#/components/schemas/ServerStartedBy"
-          },
-          "isKeepAlive": {
-            "type": "boolean"
-          },
-          "givenUp": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "at": {
-                "type": "string"
-              },
-              "failures": {
-                "type": "integer"
-              },
-              "durationMs": {
-                "type": "integer"
-              },
-              "line": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "at",
-              "failures",
-              "durationMs",
-              "line"
-            ]
-          },
-          "hasLog": {
-            "type": "boolean"
-          },
-          "isDemo": {
-            "type": "boolean"
-          },
-          "foreign": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "pid": {
-                "type": "integer"
-              },
-              "program": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "folder": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "pid",
-              "program",
-              "folder"
-            ]
-          },
-          "reloads": {
-            "type": "boolean"
-          },
-          "isRestartOnChange": {
-            "type": "boolean"
-          },
-          "changes": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "count": {
-                "type": "integer"
-              },
-              "folder": {
-                "type": "string"
-              },
-              "newestAt": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "count",
-              "folder",
-              "newestAt"
-            ]
-          },
-          "missingServices": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "name",
-          "url",
-          "port",
-          "state",
-          "exitCode",
-          "lastLine",
-          "startedAt",
-          "exitedAt",
-          "startedBy",
-          "isKeepAlive",
-          "givenUp",
-          "hasLog",
-          "isDemo",
-          "foreign",
-          "reloads",
-          "isRestartOnChange",
-          "changes",
-          "missingServices"
-        ]
-      },
-      "ServerState": {
-        "type": "string",
-        "enum": [
-          "running",
-          "starting",
-          "stopped",
-          "crashed"
-        ]
-      },
-      "ServerStartedBy": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "selo-ops",
-              "session",
-              "terminal"
-            ]
-          },
-          "sessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sessionTitle": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "isSessionOpen": {
-            "type": "boolean"
-          },
-          "isSessionLinkable": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "kind",
-          "sessionId",
-          "sessionTitle",
-          "isSessionOpen",
-          "isSessionLinkable"
-        ]
-      },
-      "ProjectService": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "port": {
-            "type": "integer"
-          },
-          "state": {
-            "$ref": "#/components/schemas/ServerState"
-          },
-          "exitCode": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lastLine": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "startedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "exitedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "startedBy": {
-            "$ref": "#/components/schemas/ServerStartedBy"
-          },
-          "isKeepAlive": {
-            "type": "boolean"
-          },
-          "givenUp": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "at": {
-                "type": "string"
-              },
-              "failures": {
-                "type": "integer"
-              },
-              "durationMs": {
-                "type": "integer"
-              },
-              "line": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "at",
-              "failures",
-              "durationMs",
-              "line"
-            ]
-          },
-          "hasLog": {
-            "type": "boolean"
-          },
-          "isOutside": {
-            "type": "boolean"
-          },
-          "usedBy": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "name",
-          "url",
-          "port",
-          "state",
-          "exitCode",
-          "lastLine",
-          "startedAt",
-          "exitedAt",
-          "startedBy",
-          "isKeepAlive",
-          "givenUp",
-          "hasLog",
-          "isOutside",
-          "usedBy"
-        ]
-      },
-      "SeenServiceState": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "port": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "windowsService": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "processName": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "isRunning": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "port",
-          "windowsService",
-          "processName",
-          "isRunning"
-        ]
-      },
-      "ServerLog": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "$ref": "#/components/schemas/ServerState"
-          },
-          "command": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "folder": {
-            "type": "string"
-          },
-          "port": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "events": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "at": {
-                  "type": "string"
-                },
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "start",
-                    "stop",
-                    "crash"
-                  ]
-                },
-                "exitCode": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "startedBy": {
-                  "$ref": "#/components/schemas/ServerStartedBy"
-                }
-              },
-              "required": [
-                "at",
-                "kind",
-                "exitCode",
-                "startedBy"
-              ]
-            }
-          }
-        },
-        "required": [
-          "state",
-          "command",
-          "folder",
-          "port",
-          "lines",
-          "events"
-        ]
-      },
-      "ProjectServerSettings": {
-        "type": "object",
-        "properties": {
-          "isFixedPortsForced": {
-            "type": "boolean"
-          },
-          "isFixedPortsInManifest": {
-            "type": "boolean"
-          },
-          "components": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "reloads": {
-                  "type": "boolean"
-                },
-                "isGuess": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "name",
-                "reloads",
-                "isGuess"
-              ]
-            }
-          },
-          "seenServices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SeenService"
-            }
-          },
-          "suggestedServices": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "port": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "name",
-                "port"
-              ]
-            }
-          }
-        },
-        "required": [
-          "isFixedPortsForced",
-          "isFixedPortsInManifest",
-          "components",
-          "seenServices",
-          "suggestedServices"
-        ]
-      },
-      "SeenService": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "port": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 65535
-          },
-          "windowsService": {
-            "type": "string",
-            "pattern": "^[\\w .-]{1,100}$"
-          },
-          "processName": {
-            "type": "string",
-            "pattern": "^[\\w .-]{1,100}$"
-          }
-        },
-        "required": [
-          "name"
-        ]
       }
     },
     "parameters": {}
@@ -8007,12 +8799,759 @@
         }
       }
     },
+    "/v1/sessions/{id}/question-sheet": {
+      "get": {
+        "summary": "A session's question sheet, its points and the person's answers",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sheet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session has no question sheet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/source": {
+      "get": {
+        "summary": "The sheet's current points as the session wrote them, for the session to copy; never an answer",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session's own text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheetSource"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session has no question sheet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/ask": {
+      "post": {
+        "summary": "Ask the session to prepare or update its question sheet: as a reply, or queued while it works in the background",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskQuestionSheet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The sheet, its request under way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session is not listed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request is already under way (sheet_request_pending) or an action on the sheet is (sheet_busy), the session is outside the export or not seen yet (sheet_unavailable), no orchestrator nor dev agent while sub-sessions are asked (sheet_no_sub_sessions), archived (session_archived), or the reply refused as POST /v1/sessions/{id}/reply says",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code failed to stop or resume the session, or started a copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code or the session's process timed out",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/points/{number}": {
+      "put": {
+        "summary": "Save the person's answer to one point: their text, « D'accord »; the last write wins",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[DQ][1-9]\\d{0,2}$"
+            },
+            "required": true,
+            "name": "number",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerSheetPoint"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The sheet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A text over 2000 characters, or nothing to save",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sheet or point",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The sheet is closed (sheet_closed), or the point has no decision nor recommendation to agree with (sheet_no_proposal)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/preview": {
+      "post": {
+        "summary": "The very message a send of these points gives the session; nothing is sent",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendQuestionSheet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The message, the points it carries and those left open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheetPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session has no question sheet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The sheet is closed (sheet_closed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Nothing treated to send (sheet_nothing_to_send), a point picked that is not treated (sheet_point_not_treated), or a message over 20 000 characters (sheet_message_too_long)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/send": {
+      "post": {
+        "summary": "Send the session the answers of these points, or of every treated one not sent yet: one reply, or one queued message",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendQuestionSheet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The sheet, its points marked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session has no question sheet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The sheet is closed (sheet_closed), an action on it is under way (sheet_busy), archived (session_archived), or the reply refused as POST /v1/sessions/{id}/reply says",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "As the preview",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code failed to stop or resume the session, or started a copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code or the session's process timed out",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/close": {
+      "post": {
+        "summary": "Close the sheet, read-only; with isSending, what is treated and not sent goes first, a refused send leaving it open",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseQuestionSheet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The sheet closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session has no question sheet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The sheet is closed already (sheet_closed), has no point yet (sheet_not_ready), an action on it is under way (sheet_busy); with isSending, archived (session_archived), or the reply refused as POST /v1/sessions/{id}/reply says",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The message is over 20 000 characters (sheet_message_too_long)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code failed to stop or resume the session, or started a copy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code or the session's process timed out",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/reopen": {
+      "post": {
+        "summary": "Reopen a closed sheet",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sheet open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session has no question sheet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The sheet is not closed (sheet_not_closed), or an action on it is under way (sheet_busy)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/discussions/messages": {
+      "post": {
+        "summary": "Send a discussion the person's message: the first one starts its session, read-only; queued while it works, else a reply",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendSheetDiscussionMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The sheet, the message's points in that discussion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A blank text or one over 2000 characters, or no point for a discussion opened apart",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sheet, point or discussion",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The sheet is closed (sheet_closed) or has no point yet (sheet_not_ready), an action on it is under way (sheet_busy), the discussion is closed (discussion_ended), a point is in another one opened apart (sheet_point_elsewhere), the quota is near its threshold (quota_near, the first message), the CLI mode is off (cli_launch_off), the queue refuses it (not_queueable, queue_full), archived (session_archived), or the reply refused as POST /v1/sessions/{id}/reply says",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No project holds the session's folder (session_outside_project)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude Code failed to start, stop or resume the discussion's session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Claude Code or the session's process timed out",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/discussions/{discussionId}/close": {
+      "post": {
+        "summary": "Close a discussion opened apart, its session stopped",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "discussionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sheet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sheet or discussion",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "« Fiche » closes with the sheet (discussion_is_main), closed already (discussion_ended), sheet_closed or sheet_busy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/question-sheet/discussions/{discussionId}/conclusions/{conclusionId}": {
+      "post": {
+        "summary": "Settle a conclusion a discussion proposed: make it the point's answer, or drop it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "discussionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "conclusionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleSheetConclusion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The sheet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSheet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sheet, discussion or conclusion",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It no longer waits (conclusion_settled), the discussion is closed (discussion_ended), « accept » on a point with a text of the person's (sheet_text_present), sheet_closed or sheet_busy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sessions": {
       "get": {
         "summary": "Every session of the ops export and every running session outside selo, with its derived state, and their projects",
         "responses": {
           "200": {
-            "description": "The sessions, projects and each project's agents",
+            "description": "The sessions, projects, each project's agents and each question sheet's counts",
             "content": {
               "application/json": {
                 "schema": {
@@ -8042,6 +9581,12 @@
                         "$ref": "#/components/schemas/Agent"
                       }
                     },
+                    "questionSheets": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QuestionSheetSummary"
+                      }
+                    },
                     "olderArchived": {
                       "type": "array",
                       "items": {
@@ -8067,6 +9612,7 @@
                     "projects",
                     "plugins",
                     "agents",
+                    "questionSheets",
                     "olderArchived"
                   ]
                 }
@@ -11202,6 +12748,81 @@
         }
       }
     },
+    "/v1/sessions/{id}/question-sheet/discussions/{discussionId}/conversation": {
+      "get": {
+        "summary": "A discussion's thread, paged as GET /v1/sessions/{id}/conversation, Selo Ops' frame and the conclusions read left out",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "discussionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "required": false,
+            "name": "before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The messages, oldest first, or isAvailable false while its transcript cannot be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetThread"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As GET /v1/sessions/{id}/conversation",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such sheet or discussion",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{id}/questions": {
       "get": {
         "summary": "The questions asked on one file of the project, or on the whole project, newest first",
@@ -11621,6 +13242,788 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Remote"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/servers": {
+      "get": {
+        "summary": "Every project's servers per checkout, its services and the seen ones, read from the selo plugin's run records",
+        "responses": {
+          "200": {
+            "description": "The servers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServersResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/servers/{id}/start": {
+      "post": {
+        "summary": "Starts servers of a checkout (or services) through the installed selo plugin's run.mjs, launched by Selo Ops",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checkout": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  },
+                  "names": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[\\w.-]{1,100}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 30
+                  },
+                  "isConfirmed": {
+                    "type": "boolean"
+                  },
+                  "pids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "maxItems": 30
+                  }
+                },
+                "required": [
+                  "checkout",
+                  "names"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "A checkout or a name that is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A Host or an Origin that is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, checkout or server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The run failed (server_start_failed, server_stop_failed), its reason as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/servers/{id}/stop": {
+      "post": {
+        "summary": "Stops servers of a checkout (or services) through run.mjs --stop",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checkout": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  },
+                  "names": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[\\w.-]{1,100}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 30
+                  },
+                  "isConfirmed": {
+                    "type": "boolean"
+                  },
+                  "pids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "maxItems": 30
+                  }
+                },
+                "required": [
+                  "checkout",
+                  "names"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "A checkout or a name that is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A Host or an Origin that is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, checkout or server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The run failed (server_start_failed, server_stop_failed), its reason as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/servers/{id}/restart": {
+      "post": {
+        "summary": "Stops then starts servers of a checkout (or services)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checkout": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  },
+                  "names": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[\\w.-]{1,100}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 30
+                  },
+                  "isConfirmed": {
+                    "type": "boolean"
+                  },
+                  "pids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "maxItems": 30
+                  }
+                },
+                "required": [
+                  "checkout",
+                  "names"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "A checkout or a name that is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A Host or an Origin that is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, checkout or server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The run failed (server_start_failed, server_stop_failed), its reason as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/servers/{id}/take-over": {
+      "post": {
+        "summary": "Stops the processes of servers « Lancé ailleurs » of a checkout, then starts them through Selo Ops",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checkout": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  },
+                  "names": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[\\w.-]{1,100}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 30
+                  },
+                  "isConfirmed": {
+                    "type": "boolean"
+                  },
+                  "pids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "maxItems": 30
+                  }
+                },
+                "required": [
+                  "checkout",
+                  "names"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "A checkout or a name that is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A Host or an Origin that is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, checkout or server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The run failed (server_start_failed, server_stop_failed), its reason as the detail",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/servers/{id}/log": {
+      "get": {
+        "summary": "A server's or a service's latest 500 log lines and Selo Ops' own events",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "checkout",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w.-]{1,100}$"
+            },
+            "required": true,
+            "name": "name",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerLog"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, checkout or server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/servers/{id}/settings": {
+      "get": {
+        "summary": "A project's server settings and the dev services suggested",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectServerSettings"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Changes a project's forced fixed ports, seen services or a component's reload",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isFixedPortsForced": {
+                    "type": "boolean"
+                  },
+                  "seenServices": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/SeenService"
+                    },
+                    "maxItems": 30
+                  },
+                  "reloads": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[\\w.-]{1,100}$"
+                      },
+                      "value": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Its settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectServerSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A Host or an Origin that is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project or component",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/servers/{id}/server-settings": {
+      "put": {
+        "summary": "Changes a server's « Garder lancé » or « Relancer sur changement »",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checkout": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[\\w.-]{1,100}$"
+                  },
+                  "isKeepAlive": {
+                    "type": "boolean"
+                  },
+                  "isRestartOnChange": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "checkout",
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "Not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A Host or an Origin that is not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, checkout or server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -12705,788 +15108,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UsageAnswer"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/servers": {
-      "get": {
-        "summary": "Every project's servers per checkout, its services and the seen ones, read from the selo plugin's run records",
-        "responses": {
-          "200": {
-            "description": "The servers",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServersResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/servers/{id}/start": {
-      "post": {
-        "summary": "Starts servers of a checkout (or services) through the installed selo plugin's run.mjs, launched by Selo Ops",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "checkout": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "minLength": 1
-                  },
-                  "names": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[\\w.-]{1,100}$"
-                    },
-                    "minItems": 1,
-                    "maxItems": 30
-                  },
-                  "isConfirmed": {
-                    "type": "boolean"
-                  },
-                  "pids": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0
-                    },
-                    "maxItems": 30
-                  }
-                },
-                "required": [
-                  "checkout",
-                  "names"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Done"
-          },
-          "400": {
-            "description": "A checkout or a name that is not valid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A Host or an Origin that is not allowed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, checkout or server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The run failed (server_start_failed, server_stop_failed), its reason as the detail",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/servers/{id}/stop": {
-      "post": {
-        "summary": "Stops servers of a checkout (or services) through run.mjs --stop",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "checkout": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "minLength": 1
-                  },
-                  "names": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[\\w.-]{1,100}$"
-                    },
-                    "minItems": 1,
-                    "maxItems": 30
-                  },
-                  "isConfirmed": {
-                    "type": "boolean"
-                  },
-                  "pids": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0
-                    },
-                    "maxItems": 30
-                  }
-                },
-                "required": [
-                  "checkout",
-                  "names"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Done"
-          },
-          "400": {
-            "description": "A checkout or a name that is not valid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A Host or an Origin that is not allowed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, checkout or server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The run failed (server_start_failed, server_stop_failed), its reason as the detail",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/servers/{id}/restart": {
-      "post": {
-        "summary": "Stops then starts servers of a checkout (or services)",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "checkout": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "minLength": 1
-                  },
-                  "names": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[\\w.-]{1,100}$"
-                    },
-                    "minItems": 1,
-                    "maxItems": 30
-                  },
-                  "isConfirmed": {
-                    "type": "boolean"
-                  },
-                  "pids": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0
-                    },
-                    "maxItems": 30
-                  }
-                },
-                "required": [
-                  "checkout",
-                  "names"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Done"
-          },
-          "400": {
-            "description": "A checkout or a name that is not valid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A Host or an Origin that is not allowed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, checkout or server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The run failed (server_start_failed, server_stop_failed), its reason as the detail",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/servers/{id}/take-over": {
-      "post": {
-        "summary": "Stops the processes of servers « Lancé ailleurs » of a checkout, then starts them through Selo Ops",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "checkout": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "minLength": 1
-                  },
-                  "names": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[\\w.-]{1,100}$"
-                    },
-                    "minItems": 1,
-                    "maxItems": 30
-                  },
-                  "isConfirmed": {
-                    "type": "boolean"
-                  },
-                  "pids": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0
-                    },
-                    "maxItems": 30
-                  }
-                },
-                "required": [
-                  "checkout",
-                  "names"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Done"
-          },
-          "400": {
-            "description": "A checkout or a name that is not valid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A Host or an Origin that is not allowed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, checkout or server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A locked or demo server (server_locked), a session's server not confirmed (session_server), a take-over not confirmed or without a pid per name (confirmation_needed), its process changed since the confirmation or Selo Ops' own (pid_changed), fixed ports held by another checkout (fixed_ports_held) or forced off slot 0 (fixed_ports_slot), its port held by another program (port_held, with `held`), nothing to take over (not_foreign)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "selo-flow missing (plugin_missing) or older than 3.13.0 (plugin_too_old)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "The run failed (server_start_failed, server_stop_failed), its reason as the detail",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/servers/{id}/log": {
-      "get": {
-        "summary": "A server's or a service's latest 500 log lines and Selo Ops' own events",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false,
-            "name": "checkout",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[\\w.-]{1,100}$"
-            },
-            "required": true,
-            "name": "name",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Its log",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerLog"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, checkout or server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/servers/{id}/settings": {
-      "get": {
-        "summary": "A project's server settings and the dev services suggested",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Its settings",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectServerSettings"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Changes a project's forced fixed ports, seen services or a component's reload",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "isFixedPortsForced": {
-                    "type": "boolean"
-                  },
-                  "seenServices": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/SeenService"
-                    },
-                    "maxItems": 30
-                  },
-                  "reloads": {
-                    "type": "object",
-                    "properties": {
-                      "name": {
-                        "type": "string",
-                        "pattern": "^[\\w.-]{1,100}$"
-                      },
-                      "value": {
-                        "type": [
-                          "boolean",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "name",
-                      "value"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Its settings",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectServerSettings"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not valid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A Host or an Origin that is not allowed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project or component",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/servers/{id}/server-settings": {
-      "put": {
-        "summary": "Changes a server's « Garder lancé » or « Relancer sur changement »",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "checkout": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "minLength": 1
-                  },
-                  "name": {
-                    "type": "string",
-                    "pattern": "^[\\w.-]{1,100}$"
-                  },
-                  "isKeepAlive": {
-                    "type": "boolean"
-                  },
-                  "isRestartOnChange": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "checkout",
-                  "name"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Saved"
-          },
-          "400": {
-            "description": "Not valid",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A Host or an Origin that is not allowed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such project, checkout or server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { AppError, ConflictError } from "../../shared/errors.js";
 import type { ApiRestarter } from "./builds.restarter.js";
-import { BUILD_TARGETS, pendingBuildSchema, type BuiltVersions, type PendingBuild } from "./builds.schema.js";
+import { BUILD_TARGETS, buildFailureSchema, pendingBuildSchema, type BuiltVersions, type PendingBuild } from "./builds.schema.js";
 
+// An unreadable failure is left out, the row still shows; here and not in the contract, which OpenAPI cannot give a `catch`.
+const pendingEntrySchema = pendingBuildSchema.extend({ failure: buildFailureSchema.optional().catch(undefined) });
 const VERSION = /^\d+\.\d+$/;
 // `app` FR-27: the installer Tauri names `{productName}_{M}.{m}.{p}_{arch}_{lang}.msi`; any other file of `dist/` is ignored.
 const INSTALLER = /^Selo Ops_(\d+)\.(\d+)\.\d+_[^/\\]+\.msi$/;
@@ -43,7 +45,7 @@ export function createBuildService({ stateFile, distDir, changelogFile, restarte
     pending(): PendingBuild[] {
       const entries = readEntries("pending");
       return BUILD_TARGETS.flatMap((target) => {
-        const parsed = pendingBuildSchema.safeParse({ ...(entries[target] as object | undefined), target });
+        const parsed = pendingEntrySchema.safeParse({ ...(entries[target] as object | undefined), target });
         return parsed.success ? [parsed.data] : [];
       });
     },

@@ -1,0 +1,76 @@
+/* sessions-live FR-167: the sheet in the place of the centre and the panel, at the session's own address: the page's last
+three columns (centre, grip, panel), with or without its list's two before them. */
+.sheet {
+  grid-column: -4 / -1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+/* FR-167: the points, FR-27's grip, then the discussion column. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(360px, 1fr) 12px minmax(300px, var(--discussion-w));
+}
+
+/* FR-175: the page's list hidden, its grid down to one column; the points keep their width, the discussions share the rest. */
+.wide {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(320px, var(--points-w)) 12px minmax(0, 1fr);
+}
+
+.discussions {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+}
+
+.column {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--blur);
+}
+
+/* The points scroll alone under the head. */
+.list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 14px;
+  overflow: auto;
+}
+
+/* FR-175: on a phone, the main button held at the bottom of « Points ». */
+.foot {
+  flex: none;
+  display: flex;
+  padding: 10px;
+  border-top: var(--border-width) solid var(--border);
+  background: var(--surface);
+}
+
+.foot > * {
+  flex: 1;
+  justify-content: center;
+}
+
+@media (max-width: 1023px) {
+  .sheet {
+    grid-column: 1 / -1;
+  }
+
+  .list {
+    padding: 10px;
+  }
+}

@@ -17,6 +17,18 @@ const KEY = "queuedReplies";
 const storeSchema = z.record(z.string(), z.array(queuedReplySchema));
 // A failed send is tried again a minute later, never on every tick.
 const RETRY_MS = 60_000;
+// `session` BR-29: one reply's bound.
+const JOINED_MAX = 20_000;
+
+// The oldest messages that fit one reply, joined; the others wait for the next turn's end.
+function batchOf(items: QueuedReply[]): QueuedReply[] {
+  let length = 0;
+  const end = items.findIndex((i, index) => {
+    length += i.prompt.length + (index === 0 ? 0 : 2);
+    return index > 0 && length > JOINED_MAX;
+  });
+  return end < 0 ? items : items.slice(0, end);
+}
 
 export function createReplyQueue({
   appSettings,
@@ -25,6 +37,7 @@ export function createReplyQueue({
   attachments,
   clock,
   isHeld = () => Promise.resolve(false),
+  onSettled = () => Promise.resolve(),
 }: {
   appSettings: Pick<AppSettingsRepository, "read" | "write" | "isCliLaunch">;
   sessions: Pick<SessionService, "list" | "reply">;
@@ -33,6 +46,8 @@ export function createReplyQueue({
   clock: Clock;
   // `session` BR-68: while the quota holds Selo Ops' own starts, the tick sends nothing; the messages stay queued.
   isHeld?: () => Promise<boolean>;
+  // `question-sheet` BR-09: told of the messages sent, before they leave the store, or cancelled.
+  onSettled?: (id: string, itemIds: ReadonlySet<string>, isSent: boolean) => Promise<void>;
 }) {
   const store = storeOf(appSettings, KEY, storeSchema, {});
   // A session with no message left leaves the store.
@@ -48,15 +63,16 @@ export function createReplyQueue({
 
     // Only a CLI session at work in the background (« Écran » shows): one held by the desktop app or a terminal would
     // never take the reply.
-    async queue(id: string, { prompt, attachments: attached = [] }: QueuedReplyBody): Promise<QueuedReply> {
+    // `sheetItem`: a question sheet's own message, its id known before it is queued.
+    async queue(id: string, { prompt, attachments: attached = [] }: QueuedReplyBody, sheetItem?: { id: string; sheet: "request" | "answers" | "discussion" }): Promise<QueuedReply> {
       const session = (await sessions.list()).sessions.find((s) => s.id === id);
       if (session === undefined) throw new NotFoundError("Session", id);
       if (session.replyBlock !== "working" || !session.hasScreen) throw new ConflictError("not_queueable", "The session is not at work in the background");
       attachments.referencesOf(attached);
-      const item: QueuedReply = { id: randomUUID(), prompt, attachments: attached, queuedAt: clock.now().toISOString() };
+      const item: QueuedReply = { id: randomUUID(), prompt, attachments: attached, queuedAt: clock.now().toISOString(), ...sheetItem };
       await update((queue) => {
         const items = queue[id] ?? [];
-        // The reply sent takes 5 files at most (`session` BR-55), and the messages joined 10 000 characters at most (BR-29).
+        // The reply sent takes 5 files at most (`session` BR-55), and 20 000 characters at most (BR-29), cut at the send.
         if (items.length >= QUEUED_MAX || items.flatMap((i) => i.attachments).length + attached.length > MAX_ATTACHMENTS)
           throw new ConflictError("queue_full", "The session already holds 5 queued messages or 5 queued files");
         return { ...queue, [id]: [...items, item] };
@@ -72,6 +88,8 @@ export function createReplyQueue({
         if (!items.some((i) => i.id === itemId)) throw new NotFoundError("Queued message", itemId);
         return { ...queue, [id]: items.filter((i) => i.id !== itemId) };
       });
+      // Cancelled whatever the sheet records: its own tick gives the mark back.
+      await onSettled(id, new Set([itemId]), false).catch((error: unknown) => console.error(`session ${id}'s queued message cancelled, its sheet not told:`, messageOf(error)));
     },
 
     // sessions-live FR-151: « Envoyer maintenant » sends them all at once, a turn in progress interrupted (the reply stops
@@ -119,7 +137,8 @@ export function createReplyQueue({
   };
 
   // A failure keeps the messages, tried again by the tick a minute later, and goes to the caller.
-  async function send(id: string, runId: string, items: QueuedReply[], isInterrupt = false): Promise<void> {
+  async function send(id: string, runId: string, queued: QueuedReply[], isInterrupt = false): Promise<void> {
+    const items = batchOf(queued);
     inFlight.add(id);
     try {
       await sessions.reply(id, { prompt: items.map((i) => i.prompt).join("\n\n"), runId, attachments: items.flatMap((i) => i.attachments) }, { isInterrupt });
@@ -130,6 +149,7 @@ export function createReplyQueue({
     }
     // Only the messages sent: one queued meanwhile waits for the next turn's end.
     const sent = new Set(items.map((i) => i.id));
+    await onSettled(id, sent, true).catch((error: unknown) => console.error(`session ${id}'s queued messages sent, its sheet not told:`, messageOf(error)));
     try {
       await update((queue) => ({ ...queue, [id]: (queue[id] ?? []).filter((i) => !sent.has(i.id)) }));
     } catch (error) {

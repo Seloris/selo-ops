@@ -1,0 +1,49 @@
+/* sessions-live FR-166: the choice of an orchestrator's or a dev agent's sheet. */
+.choice {
+  display: grid;
+  gap: 10px;
+  padding: 6px;
+  min-width: 280px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* sessions-live FR-168: the sheet's counts on a row or a card. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 0 7px;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.chip:hover {
+  color: var(--text);
+}
+
+.chip svg {
+  width: 12px;
+  height: 12px;
+}
+
+.working {
+  color: var(--working);
+}
