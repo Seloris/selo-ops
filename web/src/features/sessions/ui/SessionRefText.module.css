@@ -22,6 +22,7 @@
 }
 
 .chip:focus-visible {
+  box-shadow: none;
   outline: 2px solid var(--hue-conversation);
   outline-offset: 1px;
 }

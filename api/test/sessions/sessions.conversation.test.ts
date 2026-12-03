@@ -48,7 +48,7 @@ describe("conversation reader", () => {
     const { messages, before } = read(path);
 
     // Assert
-    expect(messages).toEqual([{ offset: 0, role: "person", at: AT, parts: [{ kind: "text", text: "Fix the build\nthen the tests" }] }]);
+    expect(messages).toEqual([{ offset: 0, role: "person", at: AT, parts: [{ kind: "text", text: "Fix the build\nthen the tests" }], received: null }]);
     expect(before).toBeNull();
   });
 
@@ -60,7 +60,7 @@ describe("conversation reader", () => {
     const { messages } = read(path);
 
     // Assert
-    expect(messages).toEqual([{ offset: 0, role: "person", at: AT, parts: [{ kind: "text", text: "Message de la session « sibling » :\nDo it" }] }]);
+    expect(messages).toMatchObject([{ offset: 0, role: "person", at: AT, parts: [{ kind: "text", text: "Message de la session « sibling » :\nDo it" }], received: { kind: "session", sender: "sibling", text: "Do it" } }]);
   });
 
   it("gives a slash command as typed and hides its expanded skill", () => {

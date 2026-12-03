@@ -1,4 +1,4 @@
-import type { ConversationMessage, ConversationPart } from "../data/conversation.ts";
+import type { ConversationMessage, ConversationPart, ReceivedMessage } from "../data/conversation.ts";
 
 // sessions-live FR-69: « Texte collé (N lignes) », a last empty line not counted.
 export const pasteLineCount = (text: string) => text.replace(/\n+$/, "").split("\n").length;
@@ -14,6 +14,48 @@ export function condenseMessages(messages: readonly ConversationMessage[]): Conv
   }
   return condensed;
 }
+
+export type Received = ConversationMessage & { received: ReceivedMessage };
+export type ThreadRow = { message: ConversationMessage } | { received: Received[] };
+
+const isReceived = (message: ConversationMessage): message is Received => message.received !== null;
+
+// sessions-live FR-163: the messages the person did not type that follow each other as one row; what the person typed in one
+// of them as theirs, after it.
+export function rowsOf(messages: readonly ConversationMessage[]): ThreadRow[] {
+  const rows: ThreadRow[] = [];
+  for (const message of messages) {
+    if (!isReceived(message)) {
+      rows.push({ message });
+      continue;
+    }
+    const last = rows[rows.length - 1];
+    if (last && "received" in last) last.received.push(message);
+    else rows.push({ received: [message] });
+    if (message.received.typed.length > 0) rows.push({ message: { ...message, parts: message.received.typed, received: null } });
+  }
+  return rows;
+}
+
+const PREVIEW_MAX = 300;
+
+// sessions-live FR-162: the start of the useful text on one line, its Markdown marks left out.
+export function previewOf({ kind, text }: ReceivedMessage): string {
+  return (kind === "selo-ops" ? text.replace(/\n {3}(?=\S)/g, " · ") : text)
+    .slice(0, PREVIEW_MAX * 4)
+    .replace(/^\s*```.*$/gm, "")
+    .replace(/^[\s|:-]+$/gm, "")
+    .replace(/^\s*(?:#{1,6}|[-*+>]|\d+\.)\s+/gm, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*|~~|`/g, "")
+    .replace(/\*(\S(?:[^*\n]*\S)?)\*/g, "$1")
+    .replace(/[\s|]+/g, " ")
+    .trim()
+    .slice(0, PREVIEW_MAX);
+}
+
+// Selo Ops writes one fact per line: each kept on its own line by a Markdown hard break, a Windows path's backslashes kept.
+export const markdownOf = ({ kind, text }: ReceivedMessage) => (kind === "selo-ops" ? text.replace(/\\/g, "\\\\").replace(/\n/g, "  \n") : text);
 
 export type ToolPart = Extract<ConversationPart, { kind: "tool" }>;
 

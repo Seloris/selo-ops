@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { bugsNotedIn, type Bug } from "../../bugs/ui/bugView.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
@@ -10,14 +11,16 @@ import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import type { ConversationMessage, ConversationPart } from "../data/conversation.ts";
 import type { ConversationThread as Thread } from "../data/useConversationQuery.ts";
 import { AttachmentPreview } from "./Attachments.tsx";
-import { bugTicketsUnder, condenseMessages, groupTools, pasteLineCount, type ToolPart } from "./conversationText.ts";
+import { bugTicketsUnder, condenseMessages, groupTools, pasteLineCount, rowsOf, type ToolPart } from "./conversationText.ts";
 import { MessageMarkdown } from "./MessageMarkdown.tsx";
+import { ReceivedRow, type OpenReceived } from "./ReceivedMessages.tsx";
 import { SessionRefText } from "./SessionRefText.tsx";
 import { runTimeText } from "./usage.ts";
 import styles from "./ConversationThread.module.css";
 
 // How close to its bottom the person counts as reading the newest message.
 const BOTTOM_PX = 32;
+const isAtBottom = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight < BOTTOM_PX;
 // sessions-live FR-70: the tool calls shown under a reply before « + N autres appels ».
 const SHOWN_TOOLS = 3;
 
@@ -91,6 +94,10 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
   const [isReadingBottom, setReadingBottom] = useState(true);
   const [seenOffset, setSeenOffset] = useState(-1);
   const shown = useRef<{ first: number; height: number } | null>(null);
+  // FR-162, FR-163: what is unfolded, by message, so that a group growing at either end stays as it was.
+  const [open, setOpen] = useState<OpenReceived>({ lines: new Set(), groups: new Set() });
+  // Unfolding never scrolls the thread: the height it adds is not a new message to follow.
+  const isUnfolding = useRef(false);
   const { messages } = thread;
   // FR-68: opens on the newest message, follows what grows below while the person is at the bottom, and keeps what they
   // read in place when older messages arrive above it. After every render: a notice that replaced the thread for a read
@@ -104,7 +111,7 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
     }
     const before = shown.current;
     if (before !== null && first < before.first) box.scrollTop += box.scrollHeight - before.height;
-    else if (before === null || (isReadingBottom && box.scrollHeight > before.height)) box.scrollTop = box.scrollHeight;
+    else if (before === null || (isReadingBottom && !isUnfolding.current && box.scrollHeight > before.height)) box.scrollTop = box.scrollHeight;
     shown.current = { first, height: box.scrollHeight };
   });
   if (thread.error !== null) return <div className={styles.notice}><ErrorMessage>{thread.error}</ErrorMessage></div>;
@@ -121,6 +128,17 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
   const shownMessages = condenseMessages(messages);
   const noted = bugFixes === undefined ? null : bugsNotedIn(shownMessages, bugFixes.bugs);
   const reported = bugTickets === undefined ? null : bugTicketsUnder(shownMessages, bugTickets.tickets);
+  const changeOpen = (next: OpenReceived) => {
+    isUnfolding.current = true;
+    flushSync(() => setOpen(next));
+    isUnfolding.current = false;
+    // No scroll event tells that the bottom moved away, or came back.
+    const box = scroller.current;
+    if (!box) return;
+    const isBottom = isAtBottom(box);
+    if (isReadingBottom || isBottom) setSeenOffset(messages[messages.length - 1]?.offset ?? -1);
+    setReadingBottom(isBottom);
+  };
   const unseen = isReadingBottom ? 0 : shownMessages.filter((m) => m.offset > seenOffset).length;
   return (
     <div className={styles.wrap}>
@@ -129,7 +147,7 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
       className={styles.thread}
       onScroll={(event) => {
         const box = event.currentTarget;
-        const isBottom = box.scrollHeight - box.scrollTop - box.clientHeight < BOTTOM_PX;
+        const isBottom = isAtBottom(box);
         setReadingBottom(isBottom);
         if (isBottom) setSeenOffset(messages[messages.length - 1]?.offset ?? -1);
       }}
@@ -142,19 +160,23 @@ export function ConversationThread({ thread, now, bugFixes, bugTickets, queued }
         </div>
       )}
       <ol className={styles.messages}>
-        {shownMessages.map((m) => (
-          <Message key={m.offset} message={m} now={now}>
-            {bugFixes && noted?.get(m.offset)?.map((bug) => <BugFix key={bug.id} bug={bug} fixes={bugFixes} />)}
-            {bugTickets &&
-              reported?.get(m.offset)?.map((ticket) => (
-                <div key={ticket.id} className={styles.bugFix}>
-                  <Button size="sm" onClick={() => bugTickets.onOpen(ticket.id)}>
-                    {t("sessions.conversation.bugTicket", { id: ticket.id })}
-                  </Button>
-                </div>
-              ))}
-          </Message>
-        ))}
+        {rowsOf(shownMessages).map((row) => {
+          if ("received" in row) return <ReceivedRow key={`received-${row.received[0]?.offset}`} messages={row.received} now={now} open={open} onOpenChange={changeOpen} />;
+          const m = row.message;
+          return (
+            <Message key={m.offset} message={m} now={now}>
+              {bugFixes && noted?.get(m.offset)?.map((bug) => <BugFix key={bug.id} bug={bug} fixes={bugFixes} />)}
+              {bugTickets &&
+                reported?.get(m.offset)?.map((ticket) => (
+                  <div key={ticket.id} className={styles.bugFix}>
+                    <Button size="sm" onClick={() => bugTickets.onOpen(ticket.id)}>
+                      {t("sessions.conversation.bugTicket", { id: ticket.id })}
+                    </Button>
+                  </div>
+                ))}
+            </Message>
+          );
+        })}
       </ol>
       {queued && <QueuedList queued={queued} />}
     </div>

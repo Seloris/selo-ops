@@ -8,7 +8,7 @@ import type { ConversationMessage } from "../../src/features/sessions/sessions.s
 
 const API = "http://127.0.0.1:3000";
 const ID = "5a6e3d92-81bf-4c07-9e2a-d4f1b0c87e36";
-const message = (offset: number, role: "person" | "claude", text: string): ConversationMessage => ({ offset, role, at: null, parts: [{ kind: "text", text }] });
+const message = (offset: number, role: "person" | "claude", text: string): ConversationMessage => ({ offset, role, at: null, parts: [{ kind: "text", text }], received: null });
 
 describe("exchangeOf", () => {
   it("gives the whole exchange with no cut mark when it fits", () => {

@@ -1,6 +1,7 @@
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { conversationSchema } from "../../src/features/sessions/sessions.schema.js";
+import { createSessionLinkRepository } from "../../src/features/sessions/sessions.repository.js";
 import type { ProblemDetails } from "../../src/shared/errors.js";
 import { buildRunningStatusFile, buildSessionFile, transcriptFolderOf } from "../factories.js";
 import { createTestContext } from "../setup.js";
@@ -80,6 +81,37 @@ describe("sessions routes — conversation", () => {
     // Assert
     expect(res.status).toBe(200);
     expect(textsOf(res.body)).toEqual(["Outside selo"]);
+  });
+
+  describe("another session's message (sessions-live FR-162)", () => {
+    const DESKTOP_ID = "local_5b7d2c1e-8f3a-4e6b-9c0d-1a2b3c4d5e6f";
+    const peer = (from: string) => ({ ...prompt("<cross-session-message>Prêt</cross-session-message>"), isMeta: true, origin: { kind: "peer", from, name: "factures", body: "Prêt" } });
+    const linked = async (...sessionIds: string[]) =>
+      createSessionLinkRepository(ctx.db).saveMany(sessionIds.map((sessionId) => ({ sessionId, origin: "app" as const, jobId: null, bridgeSessionId: null, desktopSessionId: DESKTOP_ID })));
+    const senderOf = async (id: string) => conversationSchema.parse((await get(id)).body).messages[0]?.received?.sessionId;
+
+    it("names the session Selo Ops knows behind the desktop app's id, or Claude Code's", async () => {
+      // Arrange
+      const sender = buildSessionFile();
+      ctx.seed.session(sender);
+      await linked(sender.sessionId);
+
+      // Act and assert
+      expect(await senderOf(exported([peer(DESKTOP_ID)]).sessionId)).toBe(sender.sessionId);
+      expect(await senderOf(exported([peer(sender.sessionId)]).sessionId)).toBe(sender.sessionId);
+    });
+
+    it("names none for an id no known session has, or that several share", async () => {
+      // Arrange
+      const senders = [buildSessionFile(), buildSessionFile()];
+      for (const s of senders) ctx.seed.session(s);
+      const file = exported([peer(DESKTOP_ID)]);
+
+      // Act and assert
+      expect(await senderOf(file.sessionId)).toBeNull();
+      await linked(...senders.map((s) => s.sessionId));
+      expect(await senderOf(file.sessionId)).toBeNull();
+    });
   });
 
   it("answers unavailable when the session's transcript is missing", async () => {

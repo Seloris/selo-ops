@@ -464,6 +464,23 @@ const conversationPartSchema = z
   ])
   .meta({ id: "ConversationPart" });
 
+// sessions-live FR-162: what the person did not type, recognised from the transcript's structure.
+const receivedMessageSchema = z.object({
+  // A subagent's final report, a message of an agent of this session, another session's message, a prompt of Selo Ops.
+  kind: z.enum(["report", "agent", "session", "selo-ops"]),
+  // The subagent's or the session's name; null when the line gives none, and for Selo Ops.
+  sender: z.string().nullable(),
+  // The one session Selo Ops knows the sender's id names; null when none does.
+  sessionId: z.string().nullable(),
+  // A report whose task failed or was killed, or a runner's that opens with « Result: FAILED ».
+  isFailed: z.boolean(),
+  // The useful text, and the technical frame left out of it.
+  text: z.string(),
+  frame: z.string(),
+  // What the person typed in the same message.
+  typed: z.array(conversationPartSchema),
+});
+
 export const conversationMessageSchema = z
   .object({
     // The byte offset of its first line in the transcript: unique, oldest first.
@@ -471,7 +488,10 @@ export const conversationMessageSchema = z
     role: z.enum(["person", "claude"]),
     // When Claude Code wrote its first line; null when the line has no date.
     at: z.string().nullable(),
+    // As the launches read them (`session` BR-43): a received message's text stays in them.
     parts: z.array(conversationPartSchema),
+    // Null for what the person typed and for Claude's messages.
+    received: receivedMessageSchema.nullable(),
   })
   .meta({ id: "ConversationMessage" });
 
@@ -544,6 +564,7 @@ export type SessionScreen = z.infer<typeof sessionScreenSchema>;
 export type ConversationQuery = z.infer<typeof conversationQuerySchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
 export type ConversationPart = ConversationMessage["parts"][number];
+export type ReceivedMessage = z.infer<typeof receivedMessageSchema>;
 
 const problem = (description: string) => ({
   description,

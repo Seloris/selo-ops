@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { joinMessages, type ConversationMessage } from "./conversation.ts";
 
-const message = (offset: number, text = `m${offset}`): ConversationMessage => ({ offset, role: "person", at: null, parts: [{ kind: "text", text }] });
+const message = (offset: number, text = `m${offset}`): ConversationMessage => ({ offset, role: "person", at: null, parts: [{ kind: "text", text }], received: null });
 
 describe("joinMessages", () => {
   it("joins the older pages and the live page oldest first, whatever the order they come in", () => {

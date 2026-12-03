@@ -12,19 +12,23 @@ export interface SessionRefs {
 
 export const SessionRefsContext = createContext<SessionRefs | null>(null);
 
+export function SessionChip({ session, onOpen }: { session: SessionRef; onOpen: (id: string) => void }) {
+  const title = refTitleText(session.title);
+  return (
+    <button type="button" className={styles.chip} title={session.id} aria-label={t("sessions.conversation.sessionRef", { title })} onClick={() => onOpen(session.id)}>
+      <ChatIcon />
+      <span className={styles.title}>{title}</span>
+    </button>
+  );
+}
+
 // A reference to a known session as a chip with the start of its title, its full id in the tooltip; else `fallback`, its
 // text by default.
 export function SessionRefChip({ text, fallback = text }: { text: string; fallback?: ReactNode }) {
   const refs = useContext(SessionRefsContext);
   const session = refs?.resolve(text) ?? null;
   if (refs === null || session === null) return <>{fallback}</>;
-  const title = refTitleText(session.title);
-  return (
-    <button type="button" className={styles.chip} title={session.id} aria-label={t("sessions.conversation.sessionRef", { title })} onClick={() => refs.onOpen(session.id)}>
-      <ChatIcon />
-      <span className={styles.title}>{title}</span>
-    </button>
-  );
+  return <SessionChip session={session} onOpen={refs.onOpen} />;
 }
 
 // A plain text with each reference to a known session as its chip.

@@ -480,6 +480,15 @@ describe("demo", { timeout: 30_000 }, () => {
     expect(new Set(parts.map((p) => p.kind))).toEqual(new Set(["text", "pasted", "image", "tool", "attachment"]));
     expect(older.messages[0]?.parts).toEqual([{ kind: "text", text: "/selo-flow:build .planning/blueprints/2026-11-14-monthly-balance.md" }]);
     expect(older.before).toBeNull();
+    expect(latest.messages.flatMap((m) => (m.received ? [[m.received.kind, m.received.sessionId, m.received.isFailed, m.received.typed.length]] : []))).toEqual([
+      ["report", null, false, 0],
+      ["report", null, false, 0],
+      ["session", "2b8f6c15-4e7d-4a91-b3c0-8d2e5f6a1b97", false, 0],
+      ["report", null, true, 0],
+      ["selo-ops", null, false, 0],
+      ["selo-ops", null, false, 0],
+      ["session", null, false, 1],
+    ]);
     expect(ofOutside.messages.length).toBeGreaterThan(0);
   });
 });

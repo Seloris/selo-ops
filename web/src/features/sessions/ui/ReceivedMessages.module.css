@@ -1,0 +1,241 @@
+/* sessions-live FR-162: a message the person did not type, one discreet line, a card only once unfolded. */
+.received {
+  container: received / inline-size;
+  min-width: 0;
+  font-size: 0.86em;
+  line-height: 1.45;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+}
+
+.isOpen {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 3px 10px;
+  color: var(--text-muted);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.line:hover {
+  background: var(--surface-2);
+}
+
+.line svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.line:has(.toggle:focus-visible) {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  box-shadow: none;
+}
+
+.chevron {
+  display: flex;
+  flex: none;
+}
+
+.isOpen > .line .chevron {
+  transform: rotate(90deg);
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.chip {
+  display: flex;
+  min-width: 0;
+}
+
+.failed {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  font-weight: 600;
+  color: var(--land-failed);
+  background: color-mix(in srgb, var(--land-failed) 13%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.line .failed svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rest {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* No width of its own: the title shrinks before the time leaves the line. */
+.preview {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.isOpen > .line .preview {
+  visibility: hidden;
+}
+
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 12px 10px 32px;
+  font-size: 1.07em;
+}
+
+/* What Claude Code or Selo Ops wrote around the text: nothing is lost. */
+.frame {
+  display: grid;
+  gap: 2px;
+  padding-top: 6px;
+  font-size: 0.8em;
+  color: var(--text-muted);
+  border-top: var(--border-width) solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.frame b {
+  font-weight: 600;
+}
+
+.frame p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* FR-163: a group's messages, each its own line. */
+.group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0 6px 6px 18px;
+  list-style: none;
+}
+
+.group .received {
+  font-size: 1em;
+}
+
+/* A phone's finger, whatever the line's layout. */
+@media (max-width: 639px) {
+  .line {
+    min-height: 44px;
+  }
+}
+
+/* A narrow thread, a phone's or a desktop's narrow centre: the sender and the time on the first line, the chip, the failure
+and the preview under it. */
+@container received (max-width: 531.98px) {
+  .line {
+    flex-wrap: wrap;
+    align-content: center;
+    min-height: 44px;
+    padding: 5px 8px;
+  }
+
+  .toggle {
+    flex: 0 1 auto;
+    max-width: calc(100% - 50px);
+  }
+
+  .rest {
+    display: contents;
+  }
+
+  .time {
+    margin-left: auto;
+  }
+
+  .preview {
+    order: 4;
+    flex: 1 0 100%;
+    max-width: 100%;
+    padding-left: 44px;
+  }
+
+  .isOpen > .line .preview {
+    display: none;
+  }
+
+  .hasChip .toggle,
+  .line:has(> .failed) .toggle {
+    flex: 1 0 calc(100% - 110px);
+  }
+
+  .chip,
+  .failed {
+    order: 3;
+    margin-left: 44px;
+  }
+
+  .chip {
+    flex: 0 1 auto;
+    max-width: 150px;
+  }
+
+  .isOpen > .line .chip {
+    max-width: calc(100% - 44px);
+  }
+
+  .line:has(> .chip) .preview,
+  .line:has(> .failed) .preview {
+    flex: 1 1 0;
+    padding-left: 0;
+  }
+
+  .text {
+    padding: 2px 10px 10px;
+  }
+
+  .group {
+    padding: 0 2px 4px 6px;
+  }
+}

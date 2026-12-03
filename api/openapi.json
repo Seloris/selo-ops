@@ -2654,13 +2654,67 @@
             "items": {
               "$ref": "#/components/schemas/ConversationPart"
             }
+          },
+          "received": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "report",
+                  "agent",
+                  "session",
+                  "selo-ops"
+                ]
+              },
+              "sender": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sessionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "isFailed": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              },
+              "frame": {
+                "type": "string"
+              },
+              "typed": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ConversationPart"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "sender",
+              "sessionId",
+              "isFailed",
+              "text",
+              "frame",
+              "typed"
+            ]
           }
         },
         "required": [
           "offset",
           "role",
           "at",
-          "parts"
+          "parts",
+          "received"
         ]
       },
       "ConversationPart": {

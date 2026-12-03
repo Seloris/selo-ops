@@ -8,7 +8,7 @@ import type { ProjectService } from "../projects/projects.service.js";
 import type { AppSettingsRepository } from "../settings/settings.repository.js";
 import { jobIdOf } from "./sessions.links.js";
 import { isAgentDisabled, NOT_LISTENING } from "./sessions.agents.js";
-import { afterSent, AGENT_RESUME_TITLE, ANSWER_IN_FRENCH, apiUrlLineOf, apiUrlPromptOf, cut, EVENTS_PROMPT_MAX, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
+import { afterSent, AGENT_RESUME_TITLE, ANSWER_IN_FRENCH, API_URL_TITLE, apiUrlLineOf, apiUrlPromptOf, cut, EVENTS_PROMPT_MAX, EVENTS_TITLE, eventSender, field, messageOf, NO_RUN_YET, storeOf, type EventDebounce, type Recipient } from "./sessions.orchestrators.js";
 import type { SessionLinkRepository, SessionNameRepository, SessionParentRepository, SessionStopRepository } from "./sessions.repository.js";
 import type { Session, SessionsResponse } from "./sessions.schema.js";
 import type { SessionService } from "./sessions.service.js";
@@ -27,6 +27,9 @@ export const BUG_MONITOR_ROLE = "bug-monitor";
 export const BUG_MONITOR_NAME = `selo-ops/${BUG_MONITOR_ROLE}`;
 // `session` BR-10: a run whose request opens with it is never the monitor's row request.
 export const BUG_EVENTS_TITLE = "Selo Ops : de nouvelles sessions « Job done » à analyser";
+// Every prompt Selo Ops itself sends an orchestrator or an agent opens with one of these titles (`session` BR-10, BR-27).
+const SELO_OPS_TITLES = [EVENTS_TITLE, BUG_EVENTS_TITLE, AGENT_RESUME_TITLE, API_URL_TITLE];
+export const isSeloOpsPrompt = (text: string) => SELO_OPS_TITLES.some((title) => text.startsWith(title));
 
 const STATE = "bugMonitorState";
 const eventSchema = z.object({

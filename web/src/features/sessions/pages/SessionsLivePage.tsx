@@ -435,7 +435,7 @@ export function SessionsLivePage() {
     const known = new Set([...sessions.map((s) => s.id), ...(wholeSelected.data ? [wholeSelected.data.id] : [])]);
     // A fenced block's ids never become chips: not looked up.
     const textIds = (text: string) => fullIdsIn(text.replace(/```[\s\S]*?```/g, ""));
-    const ids = conversation.messages.flatMap((m) => m.parts.flatMap((p) => (p.kind === "text" ? textIds(p.text) : p.kind === "tool" && p.target ? fullIdsIn(p.target) : [])));
+    const ids = conversation.messages.flatMap((m) => [...m.parts, ...(m.received?.typed ?? [])].flatMap((p) => (p.kind === "text" ? textIds(p.text) : p.kind === "tool" && p.target ? fullIdsIn(p.target) : [])));
     return [...new Set(ids)].filter((id) => !known.has(id));
   }, [conversation.messages, sessions, wholeSelected.data]);
   const lookedUp = useSessionLookupsQuery(lookupIds);

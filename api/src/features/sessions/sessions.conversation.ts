@@ -1,14 +1,19 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { ValidationError } from "../../shared/errors.js";
 import { isImageName } from "../attachments/attachments.service.js";
+import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
+import { receivedFromPeer, receivedFromSeloOps, taskEndOf, type TaskEnd } from "./sessions.received.js";
 import { relayedMessageOf } from "./sessions.transcript.js";
-import type { Conversation, ConversationMessage, ConversationPart, ConversationQuery } from "./sessions.schema.js";
+import type { Conversation, ConversationMessage, ConversationPart, ConversationQuery, ReceivedMessage } from "./sessions.schema.js";
 
 // `session` BR-27: a session's conversation, read from its own transcript only, never written. A transcript grows to
 // megabytes: a page reads backwards from its end (or from `before`) until its messages are whole, so it costs its tail.
 
 export const CONVERSATION_PAGE = 200;
 const CHUNK_BYTES = 64 * 1024;
+// sessions-live FR-162: how far after an older page the ends of its last reports' tasks are looked for.
+// shortcut: a task that ended further reads as not failed; widen it if that shows.
+const TASK_ENDS_BYTES = 1024 * 1024;
 const NEWLINE = 0x0a;
 
 export interface ConversationReader {
@@ -22,7 +27,9 @@ interface Line {
 }
 
 type Item =
-  | { kind: "person"; offset: number; at: string | null; parts: ConversationPart[] }
+  | { kind: "person"; offset: number; at: string | null; parts: ConversationPart[]; received: ReceivedMessage | null; taskId: string | null }
+  // Never a message: how a subagent's task ended, for its report (sessions-live FR-162).
+  | ({ kind: "task-end"; offset: number } & TaskEnd)
   | { kind: "claude"; offset: number; at: string | null; id: string; blocks: unknown[]; isToolStop: boolean };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -67,6 +74,8 @@ function textParts(raw: string): ConversationPart[] {
   return parts;
 }
 
+const blockParts = (b: Record<string, unknown>): ConversationPart[] => (b.type === "image" ? [{ kind: "image" }] : b.type === "text" ? textParts(stringOf(b.text) ?? "") : []);
+
 // A person's message: a main-thread user line with text, never a tool result nor a line Claude Code added.
 function personParts(line: Record<string, unknown>): ConversationPart[] | null {
   if (line.isMeta === true || line.isCompactSummary === true || line.isVisibleInTranscriptOnly === true) return null;
@@ -75,7 +84,18 @@ function personParts(line: Record<string, unknown>): ConversationPart[] | null {
   if (!Array.isArray(content)) return null;
   const blocks = content.filter(isRecord);
   if (blocks.some((b) => b.type === "tool_result")) return null;
-  return blocks.flatMap((b): ConversationPart[] => (b.type === "image" ? [{ kind: "image" }] : b.type === "text" ? textParts(stringOf(b.text) ?? "") : []));
+  return blocks.flatMap(blockParts);
+}
+
+const PEER_FRAME = /<(?:agent|cross-session)-message[\s>]/;
+
+// sessions-live FR-162: the text of the block `isReceived` recognises, empty when none is, and what the person typed beside
+// it: the other blocks, the only split the transcript's structure proves.
+function splitContent(line: Record<string, unknown>, isReceived: (text: string) => boolean): { raw: string; typed: ConversationPart[] } {
+  const content = isRecord(line.message) ? line.message.content : undefined;
+  const blocks = typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content.filter(isRecord) : [];
+  const received = blocks.find((b) => b.type === "text" && isReceived(stringOf(b.text) ?? ""));
+  return received === undefined ? { raw: "", typed: [] } : { raw: stringOf(received.text) ?? "", typed: blocks.filter((b) => b !== received).flatMap(blockParts) };
 }
 
 const TARGET_FIELDS = ["file_path", "command", "pattern", "url", "description", "skill"] as const;
@@ -117,13 +137,20 @@ function itemOf({ offset, bytes }: Line): Item | null {
     return null;
   }
   if (!isRecord(value) || value.isSidechain === true) return null;
+  const ended = taskEndOf(value);
+  if (ended) return { kind: "task-end", offset, ...ended };
   const at = stringOf(value.timestamp);
   if (value.type === "user") {
     // `session` BR-27: another session's message opens a turn as a meta line; it shows as the turn's prompt, its origin named.
     const relayed = relayedMessageOf(bytes.toString("utf8"));
-    if (relayed) return { kind: "person", offset, at, parts: [{ kind: "text", text: `Message de la session « ${relayed.from} » :\n${relayed.text}` }] };
+    if (relayed && isRecord(value.origin)) {
+      const { raw, typed } = splitContent(value, (text) => PEER_FRAME.test(text));
+      return { kind: "person", offset, at, parts: [{ kind: "text", text: `Message de la session « ${relayed.from} » :\n${relayed.text}` }], ...receivedFromPeer(value.origin, relayed, raw, typed) };
+    }
     const parts = personParts(value);
-    return parts && parts.length > 0 ? { kind: "person", offset, at, parts } : null;
+    if (parts === null || parts.length === 0) return null;
+    const { raw, typed } = splitContent(value, isSeloOpsPrompt);
+    return { kind: "person", offset, at, parts, received: raw === "" ? null : receivedFromSeloOps(raw, typed), taskId: null };
   }
   if (value.type !== "assistant" || !isRecord(value.message)) return null;
   // `<synthetic>`: a message Claude Code wrote itself, no model answered it.
@@ -138,9 +165,20 @@ function messagesOf(items: Item[]): ConversationMessage[] {
   type Reply = ConversationMessage & { blocks: unknown[]; isToolStop: boolean };
   const messages: (ConversationMessage | Reply)[] = [];
   let replies = new Map<string, Reply>();
+  // Each subagent's latest report, until its task's end is read.
+  const reports = new Map<string, ReceivedMessage>();
   for (const item of items) {
+    if (item.kind === "task-end") {
+      const report = reports.get(item.taskId);
+      if (report && item.isFailed) report.isFailed = true;
+      reports.delete(item.taskId);
+      continue;
+    }
     if (item.kind === "person") {
-      messages.push({ offset: item.offset, role: "person", at: item.at, parts: item.parts });
+      // A copy: the items are read again with each older chunk.
+      const received = item.received && { ...item.received };
+      if (received && item.taskId !== null) reports.set(item.taskId, received);
+      messages.push({ offset: item.offset, role: "person", at: item.at, parts: item.parts, received });
       replies = new Map();
       continue;
     }
@@ -150,7 +188,7 @@ function messagesOf(items: Item[]): ConversationMessage[] {
       open.isToolStop ||= item.isToolStop;
       continue;
     }
-    const reply: Reply = { offset: item.offset, role: "claude", at: item.at, parts: [], blocks: [...item.blocks], isToolStop: item.isToolStop };
+    const reply: Reply = { offset: item.offset, role: "claude", at: item.at, parts: [], received: null, blocks: [...item.blocks], isToolStop: item.isToolStop };
     replies.set(item.id, reply);
     messages.push(reply);
   }
@@ -158,7 +196,7 @@ function messagesOf(items: Item[]): ConversationMessage[] {
     if (!("blocks" in message)) return [message];
     const { offset, role, at, blocks, isToolStop } = message;
     const parts = claudeParts(blocks, isToolStop);
-    return parts.length > 0 ? [{ offset, role, at, parts }] : [];
+    return parts.length > 0 ? [{ offset, role, at, parts, received: null }] : [];
   });
 }
 
@@ -185,7 +223,9 @@ function linesOf(buffer: Buffer, base: number): Line[] {
 
 // Backwards from `end` in chunks until more than a page of messages is whole (the oldest of them may lack its first
 // lines), or the file's start. A line longer than a chunk widens the next read, so it is read once.
-function readPage(fd: number, end: number): Omit<Conversation, "isAvailable"> {
+function readPage(fd: number, end: number, size: number): Omit<Conversation, "isAvailable"> {
+  // The task of an older page's last report may end after it: those ends, and the reports they may belong to instead.
+  const after = itemsOf(readAt(fd, end, Math.min(size, end + TASK_ENDS_BYTES)), end).filter((i) => i.kind === "task-end" || (i.kind === "person" && i.taskId !== null));
   let pos = end;
   // The bytes [pos, pending end): an unfinished line's head, then whole lines already split.
   let head = Buffer.alloc(0);
@@ -203,7 +243,7 @@ function readPage(fd: number, end: number): Omit<Conversation, "isAvailable"> {
     }
     head = buffer.subarray(0, first);
     items = [...itemsOf(buffer.subarray(first), pos + first), ...items];
-    messages = messagesOf(items);
+    messages = messagesOf([...items, ...after]).filter((m) => m.offset < end);
     if (messages.length > CONVERSATION_PAGE) break;
   }
   if (messages.length <= CONVERSATION_PAGE) return { messages, before: null };
@@ -233,7 +273,8 @@ function attachmentSplitter(dir: string): (message: ConversationMessage) => Conv
     pushText(part.text.slice(last));
     return parts;
   };
-  return (message) => (message.role === "person" ? { ...message, parts: message.parts.flatMap(split) } : message);
+  return (message) =>
+    message.role === "person" ? { ...message, parts: message.parts.flatMap(split), received: message.received && { ...message.received, typed: message.received.typed.flatMap(split) } } : message;
 }
 
 // `attachmentsDir`: Selo Ops' attachments folder, whose references show as files (`session` BR-55); none, they stay text.
@@ -266,7 +307,7 @@ function readTranscript(path: string, { before, from }: ConversationQuery): Omit
       return { messages: messagesOf(itemsOf(readAt(fd, from, size), from)), before: from > 0 ? from : null };
     }
     // The end of the file, minus a line still being written, else the oldest page shown.
-    return readPage(fd, before ?? size);
+    return readPage(fd, before ?? size, size);
   } catch (error) {
     if (error instanceof ValidationError) throw error;
     // locked or gone between the open and the read: unavailable until the next read

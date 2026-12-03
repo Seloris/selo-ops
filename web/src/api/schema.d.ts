@@ -5800,6 +5800,16 @@ export interface components {
             role: "person" | "claude";
             at: string | null;
             parts: components["schemas"]["ConversationPart"][];
+            received: {
+                /** @enum {string} */
+                kind: "report" | "agent" | "session" | "selo-ops";
+                sender: string | null;
+                sessionId: string | null;
+                isFailed: boolean;
+                text: string;
+                frame: string;
+                typed: components["schemas"]["ConversationPart"][];
+            } | null;
         };
         ConversationPart: {
             /** @enum {string} */

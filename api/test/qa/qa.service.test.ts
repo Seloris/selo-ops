@@ -4,7 +4,7 @@ import type { ConversationMessage } from "../../src/features/sessions/sessions.s
 
 // `qa` BR-04, BR-05: the report read from the recette's last message of Claude.
 
-const claude = (text: string, offset = 1): ConversationMessage => ({ offset, role: "claude", at: null, parts: [{ kind: "text", text }] });
+const claude = (text: string, offset = 1): ConversationMessage => ({ offset, role: "claude", at: null, parts: [{ kind: "text", text }], received: null });
 const block = (json: unknown) => `\`\`\`qa-report\n${typeof json === "string" ? json : JSON.stringify(json)}\n\`\`\``;
 const check = (overrides: Record<string, unknown> = {}) => ({ title: "Code promo", verdict: "passed", steps: ["Ouvrir le panier"], expected: "Le code reste", observed: "Le code reste", evidence: "", ...overrides });
 const FOOTER = "---\n## ✅ JOB DONE\n> Recette ciblée du panier terminée.";
@@ -61,7 +61,7 @@ describe("reportOf", () => {
     // Arrange
     const messages: ConversationMessage[] = [
       claude(block({ summary: "OK", checks: [check()] }), 1),
-      { offset: 2, role: "claude", at: null, parts: [{ kind: "tool", name: "Bash", target: "git status" }] },
+      { offset: 2, role: "claude", at: null, parts: [{ kind: "tool", name: "Bash", target: "git status" }], received: null },
     ];
 
     // Act

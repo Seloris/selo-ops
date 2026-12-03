@@ -709,3 +709,33 @@ export function SparkIcon() {
     </svg>
   );
 }
+
+// A subagent's report or message in the conversation (sessions-live FR-162).
+export function SubagentIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M20 5v6a4 4 0 0 1-4 4H5" />
+      <path d="m10 10-5 5 5 5" />
+    </svg>
+  );
+}
+
+// Another session's message in the conversation (sessions-live FR-162).
+export function SendIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M22 2 11 13" />
+      <path d="M22 2 15 22l-4-9-9-4z" />
+    </svg>
+  );
+}
+
+// Several received messages as one line (sessions-live FR-163).
+export function LayersIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="m12 3 9 5-9 5-9-5z" />
+      <path d="m3 13 9 5 9-5" />
+    </svg>
+  );
+}

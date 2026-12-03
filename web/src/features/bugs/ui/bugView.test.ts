@@ -54,7 +54,7 @@ describe("openCount and monitorCount", () => {
 });
 
 describe("bugsNotedIn", () => {
-  const message = (offset: number, role: "person" | "claude", text: string): ConversationMessage => ({ offset, role, at: null, parts: [{ kind: "text", text }] });
+  const message = (offset: number, role: "person" | "claude", text: string): ConversationMessage => ({ offset, role, at: null, parts: [{ kind: "text", text }], received: null });
   const open = bug({ id: "20261117-101500-1" });
   const launched = bug({ id: "20261117-101500-2", status: "launched" });
   const fixed = bug({ id: "20261117-101500-3", status: "fixed" });
@@ -69,7 +69,7 @@ describe("bugsNotedIn", () => {
   });
 
   it("leaves out a fixed or dismissed bug, an id the list does not hold and tool calls", () => {
-    const call: ConversationMessage = { offset: 2, role: "claude", at: null, parts: [{ kind: "tool", name: "Bash", target: "cat 20261117-101500-1.json" }] };
+    const call: ConversationMessage = { offset: 2, role: "claude", at: null, parts: [{ kind: "tool", name: "Bash", target: "cat 20261117-101500-1.json" }], received: null };
     expect(bugsNotedIn([message(1, "claude", "20261117-101500-3 et 20261117-101500-9"), call], [open, fixed])).toEqual(new Map());
   });
 });

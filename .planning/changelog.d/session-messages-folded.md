@@ -1,0 +1,1 @@
+- Modifié — Dans la conversation d'une session, ce que tu n'as pas tapé (rapport d'un sous-agent, message d'une autre session, événements de Selo Ops) n'est plus une carte « Toi » : c'est une ligne discrète, repliée, regroupée quand il y en a plusieurs d'affilée, qui signale un échec et se déplie d'un clic ou au clavier.

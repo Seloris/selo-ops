@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessions live : les messages de sessions repliés</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* skin aurora, recipes, overrides and base of the app; the palettes scoped on .th-light / .th-dark, so that one file shows both whatever the viewer's theme */
+
+:root, .th-light, .th-dark {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+:root, .th-light, .th-dark {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+}
+:root, .th-light {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  color-scheme: light;
+}
+.th-dark {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  color-scheme: dark;
+}
+:root, .th-light, .th-dark {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+:root, .th-light, .th-dark {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+:root, .th-light, .th-dark {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+:root, .th-light, .th-dark {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  --radius-logo: 30%;
+}
+:root, .th-light, .th-dark {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+/* #199's validated mockup: frame, column, header, thread, dock (copied) */
+body { padding: 24px 16px 64px; }
+.intro { max-width: 1280px; margin: 0 auto 28px; display: grid; gap: 8px; }
+.intro h1 { margin: 0; font-family: var(--font-display); font-size: 1.6em; font-weight: 600; }
+.intro p, .intro li { margin: 0; color: var(--text-muted); max-width: 920px; }
+.intro ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.plate { margin: 0 auto 40px; display: grid; gap: 10px; justify-items: start; max-width: 1280px; }
+.plate > h3 { margin: 0; font-size: 1.02em; font-weight: 600; }
+.plate > p { margin: 0; color: var(--text-muted); font-size: 0.9em; max-width: 920px; }
+.frame { position: relative; width: 1280px; max-width: 100%; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); background: var(--bg); background-image: var(--bg-image); overflow: hidden; }
+.frame.phone { width: 360px; height: 740px; display: flex; flex-direction: column; }
+.cap { font-size: 0.85em; color: var(--text-muted); }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.m-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); backdrop-filter: var(--blur); }
+.m-ib { flex: none; display: grid; place-items: center; width: calc(var(--control-h) - 8px); height: calc(var(--control-h) - 8px); padding: 0; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 3px); cursor: pointer; font: inherit; }
+.m-ib:hover { color: var(--text); background: var(--surface-2); }
+.m-ib:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+.m-ib.accent { color: var(--accent); }
+.m-ib.pinned { color: var(--flag); background: color-mix(in srgb, var(--flag) 16%, transparent); }
+.m-ib.pinned svg { fill: currentColor; }
+.m-ib.sm { width: 28px; height: 28px; }
+.m-ib.sm svg { width: 15px; height: 15px; }
+.m-ib.focus { box-shadow: 0 0 0 3px var(--focus); color: var(--text); }
+.m-head { display: grid; gap: 6px; padding: 12px 16px 10px; border-bottom: var(--border-width) solid var(--border); }
+.m-h1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.06em; font-weight: 500; }
+.m-lane { font-family: var(--font-mono); font-size: 0.86em; color: var(--lane-fastlane); }
+.m-lane.free { color: var(--lane-free); }
+.m-lane.pilot { color: var(--lane-pilot); }
+.m-origin { padding: 0 6px; font-size: 0.75em; font-weight: 600; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.m-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 0.82em; color: var(--text-muted); }
+.m-meta .mono { font-family: var(--font-mono); }
+.m-branch { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: 0.95em; }
+.m-branch svg { width: 12px; height: 12px; }
+.m-spacer { flex: 1; }
+.m-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; font: inherit; font-size: 0.88em; font-weight: var(--btn-weight); white-space: nowrap; color: var(--text); background: var(--surface-2); border: var(--border-width) solid var(--btn-border); border-radius: var(--radius-control); box-shadow: var(--shadow-control); cursor: pointer; }
+.m-btn:hover { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+.m-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+.m-btn svg { width: 15px; height: 15px; }
+.m-btn.primary { background: var(--accent); color: var(--accent-text); }
+.m-btn.warn { color: var(--warn); background: var(--warn-soft); }
+.m-btn.ghost { background: transparent; box-shadow: none; border-color: transparent; color: var(--text-muted); }
+.m-btn.ghost:hover { color: var(--text); background: var(--surface-2); }
+.m-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.m-btn.split { padding-right: 8px; border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.m-btn.chev { padding: 0 8px; border-radius: 0 var(--radius-control) var(--radius-control) 0; border-left: var(--border-width) solid color-mix(in srgb, var(--accent-text) 25%, transparent); }
+.m-btn.iconly { width: 32px; padding: 0; justify-content: center; }
+.m-btn.pinned { color: var(--flag); background: color-mix(in srgb, var(--flag) 16%, transparent); }
+.m-btn.pinned svg { fill: currentColor; }
+.m-state { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 22px; padding: 0 10px 0 8px; font-size: 0.82em; font-weight: 600; white-space: nowrap; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); border-radius: var(--radius-pill); }
+.m-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.m-state.ring::before { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.t-warn { --tone: var(--warn); }
+.t-work { --tone: var(--working); }
+.t-done { --tone: var(--done); }
+.t-turn { --tone: var(--done); }
+.t-turn.m-state { background: color-mix(in srgb, var(--done) 7%, transparent); }
+.m-centre { display: flex; flex-direction: column; min-height: 0; }
+.m-thread { flex: 1; min-height: 0; overflow: hidden; padding: 12px 14px 12px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; position: relative; }
+.m-msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); font-size: 0.92em; line-height: 1.45; background: var(--surface); }
+.m-msg.person { background: color-mix(in srgb, var(--hue-conversation) 9%, var(--surface)); border-color: color-mix(in srgb, var(--hue-conversation) 25%, var(--border)); }
+.m-msg.queued { border-style: dashed; }
+.m-msg p { margin: 0; overflow-wrap: anywhere; }
+.m-msg ul { margin: 0; padding-left: 18px; }
+.m-mh { display: flex; align-items: baseline; gap: 8px; font-size: 0.9em; }
+.m-msg.person .m-mh b { color: var(--hue-conversation); }
+.m-muted { color: var(--text-muted); }
+.m-tools { display: flex; flex-direction: column; font-family: var(--font-mono); font-size: 0.84em; color: var(--text-muted); line-height: 1.5; }
+.m-tools b { color: var(--text); font-weight: 600; margin-right: 6px; }
+.m-dock { flex: none; display: grid; gap: 10px; padding: 10px 14px 12px; border-top: var(--border-width) solid var(--border); background: var(--surface); }
+.m-dock.warn { background: color-mix(in srgb, var(--warn) 7%, var(--surface)); border-top-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.m-dock.done { background: color-mix(in srgb, var(--done) 5%, var(--surface)); }
+.m-dockhead { display: flex; align-items: center; gap: 8px; font-size: 0.86em; font-weight: 600; }
+.m-dockhead .ico { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, transparent); }
+.m-dockhead .ico svg { width: 13px; height: 13px; }
+.m-dockhead .m-muted { font-weight: 500; }
+.m-reply { display: grid; gap: 6px; }
+.m-field { position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 6px 6px 6px 12px; min-height: 44px; background: var(--input-bg, var(--surface-2)); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.m-field .ph { flex: 1; align-self: center; font-size: 0.9em; color: var(--text-muted); }
+.m-field .txt { flex: 1; align-self: center; font-size: 0.9em; }
+.m-field .count { align-self: center; font-size: 0.78em; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p-top { display: flex; align-items: center; gap: 6px; padding: 8px 8px 0 6px; }
+.p-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; font-size: 0.95em; }
+.p-sub { display: flex; align-items: center; gap: 6px; padding: 4px 12px 6px 14px; font-size: 0.8em; color: var(--text-muted); min-width: 0; }
+.p-sub .m-state { font-size: 0.95em; }
+.p-tabs { display: flex; border-bottom: var(--border-width) solid var(--border); padding: 0 6px; }
+.p-tabs .m-tab { flex: 1; justify-content: center; padding: 8px 4px 10px; gap: 4px; }
+.frame.phone .m-thread { padding: 10px 10px; }
+.frame.phone .m-msg { padding: 8px 10px; }
+.frame.phone .m-dock { padding: 10px 10px 12px; }
+.frame.phone .m-opts { grid-template-columns: 1fr; }
+.p-body { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+.m-lane.landing { color: var(--lane-landing); }
+.m-branch.base { color: var(--base-checkout); background: var(--base-checkout-soft); border-color: color-mix(in srgb, var(--base-checkout) 35%, transparent); }
+/* ---------- plates of this mockup ---------- */
+.th-light, .th-dark { color: var(--text); }
+.frame { height: auto; border-style: solid; }
+.frame.desk { width: 920px; max-width: none; padding: 12px; }
+.intro { max-width: 1880px; }
+.frame.phone { height: auto; min-height: 0; }
+.m-thread { flex: none; overflow: visible; }
+.pair { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; max-width: 100%; }
+.pair > div { display: grid; gap: 6px; max-width: 100%; min-width: 0; overflow-x: auto; }
+.plate { max-width: 1880px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 480px) { body { padding: 16px 0 40px; } .intro, .plate > h3, .plate > p { padding: 0 12px; } }
+/* FR-161's session chip (SessionRefText.module.css, copied) */
+.chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 0 7px; font: inherit; font-size: 0.9em; line-height: 1.5; white-space: nowrap; color: var(--hue-conversation); background: color-mix(in srgb, var(--hue-conversation) 10%, transparent); border: var(--border-width) solid color-mix(in srgb, var(--hue-conversation) 40%, transparent); border-radius: var(--radius-pill); cursor: pointer; }
+.chip svg.i, .line .chip svg.i { width: 12px; height: 12px; }
+.chip span { overflow: hidden; text-overflow: ellipsis; }
+.chip:hover { background: color-mix(in srgb, var(--hue-conversation) 18%, transparent); }
+.chip:focus-visible { outline: 2px solid var(--hue-conversation); outline-offset: 1px; }
+/* MessageMarkdown.module.css (copied) */
+.md { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
+.md p, .md ul, .md ol, .md h4 { margin: 0; }
+.md h4 { font-family: var(--font-display); font-weight: 600; font-size: 1em; }
+.md ul, .md ol { padding-left: 20px; }
+.md li + li { margin-top: 2px; }
+.md code { padding: 1px 5px; font-family: var(--font-mono); font-size: 0.88em; background: var(--surface-2); border-radius: calc(var(--radius-control) - 5px); }
+.tw { max-width: 100%; overflow-x: auto; }
+.tw table { border-collapse: collapse; font-size: 0.92em; }
+.tw th, .tw td { padding: 5px 10px; text-align: left; white-space: nowrap; border-bottom: var(--border-width) solid var(--border); }
+/* ---------- NEW: a message the person did not type, folded to one line; a hidden checkbox stands for the app's button (aria-expanded) ---------- */
+.relay { position: relative; min-width: 0; font-size: 0.86em; line-height: 1.45; border: var(--border-width) solid transparent; border-radius: var(--radius-control); }
+.relay > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.line { display: flex; align-items: center; gap: 4px 8px; min-width: 0; min-height: 30px; padding: 3px 10px; color: var(--text-muted); border-radius: var(--radius-control); }
+.line label { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.line:hover { background: var(--surface-2); }
+.relay > input:focus-visible + .line { box-shadow: 0 0 0 3px var(--focus); }
+.line svg.i { width: 14px; height: 14px; }
+.relay > input:checked + .line .chev { transform: rotate(90deg); }
+.who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text); }
+.line .rest { flex: 1 1 0; }
+.time { flex: none; font-variant-numeric: tabular-nums; }
+.prev { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fail { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; font-weight: 600; color: var(--land-failed); background: color-mix(in srgb, var(--land-failed) 13%, transparent); border-radius: var(--radius-pill); }
+.line .fail svg.i { width: 12px; height: 12px; }
+.body { display: none; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 4px 12px 10px 32px; font-size: 1.07em; }
+.relay > input:checked ~ .body { display: grid; }
+.relay:has(> input:checked) { background: var(--surface); border-color: var(--border); }
+.relay > input:checked + .line .prev { visibility: hidden; }
+.tech { display: grid; gap: 2px; padding: 6px 0 0; font-size: 0.8em; line-height: 1.45; color: var(--text-muted); border-top: var(--border-width) solid var(--border); overflow-wrap: anywhere; }
+.tech b { font-weight: 600; }
+.tech p { margin: 0; white-space: pre-wrap; }
+.group > .body { gap: 2px; padding: 0 6px 6px 18px; font-size: 1em; }
+.group .relay { font-size: 1em; }
+.frame.phone .line { flex-wrap: wrap; align-content: center; min-height: 44px; padding: 5px 8px; }
+.frame.phone .line .rest { display: contents; }
+.frame.phone .time { margin-left: auto; }
+.frame.phone .prev { flex: 1 0 100%; max-width: 100%; padding-left: 44px; }
+.frame.phone .relay > input:checked + .line .prev { display: none; }
+.frame.phone .first { flex: 0 1 auto; max-width: calc(100% - 50px); }
+.frame.phone .haschip .first { flex: 1 0 calc(100% - 60px); }
+.frame.phone .group > .haschip .first { flex-basis: calc(100% - 110px); }
+.frame.phone .haschip .chip { order: 3; flex: 0 1 auto; max-width: 150px; margin-left: 44px; }
+.frame.phone .haschip .fail { order: 3; margin-left: 44px; }
+.frame.phone .haschip .prev { order: 4; flex: 1 1 0; padding-left: 0; }
+.frame.phone .relay > input:checked + .haschip .chip { max-width: calc(100% - 44px); }
+.frame.phone .body { padding: 2px 10px 10px; }
+.frame.phone .group > .body { padding: 0 2px 4px 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-chevr" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-6 4-12 8"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
+  <symbol id="i-sub" viewBox="0 0 24 24"><path d="M20 5v6a4 4 0 0 1-4 4H5"/><path d="m10 10-5 5 5 5"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8z"/><path d="M10 21h4"/></symbol>
+</svg>
+<header class="intro">
+  <h1>Sessions live : les messages de sessions repliés</h1>
+  <p>Dans le fil, un message que tu n’as pas tapé (rapport d’un sous-agent, message d’une autre session, événements de Selo Ops) n’est plus une grande carte bleue « Toi » : c’est une ligne discrète, repliée, que tu ouvres d’un clic. Les lignes se déplient ici aussi.</p>
+  <p>Dessiné sur la colonne du fil de la refonte « la conversation au centre » (#199). Chaque planche : bureau et téléphone, clair et sombre. Sessions et textes inventés.</p>
+</header>
+<section class="plate"><h3>1 · Repliés, entre des messages ordinaires</h3><p>L’état par défaut : une ligne discrète, sans carte ni bleu. Icône, expéditeur, heure, début du texte utile. Une session que Selo Ops connaît est un lien (la puce de session d’aujourd’hui) ; une session inconnue garde son nom en texte.</p>
+<div class="pair"><div><span class="cap">Bureau, colonne du fil · clair</span><div class="frame desk th-light">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je fais relever par un sous-agent les endroits qui lisent le seuil.</p><div class="m-tools"><span><b>Agent</b>Relever les lecteurs du seuil</span></div></div>
+<div class="relay "><input type="checkbox" id="r1" aria-label="Rapport du sous-agent « runner », déplier"><div class="line"><label class="first" for="r1"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><label class="rest" for="r1"><span class="time">10:14</span><span class="prev">Result: OK, 3 fichiers lus, aucune écriture. Où le seuil est lu : CartSummary.tsx:48 affiche le bouton</span></label></div><div class="body"><div class="md"><p><b>Result:</b> OK, 3 fichiers lus, aucune écriture.</p><h4>Où le seuil est lu</h4><ul><li><code>CartSummary.tsx:48</code> affiche le bouton de paiement</li><li><code>installments.ts:12</code> calcule les trois échéances</li><li><code>payments.service.ts:90</code> refuse un panier sous 100 €</li></ul><div class="tw"><table><tr><th>Panier</th><th>Échéances</th></tr><tr><td>99 €</td><td>aucune</td></tr><tr><td>120 €</td><td>3 × 40 €</td></tr></table></div></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:16</span></div><p>Trois fichiers à toucher. Je commence par le calcul des échéances.</p><div class="m-tools"><span><b>Edit</b>web/src/features/cart/installments.ts</span></div></div>
+<div class="relay "><input type="checkbox" id="r2" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r2"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r2"><span class="time">10:21</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><p>Noté : je passe les montants en centimes pour suivre la facturation.</p></div>
+<div class="relay "><input type="checkbox" id="r3" aria-label="Message de la session « menage-paquets », déplier"><div class="line"><label class="first" for="r3"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session « menage-paquets »</span></label><label class="rest" for="r3"><span class="time">10:26</span><span class="prev">Le paquet de dates passe en version 4, relance l’installation avant tes tests.</span></label></div><div class="body"><div class="md"><p>Le paquet de dates passe en version 4, relance l’installation avant tes tests.</p></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="uds:…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:27</span></div><p>Parfait, continue.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Bureau, colonne du fil · sombre</span><div class="frame desk th-dark">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je fais relever par un sous-agent les endroits qui lisent le seuil.</p><div class="m-tools"><span><b>Agent</b>Relever les lecteurs du seuil</span></div></div>
+<div class="relay "><input type="checkbox" id="r4" aria-label="Rapport du sous-agent « runner », déplier"><div class="line"><label class="first" for="r4"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><label class="rest" for="r4"><span class="time">10:14</span><span class="prev">Result: OK, 3 fichiers lus, aucune écriture. Où le seuil est lu : CartSummary.tsx:48 affiche le bouton</span></label></div><div class="body"><div class="md"><p><b>Result:</b> OK, 3 fichiers lus, aucune écriture.</p><h4>Où le seuil est lu</h4><ul><li><code>CartSummary.tsx:48</code> affiche le bouton de paiement</li><li><code>installments.ts:12</code> calcule les trois échéances</li><li><code>payments.service.ts:90</code> refuse un panier sous 100 €</li></ul><div class="tw"><table><tr><th>Panier</th><th>Échéances</th></tr><tr><td>99 €</td><td>aucune</td></tr><tr><td>120 €</td><td>3 × 40 €</td></tr></table></div></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:16</span></div><p>Trois fichiers à toucher. Je commence par le calcul des échéances.</p><div class="m-tools"><span><b>Edit</b>web/src/features/cart/installments.ts</span></div></div>
+<div class="relay "><input type="checkbox" id="r5" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r5"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r5"><span class="time">10:21</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><p>Noté : je passe les montants en centimes pour suivre la facturation.</p></div>
+<div class="relay "><input type="checkbox" id="r6" aria-label="Message de la session « menage-paquets », déplier"><div class="line"><label class="first" for="r6"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session « menage-paquets »</span></label><label class="rest" for="r6"><span class="time">10:26</span><span class="prev">Le paquet de dates passe en version 4, relance l’installation avant tes tests.</span></label></div><div class="body"><div class="md"><p>Le paquet de dates passe en version 4, relance l’installation avant tes tests.</p></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="uds:…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:27</span></div><p>Parfait, continue.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div><div class="pair"><div><span class="cap">Téléphone 360 px · clair</span><div class="frame phone th-light">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je fais relever par un sous-agent les endroits qui lisent le seuil.</p><div class="m-tools"><span><b>Agent</b>Relever les lecteurs du seuil</span></div></div>
+<div class="relay "><input type="checkbox" id="r7" aria-label="Rapport du sous-agent « runner », déplier"><div class="line"><label class="first" for="r7"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><label class="rest" for="r7"><span class="time">10:14</span><span class="prev">Result: OK, 3 fichiers lus, aucune écriture. Où le seuil est lu : CartSummary.tsx:48 affiche le bouton</span></label></div><div class="body"><div class="md"><p><b>Result:</b> OK, 3 fichiers lus, aucune écriture.</p><h4>Où le seuil est lu</h4><ul><li><code>CartSummary.tsx:48</code> affiche le bouton de paiement</li><li><code>installments.ts:12</code> calcule les trois échéances</li><li><code>payments.service.ts:90</code> refuse un panier sous 100 €</li></ul><div class="tw"><table><tr><th>Panier</th><th>Échéances</th></tr><tr><td>99 €</td><td>aucune</td></tr><tr><td>120 €</td><td>3 × 40 €</td></tr></table></div></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:16</span></div><p>Trois fichiers à toucher. Je commence par le calcul des échéances.</p><div class="m-tools"><span><b>Edit</b>web/src/features/cart/installments.ts</span></div></div>
+<div class="relay "><input type="checkbox" id="r8" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r8"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r8"><span class="time">10:21</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><p>Noté : je passe les montants en centimes pour suivre la facturation.</p></div>
+<div class="relay "><input type="checkbox" id="r9" aria-label="Message de la session « menage-paquets », déplier"><div class="line"><label class="first" for="r9"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session « menage-paquets »</span></label><label class="rest" for="r9"><span class="time">10:26</span><span class="prev">Le paquet de dates passe en version 4, relance l’installation avant tes tests.</span></label></div><div class="body"><div class="md"><p>Le paquet de dates passe en version 4, relance l’installation avant tes tests.</p></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="uds:…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:27</span></div><p>Parfait, continue.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Téléphone 360 px · sombre</span><div class="frame phone th-dark">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je fais relever par un sous-agent les endroits qui lisent le seuil.</p><div class="m-tools"><span><b>Agent</b>Relever les lecteurs du seuil</span></div></div>
+<div class="relay "><input type="checkbox" id="r10" aria-label="Rapport du sous-agent « runner », déplier"><div class="line"><label class="first" for="r10"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><label class="rest" for="r10"><span class="time">10:14</span><span class="prev">Result: OK, 3 fichiers lus, aucune écriture. Où le seuil est lu : CartSummary.tsx:48 affiche le bouton</span></label></div><div class="body"><div class="md"><p><b>Result:</b> OK, 3 fichiers lus, aucune écriture.</p><h4>Où le seuil est lu</h4><ul><li><code>CartSummary.tsx:48</code> affiche le bouton de paiement</li><li><code>installments.ts:12</code> calcule les trois échéances</li><li><code>payments.service.ts:90</code> refuse un panier sous 100 €</li></ul><div class="tw"><table><tr><th>Panier</th><th>Échéances</th></tr><tr><td>99 €</td><td>aucune</td></tr><tr><td>120 €</td><td>3 × 40 €</td></tr></table></div></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:16</span></div><p>Trois fichiers à toucher. Je commence par le calcul des échéances.</p><div class="m-tools"><span><b>Edit</b>web/src/features/cart/installments.ts</span></div></div>
+<div class="relay "><input type="checkbox" id="r11" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r11"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r11"><span class="time">10:21</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><p>Noté : je passe les montants en centimes pour suivre la facturation.</p></div>
+<div class="relay "><input type="checkbox" id="r12" aria-label="Message de la session « menage-paquets », déplier"><div class="line"><label class="first" for="r12"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session « menage-paquets »</span></label><label class="rest" for="r12"><span class="time">10:26</span><span class="prev">Le paquet de dates passe en version 4, relance l’installation avant tes tests.</span></label></div><div class="body"><div class="md"><p>Le paquet de dates passe en version 4, relance l’installation avant tes tests.</p></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="uds:…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:27</span></div><p>Parfait, continue.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div></section>
+<section class="plate"><h3>2 · Dépliés</h3><p>Un clic sur la ligne, ou le clavier, déplie. Le texte entier en Markdown, comme Claude ; le cadre technique dessous, petit et estompé (abrégé ici par « … », entier dans l’application). Un clic sur la puce ouvre la session, sans déplier.</p>
+<div class="pair"><div><span class="cap">Bureau, colonne du fil · clair</span><div class="frame desk th-light">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je fais relever par un sous-agent les endroits qui lisent le seuil.</p><div class="m-tools"><span><b>Agent</b>Relever les lecteurs du seuil</span></div></div>
+<div class="relay "><input type="checkbox" id="r13" checked aria-label="Rapport du sous-agent « runner », déplier"><div class="line"><label class="first" for="r13"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><label class="rest" for="r13"><span class="time">10:14</span><span class="prev">Result: OK, 3 fichiers lus, aucune écriture. Où le seuil est lu : CartSummary.tsx:48 affiche le bouton</span></label></div><div class="body"><div class="md"><p><b>Result:</b> OK, 3 fichiers lus, aucune écriture.</p><h4>Où le seuil est lu</h4><ul><li><code>CartSummary.tsx:48</code> affiche le bouton de paiement</li><li><code>installments.ts:12</code> calcule les trois échéances</li><li><code>payments.service.ts:90</code> refuse un panier sous 100 €</li></ul><div class="tw"><table><tr><th>Panier</th><th>Échéances</th></tr><tr><td>99 €</td><td>aucune</td></tr><tr><td>120 €</td><td>3 × 40 €</td></tr></table></div></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:16</span></div><p>Trois fichiers à toucher. Je commence par le calcul des échéances.</p><div class="m-tools"><span><b>Edit</b>web/src/features/cart/installments.ts</span></div></div>
+<div class="relay "><input type="checkbox" id="r14" checked aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r14"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r14"><span class="time">10:21</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><p>Noté : je passe les montants en centimes pour suivre la facturation.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Bureau, colonne du fil · sombre</span><div class="frame desk th-dark">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je fais relever par un sous-agent les endroits qui lisent le seuil.</p><div class="m-tools"><span><b>Agent</b>Relever les lecteurs du seuil</span></div></div>
+<div class="relay "><input type="checkbox" id="r15" checked aria-label="Rapport du sous-agent « runner », déplier"><div class="line"><label class="first" for="r15"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><label class="rest" for="r15"><span class="time">10:14</span><span class="prev">Result: OK, 3 fichiers lus, aucune écriture. Où le seuil est lu : CartSummary.tsx:48 affiche le bouton</span></label></div><div class="body"><div class="md"><p><b>Result:</b> OK, 3 fichiers lus, aucune écriture.</p><h4>Où le seuil est lu</h4><ul><li><code>CartSummary.tsx:48</code> affiche le bouton de paiement</li><li><code>installments.ts:12</code> calcule les trois échéances</li><li><code>payments.service.ts:90</code> refuse un panier sous 100 €</li></ul><div class="tw"><table><tr><th>Panier</th><th>Échéances</th></tr><tr><td>99 €</td><td>aucune</td></tr><tr><td>120 €</td><td>3 × 40 €</td></tr></table></div></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:16</span></div><p>Trois fichiers à toucher. Je commence par le calcul des échéances.</p><div class="m-tools"><span><b>Edit</b>web/src/features/cart/installments.ts</span></div></div>
+<div class="relay "><input type="checkbox" id="r16" checked aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r16"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r16"><span class="time">10:21</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><p>Noté : je passe les montants en centimes pour suivre la facturation.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div><div class="pair"><div><span class="cap">Téléphone 360 px · clair</span><div class="frame phone th-light">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je fais relever par un sous-agent les endroits qui lisent le seuil.</p><div class="m-tools"><span><b>Agent</b>Relever les lecteurs du seuil</span></div></div>
+<div class="relay "><input type="checkbox" id="r17" checked aria-label="Rapport du sous-agent « runner », déplier"><div class="line"><label class="first" for="r17"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><label class="rest" for="r17"><span class="time">10:14</span><span class="prev">Result: OK, 3 fichiers lus, aucune écriture. Où le seuil est lu : CartSummary.tsx:48 affiche le bouton</span></label></div><div class="body"><div class="md"><p><b>Result:</b> OK, 3 fichiers lus, aucune écriture.</p><h4>Où le seuil est lu</h4><ul><li><code>CartSummary.tsx:48</code> affiche le bouton de paiement</li><li><code>installments.ts:12</code> calcule les trois échéances</li><li><code>payments.service.ts:90</code> refuse un panier sous 100 €</li></ul><div class="tw"><table><tr><th>Panier</th><th>Échéances</th></tr><tr><td>99 €</td><td>aucune</td></tr><tr><td>120 €</td><td>3 × 40 €</td></tr></table></div></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:16</span></div><p>Trois fichiers à toucher. Je commence par le calcul des échéances.</p><div class="m-tools"><span><b>Edit</b>web/src/features/cart/installments.ts</span></div></div>
+<div class="relay "><input type="checkbox" id="r18" checked aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r18"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r18"><span class="time">10:21</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><p>Noté : je passe les montants en centimes pour suivre la facturation.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Téléphone 360 px · sombre</span><div class="frame phone th-dark">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je fais relever par un sous-agent les endroits qui lisent le seuil.</p><div class="m-tools"><span><b>Agent</b>Relever les lecteurs du seuil</span></div></div>
+<div class="relay "><input type="checkbox" id="r19" checked aria-label="Rapport du sous-agent « runner », déplier"><div class="line"><label class="first" for="r19"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><label class="rest" for="r19"><span class="time">10:14</span><span class="prev">Result: OK, 3 fichiers lus, aucune écriture. Où le seuil est lu : CartSummary.tsx:48 affiche le bouton</span></label></div><div class="body"><div class="md"><p><b>Result:</b> OK, 3 fichiers lus, aucune écriture.</p><h4>Où le seuil est lu</h4><ul><li><code>CartSummary.tsx:48</code> affiche le bouton de paiement</li><li><code>installments.ts:12</code> calcule les trois échéances</li><li><code>payments.service.ts:90</code> refuse un panier sous 100 €</li></ul><div class="tw"><table><tr><th>Panier</th><th>Échéances</th></tr><tr><td>99 €</td><td>aucune</td></tr><tr><td>120 €</td><td>3 × 40 €</td></tr></table></div></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:16</span></div><p>Trois fichiers à toucher. Je commence par le calcul des échéances.</p><div class="m-tools"><span><b>Edit</b>web/src/features/cart/installments.ts</span></div></div>
+<div class="relay "><input type="checkbox" id="r20" checked aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r20"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r20"><span class="time">10:21</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><p>Noté : je passe les montants en centimes pour suivre la facturation.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div></section>
+<section class="plate"><h3>3 · Un groupe, replié puis déplié</h3><p>Plusieurs d’affilée, rien entre eux : une seule ligne « 3 messages de sessions », avec leurs expéditeurs, et « 1 échec » s’il y en a un. Dépliée, chaque message reste une ligne qui s’ouvre à son tour (la deuxième l’est ici).</p>
+<div class="pair"><div><span class="cap">Bureau, colonne du fil · clair</span><div class="frame desk th-light">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:28</span></div><p>Je lance les vérifications en parallèle.</p></div>
+<div class="relay group"><input type="checkbox" id="r24" aria-label="3 messages de sessions, déplier"><div class="line haschip"><label class="first" for="r24"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-layers"/></svg><span class="who">3 messages de sessions</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>1 échec</span><label class="rest" for="r24"><span class="time">10:29 – 10:31</span><span class="prev">Explore, Export PDF des factures, runner</span></label></div><div class="body"><div class="relay "><input type="checkbox" id="r21" aria-label="Rapport du sous-agent « Explore », déplier"><div class="line"><label class="first" for="r21"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « Explore »</span></label><label class="rest" for="r21"><span class="time">10:29</span><span class="prev">Le récapitulatif de commande vit dans OrderSummary.tsx, sans test à côté.</span></label></div><div class="body"><div class="md"><p>Le récapitulatif de commande vit dans <code>OrderSummary.tsx</code>, sans test à côté.</p></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r22" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r22"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r22"><span class="time">10:30</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r23" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r23"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r23"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:33</span></div><p>Deux tests à corriger, je m’en occupe.</p></div>
+<span class="cap">Le même groupe, déplié :</span><div class="relay group"><input type="checkbox" id="r28" checked aria-label="3 messages de sessions, déplier"><div class="line haschip"><label class="first" for="r28"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-layers"/></svg><span class="who">3 messages de sessions</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>1 échec</span><label class="rest" for="r28"><span class="time">10:29 – 10:31</span><span class="prev">Explore, Export PDF des factures, runner</span></label></div><div class="body"><div class="relay "><input type="checkbox" id="r25" aria-label="Rapport du sous-agent « Explore », déplier"><div class="line"><label class="first" for="r25"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « Explore »</span></label><label class="rest" for="r25"><span class="time">10:29</span><span class="prev">Le récapitulatif de commande vit dans OrderSummary.tsx, sans test à côté.</span></label></div><div class="body"><div class="md"><p>Le récapitulatif de commande vit dans <code>OrderSummary.tsx</code>, sans test à côté.</p></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r26" checked aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r26"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r26"><span class="time">10:30</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r27" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r27"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r27"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:33</span></div><p>Deux tests à corriger, je m’en occupe.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Bureau, colonne du fil · sombre</span><div class="frame desk th-dark">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:28</span></div><p>Je lance les vérifications en parallèle.</p></div>
+<div class="relay group"><input type="checkbox" id="r32" aria-label="3 messages de sessions, déplier"><div class="line haschip"><label class="first" for="r32"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-layers"/></svg><span class="who">3 messages de sessions</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>1 échec</span><label class="rest" for="r32"><span class="time">10:29 – 10:31</span><span class="prev">Explore, Export PDF des factures, runner</span></label></div><div class="body"><div class="relay "><input type="checkbox" id="r29" aria-label="Rapport du sous-agent « Explore », déplier"><div class="line"><label class="first" for="r29"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « Explore »</span></label><label class="rest" for="r29"><span class="time">10:29</span><span class="prev">Le récapitulatif de commande vit dans OrderSummary.tsx, sans test à côté.</span></label></div><div class="body"><div class="md"><p>Le récapitulatif de commande vit dans <code>OrderSummary.tsx</code>, sans test à côté.</p></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r30" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r30"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r30"><span class="time">10:30</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r31" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r31"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r31"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:33</span></div><p>Deux tests à corriger, je m’en occupe.</p></div>
+<span class="cap">Le même groupe, déplié :</span><div class="relay group"><input type="checkbox" id="r36" checked aria-label="3 messages de sessions, déplier"><div class="line haschip"><label class="first" for="r36"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-layers"/></svg><span class="who">3 messages de sessions</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>1 échec</span><label class="rest" for="r36"><span class="time">10:29 – 10:31</span><span class="prev">Explore, Export PDF des factures, runner</span></label></div><div class="body"><div class="relay "><input type="checkbox" id="r33" aria-label="Rapport du sous-agent « Explore », déplier"><div class="line"><label class="first" for="r33"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « Explore »</span></label><label class="rest" for="r33"><span class="time">10:29</span><span class="prev">Le récapitulatif de commande vit dans OrderSummary.tsx, sans test à côté.</span></label></div><div class="body"><div class="md"><p>Le récapitulatif de commande vit dans <code>OrderSummary.tsx</code>, sans test à côté.</p></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r34" checked aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r34"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r34"><span class="time">10:30</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r35" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r35"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r35"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:33</span></div><p>Deux tests à corriger, je m’en occupe.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div><div class="pair"><div><span class="cap">Téléphone 360 px · clair</span><div class="frame phone th-light">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:28</span></div><p>Je lance les vérifications en parallèle.</p></div>
+<div class="relay group"><input type="checkbox" id="r40" aria-label="3 messages de sessions, déplier"><div class="line haschip"><label class="first" for="r40"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-layers"/></svg><span class="who">3 messages de sessions</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>1 échec</span><label class="rest" for="r40"><span class="time">10:29 – 10:31</span><span class="prev">Explore, Export PDF des factures, runner</span></label></div><div class="body"><div class="relay "><input type="checkbox" id="r37" aria-label="Rapport du sous-agent « Explore », déplier"><div class="line"><label class="first" for="r37"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « Explore »</span></label><label class="rest" for="r37"><span class="time">10:29</span><span class="prev">Le récapitulatif de commande vit dans OrderSummary.tsx, sans test à côté.</span></label></div><div class="body"><div class="md"><p>Le récapitulatif de commande vit dans <code>OrderSummary.tsx</code>, sans test à côté.</p></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r38" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r38"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r38"><span class="time">10:30</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r39" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r39"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r39"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:33</span></div><p>Deux tests à corriger, je m’en occupe.</p></div>
+<span class="cap">Le même groupe, déplié :</span><div class="relay group"><input type="checkbox" id="r44" checked aria-label="3 messages de sessions, déplier"><div class="line haschip"><label class="first" for="r44"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-layers"/></svg><span class="who">3 messages de sessions</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>1 échec</span><label class="rest" for="r44"><span class="time">10:29 – 10:31</span><span class="prev">Explore, Export PDF des factures, runner</span></label></div><div class="body"><div class="relay "><input type="checkbox" id="r41" aria-label="Rapport du sous-agent « Explore », déplier"><div class="line"><label class="first" for="r41"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « Explore »</span></label><label class="rest" for="r41"><span class="time">10:29</span><span class="prev">Le récapitulatif de commande vit dans OrderSummary.tsx, sans test à côté.</span></label></div><div class="body"><div class="md"><p>Le récapitulatif de commande vit dans <code>OrderSummary.tsx</code>, sans test à côté.</p></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r42" checked aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r42"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r42"><span class="time">10:30</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r43" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r43"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r43"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:33</span></div><p>Deux tests à corriger, je m’en occupe.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Téléphone 360 px · sombre</span><div class="frame phone th-dark">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:28</span></div><p>Je lance les vérifications en parallèle.</p></div>
+<div class="relay group"><input type="checkbox" id="r48" aria-label="3 messages de sessions, déplier"><div class="line haschip"><label class="first" for="r48"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-layers"/></svg><span class="who">3 messages de sessions</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>1 échec</span><label class="rest" for="r48"><span class="time">10:29 – 10:31</span><span class="prev">Explore, Export PDF des factures, runner</span></label></div><div class="body"><div class="relay "><input type="checkbox" id="r45" aria-label="Rapport du sous-agent « Explore », déplier"><div class="line"><label class="first" for="r45"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « Explore »</span></label><label class="rest" for="r45"><span class="time">10:29</span><span class="prev">Le récapitulatif de commande vit dans OrderSummary.tsx, sans test à côté.</span></label></div><div class="body"><div class="md"><p>Le récapitulatif de commande vit dans <code>OrderSummary.tsx</code>, sans test à côté.</p></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r46" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r46"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r46"><span class="time">10:30</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r47" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r47"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r47"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:33</span></div><p>Deux tests à corriger, je m’en occupe.</p></div>
+<span class="cap">Le même groupe, déplié :</span><div class="relay group"><input type="checkbox" id="r52" checked aria-label="3 messages de sessions, déplier"><div class="line haschip"><label class="first" for="r52"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-layers"/></svg><span class="who">3 messages de sessions</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>1 échec</span><label class="rest" for="r52"><span class="time">10:29 – 10:31</span><span class="prev">Explore, Export PDF des factures, runner</span></label></div><div class="body"><div class="relay "><input type="checkbox" id="r49" aria-label="Rapport du sous-agent « Explore », déplier"><div class="line"><label class="first" for="r49"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « Explore »</span></label><label class="rest" for="r49"><span class="time">10:29</span><span class="prev">Le récapitulatif de commande vit dans OrderSummary.tsx, sans test à côté.</span></label></div><div class="body"><div class="md"><p>Le récapitulatif de commande vit dans <code>OrderSummary.tsx</code>, sans test à côté.</p></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r50" checked aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r50"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r50"><span class="time">10:30</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="relay "><input type="checkbox" id="r51" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r51"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r51"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:33</span></div><p>Deux tests à corriger, je m’en occupe.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div></section>
+<section class="plate"><h3>4 · Un rapport en échec</h3><p>« Échec » se lit sur la ligne repliée, en corail (la teinte des échecs de merge) : ni ambre ni rose, rien n’y attend ta réponse.</p>
+<div class="pair"><div><span class="cap">Bureau, colonne du fil · clair</span><div class="frame desk th-light">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:30</span></div><p>Je relance les tests du panier.</p><div class="m-tools"><span><b>Agent</b>Tests du panier</span></div></div>
+<div class="relay "><input type="checkbox" id="r53" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r53"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r53"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:32</span></div><p>Le seuil est comparé hors taxes : je corrige.</p></div>
+<span class="cap">Le même, déplié :</span><div class="relay "><input type="checkbox" id="r54" checked aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r54"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r54"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Bureau, colonne du fil · sombre</span><div class="frame desk th-dark">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:30</span></div><p>Je relance les tests du panier.</p><div class="m-tools"><span><b>Agent</b>Tests du panier</span></div></div>
+<div class="relay "><input type="checkbox" id="r55" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r55"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r55"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:32</span></div><p>Le seuil est comparé hors taxes : je corrige.</p></div>
+<span class="cap">Le même, déplié :</span><div class="relay "><input type="checkbox" id="r56" checked aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r56"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r56"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div><div class="pair"><div><span class="cap">Téléphone 360 px · clair</span><div class="frame phone th-light">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:30</span></div><p>Je relance les tests du panier.</p><div class="m-tools"><span><b>Agent</b>Tests du panier</span></div></div>
+<div class="relay "><input type="checkbox" id="r57" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r57"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r57"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:32</span></div><p>Le seuil est comparé hors taxes : je corrige.</p></div>
+<span class="cap">Le même, déplié :</span><div class="relay "><input type="checkbox" id="r58" checked aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r58"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r58"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Téléphone 360 px · sombre</span><div class="frame phone th-dark">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:30</span></div><p>Je relance les tests du panier.</p><div class="m-tools"><span><b>Agent</b>Tests du panier</span></div></div>
+<div class="relay "><input type="checkbox" id="r59" aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r59"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r59"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:32</span></div><p>Le seuil est comparé hors taxes : je corrige.</p></div>
+<span class="cap">Le même, déplié :</span><div class="relay "><input type="checkbox" id="r60" checked aria-label="Rapport du sous-agent « runner », déplier"><div class="line haschip"><label class="first" for="r60"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-sub"/></svg><span class="who">Rapport du sous-agent « runner »</span></label><span class="fail"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg>Échec</span><label class="rest" for="r60"><span class="time">10:31</span><span class="prev">Result: FAILED, 2 tests en échec, 41 réussis. cart.test.ts:64 — seuil à 100 €</span></label></div><div class="body"><div class="md"><p><b>Result:</b> FAILED, 2 tests en échec, 41 réussis.</p><ul><li><code>cart.test.ts:64</code> — seuil à 100 € : attendu 3 échéances, reçu 0</li><li><code>cart.test.ts:71</code> — arrondi : attendu 33,34 €, reçu 33,33 €</li></ul></div><div class="tech"><b>Cadre technique</b><p>[Subagent hand-back] The text below… The report follows:</p><p>&lt;agent-message from="…"&gt; · rappel de Claude Code sur les droits d’un sous-agent…</p></div></div></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div></section>
+<section class="plate"><h3>5 · Les événements de Selo Ops</h3><p>Ce que Selo Ops envoie lui-même à un orchestrateur ou à un agent, replié puis déplié ; les identifiants de sessions y sont des puces, comme ailleurs dans le fil. Les deux dernières lignes : les événements du moniteur de bugs et l’adresse de l’API changée, montrés ici dans le même fil pour la place.</p>
+<div class="pair"><div><span class="cap">Bureau, colonne du fil · clair</span><div class="frame desk th-light">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state ring t-turn">Tour terminé</span><span class="m-lane free">libre</span><span class="m-origin">CLI</span><h4 class="m-title">boulangerie-app/dev</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:58</span></div><p>Lance l’export PDF et la page profil en parallèle.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:59</span></div><p>Les deux sessions sont parties.</p></div>
+<div class="relay "><input type="checkbox" id="r61" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r61"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r61"><span class="time">11:02</span><span class="prev">Child Export PDF des factures · state job-done · Request: Ajoute l’export PDF des factures du mois</span></label></div><div class="body"><div class="md"><ol><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button> · state job-done<br>Request: Ajoute l’export PDF des factures du mois<br>Question: (none)<br>Recap: L’export PDF est en place, avec le logo de la boutique</li><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Refonte de la page profil</span></button> · state awaiting-answer<br>Request: Refais la page profil<br>Question: Garde-t-on la photo en rond ?<br>Recap: (none)</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : du nouveau dans tes sessions enfants</p><p>Selo Ops’ events: the states your child sessions entered, oldest first…</p><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:03</span></div><p>L’export PDF est terminé. La page profil t’attend : garde-t-on la photo en rond ?</p></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">11:05</span></div><p>Oui, en rond.</p></div>
+<span class="cap">Le premier, déplié :</span><div class="relay "><input type="checkbox" id="r62" checked aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r62"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r62"><span class="time">11:02</span><span class="prev">Child Export PDF des factures · state job-done · Request: Ajoute l’export PDF des factures du mois</span></label></div><div class="body"><div class="md"><ol><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button> · state job-done<br>Request: Ajoute l’export PDF des factures du mois<br>Question: (none)<br>Recap: L’export PDF est en place, avec le logo de la boutique</li><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Refonte de la page profil</span></button> · state awaiting-answer<br>Request: Refais la page profil<br>Question: Garde-t-on la photo en rond ?<br>Recap: (none)</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : du nouveau dans tes sessions enfants</p><p>Selo Ops’ events: the states your child sessions entered, oldest first…</p><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:19</span></div><p>Réponse transmise.</p></div>
+<div class="relay "><input type="checkbox" id="r63" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r63"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r63"><span class="time">11:20</span><span class="prev">De nouvelles sessions « Job done » à analyser · Corriger le tri des commandes</span></label></div><div class="body"><div class="md"><ol><li>Corriger le tri des commandes · boulangerie-app<br>Recap: Le tri par date suit le fuseau de la boutique</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : de nouvelles sessions « Job done » à analyser</p><p>Règles du moniteur…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:22</span></div><p>Aucun bug dans cette session.</p></div>
+<div class="relay "><input type="checkbox" id="r64" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r64"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r64"><span class="time">11:34</span><span class="prev">Adresse de l’API changée</span></label></div><div class="body"><div class="md"><p>Adresse de l’API changée</p></div><div class="tech"><b>Cadre technique</b><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Bureau, colonne du fil · sombre</span><div class="frame desk th-dark">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state ring t-turn">Tour terminé</span><span class="m-lane free">libre</span><span class="m-origin">CLI</span><h4 class="m-title">boulangerie-app/dev</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:58</span></div><p>Lance l’export PDF et la page profil en parallèle.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:59</span></div><p>Les deux sessions sont parties.</p></div>
+<div class="relay "><input type="checkbox" id="r65" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r65"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r65"><span class="time">11:02</span><span class="prev">Child Export PDF des factures · state job-done · Request: Ajoute l’export PDF des factures du mois</span></label></div><div class="body"><div class="md"><ol><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button> · state job-done<br>Request: Ajoute l’export PDF des factures du mois<br>Question: (none)<br>Recap: L’export PDF est en place, avec le logo de la boutique</li><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Refonte de la page profil</span></button> · state awaiting-answer<br>Request: Refais la page profil<br>Question: Garde-t-on la photo en rond ?<br>Recap: (none)</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : du nouveau dans tes sessions enfants</p><p>Selo Ops’ events: the states your child sessions entered, oldest first…</p><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:03</span></div><p>L’export PDF est terminé. La page profil t’attend : garde-t-on la photo en rond ?</p></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">11:05</span></div><p>Oui, en rond.</p></div>
+<span class="cap">Le premier, déplié :</span><div class="relay "><input type="checkbox" id="r66" checked aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r66"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r66"><span class="time">11:02</span><span class="prev">Child Export PDF des factures · state job-done · Request: Ajoute l’export PDF des factures du mois</span></label></div><div class="body"><div class="md"><ol><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button> · state job-done<br>Request: Ajoute l’export PDF des factures du mois<br>Question: (none)<br>Recap: L’export PDF est en place, avec le logo de la boutique</li><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Refonte de la page profil</span></button> · state awaiting-answer<br>Request: Refais la page profil<br>Question: Garde-t-on la photo en rond ?<br>Recap: (none)</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : du nouveau dans tes sessions enfants</p><p>Selo Ops’ events: the states your child sessions entered, oldest first…</p><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:19</span></div><p>Réponse transmise.</p></div>
+<div class="relay "><input type="checkbox" id="r67" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r67"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r67"><span class="time">11:20</span><span class="prev">De nouvelles sessions « Job done » à analyser · Corriger le tri des commandes</span></label></div><div class="body"><div class="md"><ol><li>Corriger le tri des commandes · boulangerie-app<br>Recap: Le tri par date suit le fuseau de la boutique</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : de nouvelles sessions « Job done » à analyser</p><p>Règles du moniteur…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:22</span></div><p>Aucun bug dans cette session.</p></div>
+<div class="relay "><input type="checkbox" id="r68" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r68"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r68"><span class="time">11:34</span><span class="prev">Adresse de l’API changée</span></label></div><div class="body"><div class="md"><p>Adresse de l’API changée</p></div><div class="tech"><b>Cadre technique</b><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div><div class="pair"><div><span class="cap">Téléphone 360 px · clair</span><div class="frame phone th-light">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">boulangerie-app/dev</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state ring t-turn">Tour terminé</span><span class="m-lane free">libre</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:58</span></div><p>Lance l’export PDF et la page profil en parallèle.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:59</span></div><p>Les deux sessions sont parties.</p></div>
+<div class="relay "><input type="checkbox" id="r69" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r69"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r69"><span class="time">11:02</span><span class="prev">Child Export PDF des factures · state job-done · Request: Ajoute l’export PDF des factures du mois</span></label></div><div class="body"><div class="md"><ol><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button> · state job-done<br>Request: Ajoute l’export PDF des factures du mois<br>Question: (none)<br>Recap: L’export PDF est en place, avec le logo de la boutique</li><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Refonte de la page profil</span></button> · state awaiting-answer<br>Request: Refais la page profil<br>Question: Garde-t-on la photo en rond ?<br>Recap: (none)</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : du nouveau dans tes sessions enfants</p><p>Selo Ops’ events: the states your child sessions entered, oldest first…</p><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:03</span></div><p>L’export PDF est terminé. La page profil t’attend : garde-t-on la photo en rond ?</p></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">11:05</span></div><p>Oui, en rond.</p></div>
+<span class="cap">Le premier, déplié :</span><div class="relay "><input type="checkbox" id="r70" checked aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r70"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r70"><span class="time">11:02</span><span class="prev">Child Export PDF des factures · state job-done · Request: Ajoute l’export PDF des factures du mois</span></label></div><div class="body"><div class="md"><ol><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button> · state job-done<br>Request: Ajoute l’export PDF des factures du mois<br>Question: (none)<br>Recap: L’export PDF est en place, avec le logo de la boutique</li><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Refonte de la page profil</span></button> · state awaiting-answer<br>Request: Refais la page profil<br>Question: Garde-t-on la photo en rond ?<br>Recap: (none)</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : du nouveau dans tes sessions enfants</p><p>Selo Ops’ events: the states your child sessions entered, oldest first…</p><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:19</span></div><p>Réponse transmise.</p></div>
+<div class="relay "><input type="checkbox" id="r71" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r71"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r71"><span class="time">11:20</span><span class="prev">De nouvelles sessions « Job done » à analyser · Corriger le tri des commandes</span></label></div><div class="body"><div class="md"><ol><li>Corriger le tri des commandes · boulangerie-app<br>Recap: Le tri par date suit le fuseau de la boutique</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : de nouvelles sessions « Job done » à analyser</p><p>Règles du moniteur…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:22</span></div><p>Aucun bug dans cette session.</p></div>
+<div class="relay "><input type="checkbox" id="r72" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r72"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r72"><span class="time">11:34</span><span class="prev">Adresse de l’API changée</span></label></div><div class="body"><div class="md"><p>Adresse de l’API changée</p></div><div class="tech"><b>Cadre technique</b><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Téléphone 360 px · sombre</span><div class="frame phone th-dark">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">boulangerie-app/dev</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state ring t-turn">Tour terminé</span><span class="m-lane free">libre</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:58</span></div><p>Lance l’export PDF et la page profil en parallèle.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:59</span></div><p>Les deux sessions sont parties.</p></div>
+<div class="relay "><input type="checkbox" id="r73" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r73"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r73"><span class="time">11:02</span><span class="prev">Child Export PDF des factures · state job-done · Request: Ajoute l’export PDF des factures du mois</span></label></div><div class="body"><div class="md"><ol><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button> · state job-done<br>Request: Ajoute l’export PDF des factures du mois<br>Question: (none)<br>Recap: L’export PDF est en place, avec le logo de la boutique</li><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Refonte de la page profil</span></button> · state awaiting-answer<br>Request: Refais la page profil<br>Question: Garde-t-on la photo en rond ?<br>Recap: (none)</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : du nouveau dans tes sessions enfants</p><p>Selo Ops’ events: the states your child sessions entered, oldest first…</p><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:03</span></div><p>L’export PDF est terminé. La page profil t’attend : garde-t-on la photo en rond ?</p></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">11:05</span></div><p>Oui, en rond.</p></div>
+<span class="cap">Le premier, déplié :</span><div class="relay "><input type="checkbox" id="r74" checked aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r74"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r74"><span class="time">11:02</span><span class="prev">Child Export PDF des factures · state job-done · Request: Ajoute l’export PDF des factures du mois</span></label></div><div class="body"><div class="md"><ol><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button> · state job-done<br>Request: Ajoute l’export PDF des factures du mois<br>Question: (none)<br>Recap: L’export PDF est en place, avec le logo de la boutique</li><li>Child <button class="chip"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Refonte de la page profil</span></button> · state awaiting-answer<br>Request: Refais la page profil<br>Question: Garde-t-on la photo en rond ?<br>Recap: (none)</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : du nouveau dans tes sessions enfants</p><p>Selo Ops’ events: the states your child sessions entered, oldest first…</p><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:19</span></div><p>Réponse transmise.</p></div>
+<div class="relay "><input type="checkbox" id="r75" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r75"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r75"><span class="time">11:20</span><span class="prev">De nouvelles sessions « Job done » à analyser · Corriger le tri des commandes</span></label></div><div class="body"><div class="md"><ol><li>Corriger le tri des commandes · boulangerie-app<br>Recap: Le tri par date suit le fuseau de la boutique</li></ol></div><div class="tech"><b>Cadre technique</b><p>Selo Ops : de nouvelles sessions « Job done » à analyser</p><p>Règles du moniteur…</p></div></div></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">11:22</span></div><p>Aucun bug dans cette session.</p></div>
+<div class="relay "><input type="checkbox" id="r76" aria-label="Événements de Selo Ops, déplier"><div class="line"><label class="first" for="r76"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span class="who">Événements de Selo Ops</span></label><label class="rest" for="r76"><span class="time">11:34</span><span class="prev">Adresse de l’API changée</span></label></div><div class="body"><div class="md"><p>Adresse de l’API changée</p></div><div class="tech"><b>Cadre technique</b><p>Selo Ops’ API is now at http://127.0.0.1:3900: use this address… · Answer the person in French.</p></div></div></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div></section>
+<section class="plate"><h3>6 · Une partie reçue et une partie tapée dans le même message</h3><p>La partie reçue prend sa ligne repliée ; ce que tu as tapé reste entier, sous « Toi », en bleu.</p>
+<div class="pair"><div><span class="cap">Bureau, colonne du fil · clair</span><div class="frame desk th-light">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:40</span></div><p>Je t’attends sur l’arrondi.</p></div>
+<div class="relay "><input type="checkbox" id="r77" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r77"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r77"><span class="time">10:41</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:41</span></div><p>Tiens compte de ce message, et arrondis toujours la dernière échéance au centime supérieur.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:42</span></div><p>D’accord : 33,33 €, 33,33 € puis 33,34 €.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Bureau, colonne du fil · sombre</span><div class="frame desk th-dark">
+<div class="m-col m-centre"><div class="m-head"><div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-x"/></svg></span></div><div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i " aria-hidden="true"><use href="#i-branch"/></svg>main</span><span>mise à jour à l’instant</span></div></div><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:40</span></div><p>Je t’attends sur l’arrondi.</p></div>
+<div class="relay "><input type="checkbox" id="r78" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r78"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r78"><span class="time">10:41</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:41</span></div><p>Tiens compte de ce message, et arrondis toujours la dernière échéance au centime supérieur.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:42</span></div><p>D’accord : 33,33 €, 33,33 € puis 33,34 €.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div><div class="pair"><div><span class="cap">Téléphone 360 px · clair</span><div class="frame phone th-light">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:40</span></div><p>Je t’attends sur l’arrondi.</p></div>
+<div class="relay "><input type="checkbox" id="r79" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r79"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r79"><span class="time">10:41</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:41</span></div><p>Tiens compte de ce message, et arrondis toujours la dernière échéance au centime supérieur.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:42</span></div><p>D’accord : 33,33 €, 33,33 € puis 33,34 €.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+<div><span class="cap">Téléphone 360 px · sombre</span><div class="frame phone th-dark">
+<div class="p-top"><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i " aria-hidden="true"><use href="#i-more"/></svg></span></div><div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span>boulangerie-app</span></div><div class="p-body"><div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:40</span></div><p>Je t’attends sur l’arrondi.</p></div>
+<div class="relay "><input type="checkbox" id="r80" aria-label="Message de la session, déplier"><div class="line haschip"><label class="first" for="r80"><svg class="i chev" aria-hidden="true"><use href="#i-chevr"/></svg><svg class="i " aria-hidden="true"><use href="#i-send"/></svg><span class="who">Message de la session</span></label><button class="chip" title="Ouvrir la session"><svg class="i " aria-hidden="true"><use href="#i-chat"/></svg><span>Export PDF des factures</span></button><label class="rest" for="r80"><span class="time">10:41</span><span class="prev">Le module de facturation est prêt sur sa branche. Deux choses à savoir : l’échéancier porte maintenant une date par ligne</span></label></div><div class="body"><div class="md"><p>Le module de facturation est prêt sur sa branche. Deux choses à savoir :</p><ul><li>l’échéancier porte maintenant une <b>date par ligne</b> ;</li><li><code>invoice.total</code> est en centimes, plus en euros.</li></ul></div><div class="tech"><b>Cadre technique</b><p>&lt;cross-session-message from="local_…"&gt;</p><p>Rappel de Claude Code sur les droits d’une autre session…</p></div></div></div>
+<div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:41</span></div><p>Tiens compte de ce message, et arrondis toujours la dernière échéance au centime supérieur.</p></div>
+<div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:42</span></div><p>D’accord : 33,33 €, 33,33 € puis 33,34 €.</p></div>
+</div><div class="m-dock"><div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div></div></div></div></div>
+</div></section>
+</body>
+</html>

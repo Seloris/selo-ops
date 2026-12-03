@@ -11,8 +11,8 @@ import { BACKGROUND_KIND, jobIdOf, linkOf, toDesktopLink, toRemoteControlLink, t
 import type { ExportRun, ExportUsage, OpsExportReader, PendingFile, ProjectFile, SessionFile } from "./sessions.export.js";
 import { bugMonitorIdOf, bugMonitorIdsOf, NO_RUN_YET } from "./sessions.bugmonitor.js";
 import { devAgentIdsOf } from "./sessions.devagents.js";
-import { BUG_EVENTS_TITLE } from "./sessions.bugmonitor.js";
-import { AGENT_RESUME_TITLE, API_URL_TITLE, EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema, storeOf } from "./sessions.orchestrators.js";
+import { isSeloOpsPrompt } from "./sessions.bugmonitor.js";
+import { EVENTS_TITLE, RELAYED_STATES, RELAYS_KEY, relaysSchema, storeOf } from "./sessions.orchestrators.js";
 import type { ConversationReader } from "./sessions.conversation.js";
 import type { FileStat, GitDiffReader } from "./sessions.git.js";
 import type { InstalledPluginReader } from "./sessions.plugins.js";
@@ -28,7 +28,7 @@ import { StopError, type SessionStopper } from "./sessions.stopper.js";
 import type { SessionArchive, SessionLaunch, SessionLink, SessionNextLaunch, SessionStop } from "./sessions.table.js";
 import type { WaitAnswer, WaitFiles } from "./sessions.waits.js";
 import { attentionKeysOf, attentionOf, type AttentionReads, type AttentionStore } from "./sessions.attention.js";
-import { closeBlockerSchema, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
+import { closeBlockerSchema, SESSION_DETAIL_ONLY, type CloseBlocker, type ReplyBlock, type Conversation, type ConversationMessage, type ConversationQuery, type FileDiff, type FileSummary, type Project, type ReplyBody, type Session, type SessionRow, type SessionScreen, type SessionsList, type SessionsResponse, type SessionTrails, type SessionWait, type Usage, type WaitAnswerBody } from "./sessions.schema.js";
 
 // The plugin cuts a run's request at this length.
 const REQUEST_LIMIT = 200;
@@ -168,10 +168,7 @@ const mainRunsOf = (file: SessionFile, current: ExportRun) =>
 
 // `session` BR-10: Selo Ops' events prompt, an orchestrator's (BR-42) or the bug monitor's (`bug-monitor` BR-04), is never the
 // session's request: the latest main run whose request is not one gives it, the current run when every run the export keeps is one.
-const isEventsRun = (r: ExportRun) => {
-  const text = cleanRequest(r.request ?? "").text;
-  return text.startsWith(EVENTS_TITLE) || text.startsWith(BUG_EVENTS_TITLE) || text.startsWith(AGENT_RESUME_TITLE) || text.startsWith(API_URL_TITLE);
-};
+const isEventsRun = (r: ExportRun) => isSeloOpsPrompt(cleanRequest(r.request ?? "").text);
 
 const toSubagent = (r: ExportRun) => ({
   type: r.request ?? "",
@@ -861,6 +858,23 @@ export function createSessionService({
     return running && { path: running.transcriptPath, folder: running.folder };
   };
 
+  // sessions-live FR-162: each sender's id as the one session Selo Ops knows behind it: the desktop app's own id
+  // (`local_{uuid}`), else Claude Code's. One several sessions share (a `/clear` keeps the desktop app's) names none.
+  const withSenders = async (messages: ConversationMessage[]): Promise<ConversationMessage[]> => {
+    const senders = new Set(messages.flatMap((m) => m.received?.sessionId ?? []));
+    if (senders.size === 0) return messages;
+    const stored = await links.list();
+    const { sessions: files, deletedSessionIds } = opsExport.read();
+    const { outside } = outsideSessions.read({ exported: await exportedIds(files, deletedSessionIds), now: clock.now().getTime() });
+    const knownIds = new Set([...files.map((s) => s.sessionId), ...outside.map((o) => o.status.sessionId)]);
+    const sessionOf = new Map<string, string>();
+    for (const sender of senders) {
+      const [only, ...others] = [sender, ...stored.filter((l) => l.desktopSessionId === sender).map((l) => l.sessionId)].filter((id) => knownIds.has(id));
+      if (only !== undefined && others.length === 0) sessionOf.set(sender, only);
+    }
+    return messages.map((m) => (m.received?.sessionId == null ? m : { ...m, received: { ...m.received, sessionId: sessionOf.get(m.received.sessionId) ?? null } }));
+  };
+
   const readStores: Record<AttentionStore, ReturnType<typeof storeOf<string[]>>> = {
     stamps: storeOf(appSettings, READ_KEYS.stamps, readWaitsSchema, []),
     proposals: storeOf(appSettings, READ_KEYS.proposals, readWaitsSchema, []),
@@ -1435,7 +1449,7 @@ export function createSessionService({
       const transcript = await transcriptOf(id);
       if (transcript === undefined) throw new NotFoundError("Session", id);
       const page = transcript.path === null ? null : conversations.read(transcript.path, query);
-      return page ? { isAvailable: true, ...page } : { isAvailable: false, messages: [], before: null };
+      return page ? { isAvailable: true, ...page, messages: await withSenders(page.messages) } : { isAvailable: false, messages: [], before: null };
     },
 
     // `session` BR-43: a session's folder and the newest page of its conversation, null when its transcript is unreadable.
