@@ -2,6 +2,12 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.123 — 2026-12-03
+
+- Modifié — Dans Sessions live, les recherches s’affichent imbriquées sous leur ligne « Recherche », avec le retrait et le trait de liaison des sous-sessions de l’agent dev, en Liste, en Cartes et sur téléphone.
+- Modifié — Sessions live met la conversation au centre : ce qui est attendu, l'action suivante et la réponse restent en bas, dans un bloc repliable, sous un en-tête compact ; le panneau de droite se replie en une barre d'icônes, la note ne s'écrit plus (seul « Effacer » reste) et « Renommer » est à portée sur chaque ligne et chaque carte.
+- Modifié — La taille d'un ticket se voit à sa couleur dans le Dashboard Projet, du plus léger (S) au plus lourd (XL), et ses parts de quota se teintent selon leur poids. Les nouvelles estimations suivent le temps réel des agents : S moins de 15 min, M 15 à 30 min, L jusqu'à 1 h, XL au-delà, avec une part hebdomadaire bien plus basse ; les estimations déjà écrites ne changent pas.
+
 ## 0.122 — 2026-12-03
 
 - Corrigé — Un lien d'artefact claude.ai s'ouvre enfin d'un clic : dans une grande fenêtre du navigateur (un nouvel onglet sur téléphone), et dans l'app de bureau dans ton navigateur par défaut, déjà connecté à claude.ai.
