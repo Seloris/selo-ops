@@ -35,8 +35,10 @@ export interface DevLaunchForm {
   noBrowser: boolean;
   // `dev-agent` BR-12: « Sur le checkout », a ticket's launch only, never remembered.
   checkout: boolean;
+  // « Me griller avant »: the business questions asked before any code.
+  grill: boolean;
 }
-export const EMPTY_DEV_LAUNCH: DevLaunchForm = { lane: "agent", mockup: false, model: undefined, singleCommit: false, noBrowser: false, checkout: false };
+export const EMPTY_DEV_LAUNCH: DevLaunchForm = { lane: "agent", mockup: false, model: undefined, singleCommit: false, noBrowser: false, checkout: false, grill: false };
 
 // sessions-live FR-149: a session resumed keeps its model: « Modèle » held, said why.
 export const heldModelReason = (place: DevPlace | undefined): string | null => (place === "here" ? t("workbench.devLaunch.modelHeld") : null);
@@ -52,12 +54,16 @@ export function devLaunchOf(form: DevLaunchForm, defaults: DevLaunchDefaults, pl
     ...(form.singleCommit && !defaults.isSingleCommit ? { singleCommit: true as const } : {}),
     ...(form.noBrowser ? { noBrowser: true as const } : {}),
     ...(form.checkout ? { checkout: true as const } : {}),
+    ...(form.grill ? { grill: true as const } : {}),
   };
   return Object.keys(launch).length === 0 ? undefined : launch;
 }
+
+// In place of the command's own `--questions`, last in it.
+export const GRILL_FLAG = "--questions business";
 
 // The pilot options a launch adds, in pilot's order, as the menu's summary shows them.
 export const devLaunchFlags = (launch: DevLaunch | undefined): string[] =>
   launch === undefined
     ? []
-    : [launch.mockup && "--mockup", launch.lane && `--${launch.lane}`, launch.singleCommit && "--single-commit", launch.noBrowser && "--no-browser"].filter((f) => typeof f === "string");
+    : [launch.mockup && "--mockup", launch.lane && `--${launch.lane}`, launch.singleCommit && "--single-commit", launch.noBrowser && "--no-browser", launch.grill && GRILL_FLAG].filter((f) => typeof f === "string");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "../data/sessionView.ts";
-import { isDevCommand, launchedNextOf, launchedTitle, nextWithOptions, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "./nextLaunched.ts";
+import { isDevCommand, isGrillable, launchedNextOf, launchedTitle, nextWithOptions, relaunchConfirmOf, withLocalNextLaunches, type LocalNextLaunch } from "./nextLaunched.ts";
 
 const NOW = Date.parse("2026-11-17T10:00:00Z");
 const twoMinAgo = new Date(NOW - 120_000).toISOString();
@@ -44,6 +44,12 @@ describe("launchedNextOf with launch options (sessions-live FR-149)", () => {
     expect(launchedNextOf(session({ nextLaunches: [launched] }), "/selo-flow:pilot x --worktree")).toEqual(launched);
     expect(launchedNextOf(session({ nextLaunches: [launched] }), "/selo-flow:pilot y --worktree")).toBeNull();
   });
+
+  it("stays the same command once its `--questions` was replaced", () => {
+    const launched = { command: "/selo-flow:pilot x --worktree --questions business", place: "new" as const, launchedAt: twoMinAgo };
+    expect(launchedNextOf(session({ nextLaunches: [launched] }), "/selo-flow:pilot x --worktree --questions none")).toEqual(launched);
+    expect(launchedNextOf(session({ nextLaunches: [launched] }), "/selo-flow:pilot x --worktree")).toEqual(launched);
+  });
 });
 
 describe("withLocalNextLaunches with launch options (sessions-live FR-149)", () => {
@@ -72,6 +78,28 @@ describe("nextWithOptions (sessions-live FR-149)", () => {
 
   it("appends them when the command has no --worktree, and never repeats one it holds", () => {
     expect(nextWithOptions("/selo-flow:build b.md --single-commit", { singleCommit: true, noBrowser: true })).toBe("/selo-flow:build b.md --single-commit --no-browser");
+  });
+
+  it("puts `--questions business` last, in place of the value the command holds", () => {
+    const grilled = (command: string) => nextWithOptions(command, { grill: true });
+    expect(grilled("/selo-flow:pilot x --worktree")).toBe("/selo-flow:pilot x --worktree --questions business");
+    expect(grilled("/selo-flow:pilot x --worktree due --questions none")).toBe("/selo-flow:pilot x --worktree due --questions business");
+    expect(grilled("/selo-flow:pilot x --questions none --worktree due")).toBe("/selo-flow:pilot x --worktree due --questions business");
+    expect(grilled("/selo-flow:pilot x --questions business")).toBe("/selo-flow:pilot x --questions business");
+    expect(grilled("/selo-flow:pilot x — worktree — autonomous")).toBe("/selo-flow:pilot x — worktree --questions business");
+    expect(nextWithOptions("/selo-flow:pilot x --questions unforeseen", { grill: true, noBrowser: true })).toBe("/selo-flow:pilot x --no-browser --questions business");
+  });
+
+  it("keeps a `--questions` the request itself names", () => {
+    expect(nextWithOptions("/selo-flow:pilot Explain --questions none in the help page --questions none", { grill: true })).toBe("/selo-flow:pilot Explain --questions none in the help page --questions business");
+  });
+
+  it("adds no grill to a command that runs none", () => {
+    for (const command of ["/selo-flow:fastlane fix", "/selo-flow:build b.md --worktree", "/selo-flow:pilot .planning/blueprints/b.md --questions none"]) {
+      expect(isGrillable(command)).toBe(false);
+      expect(nextWithOptions(command, { grill: true })).toBe(command);
+    }
+    expect(isGrillable("/selo-flow:pilot x")).toBe(true);
   });
 
   it("leaves the command as it is without options", () => {

@@ -9,7 +9,7 @@ import type { Session } from "../data/sessionView.ts";
 import { DevLaunchButton } from "../../workbench/ui/DevLaunchButton.tsx";
 import type { DevLaunch, DevLaunchDefaults } from "../../workbench/ui/devLaunch.ts";
 import type { LaunchPlace } from "./launchChoice.ts";
-import { launchedNextOf, launchedTitle, nextWithOptions, type NextLaunch } from "./nextLaunched.ts";
+import { isGrillable, launchedNextOf, launchedTitle, nextWithOptions, type NextLaunch } from "./nextLaunched.ts";
 import { nextCommand } from "./sessionText.ts";
 import styles from "./NextAction.module.css";
 
@@ -140,7 +140,7 @@ export function LaunchButton({
 }
 
 // sessions-live FR-149: the launch button of an « Action suivante » that runs a dev, its menu holding « Modèle », a
-// single commit and no browser: in the detail (`folder` given) FR-66's two places at its top, the default chosen; on a
+// single commit, no browser and the grill: in the detail (`folder` given) FR-66's two places at its top, the default chosen; on a
 // card « Lancer », launched where FR-66 launches by default. Its grey line: the command as it goes, and where.
 export function DevNextButton({
   command,
@@ -166,6 +166,7 @@ export function DevNextButton({
       disabled={isPending}
       defaults={defaults}
       isDetailsOnly
+      grillHeld={isGrillable(command) ? null : t("workbench.devLaunch.grillHeld")}
       place={{
         initial: choice.place,
         ...(isDetail

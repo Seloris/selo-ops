@@ -1,0 +1,1 @@
+- Ajouté — Dans « Réglages du lancement », « Me griller avant » te fait poser les questions métier avant de coder, pour ce lancement seulement : elles arrivent dans la session du dev, qui attend ta réponse dans Sessions live.

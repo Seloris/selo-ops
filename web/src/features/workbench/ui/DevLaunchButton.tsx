@@ -7,12 +7,12 @@ import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Select } from "../../../shared/ui/Select.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
 import { launchModelOf, modelLabel, optionOf, presetModelOptions } from "../../settings/ui/launchModels.ts";
-import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, heldModelReason, type DevLane, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm, type DevPlace } from "./devLaunch.ts";
+import { devLaunchFlags, devLaunchOf, EMPTY_DEV_LAUNCH, GRILL_FLAG, heldModelReason, type DevLane, type DevLaunch, type DevLaunchDefaults, type DevLaunchForm, type DevPlace } from "./devLaunch.ts";
 import styles from "./DevLaunchButton.module.css";
 
 // `workbench` FR-53: a dev launch button made double: its main part launches with the defaults (`launch` undefined), its
-// chevron opens the launch settings of this launch only, reset at each opening. `isDetailsOnly`: Modèle, single commit
-// and no browser alone (an « Action suivante », sessions-live FR-149, whose command holds the lane). `isBlocked`: focusable, its reason
+// chevron opens the launch settings of this launch only, reset at each opening. `isDetailsOnly`: Modèle, single commit,
+// no browser and the grill alone (an « Action suivante », sessions-live FR-149, whose command holds the lane). `isBlocked`: focusable, its reason
 // read (`sessions-live` FR-107), the menu shut; `disabled`: both parts disabled. `place`: an « Action suivante » (sessions-live
 // FR-149), launched where FR-66 says, « Modèle » held in this session.
 export function DevLaunchButton({
@@ -29,6 +29,7 @@ export function DevLaunchButton({
   defaults,
   summary,
   isDetailsOnly = false,
+  grillHeld = null,
   place,
   checkoutBranch,
   onLaunch,
@@ -49,6 +50,8 @@ export function DevLaunchButton({
   // the choices made and the place picked.
   summary: string | ((launch: DevLaunch | undefined, place: DevPlace | undefined) => string);
   isDetailsOnly?: boolean;
+  // Why « Me griller avant » is disabled: an « Action suivante » that runs no grill.
+  grillHeld?: string | null;
   // `initial`: the default place; `choice`: FR-66's two places at the menu's top, the default chosen (the detail).
   place?: { initial: DevPlace; choice?: { hereReason: string | null; items: Record<DevPlace, { label: string; hint: string }>; launchLabels: Record<DevPlace, string> } };
   // `dev-agent` BR-12: a ticket's launch, its project's base branch: offers « Sur le checkout ({branch}) ».
@@ -171,6 +174,11 @@ export function DevLaunchButton({
               <Switch label={t("workbench.devLaunch.noBrowser")} checked={form.noBrowser} onChange={(noBrowser) => set({ noBrowser })} />
               <code className={styles.flag}>--no-browser</code>
               <span className={styles.hint}>{t("workbench.devLaunch.noBrowserHint")}</span>
+            </div>
+            <div className={styles.row}>
+              <Switch label={t("workbench.devLaunch.grill")} checked={form.grill} disabled={grillHeld !== null} onChange={(grill) => set({ grill })} />
+              <code className={styles.flag}>{GRILL_FLAG}</code>
+              <span className={styles.hint}>{grillHeld ?? t("workbench.devLaunch.grillHint")}</span>
             </div>
             {checkoutBranch !== undefined && (
               <div className={styles.row}>

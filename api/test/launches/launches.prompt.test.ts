@@ -92,6 +92,8 @@ describe("devAgentInstructionsOf", () => {
     expect(DEV_AGENT_REMINDER.endsWith("\n\nAnswer the person in French.")).toBe(true);
     expect(devAgentInstructionsOf(place)).toContain("Talk to the person in French");
     expect(DEV_AGENT_REMINDER).toContain("[--mockup] [--fastlane|--blueprint] [--single-commit] [--no-browser] --worktree --questions none");
+    // `dev-agent` BR-03, BR-12: « Me griller avant ».
+    expect(DEV_AGENT_REMINDER).toContain("except when a handed work's launch choices give --questions business: it then replaces --questions none (never both)");
     expect(DEV_AGENT_REMINDER).toContain("never start a landing session");
     expect(DEV_AGENT_REMINDER).not.toContain("answer yes yourself");
     expect(DEV_AGENT_REMINDER).toContain("A work Selo Ops' events say the person handed you");

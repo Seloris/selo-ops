@@ -2392,6 +2392,12 @@
             "enum": [
               true
             ]
+          },
+          "grill": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         },
         "additionalProperties": false

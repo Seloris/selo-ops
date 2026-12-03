@@ -109,6 +109,11 @@ function launchLineOf(launch: DevLaunch | undefined): string | null {
   const parts = [
     ...(options.length === 0 ? [] : [`the options ${options.join(" ")}, in that order${launch.checkout ? "" : " before --worktree"}`]),
     ...(launch.checkout ? ["no --worktree: its command drops --worktree and it starts in the project's checkout (its `root` as {folder}), so that it works directly on the base branch, with no landing entry to wait for"] : []),
+    ...(launch.grill
+      ? [
+          "--questions business in place of --questions none, last in its command, never both: {work} is then the request as the person wrote it, whole, with its context and its references, and you decide none of the business points it leaves open (whatever your rules say of a work stated with its decisions), so that pilot's grill asks the person; those questions are asked in the child's own session through its question tool, and you answer none of them in the person's place",
+        ]
+      : []),
     ...(launch.model === undefined ? [] : [`"model":${JSON.stringify(launch.model)} added to its body`]),
   ];
   return parts.length === 0 ? null : `Launch choices the person made, in place of your own: ${parts.join("; ")}. Choose the rest as your first rule says.`;

@@ -118,6 +118,19 @@ describe("eventsPromptOf", () => {
     expect(prompt).not.toContain("before --worktree");
   });
 
+  it("asks the business questions first in place of `--questions none`, the request left as the person wrote it (`dev-agent` BR-12)", () => {
+    // Act
+    const { prompt } = eventsPromptOf([
+      { work: { request: "Exporte", bugId: null, launch: { mockup: true, grill: true } } },
+      { work: { request: "Corrige", bugId: null, launch: { checkout: true, grill: true } } },
+    ], API);
+
+    // Assert
+    expect(prompt).toContain("the options --mockup, in that order before --worktree; --questions business in place of --questions none, last in its command, never both: {work} is then the request as the person wrote it");
+    expect(prompt).toContain("with no landing entry to wait for; --questions business in place of --questions none");
+    expect(prompt).toContain("you answer none of them in the person's place. Choose the rest as your first rule says.");
+  });
+
   it("cuts each text, so that the worst event still fits alone", () => {
     // Act
     const { prompt, sent } = eventsPromptOf([event({ request: huge("r"), question: huge("q"), recap: huge("c") })], API);

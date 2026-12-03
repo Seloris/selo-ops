@@ -6404,6 +6404,8 @@ export interface components {
             noBrowser?: true;
             /** @enum {boolean} */
             checkout?: true;
+            /** @enum {boolean} */
+            grill?: true;
         };
         /** @enum {string|null} */
         LaunchModel: "opus" | "sonnet" | "haiku" | "fable" | null;
