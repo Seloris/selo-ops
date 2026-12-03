@@ -2,6 +2,12 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.124 — 2026-12-03
+
+- Modifié — Dans une session, la zone de réponse tient en une bande fine : la question n'est plus répétée et le champ grandit avec ton texte, ce qui laisse la place à la conversation. Le mode zen garde sa marge en haut et s'ouvre aussi avec Ctrl+F11, même depuis un champ de texte.
+- Ajouté — Un onglet « Serveurs » montre les serveurs de dev et les services de chaque projet, checkout par checkout : leur état, qui les a lancés et leur journal ; on les démarre, relance ou arrête d'un clic, on reprend ceux lancés depuis un terminal, et « Garder lancé » les relance seuls s'ils plantent. L'onglet compte les serveurs plantés. ([blueprint](blueprints/2026-12-03-servers.md))
+- Modifié — Dans la conversation d'une session, ce que tu n'as pas tapé (rapport d'un sous-agent, message d'une autre session, événements de Selo Ops) n'est plus une carte « Toi » : c'est une ligne discrète, repliée, regroupée quand il y en a plusieurs d'affilée, qui signale un échec et se déplie d'un clic ou au clavier.
+
 ## 0.123 — 2026-12-03
 
 - Modifié — Dans Sessions live, les recherches s’affichent imbriquées sous leur ligne « Recherche », avec le retrait et le trait de liaison des sous-sessions de l’agent dev, en Liste, en Cartes et sur téléphone.
