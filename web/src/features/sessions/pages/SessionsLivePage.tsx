@@ -10,7 +10,7 @@ import { errorText as handOffErrorText } from "../../workbench/ui/workbenchView.
 import { useSessionRecap } from "../../workbench/data/useSessionRecap.ts";
 import { RecapCard } from "../../workbench/ui/RecapCard.tsx";
 import { useTicketsQueries, useTicketsQuery } from "../../workbench/data/useTickets.ts";
-import { mergeHintOf, workViewsOf } from "../ui/landingWorks.ts";
+import { hiddenWorksOf, mergeHintOf, withoutHidden, workViewsOf } from "../ui/landingWorks.ts";
 import { SessionBug, SessionTicket } from "../../workbench/ui/TicketParts.tsx";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
@@ -43,6 +43,7 @@ import {
   isOpen,
   landingLineOf,
   mergeArchiveBatchesOf,
+  matches,
   mergedSessionsOf,
   openCountByProject,
   SUB_SESSIONS_FOLDED_KEY,
@@ -1021,7 +1022,7 @@ export function SessionsLivePage() {
     busyId,
     monitorBugs: monitorCount(bugs.data),
     agents: agentActions,
-    landingWorksOf,
+    landingWorksOf: (s) => landingWorksOf(s).map((w) => ({ ...w, isSelected: w.sessionId !== null && w.sessionId === selectedId && hiddenWorks.get(w.sessionId) === s.id })),
     mergeHintOf: (s) => mergeHintOf(s, sessions),
   };
   // sessions-live FR-161: a session's chip opens it as its row does.
@@ -1056,7 +1057,15 @@ export function SessionsLivePage() {
   // sessions-live FR-91: a card leaves the archived children out, whatever the list shows.
   const isCards = !isList && !isPanelOpen;
   const shownArchivedOf = isCards ? new Set<string>() : archivedShownIds;
-  const grouped = groupSessions(sessions, settings.grouping, filters, projectsById, pinnedIds, shownArchivedOf);
+  // sessions-live FR-128: a project's « Agents » line, folded as the person left it unless an agent waits on the person.
+  const isAgentsFolded = (key: string) => foldedAgents.includes(key) && autoUnfoldOf(agentEntriesOf(key, agentList, sessions), sessions) === null;
+  // sessions-live FR-164: a landing's parent is its dev agent (FR-156), folded itself or with its « Agents » line.
+  const hiddenWorks = hiddenWorksOf(
+    sessions,
+    (s) => matches(s, filters, projectsById),
+    (agent) => foldedIds.has(agent.id) || (settings.grouping === "project" && isAgentsFolded(agent.projectId)),
+  );
+  const grouped = groupSessions(withoutHidden(sessions, hiddenWorks), settings.grouping, filters, projectsById, pinnedIds, shownArchivedOf);
   // The blocks not placed yet keep their pin and urgency order (FR-09).
   const blocks = settings.grouping === "project" ? orderedBy(grouped, (b) => b.key, settings.projectOrder) : grouped;
   const closed = closedSessions(sessions, filters, projectsById, pinnedIds, shownArchivedOf);
@@ -1084,7 +1093,7 @@ export function SessionsLivePage() {
     return {
       entries,
       rows: entries.filter((e) => missing.includes(e.agent)),
-      isFolded: isStoredFolded && auto === null,
+      isFolded: isAgentsFolded(b.key),
       autoName: isStoredFolded && auto !== null ? agentName(projectName(b.key), auto) : null,
       agents: { sessions: b.sessions.slice(0, split), nodes: b.nodes },
       rest: { sessions: b.sessions.slice(split), nodes: b.nodes },

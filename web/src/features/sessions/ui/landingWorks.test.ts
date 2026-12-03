@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FullSession as Session } from "../data/sessionView.ts";
-import { landingTimelineOf, mergeHintOf, workViewsOf, type LandingWork } from "./landingWorks.ts";
+import { hiddenWorksOf, landingTimelineOf, mergeHintOf, withoutHidden, workViewsOf, type LandingWork } from "./landingWorks.ts";
 
 const T0 = "2026-11-27T19:51:00.000Z";
 const at = (minutes: number) => new Date(Date.parse(T0) + minutes * 60_000).toISOString();
@@ -43,6 +43,60 @@ describe("mergeHintOf", () => {
     expect(forB?.landing.id).toBe("train");
     expect(forA).toBeNull();
     expect(ended).toBeNull();
+  });
+});
+
+describe("hiddenWorksOf", () => {
+  const dev = (worktree: string, over: Partial<Session> = {}) => session({ id: `dev-${worktree}`, state: "job-done", attention: null, pendingProposals: 0, ...over });
+  const train = session({ id: "train", parentId: "agent", isLanding: true, landingWorks: [merged("a", 2), work("b", "merging"), work("c", "waiting")] });
+  const all = () => true;
+  const none = () => false;
+
+  it("hides each work of a running landing shown, the merged one included", () => {
+    // Act
+    const hidden = hiddenWorksOf([train, dev("a"), dev("b", { state: "turn-ended" }), dev("c"), dev("other")], all, none);
+    // Assert
+    expect([...hidden]).toEqual([["dev-a", "train"], ["dev-b", "train"], ["dev-c", "train"]]);
+  });
+
+  it("keeps a work that waits on the person, marked read, works again, is closed or archived", () => {
+    // Arrange
+    const read = { kind: "proposals", isRead: true } as unknown as Session["attention"];
+    const works = ["a", "b", "c", "d", "e"].map((w) => work(w, "waiting"));
+    // Act
+    const hidden = hiddenWorksOf(
+      [{ ...train, landingWorks: works }, dev("a", { state: "awaiting-answer" }), dev("b", { attention: read }), dev("c", { state: "working" }), dev("d", { isClosed: true }), dev("e", { isArchived: true })],
+      all,
+      none,
+    );
+    // Assert
+    expect(hidden.size).toBe(0);
+  });
+
+  it("hides nothing for a landing ended, filtered out or under its parent folded, unless that parent is filtered out", () => {
+    // Arrange
+    const list = [session({ id: "agent" }), train, dev("a")];
+    // Act
+    const ended = hiddenWorksOf([{ ...train, state: "job-done" }, dev("a")], all, none);
+    const filteredOut = hiddenWorksOf(list, (s) => s.id !== "train", none);
+    const folded = hiddenWorksOf(list, all, (p) => p.id === "agent");
+    const rootOfItsOwn = hiddenWorksOf(list, (s) => s.id !== "agent", (p) => p.id === "agent");
+    // Assert
+    expect([ended.size, filteredOut.size, folded.size, rootOfItsOwn.size]).toEqual([0, 0, 0, 1]);
+  });
+});
+
+describe("withoutHidden", () => {
+  it("leaves the hidden sessions out and lifts their children to the nearest parent shown", () => {
+    // Arrange
+    const list = [
+      session({ id: "agent", parentId: null }), session({ id: "x", parentId: "agent" }), session({ id: "y", parentId: "x" }),
+      session({ id: "child", parentId: "y" }), session({ id: "old", parentId: "y", isArchived: true }), session({ id: "other", parentId: "agent" }),
+    ];
+    // Act
+    const shown = withoutHidden(list, new Map([["x", "train"], ["y", "train"]]));
+    // Assert
+    expect(shown.map((s) => [s.id, s.parentId])).toEqual([["agent", null], ["child", "agent"], ["old", "y"], ["other", "agent"]]);
   });
 });
 

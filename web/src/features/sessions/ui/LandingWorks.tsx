@@ -80,7 +80,7 @@ export function WorkRows({ works, now, onOpen, depth = 0, isClock = false }: { w
             {body}
           </div>
         ) : (
-          <button key={w.worktree} type="button" className={`${styles.work} ${STEP_CLASS[w.step]}`} title={t("sessions.landingWork.open")} onClick={() => onOpen(session.id)}>
+          <button key={w.worktree} type="button" className={`${styles.work} ${STEP_CLASS[w.step]} ${w.isSelected ? styles.selected : ""}`} aria-current={w.isSelected || undefined} title={t("sessions.landingWork.open")} onClick={() => onOpen(session.id)}>
             {body}
           </button>
         );

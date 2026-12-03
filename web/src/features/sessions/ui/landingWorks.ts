@@ -1,4 +1,4 @@
-import type { FullSession, Session } from "../data/sessionView.ts";
+import { isFinished, isOpen, type FullSession, type Session } from "../data/sessionView.ts";
 import { titleText } from "./sessionText.ts";
 
 export type LandingWork = Session["landingWorks"][number];
@@ -14,6 +14,8 @@ export interface WorkView extends LandingWork {
   ticket: number | null;
   session: Session | null;
   startedAt: string | null;
+  // FR-164: its session is the one open in the centre, its own row hidden by this landing.
+  isSelected?: boolean;
 }
 
 export function workViewsOf(landing: Session, sessions: readonly Session[], ticketOf: (sessionId: string) => Ticket | null): WorkView[] {
@@ -38,6 +40,36 @@ const STILL_LANDING = new Set<LandingStep>(["waiting", "merging", "conflict"]);
 export function mergeHintOf(s: Session, sessions: readonly Session[]): { landing: Session; merged: number; total: number } | null {
   const landing = sessions.find((l) => l.isLanding && !isLandingEnded(l) && l.landingWorks.some((w) => w.sessionId === s.id && STILL_LANDING.has(w.step)));
   return landing === undefined ? null : { landing, merged: mergedCount(landing.landingWorks), total: landing.landingWorks.length };
+}
+
+// sessions-live FR-164: the open sessions whose own row a running landing shown in the list hides (its sub-row stands for
+// them), each with that landing's id; one that waits on the person or works again keeps its row. A landing shows when
+// `matchesView` holds it (the filters, the search), unless its parent does too and `isFolded` (its children hidden).
+export function hiddenWorksOf(sessions: readonly Session[], matchesView: (s: Session) => boolean, isFolded: (parent: Session) => boolean): Map<string, string> {
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const hidden = new Map<string, string>();
+  for (const landing of sessions) {
+    if (!landing.isLanding || landing.isArchived || isLandingEnded(landing) || !matchesView(landing)) continue;
+    const parent = landing.parentId === null ? undefined : byId.get(landing.parentId);
+    if (parent !== undefined && isOpen(parent) && matchesView(parent) && isFolded(parent)) continue;
+    for (const { sessionId } of landing.landingWorks) {
+      const s = sessionId === null ? undefined : byId.get(sessionId);
+      if (s !== undefined && isOpen(s) && isFinished(s) && s.attention === null) hidden.set(s.id, landing.id);
+    }
+  }
+  return hidden;
+}
+
+// sessions-live FR-164: the list without them, their children not archived lifted to the nearest parent not hidden.
+export function withoutHidden(sessions: readonly Session[], hidden: ReadonlyMap<string, string>): Session[] {
+  const parentOf = new Map(sessions.map((s) => [s.id, s.parentId]));
+  const shownParentOf = (s: Session) => {
+    let id = s.parentId;
+    // Bounded, so that a loop of parents (never written by Selo Ops) ends.
+    for (let i = 0; i < hidden.size && id !== null && hidden.has(id); i += 1) id = parentOf.get(id) ?? null;
+    return id;
+  };
+  return sessions.filter((s) => !hidden.has(s.id)).map((s) => (s.isArchived || s.parentId === null || !hidden.has(s.parentId) ? s : { ...s, parentId: shownParentOf(s) }));
 }
 
 // sessions-live FR-158: one event of a landing's timeline, oldest first; `at` null for what is still to come.

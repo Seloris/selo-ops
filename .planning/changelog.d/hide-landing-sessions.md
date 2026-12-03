@@ -1,0 +1,1 @@
+- Modifié — Dans Sessions live, pendant un merge, les sessions dont il merge le travail n'apparaissent plus en double : seule leur ligne sous le merge reste. Celles qui attendent ta réponse ou qui retravaillent gardent leur propre ligne.
