@@ -23,6 +23,7 @@ export function AppHeader({
   phoneUrl,
   version,
   update,
+  serversCrashed,
   isHelpPage,
   onHelp,
   onSettings,
@@ -44,6 +45,8 @@ export function AppHeader({
   version: { version: string; built: string | null };
   // app FR-27: the update offered beside the version, null when none.
   update: ComponentProps<typeof UpdateBadge> | null;
+  // app FR-03: the crashed servers, in the « Serveurs » tab's badge.
+  serversCrashed: number;
   // On the help page itself, « Aide » is its current link, not a popup.
   isHelpPage: boolean;
   onHelp(): void;
@@ -73,6 +76,7 @@ export function AppHeader({
         tabs={[
           { label: t("app.nav.live"), to: "/", end: true },
           { label: t("app.nav.projects"), to: "/projects" },
+          { label: t("app.nav.servers"), to: "/servers", count: serversCrashed, countTitle: t("app.nav.serversCrashed", { count: serversCrashed }) },
           { label: t("app.nav.deliveries"), to: "/deliveries" },
           { label: t("app.nav.stats"), to: "/stats" },
         ]}

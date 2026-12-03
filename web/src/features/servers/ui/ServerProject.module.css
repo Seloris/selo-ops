@@ -1,0 +1,147 @@
+.project {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.count {
+  margin-left: auto;
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.co {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0 2px;
+  border-top: var(--border-width) solid var(--border);
+}
+
+.coHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 2px 4px 6px;
+}
+
+.branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.branch svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  font-size: 0.76em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
+.base {
+  color: var(--base-checkout);
+  background: var(--base-checkout-soft);
+}
+
+.fixed {
+  color: var(--text);
+  box-shadow: inset 0 0 0 var(--border-width) var(--border);
+}
+
+.path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  color: var(--text-muted);
+}
+
+.coActs {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.svcHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 2px;
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  color: var(--text-muted);
+}
+
+.hint {
+  margin-left: auto;
+  font-size: 0.95em;
+}
+
+.empty {
+  margin: 2px 4px 6px;
+  padding: 10px 14px;
+  font-size: 0.9em;
+  color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+.empty b {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+@media (max-width: 640px) {
+  .project {
+    padding: 10px;
+  }
+
+  .coActs {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}

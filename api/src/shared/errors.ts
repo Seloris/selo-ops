@@ -12,6 +12,8 @@ export const problemDetailsSchema = z
     errors: z.record(z.string(), z.array(z.string())).optional(),
     // `session` BR-68: a quota_near refusal's window, its used share in percent and when it resets (an RFC 9457 extension).
     quota: z.object({ window: z.enum(["fiveHour", "sevenDay"]), utilization: z.number(), resetsAt: z.string().nullable() }).optional(),
+    // `servers` FR-09: a port_held refusal's port and the program listening on it (an RFC 9457 extension).
+    held: z.object({ port: z.number().int(), program: z.string().nullable(), pid: z.number().int().nullable() }).optional(),
   })
   .meta({ id: "ProblemDetails" });
 

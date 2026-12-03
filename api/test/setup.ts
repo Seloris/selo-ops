@@ -18,6 +18,8 @@ import type { RunningStatusFile } from "../src/features/sessions/sessions.outsid
 import type { UsageReader } from "../src/features/usage/usage.reader.js";
 import type { UsageQuotas } from "../src/features/usage/usage.schema.js";
 import type { Clock } from "../src/shared/clock.js";
+import type { RunManifest, ServerRunner } from "../src/features/servers/servers.runner.js";
+import type { ListeningProcess, SeenTarget, ServerSystem } from "../src/features/servers/servers.system.js";
 import { rootKeyOf } from "./factories.js";
 
 const EPOCH = "2026-01-01T00:00:00.000Z";
@@ -418,6 +420,82 @@ function createFakeUsageReader() {
   return { reader, reads: () => reads, answer, clear };
 }
 
+// Never the selo plugin nor the machine (`server` BR-02, BR-05): each project's manifest set by the test, each start, stop
+// and kill recorded and answering what the test set (a success by default), the ports answering and their processes set by the test.
+function createFakeServers() {
+  const key = (root: string) => root.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  const manifests = new Map<string, RunManifest>();
+  const starts: { root: string; names: string[] }[] = [];
+  const stops: { root: string; names: string[] }[] = [];
+  const kills: number[] = [];
+  const answering = new Set<number>();
+  let processes: ListeningProcess[] = [];
+  let startOutcome: (root: string, names: string[]) => Promise<void> = () => Promise.resolve();
+  let stopOutcome: (root: string, names: string[]) => Promise<void> = () => Promise.resolve();
+  let seenRunning: (target: SeenTarget) => boolean = () => false;
+  const runner: ServerRunner = {
+    manifest: (root) => {
+      const m = manifests.get(key(root));
+      return m === undefined ? Promise.reject(new Error(`No selo.yaml found from ${root} upwards`)) : Promise.resolve(m);
+    },
+    start: (root, names) => {
+      starts.push({ root, names });
+      return startOutcome(root, names);
+    },
+    stop: (root, names) => {
+      stops.push({ root, names });
+      return stopOutcome(root, names);
+    },
+  };
+  const system: ServerSystem = {
+    answers: (port) => Promise.resolve(answering.has(port)),
+    listeners: (ports) => Promise.resolve(processes.filter((p) => ports.includes(p.port))),
+    killTree: (pid) => {
+      kills.push(pid);
+      for (const p of processes.filter((x) => x.pid === pid)) answering.delete(p.port);
+      processes = processes.filter((x) => x.pid !== pid);
+      return Promise.resolve();
+    },
+    isRunning: (target) => Promise.resolve(seenRunning(target)),
+  };
+  const clear = () => {
+    manifests.clear();
+    starts.length = 0;
+    stops.length = 0;
+    kills.length = 0;
+    answering.clear();
+    processes = [];
+    startOutcome = () => Promise.resolve();
+    stopOutcome = () => Promise.resolve();
+    seenRunning = () => false;
+  };
+  return {
+    runner,
+    system,
+    clear,
+    api: {
+      manifest: (root: string, m: RunManifest) => manifests.set(key(root), m),
+      starts,
+      stops,
+      kills,
+      answer: (port: number) => answering.add(port),
+      listen: (p: ListeningProcess) => {
+        processes.push(p);
+        answering.add(p.port);
+      },
+      answerStart: (next: (root: string, names: string[]) => Promise<void>) => {
+        startOutcome = next;
+      },
+      answerStop: (next: (root: string, names: string[]) => Promise<void>) => {
+        stopOutcome = next;
+      },
+      answerSeen: (next: (target: SeenTarget) => boolean) => {
+        seenRunning = next;
+      },
+    },
+  };
+}
+
 export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false, allowedHosts }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean; allowedHosts?: string[] } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
@@ -440,6 +518,7 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
   const pusher = createFakePusher();
   const transcriber = createFakeTranscriber();
   const usage = createFakeUsageReader();
+  const servers = createFakeServers();
   // A stopped process ends with its status file unless a test says otherwise: the test runner's own pid never ends.
   let processAlive: (pid: number) => boolean = () => false;
   const app = createApp({
@@ -473,6 +552,8 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     apiUrl: API_URL,
     bugMonitor: { root: join(code.dir, BUG_MONITOR_ROOT), bugsDir: bugs.dir },
     attachmentsDir,
+    serverRunner: servers.runner,
+    serverSystem: servers.system,
   });
   const seed = {
     ...ops.seed,
@@ -494,6 +575,7 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     transcriber.clear();
     usage.clear();
     restarter.clear();
+    servers.clear();
     processAlive = () => false;
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
@@ -513,5 +595,5 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     rmSync(attachmentsDir, { recursive: true, force: true });
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), servers: servers.api, serverKeeper: app.serverKeeper, reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

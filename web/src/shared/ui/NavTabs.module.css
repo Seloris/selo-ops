@@ -57,6 +57,23 @@ button.tab:focus-visible {
   justify-content: center;
 }
 
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: -2px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  font-size: 0.78em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-radius: var(--radius-pill);
+}
+
 .tab svg {
   width: 15px;
   height: 15px;

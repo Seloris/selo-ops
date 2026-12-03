@@ -1,0 +1,1250 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serveurs</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+
+/* ---------- mockup frame (not part of the app) ---------- */
+body { padding: 24px 16px 64px; }
+.intro { max-width: 1280px; margin: 0 auto 28px; display: grid; gap: 6px; }
+.intro h1 { margin: 0; font-family: var(--font-display); font-size: 1.6em; font-weight: 600; }
+.intro p { margin: 0; color: var(--text-muted); max-width: 900px; }
+.plate { margin: 0 auto 40px; display: grid; gap: 10px; justify-items: start; max-width: 1280px; }
+.plate > h2 { margin: 0; font-size: 1.02em; font-weight: 600; }
+.plate > p { margin: 0; color: var(--text-muted); font-size: 0.9em; max-width: 900px; }
+.frame { position: relative; width: 1280px; max-width: 100%; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); background: var(--bg); background-image: var(--bg-image); overflow: hidden; }
+.frame.phone { width: 360px; }
+.row-plates { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.row-plates > div { display: grid; gap: 8px; }
+.cap { font-size: 0.85em; color: var(--text-muted); }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- AppHeader / NavTabs / IconButton (copied from the app) ---------- */
+.bar { display: flex; align-items: center; gap: 6px 14px; min-height: 48px; padding: 0 16px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.mark { width: 28px; height: 28px; flex: none; filter: var(--brand-glow); }
+.wordmark { font-family: var(--font-display); font-size: 0.93em; font-weight: 700; letter-spacing: 0.08em; color: var(--text); white-space: nowrap; }
+.suffix { font-weight: 500; color: var(--brand-suffix); }
+.version { font-family: var(--font-mono); font-size: 0.75em; color: var(--text-muted); white-space: nowrap; }
+.slotfill { flex: 1; min-width: 0; }
+.phone .bar { flex-wrap: wrap; padding: 6px 12px; }
+.phone .bar .tabs { order: 1; flex-basis: 100%; }
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tab { display: inline-flex; align-items: center; gap: 8px; height: calc(var(--control-h) - 4px); padding: 0 12px; font-size: 0.93em; font-weight: 500; white-space: nowrap; color: var(--text-muted); background: transparent; border: 0; border-radius: var(--radius-control); font-family: inherit; }
+.tab[aria-current="page"] { font-weight: 600; color: var(--text); background: var(--surface-2); }
+.phone .tab { padding: 0 9px; }
+.iconOnly { padding: 0; width: calc(var(--control-h) - 4px); justify-content: center; }
+.ibtn { flex: none; display: grid; place-items: center; width: calc(var(--control-h) - 8px); height: calc(var(--control-h) - 8px); padding: 0; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 3px); cursor: pointer; }
+.ibtn:hover { color: var(--text); background: var(--surface-2); }
+.ibtn.danger:hover { color: var(--danger); background: var(--danger-soft); }
+.ibtn:disabled { opacity: 0.4; cursor: not-allowed; background: transparent; }
+.trigger { display: inline-flex; align-items: center; gap: 8px; height: calc(var(--control-h) - 4px); padding: 0 12px; font: inherit; font-size: 0.87em; color: var(--text); background: var(--control-bg); border: var(--border-width) solid var(--control-border); border-radius: var(--radius-control); }
+.trigger svg { width: 14px; height: 14px; color: var(--text-muted); }
+/* NEW: the « Serveurs » tab's count of crashed servers, in the danger tone */
+.tcount { min-width: 18px; padding: 0 5px; font-size: 0.8em; font-weight: 600; line-height: 18px; text-align: center; border-radius: 9px; color: var(--danger); background: var(--danger-soft); }
+
+/* ProjectLogo .tile (copied) */
+.tile { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; font-size: 0.7em; font-weight: 700; letter-spacing: 0.02em; line-height: 1; color: #ffffff; background: var(--logo-bg); border-radius: var(--radius-logo); }
+
+/* SessionBits .state and its tones (copied); « Lancé ailleurs » is an outlined neutral tag, no state colour */
+.state { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 22px; padding: 0 9px 0 7px; font-size: 0.8em; font-weight: 600; white-space: nowrap; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); border-radius: var(--radius-pill); justify-self: start; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.tone-run { --tone: var(--done); }
+.tone-start { --tone: var(--working); }
+.tone-start::before { animation: pulse 1.2s ease-in-out infinite; }
+.tone-stop { --tone: var(--text-muted); }
+.tone-stop::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tone); }
+.tone-crash { --tone: var(--danger); }
+.tone-else { --tone: var(--text-muted); background: transparent; box-shadow: inset 0 0 0 var(--border-width) var(--border); }
+.tone-else::before { background: var(--done); }
+@keyframes pulse { 50% { opacity: 0.3; } }
+
+/* ---------- Deliveries page layout (copied: .page .top .sub .content) ---------- */
+.page { display: flex; flex-direction: column; min-width: 0; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 18px 32px 10px; }
+.sub { margin: 0; font-size: 0.93em; color: var(--text-muted); }
+.content { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 1120px; padding: 0 32px 32px; }
+.phone .top { padding: 14px 16px 8px; }
+.phone .content { padding: 0 12px 24px; }
+.title { margin: 0; line-height: 1.02; font-family: var(--font-display); font-size: var(--title-size); font-weight: var(--title-weight); letter-spacing: var(--title-tracking); }
+.phone .title { font-size: 28px; }
+
+/* NEW: the page's summary line */
+.summary { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.88em; color: var(--text-muted); }
+.summary b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.summary .crash b { color: var(--danger); }
+
+/* NEW: a project block (DeliveryDays .project, copied) */
+.project { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+.projectHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font-size: 1em; font-weight: 600; }
+.projectHead .count { margin-left: auto; font-size: 0.82em; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* NEW: a checkout inside a project */
+.co { display: flex; flex-direction: column; gap: 2px; padding: 8px 0 2px; border-top: 1px solid var(--border); }
+.coHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 4px 6px; }
+.branch { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 0.85em; font-weight: 600; }
+.branch svg { width: 14px; height: 14px; color: var(--text-muted); }
+.kind { font-size: 0.8em; color: var(--text-muted); }
+.chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 0.76em; font-weight: 600; border-radius: var(--radius-pill); color: var(--text-muted); background: var(--surface-2); white-space: nowrap; }
+.chip.fixed { gap: 5px; color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 var(--border-width) var(--border); }
+.chip.fixed svg { width: 11px; height: 11px; }
+.svcHead { display: flex; align-items: center; gap: 8px; padding: 8px 4px 2px; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--text-muted); }
+.svcHead .hint { margin-left: auto; font-size: 0.95em; }
+.co.blocked .empty b { display: inline; }
+.co.blocked .empty { margin: 2px 4px 6px; padding: 10px 14px; text-align: left; }
+.chip.base { color: var(--base-checkout); background: var(--base-checkout-soft); }
+.path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 0.75em; color: var(--text-muted); }
+.coActs { margin-left: auto; display: inline-flex; gap: 2px; }
+.lbtn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; font: inherit; font-size: 0.83em; font-weight: 500; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 4px); cursor: pointer; white-space: nowrap; }
+.lbtn:hover { color: var(--text); background: var(--surface-2); }
+.lbtn svg { width: 14px; height: 14px; }
+.lbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.lbtn.accent { color: var(--accent-soft-text); background: var(--accent-soft); font-weight: 600; }
+
+/* NEW: one component's row */
+.srv { display: grid; grid-template-columns: 136px 120px 170px 200px minmax(0, 1fr) auto; align-items: center; column-gap: 14px; row-gap: 6px; padding: 7px 8px; border-radius: calc(var(--radius-control) - 4px); }
+.srv:hover { background: var(--item-bg); }
+.cname { font-weight: 600; font-size: 0.93em; }
+.url { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 0.85em; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.url:hover { text-decoration: underline; }
+.url svg { width: 13px; height: 13px; }
+.url.off { color: var(--text-muted); pointer-events: none; }
+.by { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 0.95em; color: var(--text-muted); }
+.by b { font-weight: 600; color: var(--text); }
+.by a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.by a:hover { text-decoration: underline; }
+.phone .by { display: inline; margin-left: 4px; }
+.phone .by::before { content: "· "; }
+.need { grid-column: 2 / -1; font-size: 0.8em; color: var(--text-muted); font-style: italic; }
+.since { font-size: 0.83em; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; min-width: 0; }
+.mini { display: inline-flex; align-items: center; gap: 7px; font-size: 0.8em; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.mini input { position: relative; flex: none; width: 28px; height: 16px; margin: 0; -webkit-appearance: none; appearance: none; background: var(--surface-2); border: var(--border-width) solid var(--control-border); border-radius: var(--switch-radius); cursor: pointer; }
+.mini input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: var(--switch-radius); background: var(--text-muted); }
+.mini input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.mini input:checked::before { transform: translateX(12px); background: var(--accent-text); }
+.mini input:checked + span { color: var(--text); }
+.self { font-size: 0.8em; color: var(--text-muted); font-style: italic; white-space: nowrap; }
+.acts { display: inline-flex; gap: 2px; justify-self: end; }
+/* the line under a row: why it crashed, what changed, who launched it */
+.note { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 10px; font-size: 0.83em; border-radius: calc(var(--radius-control) - 4px); background: var(--item-bg); border: var(--border-width) solid var(--border); }
+.note.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); }
+.note.crash { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-soft); }
+.note .lead { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.note.warn .lead { color: var(--warn); }
+.note.crash .lead { color: var(--danger); }
+.note code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
+.note .muted { color: var(--text-muted); }
+.note .push { margin-left: auto; display: inline-flex; gap: 4px; }
+.reserved { grid-column: 2 / -1; font-size: 0.83em; color: var(--text-muted); }
+
+.empty { padding: 18px 16px; text-align: center; color: var(--text-muted); font-size: 0.9em; border: var(--border-width) dashed var(--border); border-radius: var(--item-radius); }
+.empty b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+
+/* phone: a component becomes a two-line card */
+.phone .srv { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 9px 6px; border-top: 1px solid var(--border); border-radius: 0; }
+.phone .srv .s-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.phone .srv .s-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.phone .srv .opts { grid-column: 1 / -1; }
+.phone .note { grid-column: 1 / -1; }
+.phone .coHead .coActs { margin-left: 0; flex-basis: 100%; }
+.phone .project { padding: 10px; }
+
+/* NEW: the log panel, a side panel over the page (Dropdown panel recipe), full screen on a phone */
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.logp { position: absolute; top: 0; right: 0; bottom: 0; width: 600px; display: grid; grid-template-rows: auto auto 1fr auto; background: var(--pop-bg); border-left: var(--border-width) solid var(--border); box-shadow: var(--shadow-pop); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.phone .logp { width: auto; left: 0; border-left: 0; }
+.logHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 14px 16px 8px; }
+.logHead h3 { margin: 0; font-family: var(--font-display); font-size: 1.1em; font-weight: 600; }
+.logHead .close { margin-left: auto; }
+.logBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 0 16px 10px; border-bottom: var(--border-width) solid var(--border); font-size: 0.83em; color: var(--text-muted); }
+.logBar .push { margin-left: auto; display: inline-flex; gap: 4px; }
+.log { margin: 0; padding: 10px 16px; overflow: auto; font-family: var(--font-mono); font-size: 0.78em; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.log .t { color: var(--text-muted); }
+.log .e { color: var(--danger); }
+.log .w { color: var(--warn); }
+.log .sys { color: var(--accent); }
+.logFoot { padding: 8px 16px 10px; font-size: 0.78em; color: var(--text-muted); border-top: var(--border-width) solid var(--border); }
+
+/* dialog (recipe), shown open in place */
+.dialog.static { position: absolute; left: 50%; top: 140px; transform: translateX(-50%); display: grid; gap: 8px; width: min(440px, calc(100% - 32px)); }
+.dialog .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 4px 0 0; padding: 10px 12px; font-size: 0.85em; background: var(--item-bg); border: var(--border-width) solid var(--border); border-radius: calc(var(--radius-control) - 4px); }
+.dialog .kv dt { color: var(--text-muted); }
+.dialog .kv dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.dialog .btn { height: calc(var(--control-h) - 4px); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-q" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M9.7 9.6a2.4 2.4 0 0 1 4.6.9c0 1.6-2.3 2-2.3 3.1"/><path d="M12 16.6h.01"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11.5 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v14M6 12l6 6 6-6"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/></symbol>
+</svg>
+
+<header class="intro">
+  <h1>Serveurs — voir et gérer les serveurs de dev de chaque projet</h1>
+  <p>Une page à elle, onglet « Serveurs » entre « Projets » et « Livraisons ». Par projet, puis par checkout (le checkout principal et chaque worktree, avec sa branche et son slot), une ligne par composant du selo.yaml : état, URL cliquable (le port dedans), depuis quand, « Garder lancé », « Relancer sur changement » (seulement pour un composant qui ne se recompile pas seul), puis Journal, Relancer, Arrêter ou Démarrer. Selo Ops lance et tient lui-même les serveurs (mêmes règles que /selo-flow:run : slot, PORT, ordre des besoins) : journal, code de sortie et « Garder lancé » viennent de lui. Chaque serveur dit qui l’a lancé : Selo Ops, une session (son journal et son code de sortie lus aussi) ou un terminal. Un serveur lancé depuis un terminal est l’exception : son port seul, sans journal, avec « Reprendre dans Selo Ops » pour en reprendre la main. Projets fictifs. Thème Sombre (par défaut). Rien ne bouge : le journal « suivi » et les interrupteurs sont figés.</p>
+</header>
+
+<!-- ======================= Plate 1 : desktop, the whole page ======================= -->
+<section class="plate">
+  <h2>Bureau 1280 px · la page, tous les états d’un coup</h2>
+  <p>selo-ops : tout tourne, le même composant sur deux checkouts avec deux ports (slot 0 et slot 2) ; les ports réservés de Selo Ops (3900, 3901) en lecture seule. atelier-web : une API dont le code a changé depuis son démarrage, un front qui démarre, et sur un worktree une API plantée (code 1). Sous chaque « depuis », qui l’a lancé : Selo Ops, une session (lien vers elle) ou un terminal. Les serveurs du worktree servers et l’api plantée d’export-pdf viennent d’une session : journal et code de sortie lus comme les autres. portail-cantine (ports fixes, un checkout à la fois) : deux serveurs lancés depuis un terminal (« Lancé ailleurs », port seul, « Reprendre dans Selo Ops »), un arrêté, son worktree bloqué car les ports sont tenus par develop, ses services (Azurite déclaré dans selo.yaml, avec ses actions ; SQL Server vu seulement). atelier-web : son service Mailpit arrêté alors que l’api en a besoin. atelier-web : sur son worktree, « Garder lancé » a abandonné après 5 échecs sur le web. compta-pme : pas de selo.yaml.</p>
+  <div class="frame">
+    <div class="bar">
+      <span class="brand"><img class="mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjUwOCAzMCAxMzAgMTMwIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PHJlY3QgeD0iNTA4IiB5PSIzMCIgd2lkdGg9IjEzMCIgaGVpZ2h0PSIxMzAiIHJ4PSIzMCIgZmlsbD0iI0VDRkRGNSIvPg0KPGcgc3Ryb2tlPSIjMTBCOTgxIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSI+PHBhdGggZD0iTTU3MyA1OCBMNTczIDQ4Ii8+PHBhdGggZD0iTTU0MCAxMDIgTDUyNiA4OCIvPjxwYXRoIGQ9Ik02MDYgMTAyIEw2MjAgODgiLz48cGF0aCBkPSJNNTYzIDEzNiBMNTYzIDE0OCIvPjxwYXRoIGQ9Ik01ODMgMTM2IEw1ODMgMTQ4Ii8+PC9nPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iNDUiIHI9IjQuNSIgZmlsbD0iIzEwQjk4MSIvPjxjaXJjbGUgY3g9IjUyNCIgY3k9Ijg2IiByPSI0LjUiIGZpbGw9IiMxMEI5ODEiLz48Y2lyY2xlIGN4PSI2MjIiIGN5PSI4NiIgcj0iNC41IiBmaWxsPSIjMTBCOTgxIi8+DQo8cG9seWdvbiBwb2ludHM9IjU3Myw2MCA2MDYsNzkgNjA2LDExNyA1NzMsMTM2IDU0MCwxMTcgNTQwLDc5IiBmaWxsPSIjMDY0RTNCIiBzdHJva2U9IiMwNjRFM0IiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KPGNpcmNsZSBjeD0iNTYxIiBjeT0iOTQiIHI9IjkiIGZpbGw9IiNGRkZGRkYiLz48Y2lyY2xlIGN4PSI1ODUiIGN5PSI5NCIgcj0iOSIgZmlsbD0iI0ZGRkZGRiIvPg0KPGNpcmNsZSBjeD0iNTYyIiBjeT0iOTEiIHI9IjUiIGZpbGw9IiMwMjJDMjIiLz48Y2lyY2xlIGN4PSI1ODYiIGN5PSI5MSIgcj0iNSIgZmlsbD0iIzAyMkMyMiIvPg0KPGVsbGlwc2UgY3g9IjU1MiIgY3k9IjExMSIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjRjQ3MkI2IiBvcGFjaXR5PSIwLjgiLz48ZWxsaXBzZSBjeD0iNTk0IiBjeT0iMTExIiByeD0iNSIgcnk9IjMiIGZpbGw9IiNGNDcyQjYiIG9wYWNpdHk9IjAuOCIvPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iMTEyIiByPSIzLjUiIGZpbGw9IiM2RUU3QjciLz4NCjwvc3ZnPg0K" alt="État des sessions : au repos"><span class="wordmark">SELO <span class="suffix">OPS</span></span><span class="version">v0.123</span></span>
+      <ul class="tabs"><li><span class="tab">Live</span></li><li><span class="tab">Projets</span></li><li><span class="tab" aria-current="page">Serveurs <span class="tcount" title="2 serveurs plantés">2</span></span></li><li><span class="tab">Livraisons</span></li><li><span class="tab">Stats</span></li></ul>
+      <div class="slotfill"></div>
+      <span class="tab iconOnly"><svg class="i"><use href="#i-q"/></svg></span>
+      <span class="ibtn"><svg class="i"><use href="#i-qr"/></svg></span>
+      <span class="trigger"><svg class="i"><use href="#i-bell"/></svg></span>
+      <span class="tab iconOnly"><svg class="i"><use href="#i-gear"/></svg></span>
+      <span class="ibtn"><svg class="i"><use href="#i-sun"/></svg></span>
+    </div>
+    <div class="page">
+      <div class="top">
+        <h1 class="title">Serveurs</h1>
+        <p class="sub">Les serveurs de dev de tes projets, sur cette machine</p>
+      </div>
+      <div class="content">
+        <div class="summary"><span><b>7</b> en marche</span><span><b>1</b> en démarrage</span><span class="crash"><b>2</b> plantés</span><span><b>2</b> par un terminal</span><span><b>3</b> par des sessions</span><span><b>4</b> gardés lancés</span><span><b>3</b> services</span></div>
+        <div class="note" style="grid-column:auto"><span class="lead"><svg class="i"><use href="#i-term"/></svg>2 serveurs lancés depuis un terminal</span><span class="muted">portail-cantine · api, backoffice : seul leur port est vu. Reprends-les pour avoir leur journal et « Garder lancé ».</span></div>
+
+        <!-- selo-ops -->
+        <section class="project">
+          <h2 class="projectHead"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span>selo-ops<span class="count">4 en marche</span></h2>
+          <div class="co">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="chip base">checkout principal</span><span class="chip">slot 0</span><span class="path">C:\dev\selo-ops</span>
+              <span class="coActs"><button class="lbtn"><svg class="i"><use href="#i-restart"/></svg>Tout relancer</button><button class="lbtn"><svg class="i"><use href="#i-stop"/></svg>Tout arrêter</button></span></div>
+            <div class="srv"><span class="state tone-run">En marche</span><span class="cname">api</span><a class="url" href="#">localhost:3000<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 2 h 14<span class="by">par <b>Selo Ops</b></span></span>
+              <span class="opts"><span class="self">Se relance seul (tsx watch)</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Relancer"><svg class="i"><use href="#i-restart"/></svg></button><button class="ibtn danger" title="Arrêter"><svg class="i"><use href="#i-stop"/></svg></button></span></div>
+            <div class="srv"><span class="state tone-run">En marche</span><span class="cname">web</span><a class="url" href="#">localhost:5173<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 2 h 14<span class="by">par <b>Selo Ops</b></span></span>
+              <span class="opts"><label class="mini"><input type="checkbox" checked><span>Garder lancé</span></label><span class="self">Se recompile seul</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Relancer"><svg class="i"><use href="#i-restart"/></svg></button><button class="ibtn danger" title="Arrêter"><svg class="i"><use href="#i-stop"/></svg></button></span></div>
+            <div class="srv"><span class="state tone-run">En marche</span><span class="cname">Selo Ops</span><a class="url" href="#">127.0.0.1:3900<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis ce matin<span class="by">par <b>l’app de bureau</b></span></span>
+              <span class="reserved" style="grid-column:5 / -1"><svg class="i" style="width:13px;height:13px;vertical-align:-2px"><use href="#i-lock"/></svg> L’app de bureau (3900, 3901) : jamais arrêtée ni relancée d’ici. « Redémarrer l’API » est dans son menu.</span></div>
+          </div>
+          <div class="co">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>worktree-servers</span><span class="chip">worktree servers</span><span class="chip">slot 2</span><span class="path">C:\dev\selo-ops\.claude\worktrees\servers</span>
+              <span class="coActs"><button class="lbtn"><svg class="i"><use href="#i-restart"/></svg>Tout relancer</button><button class="lbtn"><svg class="i"><use href="#i-stop"/></svg>Tout arrêter</button></span></div>
+            <div class="srv"><span class="state tone-run">En marche</span><span class="cname">api</span><a class="url" href="#">localhost:3020<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 12 min<span class="by">par <a href="#" title="Ouvrir la session dans Sessions live">Session · Page Serveurs</a></span></span>
+              <span class="opts"><span class="self">Se relance seul (tsx watch)</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Relancer"><svg class="i"><use href="#i-restart"/></svg></button><button class="ibtn danger" title="Arrêter"><svg class="i"><use href="#i-stop"/></svg></button></span></div>
+            <div class="srv"><span class="state tone-run">En marche</span><span class="cname">web</span><a class="url" href="#">localhost:5193<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 12 min<span class="by">par <a href="#" title="Ouvrir la session dans Sessions live">Session · Page Serveurs</a></span></span>
+              <span class="opts"><label class="mini"><input type="checkbox"><span>Garder lancé</span></label><span class="self">Se recompile seul</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Relancer"><svg class="i"><use href="#i-restart"/></svg></button><button class="ibtn danger" title="Arrêter"><svg class="i"><use href="#i-stop"/></svg></button></span></div>
+          </div>
+        </section>
+
+        <!-- atelier-web -->
+        <section class="project">
+          <h2 class="projectHead"><span class="tile" style="--logo-bg:var(--logo-2)">AW</span>atelier-web<span class="count">1 en marche · 1 en démarrage · 2 plantés</span></h2>
+          <div class="co">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="chip base">checkout principal</span><span class="chip">slot 0</span><span class="path">C:\dev\atelier-web</span>
+              <span class="coActs"><button class="lbtn"><svg class="i"><use href="#i-restart"/></svg>Tout relancer</button><button class="lbtn"><svg class="i"><use href="#i-stop"/></svg>Tout arrêter</button></span></div>
+            <div class="srv"><span class="state tone-run">En marche</span><span class="cname">api</span><a class="url" href="#">localhost:8080<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 1 h 03<span class="by">par <b>Selo Ops</b></span></span>
+              <span class="opts"><label class="mini"><input type="checkbox" checked><span>Garder lancé</span></label><label class="mini"><input type="checkbox"><span>Relancer sur changement</span></label></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Relancer"><svg class="i"><use href="#i-restart"/></svg></button><button class="ibtn danger" title="Arrêter"><svg class="i"><use href="#i-stop"/></svg></button></span>
+              <div class="note warn"><span class="lead"><svg class="i"><use href="#i-code"/></svg>Code modifié depuis le démarrage</span><span class="muted">3 fichiers de <code>api/</code> changés il y a 4 min</span><span class="push"><button class="lbtn accent"><svg class="i"><use href="#i-restart"/></svg>Relancer</button></span></div>
+              <span class="need">Mailpit est arrêté : cette api en a besoin (voir Services du projet).</span></div>
+            <div class="srv"><span class="state tone-start">Démarrage…</span><span class="cname">web</span><span class="url off">localhost:5173</span><span class="since">depuis 8 s<span class="by">par <b>Selo Ops</b></span></span>
+              <span class="opts"><label class="mini"><input type="checkbox"><span>Garder lancé</span></label><span class="self">Se recompile seul</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Relancer" disabled><svg class="i"><use href="#i-restart"/></svg></button><button class="ibtn danger" title="Arrêter"><svg class="i"><use href="#i-stop"/></svg></button></span></div>
+          </div>
+          <div class="co">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>fix/export-pdf</span><span class="chip">worktree export-pdf</span><span class="chip">slot 1</span><span class="path">C:\dev\atelier-web\.claude\worktrees\export-pdf</span>
+              <span class="coActs"><button class="lbtn"><svg class="i"><use href="#i-play"/></svg>Tout démarrer</button><button class="lbtn" disabled><svg class="i"><use href="#i-stop"/></svg>Tout arrêter</button></span></div>
+            <div class="srv"><span class="state tone-crash">Planté · code 1</span><span class="cname">api</span><span class="url off">localhost:8090</span><span class="since">à 14:02<span class="by">par <a href="#" title="Ouvrir la session dans Sessions live">Session · Ticket #42 Export PDF des factures</a></span></span>
+              <span class="opts"><label class="mini"><input type="checkbox"><span>Garder lancé</span></label><label class="mini"><input type="checkbox"><span>Relancer sur changement</span></label></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Démarrer"><svg class="i"><use href="#i-play"/></svg></button></span>
+              <div class="note crash"><span class="lead"><svg class="i"><use href="#i-alert"/></svg>Dernière ligne</span><code>Error: Cannot find module './pdf/render.js'</code><span class="push"><button class="lbtn"><svg class="i"><use href="#i-log"/></svg>Voir le journal</button></span></div></div>
+            <div class="srv"><span class="state tone-crash">Planté · code 1</span><span class="cname">web</span><span class="url off">localhost:5183</span><span class="since">à 13:47<span class="by">par <b>Selo Ops</b></span></span>
+              <span class="opts"><label class="mini"><input type="checkbox" checked><span>Garder lancé</span></label><span class="self">Se recompile seul</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Démarrer"><svg class="i"><use href="#i-play"/></svg></button></span>
+              <div class="note warn"><span class="lead"><svg class="i"><use href="#i-alert"/></svg>Garder lancé : abandonné après 5 échecs</span><span class="muted">en 4 min (relances à 2, 5, 15, 30 s) · <code>Cannot find module 'vite'</code></span><span class="push"><button class="lbtn accent"><svg class="i"><use href="#i-restart"/></svg>Réessayer</button><button class="lbtn"><svg class="i"><use href="#i-log"/></svg>Journal</button></span></div></div>
+          </div>
+          <div class="co">
+            <div class="svcHead">Services du projet<span class="hint">déclarés dans selo.yaml · un seul pour tous les checkouts</span></div>
+            <div class="srv"><span class="state tone-stop">Arrêté</span><span class="cname">Mailpit</span><span class="url off">localhost:8025</span><span class="since">arrêté à 11:20<span class="by">par <b>Selo Ops</b></span></span>
+              <span class="opts"><label class="mini"><input type="checkbox"><span>Garder lancé</span></label><span class="self">Utilisé par : api</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Démarrer"><svg class="i"><use href="#i-play"/></svg></button></span></div>
+          </div>
+        </section>
+
+        <!-- portail-cantine -->
+        <section class="project">
+          <h2 class="projectHead"><span class="tile" style="--logo-bg:var(--logo-6)">PC</span>portail-cantine<span class="chip fixed" title="fixed_ports dans selo.yaml : ses serveurs gardent leurs ports, sur un seul checkout à la fois"><svg class="i"><use href="#i-lock"/></svg>Ports fixes · un checkout à la fois</span><span class="count">2 par un terminal · 2 services</span></h2>
+          <div class="co">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>develop</span><span class="chip base">checkout principal</span><span class="chip">tient les ports</span><span class="path">C:\dev\portail-cantine</span>
+              <span class="coActs"><button class="lbtn"><svg class="i"><use href="#i-restart"/></svg>Tout reprendre dans Selo Ops</button></span></div>
+            <div class="srv"><span class="state tone-else">Lancé ailleurs</span><span class="cname">api</span><a class="url" href="#">localhost:7001<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 9 h 40<span class="by">par <b>Terminal</b></span></span>
+              <span class="opts"><label class="mini" title="Après « Reprendre dans Selo Ops »"><input type="checkbox" disabled><span>Garder lancé</span></label><label class="mini" title="Après « Reprendre dans Selo Ops »"><input type="checkbox" disabled><span>Relancer sur changement</span></label></span>
+              <span class="acts"><button class="ibtn" title="Journal indisponible : lancé hors de Selo Ops" disabled><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn danger" title="Arrêter…"><svg class="i"><use href="#i-stop"/></svg></button></span>
+              <div class="note"><span class="lead"><svg class="i"><use href="#i-term"/></svg>Processus</span><code>Portail.Api.exe</code><span class="muted">pid 31072 · <code>src\Portail.Api</code> · hors de selo : seul son port est vu, ni journal ni code de sortie tant qu’il n’est pas repris</span><span class="push"><button class="lbtn accent"><svg class="i"><use href="#i-restart"/></svg>Reprendre dans Selo Ops</button></span></div></div>
+            <div class="srv"><span class="state tone-else">Lancé ailleurs</span><span class="cname">backoffice</span><a class="url" href="#">localhost:4201<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 9 h 38<span class="by">par <b>Terminal</b></span></span>
+              <span class="opts"><label class="mini" title="Après « Reprendre dans Selo Ops »"><input type="checkbox" disabled><span>Garder lancé</span></label><span class="self">Se recompile seul</span></span>
+              <span class="acts"><button class="ibtn" title="Journal indisponible : lancé hors de Selo Ops" disabled><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn danger" title="Arrêter…"><svg class="i"><use href="#i-stop"/></svg></button></span>
+              <div class="note"><span class="lead"><svg class="i"><use href="#i-term"/></svg>Processus</span><code>node … nx serve backoffice</code><span class="muted">pid 3028 · <code>src\Portail.Web</code></span><span class="push"><button class="lbtn accent"><svg class="i"><use href="#i-restart"/></svg>Reprendre dans Selo Ops</button></span></div></div>
+            <div class="srv"><span class="state tone-stop">Arrêté</span><span class="cname">frontoffice</span><span class="url off">localhost:4200</span><span class="since">—</span>
+              <span class="opts"><label class="mini"><input type="checkbox"><span>Garder lancé</span></label><span class="self">Se recompile seul</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Démarrer"><svg class="i"><use href="#i-play"/></svg></button></span></div>
+          </div>
+          <div class="co blocked">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>feat/menus-semaine</span><span class="chip">worktree menus-semaine</span><span class="path">C:\dev\portail-cantine\.claude\worktrees\menus-semaine</span></div>
+            <div class="empty">Ports fixes : un seul checkout à la fois. Les ports sont tenus par <b>develop</b> (api, backoffice). Arrête-les là, puis démarre ici. <button class="lbtn" disabled><svg class="i"><use href="#i-play"/></svg>Tout démarrer</button></div>
+          </div>
+          <div class="co">
+            <div class="svcHead">Services du projet<span class="hint">un seul pour tous les checkouts</span></div>
+            <div class="srv"><span class="state tone-run">En marche</span><span class="cname">Azurite (blob)</span><span class="url off" style="color:var(--text)">127.0.0.1:10000</span><span class="since">depuis 9 h 45<span class="by">par <b>Selo Ops</b></span></span>
+              <span class="opts"><label class="mini"><input type="checkbox" checked><span>Garder lancé</span></label><span class="self">Déclaré dans selo.yaml · utilisé par : api</span></span>
+              <span class="acts"><button class="ibtn" title="Journal"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn" title="Relancer"><svg class="i"><use href="#i-restart"/></svg></button><button class="ibtn danger" title="Arrêter"><svg class="i"><use href="#i-stop"/></svg></button></span></div>
+            <div class="srv"><span class="state tone-run">En marche</span><span class="cname">SQL Server</span><span class="url off" style="color:var(--text)">service Windows</span><span class="since">depuis le démarrage<span class="by">par <b>Windows</b></span></span>
+              <span class="opts"><span class="self">Vu seulement : ni lancé ni arrêté d’ici</span></span><span class="acts"></span>
+              <div class="note"><span class="lead"><svg class="i"><use href="#i-term"/></svg>Service</span><code>MSSQLSERVER</code><span class="muted">ajouté dans les réglages du projet</span></div></div>
+          </div>
+        </section>
+
+        <!-- compta-pme -->
+        <section class="project">
+          <h2 class="projectHead"><span class="tile" style="--logo-bg:var(--logo-7)">CP</span>compta-pme<span class="count">pas de selo.yaml</span></h2>
+          <div class="empty"><b>Selo Ops ne sait pas quoi lancer ici</b>Ce projet n’a pas de selo.yaml avec des commandes « serve ». Ajoute-le avec <span class="mono">/selo-flow:setup</span> dans le projet.</div>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Plate 2 : desktop, log panel ======================= -->
+<section class="plate">
+  <h2>Bureau 1280 px · « Journal » de l’API plantée d’atelier-web (export-pdf)</h2>
+  <p>Un panneau à droite, par-dessus la page : les dernières lignes (500 au plus), en lecture seule, aucun champ de saisie. « Suivre » colle au bas tant que le serveur tourne ; remonter le décroche, « Aller en bas » le raccroche. Les lignes en vert sont celles de Selo Ops (démarrage, arrêt, code de sortie). Échap ou la croix ferment.</p>
+  <div class="frame" style="height:620px">
+    <div class="page" style="filter:blur(1px)"><div class="top"><h1 class="title">Serveurs</h1></div><div class="content"><section class="project" style="height:420px"></section></div></div>
+    <div class="scrim"></div>
+    <aside class="logp">
+      <div class="logHead"><h3>Journal · api</h3><span class="state tone-crash">Planté · code 1</span><span class="kind">atelier-web · <span class="mono">fix/export-pdf</span> · slot 1</span><button class="ibtn close" title="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <div class="logBar"><span><span class="mono">npm start</span> dans <span class="mono">api/</span></span><span>port 8090</span><span class="push"><label class="mini"><input type="checkbox" checked disabled><span>Suivre</span></label><button class="lbtn"><svg class="i"><use href="#i-copy"/></svg>Copier</button><button class="lbtn"><svg class="i"><use href="#i-play"/></svg>Démarrer</button></span></div>
+<pre class="log"><span class="t">13:58:41</span> <span class="sys">— Démarré par Selo Ops (slot 1, PORT=8090)</span>
+<span class="t">13:58:42</span> &gt; atelier-api@1.4.0 start
+<span class="t">13:58:42</span> &gt; node src/server.js
+<span class="t">13:58:43</span> [db] migrations: 0 en attente
+<span class="t">13:58:43</span> listening on http://localhost:8090
+<span class="t">14:01:12</span> GET /v1/invoices 200 14ms
+<span class="t">14:01:58</span> GET /v1/invoices/2291/pdf 200 212ms
+<span class="t">14:02:07</span> GET /v1/invoices/2292/pdf?format=a5
+<span class="t">14:02:07</span> <span class="e">node:internal/modules/cjs/loader:1228</span>
+<span class="t">14:02:07</span> <span class="e">  throw err;</span>
+<span class="t">14:02:07</span> <span class="e">Error: Cannot find module './pdf/render.js'</span>
+<span class="t">14:02:07</span> <span class="e">Require stack:</span>
+<span class="t">14:02:07</span> <span class="e">- C:\dev\atelier-web\.claude\worktrees\export-pdf\api\src\routes\invoices.js</span>
+<span class="t">14:02:07</span> <span class="e">    at Module._resolveFilename (node:internal/modules/cjs/loader:1225:15)</span>
+<span class="t">14:02:07</span> <span class="sys">— Planté, code de sortie 1</span></pre>
+      <div class="logFoot">Gardé sur cette machine seulement, 2 Mo par composant au plus.</div>
+    </aside>
+  </div>
+</section>
+
+<!-- ======================= Plate 3 : desktop, confirm stop of a server launched elsewhere ======================= -->
+<section class="plate">
+  <h2>Bureau 1280 px · « Arrêter… » un serveur lancé ailleurs</h2>
+  <p>Seulement quand Selo Ops est sûr du projet : le port est celui du selo.yaml et le programme qui l’écoute vient du dossier du checkout. Un serveur que Selo Ops a lancé s’arrête sans question ; un serveur lancé par une session demande une confirmation qui nomme la session (« elle peut encore s’en servir »), sans « Reprendre » : il a déjà son journal, et « Garder lancé » s’y allume directement. « Reprendre dans Selo Ops » pose la même question (bouton « Arrêter et reprendre »), puis le relance par Selo Ops sur le même port : journal, code de sortie et « Garder lancé » disponibles ensuite.</p>
+  <div class="frame" style="height:440px">
+    <div class="page" style="filter:blur(1px)"><div class="top"><h1 class="title">Serveurs</h1></div><div class="content"><section class="project" style="height:300px"></section></div></div>
+    <div class="scrim"></div>
+    <div class="dialog static">
+      <h2>Arrêter l’api de portail-cantine ?</h2>
+      <p>Ce serveur a été lancé hors de Selo Ops (un terminal, une session). Le processus sera arrêté ; sa fenêtre de terminal reste ouverte.</p>
+      <dl class="kv"><dt>Processus</dt><dd>Portail.Api.exe · pid 31072</dd><dt>Dossier</dt><dd>C:\dev\portail-cantine\src\Portail.Api</dd><dt>Port</dt><dd>7001</dd></dl>
+      <div class="actions"><button class="btn btn-quiet">Annuler</button><button class="btn btn-danger">Arrêter Portail.Api.exe</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Plate 4 : phone ======================= -->
+<section class="plate">
+  <h2>Téléphone 360 px · la même page</h2>
+  <p>Chaque composant devient une petite carte : état et nom, puis URL et depuis quand, puis les interrupteurs, les actions à droite. Les actions d’un checkout passent sous son titre. À gauche le haut de la page, à droite la suite en défilant.</p>
+  <div class="row-plates">
+    <div><span class="cap">Haut de page</span>
+    <div class="frame phone">
+      <div class="bar">
+        <span class="brand"><img class="mark" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjUwOCAzMCAxMzAgMTMwIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PHJlY3QgeD0iNTA4IiB5PSIzMCIgd2lkdGg9IjEzMCIgaGVpZ2h0PSIxMzAiIHJ4PSIzMCIgZmlsbD0iI0VDRkRGNSIvPg0KPGcgc3Ryb2tlPSIjMTBCOTgxIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSI+PHBhdGggZD0iTTU3MyA1OCBMNTczIDQ4Ii8+PHBhdGggZD0iTTU0MCAxMDIgTDUyNiA4OCIvPjxwYXRoIGQ9Ik02MDYgMTAyIEw2MjAgODgiLz48cGF0aCBkPSJNNTYzIDEzNiBMNTYzIDE0OCIvPjxwYXRoIGQ9Ik01ODMgMTM2IEw1ODMgMTQ4Ii8+PC9nPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iNDUiIHI9IjQuNSIgZmlsbD0iIzEwQjk4MSIvPjxjaXJjbGUgY3g9IjUyNCIgY3k9Ijg2IiByPSI0LjUiIGZpbGw9IiMxMEI5ODEiLz48Y2lyY2xlIGN4PSI2MjIiIGN5PSI4NiIgcj0iNC41IiBmaWxsPSIjMTBCOTgxIi8+DQo8cG9seWdvbiBwb2ludHM9IjU3Myw2MCA2MDYsNzkgNjA2LDExNyA1NzMsMTM2IDU0MCwxMTcgNTQwLDc5IiBmaWxsPSIjMDY0RTNCIiBzdHJva2U9IiMwNjRFM0IiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPg0KPGNpcmNsZSBjeD0iNTYxIiBjeT0iOTQiIHI9IjkiIGZpbGw9IiNGRkZGRkYiLz48Y2lyY2xlIGN4PSI1ODUiIGN5PSI5NCIgcj0iOSIgZmlsbD0iI0ZGRkZGRiIvPg0KPGNpcmNsZSBjeD0iNTYyIiBjeT0iOTEiIHI9IjUiIGZpbGw9IiMwMjJDMjIiLz48Y2lyY2xlIGN4PSI1ODYiIGN5PSI5MSIgcj0iNSIgZmlsbD0iIzAyMkMyMiIvPg0KPGVsbGlwc2UgY3g9IjU1MiIgY3k9IjExMSIgcng9IjUiIHJ5PSIzIiBmaWxsPSIjRjQ3MkI2IiBvcGFjaXR5PSIwLjgiLz48ZWxsaXBzZSBjeD0iNTk0IiBjeT0iMTExIiByeD0iNSIgcnk9IjMiIGZpbGw9IiNGNDcyQjYiIG9wYWNpdHk9IjAuOCIvPg0KPGNpcmNsZSBjeD0iNTczIiBjeT0iMTEyIiByPSIzLjUiIGZpbGw9IiM2RUU3QjciLz4NCjwvc3ZnPg0K" alt=""><span class="wordmark">SELO <span class="suffix">OPS</span></span><span class="version">v0.123</span></span>
+        <div class="slotfill"></div>
+        <span class="trigger"><svg class="i"><use href="#i-bell"/></svg></span>
+        <span class="ibtn"><svg class="i"><use href="#i-gear"/></svg></span>
+        <ul class="tabs"><li><span class="tab">Live</span></li><li><span class="tab">Projets</span></li><li><span class="tab" aria-current="page">Serveurs <span class="tcount">2</span></span></li><li><span class="tab">Livraisons</span></li><li><span class="tab">Stats</span></li></ul>
+      </div>
+      <div class="page">
+        <div class="top"><h1 class="title">Serveurs</h1></div>
+        <div class="content">
+          <div class="summary"><span><b>7</b> en marche</span><span class="crash"><b>2</b> plantés</span><span><b>2</b> par un terminal</span></div>
+          <section class="project">
+            <h2 class="projectHead"><span class="tile" style="--logo-bg:var(--logo-2)">AW</span>atelier-web<span class="count">2 plantés</span></h2>
+            <div class="co">
+              <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="chip base">principal</span><span class="chip">slot 0</span>
+                <span class="coActs"><button class="lbtn"><svg class="i"><use href="#i-restart"/></svg>Tout relancer</button><button class="lbtn"><svg class="i"><use href="#i-stop"/></svg>Tout arrêter</button></span></div>
+              <div class="srv"><span class="s-head"><span class="state tone-run">En marche</span><span class="cname">api</span></span>
+                <span class="acts"><button class="ibtn"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn"><svg class="i"><use href="#i-restart"/></svg></button><button class="ibtn danger"><svg class="i"><use href="#i-stop"/></svg></button></span>
+                <span class="s-line"><a class="url" href="#">localhost:8080<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 1 h 03<span class="by">par <b>Selo Ops</b></span></span></span>
+                <span class="opts"><label class="mini"><input type="checkbox" checked><span>Garder lancé</span></label><label class="mini"><input type="checkbox"><span>Relancer sur changement</span></label></span>
+                <div class="note warn"><span class="lead"><svg class="i"><use href="#i-code"/></svg>Code modifié depuis le démarrage</span><span class="push"><button class="lbtn accent"><svg class="i"><use href="#i-restart"/></svg>Relancer</button></span></div>
+                <span class="need" style="grid-column:1 / -1">Mailpit est arrêté : cette api en a besoin.</span></div>
+              <div class="srv"><span class="s-head"><span class="state tone-start">Démarrage…</span><span class="cname">web</span></span>
+                <span class="acts"><button class="ibtn"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn danger"><svg class="i"><use href="#i-stop"/></svg></button></span>
+                <span class="s-line"><span class="url off">localhost:5173</span><span class="since">depuis 8 s<span class="by">par <b>Selo Ops</b></span></span><span class="self">Se recompile seul</span></span></div>
+            </div>
+            <div class="co">
+              <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>fix/export-pdf</span><span class="chip">slot 1</span>
+                <span class="coActs"><button class="lbtn"><svg class="i"><use href="#i-play"/></svg>Tout démarrer</button></span></div>
+              <div class="srv"><span class="s-head"><span class="state tone-crash">Planté · code 1</span><span class="cname">api</span></span>
+                <span class="acts"><button class="ibtn"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn"><svg class="i"><use href="#i-play"/></svg></button></span>
+                <span class="s-line"><span class="url off">localhost:8090</span><span class="since">à 14:02<span class="by">par <a href="#" title="Ouvrir la session dans Sessions live">Session · Ticket #42 Export PDF des factures</a></span></span></span>
+                <div class="note crash"><code>Error: Cannot find module './pdf/render.js'</code></div></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div></div>
+
+    <div><span class="cap">Plus bas</span>
+    <div class="frame phone">
+      <div class="page"><div class="content" style="padding-top:12px">
+        <section class="project">
+          <h2 class="projectHead"><span class="tile" style="--logo-bg:var(--logo-6)">PC</span>portail-cantine<span class="count">2 par un terminal</span></h2>
+          <span class="chip fixed" style="justify-self:start;align-self:flex-start"><svg class="i"><use href="#i-lock"/></svg>Ports fixes · un checkout à la fois</span>
+          <div class="co">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>develop</span><span class="chip base">principal</span></div>
+            <div class="srv"><span class="s-head"><span class="state tone-else">Lancé ailleurs</span><span class="cname">api</span></span>
+              <span class="acts"><button class="ibtn danger"><svg class="i"><use href="#i-stop"/></svg></button></span>
+              <span class="s-line"><a class="url" href="#">localhost:7001<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 9 h 40<span class="by">par <b>Terminal</b></span></span></span>
+              <div class="note"><code>Portail.Api.exe</code><span class="muted">pid 31072 · src\Portail.Api</span><span class="push"><button class="lbtn accent"><svg class="i"><use href="#i-restart"/></svg>Reprendre dans Selo Ops</button></span></div></div>
+            <div class="srv"><span class="s-head"><span class="state tone-stop">Arrêté</span><span class="cname">frontoffice</span></span>
+              <span class="acts"><button class="ibtn"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn"><svg class="i"><use href="#i-play"/></svg></button></span>
+              <span class="s-line"><span class="url off">localhost:4200</span><span class="self">Se recompile seul</span></span></div>
+          </div>
+          <div class="co blocked">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>feat/menus-semaine</span></div>
+            <div class="empty">Ports fixes : tenus par <b>develop</b>. Arrête-les là pour démarrer ici.</div>
+          </div>
+          <div class="co">
+            <div class="svcHead">Services · un seul pour tous les checkouts</div>
+            <div class="srv"><span class="s-head"><span class="state tone-run">En marche</span><span class="cname">Azurite (blob)</span></span>
+              <span class="acts"><button class="ibtn"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn danger"><svg class="i"><use href="#i-stop"/></svg></button></span>
+              <span class="s-line"><span class="since mono">127.0.0.1:10000</span><span class="since">depuis 9 h 45 <span class="by">par <b>Selo Ops</b></span></span></span></div>
+            <div class="srv"><span class="s-head"><span class="state tone-run">En marche</span><span class="cname">SQL Server</span></span><span class="acts"></span>
+              <span class="s-line"><span class="since">service Windows · vu seulement <span class="by">par <b>Windows</b></span></span></span></div>
+          </div>
+        </section>
+        <section class="project">
+          <h2 class="projectHead"><span class="tile" style="--logo-bg:var(--logo-1)">SO</span>selo-ops<span class="count">4 en marche</span></h2>
+          <div class="co">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="chip">slot 0</span></div>
+            <div class="srv"><span class="s-head"><span class="state tone-run">En marche</span><span class="cname">api</span></span><span class="acts"><button class="ibtn"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn danger"><svg class="i"><use href="#i-stop"/></svg></button></span><span class="s-line"><a class="url" href="#">localhost:3000<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 2 h 14<span class="by">par <b>Selo Ops</b></span></span></span></div>
+          </div>
+          <div class="co">
+            <div class="coHead"><span class="branch"><svg class="i"><use href="#i-branch"/></svg>worktree-servers</span><span class="chip">slot 2</span></div>
+            <div class="srv"><span class="s-head"><span class="state tone-run">En marche</span><span class="cname">api</span></span><span class="acts"><button class="ibtn"><svg class="i"><use href="#i-log"/></svg></button><button class="ibtn danger"><svg class="i"><use href="#i-stop"/></svg></button></span><span class="s-line"><a class="url" href="#">localhost:3020<svg class="i"><use href="#i-ext"/></svg></a><span class="since">depuis 12 min<span class="by">par <a href="#" title="Ouvrir la session dans Sessions live">Session · Page Serveurs</a></span></span></span></div>
+          </div>
+        </section>
+        <section class="project">
+          <h2 class="projectHead"><span class="tile" style="--logo-bg:var(--logo-7)">CP</span>compta-pme</h2>
+          <div class="empty"><b>Pas de selo.yaml</b>Ajoute-le avec <span class="mono">/selo-flow:setup</span>.</div>
+        </section>
+      </div></div>
+    </div></div>
+
+    <div><span class="cap">Journal ouvert (plein écran)</span>
+    <div class="frame phone" style="height:640px">
+      <aside class="logp">
+        <div class="logHead"><h3>Journal · api</h3><button class="ibtn close"><svg class="i"><use href="#i-x"/></svg></button><span class="state tone-crash">Planté · code 1</span><span class="kind">atelier-web · <span class="mono">fix/export-pdf</span></span></div>
+        <div class="logBar"><label class="mini"><input type="checkbox" checked disabled><span>Suivre</span></label><span class="push"><button class="lbtn"><svg class="i"><use href="#i-copy"/></svg>Copier</button><button class="lbtn"><svg class="i"><use href="#i-play"/></svg>Démarrer</button></span></div>
+<pre class="log"><span class="t">14:02:07</span> GET /v1/invoices/2292/pdf?format=a5
+<span class="t">14:02:07</span> <span class="e">Error: Cannot find module './pdf/render.js'</span>
+<span class="t">14:02:07</span> <span class="e">Require stack:</span>
+<span class="t">14:02:07</span> <span class="e">- …\export-pdf\api\src\routes\invoices.js</span>
+<span class="t">14:02:07</span> <span class="sys">— Planté, code de sortie 1</span></pre>
+        <div class="logFoot">Gardé sur cette machine seulement, 2 Mo par composant au plus.</div>
+      </aside>
+    </div></div>
+  </div>
+</section>
+
+<!-- ======================= Plate 5 : page states ======================= -->
+<section class="plate">
+  <h2>Bureau · états de la page</h2>
+  <div class="row-plates">
+    <div><span class="cap">Aucun projet avec selo.yaml</span><div class="empty" style="width:420px"><b>Aucun serveur à gérer</b>Les projets apparaissent ici dès qu’ils ont un selo.yaml avec des commandes « serve ».</div></div>
+    <div><span class="cap">Lecture impossible</span><div class="frame" style="width:420px;padding:14px"><p class="error" style="margin:0">Impossible de lire les serveurs : l’API ne répond pas.</p><button class="lbtn" style="margin-top:6px"><svg class="i"><use href="#i-restart"/></svg>Réessayer</button></div></div>
+    <div><span class="cap">Démarrage refusé</span><div class="frame" style="width:420px;padding:10px"><div class="note crash" style="grid-column:auto"><span class="lead"><svg class="i"><use href="#i-alert"/></svg>Port 4200 pris par un autre programme</span><span class="muted"><code>java.exe</code> · pid 9120 : libère-le, puis réessaie.</span></div></div></div>
+  </div>
+</section>
+</body>
+</html>

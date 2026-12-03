@@ -23,6 +23,7 @@ import { usePushDevice } from "../data/usePushDevice.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
 import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.ts";
 import { useUsageQuotasQuery } from "../../sessions/data/useUsageQuotasQuery.ts";
+import { useServersQuery } from "../../servers/data/useServers.ts";
 import { QuotaConfirmProvider } from "../../sessions/ui/QuotaConfirm.tsx";
 import { quotaHoldName, quotaHoldText } from "../../sessions/ui/usageQuotas.ts";
 import { useRemoteQuery } from "../data/useRemote.ts";
@@ -73,6 +74,8 @@ export function AppLayout() {
   const quotaHold = hold === null ? null : { text: quotaHoldText(hold, notify.now), title: quotaHoldName(hold) };
   // app FR-17: the phone mode as read, on until read otherwise (its default), so that the indicator never flashes.
   const remote = useRemoteQuery();
+  // app FR-03: the « Serveurs » tab's count, read every 30 s off its page.
+  const serversCrashed = useServersQuery(30_000).data?.crashedCount ?? 0;
   // app FR-03: the version the running API reports.
   const health = useHealthQuery();
   // app FR-27: the update offered, from the health read every 5 s; the dev servers' page compares no interface nor API,
@@ -211,6 +214,7 @@ export function AppLayout() {
               isPhoneOn={remote.data?.phone ?? true}
               quotaHold={quotaHold}
               phoneUrl={health.data?.phoneUrl ?? null}
+              serversCrashed={serversCrashed}
               version={shownVersions(health.data?.version, import.meta.env.VITE_APP_VERSION)}
               update={
                 offered === null

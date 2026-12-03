@@ -19,6 +19,10 @@ import { seedDemo } from "../../src/seed/demo.js";
 import { createDemoEstimator } from "../../src/seed/demo.todos.js";
 import { createDemoLauncher, createDemoPusher, createDemoScreenReader, createDemoStopper, createDemoTranscriber, createDemoUsageReader, DEMO_TRANSCRIPTION, demoFolderOpener } from "../../src/seed/demo.launcher.js";
 import { createTestClock } from "../setup.js";
+import { seedDemoServers } from "../../src/seed/demo.servers.js";
+import { createAppSettingsRepository } from "../../src/features/settings/settings.repository.js";
+import { normRoot } from "../../src/features/sessions/sessions.outside.js";
+import { serversResponseSchema } from "../../src/features/servers/servers.schema.js";
 
 async function demoApp() {
   const dir = mkdtempSync(join(tmpdir(), "selo-ops-demo-test-"));
@@ -37,11 +41,41 @@ async function demoApp() {
   await migrateDatabase(db);
   const clock = createTestClock();
   await seedDemo(db, clock, folders);
-  return createApp({ db, clock, ...folders, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
+  const servers = await seedDemoServers(normRoot(folders.codeDir), clock.now().getTime(), createAppSettingsRepository(db));
+  return createApp({ db, clock, ...folders, serverRunner: servers.runner, serverSystem: servers.system, todoEstimator: createDemoEstimator(10), sessionLauncher: createDemoLauncher(0), sessionStopper: createDemoStopper(0), sessionScreenReader: createDemoScreenReader(), pusher: createDemoPusher(), transcriber: createDemoTranscriber(), usageReader: createDemoUsageReader(clock), folderOpener: demoFolderOpener, apiUrl: "http://127.0.0.1:3101", bugMonitor: { root: join(folders.codeDir, "selo-ops"), bugsDir: folders.bugsDir } });
 }
 
 // Each test seeds a fresh demo, its real repository included (git processes): slower than a route test.
 describe("demo", { timeout: 30_000 }, () => {
+  // `servers` FR-01 to FR-13: the mockup's states on the demo's projects, its actions on its fakes only.
+  it("seeds servers of every state the servers page shows, and its start rewrites its own records", async () => {
+    // Arrange
+    const app = await demoApp();
+
+    // Act
+    const body = serversResponseSchema.parse((await request(app).get("/v1/servers").expect(200)).body);
+    const byName = new Map(body.projects.map((p) => [p.name, p]));
+    const atelier = byName.get("atelier-web");
+    const sizeGuide = atelier?.checkouts.find((c) => c.worktree === "size-guide");
+    await request(app).post(`/v1/servers/${atelier?.id ?? ""}/start`).send({ checkout: sizeGuide?.root, names: ["api"] }).expect(204);
+    const after = serversResponseSchema.parse((await request(app).get("/v1/servers").expect(200)).body);
+
+    // Assert
+    const servers = body.projects.flatMap((p) => p.checkouts.flatMap((c) => c.servers));
+    expect(new Set(servers.map((s) => s.state))).toEqual(new Set(["running", "starting", "crashed", "stopped"]));
+    expect(servers.some((s) => s.foreign !== null)).toBe(true);
+    expect(servers.some((s) => s.isDemo)).toBe(true);
+    expect(servers.some((s) => s.givenUp !== null)).toBe(true);
+    expect(servers.some((s) => s.startedBy?.kind === "session")).toBe(true);
+    expect(byName.get("selo-ops")?.checkouts[0]?.desktopPorts).toEqual([3900, 3901]);
+    expect(byName.get("harbor-mobile")).toMatchObject({ fixedPorts: true, seenServices: [expect.objectContaining({ isRunning: true })] });
+    expect(byName.get("ledger-api")?.manifest).toBe("missing");
+    expect(atelier?.services[0]).toMatchObject({ name: "mailpit", state: "stopped" });
+    expect(body.crashedCount).toBeGreaterThan(0);
+    const restarted = after.projects.find((p) => p.name === "atelier-web")?.checkouts.find((c) => c.worktree === "size-guide")?.servers.find((s) => s.name === "api");
+    expect(restarted?.state).toBe("running");
+  });
+
   it("lists a bug of each case the bugs page shows, each found in a session it lists", async () => {
     // Arrange
     const app = await demoApp();

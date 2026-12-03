@@ -16,6 +16,8 @@ import { endStaleLiveSessions, pruneDeadProjectFiles } from "./features/sessions
 import { isPidAlive, readStatusFiles } from "./features/sessions/sessions.outside.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
 import { createClaudeUsageReader } from "./features/usage/usage.reader.js";
+import { createPluginRunner } from "./features/servers/servers.runner.js";
+import { createSystem } from "./features/servers/servers.system.js";
 import { systemClock } from "./shared/clock.js";
 import { bindPort, DATA_FOLDER_HELD_EXIT, lockDataDir } from "./shared/listen.js";
 
@@ -81,6 +83,8 @@ const app = createApp({
   apiUrl: config.apiUrl,
   bugMonitor: config.bugMonitor,
   attachmentsDir: config.attachmentsDir,
+  serverRunner: createPluginRunner({ pluginsFile: config.claudePluginsFile }),
+  serverSystem: createSystem(),
 });
 serve(app);
 console.log(`api listening on http://${config.API_HOST}:${config.PORT}, reading ${config.opsDir}`);
@@ -98,3 +102,15 @@ const watchLoop = async () => {
   setTimeout(() => void watchLoop(), WATCH_MS);
 };
 void watchLoop();
+
+// `server` BR-06, BR-07: the keeper every 2 s, the next tick waiting for this one; a failed one never stops it.
+const KEEPER_MS = 2000;
+const keeperLoop = async () => {
+  try {
+    await app.serverKeeper.tick();
+  } catch (error) {
+    console.error("server keeper failed:", error instanceof Error ? error.message : error);
+  }
+  setTimeout(() => void keeperLoop(), KEEPER_MS);
+};
+void keeperLoop();

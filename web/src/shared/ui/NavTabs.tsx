@@ -12,6 +12,9 @@ export interface NavTab {
   icon?: ReactNode;
   // The icon alone, its label as its name and tooltip (app FR-03).
   isIconOnly?: boolean;
+  // A count in a badge after its label, none at 0 (app FR-03).
+  count?: number;
+  countTitle?: string;
 }
 
 // Links between pages; the current one stands out on a neutral fill.
@@ -27,6 +30,11 @@ export function NavTabs({ label, tabs }: { label: string; tabs: NavTab[] }) {
             <>
               {tab.icon}
               {tab.label}
+              {tab.count !== undefined && tab.count > 0 && (
+                <span className={styles.count} title={tab.countTitle}>
+                  {tab.count}
+                </span>
+              )}
             </>
           );
           return (

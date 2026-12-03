@@ -40,6 +40,12 @@ import { createTicketService } from "./features/tickets/tickets.service.js";
 import { todosRoutes } from "./features/todos/todos.routes.js";
 import { createTodoService } from "./features/todos/todos.service.js";
 import { createSlotReader } from "./features/projects/projects.slots.js";
+import { createChangedFiles } from "./features/servers/servers.files.js";
+import { serversRoutes } from "./features/servers/servers.routes.js";
+import type { ServerRunner } from "./features/servers/servers.runner.js";
+import { createServerService } from "./features/servers/servers.service.js";
+import { createServerSettingsStore } from "./features/servers/servers.settings.js";
+import type { ServerSystem } from "./features/servers/servers.system.js";
 import { createOpsExportReader } from "./features/sessions/sessions.export.js";
 import { createConversationReader } from "./features/sessions/sessions.conversation.js";
 import { createGitDiffReader } from "./features/sessions/sessions.git.js";
@@ -55,7 +61,7 @@ import { createReplyQueue } from "./features/sessions/sessions.queue.js";
 import { DEV_AGENT_REMINDER } from "./features/launches/launches.prompt.js";
 import { createProjectLogoService } from "./features/sessions/sessions.logos.js";
 import { sessionsRoutes } from "./features/sessions/sessions.routes.js";
-import { createSessionService, worktreeKeyOf } from "./features/sessions/sessions.service.js";
+import { cleanRequest, createSessionService, worktreeKeyOf } from "./features/sessions/sessions.service.js";
 import { createWaitFiles } from "./features/sessions/sessions.waits.js";
 import { remoteRoutes } from "./features/remote/remote.routes.js";
 import { createRemoteService } from "./features/remote/remote.service.js";
@@ -133,10 +139,14 @@ export interface AppContext {
   bugMonitor: BugMonitorConfig;
   // `session` BR-55: the files attached to messages, stored and served by Selo Ops; absolute.
   attachmentsDir: string;
+  // `server` BR-02: the installed selo plugin's manifest reader and run.mjs in the server, a fake in the tests and the demo.
+  serverRunner: ServerRunner;
+  // `server` BR-05, BR-09: the machine's ports and processes in the server, a fake in the tests and the demo.
+  serverSystem: ServerSystem;
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir, serverRunner, serverSystem }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -203,6 +213,32 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const projects = createProjectService({ opsExport, planning: createPlanningReader(), slots, landings: landingReader, folderOpener });
   const journal = createJournalService({ projects, opsExport, git: createGitDiffReader(), landings: sessionLandings });
   app.use(projectsRoutes({ projects, journal }));
+  // `server` BR-01 to BR-11: the dev servers of each project's checkouts; the keeper's tick runs in the server alone.
+  const servers = createServerService({
+    projects,
+    slots,
+    runner: serverRunner,
+    system: serverSystem,
+    settings: createServerSettingsStore(appSettings),
+    // `servers` FR-03: a session's name, else its first request; open while neither ended nor archived, linked while not archived.
+    sessions: async () => {
+      const names = new Map((await sessionNames.list()).map((n) => [n.sessionId, n.name]));
+      // An archive covers the run it was made on (`session` BR-09).
+      const archivedRuns = new Map((await createSessionArchiveRepository(db).list()).map((a) => [a.sessionId, a.runId]));
+      return new Map(
+        opsExport.read().sessions.map((s) => {
+          const request = s.runs.find((r) => r.agentId == null && r.request != null)?.request ?? s.current?.request ?? null;
+          const currentRun = (s.current ?? s.runs.find((r) => !r.agentId))?.id;
+          const isArchived = currentRun !== undefined && archivedRuns.get(s.sessionId) === currentRun;
+          return [s.sessionId, { title: names.get(s.sessionId) ?? (request === null ? null : cleanRequest(request).text.slice(0, 80) || null), isOpen: s.status !== "ended" && !isArchived, isLinkable: !isArchived }];
+        }),
+      );
+    },
+    changedFiles: createChangedFiles(),
+    ownRoot: bugMonitor.root,
+    clock,
+  });
+  app.use(serversRoutes({ servers }));
   app.use(statsRoutes({ stats: createStatsService({ opsExport, questions: questionRepository, clock }) }));
   const settings = createSettingsService({
     file: claudeSettings,
@@ -323,5 +359,5 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
       },
     };
   };
-  return Object.assign(app, { pushWatch: watch });
+  return Object.assign(app, { pushWatch: watch, serverKeeper: servers });
 }

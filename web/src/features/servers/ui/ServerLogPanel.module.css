@@ -1,0 +1,81 @@
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 14px 16px 8px;
+}
+
+.head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.kind {
+  font-size: 0.8em;
+  color: var(--text-muted);
+}
+
+.close {
+  margin-left: auto;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 0 16px 10px;
+  font-size: 0.83em;
+  color: var(--text-muted);
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.push {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.status {
+  padding: 12px 16px;
+}
+
+.log {
+  margin: 0;
+  padding: 10px 16px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+/* Selo Ops' own lines (start, stop, exit code). */
+.sys {
+  color: var(--done);
+}
+
+.foot {
+  padding: 8px 16px 10px;
+  font-size: 0.78em;
+  color: var(--text-muted);
+  border-top: var(--border-width) solid var(--border);
+}
