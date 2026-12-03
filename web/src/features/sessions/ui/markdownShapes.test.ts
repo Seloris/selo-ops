@@ -116,6 +116,12 @@ describe("isArtifactHref", () => {
   it("takes a claude.ai artifact's address, of chat or of code", () => {
     expect(isArtifactHref("https://claude.ai/artifact/69c6U4SrhCn2AZvtNNnLqN")).toBe(true);
     expect(isArtifactHref("https://claude.ai/code/artifact/0f1e2d3c-aaaa-bbbb-cccc-123456789abc")).toBe(true);
+    expect(isArtifactHref("https://claude.ai/public/artifacts/0f1e2d3c-aaaa-bbbb-cccc-123456789abc")).toBe(true);
+  });
+
+  it("takes the address with its query or its anchor, as claude.ai shares it", () => {
+    expect(isArtifactHref("https://claude.ai/artifact/69c6U4SrhCn2AZvtNNnLqN?org=0f1e2d3c-aaaa-bbbb-cccc-123456789abc")).toBe(true);
+    expect(isArtifactHref("https://claude.ai/artifact/69c6U4SrhCn2AZvtNNnLqN#section")).toBe(true);
   });
 
   it("leaves any other link as it is", () => {
@@ -123,5 +129,11 @@ describe("isArtifactHref", () => {
     expect(isArtifactHref("http://claude.ai/artifact/abc")).toBe(false);
     expect(isArtifactHref("https://claude.ai.evil.com/artifact/abc")).toBe(false);
     expect(isArtifactHref("mailto:a@b.c")).toBe(false);
+    expect(isArtifactHref("https://www.claude.ai/artifact/abc")).toBe(false);
+    expect(isArtifactHref("https://claude.ai:8443/artifact/abc")).toBe(false);
+    expect(isArtifactHref("https://user@claude.ai/artifact/abc")).toBe(false);
+    expect(isArtifactHref("https://:pw@claude.ai/artifact/abc")).toBe(false);
+    expect(isArtifactHref("https://claude.ai/artifact/abc/../../api")).toBe(false);
+    expect(isArtifactHref("https://claude.site/artifacts/abc")).toBe(false);
   });
 });

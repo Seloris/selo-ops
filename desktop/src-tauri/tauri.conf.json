@@ -12,6 +12,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Selo Ops",
         "url": "index.html",
         "width": 1280,

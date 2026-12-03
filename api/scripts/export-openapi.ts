@@ -1,5 +1,4 @@
 import { writeFileSync } from "node:fs";
-import "../src/features/artifacts/artifacts.schema.js";
 import "../src/features/bugs/bugs.schema.js";
 import "../src/features/builds/builds.schema.js";
 import "../src/features/dictation/dictation.schema.js";

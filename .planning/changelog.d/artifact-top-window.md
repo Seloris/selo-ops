@@ -1,0 +1,1 @@
+- Corrigé — Un lien d'artefact claude.ai s'ouvre enfin d'un clic : dans une grande fenêtre du navigateur (un nouvel onglet sur téléphone), et dans l'app de bureau dans ton navigateur par défaut, déjà connecté à claude.ai.

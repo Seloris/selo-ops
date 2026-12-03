@@ -418,26 +418,6 @@ function createFakeUsageReader() {
   return { reader, reads: () => reads, answer, clear };
 }
 
-// sessions-live FR-146: claude.ai's answer to an artifact's HEAD, the refusal it gives today unless a test says otherwise.
-export const CLAUDE_AI_FRAME_POLICY = "frame-ancestors 'self' chrome-extension://fcoeoabgfenejglbffodgkkbkcdhcgfn; frame-src https://x.frame.claudeusercontent.com";
-function createFakeArtifactFetch() {
-  const refused = () => Promise.resolve(new Response(null, { status: 200, headers: { "content-security-policy": CLAUDE_AI_FRAME_POLICY } }));
-  let outcome: () => Promise<Response> = refused;
-  const fetches: { url: string; init: RequestInit | undefined }[] = [];
-  const fetch = ((input: string | URL | Request, init?: RequestInit) => {
-    fetches.push({ url: String(input), init });
-    return outcome();
-  }) as typeof globalThis.fetch;
-  const answer = (next: () => Promise<Response>) => {
-    outcome = next;
-  };
-  const clear = () => {
-    fetches.length = 0;
-    outcome = refused;
-  };
-  return { fetch, fetches, answer, clear };
-}
-
 export async function createTestContext({ replyStopPoll, webDir, withoutRestarter = false, allowedHosts }: { replyStopPoll?: { intervalMs: number; attempts: number }; webDir?: string; withoutRestarter?: boolean; allowedHosts?: string[] } = {}) {
   const db: Database = openDatabase();
   await migrateDatabase(db);
@@ -460,7 +440,6 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
   const pusher = createFakePusher();
   const transcriber = createFakeTranscriber();
   const usage = createFakeUsageReader();
-  const artifacts = createFakeArtifactFetch();
   // A stopped process ends with its status file unless a test says otherwise: the test runner's own pid never ends.
   let processAlive: (pid: number) => boolean = () => false;
   const app = createApp({
@@ -478,7 +457,6 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     pusher: pusher.pusher,
     transcriber: transcriber.transcriber,
     usageReader: usage.reader,
-    artifactFetch: artifacts.fetch,
     folderOpener: bugs.folderOpener,
     ...(replyStopPoll === undefined ? {} : { replyStopPoll }),
     // `session` BR-42: no debounce, so that a tick sends at once; `eventSender`'s own tests cover it.
@@ -515,7 +493,6 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     pusher.clear();
     transcriber.clear();
     usage.clear();
-    artifacts.clear();
     restarter.clear();
     processAlive = () => false;
     const tables = await db.execute<{ table_name: string }>(sql`
@@ -536,5 +513,5 @@ export async function createTestContext({ replyStopPoll, webDir, withoutRestarte
     rmSync(attachmentsDir, { recursive: true, force: true });
     clock.set(EPOCH);
   };
-  return { app, db, clock, seed, written: ops.written, code, settings, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, artifactFetches: artifacts.fetches, answerArtifact: artifacts.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
+  return { app, db, clock, seed, written: ops.written, code, settings, bugs, attachmentsDir, todoRuns: estimates.runs, launches: launcher.launches, answerLaunch: launcher.answer, resumes: launcher.resumes, answerResume: launcher.answerResume, answerJobSession: launcher.answerJobSession, stops: stopper.stops, answerStop: stopper.answer, screens: screen.screens, answerScreen: screen.answer, pushes: pusher.pushes, answerPush: pusher.answer, transcriptions: transcriber.transcriptions, usageReads: usage.reads, answerUsage: usage.answer, restarts: restarter.restarts, answerRestart: restarter.answer, watch: () => app.pushWatch(), reset, clearStatus: statuses.clear, answerAlive: (next: (pid: number) => boolean) => { processAlive = next; } };
 }

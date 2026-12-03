@@ -5,6 +5,8 @@ use std::process::Command;
 
 use tauri::{AppHandle, Manager, Url, Webview};
 use tauri_winrt_notification::Toast;
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use crate::process::{self, Mode, Runner};
 use crate::tray::{self, Look};
@@ -150,6 +152,29 @@ pub fn open_links(app: &AppHandle, links: &[Url]) {
     }
 }
 
+// `desktop` BR-05: a claude.ai artifact's address, the web's `isArtifactHref` (sessions-live FR-146).
+pub fn is_artifact_url(url: &Url) -> bool {
+    let path = url.path();
+    let id = path.strip_prefix("/artifact/").or_else(|| path.strip_prefix("/code/artifact/")).or_else(|| path.strip_prefix("/public/artifacts/"));
+    url.scheme() == "https"
+        && url.host_str() == Some("claude.ai")
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && id.map(|id| id.strip_suffix('/').unwrap_or(id)).is_some_and(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+}
+
+// `desktop` FR-12, BR-05: the window opens no other window; an artifact goes to the default browser, signed in to
+// claude.ai, where a webview's sign-in could not be relied on. ShellExecute takes the address as one argument, never
+// through a shell that would split it.
+pub fn new_window<R: tauri::Runtime>(url: Url) -> tauri::webview::NewWindowResponse<R> {
+    if is_artifact_url(&url) {
+        let file = windows::core::HSTRING::from(url.as_str());
+        unsafe { ShellExecuteW(None, windows::core::w!("open"), &file, None, None, SW_SHOWNORMAL) };
+    }
+    tauri::webview::NewWindowResponse::Deny
+}
+
 // `desktop` FR-09: what a launch of the app's exe asks of the app.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Cli {
@@ -186,6 +211,25 @@ mod tests {
         assert_eq!(deep_link_path("selo://").as_deref(), Some("/"));
         assert_eq!(deep_link_path("https://example.com/"), None);
         assert_eq!(deep_link_path("selo://a\\b"), None);
+    }
+
+    #[test]
+    fn only_a_claude_ai_artifact_s_https_address_leaves_the_window() {
+        let is = |url: &str| is_artifact_url(&Url::parse(url).expect("a test URL"));
+        assert!(is("https://claude.ai/artifact/69c6U4SrhCn2AZvtNNnLqN"));
+        assert!(is("https://claude.ai/artifact/69c6U4SrhCn2AZvtNNnLqN?org=0f1e2d3c-aaaa#part"));
+        assert!(is("https://claude.ai/code/artifact/0f1e2d3c-aaaa-bbbb-cccc-123456789abc/"));
+        assert!(is("https://claude.ai/public/artifacts/0f1e2d3c-aaaa-bbbb-cccc-123456789abc"));
+        assert!(!is("http://claude.ai/artifact/abc"));
+        assert!(!is("https://claude.ai.evil.com/artifact/abc"));
+        assert!(!is("https://www.claude.ai/artifact/abc"));
+        assert!(!is("https://claude.ai:8443/artifact/abc"));
+        assert!(!is("https://user@claude.ai/artifact/abc"));
+        assert!(!is("https://claude.ai/artifact/"));
+        assert!(!is("https://claude.ai/artifact/abc/../../api"));
+        assert!(!is("https://claude.ai/artifact/abc/x"));
+        assert!(!is("https://claude.ai/chat/abc"));
+        assert!(!is("http://127.0.0.1:3900/help"));
     }
 
     #[test]

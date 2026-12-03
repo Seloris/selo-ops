@@ -71,7 +71,6 @@ const app = createApp({
   pusher: createWebPusher(),
   transcriber: createWhisperTranscriber(),
   folderOpener: createSystemFolderOpener(),
-  artifactFetch: globalThis.fetch,
   usageReader: createClaudeUsageReader({ readCredentials: () => readFileSync(config.claudeCredentialsFile, "utf8"), fetch: globalThis.fetch, clock: systemClock }),
   allowedHosts: config.allowedHosts,
   webDir: config.WEB_DIST_DIR,

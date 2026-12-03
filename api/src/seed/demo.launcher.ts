@@ -20,11 +20,6 @@ export function createDemoUsageReader(clock: Clock): UsageReader {
   };
 }
 
-// sessions-live FR-146: the demo never calls claude.ai: an artifact answers the frame policy claude.ai gives today,
-// which refuses Selo Ops' frames.
-export const demoArtifactFetch = (() =>
-  Promise.resolve(new Response(null, { status: 200, headers: { "content-security-policy": "frame-ancestors 'self'" } }))) as typeof globalThis.fetch;
-
 // The demo never starts nor stops Claude Code: its launcher and its stopper answer a success after a short delay; a
 // launch answers a new session id the export never sees, so it shows « Démarrage… » then « Bloquée au démarrage »
 // (`session` BR-35); a resume answers the session it resumed, as Claude Code does when it continues it under its own id.

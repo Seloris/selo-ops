@@ -518,7 +518,7 @@ export function SessionsLivePage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (isWorkbenchShown) return onWorkbenchEscape();
-      // A dialog a message opens (sessions-live FR-146) is not in the page's state.
+      // A dialog outside the page's state (the quota's confirm, `session` BR-68).
       if (isDialogOpen || document.querySelector("dialog:modal")) return;
       if (isFiltersOpen) setFiltersOpen(false);
       else if (isFullscreen) setFullscreen(false);

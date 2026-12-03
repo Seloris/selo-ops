@@ -6,17 +6,6 @@
   },
   "components": {
     "schemas": {
-      "ArtifactEmbed": {
-        "type": "object",
-        "properties": {
-          "isEmbeddable": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "isEmbeddable"
-        ]
-      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -6889,43 +6878,6 @@
     "parameters": {}
   },
   "paths": {
-    "/v1/artifacts/embed": {
-      "get": {
-        "summary": "Whether a claude.ai artifact can show in a frame of Selo Ops, read from the headers claude.ai answers",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "url",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Whether it can be embedded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtifactEmbed"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a claude.ai artifact address",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/bugs": {
       "get": {
         "summary": "The bug monitor's bug list, newest first (an unreadable entry left out and named, a missing folder empty)",

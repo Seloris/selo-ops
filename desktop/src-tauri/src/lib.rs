@@ -23,6 +23,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![bridge::set_badge, bridge::notify, bridge::install_update, bridge::set_mode, process::retry])
         .setup(|app| {
             let handle = app.handle();
+            // Built here rather than by the config, which sets no new-window handler: WebView2 then drops every
+            // `target=_blank` link and `window.open` of the page (`desktop` FR-12).
+            if let Some(config) = app.config().app.windows.iter().find(|window| window.label == "main").cloned() {
+                tauri::WebviewWindowBuilder::from_config(handle, &config)?.on_new_window(|url, _| bridge::new_window(url)).build()?;
+            }
             let mut settings = process::load_settings(handle);
             // `desktop` FR-04: the autostart turned on at the first launch only, then left to the person; never for a dev
             // build, whose exe would start at login and whose mark would keep the installed app from turning it on.

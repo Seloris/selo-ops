@@ -68,8 +68,6 @@ import { createSettingsService } from "./features/settings/settings.service.js";
 import { QUOTA_THRESHOLD_KEY, quotaThresholdOf } from "./features/settings/settings.models.js";
 import { statsRoutes } from "./features/stats/stats.routes.js";
 import { createStatsService } from "./features/stats/stats.service.js";
-import { artifactsRoutes } from "./features/artifacts/artifacts.routes.js";
-import { createArtifactService } from "./features/artifacts/artifacts.service.js";
 import type { UsageReader } from "./features/usage/usage.reader.js";
 import { usageRoutes } from "./features/usage/usage.routes.js";
 import { createUsageService } from "./features/usage/usage.service.js";
@@ -107,8 +105,6 @@ export interface AppContext {
   transcriber: Transcriber;
   // Reads the account's usage quotas (sessions-live FR-104): Claude's usage endpoint in the server, a fake in the tests and the demo.
   usageReader: UsageReader;
-  // Reads a claude.ai artifact's headers (sessions-live FR-146): fetch in the server, a fake in the tests and the demo.
-  artifactFetch: typeof globalThis.fetch;
   // Opens the bug list's folder (`workbench` FR-06): the system's file explorer in the server, a fake in the tests and the demo.
   folderOpener: FolderOpener;
   // `session` BR-29: how often, and how many times, a reply checks that the stopped process ended; 500 ms x 40 unless a test says otherwise.
@@ -140,7 +136,7 @@ export interface AppContext {
 }
 
 // No sign-in: a local dashboard of the developer's own sessions, every route is public.
-export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, artifactFetch, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir }: AppContext) {
+export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjectsDir, claudePluginsFile, claudeSettingsFile, todoEstimator, todoEstimateTimeoutMs, sessionLauncher, sessionStopper, sessionScreenReader, pusher, transcriber, usageReader, folderOpener, replyStopPoll, eventDebounce, isProcessAlive, isFolderGone, allowedHosts = [], webDir, rebuildStateFile, distDir, appChangelogFile, apiRestarter, apiUrl, bugMonitor, attachmentsDir }: AppContext) {
   const app = express();
   app.use(hostGuard(allowedHosts));
   if (webDir) app.use(stripApiPrefix);
@@ -227,7 +223,6 @@ export function createApp({ db, clock, opsDir, claudeSessionsDir, claudeProjects
   const push = createPushService({ appSettings, devices: createPushDeviceRepository(db), notifications: createNotificationRepository(db), pusher, clock });
   app.use(pushRoutes({ push }));
   app.use(usageRoutes({ usage }));
-  app.use(artifactsRoutes({ artifacts: createArtifactService({ fetch: artifactFetch }) }));
   app.use(buildsRoutes({ builds }));
   const bugMonitors = createBugMonitor({ appSettings, stops: sessionStops, sessions, projects, launches, launcher: sessionLauncher, links: sessionLinks, parents: sessionParents, names: sessionNames, config: bugMonitor, apiUrl, clock, debounce: eventDebounce, isHeld: isQuotaHeld });
   // `workbench` FR-11, FR-35: the Dashboard Projet's landings, the only ones.

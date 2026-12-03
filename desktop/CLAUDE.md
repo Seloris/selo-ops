@@ -23,7 +23,7 @@ src/index.html            the start page: « Démarrage de Selo Ops… », then 
 src-tauri/
   Cargo.toml
   build.rs                the app manifest: its commands callable only where a capability grants them
-  tauri.conf.json         the window, the bundle (msi), the plugins' settings, `withGlobalTauri`
+  tauri.conf.json         the window (built by lib.rs, for its new-window handler, `desktop` FR-12), the bundle (msi), the plugins' settings, `withGlobalTauri`
   capabilities/           `selo-ops.json`: what the remote page may call, `set_badge`, `notify`, `install_update`, `set_mode` and Tauri's app version, for Selo Ops' local addresses only (`desktop` BR-01); `local.json`: `retry` for the start page
   icons/                  the app's icons at rest (`icon.svg` of `../web/public` above 32 px; `32x32.png` and the `.ico`'s 16 to 32 px layers from `favicon-idle.svg`), and `tray-{look}.png`, the four looks at 32 px from `favicon-{look}.svg`, embedded for the tray and the window; all rebuilt by `node scripts/icons.mjs` after a change of those drawings, never by a bare `npx tauri icon`, which would put the full drawing in the small layers; the taskbar's badge is drawn in code
   src/
