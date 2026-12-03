@@ -1,1 +1,0 @@
-- Modifié — Dans Sessions live, un clic droit (ou un appui long au téléphone) sur une session ouvre un menu avec ses actions, dont « Copier l'identifiant » et « Archiver ». Les boutons qui apparaissaient au survol d'une ligne étroite disparaissent : l'âge reste visible.

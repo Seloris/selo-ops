@@ -2,6 +2,14 @@
 
 What changed in the application, for someone who reads no spec. One entry per piece of work that reaches the base branch, written by the work's last commit; never edited afterwards (all entries translated to French in November 2026). One heading per version, newest first: `## {MAJOR.MINOR} — {YYYY-MM-DD}`, the version a landing gives (CLAUDE.md, « Versioning »), its entries under it, newest first; a work in a worktree keeps its entry in its own fragment, `.planning/changelog.d/{worktree}.md` (entry lines only), until its landing folds it here. Format: `- {Ajouté|Modifié|Corrigé} — {one or two sentences in French from the user's side: what they can now see or do}.`, then ` ([blueprint](blueprints/{file}))` for a blueprint's work.
 
+## 0.125 — 2026-12-03
+
+- Modifié — Dans « Ce qui est attendu », la question et le sujet du commit se lisent toujours en entier, les onglets et les boutons restent en vue pendant que les options défilent, et le bord haut du dock se tire pour régler sa hauteur, sur PC comme sur téléphone.
+- Ajouté — Dans « Réglages du lancement », « Me griller avant » te fait poser les questions métier avant de coder, pour ce lancement seulement : elles arrivent dans la session du dev, qui attend ta réponse dans Sessions live.
+- Modifié — Dans Sessions live, pendant un merge, les sessions dont il merge le travail n'apparaissent plus en double : seule leur ligne sous le merge reste. Celles qui attendent ta réponse ou qui retravaillent gardent leur propre ligne.
+- Ajouté — Dans Sessions live, « Questions à plat » demande à une session ses décisions et ses questions ouvertes sous forme de fiche : tu valides ou réponds point par point, tu en discutes dans des sous-sessions qui proposent une conclusion, puis tu renvoies tes réponses à la session en un seul message.
+- Modifié — Dans Sessions live, un clic droit (ou un appui long au téléphone) sur une session ouvre un menu avec ses actions, dont « Copier l'identifiant » et « Archiver ». Les boutons qui apparaissaient au survol d'une ligne étroite disparaissent : l'âge reste visible.
+
 ## 0.124 — 2026-12-03
 
 - Modifié — Dans une session, la zone de réponse tient en une bande fine : la question n'est plus répétée et le champ grandit avec ton texte, ce qui laisse la place à la conversation. Le mode zen garde sa marge en haut et s'ouvre aussi avec Ctrl+F11, même depuis un champ de texte.
