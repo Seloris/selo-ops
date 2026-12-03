@@ -51,4 +51,5 @@ Stop publishing with `tailscale serve --https=443 off` (or `tailscale serve rese
 
 - **"Blocked request. This host is not allowed"**: the front was started without the variable, or with another name. Set it, then restart the front.
 - **403 "This host is not allowed" or "This origin is not allowed"** from the API: same cause, on the API's side. Restart the API with the variable.
+- **502 on the phone, though the app runs**: `tailscale serve` keeps its target until you change it, and nothing listens there any more (typically `http://localhost:5173`, a dev run since stopped, while the desktop app serves the front on 3901). `tailscale serve status` shows the target; publish the running front again, `tailscale serve --bg http://localhost:3901` with the desktop app.
 - **The page loads but does not refresh on code changes**: Vite's hot reload may not connect through `tailscale serve`; reload the page. Harmless.
