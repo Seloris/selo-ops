@@ -39,6 +39,7 @@ import {
   agentsMissingFrom,
   agentKindOfSession,
   isClosedToValidate,
+  agentKeyOf,
   isLaunch,
   isOpen,
   landingLineOf,
@@ -96,7 +97,7 @@ import { LaunchFailure, useLaunchSessionMutation } from "../data/useLaunchSessio
 import { useBugMonitorMutation } from "../data/useBugMonitorMutation.ts";
 import { useDevAgentMutation } from "../data/useDevAgentMutation.ts";
 import { useAgentMutation } from "../data/useAgentMutation.ts";
-import type { AgentActions } from "../ui/AgentControls.tsx";
+import { isSameAgent, type AgentActions } from "../ui/AgentControls.tsx";
 import { useCliLaunchQuery } from "../../settings/data/useCliLaunchQuery.ts";
 import { launchModelsOf, modelLabel, modelOptions, optionOf, type LaunchModel } from "../../settings/ui/launchModels.ts";
 import { AskError, SettleError, useQuestions } from "../../projects/data/useQuestions.ts";
@@ -124,6 +125,9 @@ import { LogoEditor, LogoTile } from "../ui/ProjectLogo.tsx";
 import { logoOf } from "../ui/projectLogo.ts";
 import { ArchivedToggle, ClosedHeader, ProjectHeader, SessionGroup, StatusHeader } from "../ui/SessionGroup.tsx";
 import { SessionList, type SessionActions } from "../ui/SessionList.tsx";
+import { SessionMenu } from "../ui/SessionMenu.tsx";
+import { sessionMenuOf } from "../ui/sessionMenu.ts";
+import { useRowMenu, type RowMenu } from "../ui/useRowMenu.ts";
 import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
@@ -233,6 +237,7 @@ export function SessionsLivePage() {
   const reply = useReplySessionMutation();
   // sessions-live FR-126: the one « Répondre » field unfolded on the page, folded once its reply is sent.
   const [inlineReplyKey, setInlineReplyKey] = useState<string | null>(null);
+  const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
   const answerWait = useAnswerWaitMutation();
   const readAttention = useReadAttentionMutation();
   // sessions-live FR-75: what became of each wait answered here, by its stamp, until it goes.
@@ -889,6 +894,7 @@ export function SessionsLivePage() {
       tone: "danger",
     });
   const agentList = query.data?.agents ?? [];
+  const busyAgent = agentMutation.isPending ? agentMutation.variables.agent : null;
   const agentActions: AgentActions = {
     agents: agentList,
     nameOf: (agent) => agentName(projectName(agent.projectId), agent.kind),
@@ -906,7 +912,7 @@ export function SessionsLivePage() {
     },
     onAsk: (agent) => openResearcher(agent.targetId),
     onRecette: (agent) => openWorkbench(agent.targetId, "qa"),
-    busy: agentMutation.isPending ? agentMutation.variables.agent : null,
+    busy: busyAgent,
     off: newSessionOffText,
     onModel: (agent, model) => agentMutation.mutate({ agent, model }, { onSuccess: () => showToast({ title: t("sessions.agent.modelSaved") }), onError: agentFailed }),
     models: launchModels && { general: launchModels.sessionModel, claudeCode: launchModels.claudeCodeModel },
@@ -1029,6 +1035,25 @@ export function SessionsLivePage() {
     landingWorksOf: (s) => landingWorksOf(s).map((w) => ({ ...w, isSelected: w.sessionId !== null && w.sessionId === selectedId && hiddenWorks.get(w.sessionId) === s.id })),
     mergeHintOf: (s) => mergeHintOf(s, sessions),
   };
+  // sessions-live FR-165: the context menu open, on a session's row or card, or an agent's; none on a launch not seen yet, on
+  // a session gone, nor on an agent whose switch or reset runs when no session's id is left to copy.
+  const menuTargetOf = ({ row }: RowMenu) => {
+    const id = row.dataset.menu;
+    const session = sessions.find((s) => s.id === id);
+    const agent = agentList.find((a) => agentKeyOf(a) === id || (session !== undefined && a.sessionId === session.id));
+    const isAgentBusy = agent !== undefined && isSameAgent(agent, busyAgent);
+    const agentSessionId = agent?.sessionId != null && !sessions.some((s) => s.id === agent.sessionId && isLaunch(s)) ? agent.sessionId : null;
+    const hasItems = agent ? !isAgentBusy || agentSessionId !== null : session !== undefined && sessionMenuOf(session).length > 0;
+    return hasItems ? { session, agent, isAgentBusy, agentSessionId } : null;
+  };
+  const menuTarget = rowMenu && menuTargetOf(rowMenu);
+  // Its session gone from the list: closed for good, never back by itself.
+  if (rowMenu && !menuTarget) setRowMenu(null);
+  const rowMenuHandlers = useRowMenu((menu) => {
+    if (menuTargetOf(menu) === null) return false;
+    setRowMenu(menu);
+    return true;
+  });
   // sessions-live FR-161: a session's chip opens it as its row does.
   useEffect(() => {
     openRef.current = actions.onOpen;
@@ -1488,7 +1513,7 @@ export function SessionsLivePage() {
               now={now}
             />
           </div>
-          <div className={styles.content}>
+          <div className={styles.content} {...rowMenuHandlers}>
             {query.isPending ? (
               <LoadingState>{t("sessions.page.loading")}</LoadingState>
             ) : query.isError && !query.data ? (
@@ -1777,6 +1802,7 @@ export function SessionsLivePage() {
           onClose={() => setFeedbackFor(null)}
         />
       )}
+      {rowMenu && menuTarget && <SessionMenu key={`${rowMenu.x} ${rowMenu.y} ${rowMenu.row.dataset.menu}`} menu={rowMenu} {...menuTarget} actions={actions} onClose={() => setRowMenu(null)} />}
       {renameFor && (
         <RenameDialog
           key={renameFor.id}

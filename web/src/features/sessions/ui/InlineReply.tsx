@@ -22,14 +22,15 @@ export interface InlineReply {
   onSend: (key: string, session: Session, prompt: string, onSent: () => void) => void;
 }
 
-type Place = "row" | "card" | "sub";
-const keyOf = (place: Place, s: Session) => `${place}:${s.id}`;
+// `work-{landing id}`: a landing's sub-row (FR-156), its work's session showing under each landing that took it.
+export type ReplyPlace = "row" | "card" | "sub" | `work-${string}`;
+export const replyKeyOf = (place: ReplyPlace, s: Session) => `${place}:${s.id}`;
 
 // The icon button: greyed while the session takes no reply, its reason on hover and focus (FR-127); kept focusable,
 // and still folding a field left open when the session turned greyed meanwhile.
-export function InlineReplyButton({ session: s, place, reply }: { session: Session; place: Place; reply: InlineReply }) {
+export function InlineReplyButton({ session: s, place, reply }: { session: Session; place: ReplyPlace; reply: InlineReply }) {
   const reason = replyBlockText(s.replyBlock);
-  const isOpen = reply.openKey === keyOf(place, s);
+  const isOpen = reply.openKey === replyKeyOf(place, s);
   const isOff = reason !== null && !isOpen;
   return (
     <IconButton
@@ -38,7 +39,7 @@ export function InlineReplyButton({ session: s, place, reply }: { session: Sessi
       aria-disabled={isOff || undefined}
       aria-expanded={isOff ? undefined : isOpen}
       onClick={() => {
-        if (!isOff) reply.onToggle(keyOf(place, s));
+        if (!isOff) reply.onToggle(replyKeyOf(place, s));
       }}
     >
       <ChatIcon />
@@ -47,15 +48,15 @@ export function InlineReplyButton({ session: s, place, reply }: { session: Sessi
 }
 
 // The field unfolded under the row, card or line: one line, « Envoyer » or Ctrl+Entrée, Échap folds it.
-export function InlineReplyField({ session: s, place, reply }: { session: Session; place: Place; reply: InlineReply }) {
+export function InlineReplyField({ session: s, place, reply }: { session: Session; place: ReplyPlace; reply: InlineReply }) {
   const [text, setText] = useState("");
-  if (reply.openKey !== keyOf(place, s)) return null;
+  if (reply.openKey !== replyKeyOf(place, s)) return null;
   const reason = replyBlockText(s.replyBlock);
   const isPending = reply.pendingId !== null;
   const isSendable = canSendReply(text) && !isPending && reason === null;
   const error = reply.errorOf(s.id);
   const send = () => {
-    if (isSendable) reply.onSend(keyOf(place, s), s, text.trim(), () => setText(""));
+    if (isSendable) reply.onSend(replyKeyOf(place, s), s, text.trim(), () => setText(""));
   };
   return (
     <form
@@ -78,7 +79,7 @@ export function InlineReplyField({ session: s, place, reply }: { session: Sessio
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
-              reply.onToggle(keyOf(place, s));
+              reply.onToggle(replyKeyOf(place, s));
             } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
               event.preventDefault();
               send();

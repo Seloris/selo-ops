@@ -336,8 +336,8 @@
   height: 14px;
 }
 
-/* Below 900 px: the buttons over the age while the row is hovered or focused; transparent rather than not displayed,
-   so that the keyboard still reaches them. An agent row with nothing to open (FR-103: its main button disabled, so a
+/* Below 900 px, an agent's row alone (FR-103): its buttons over the age while the row is hovered or focused; transparent
+   rather than not displayed, so that the keyboard still reaches them. An agent row with nothing to open (FR-103: its main button disabled, so a
    tap cannot focus it) keeps them shown, its age empty. */
 .actions {
   position: absolute;
@@ -362,9 +362,28 @@
   pointer-events: auto;
 }
 
-.row:hover .age,
-.row:focus-within .age {
-  visibility: hidden;
+.wide {
+  display: contents;
+}
+
+@container (max-width: 899.98px) {
+  .actions:not(.agentActions),
+  .wide {
+    display: none;
+  }
+
+  .row:is(:hover, :focus-within):has(> .agentActions) .age {
+    visibility: hidden;
+  }
+}
+
+/* A long press opens the session's menu (FR-165), not the browser's text selection. */
+@media (pointer: coarse) {
+  .main {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }
 
 /* sessions-live FR-91: the parent's fold, inside its card, between it and its children. */
@@ -609,11 +628,6 @@
 
   .withAgents .actions {
     width: calc(7 * (var(--control-h) - 8px) + 4px);
-  }
-
-  .row:hover .age,
-  .row:focus-within .age {
-    visibility: visible;
   }
 }
 

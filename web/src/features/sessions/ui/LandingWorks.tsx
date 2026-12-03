@@ -1,7 +1,8 @@
-import type { CSSProperties, MouseEvent } from "react";
+import { Fragment, type CSSProperties, type MouseEvent } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
 import { OpenIcon } from "../../../shared/ui/icons.tsx";
 import type { Session } from "../data/sessionView.ts";
+import { InlineReplyField, type InlineReply, type ReplyPlace } from "./InlineReply.tsx";
 import { mergedCount, type LandingEvent, type LandingStep, type WorkView } from "./landingWorks.ts";
 import { age } from "./sessionText.ts";
 import styles from "./LandingWorks.module.css";
@@ -45,8 +46,24 @@ export function MergeHint({ hint, onOpen }: { hint: { landing: Session; merged: 
 
 // sessions-live FR-156: a sub-row per worktree, under the landing session's row (`depth` its indent) or in its detail
 // (`isClock`: the time of day in place of the age): its step's dot, its work's title and ticket, its step (with its commit
-// or its reason), a click opening its work's session when it still exists.
-export function WorkRows({ works, now, onOpen, depth = 0, isClock = false }: { works: readonly WorkView[]; now: number; onOpen: (id: string) => void; depth?: number; isClock?: boolean }) {
+// or its reason), a click opening its work's session when it still exists. `reply`: « Répondre » of its context menu (FR-165), its field
+// under it; absent in the detail.
+export function WorkRows({
+  works,
+  now,
+  onOpen,
+  depth = 0,
+  isClock = false,
+  reply,
+}: {
+  works: readonly WorkView[];
+  now: number;
+  onOpen: (id: string) => void;
+  depth?: number;
+  isClock?: boolean;
+  reply?: { landingId: string; inline: InlineReply };
+}) {
+  const place: ReplyPlace = `work-${reply?.landingId ?? ""}`;
   return (
     <div className={`${styles.works} ${isClock ? styles.inDetail : ""}`} style={{ "--depth": Math.min(depth, 3) } as CSSProperties}>
       {works.map((w) => {
@@ -76,13 +93,16 @@ export function WorkRows({ works, now, onOpen, depth = 0, isClock = false }: { w
           </>
         );
         return session === null ? (
-          <div key={w.worktree} className={`${styles.work} ${STEP_CLASS[w.step]} ${styles.gone}`} title={t("sessions.landingWork.gone")}>
+          <div key={w.worktree} className={`${styles.work} ${STEP_CLASS[w.step]} ${styles.gone}`} data-menu="" title={t("sessions.landingWork.gone")}>
             {body}
           </div>
         ) : (
-          <button key={w.worktree} type="button" className={`${styles.work} ${STEP_CLASS[w.step]} ${w.isSelected ? styles.selected : ""}`} aria-current={w.isSelected || undefined} title={t("sessions.landingWork.open")} onClick={() => onOpen(session.id)}>
-            {body}
-          </button>
+          <Fragment key={w.worktree}>
+            <button type="button" className={`${styles.work} ${STEP_CLASS[w.step]} ${w.isSelected ? styles.selected : ""}`} aria-current={w.isSelected || undefined} title={t("sessions.landingWork.open")} data-menu={session.id} data-menu-place={place} onClick={() => onOpen(session.id)}>
+              {body}
+            </button>
+            {reply && <InlineReplyField session={session} place={place} reply={reply.inline} />}
+          </Fragment>
         );
       })}
     </div>

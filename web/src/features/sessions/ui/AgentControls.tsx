@@ -35,16 +35,77 @@ export interface AgentActions {
   models: { general: LaunchModel; claudeCode: string | null } | undefined;
 }
 
-const isSame = (a: Agent, b: Agent | null) => b !== null && a.targetId === b.targetId && a.kind === b.kind;
+export const isSameAgent = (a: Agent, b: Agent | null) => b !== null && a.targetId === b.targetId && a.kind === b.kind;
+
+function modelsOf(agent: Agent, { models }: AgentActions) {
+  const options = models === undefined ? [] : modelOptions(models.claudeCode, models.general);
+  return { options, current: options.find((o) => o.value === optionOf(agent.model)) };
+}
+
+const resetOffOf = (agent: Agent, actions: AgentActions) => actions.off ?? (agent.isEnabled ? null : t("sessions.agent.resetOff"));
+
+// FR-103: what an agent's « ⋯ » menu holds, in its row's context menu too (FR-165); `onAskReset`, the dev agent's
+// confirmation in the menu's place.
+export function AgentMenuItems({ agent, actions, onDone, onAskReset }: { agent: Agent; actions: AgentActions; onDone: () => void; onAskReset: () => void }) {
+  const { options, current } = modelsOf(agent, actions);
+  const resetOff = resetOffOf(agent, actions);
+  return (
+    <>
+      <DropdownNote>{t("sessions.agent.model")}</DropdownNote>
+      {options.map((o) => (
+        <DropdownCheck
+          key={o.value}
+          label={o.label}
+          isChecked={o.value === current?.value}
+          onChange={() => {
+            onDone();
+            if (o.value !== current?.value) actions.onModel(agent, agentModelOf(o.value));
+          }}
+        />
+      ))}
+      {!isTaskKind(agent.kind) && (
+        <>
+          <DropdownSeparator />
+          <DropdownItem
+            icon={<RefreshIcon />}
+            label={t("sessions.agent.reset")}
+            hint={resetOff}
+            disabled={resetOff !== null}
+            onSelect={() => {
+              if (agent.kind === "devAgent") return onAskReset();
+              onDone();
+              actions.onReset(agent);
+            }}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+// FR-103: « Réinitialiser {projet}/dev ? », anchored under its « ⋯ ».
+export function AgentResetConfirm({ agent, actions, returnTo, onDone }: { agent: Agent; actions: AgentActions; returnTo: RefObject<HTMLElement | null>; onDone: () => void }) {
+  if (resetOffOf(agent, actions) !== null || isSameAgent(agent, actions.busy)) return null;
+  return (
+    <AgentConfirm
+      title={t("sessions.agent.resetConfirmTitle", { name: actions.nameOf(agent) })}
+      message={t("sessions.agent.resetConfirmText")}
+      confirmLabel={t("sessions.agent.resetConfirm")}
+      returnTo={returnTo}
+      onCancel={onDone}
+      onConfirm={() => {
+        onDone();
+        actions.onReset(agent);
+      }}
+    />
+  );
+}
 
 // `recetteOff`: why « Lancer une recette » waits (FR-138), disabled with it on hover.
 export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Agent; actions: AgentActions; recetteOff?: string | null }) {
-  const isBusy = isSame(agent, actions.busy);
+  const isBusy = isSameAgent(agent, actions.busy);
   const [isMenuOpen, setMenuOpen] = useState(false);
-  const models = actions.models;
-  const options = models === undefined ? [] : modelOptions(models.claudeCode, models.general);
-  const current = options.find((o) => o.value === optionOf(agent.model));
-  const resetOff = actions.off ?? (agent.isEnabled ? null : t("sessions.agent.resetOff"));
+  const { current } = modelsOf(agent, actions);
   const isAgent = !isTaskKind(agent.kind);
   // FR-103: switching the dev agent off and resetting it ask first; the bug monitor acts at once.
   const [confirm, setConfirm] = useState<"off" | "reset" | null>(null);
@@ -92,7 +153,7 @@ export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Age
           )}
         </span>
       )}
-      <span ref={moreRef} className={styles.anchor}>
+      <span ref={moreRef} className={styles.anchor} data-agent-more="">
         <Dropdown
           trigger={<MoreIcon />}
           triggerLabel={current === undefined ? t("sessions.agent.more") : `${t("sessions.agent.more")} · ${current.label}`}
@@ -106,46 +167,17 @@ export function AgentButtons({ agent, actions, recetteOff = null }: { agent: Age
           closeLabel={t("sessions.agent.moreClose")}
           panelLabel={t("sessions.agent.more")}
         >
-          <DropdownNote>{t("sessions.agent.model")}</DropdownNote>
-          {options.map((o) => (
-            <DropdownCheck
-              key={o.value}
-              label={o.label}
-              isChecked={o.value === current?.value}
-              onChange={() => {
-                setMenuOpen(false);
-                if (o.value !== current?.value) actions.onModel(agent, agentModelOf(o.value));
-              }}
-            />
-          ))}
-          {isAgent && <DropdownSeparator />}
-          {isAgent && (
-            <DropdownItem
-              icon={<RefreshIcon />}
-              label={t("sessions.agent.reset")}
-              hint={resetOff}
-              disabled={resetOff !== null}
-              onSelect={() => {
-                setMenuOpen(false);
-                if (isDev) setConfirm("reset");
-                else actions.onReset(agent);
-              }}
-            />
-          )}
-        </Dropdown>
-        {confirm === "reset" && resetOff === null && !isBusy && (
-          <AgentConfirm
-            title={t("sessions.agent.resetConfirmTitle", { name })}
-            message={t("sessions.agent.resetConfirmText")}
-            confirmLabel={t("sessions.agent.resetConfirm")}
-            returnTo={moreRef}
-            onCancel={() => setConfirm(null)}
-            onConfirm={() => {
-              setConfirm(null);
-              actions.onReset(agent);
+          <AgentMenuItems
+            agent={agent}
+            actions={actions}
+            onDone={() => setMenuOpen(false)}
+            onAskReset={() => {
+              setMenuOpen(false);
+              setConfirm("reset");
             }}
           />
-        )}
+        </Dropdown>
+        {confirm === "reset" && <AgentResetConfirm agent={agent} actions={actions} returnTo={moreRef} onDone={() => setConfirm(null)} />}
       </span>
     </>
   );
@@ -164,7 +196,7 @@ function AgentConfirm({
   title: string;
   message: string;
   confirmLabel: string;
-  returnTo: RefObject<HTMLSpanElement | null>;
+  returnTo: RefObject<HTMLElement | null>;
   onCancel: () => void;
   onConfirm: () => void;
 }) {

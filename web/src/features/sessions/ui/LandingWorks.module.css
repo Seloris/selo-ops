@@ -407,3 +407,12 @@
     display: none;
   }
 }
+
+/* A long press opens the session's menu (FR-165), not the browser's text selection. */
+@media (pointer: coarse) {
+  .work {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

@@ -40,7 +40,7 @@ export function SubSessionList({
       {sessions.map((s) => {
         const works = s.isLanding && worksOf ? worksOf(s) : [];
         return (
-          <li key={s.id} className={`${styles.item} ${isOpen(s) ? "" : styles.dim}`} style={{ "--depth": Math.min(depths?.get(s.id) ?? 0, 3) } as CSSProperties}>
+          <li key={s.id} className={`${styles.item} ${isOpen(s) ? "" : styles.dim}`} data-menu={s.id} data-menu-place="sub" style={{ "--depth": Math.min(depths?.get(s.id) ?? 0, 3) } as CSSProperties}>
             <button type="button" className={styles.line} onClick={() => onOpen(s.id)}>
               {isBadge ? (
                 <StateLabel session={s} />
@@ -64,7 +64,7 @@ export function SubSessionList({
                 <InlineReplyField session={s} place="sub" reply={reply} />
               </>
             )}
-            {works.length > 0 && <WorkRows works={works} now={now} onOpen={onOpen} depth={(depths?.get(s.id) ?? 0) + 1} />}
+            {works.length > 0 && <WorkRows works={works} now={now} onOpen={onOpen} depth={(depths?.get(s.id) ?? 0) + 1} reply={reply && { landingId: s.id, inline: reply }} />}
           </li>
         );
       })}

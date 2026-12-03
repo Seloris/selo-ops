@@ -412,6 +412,8 @@ export const agentRankOf = (s: Pick<Session, AgentFlags>) => {
 
 // sessions-live FR-103: the agent a session is, undefined for any other session.
 export const agentOf = (s: Pick<Session, "id">, agents: Agent[]) => agents.find((a) => a.sessionId === s.id);
+// sessions-live FR-165: an agent as its own row names it, unique on the page.
+export const agentKeyOf = (a: Agent) => `${a.kind} ${a.targetId}`;
 
 // sessions-live FR-103: a project block's agents whose session is not among its rows (never launched, forgotten, closed
 // or archived), shown in a row of their own so that no agent ever leaves its block; in FR-103's order; the destinations

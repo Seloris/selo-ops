@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Checkbox } from "./Checkbox.tsx";
 import { ChevronDownIcon } from "./icons.tsx";
 import styles from "./Dropdown.module.css";
@@ -8,7 +8,7 @@ import styles from "./Dropdown.module.css";
 // `isWideOnPhone` gives a start-aligned panel the phone rule of `align="end"`, for a trigger mid-header;
 // `size="sm"` sets the trigger beside a small button; `tone="accent"` tints the trigger in mint, borderless, `tone="primary"` as a primary button (a split button's chevron); `hasChevron={false}` leaves an icon trigger alone; `disabled` keeps it shut.
 // `isFloating` puts the panel in the top layer (a popover) under its trigger, so that no scrolling column nor panel clips it.
-// Échap closes it, and goes no further (a dialog around it stays open).
+// Échap closes it, and goes no further (a dialog around it stays open). `data-floating` marks what lies over the page.
 export function Dropdown({
   trigger,
   triggerLabel,
@@ -77,9 +77,10 @@ export function Dropdown({
       </button>
       {isOpen && (
         <>
-          <button type="button" className={styles.away} aria-label={closeLabel} onClick={onClose} />
+          <button type="button" className={styles.away} data-floating="" aria-label={closeLabel} onClick={onClose} />
           <div
             ref={panelRef}
+            data-floating=""
             className={isFloating ? `${styles.panel} ${styles.floating}` : `${styles.panel} ${align === "end" ? styles.end : ""} ${isWideOnPhone ? styles.wideOnPhone : ""}`}
             {...(isFloating ? { popover: "manual" as const, style: place } : {})}
             role="group"
@@ -92,6 +93,50 @@ export function Dropdown({
     </div>
   );
 }
+
+// A dropdown's panel opened at the pointer (`x`, `y`), kept inside the window, in the top layer: the menu of a right click.
+// Its first item takes the focus; the arrows, Début and Fin move in it; Échap, Tab or a click outside closes it, the caller
+// giving the focus back.
+export function ContextMenu({ x, y, closeLabel, panelLabel, onClose, children }: { x: number; y: number; closeLabel: string; panelLabel: string; onClose: () => void; children: ReactNode }) {
+  const layerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (panel === null) return;
+    layerRef.current?.showPopover();
+    const within = (at: number, size: number, room: number) => Math.max(8, Math.min(at, room - size - 8));
+    setPlace({ left: within(x, panel.offsetWidth, window.innerWidth), top: within(y, panel.offsetHeight, window.innerHeight) });
+    panel.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+  }, [x, y]);
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    const list = [...(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    const at = list.indexOf(document.activeElement as HTMLElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at <= 0 ? list.length - 1 : at - 1, Home: 0, End: list.length - 1 }[e.key];
+    if (to === undefined && e.key !== "Escape" && e.key !== "Tab") return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (to === undefined) onClose();
+    else list[to % list.length]?.focus();
+  });
+  useEffect(() => {
+    // Captured first, as the Dropdown's, so the page's own Échap never sees it.
+    const listener = (e: KeyboardEvent) => onKey(e);
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
+  }, []);
+  return (
+    <div ref={layerRef} className={styles.layer} popover="manual" onContextMenu={(e) => e.preventDefault()}>
+      {/* A right press closes it too: the right click then opens the menu of what lies under. */}
+      <button type="button" className={styles.away} aria-label={closeLabel} tabIndex={-1} onClick={onClose} onMouseDown={(e) => e.button === 2 && onClose()} />
+      <div ref={panelRef} className={`${styles.panel} ${styles.atPointer}`} style={place} role="group" aria-label={panelLabel}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const FOCUSABLE = "button:not(:disabled), input:not(:disabled)";
 
 // One line of a dropdown's checklist: a checkbox, its label, a count on the right; `keyShortcuts` names the keys its
 // line answers to, for assistive tech.

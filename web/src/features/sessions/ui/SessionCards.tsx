@@ -78,7 +78,7 @@ export function SessionCards({
         const isFolded = foldedIds?.has(s.id) ?? false;
         const childCount = nodes?.get(s.id)?.childCount ?? subSessions.length;
         return (
-          <li key={s.id} className={`${styles.card} ${tint} ${agentClassOf(s, styles)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
+          <li key={s.id} data-menu={s.id} data-menu-place="card" className={`${styles.card} ${tint} ${agentClassOf(s, styles)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim}`}>
             <button
               type="button"
               className={styles.main}
@@ -156,7 +156,7 @@ export function SessionCards({
             {/* sessions-live FR-156: a landing's worktrees, a line each on its card. */}
             {works.length > 0 && !isFolded && (
               <div className={styles.command}>
-                <WorkRows works={works} now={now} onOpen={actions.onOpen} isClock={false} />
+                <WorkRows works={works} now={now} onOpen={actions.onOpen} isClock={false} reply={{ landingId: s.id, inline: actions.inlineReply }} />
               </div>
             )}
             {subSessions.length > 0 && !isFolded && (

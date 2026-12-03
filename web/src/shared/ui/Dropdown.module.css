@@ -108,6 +108,26 @@
   color: var(--text);
 }
 
+/* `ContextMenu`: the top layer's sheet, the whole screen, and its panel at the pointer (the inline style). */
+.layer {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+
+.atPointer {
+  position: fixed;
+  max-width: min(340px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+}
+
 /* On a phone the header wraps and the trigger may sit far from the right edge: the panel spans the screen, under it. */
 @media (max-width: 600px) {
   .end,

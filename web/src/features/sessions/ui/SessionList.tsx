@@ -4,7 +4,7 @@ import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { PinIcon, NoteIcon, OpenIcon, PromptIcon, RenameIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
-import { AGENT_ORDER, agentOf, agentRankOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
+import { AGENT_ORDER, agentKeyOf, agentOf, agentRankOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
 import { agentClassOf, agentHint, canOpenAgent, agentKindClass, agentName, agentStateText, agentToneOf, type AgentEntry } from "./agentsStrip.ts";
 import type { MonitorBugs } from "../../bugs/ui/bugView.ts";
@@ -53,7 +53,7 @@ export interface SessionActions {
   // sessions-live FR-87, FR-88: « Renommer », and the copies of « Plus d'actions ».
   onRename: (session: Session) => void;
   onCopyResume: (session: Session) => void;
-  onCopyId: (session: Session) => void;
+  onCopyId: (session: Pick<Session, "id">) => void;
   // sessions-live FR-42: the pins, kept by Selo Ops.
   flags: SessionFlags;
   // sessions-live FR-100: the bug monitor's session and its open bugs, null at 0.
@@ -142,7 +142,7 @@ export function SessionList({
     const isProjectShown = showProject || (depth > 0 && s.parentId !== null && projectOf.has(s.parentId) && projectOf.get(s.parentId) !== s.projectId);
     return (
       <Fragment key={s.id}>
-        <div style={style} className={`${styles.row} ${tint} ${agentClassOf(s, styles)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
+        <div style={style} data-menu={s.id} data-menu-place="row" className={`${styles.row} ${tint} ${agentClassOf(s, styles)} ${s.id === selectedId ? styles.selected : ""} ${isOpen(s) ? "" : styles.dim} ${depth > 0 ? styles.child : ""} ${guides.get(s.id)?.hasChildShown ? styles.parentOpen : ""}`}>
           <TreeLines depth={depth} guide={guides.get(s.id)} />
           <button
             type="button"
@@ -239,7 +239,7 @@ export function SessionList({
           </div>
         )}
         {/* FR-156: a landing's worktrees, a sub-row each under its row, folded with its chevron (FR-91). */}
-        {works.length > 0 && !tree?.foldedIds.has(s.id) && <WorkRows works={works} now={now} onOpen={actions.onOpen} depth={depth} />}
+        {works.length > 0 && !tree?.foldedIds.has(s.id) && <WorkRows works={works} now={now} onOpen={actions.onOpen} depth={depth} reply={{ landingId: s.id, inline: actions.inlineReply }} />}
       </Fragment>
     );
   };
@@ -267,7 +267,7 @@ function AgentRow({ entry, name, now, actions }: { entry: AgentEntry; name: stri
   const tone = agentToneOf(entry);
   return (
     <li className={styles.card}>
-      <div className={`${styles.row} ${styles.agentRow} ${agentKindClass(agent.kind, styles)} ${entry.isTodo ? styles.warn : styles.dim}`}>
+      <div data-menu={agentKeyOf(agent)} className={`${styles.row} ${styles.agentRow} ${agentKindClass(agent.kind, styles)} ${entry.isTodo ? styles.warn : styles.dim}`}>
         <button type="button" className={styles.main} disabled={!canOpenAgent(agent)} onClick={() => actions.agents.onOpen(agent)}>
           <span className={styles.dot} role="img" aria-label={label} title={label}>
             <StatusDot tone={tone} />
@@ -291,7 +291,7 @@ function AgentRow({ entry, name, now, actions }: { entry: AgentEntry; name: stri
           <span className={styles.counts} />
           <span className={styles.age}>{session && <AgeLabel session={session} now={now} />}</span>
         </button>
-        <span className={styles.actions}>
+        <span className={`${styles.actions} ${styles.agentActions}`}>
           <AgentButtons agent={agent} actions={actions.agents} />
           {session && (
             <IconButton label={t("sessions.agent.openSession")} tone="accent" onClick={() => actions.onResume(session)}>
@@ -304,18 +304,21 @@ function AgentRow({ entry, name, now, actions }: { entry: AgentEntry; name: stri
   );
 }
 
-// sessions-live FR-11: the buttons that close a row; FR-82: below 900 px of list, shown over the age on hover or focus.
+// sessions-live FR-11: the buttons that close a row; FR-82: from 900 px of list only, but an agent's switch, « ⋯ »
+// and « Ouvrir », below it over the age on hover or focus (FR-103).
 function RowActions({ session: s, actions }: { session: Session; actions: SessionActions }) {
   const agent = agentOf(s, actions.agents.agents);
   return (
-    <span className={styles.actions}>
+    <span className={`${styles.actions} ${agent ? styles.agentActions : ""}`}>
       {agent && <AgentButtons agent={agent} actions={actions.agents} />}
-      <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
-      <InlineReplyButton session={s} place="row" reply={actions.inlineReply} />
-      <PinButton session={s} flags={actions.flags} />
-      <IconButton label={t("sessions.actions.rename")} onClick={() => actions.onRename(s)}>
-        <RenameIcon />
-      </IconButton>
+      <span className={styles.wide}>
+        <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
+        <InlineReplyButton session={s} place="row" reply={actions.inlineReply} />
+        <PinButton session={s} flags={actions.flags} />
+        <IconButton label={t("sessions.actions.rename")} onClick={() => actions.onRename(s)}>
+          <RenameIcon />
+        </IconButton>
+      </span>
       <IconButton label={t("sessions.actions.open")} tone="accent" onClick={() => actions.onResume(s)}>
         <OpenIcon />
       </IconButton>
