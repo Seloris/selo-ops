@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { parseFoldedSections, toggleSection, type FoldedSections, panelTabsOf, parsePanelTab, shownPanelTab } from "./detailSections.ts";
+import type { Session } from "../data/sessionView.ts";
+import { detailActionsOf, dockKindOf, parseFoldedSections, toggleSection, waitKeyOf, type FoldedSections, panelTabsOf, parsePanelTab, shownPanelTab } from "./detailSections.ts";
 
-const DEFAULTS = { panel: ["trail"], fullscreen: [], version: 5 };
+const DEFAULTS = { panel: ["trail", "mergeClose"], fullscreen: [], version: 6 };
 
 describe("parseFoldedSections", () => {
   it("keeps the known sections of each layout, once each", () => {
-    expect(parseFoldedSections({ panel: ["usage", "agents", "usage"], fullscreen: ["usage"], version: 5 })).toEqual({ panel: ["usage", "agents"], fullscreen: ["usage"], version: 5 });
+    expect(parseFoldedSections({ panel: ["usage", "agents", "usage"], fullscreen: ["usage"], version: 6 })).toEqual({ panel: ["usage", "agents"], fullscreen: ["usage"], version: 6 });
   });
 
-  it("drops what is not a known section, the former « Conversation », « Fichiers » and « Écran » among them", () => {
-    expect(parseFoldedSections({ panel: ["usage", "files", "conversation", "screen", 3, null], fullscreen: ["screen"], version: 5 })).toEqual({ panel: ["usage"], fullscreen: [], version: 5 });
+  it("drops what is not a known section, the former « Ce qui est attendu », « Action suivante » and « Écran » among them", () => {
+    expect(parseFoldedSections({ panel: ["usage", "files", "awaited", "next", "screen", 3, null], fullscreen: ["screen"], version: 6 })).toEqual({ panel: ["usage"], fullscreen: [], version: 6 });
   });
 
-  it("folds the run's history in the usual view, nothing in full screen, by default", () => {
+  it("folds the run's history and a landing's close in the usual view, nothing in full screen, by default", () => {
     expect(parseFoldedSections(undefined)).toEqual(DEFAULTS);
     expect(parseFoldedSections("files")).toEqual(DEFAULTS);
     expect(parseFoldedSections(["recap", "close"])).toEqual(DEFAULTS);
@@ -22,56 +23,111 @@ describe("parseFoldedSections", () => {
     expect(parseFoldedSections({ panel: ["trail", "files", "usage", "agents", "settings", "screen"], fullscreen: ["usage"], version: 2 })).toEqual(DEFAULTS);
   });
 
-  it("keeps a set stored with the worker's past runs or before them, the past runs dropped", () => {
-    expect(parseFoldedSections({ panel: ["usage"], fullscreen: [], version: 3 })).toEqual({ panel: ["usage"], fullscreen: [], version: 5 });
-    expect(parseFoldedSections({ panel: ["trail", "runs"], fullscreen: ["runs"], version: 4 })).toEqual({ panel: ["trail"], fullscreen: [], version: 5 });
+  it("keeps a set stored at 3 to 5, the past runs dropped and a landing's close folded", () => {
+    expect(parseFoldedSections({ panel: ["usage"], fullscreen: [], version: 3 })).toEqual({ panel: ["usage", "mergeClose"], fullscreen: [], version: 6 });
+    expect(parseFoldedSections({ panel: ["trail", "runs"], fullscreen: ["runs"], version: 4 })).toEqual({ panel: ["trail", "mergeClose"], fullscreen: [], version: 6 });
+    expect(parseFoldedSections({ panel: [], fullscreen: [], version: 5 })).toEqual({ panel: ["mergeClose"], fullscreen: [], version: 6 });
   });
 
   it("keeps an empty list as nothing folded, and defaults a missing layout", () => {
-    expect(parseFoldedSections({ panel: [], version: 5 })).toEqual({ panel: [], fullscreen: DEFAULTS.fullscreen, version: 5 });
-    expect(parseFoldedSections({ fullscreen: ["usage"], version: 5 })).toEqual({ panel: DEFAULTS.panel, fullscreen: ["usage"], version: 5 });
+    expect(parseFoldedSections({ panel: [], version: 6 })).toEqual({ panel: [], fullscreen: DEFAULTS.fullscreen, version: 6 });
+    expect(parseFoldedSections({ fullscreen: ["usage"], version: 6 })).toEqual({ panel: DEFAULTS.panel, fullscreen: ["usage"], version: 6 });
   });
 });
 
 describe("toggleSection", () => {
-  const folded: FoldedSections = { panel: ["usage"], fullscreen: [], version: 5 };
+  const folded: FoldedSections = { panel: ["usage"], fullscreen: [], version: 6 };
 
   it("folds an open section of one layout only", () => {
-    expect(toggleSection(folded, "panel", "agents")).toEqual({ panel: ["usage", "agents"], fullscreen: [], version: 5 });
-    expect(toggleSection(folded, "fullscreen", "agents")).toEqual({ panel: ["usage"], fullscreen: ["agents"], version: 5 });
+    expect(toggleSection(folded, "panel", "agents")).toEqual({ panel: ["usage", "agents"], fullscreen: [], version: 6 });
+    expect(toggleSection(folded, "fullscreen", "agents")).toEqual({ panel: ["usage"], fullscreen: ["agents"], version: 6 });
   });
 
   it("opens a folded section", () => {
-    expect(toggleSection(folded, "panel", "usage")).toEqual({ panel: [], fullscreen: [], version: 5 });
+    expect(toggleSection(folded, "panel", "usage")).toEqual({ panel: [], fullscreen: [], version: 6 });
   });
 });
 
 describe("panel tabs", () => {
-  it("reads a stored tab, « Conversation » the first time", () => {
+  it("reads a stored tab, « Session » the first time and for the former « Conversation »", () => {
     expect(parsePanelTab("files")).toBe("files");
     expect(parsePanelTab("details")).toBe("details");
     expect(parsePanelTab("screen")).toBe("screen");
-    expect(parsePanelTab(undefined)).toBe("conversation");
-    expect(parsePanelTab("trail")).toBe("conversation");
+    expect(parsePanelTab(undefined)).toBe("session");
+    expect(parsePanelTab("conversation")).toBe("session");
   });
 
   it("leaves « Fichiers » out outside selo, and keeps « Détails » alone for a launch", () => {
-    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false, hasScreen: false })).toEqual(["details", "files", "conversation"]);
-    expect(panelTabsOf({ isOutsideSelo: true, isLaunch: false, hasScreen: false })).toEqual(["details", "conversation"]);
+    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false, hasScreen: false })).toEqual(["session", "details", "files"]);
+    expect(panelTabsOf({ isOutsideSelo: true, isLaunch: false, hasScreen: false })).toEqual(["session", "details"]);
     expect(panelTabsOf({ isOutsideSelo: false, isLaunch: true, hasScreen: false })).toEqual(["details"]);
   });
 
-  it("adds « Écran » after « Conversation » for a session that has a screen, a launch too", () => {
-    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false, hasScreen: true })).toEqual(["details", "files", "conversation", "screen"]);
-    expect(panelTabsOf({ isOutsideSelo: true, isLaunch: false, hasScreen: true })).toEqual(["details", "conversation", "screen"]);
+  it("adds « Écran » last for a session that has a screen, a launch too", () => {
+    expect(panelTabsOf({ isOutsideSelo: false, isLaunch: false, hasScreen: true })).toEqual(["session", "details", "files", "screen"]);
     expect(panelTabsOf({ isOutsideSelo: false, isLaunch: true, hasScreen: true })).toEqual(["details", "screen"]);
   });
 
-  it("shows the chosen tab when the session has it, else « Conversation », else « Détails »", () => {
-    expect(shownPanelTab(["details", "files", "conversation"], "files")).toBe("files");
-    expect(shownPanelTab(["details", "conversation"], "files")).toBe("conversation");
-    expect(shownPanelTab(["details"], "conversation")).toBe("details");
-    expect(shownPanelTab(["details", "files", "conversation", "screen"], "screen")).toBe("screen");
-    expect(shownPanelTab(["details", "files", "conversation"], "screen")).toBe("conversation");
+  it("shows the chosen tab when the session has it, else its first", () => {
+    expect(shownPanelTab(["session", "details", "files"], "files")).toBe("files");
+    expect(shownPanelTab(["session", "details"], "files")).toBe("session");
+    expect(shownPanelTab(["details", "screen"], "session")).toBe("details");
+  });
+});
+
+const session = (overrides: Partial<Session> = {}): Session =>
+  ({ state: "working", isClosed: false, isArchived: false, isStopped: false, isLanding: false, attention: null, waits: [], runId: "run-1", isBugMonitor: false, isDevAgent: false, ...overrides }) as Session;
+
+describe("dockKindOf", () => {
+  it("leads with what the session waits on, then a landing's end, then the next action, else the reply", () => {
+    expect(dockKindOf(session(), { isAwaited: true, hasNext: true })).toBe("awaited");
+    expect(dockKindOf(session({ isLanding: true, state: "job-done" }), { isAwaited: false, hasNext: true })).toBe("mergeDone");
+    expect(dockKindOf(session({ isLanding: true, state: "working" }), { isAwaited: false, hasNext: false })).toBe("reply");
+    expect(dockKindOf(session({ isLanding: true, state: "stopped" }), { isAwaited: false, hasNext: false })).toBe("reply");
+    expect(dockKindOf(session({ state: "job-done" }), { isAwaited: false, hasNext: true })).toBe("next");
+    expect(dockKindOf(session({ state: "turn-ended" }), { isAwaited: false, hasNext: false })).toBe("reply");
+  });
+});
+
+describe("waitKeyOf", () => {
+  it("is empty while the session waits on nobody, and changes with each new wait", () => {
+    expect(waitKeyOf(session())).toBe("");
+    const asking = session({ state: "awaiting-answer", waits: [{ stamp: "a" }] as Session["waits"] });
+    expect(waitKeyOf(asking)).not.toBe("");
+    expect(waitKeyOf({ ...asking, waits: [{ stamp: "b" }] as Session["waits"] })).not.toBe(waitKeyOf(asking));
+    expect(waitKeyOf({ ...asking, runId: "run-2" })).not.toBe(waitKeyOf(asking));
+  });
+});
+
+describe("detailActionsOf", () => {
+  const can = { resume: false, review: true, feedback: true, orchestrate: false, addSubSession: false, isPhone: false };
+  const base = { state: "working", canStop: true, canArchive: true, isArchived: false, isClosed: false, isStopped: false, origin: "cli", note: null, hasScreen: false, isLaunch: false } as const;
+
+  it("keeps the usual actions in the line, « Arrêter » while it runs, the rest in the menu", () => {
+    expect(detailActionsOf(base, can)).toEqual({
+      line: ["open", "rename", "pin", "stop", "archive"],
+      more: [["reportBug", "feedback", "codeReview"], ["copyId", "copyResume"], ["stopArchive"]],
+    });
+  });
+
+  it("moves « Arrêter » to the menu once the turn ended, and « Effacer la note » shows only with a note", () => {
+    const { line, more } = detailActionsOf({ ...base, state: "turn-ended", note: "à revoir", hasScreen: true }, can);
+    expect(line).toEqual(["open", "rename", "pin", "archive"]);
+    expect(more).toEqual([["reportBug", "feedback", "codeReview"], ["copyId", "copyResume", "showScreen", "stop"], ["clearNote", "stopArchive"]]);
+  });
+
+  it("offers « Reprendre » in the line and « Désarchiver » on an archived session", () => {
+    expect(detailActionsOf({ ...base, state: "stopped", isStopped: true, canStop: false }, { ...can, resume: true }).line).toEqual(["open", "rename", "pin", "resume", "archive"]);
+    expect(detailActionsOf({ ...base, state: "job-done", canStop: false, canArchive: false, isArchived: true }, can).line).toEqual(["open", "rename", "pin", "unarchive"]);
+  });
+
+  it("puts « Renommer » and « Archiver » at the head of the menu on a phone, out of the line", () => {
+    const { line, more } = detailActionsOf(base, { ...can, isPhone: true });
+    expect(line).toEqual(["open", "rename", "pin", "stop"]);
+    expect(more[0]).toEqual(["rename", "archive"]);
+  });
+
+  it("gives a launch not seen yet « Arrêter » alone", () => {
+    expect(detailActionsOf({ ...base, isLaunch: true }, can)).toEqual({ line: ["stop"], more: [] });
   });
 });

@@ -649,6 +649,16 @@ export function RenameIcon() {
   );
 }
 
+// A window with a side column: a side panel to open.
+export function PanelIcon() {
+  return (
+    <svg {...iconProps}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M15 4v16" />
+    </svg>
+  );
+}
+
 // Three dots: more actions.
 export function MoreIcon() {
   return (

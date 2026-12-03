@@ -76,6 +76,15 @@
   display: none;
 }
 
+/* sessions-live FR-83: the panel folded into its rail, the centre taking the room. */
+.open.railed .work {
+  grid-template-columns: minmax(240px, var(--list-w)) 12px minmax(420px, 1fr) 12px auto;
+}
+
+.fullscreen.railed .work {
+  grid-template-columns: minmax(420px, 1fr) 12px auto;
+}
+
 /* `workbench` FR-01: the Dashboard Projet over the session's centre and panel, or in their place with none open. Absolute in its
 grid area: it takes no cell, so the auto-placed columns of the session keep theirs. */
 .workbench {

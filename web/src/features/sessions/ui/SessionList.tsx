@@ -2,7 +2,7 @@ import { Fragment, useState, type CSSProperties, type MouseEvent, type ReactNode
 import type { SessionFlags } from "../data/useSessionFlags.ts";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
-import { PinIcon, NoteIcon, OpenIcon, PromptIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
+import { PinIcon, NoteIcon, OpenIcon, PromptIcon, RenameIcon, TreeIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot } from "../../../shared/ui/StatusDot.tsx";
 import { AGENT_ORDER, agentOf, agentRankOf, isAlwaysPinned, isLaunch, isOpen, isTodo, treeCards, treeGuides, worktreeOf, type Session, type TreeGuide, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons, AgentIcon, AgentStateLabel, type AgentActions } from "./AgentControls.tsx";
@@ -48,7 +48,8 @@ export interface SessionActions {
   onUnarchive: (id: string) => void;
   // The session whose stop or archive runs: its « Arrêter » and « Archiver » wait for it (a stop takes up to 30 s).
   busyId: string | null;
-  onEditNote: (session: Session) => void;
+  // `session` BR-21: « Effacer » on a note written before, the only write left.
+  onClearNote: (session: Session) => void;
   // sessions-live FR-87, FR-88: « Renommer », and the copies of « Plus d'actions ».
   onRename: (session: Session) => void;
   onCopyResume: (session: Session) => void;
@@ -312,13 +313,8 @@ function RowActions({ session: s, actions }: { session: Session; actions: Sessio
       <NextButton session={s} onCopy={actions.onCopyNext} onStart={actions.onStartNext} />
       <InlineReplyButton session={s} place="row" reply={actions.inlineReply} />
       <PinButton session={s} flags={actions.flags} />
-      <IconButton
-        label={s.note ? t("sessions.actions.editNote") : t("sessions.actions.note")}
-        tone={s.note ? "mark" : "muted"}
-        tooltip={s.note ? <NoteTip note={s.note} /> : undefined}
-        onClick={() => actions.onEditNote(s)}
-      >
-        <NoteIcon />
+      <IconButton label={t("sessions.actions.rename")} onClick={() => actions.onRename(s)}>
+        <RenameIcon />
       </IconButton>
       <IconButton label={t("sessions.actions.open")} tone="accent" onClick={() => actions.onResume(s)}>
         <OpenIcon />
@@ -367,16 +363,6 @@ function RowContext({ session, lead }: { session: Session; lead?: ReactNode }) {
     <span className={`${styles.context} ${styles.calm}`}>
       {lead}
       {context.kind === "step" && <span className={styles.text}>{context.text}</span>}
-    </span>
-  );
-}
-
-// sessions-live FR-11: the note, whole, in the card the note button shows on hover.
-function NoteTip({ note }: { note: string }) {
-  return (
-    <span className={styles.tip}>
-      <span className={styles.tipTitle}>{t("sessions.note.label")}</span>
-      <span>{note}</span>
     </span>
   );
 }

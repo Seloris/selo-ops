@@ -3,14 +3,14 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
-import { Fragment, useId, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArchiveIcon, BackIcon, BugIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
+import { Fragment, useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { ArchiveIcon, BackIcon, BugIcon, CheckIcon, CopyIcon, MoreIcon, RenameIcon, BranchIcon, ChatIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CollapseIcon, CommitIcon, DoorIcon, ExpandIcon, FolderIcon, GaugeIcon, HourglassIcon, NoteIcon, PanelIcon, TrailIcon, HistoryIcon, OpenIcon, PlayIcon, PlusIcon, PopOutIcon, PromptIcon, RobotIcon, SearchIcon, SlidersIcon, StopIcon, TerminalIcon, TreeIcon, UnarchiveIcon, WarningIcon } from "../../../shared/ui/icons.tsx";
 import { StatusDot, type DotTone } from "../../../shared/ui/StatusDot.tsx";
 import { Tag } from "../../../shared/ui/Tag.tsx";
 import { ageMs, baseCheckoutBranchOf, isLaunch, isTodo, worktreeOf, type FullSession, type LandingLine, type Session } from "../data/sessionView.ts";
-import { panelTabsOf, shownPanelTab, type DetailSection, type NarrowTab, type PanelTab } from "./detailSections.ts";
-import { LandingProgressBody, LandingTimeline } from "./LandingWorks.tsx";
-import { landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
+import { detailActionsOf, dockKindOf, panelTabsOf, shownPanelTab, waitKeyOf, type DetailSection, type LineAction, type MoreAction, type NarrowTab, type PanelTab } from "./detailSections.ts";
+import { LandingProgress, LandingProgressBody, LandingTimeline, MergeHint } from "./LandingWorks.tsx";
+import { isLandingEnded, landingTimelineOf, mergedCount, type WorkView } from "./landingWorks.ts";
 import { filterPaths } from "./fileTree.ts";
 import { condenseMessages } from "./conversationText.ts";
 import type { FileSummary } from "../data/useFileSummaryQuery.ts";
@@ -42,14 +42,18 @@ const CODE_REVIEW_COMMAND = "/code-review ultra";
 
 // sessions-live FR-19 to FR-23: everything the export knows of one session, and its actions. A session outside selo
 // (sessions-live FR-30) shows no recap, commits, subagents, files modified nor blueprint: only the export gives them.
-// From 1024 px, the centre (FR-19), then `between` (the page's grip), then the panel and its tabs (FR-83), as three
-// cells of the page's grid; below, one column whose tabs put « Session » before the panel's (FR-84).
+// From 1024 px, the centre (FR-19: its compact head, its thread and its dock), then `between` (the page's grip), then
+// the panel and its tabs, or its rail while folded (FR-83), as three cells of the page's grid; below, one column whose
+// tabs put « Fil » before the panel's (FR-84).
 export function SessionDetail({
   layout,
   panelTab,
-  onPanelTab,
+  isPanelOpen,
+  onPanel,
   narrowTab,
   onNarrowTab,
+  isDockFolded,
+  onDockFolded,
   between,
   session: s,
   projectName,
@@ -91,12 +95,17 @@ export function SessionDetail({
   onFeedback,
 }: {
   layout: "columns" | "tabs";
-  // FR-83: the tab chosen, remembered by the page; shown only when the session has it.
+  // FR-83: the tab chosen and whether the panel is open, remembered by the page; the tab shown only when the session
+  // has it. `onPanel` opens the panel on a tab, or folds it into its rail with null.
   panelTab: PanelTab;
-  onPanelTab: (tab: PanelTab) => void;
-  // FR-84: the tab shown below 1024 px, « Session » at each opening.
+  isPanelOpen: boolean;
+  onPanel: (tab: PanelTab | null) => void;
+  // FR-84: the tab shown below 1024 px, « Fil » at each opening.
   narrowTab: NarrowTab;
   onNarrowTab: (tab: NarrowTab) => void;
+  // FR-19: the dock folded to its head, remembered by the page; unfolded again by a new wait.
+  isDockFolded: boolean;
+  onDockFolded: (isFolded: boolean) => void;
   between: ReactNode;
   session: FullSession;
   projectName: string;
@@ -175,6 +184,17 @@ export function SessionDetail({
   const toggleRun = (id: string, isOpen: boolean) => setRunChoices((choices) => new Map(choices).set(id, !isOpen));
   // sessions-live FR-54: the text the files are filtered on.
   const [fileFilter, setFileFilter] = useState("");
+  // sessions-live FR-19: under « Action suivante » or a landing's end, the reply on one line until the person opens it.
+  const [isReplyOpen, setReplyOpen] = useState(false);
+  // sessions-live FR-19: a new wait unfolds the dock the person folded.
+  // Compared with the key seen first, so that opening a session already waiting keeps the fold the person chose.
+  const waitKey = waitKeyOf(s);
+  const seenWaitKey = useRef(waitKey);
+  useEffect(() => {
+    if (waitKey === seenWaitKey.current) return;
+    seenWaitKey.current = waitKey;
+    if (waitKey !== "") onDockFolded(false);
+  }, [waitKey, onDockFolded]);
   // sessions-live FR-125: « Reprendre » sends « Continue. » to any session « Arrêtée » Selo Ops can resume, a dev agent
   // or another orchestrator included, while « Répondre » takes a reply, so that a dev agent switched off stays off.
   const canResume = s.state === "stopped" && reply !== null && reply.reason === null;
@@ -194,23 +214,15 @@ export function SessionDetail({
   const unknown = t("sessions.facts.unknown");
   // An empty section says it all in its heading: it neither folds nor unfolds.
   const fold = (section: DetailSection, isEmpty = false) => ({ isEmpty, isFolded: foldedSections.includes(section), onToggle: () => onToggleSection(section) });
-  const awaitedSection = (
-    <Section icon={<HourglassIcon />} hue={!awaited || !isTodo(s) ? "muted" : awaited.kind === "error" ? "danger" : "warn"} title={t("sessions.detail.awaited")} summary={awaited ? `${awaited.label} · ${awaited.text}` : calmText(s)} {...fold("awaited", !awaited && !reply)}>
-      {awaited && (
-        <div className={`${styles.ask} ${!isTodo(s) ? styles.neutral : awaited.kind === "error" ? styles.danger : styles.warn}`}>
-          <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
-          <div>
-            <b>{awaited.label}</b>
-            {s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : <p className={`${styles.pre} ${awaited.isCode ? styles.mono : ""}`}>{awaited.full}</p>}
-            {/* sessions-live FR-153: « J'ai lu » on what the session asks, not read yet. */}
-            {isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}
-          </div>
-        </div>
-      )}
-      {/* sessions-live FR-151: a launch has no conversation yet, so its queued messages show above « Répondre ». */}
-      {queued && isLaunch(s) && <QueuedList queued={queued} />}
-      {reply && <ReplyForm {...reply} />}
-    </Section>
+  // sessions-live FR-73: what the session waits on, whole, at the top of the dock.
+  const awaitedBody = awaited && (
+    <div className={`${styles.ask} ${!isTodo(s) ? styles.neutral : awaited.kind === "error" ? styles.danger : styles.warn}`}>
+      <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
+      <div>
+        <b>{awaited.label}</b>
+        {s.waits.length > 0 ? <WaitList waits={s.waits} now={now} answers={waitAnswers} /> : <p className={`${styles.pre} ${awaited.isCode ? styles.mono : ""}`}>{awaited.full}</p>}
+      </div>
+    </div>
   );
   // sessions-live FR-21, FR-48: the resume prompt, then the next steps of the done footer; FR-66: each with its launch
   // button while the CLI mode is on, else « Copier » alone and why.
@@ -219,9 +231,7 @@ export function SessionDetail({
   const worktree = worktreeOf(s.folder);
   const landingSession = landing.line !== null && landing.line.kind !== "entry" ? landing.line.session : null;
   const newFolder = worktree !== null ? t("sessions.launch.newHintWorktree", { name: worktree, model: newSessionModel }) : t("sessions.launch.newHint", { folder: projectName, model: newSessionModel });
-  const firstNext = next[0];
-  const nextSection = firstNext && (
-    <Section icon={<PromptIcon />} hue="next" title={t("sessions.actions.next")} summary={firstNext.command} {...fold("next")}>
+  const nextBody = next.length > 0 && (
       <ul className={styles.nextSteps}>
         {next.map(({ summary, command }) => {
           const launched = launchedNextOf(s, command);
@@ -256,7 +266,6 @@ export function SessionDetail({
           );
         })}
       </ul>
-    </Section>
   );
   // sessions-live FR-92: « Sous-sessions », each child's badge, title and age, a click opening it.
   const childrenSection = subSessions.length > 0 && (
@@ -265,7 +274,7 @@ export function SessionDetail({
     </Section>
   );
   const closeSection = (
-    <Section icon={<DoorIcon />} hue="close" title={t("sessions.detail.canClose")} summary={closeText(s)} {...fold("close", s.isOutsideSelo || blockers.length === 0)}>
+    <Section icon={<DoorIcon />} hue="close" title={t("sessions.detail.canClose")} summary={closeText(s)} {...fold(s.isLanding ? "mergeClose" : "close", s.isOutsideSelo || blockers.length === 0)}>
       {blockers.length > 0 && (
         <>
           <div className={`${styles.verdict} ${styles.neutral}`}>
@@ -613,6 +622,138 @@ export function SessionDetail({
     </Section>
   );
   const isColumns = layout === "columns";
+  const isPhone = !isColumns;
+  // sessions-live FR-19, FR-88: the action line and « Plus d'actions », as the session allows them.
+  const { line, more: moreGroups } = detailActionsOf(
+    { ...s, isLaunch: isLaunch(s) },
+    { resume: canResume, review: canReview, feedback: hasFeedback(s), orchestrate: onOrchestrateFrom !== undefined, addSubSession: onAddSubSession !== undefined, isPhone },
+  );
+  const busy = actions.busyId === s.id;
+  // FR-19: « Renommer », « Arrêter » and « Reprendre » keep their name on hover and for assistive tech when a narrow
+  // centre shows their icon alone.
+  const labelled = (label: string) => ({ title: label, "aria-label": label });
+  const lineButton = (action: LineAction): ReactNode => {
+    switch (action) {
+      case "open":
+        return isPhone ? (
+          <IconButton key={action} label={t("sessions.actions.open")} tone="accent" onClick={() => actions.onResume(s)}>
+            <OpenIcon />
+          </IconButton>
+        ) : (
+          <Button key={action} variant="primary" size="sm" onClick={() => actions.onResume(s)}>
+            <OpenIcon />
+            {t("sessions.actions.open")}
+          </Button>
+        );
+      case "rename":
+        return isPhone ? (
+          <IconButton key={action} label={t("sessions.actions.rename")} onClick={() => actions.onRename(s)}>
+            <RenameIcon />
+          </IconButton>
+        ) : (
+          <Button key={action} size="sm" {...labelled(t("sessions.actions.rename"))} onClick={() => actions.onRename(s)}>
+            <RenameIcon />
+            <span className={styles.label}>{t("sessions.actions.rename")}</span>
+          </Button>
+        );
+      case "pin":
+        return isPhone ? null : <PinButton key={action} session={s} flags={actions.flags} />;
+      case "stop":
+        return isPhone ? (
+          <IconButton key={action} label={t("sessions.actions.stop")} disabled={busy} onClick={() => actions.onStop(s)}>
+            <StopIcon />
+          </IconButton>
+        ) : (
+          <Button key={action} size="sm" disabled={busy} {...labelled(t("sessions.actions.stop"))} onClick={() => actions.onStop(s)}>
+            <StopIcon />
+            <span className={styles.label}>{t("sessions.actions.stop")}</span>
+          </Button>
+        );
+      case "resume":
+        return isPhone ? (
+          <IconButton key={action} label={t("sessions.actions.resume")} disabled={isSending} onClick={resume}>
+            <PlayIcon />
+          </IconButton>
+        ) : (
+          <Button key={action} size="sm" disabled={isSending} {...labelled(t("sessions.actions.resume"))} onClick={resume}>
+            <PlayIcon />
+            <span className={styles.label}>{t("sessions.actions.resume")}</span>
+          </Button>
+        );
+      case "archive":
+        return (
+          <span key={action} className={extras.archive}>
+            <Button size="sm" disabled={busy} onClick={() => actions.onArchive(s)}>
+              <ArchiveIcon />
+              {t("sessions.actions.archive")}
+            </Button>
+          </span>
+        );
+      case "unarchive":
+        return (
+          <span key={action} className={extras.archive}>
+            <Button size="sm" onClick={() => actions.onUnarchive(s.id)}>
+              <UnarchiveIcon />
+              {t("sessions.actions.unarchive")}
+            </Button>
+          </span>
+        );
+    }
+  };
+  const moreItem = (action: MoreAction): ReactNode => {
+    switch (action) {
+      case "rename":
+        return <DropdownItem key={action} icon={<RenameIcon />} label={t("sessions.actions.rename")} onSelect={more(() => actions.onRename(s))} />;
+      case "archive":
+        return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.actions.archive")} disabled={busy} onSelect={more(() => actions.onArchive(s))} />;
+      case "unarchive":
+        return <DropdownItem key={action} icon={<UnarchiveIcon />} label={t("sessions.actions.unarchive")} onSelect={more(() => actions.onUnarchive(s.id))} />;
+      case "reportBug":
+        return <DropdownItem key={action} icon={<BugIcon />} label={t("sessions.actions.reportBug")} hint={bugReportOff || null} disabled={bugReportOff !== null} onSelect={more(() => onReportBug(s))} />;
+      case "feedback":
+        return <DropdownItem key={action} icon={<ChatIcon />} label={t("sessions.more.feedback")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onFeedback(s))} />;
+      case "orchestrate":
+        return <DropdownItem key={action} icon={<TreeIcon />} label={t("sessions.actions.orchestrateNext")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onOrchestrateFrom?.(s))} />;
+      case "codeReview":
+        return <DropdownItem key={action} icon={<SearchIcon />} label={t("sessions.actions.codeReview")} hint={CODE_REVIEW_COMMAND} disabled={isSending} onSelect={more(() => sendHere(CODE_REVIEW_COMMAND))} />;
+      case "addSubSession":
+        return <DropdownItem key={action} icon={<PlusIcon />} label={t("sessions.actions.addSubSession")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onAddSubSession?.(s))} />;
+      case "copyId":
+        return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.actions.copyId")} onSelect={more(() => actions.onCopyId(s))} />;
+      case "copyResume":
+        return <DropdownItem key={action} icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />;
+      case "showScreen":
+        return <DropdownItem key={action} icon={<TerminalIcon />} label={t("sessions.more.showScreen")} onSelect={more(onShowScreen)} />;
+      case "stop":
+        return <DropdownItem key={action} icon={<StopIcon />} label={t("sessions.actions.stop")} disabled={busy} onSelect={more(() => actions.onStop(s))} />;
+      case "clearNote":
+        return <DropdownItem key={action} icon={<NoteIcon />} label={t("sessions.note.clearLong")} onSelect={more(() => actions.onClearNote(s))} />;
+      case "stopArchive":
+        return <DropdownItem key={action} icon={<ArchiveIcon />} label={t("sessions.more.stopArchive")} tone="danger" onSelect={more(() => actions.onArchive(s))} />;
+    }
+  };
+  const moreMenu = moreGroups.length > 0 && (
+    <Dropdown
+      trigger={<MoreIcon />}
+      triggerLabel={t("sessions.actions.more")}
+      size="sm"
+      align="end"
+      isFloating
+      hasChevron={false}
+      isOpen={isMoreOpen}
+      onToggle={() => setMoreOpen((open) => !open)}
+      onClose={() => setMoreOpen(false)}
+      closeLabel={t("sessions.more.close")}
+      panelLabel={t("sessions.actions.more")}
+    >
+      {moreGroups.map((group, i) => (
+        <Fragment key={group[0]}>
+          {i > 0 && <DropdownSeparator />}
+          {group.map(moreItem)}
+        </Fragment>
+      ))}
+    </Dropdown>
+  );
   const headButtons = isColumns && (
     <span className={styles.headButtons}>
       <IconButton label={isFullscreen ? t("sessions.detail.exitFullscreenHint") : t("sessions.detail.fullscreenHint")} aria-pressed={isFullscreen} onClick={onToggleFullscreen}>
@@ -623,78 +764,60 @@ export function SessionDetail({
       </IconButton>
     </span>
   );
-  const head = (
-    <div className={styles.head}>
-      {/* FR-116, FR-145, FR-150: the « Récap » card, then its ticket and its noted bugs, above the state's badge, the fullscreen and close buttons kept
-          in the top corner. */}
-      {recapCard || ticket || notedBugs ? (
-        <div className={styles.row}>
-          <div className={`${styles.recap} ${styles.recapStack}`}>
-            {recapCard}
-            {ticket}
-            {notedBugs}
-          </div>
-          {headButtons}
-        </div>
-      ) : null}
-      <div className={styles.row}>
-        <span className={styles.state}>
-          <StateLabel session={s} />
-          <span className={styles.mono} style={{ color: laneColor(s) }}>
-            {workLabel(s)}
-          </span>
-          <OriginTag session={s} />
-          {tag.isTag && <Tag>{tag.text}</Tag>}
-          <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
-        </span>
-        {!recapCard && !ticket && !notedBugs && headButtons}
-      </div>
-      <h2 className={styles.title}>{titleText(s)}</h2>
-      {s.name !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestText(s) })}</p>}
-      {s.note && <NoteText note={s.note} />}
-      <div className={styles.meta}>
-        <span>{projectName}</span>
-        {/* sessions-live FR-155: a session in the project's checkout works straight on its branch: said in its own colour. */}
-        {baseCheckoutBranchOf(s) !== null ? (
-          <BaseCheckoutTag session={s} />
-        ) : s.branch && (
+  const stateTags = (
+    <>
+      <StateLabel session={s} />
+      <span className={styles.lane} style={{ color: laneColor(s) }}>
+        {workLabel(s)}
+      </span>
+      <OriginTag session={s} />
+      {tag.isTag && <Tag>{tag.text}</Tag>}
+      <BugCountChip session={s} monitorBugs={actions.monitorBugs} />
+    </>
+  );
+  const mergeHint = actions.mergeHintOf(s);
+  // FR-19: one meta line, wrapping when it lacks room.
+  const meta = (
+    <div className={styles.meta}>
+      <span>{projectName}</span>
+      {/* sessions-live FR-155: a session in the project's checkout works straight on its branch: said in its own colour. */}
+      {baseCheckoutBranchOf(s) !== null ? (
+        <BaseCheckoutTag session={s} />
+      ) : (
+        s.branch && (
           <span className={styles.branch}>
             <BranchIcon />
             <span className={styles.mono}>{s.branch}</span>
           </span>
-        )}
-        {worktree !== null && (
-          <span className={styles.branch} title={t("sessions.worktree.name", { name: worktree })}>
-            <TreeIcon />
-            {/* sessions-live FR-159: its name with whether it is still there. */}
-            {s.worktreeState === null ? worktree : <WorktreeStateTag session={s} />}
-          </span>
-        )}
-        {landing.line !== null && landing.line.kind !== "entry" && (
-          <button type="button" className={styles.launchedBy} onClick={() => landingSession && actions.onOpen(landingSession.id)}>
-            {t(`sessions.detail.landing.${landing.line.kind}`, { title: titleText(landing.line.session) })}
-          </button>
-        )}
-        {archiveMerge !== null && (
-          <Button size="sm" disabled={archiveMerge.isPending} onClick={archiveMerge.onArchive}>
-            <ArchiveIcon />
-            {t("sessions.detail.landing.archive", { count: archiveMerge.count })}
-          </Button>
-        )}
-        {s.landingVersion !== null && (
-          <span className={styles.mono}>{t(s.landingVersion.isPlanned ? "sessions.detail.landing.versionPlanned" : "sessions.detail.landing.version", { version: s.landingVersion.version })}</span>
-        )}
-        {landing.line?.kind === "entry" && landing.entryTo !== null && (
-          <button type="button" className={styles.launchedBy} onClick={landing.entryTo}>
-            {t(landing.line.status === "ready" ? "sessions.detail.landing.ready" : "sessions.detail.landing.failed")}
-          </button>
-        )}
-        {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
-        {s.contextTokens !== null && <ContextGauge session={s} label={t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}
-        <span>
-          {createdText(s.createdAt, now)} · {t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}
+        )
+      )}
+      {worktree !== null && (
+        <span className={styles.branch} title={t("sessions.worktree.name", { name: worktree })}>
+          <TreeIcon />
+          {/* sessions-live FR-159: its name with whether it is still there. */}
+          {s.worktreeState === null ? worktree : <WorktreeStateTag session={s} />}
         </span>
-      </div>
+      )}
+      {/* sessions-live FR-157: a session being landed keeps its « merge n/N ». */}
+      {mergeHint && <MergeHint hint={mergeHint} onOpen={actions.onOpen} />}
+      {landing.line !== null && landing.line.kind !== "entry" && (
+        <button type="button" className={styles.launchedBy} onClick={() => landingSession && actions.onOpen(landingSession.id)}>
+          {t(`sessions.detail.landing.${landing.line.kind}`, { title: titleText(landing.line.session) })}
+        </button>
+      )}
+      {s.landingVersion !== null && (
+        <span className={styles.mono}>{t(s.landingVersion.isPlanned ? "sessions.detail.landing.versionPlanned" : "sessions.detail.landing.version", { version: s.landingVersion.version })}</span>
+      )}
+      {landing.line?.kind === "entry" && landing.entryTo !== null && (
+        <button type="button" className={styles.launchedBy} onClick={landing.entryTo}>
+          {t(landing.line.status === "ready" ? "sessions.detail.landing.ready" : "sessions.detail.landing.failed")}
+        </button>
+      )}
+      {(s.model || s.effort) && <span className={styles.mono}>{[s.model, s.effort].filter(Boolean).join(" · ")}</span>}
+      {s.contextTokens !== null && <ContextGauge session={s} label={t("sessions.context.short", { tokens: formatTokens(s.contextTokens) })} />}
+      <span>
+        {createdText(s.createdAt, now)} · {t("sessions.detail.updated", { age: age(ageMs({ ...s, isArchived: false }, now)) })}
+      </span>
       {parent && (
         <button type="button" className={styles.launchedBy} onClick={() => actions.onOpen(parent.id)}>
           {t(s.researchFollows === parent.id ? "sessions.detail.follows" : "sessions.detail.launchedBy", { title: titleText(parent) })}
@@ -705,134 +828,187 @@ export function SessionDetail({
           {t("sessions.detail.followedBy", { title: titleText(follower) })}
         </button>
       )}
-      <div className={styles.actions}>
-        {/* sessions-live FR-80: a launch the export has not seen yet offers only « Arrêter » and « Écran ». */}
-        {!isLaunch(s) && (
-          <>
-            <Button variant="primary" size="sm" onClick={() => actions.onResume(s)}>
-              <OpenIcon />
-              {t("sessions.actions.open")}
-            </Button>
-            <Button size="sm" onClick={() => actions.onRename(s)}>
-              <RenameIcon />
-              {t("sessions.actions.rename")}
-            </Button>
-            <Button size="sm" onClick={() => actions.onEditNote(s)}>
-              <NoteIcon />
-              {t("sessions.actions.note")}
-            </Button>
-          </>
-        )}
-        {hasFeedback(s) && (
-          <Button size="sm" disabled={bugReportOff !== null} title={bugReportOff || undefined} onClick={() => onReportBug(s)}>
-            <BugIcon />
-            {t("sessions.actions.reportBug")}
-          </Button>
-        )}
-        {/* sessions-live FR-148: the session's id, for an agent or a report; not on a launch not seen yet (FR-80). */}
-        {!isLaunch(s) && (
-          <Button size="sm" onClick={() => actions.onCopyId(s)}>
-            <CopyIcon />
-            {t("sessions.actions.copyId")}
-          </Button>
-        )}
-        {onOrchestrateFrom && (
-          <Button size="sm" disabled={newSessionOff !== null} title={newSessionOff ?? undefined} onClick={() => onOrchestrateFrom(s)}>
-            <TreeIcon />
-            {t("sessions.actions.orchestrateNext")}
-          </Button>
-        )}
-        {canResume && (
-          <Button size="sm" disabled={isSending} onClick={resume}>
-            <PlayIcon />
-            {t("sessions.actions.resume")}
-          </Button>
-        )}
-        {canReview && (
-          <Button size="sm" disabled={isSending} title={CODE_REVIEW_COMMAND} onClick={() => sendHere(CODE_REVIEW_COMMAND)}>
-            <SearchIcon />
-            {t("sessions.actions.codeReview")}
-          </Button>
-        )}
-        {s.canStop && (
-          <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onStop(s)}>
-            <StopIcon />
-            {t("sessions.actions.stop")}
-          </Button>
-        )}
-        {!isLaunch(s) && <PinButton session={s} flags={actions.flags} />}
-        {!isLaunch(s) && (
-          <Dropdown
-            trigger={<MoreIcon />}
-            triggerLabel={t("sessions.actions.more")}
-            size="sm"
-            hasChevron={false}
-            isOpen={isMoreOpen}
-            onToggle={() => setMoreOpen((open) => !open)}
-            onClose={() => setMoreOpen(false)}
-            closeLabel={t("sessions.more.close")}
-            panelLabel={t("sessions.actions.more")}
-          >
-            {/* sessions-live FR-88, FR-102: « Ajouter une sous-session » first, on an orchestrator not archived. */}
-            {onAddSubSession && <DropdownItem icon={<PlusIcon />} label={t("sessions.actions.addSubSession")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onAddSubSession(s))} />}
-            {canResume && <DropdownItem icon={<PlayIcon />} label={t("sessions.actions.resume")} disabled={isSending} onSelect={more(resume)} />}
-            <DropdownItem icon={<CopyIcon />} label={t("sessions.more.copyResume")} hint={resumeCommand(s)} onSelect={more(() => actions.onCopyResume(s))} />
-            {hasFeedback(s) && <DropdownItem icon={<ChatIcon />} label={t("sessions.more.feedback")} hint={newSessionOff} disabled={newSessionOff !== null} onSelect={more(() => onFeedback(s))} />}
-            {s.hasScreen && <DropdownItem icon={<TerminalIcon />} label={t("sessions.more.showScreen")} onSelect={more(onShowScreen)} />}
-            {s.origin === "cli" && !s.isClosed && !s.isStopped && s.canArchive && (
-              <>
-                <DropdownSeparator />
-                <DropdownItem icon={<ArchiveIcon />} label={t("sessions.more.stopArchive")} tone="danger" onSelect={more(() => actions.onArchive(s))} />
-              </>
-            )}
-          </Dropdown>
-        )}
-        {(s.canArchive || s.isArchived) && (
-          <span className={extras.archive}>
-            {s.canArchive && (
-              <Button size="sm" disabled={actions.busyId === s.id} onClick={() => actions.onArchive(s)}>
-                <ArchiveIcon />
-                {t("sessions.actions.archive")}
-              </Button>
-            )}
-            {s.isArchived && (
-              <Button size="sm" onClick={() => actions.onUnarchive(s.id)}>
-                <UnarchiveIcon />
-                {t("sessions.actions.unarchive")}
-              </Button>
-            )}
-          </span>
-        )}
-      </div>
-      {!isLaunch(s) && <NotifySwitch session={s} flags={actions.flags} />}
     </div>
   );
-  // sessions-live FR-80: before the export sees it, only what it awaits, then its settings in « Détails » and its screen in « Écran ».
-  const centre = (
-    <>
-      {head}
-      <div className={styles.sections}>
-        {awaitedSection}
-        {landingSections}
-        {!isLaunch(s) && (
-          <>
-            {nextSection}
-            {childrenSection}
-            {closeSection}
-            {recapSection}
-            {trailSection}
-          </>
-        )}
+  // FR-86: a named session keeps its request under its name; `session` BR-21: a note written before stays shown.
+  const underTitle = (s.name !== null || s.note) && (
+    <div className={styles.under}>
+      {s.name !== null && <p className={styles.muted}>{t("sessions.rename.request", { request: requestText(s) })}</p>}
+      {s.note && <NoteText note={s.note} />}
+    </div>
+  );
+  // FR-19: the title line, one meta line, one action line.
+  const head = isColumns ? (
+    <div className={styles.head}>
+      <div className={styles.row}>
+        <span className={styles.state}>{stateTags}</span>
+        <h2 className={styles.title} title={titleText(s)}>
+          {titleText(s)}
+        </h2>
+        {headButtons}
       </div>
+      {underTitle}
+      {meta}
+      <div className={styles.actions}>
+        {line.filter((a) => a !== "archive" && a !== "unarchive").map(lineButton)}
+        <span className={styles.spacer} />
+        {line.filter((a) => a === "archive" || a === "unarchive").map(lineButton)}
+        {moreMenu}
+      </div>
+    </div>
+  ) : (
+    // FR-84: on a phone, back, title, pin and « … », then the state and the line's icons.
+    <div className={`${styles.head} ${styles.phoneHead}`}>
+      <div className={styles.row}>
+        <IconButton label={t("sessions.detail.back")} onClick={onClose}>
+          <BackIcon />
+        </IconButton>
+        <h2 className={styles.title} title={titleText(s)}>
+          {titleText(s)}
+        </h2>
+        {!isLaunch(s) && <PinButton session={s} flags={actions.flags} />}
+        {moreMenu}
+      </div>
+      <div className={styles.row}>
+        <span className={styles.state}>{stateTags}</span>
+        {line.map(lineButton)}
+      </div>
+      {underTitle}
+      {meta}
+    </div>
+  );
+  // sessions-live FR-158: a landing's merge strip, under the head: its segments, its version, the worktree it is on.
+  const currentWork = landingWorks.find((w) => w.step === "merging" || w.step === "conflict") ?? (isLandingEnded(s) ? landingWorks.findLast((w) => w.step === "merged") : landingWorks.find((w) => w.step === "waiting"));
+  const stripVersion = s.landingRelease?.version ?? s.landingVersion?.version;
+  const isVersionPlanned = !s.landingRelease && s.landingVersion?.isPlanned === true;
+  const mergeStrip = landingWorks.length > 0 && (
+    <div className={styles.mergeStrip}>
+      <LandingProgress works={landingWorks} />
+      {stripVersion && (
+        <span className={styles.version}>{t(isVersionPlanned ? "sessions.detail.landing.versionShortPlanned" : "sessions.detail.landing.versionShort", { version: stripVersion })}</span>
+      )}
+      {currentWork && (
+        <span className={styles.now}>
+          <b>{t(`sessions.landingWork.step.${currentWork.step}`)}</b>
+          {" · "}
+          {currentWork.step === "merged" && currentWork.commit ? (
+            <>
+              <span className={styles.mono}>{currentWork.commit.sha.slice(0, 7)}</span> {currentWork.commit.subject}
+            </>
+          ) : (
+            currentWork.title
+          )}
+        </span>
+      )}
+      <span className={styles.spacer} />
+      <Button size="sm" variant="ghost" onClick={() => (isColumns ? onPanel("session") : onNarrowTab("session"))}>
+        {t("sessions.detail.landing.progressLink")}
+        <ChevronRightIcon />
+      </Button>
+    </div>
+  );
+  // FR-19, FR-28: « Peut se fermer » or « Pas encore » in the dock, a click showing the panel's « Session ».
+  const showSession = () => (isColumns ? onPanel("session") : onNarrowTab("session"));
+  const closeChip = !s.isOutsideSelo && !isLaunch(s) && (
+    <button type="button" className={`${styles.closeChip} ${blockers.length === 0 ? styles.closeYes : ""}`} title={closeText(s)} onClick={showSession}>
+      {blockers.length === 0 ? <CheckIcon /> : <WarningIcon />}
+      {t(blockers.length === 0 ? "sessions.dock.canClose" : "sessions.close.notYet")}
+    </button>
+  );
+  // sessions-live FR-19: the dock under the thread: what the session waits on, a landing's end or « Action suivante »,
+  // then « Répondre »; folded to its head with its chevron.
+  const dockKind = dockKindOf(s, { isAwaited: awaited !== null, hasNext: next.length > 0 });
+  const dockHead = {
+    awaited: { icon: <HourglassIcon />, hue: !isTodo(s) ? styles.dockCalm : awaited?.kind === "error" ? styles.dockDanger : styles.dockWarn, title: t("sessions.detail.awaited"), aside: awaited?.label },
+    mergeDone: { icon: <CheckIcon />, hue: styles.dockLanding, title: t("sessions.dock.mergeDone"), aside: undefined },
+    next: { icon: <PromptIcon />, hue: styles.dockNext, title: t("sessions.actions.next"), aside: undefined },
+    reply: { icon: <ChatIcon />, hue: styles.dockCalm, title: calmText(s), aside: undefined },
+  }[dockKind];
+  const isReplyFolded = (dockKind === "next" || dockKind === "mergeDone") && !isReplyOpen;
+  // What leads the dock scrolls on its own, so that « Répondre » stays in sight under it.
+  const dockBody = (
+    <>
+      <div className={styles.dockMain}>
+        {dockKind === "awaited" && awaitedBody}
+        {dockKind === "next" && nextBody}
+        {dockKind === "mergeDone" && archiveMerge !== null && (
+          <div className={styles.mergeDone}>
+            <Button size="sm" disabled={archiveMerge.isPending} onClick={archiveMerge.onArchive}>
+              <ArchiveIcon />
+              {t("sessions.detail.landing.archive", { count: archiveMerge.count })}
+            </Button>
+          </div>
+        )}
+        {/* sessions-live FR-151: a launch has no conversation yet, so its queued messages show above « Répondre ». */}
+        {queued && isLaunch(s) && <QueuedList queued={queued} />}
+      </div>
+      {reply &&
+        (isReplyFolded ? (
+          <button type="button" className={styles.replyLine} onClick={() => setReplyOpen(true)}>
+            {t("sessions.dock.replyLine")}
+          </button>
+        ) : (
+          <ReplyForm {...reply} />
+        ))}
     </>
+  );
+  const dockId = useId();
+  // An archived session with nothing to lead and no reply has no dock.
+  const dock = (dockKind !== "reply" || reply !== null || (queued && isLaunch(s))) && (
+    <section className={`${styles.dock} ${dockHead.hue}`} aria-label={dockHead.title}>
+      <div className={styles.dockHead}>
+        <span className={styles.dockIcon}>{dockHead.icon}</span>
+        <b className={styles.dockTitle}>{dockHead.title}</b>
+        {dockHead.aside && <span className={styles.muted}>{` · ${dockHead.aside}`}</span>}
+        <span className={styles.spacer} />
+        {/* sessions-live FR-153: « J'ai lu » on what the session asks, not read yet. */}
+        {dockKind === "awaited" && isTodo(s) && s.attention?.isRead === false && <AttentionRead isPending={waitAnswers.isReadingAttention} onRead={waitAnswers.onReadAttention} />}
+        {(dockKind === "next" || dockKind === "mergeDone") && closeChip}
+        <IconButton label={t(isDockFolded ? "sessions.dock.unfold" : "sessions.dock.fold")} aria-expanded={!isDockFolded} aria-controls={dockId} onClick={() => onDockFolded(!isDockFolded)}>
+          {isDockFolded ? <ChevronRightIcon /> : <ChevronDownIcon />}
+        </IconButton>
+      </div>
+      <div id={dockId} className={styles.dockBody} hidden={isDockFolded}>
+        {dockBody}
+      </div>
+    </section>
+  );
+  // sessions-live FR-67: the thread, the centre's main surface; a launch the export has not seen yet has none (FR-80).
+  const threadBody = (
+    <>
+      {mergeStrip}
+      <div className={styles.thread}>{!isLaunch(s) && <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} bugTickets={bugTickets} queued={queued} />}</div>
+      {dock}
+    </>
+  );
+  // sessions-live FR-83: the panel's « Session »: the work's « Récap » card, its ticket and noted bugs, a landing's
+  // progress, then whether it can close, its recap, its sub-sessions and how it ran.
+  const sessionTab = (
+    <div className={styles.scroll}>
+      <div className={styles.sections}>
+        {!isLaunch(s) && <div className={styles.notify}><NotifySwitch session={s} flags={actions.flags} /></div>}
+        {(recapCard || ticket || notedBugs) && (
+          <div className={`${styles.recapStack} ${styles.panelTop}`}>
+            {recapCard}
+            {ticket}
+            {notedBugs}
+          </div>
+        )}
+        {landingSections}
+        {closeSection}
+        {recapSection}
+        {childrenSection}
+        {trailSection}
+      </div>
+    </div>
   );
   const tabs = panelTabsOf({ isOutsideSelo: s.isOutsideSelo, isLaunch: isLaunch(s), hasScreen: s.hasScreen });
   const tab = shownPanelTab(tabs, panelTab);
-  // Below 1024 px, a panel tab the session lacks shows « Session ».
-  const narrowShown: NarrowTab = narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : "session";
+  // Below 1024 px, a panel tab the session lacks shows « Fil ».
+  const narrowShown: NarrowTab = narrowTab !== "thread" && tabs.includes(narrowTab) ? narrowTab : "thread";
   const panelOf = (shown: PanelTab) =>
-    shown === "conversation" ? (
-      <ConversationThread thread={conversation} now={now} bugFixes={bugFixes} bugTickets={bugTickets} queued={queued} />
+    shown === "session" ? (
+      sessionTab
     ) : shown === "screen" ? (
       screenTab
     ) : (
@@ -850,40 +1026,60 @@ export function SessionDetail({
         </div>
       </div>
     );
-  const counts = { files: s.touchedFiles.length, conversation: condenseMessages(conversation.messages).length };
+  const counts = { files: s.touchedFiles.length, thread: condenseMessages(conversation.messages).length };
   if (isColumns) {
     return (
       <>
-        <section className={styles.column} aria-label={t("sessions.detail.label")}>
-          <div className={styles.scroll}>{centre}</div>
+        <section className={`${styles.column} ${styles.centre}`} aria-label={t("sessions.detail.label")}>
+          {head}
+          {threadBody}
         </section>
         {between}
-        <section className={styles.column} aria-label={t("sessions.detail.panel")}>
-          <PanelTabs tabs={tabs} shown={tab} counts={counts} onShow={(next) => onPanelTab(next as PanelTab)} panelId={panelId} />
-          <div id={panelId} role="tabpanel" className={styles.tabBody}>
-            {panelOf(tab)}
-          </div>
-        </section>
+        {isPanelOpen ? (
+          <section className={`${styles.column} ${styles.panel}`} aria-label={t("sessions.detail.panel")}>
+            <div className={styles.panelHead}>
+              <PanelTabs tabs={tabs} shown={tab} counts={counts} onShow={(next) => onPanel(next as PanelTab)} panelId={panelId} />
+              <IconButton label={t("sessions.detail.foldPanel")} onClick={() => onPanel(null)}>
+                <ChevronRightIcon />
+              </IconButton>
+            </div>
+            <div id={panelId} role="tabpanel" className={styles.tabBody}>
+              {panelOf(tab)}
+            </div>
+          </section>
+        ) : (
+          // FR-83: folded, a rail of the tabs' icons, a click opening the panel on one.
+          <nav className={`${styles.column} ${styles.rail}`} aria-label={t("sessions.detail.panel")}>
+            {tabs.map((each) => (
+              <button key={each} type="button" className={styles.railTab} aria-label={t(`sessions.detail.tab.${each}`)} title={t(`sessions.detail.tab.${each}`)} onClick={() => onPanel(each)}>
+                {TAB_ICONS[each]}
+                {each === "files" && counts.files > 0 && <span className={styles.railCount}>{counts.files}</span>}
+                <span className={styles.railLabel} aria-hidden="true">
+                  {t(`sessions.detail.tab.${each}`)}
+                </span>
+              </button>
+            ))}
+            <span className={styles.railSep} />
+            <IconButton label={t("sessions.detail.openPanel")} onClick={() => onPanel(tab)}>
+              <PanelIcon />
+            </IconButton>
+          </nav>
+        )}
       </>
     );
   }
   return (
     <section className={`${styles.column} ${styles.single}`} aria-label={t("sessions.detail.label")}>
-      <div className={styles.top}>
-        <IconButton label={t("sessions.detail.back")} onClick={onClose}>
-          <BackIcon />
-        </IconButton>
-        <span className={styles.topTitle}>{titleText(s)}</span>
-      </div>
-      <PanelTabs tabs={["session", ...tabs]} shown={narrowShown} counts={counts} onShow={onNarrowTab} panelId={panelId} />
+      {head}
+      <PanelTabs tabs={["thread", ...tabs]} shown={narrowShown} counts={counts} onShow={onNarrowTab} panelId={panelId} />
       <div id={panelId} role="tabpanel" className={styles.tabBody}>
-        {narrowShown === "session" ? <div className={styles.scroll}>{centre}</div> : panelOf(narrowShown)}
+        {narrowShown === "thread" ? threadBody : panelOf(narrowShown)}
       </div>
     </section>
   );
 }
 
-const TAB_ICONS: Record<NarrowTab, ReactNode> = { session: null, details: <SlidersIcon />, files: <FolderIcon />, conversation: <ChatIcon />, screen: <TerminalIcon /> };
+const TAB_ICONS: Record<NarrowTab, ReactNode> = { thread: <ChatIcon />, session: <DoorIcon />, details: <SlidersIcon />, files: <FolderIcon />, screen: <TerminalIcon /> };
 
 // sessions-live FR-83, FR-84: the tabs, each with its count; ← and → move between them once one is focused.
 function PanelTabs({
@@ -919,17 +1115,11 @@ function PanelTabs({
           aria-selected={tab === shown}
           aria-controls={panelId}
           tabIndex={tab === shown ? 0 : -1}
+          title={t(`sessions.detail.tab.${tab}`)}
           onClick={() => onShow(tab)}
         >
           {TAB_ICONS[tab]}
-          {tab === "conversation" ? (
-            <>
-              <span className={styles.wide}>{t("sessions.detail.tab.conversation")}</span>
-              <span className={styles.short}>{t("sessions.detail.tab.thread")}</span>
-            </>
-          ) : (
-            t(`sessions.detail.tab.${tab}`)
-          )}
+          <span className={styles.tabLabel}>{t(`sessions.detail.tab.${tab}`)}</span>
           {counts[tab] ? <span className={styles.tabCount}>{counts[tab]}</span> : null}
         </button>
       ))}
@@ -947,7 +1137,6 @@ const HUES = {
   usage: styles.hueUsage,
   trail: styles.hueTrail,
   landing: styles.hueLanding,
-  next: extras.hueNext,
 };
 
 // A section: its heading (the icon in the section's own hue, the title and, for a list, how many it holds)

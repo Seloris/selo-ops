@@ -146,12 +146,18 @@ export function AwaitedIcon({ kind, isMuted = false }: { kind: AwaitedKind; isMu
   );
 }
 
-// sessions-live FR-13, FR-19: the person's note, whole, on a card and in the detail.
-export function NoteText({ note }: { note: string }) {
+// sessions-live FR-13, FR-19: the person's note, written before notes were removed (`session` BR-21), whole, on a card
+// and in the detail; `onClear`: its « Effacer », the only write left.
+export function NoteText({ note, onClear }: { note: string; onClear?: () => void }) {
   return (
     <span className={styles.note}>
       <NoteIcon />
       <span>{note}</span>
+      {onClear && (
+        <button type="button" className={styles.noteClear} onClick={onClear}>
+          {t("sessions.note.clear")}
+        </button>
+      )}
     </span>
   );
 }

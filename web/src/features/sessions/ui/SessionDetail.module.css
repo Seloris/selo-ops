@@ -1,19 +1,17 @@
+/* sessions-live FR-19: the compact head: the title line, one meta line, one action line. */
 .head {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 20px 12px;
+  gap: 6px;
+  padding: 12px 18px 10px;
   border-bottom: var(--border-width) solid var(--border);
 }
 
 .row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
-}
-
-.recap {
-  flex: 1;
   min-width: 0;
 }
 
@@ -22,28 +20,77 @@
   gap: 8px;
 }
 
+.panelTop {
+  padding-top: 14px;
+}
+
 .headButtons {
   display: flex;
-  gap: 8px;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .state {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: 6px 8px;
-  min-width: 0;
   min-height: calc(var(--control-h) - 10px);
 }
 
+.lane {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+  white-space: nowrap;
+}
+
 .title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: 1.12em;
+  overflow: hidden;
+  font-size: 1.05em;
   font-weight: 500;
   line-height: 1.35;
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.under {
+  display: grid;
+  gap: 4px;
+  font-size: 0.88em;
+}
+
+.under p {
+  margin: 0;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* FR-19: a narrow centre shows « Renommer », « Arrêter » and « Reprendre » as their icon alone, named on hover. */
+.centre {
+  container: centre / inline-size;
+}
+
+@container centre (max-width: 620px) {
+  .label {
+    display: none;
+  }
+}
+
+/* FR-84: on a phone, back, title, pin and « … », then the state and the line's icons. */
+.phoneHead {
+  padding: 8px 12px;
+}
+
+.phoneHead .state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .meta {
@@ -75,8 +122,266 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin-top: 2px;
+}
+
+/* FR-158: a landing's merge strip under the head. */
+.mergeStrip {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 18px;
+  font-size: 0.86em;
+  background: color-mix(in srgb, var(--lane-landing) 8%, transparent);
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.version {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+  color: var(--lane-landing);
+}
+
+.now {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.now b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* FR-67: the thread fills the centre between the head and the dock. */
+.thread {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* FR-19: the dock under the thread, its head tinted by what leads it, its body scrolling past a share of the height. */
+.dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 62%;
+  border-top: var(--border-width) solid var(--border);
+  background: color-mix(in srgb, var(--tone) 6%, var(--surface));
+}
+
+.dockWarn { --tone: var(--warn); }
+.dockDanger { --tone: var(--danger); }
+.dockNext { --tone: var(--hue-next); }
+.dockLanding { --tone: var(--lane-landing); }
+.dockCalm { --tone: var(--text-muted); }
+
+.dockHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 12px 6px 18px;
+}
+
+.dockIcon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.dockIcon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dockTitle {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dockHead > .muted {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dockBody {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 18px 12px;
+  overflow: hidden;
+}
+
+.dockBody[hidden] {
+  display: none;
+}
+
+.dockMain {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+}
+
+.dockMain:empty {
+  display: none;
+}
+
+.dockBody > :not(.dockMain) {
+  flex: none;
+}
+
+.mergeDone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* FR-19, FR-28: « Peut se fermer » or « Pas encore », a click showing the panel's « Session ». */
+.closeChip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  font: inherit;
+  font-size: 0.86em;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.closeChip svg {
+  width: 13px;
+  height: 13px;
+}
+
+.closeYes {
+  color: var(--done);
+  background: color-mix(in srgb, var(--done) 12%, transparent);
+  border-color: color-mix(in srgb, var(--done) 30%, transparent);
+}
+
+.closeChip:focus-visible,
+.replyLine:focus-visible,
+.railTab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+/* FR-19: the reply on one line under « Action suivante », opened by a click. */
+.replyLine {
+  min-height: var(--control-h);
+  padding: 0 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: text;
+}
+
+.notify {
+  padding-top: 12px;
+}
+
+/* FR-83: the panel's tabs and its fold. */
+.panel {
+  container-type: inline-size;
+}
+
+.panelHead {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 4px;
+  padding-right: 8px;
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.panelHead .tabs {
+  flex: 1;
+  border-bottom: 0;
+}
+
+.panelHead > :last-child {
+  margin-bottom: 4px;
+}
+
+/* FR-83: folded, a rail of the tabs' icons. */
+.rail {
+  width: 56px;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0;
+}
+
+.railTab {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 48px;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 0.66em;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.railTab:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.railTab svg {
+  width: 17px;
+  height: 17px;
+}
+
+.railCount {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  padding: 0 4px;
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+}
+
+.railSep {
+  width: 28px;
+  height: var(--border-width);
+  margin: 4px 0;
+  background: var(--border);
 }
 
 /* sessions-live FR-18, FR-83: the centre and the panel, two cards of the page's grid, each scrolling inside itself. */
@@ -155,7 +460,7 @@
   color: var(--hue-files);
 }
 
-.tab-conversation[aria-selected="true"] svg {
+.tab-thread[aria-selected="true"] svg {
   color: var(--hue-conversation);
 }
 
@@ -168,33 +473,20 @@
   border-radius: var(--radius-pill);
 }
 
-.short {
-  display: none;
-}
-
-/* FR-83: a narrow panel keeps its four tabs in sight, « Fil » for « Conversation », then without their icons. */
-.tabs {
-  container-type: inline-size;
-}
-
-@container (max-width: 430px) {
-  .wide {
-    display: none;
-  }
-
-  .short {
-    display: inline;
-  }
-}
-
-@container (max-width: 360px) {
+/* FR-83: a narrow panel keeps its tabs in sight: the shown one named, the others their icon alone, named on hover. */
+@container (max-width: 420px) {
   .tab {
     padding-left: 8px;
     padding-right: 8px;
   }
 
-  .tab svg {
-    display: none;
+  .tab[aria-selected="false"] .tabLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -214,7 +506,7 @@
   padding: 12px 20px 16px;
 }
 
-/* FR-84: below 1024 px, the session covers the screen: the back button and the request, then the tabs. */
+/* FR-84: below 1024 px, the session covers the screen: its head, then the tabs. */
 .single {
   height: 100%;
 }
@@ -224,32 +516,7 @@
   justify-content: center;
 }
 
-.top {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px 0;
-}
-
-.topTitle {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 @media (max-width: 639px) {
-  .wide {
-    display: none;
-  }
-
-  .short {
-    display: inline;
-  }
-
   .single .tab {
     gap: 4px;
     padding: 8px 4px 10px;
@@ -261,9 +528,15 @@
 
   .sections,
   .screenTab,
-  .head {
-    padding-left: 14px;
-    padding-right: 14px;
+  .head,
+  .dockBody,
+  .mergeStrip {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .dockHead {
+    padding-left: 12px;
   }
 }
 

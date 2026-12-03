@@ -8,13 +8,13 @@ import { Select } from "../../../shared/ui/Select.tsx";
 import { launchModelOf, optionOf, pickedOrPreset, presetModelOptions, type LaunchModel, type LaunchModels } from "../../settings/ui/launchModels.ts";
 import { TextArea } from "../../../shared/ui/TextArea.tsx";
 import { FEEDBACK_MAX } from "./feedback.ts";
-// The « Note » dialog's recipe (FR-40).
+// The small dialogs' recipe, shared with « Renommer » (FR-87).
 import styles from "./NoteDialog.module.css";
 
 export type FeedbackKind = "bug" | "other";
 
 // sessions-live FR-99: « Faire un retour de bug », the session joined and the person's text, required; FR-147: « Faire un
-// autre retour », the person's text, required, and « Modèle ». Open while mounted, like « Note » (FR-40). A refused send
+// autre retour », the person's text, required, and « Modèle ». Open while mounted, like « Renommer » (FR-87). A refused send
 // keeps it and its text, its reason under the button.
 export function FeedbackDialog({
   kind,

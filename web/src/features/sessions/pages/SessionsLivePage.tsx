@@ -116,7 +116,6 @@ import { SessionCards } from "../ui/SessionCards.tsx";
 import { panelTabsOf, parseFoldedSections, parsePanelTab, shownPanelTab, toggleSection, type FoldedSections, type NarrowTab, type PanelTab } from "../ui/detailSections.ts";
 import type { BugFixes } from "../ui/ConversationThread.tsx";
 import { SessionDetail } from "../ui/SessionDetail.tsx";
-import { NoteDialog } from "../ui/NoteDialog.tsx";
 import { RenameDialog } from "../ui/RenameDialog.tsx";
 import { useSaveNameMutation } from "../data/useSaveNameMutation.ts";
 import { NoteText } from "../ui/SessionBits.tsx";
@@ -147,6 +146,9 @@ interface Settings {
   listWidth: number | null;
   sideWidth: number | null;
   panelTab: PanelTab;
+  // sessions-live FR-83: the panel open on its tab, else folded into its rail (the default); FR-19: the dock folded.
+  isSideOpen: boolean;
+  isDockFolded: boolean;
   foldedSections: FoldedSections;
   // The unchecked projects, not the checked ones: a project that appears later shows by default.
   hiddenProjectIds: string[];
@@ -166,6 +168,8 @@ function readSettings(): Settings {
     listWidth: parsePanelWidth(o.listWidth),
     sideWidth: parsePanelWidth(o.sideWidth),
     panelTab: parsePanelTab(o.panelTab),
+    isSideOpen: o.isSideOpen === true,
+    isDockFolded: o.isDockFolded === true,
     foldedSections: parseFoldedSections(o.foldedSections),
     hiddenProjectIds: Array.isArray(o.hiddenProjectIds) ? o.hiddenProjectIds.filter((id): id is string => typeof id === "string") : [],
     projectOrder: projectOrderOf(o),
@@ -252,12 +256,12 @@ export function SessionsLivePage() {
   const [archivedShownIds, setArchivedShownIds] = useState<ReadonlySet<string>>(() => new Set());
   const [nextShown, setNextShown] = useState<Set<string>>(() => new Set());
   const isNarrow = useSyncExternalStore(subscribeNarrow, isNarrowNow);
-  // sessions-live FR-84: « Session » at each opening of a session.
-  const [narrowTab, setNarrowTab] = useState<NarrowTab>("session");
+  // sessions-live FR-84: « Fil » at each opening of a session.
+  const [narrowTab, setNarrowTab] = useState<NarrowTab>("thread");
   const [narrowFor, setNarrowFor] = useState(selectedId);
   if (narrowFor !== selectedId) {
     setNarrowFor(selectedId);
-    setNarrowTab("session");
+    setNarrowTab("thread");
   }
   const searchRef = useRef<HTMLInputElement>(null);
   const slots = useAppHeaderSlots();
@@ -274,8 +278,6 @@ export function SessionsLivePage() {
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   // sessions-live FR-79: the selection whose archive waits for its confirmation, as it was when asked.
   const [bulkAsked, setBulkAsked] = useState<{ confirm: Confirm; sessions: Session[] } | null>(null);
-  // sessions-live FR-40: the session whose note is being written.
-  const [noteFor, setNoteFor] = useState<Session | null>(null);
   // sessions-live FR-99, FR-147: the session whose « Faire un retour de bug » or « Faire un autre retour » is open, and its
   // send while it runs or once it failed.
   const [feedbackFor, setFeedbackFor] = useState<{ session: Session; kind: FeedbackKind } | null>(null);
@@ -375,7 +377,7 @@ export function SessionsLivePage() {
   const isSwitching = selected !== null && workbenchId !== null;
   const isWorkbenchShown = front === "workbench";
   // The Dashboard Projet's window (`workbench` FR-01) holds the keys while it shows.
-  const isDialogOpen = isWorkbenchShown || noteFor !== null || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = isWorkbenchShown || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
   useConsultOnLeave(selectedId, selected);
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
   // sessions-live FR-45: « Questions » preset with the project the window shows.
@@ -408,7 +410,7 @@ export function SessionsLivePage() {
   useHiddenAppHeader(settings.isZen || (isFullscreen && selected !== null));
   // sessions-live FR-83, FR-84: the panel's tab that shows, if any; the queries below read only what shows.
   const tabs = selected ? panelTabsOf({ isOutsideSelo: selected.isOutsideSelo, isLaunch: isLaunch(selected), hasScreen: selected.hasScreen }) : [];
-  const shownTab: PanelTab | null = !selected ? null : isNarrow ? (narrowTab !== "session" && tabs.includes(narrowTab) ? narrowTab : null) : shownPanelTab(tabs, settings.panelTab);
+  const shownTab: PanelTab | null = !selected ? null : isNarrow ? (narrowTab !== "thread" && tabs.includes(narrowTab) ? narrowTab : null) : settings.isSideOpen ? shownPanelTab(tabs, settings.panelTab) : null;
   const folded = settings.foldedSections[isFullscreen ? "fullscreen" : "panel"];
   // sessions-live FR-54, FR-55: git is read for the files once their tab shows or their window opens (`session` BR-01);
   // FR-51: the diff of the file the window shows.
@@ -422,10 +424,11 @@ export function SessionsLivePage() {
   // sessions-live FR-41: the earlier prompts' history, read while « Déroulé de la session » is unfolded.
   const isTrailUnfolded = !folded.includes("trail");
   const latestRun = selectedFull?.runs[selectedFull.runs.length - 1]?.since ?? "";
-  const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selectedFull !== null && !selectedFull.isOutsideSelo && selectedFull.runs.length > 1 && isTrailUnfolded);
+  const trails = useSessionTrailsQuery(selected?.id ?? "", latestRun, selectedFull !== null && !selectedFull.isOutsideSelo && selectedFull.runs.length > 1 && isTrailUnfolded && shownTab === "session");
   const fileDiff = useFileDiffQuery(selected?.id ?? "", filesWindow?.file ?? null);
-  // sessions-live FR-68: the transcript is read while its tab shows (a launch not yet seen by the export has none, FR-80).
-  const conversation = useConversationQuery(selected?.id ?? "", shownTab === "conversation");
+  // sessions-live FR-68: the transcript is read while the centre shows it, « Fil » on a phone (a launch not yet seen by the
+  // export has none, FR-80).
+  const conversation = useConversationQuery(selected?.id ?? "", selected !== null && !isLaunch(selected) && (!isNarrow || narrowTab === "thread"));
   // sessions-live FR-161: the sessions the conversation names, from the list (with « Archivées » once unfolded), the open
   // one, and those its full ids name, each read once.
   const lookupIds = useMemo(() => {
@@ -818,7 +821,7 @@ export function SessionsLivePage() {
 
   // sessions-live FR-88: « Voir l'écran » shows the « Écran » tab.
   const showScreen = () => {
-    updateSettings({ panelTab: "screen" });
+    updateSettings({ panelTab: "screen", isSideOpen: true });
     setNarrowTab("screen");
   };
 
@@ -1002,10 +1005,8 @@ export function SessionsLivePage() {
     },
     onUnarchive: (id) =>
       unarchive.mutate(id, { onSuccess: () => showToast({ title: t("sessions.toast.unarchived"), hint: t("sessions.toast.unarchivedHint") }), onError: failed }),
-    onEditNote: (s) => {
-      saveNote.reset();
-      setNoteFor(s);
-    },
+    // `session` BR-21: a note written before stays until « Effacer », the only write left.
+    onClearNote: (s) => saveNote.mutate({ id: s.id, text: "" }, { onSuccess: () => showToast({ title: t("sessions.toast.noteCleared") }), onError: failed }),
     onRename: (s) => {
       saveName.reset();
       setRenameFor(s);
@@ -1413,7 +1414,7 @@ export function SessionsLivePage() {
   return (
     <div
       ref={appRef}
-      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${isOnlyDetail ? styles.fullscreen : ""} ${isSwitching ? styles.switching : ""}`}
+      className={`${styles.app} ${isPanelOpen ? styles.open : ""} ${selected && !isNarrow && !settings.isSideOpen ? styles.railed : ""} ${isOnlyDetail ? styles.fullscreen : ""} ${isSwitching ? styles.switching : ""}`}
       style={{ "--list-w": `${listWidth}px`, "--side-w": `${sideWidth}px` } as CSSProperties}
     >
       {/* sessions-live FR-01, FR-02, FR-43 and FR-58: the page's part of the header's line. */}
@@ -1598,10 +1599,14 @@ export function SessionsLivePage() {
             key={selected.id}
             layout={isNarrow ? "tabs" : "columns"}
             panelTab={settings.panelTab}
-            onPanelTab={(panelTab) => updateSettings({ panelTab })}
+            isPanelOpen={settings.isSideOpen}
+            onPanel={(panelTab) => updateSettings(panelTab === null ? { isSideOpen: false } : { panelTab, isSideOpen: true })}
             narrowTab={narrowTab}
             onNarrowTab={setNarrowTab}
-            between={sideGrip}
+            isDockFolded={settings.isDockFolded}
+            onDockFolded={(isDockFolded) => isDockFolded !== settings.isDockFolded && updateSettings({ isDockFolded })}
+            // FR-27: folded, the panel has no grip; a spacer keeps the grid's columns.
+            between={settings.isSideOpen ? sideGrip : <span aria-hidden="true" />}
             session={fullOf(selected, wholeSelected.data)}
             projectName={projectName(selected.projectId)}
             newSessionModel={newSessionModel}
@@ -1739,16 +1744,6 @@ export function SessionsLivePage() {
           }
           onShow={(file) => setFilesOpen({ ...filesWindow, file })}
           onClose={() => setFilesOpen(null)}
-        />
-      )}
-      {noteFor && (
-        <NoteDialog
-          key={noteFor.id}
-          note={noteFor.note}
-          isPending={saveNote.isPending}
-          error={saveNote.isError ? saveNote.error.message || t("sessions.toast.failedUnknown") : null}
-          onSave={(text) => saveNote.mutate({ id: noteFor.id, text }, { onSuccess: () => setNoteFor(null) })}
-          onClose={() => setNoteFor(null)}
         />
       )}
       {feedbackFor && (

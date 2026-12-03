@@ -374,18 +374,6 @@
   padding-left: 4px;
 }
 
-.tip {
-  display: grid;
-  gap: 2px;
-}
-
-.tipTitle {
-  font-size: 0.8em;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--mark);
-}
-
 /* sessions-live FR-52: the fir tree of a worktree's session, after the tags. */
 .tree {
   position: relative;

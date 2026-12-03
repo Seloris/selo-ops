@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { CommandBox } from "../../../shared/ui/CommandBox.tsx";
-import { ArchiveIcon, NoteIcon, OpenIcon, PromptIcon, StopIcon } from "../../../shared/ui/icons.tsx";
+import { ArchiveIcon, OpenIcon, PromptIcon, RenameIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { agentOf, isLaunch, isOpen, isTodo, type Session, type TreeNode } from "../data/sessionView.ts";
 import { AgentButtons } from "./AgentControls.tsx";
 import { agentClassOf } from "./agentsStrip.ts";
@@ -107,7 +107,7 @@ export function SessionCards({
                 {titleText(s)}
               </span>
               {s.name !== null && <span className={styles.calm}>{t("sessions.rename.request", { request: requestText(s) })}</span>}
-              {s.note && <NoteText note={s.note} />}
+              {s.note && <NoteText note={s.note} onClear={() => actions.onClearNote(s)} />}
               {awaited ? (
                 <span className={styles.awaited}>
                   <AwaitedIcon kind={awaited.kind} isMuted={!isTodo(s)} />
@@ -204,9 +204,9 @@ export function SessionCards({
                       {t("sessions.actions.next")}
                     </Button>
                   )}
-                  <Button size="sm" onClick={() => actions.onEditNote(s)}>
-                    <NoteIcon />
-                    {t("sessions.actions.note")}
+                  <Button size="sm" onClick={() => actions.onRename(s)}>
+                    <RenameIcon />
+                    {t("sessions.actions.rename")}
                   </Button>
                   <PinButton session={s} flags={actions.flags} />
                   {agent && <AgentButtons agent={agent} actions={actions.agents} />}

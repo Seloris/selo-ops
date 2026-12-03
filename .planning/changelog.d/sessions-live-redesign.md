@@ -1,0 +1,1 @@
+- Modifié — Sessions live met la conversation au centre : ce qui est attendu, l'action suivante et la réponse restent en bas, dans un bloc repliable, sous un en-tête compact ; le panneau de droite se replie en une barre d'icônes, la note ne s'écrit plus (seul « Effacer » reste) et « Renommer » est à portée sur chaque ligne et chaque carte.

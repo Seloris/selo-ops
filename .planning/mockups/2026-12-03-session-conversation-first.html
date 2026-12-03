@@ -1,0 +1,1676 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessions live : la conversation au centre</title>
+<meta name="selo:mockup" content="validated">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* selo skin "aurora", copied from the selo plugin (skins/aurora/tokens.css). Do not edit:
+   switch skins with /selo-flow:setup skin {component} {skin}; override variables in overrides.css. */
+:root {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-size: 15px;
+  --title-size: 34px;
+  --title-weight: 500;
+  --title-tracking: -0.02em;
+  --title-transform: none;
+  --title-style: normal;
+  --label-size: 0.85em;
+  --label-weight: 500;
+  --label-transform: none;
+  --label-tracking: 0;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --check-radius: 7px;
+  --switch-radius: 999px;
+  --badge-radius: var(--radius-pill);
+  --border-width: 1px;
+  --control-h: 40px;
+  --panel-bg: var(--surface);
+  --panel-border: var(--border-width) solid var(--border);
+  --panel-pad: 32px;
+  --blur: blur(18px) saturate(140%);
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow-control: none;
+  --shadow-pop: 0 24px 60px -12px rgba(0,0,0,.35);
+  --list-gap: 8px;
+  --list-rule: none;
+  --item-pad: 12px 14px;
+  --item-bg: rgba(255,255,255,.55);
+  --item-border: var(--border-width) solid var(--border);
+  --item-rule: var(--item-border);
+  --item-radius: var(--radius-control);
+  --item-shadow: none;
+  --badge-border: 0;
+  --badge-transform: none;
+  --badge-tracking: 0;
+  --btn-border: transparent;
+  --btn-weight: 600;
+  --btn-transform: none;
+  --btn-tracking: 0;
+  --control-bg: rgba(255,255,255,.7);
+  --control-border: var(--border);
+  --control-border-on: var(--accent);
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger-text: #ffffff;
+  --focus: color-mix(in srgb, var(--accent) 35%, transparent);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --bg: #eef3f4;
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b14;
+    --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+    --surface: rgba(255,255,255,.06);
+    --surface-2: rgba(255,255,255,.1);
+    --border: rgba(255,255,255,.14);
+    --text: #eef2ff;
+    --text-muted: #a5adc8;
+    --accent: #5eead4;
+    --accent-text: #04201b;
+    --accent-soft: rgba(94,234,212,.14);
+    --accent-soft-text: #a7f3e4;
+    --danger: #fb7185;
+    --danger-soft: rgba(251,113,133,.14);
+    --danger-text: #2a0710;
+    --control-bg: rgba(0,0,0,.25);
+    --item-bg: rgba(255,255,255,.04);
+    --pop-bg: rgba(17,22,36,.92);
+    --scrim: rgba(3,6,12,.55);
+    --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    color-scheme: dark;
+  }
+}
+
+/*
+ * Element recipes: how every skin is meant to be applied. Stack-agnostic, framework-free CSS that
+ * reads the token contract only (see README.md): no literal color, radius, shadow or font.
+ * A stack ports each recipe into its own components (the react-express pack: one shared/ui
+ * component and its CSS Module per element); the class names here only label the recipes.
+ * The same rules render all seven skins: a skin changes the variables, never these rules.
+ */
+
+/* ---------- page ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: var(--bg-image);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size);
+  line-height: 1.5;
+}
+:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- panel: the page's main surface ---------- */
+
+.panel {
+  display: grid;
+  gap: 28px;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--panel-pad);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- headings ---------- */
+
+.title {
+  margin: 0;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-family: var(--font-display);
+  font-size: var(--title-size);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  text-transform: var(--title-transform);
+  font-style: var(--title-style);
+}
+.subtitle { margin: 0; color: var(--text-muted); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+
+/* ---------- field: label, control, error ---------- */
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.label {
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  text-transform: var(--label-transform);
+  letter-spacing: var(--label-tracking);
+  color: var(--text-muted);
+}
+.input, .select {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.input:focus-visible, .select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--danger); }
+.error { margin: 8px 0 0; color: var(--danger); font-size: 0.85em; }
+
+/* search: an input with a leading icon (16px, currentColor) */
+.search { position: relative; }
+.search svg {
+  position: absolute; left: 12px; top: 50%;
+  width: 16px; height: 16px; transform: translateY(-50%);
+  color: var(--text-muted); pointer-events: none;
+}
+.search .input { padding-left: 36px; }
+
+/* select: the native control restyled, its chevron drawn by the wrapper */
+.select-wrap { position: relative; }
+.select { padding-right: 34px; cursor: pointer; }
+.select-wrap::after {
+  content: "";
+  position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; pointer-events: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--control-h);
+  padding: 0 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--btn-weight);
+  text-transform: var(--btn-transform);
+  letter-spacing: var(--btn-tracking);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s, color 0.12s;
+}
+/* restores the page's ring: .btn's own shadow has the same specificity and loads later */
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.btn:active { transform: translate(1px, 1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-danger { background: var(--danger); color: var(--danger-text); }
+.btn-primary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { filter: brightness(1.07); }
+.btn-quiet { background: var(--surface-2); color: var(--text); }
+/* toward the text color: darker on a light skin, lighter on a dark one */
+.btn-quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+/* ghost: a row action (delete), quiet until hovered */
+.btn-ghost {
+  height: auto; padding: 6px 10px;
+  font-size: 0.86em; font-weight: 500;
+  background: transparent; color: var(--text-muted);
+  border-color: transparent; box-shadow: none;
+}
+.btn-ghost:hover { color: var(--danger); background: var(--danger-soft); }
+.btn-ghost svg { width: 15px; height: 15px; }
+
+/* ---------- switch: a checkbox with role="switch" ---------- */
+
+.switch { display: inline-flex; align-items: center; gap: 10px; height: var(--control-h); cursor: pointer; user-select: none; font-size: 0.92em; }
+.switch input {
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--surface-2);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--switch-radius);
+  transition: background-color 0.15s;
+}
+.switch input::before {
+  content: "";
+  position: absolute; top: 2px; left: 2px;
+  width: calc(18px - 2 * var(--border-width));
+  height: calc(18px - 2 * var(--border-width));
+  border-radius: var(--switch-radius);
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+.switch input:checked { background: var(--accent); border-color: var(--control-border-on); }
+.switch input:checked::before { transform: translateX(16px); background: var(--accent-text); }
+.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- list and its rows ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--list-gap); border-top: var(--list-rule); }
+/* wraps: at narrow widths the tag and the row action go to a second line instead of widening the page */
+.item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: var(--item-pad);
+  background: var(--item-bg);
+  border: var(--item-border);
+  border-bottom: var(--item-rule);
+  border-radius: var(--item-radius);
+  box-shadow: var(--item-shadow);
+}
+/* the 120px basis keeps the text readable: the row's last items wrap before it narrows below it */
+.item-text { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.item.is-done .item-text { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--item-radius);
+}
+
+/* checkbox: the native control restyled, its tick drawn in CSS */
+.check {
+  flex: none; display: grid; place-items: center;
+  width: 20px; height: 20px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+  background: var(--control-bg);
+  border: var(--border-width) solid var(--control-border);
+  border-radius: var(--check-radius);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.check::after {
+  content: "";
+  width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.12s;
+}
+.check:checked { background: var(--accent); border-color: var(--control-border-on); }
+.check:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+.check:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- badge: a tag ---------- */
+
+.badge {
+  flex: none;
+  padding: 1px 10px;
+  line-height: 1.7;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: var(--badge-transform);
+  letter-spacing: var(--badge-tracking);
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border: var(--badge-border);
+  border-radius: var(--badge-radius);
+}
+
+/* ---------- dialog: a native <dialog> opened with showModal() ---------- */
+
+.dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  color: var(--text);
+  background: var(--pop-bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialog[open] { display: grid; gap: 8px; animation: fade 0.15s ease-out; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 1.3em; font-weight: var(--title-weight); text-transform: var(--title-transform); line-height: 1.2; }
+.dialog p { margin: 0; color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* This application's own values for the skin's variables, loaded after skin.css (the selo plugin's
+   skins/README.md lists them). A dark-only value goes in a @media (prefers-color-scheme: dark) block.
+
+   Added tokens:
+   --warn, --warn-soft   amber, the second state colour the skin lacks (rose is its --danger)
+   --done                green, the dot of a finished job (sessions-live FR-10)
+   --font-mono           commands, branches, commit subjects
+   --working             sky blue, the pulsing dot of a running session; no lane's colour, not --mark's blue (sessions-live FR-10)
+   --lane-fastlane, --lane-pilot   the lanes on the help page: lime, violet (help FR-11)
+   --lane-blueprint      the blueprint lane on the help page: teal, its own token, not the accent (help FR-11)
+   --lane-free           a free request: slate; the four --lane-* also colour the type of work of a session (sessions-live FR-29)
+   --lane-mockup, --lane-iterate   mockup first and the fastlane's iterate mode, beside the lanes: fuchsia, orange (help FR-11, sessions-live FR-29); orange, not --warn's amber
+   --lane-landing        a landing session's « merge » type of work: cyan (session BR-22, sessions-live FR-29, help FR-11)
+   --mark                a control that holds something of the person's (the session's note button): blue
+   --flag, --flag-soft   bright yellow, the flag of a flagged session (sessions-live FR-42); not --warn's amber
+   --hue-close, --hue-recap, --hue-agents, --hue-files, --hue-usage, --hue-next, --hue-trail, --hue-conversation   the icons of the session detail's sections: emerald, pink, cyan, indigo, fuchsia, violet, lime, sky; --hue-next is also the next action's chip and button in the list (sessions-live FR-10)
+
+   --kind-input, --kind-cache-read, --kind-cache-write, --kind-output   the four kinds of tokens in the usage bars: blue, stone, violet, green
+   --bp-draft, --bp-ready, --bp-building, --bp-review, --bp-merging, --bp-done, --bp-legacy   a blueprint's state, the same in bars, legends, tags and tracks: lime, cyan, blue, violet, fuchsia, green, grey (projects FR-14); none is --mark, amber or rose
+   --delta-add, --delta-change, --delta-remove   a spec delta's lines added, changed, removed, in figures, bars and signs, and a file diff's added and removed lines: green, yellow, red; no state colour
+   --hue-progress, --hue-blueprints, --hue-specs, --hue-ideas, --hue-debt   the icons of the projects page's sections: orange, teal, emerald, sky, stone
+   --hue-changelog       the icon of the projects page’s « Journal des changements » (projects FR-18): plum
+   --hue-stats           the stats page's section icons and its active bar outline (stats FR-05): sky; the four kinds keep --kind-*
+   --hue-bugs            the bug icon of the monitor's count (sessions-live FR-100): stone
+   --log-added, --log-changed, --log-fixed, --log-other   a changelog entry’s kind, in its tag and its dot on the timeline: emerald, cornflower blue, purple, slate (projects FR-18); no state colour
+   --bug-open, --bug-launched, --bug-fixed, --bug-dismissed   a bug's status colours, reused by the landing entries, the ticket types and the recette's verdicts (workbench FR-31, FR-42, FR-43): coral, sky, emerald, slate; no state colour
+   --monitor, --monitor-soft   the bug monitor's session (sessions-live FR-98): its icon, and the stripe and tint of its row, compact row and card: indigo; no state, type of work, pin or bug status colour
+   --dev-agent, --dev-agent-soft   a dev agent's session (sessions-live FR-109): its icon, and the stripe and tint of its row, compact row and card: cobalt blue, deeper than --mark and --working; no state, type of work, pin or bug status colour
+   --researcher, --qa-agent   a researcher's and a qa-tester's stripe, icon and category line (sessions-live FR-129): orchid, deep cyan (deeper than --lane-landing); no state, type of work, pin, bug status nor other agent colour
+   --base-checkout, --base-checkout-soft   a session in the base checkout, its branch badge (sessions-live FR-155), and the dev launch menu's « Sans worktree » line (dev-agent BR-12): sienna brown, tan in dark; no state, type of work nor agent colour
+   --spec-page, --spec-domain, --spec-blueprint   a page spec, a domain sheet, a blueprint, wherever one shows (app FR-04): indigo, pink, teal like the blueprint lane
+   --brand-glow          the filter that lifts the mark off the page: a soft teal glow, stronger in dark, where the mint tile meets the night page
+   --brand-suffix        « OPS » of the header's wordmark (app FR-03): the accent's teal, its darker text shade in light for contrast
+   --logo-1 … --logo-8, --radius-logo   a project logo's identity palette and its tile's rounding (sessions-live FR-118): teal, indigo, blue, sky, stone, lime, violet, slate, the same in both themes; identity colours, never a state colour, no rose, red, orange, amber nor yellow
+   --shadow-raised       the small shadow of a session's card on its group (sessions-live FR-11)
+   The theme switch (app FR-02) sets data-theme on the root: each block below restates the skin's palette
+   of that scheme, so the choice wins over the system's prefers-color-scheme. */
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+    --bp-draft: #65a30d;
+    --bp-ready: #0891b2;
+    --bp-building: #1d4ed8;
+    --bp-review: #7c3aed;
+    --bp-merging: #c026d3;
+    --bp-done: #16a34a;
+    --bp-legacy: #94a3b8;
+    --delta-add: #16a34a;
+    --delta-change: #ca8a04;
+    --delta-remove: #e11d48;
+    --hue-progress: #ea580c;
+    --hue-blueprints: #0d9488;
+    --hue-specs: #047857;
+    --hue-ideas: #0369a1;
+    --hue-debt: #78716c;
+    --spec-page: #4f46e5;
+    --spec-domain: #db2777;
+    --spec-blueprint: #0f766e;
+    --hue-changelog: #86198f;
+    --hue-stats: #0284c7;
+    --hue-bugs: #57534e;
+    --log-added: #059669;
+    --log-changed: #3b5bdb;
+    --log-fixed: #9333ea;
+    --log-other: #64748b;
+    --bug-open: #e8590c;
+    --bug-launched: #0284c7;
+    --bug-fixed: #059669;
+    --bug-dismissed: #64748b;
+    --monitor: #5a3fd8;
+    --monitor-soft: rgba(90,63,216,.09);
+    --dev-agent: #0047ab;
+    --dev-agent-soft: rgba(0,71,171,.09);
+    --researcher: #a23ca6;
+    --qa-agent: #0e6e80;
+    --base-checkout: #8b5a2b;
+    --base-checkout-soft: rgba(139,90,43,.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #fbbf24;
+    --done: #4ade80;
+    --warn-soft: rgba(251,191,36,.16);
+    --flag: #facc15;
+    --flag-soft: rgba(250,204,21,.16);
+    --working: #38bdf8;
+    --mark: #93c5fd;
+    --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+    --brand-suffix: #5eead4;
+    --lane-fastlane: #a3e635;
+    --lane-pilot: #c4b5fd;
+    --lane-blueprint: #2dd4bf;
+    --lane-free: #94a3b8;
+    --lane-mockup: #f0abfc;
+    --lane-iterate: #fb923c;
+
+    --lane-landing: #22d3ee;
+    --hue-close: #6ee7b7;
+    --hue-recap: #f9a8d4;
+    --hue-agents: #67e8f9;
+    --hue-files: #a5b4fc;
+    --hue-usage: #f0abfc;
+    --hue-next: #c4b5fd;
+    --hue-trail: #bef264;
+    --hue-conversation: #7dd3fc;
+    --kind-input: #60a5fa;
+    --kind-cache-read: #a8a29e;
+    --kind-cache-write: #a78bfa;
+    --kind-output: #4ade80;
+    --bp-draft: #a3e635;
+    --bp-ready: #22d3ee;
+    --bp-building: #60a5fa;
+    --bp-review: #a78bfa;
+    --bp-merging: #e879f9;
+    --bp-done: #4ade80;
+    --bp-legacy: #64748b;
+    --delta-add: #4ade80;
+    --delta-change: #facc15;
+    --delta-remove: #fb7185;
+    --hue-progress: #fdba74;
+    --hue-blueprints: #5eead4;
+    --hue-specs: #6ee7b7;
+    --hue-ideas: #7dd3fc;
+    --hue-debt: #d6d3d1;
+    --spec-page: #a5b4fc;
+    --spec-domain: #f9a8d4;
+    --spec-blueprint: #2dd4bf;
+    --hue-changelog: #f5d0fe;
+    --hue-stats: #38bdf8;
+    --hue-bugs: #d6d3d1;
+    --log-added: #34d399;
+    --log-changed: #91a7ff;
+    --log-fixed: #d8b4fe;
+    --log-other: #94a3b8;
+    --bug-open: #ff922b;
+    --bug-launched: #38bdf8;
+    --bug-fixed: #34d399;
+    --bug-dismissed: #94a3b8;
+    --monitor: #8b8cfb;
+    --monitor-soft: rgba(139,140,251,.14);
+    --dev-agent: #4d82ff;
+    --dev-agent-soft: rgba(77,130,255,.15);
+    --researcher: #dc86dd;
+    --qa-agent: #3fb3c4;
+    --base-checkout: #d6a46c;
+    --base-checkout-soft: rgba(214,164,108,.16);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #eef3f4;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(20,184,166,.28), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.20), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.20), transparent 70%);
+  --surface: rgba(255,255,255,.62);
+  --surface-2: rgba(255,255,255,.8);
+  --border: rgba(15,23,42,.09);
+  --text: #0f172a;
+  --text-muted: #55627a;
+  --accent: #0f9488;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(15,148,136,.12);
+  --accent-soft-text: #0b6b62;
+  --danger: #e11d48;
+  --danger-soft: rgba(225,29,72,.1);
+  --danger-text: #ffffff;
+  --control-bg: rgba(255,255,255,.7);
+  --item-bg: rgba(255,255,255,.55);
+  --pop-bg: rgba(255,255,255,.95);
+  --scrim: rgba(15,17,22,.45);
+  --shadow-card: 0 24px 48px -20px rgba(15,23,42,.25), inset 0 1px 0 rgba(255,255,255,.7);
+  --warn: #d97706;
+  --done: #16a34a;
+  --warn-soft: rgba(217,119,6,.15);
+  --flag: #ca8a04;
+  --flag-soft: rgba(202,138,4,.16);
+  --working: #0284c7;
+  --mark: #2563eb;
+  --brand-glow: drop-shadow(0 3px 10px rgba(15,148,136,.12));
+  --brand-suffix: #0b6b62;
+  --lane-fastlane: #4d7c0f;
+  --lane-pilot: #7c3aed;
+  --lane-blueprint: #0f766e;
+  --lane-free: #475569;
+  --lane-mockup: #c026d3;
+  --lane-iterate: #c2410c;
+
+  --lane-landing: #0891b2;
+  --hue-close: #047857;
+  --hue-recap: #be185d;
+  --hue-agents: #0e7490;
+  --hue-files: #4338ca;
+  --hue-usage: #a21caf;
+  --hue-next: #7c3aed;
+  --hue-trail: #4d7c0f;
+  --hue-conversation: #0369a1;
+  --kind-input: #2563eb;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #7c3aed;
+  --kind-output: #16a34a;
+  --bp-draft: #65a30d;
+  --bp-ready: #0891b2;
+  --bp-building: #1d4ed8;
+  --bp-review: #7c3aed;
+  --bp-merging: #c026d3;
+  --bp-done: #16a34a;
+  --bp-legacy: #94a3b8;
+  --delta-add: #16a34a;
+  --delta-change: #ca8a04;
+  --delta-remove: #e11d48;
+  --hue-progress: #ea580c;
+  --hue-blueprints: #0d9488;
+  --hue-specs: #047857;
+  --hue-ideas: #0369a1;
+  --hue-debt: #78716c;
+  --spec-page: #4f46e5;
+  --spec-domain: #db2777;
+  --spec-blueprint: #0f766e;
+  --hue-changelog: #86198f;
+  --hue-stats: #0284c7;
+  --hue-bugs: #57534e;
+  --log-added: #059669;
+  --log-changed: #3b5bdb;
+  --log-fixed: #9333ea;
+  --log-other: #64748b;
+  --bug-open: #e8590c;
+  --bug-launched: #0284c7;
+  --bug-fixed: #059669;
+  --bug-dismissed: #64748b;
+  --monitor: #5a3fd8;
+  --monitor-soft: rgba(90,63,216,.09);
+  --dev-agent: #0047ab;
+  --dev-agent-soft: rgba(0,71,171,.09);
+  --researcher: #a23ca6;
+  --qa-agent: #0e6e80;
+  --base-checkout: #8b5a2b;
+  --base-checkout-soft: rgba(139,90,43,.12);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070b14;
+  --bg-image: radial-gradient(55% 50% at 12% 8%, rgba(45,212,191,.32), transparent 70%), radial-gradient(45% 45% at 90% 15%, rgba(132,204,22,.18), transparent 70%), radial-gradient(60% 55% at 70% 100%, rgba(139,92,246,.28), transparent 70%);
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.1);
+  --border: rgba(255,255,255,.14);
+  --text: #eef2ff;
+  --text-muted: #a5adc8;
+  --accent: #5eead4;
+  --accent-text: #04201b;
+  --accent-soft: rgba(94,234,212,.14);
+  --accent-soft-text: #a7f3e4;
+  --danger: #fb7185;
+  --danger-soft: rgba(251,113,133,.14);
+  --danger-text: #2a0710;
+  --control-bg: rgba(0,0,0,.25);
+  --item-bg: rgba(255,255,255,.04);
+  --pop-bg: rgba(17,22,36,.92);
+  --scrim: rgba(3,6,12,.55);
+  --shadow-card: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  --warn: #fbbf24;
+  --done: #4ade80;
+  --warn-soft: rgba(251,191,36,.16);
+  --flag: #facc15;
+  --flag-soft: rgba(250,204,21,.16);
+  --working: #38bdf8;
+  --mark: #93c5fd;
+  --brand-glow: drop-shadow(0 0 1px rgba(94,234,212,.5)) drop-shadow(0 3px 10px rgba(94,234,212,.14));
+  --brand-suffix: #5eead4;
+  --lane-fastlane: #a3e635;
+  --lane-pilot: #c4b5fd;
+  --lane-blueprint: #2dd4bf;
+  --lane-free: #94a3b8;
+  --lane-mockup: #f0abfc;
+  --lane-iterate: #fb923c;
+
+  --lane-landing: #22d3ee;
+  --hue-close: #6ee7b7;
+  --hue-recap: #f9a8d4;
+  --hue-agents: #67e8f9;
+  --hue-files: #a5b4fc;
+  --hue-usage: #f0abfc;
+  --hue-next: #c4b5fd;
+  --hue-trail: #bef264;
+  --hue-conversation: #7dd3fc;
+  --kind-input: #60a5fa;
+  --kind-cache-read: #a8a29e;
+  --kind-cache-write: #a78bfa;
+  --kind-output: #4ade80;
+  --bp-draft: #a3e635;
+  --bp-ready: #22d3ee;
+  --bp-building: #60a5fa;
+  --bp-review: #a78bfa;
+  --bp-merging: #e879f9;
+  --bp-done: #4ade80;
+  --bp-legacy: #64748b;
+  --delta-add: #4ade80;
+  --delta-change: #facc15;
+  --delta-remove: #fb7185;
+  --hue-progress: #fdba74;
+  --hue-blueprints: #5eead4;
+  --hue-specs: #6ee7b7;
+  --hue-ideas: #7dd3fc;
+  --hue-debt: #d6d3d1;
+  --spec-page: #a5b4fc;
+  --spec-domain: #f9a8d4;
+  --spec-blueprint: #2dd4bf;
+  --hue-changelog: #f5d0fe;
+  --hue-stats: #38bdf8;
+  --hue-bugs: #d6d3d1;
+  --log-added: #34d399;
+  --log-changed: #91a7ff;
+  --log-fixed: #d8b4fe;
+  --log-other: #94a3b8;
+  --bug-open: #ff922b;
+  --bug-launched: #38bdf8;
+  --bug-fixed: #34d399;
+  --bug-dismissed: #94a3b8;
+  --monitor: #8b8cfb;
+  --monitor-soft: rgba(139,140,251,.14);
+  --dev-agent: #4d82ff;
+  --dev-agent-soft: rgba(77,130,255,.15);
+  --researcher: #dc86dd;
+  --qa-agent: #3fb3c4;
+  --base-checkout: #d6a46c;
+  --base-checkout-soft: rgba(214,164,108,.16);
+  color-scheme: dark;
+}
+
+/* workbench FR-02: a landing entry's status in its tag and its dot, on the bugs page's palette, both themes following it:
+   « Prêt » emerald, « Merging… » sky, « Échec » and « Merge interrompu » coral, « Orphelin » and « Déjà mergé » slate; no state
+   colour. */
+:root {
+  --land-ready: var(--bug-fixed);
+  --land-landing: var(--bug-launched);
+  --land-failed: var(--bug-open);
+  --land-orphan: var(--bug-dismissed);
+  --land-interrupted: var(--land-failed);
+  --land-on-base: var(--land-orphan);
+}
+
+/* workbench FR-43: a ticket's type, in its chip and the stripe at its card's left edge, both themes following it: « Dev »
+   teal (the blueprint lane), « Idée » sky (the ideas' hue), « Bug » coral (an open bug); never amber, rose nor mint. */
+:root {
+  --wi-dev: var(--lane-blueprint);
+  --wi-idea: var(--hue-ideas);
+  --wi-bug: var(--bug-open);
+}
+
+/* workbench FR-31: a recette check's verdict in its tag and at its card's edge, on the bugs page's palette, both themes
+   following it: « OK » emerald, « KO » coral, « Bloqué » slate; no state colour. */
+:root {
+  --qa-passed: var(--bug-fixed);
+  --qa-failed: var(--bug-open);
+  --qa-blocked: var(--bug-dismissed);
+}
+
+/* sessions-live FR-118: a project logo's identity palette, the same in both themes; projectLogo.ts holds the same values. */
+:root {
+  --logo-1: #0f766e;
+  --logo-2: #4338ca;
+  --logo-3: #1d4ed8;
+  --logo-4: #0369a1;
+  --logo-5: #57534e;
+  --logo-6: #4d7c0f;
+  --logo-7: #6d28d9;
+  --logo-8: #334155;
+  /* A share of the tile's side, so that every size keeps the same rounding. */
+  --radius-logo: 30%;
+}
+
+/* sessions-live FR-11: a session's card lifted off its group's surface, the same in both themes. */
+:root {
+  --shadow-raised: 0 1px 3px rgba(0,0,0,.14);
+}
+
+
+/* ---------- mockup frame (not part of the app) ---------- */
+body { padding: 24px 16px 64px; }
+.intro { max-width: 1280px; margin: 0 auto 28px; display: grid; gap: 8px; }
+.intro h1 { margin: 0; font-family: var(--font-display); font-size: 1.6em; font-weight: 600; }
+.intro p, .intro li { margin: 0; color: var(--text-muted); max-width: 920px; }
+.intro ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.layout-title { max-width: 1280px; margin: 48px auto 16px; display: grid; gap: 4px; }
+.layout-title h2 { margin: 0; font-family: var(--font-display); font-size: 1.35em; font-weight: 600; }
+.layout-title p { margin: 0; color: var(--text-muted); max-width: 920px; }
+.plate { margin: 0 auto 40px; display: grid; gap: 10px; justify-items: start; max-width: 1280px; }
+.plate > h3 { margin: 0; font-size: 1.02em; font-weight: 600; }
+.plate > p { margin: 0; color: var(--text-muted); font-size: 0.9em; max-width: 920px; }
+.frame { position: relative; width: 1280px; max-width: 100%; border: var(--border-width) dashed var(--border); border-radius: var(--radius-control); background: var(--bg); background-image: var(--bg-image); overflow: hidden; }
+.frame.phone { width: 360px; height: 740px; display: flex; flex-direction: column; }
+.row-plates { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.row-plates > div { display: grid; gap: 8px; }
+.cap { font-size: 0.85em; color: var(--text-muted); }
+.new { outline: 2px dashed color-mix(in srgb, var(--hue-next) 70%, transparent); outline-offset: 2px; border-radius: var(--radius-control); }
+.legend { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85em; color: var(--text-muted); }
+.legend i { display: inline-block; width: 22px; height: 14px; border-radius: 6px; outline: 2px dashed color-mix(in srgb, var(--hue-next) 70%, transparent); }
+
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- the app's header line, as the page shows it (ghost) ---------- */
+.m-appbar { display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 16px; font-size: 0.93em; color: var(--text-muted); }
+.m-appbar b { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.08em; color: var(--text); }
+.m-appbar .on { color: var(--text); font-weight: 600; background: var(--surface-2); padding: 6px 12px; border-radius: var(--radius-control); }
+
+/* ---------- the page's grid: list, grip, centre, grip, panel ---------- */
+.m-work { display: grid; grid-template-columns: 284px 10px minmax(0, 1fr) 10px auto; height: 760px; padding: 0 12px 12px; }
+.m-work.two { grid-template-columns: 284px 10px minmax(0, 1fr); }
+.m-grip { display: grid; place-items: center; }
+.m-grip::before { content: ""; width: 3px; height: 36px; border-radius: var(--radius-pill); background: var(--border); }
+
+/* SessionDetail.module.css .column (copied) */
+.m-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-card); backdrop-filter: var(--blur); }
+
+/* ---------- the list column (SessionList.module.css, copied, compact rows under 480 px) ---------- */
+.m-listhead { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: var(--border-width) solid var(--border); }
+.m-search { flex: 1; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--text-muted); font-size: 0.86em; background: var(--input-bg, var(--surface-2)); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.m-block { margin: 10px; border: var(--border-width) solid color-mix(in srgb, var(--logo-3) 35%, var(--border)); border-radius: var(--radius-control); overflow: visible; }
+.m-blockhead { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-weight: 600; font-size: 0.9em; background: color-mix(in srgb, var(--logo-3) 12%, transparent); border-radius: var(--radius-control) var(--radius-control) 0 0; }
+.m-logo { display: grid; place-items: center; width: 20px; height: 20px; font-size: 0.68em; font-weight: 700; color: #fff; background: var(--logo-3); border-radius: 6px; }
+.m-logo.b { background: var(--logo-6); }
+.m-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 8px; list-style: none; }
+.m-card { background: var(--card-bg, var(--surface-2)); border: var(--item-border); border-radius: var(--item-radius); box-shadow: var(--card-shadow, var(--shadow-raised)); }
+.m-row { position: relative; display: grid; gap: 2px; padding: 8px 10px; }
+.m-row + .m-row { border-top: var(--item-rule); }
+.m-row.open { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.m-row.hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.m-row.waiting { background: color-mix(in srgb, var(--warn) 9%, transparent); }
+.m-l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--tone); }
+.m-dot.ring { background: transparent; box-shadow: inset 0 0 0 2px var(--tone); }
+.m-req { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; font-size: 0.93em; }
+.m-age { flex: none; font-size: 0.8em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.m-l2 { display: flex; align-items: center; gap: 6px; padding-left: 17px; font-size: 0.8em; color: var(--text-muted); min-width: 0; }
+.m-l3 { padding-left: 17px; font-size: 0.8em; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--tone); }
+.m-l3 span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.m-modeltag { padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-2); border: var(--border-width) solid var(--border); font-size: 0.92em; color: var(--text-muted); }
+.m-nextchip { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: 0.92em; color: var(--hue-next); background: color-mix(in srgb, var(--hue-next) 12%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-noteicon { color: var(--hue-conversation); display: inline-flex; }
+.m-noteicon svg { width: 13px; height: 13px; }
+/* the row's hover strip (SessionList.module.css .actions, copied) */
+.m-strip { position: absolute; top: 3px; right: 6px; z-index: 2; display: flex; align-items: center; padding: 2px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); }
+/* IconButton (copied) */
+.m-ib { flex: none; display: grid; place-items: center; width: calc(var(--control-h) - 8px); height: calc(var(--control-h) - 8px); padding: 0; color: var(--text-muted); background: transparent; border: 0; border-radius: calc(var(--radius-control) - 3px); cursor: pointer; font: inherit; }
+.m-ib:hover { color: var(--text); background: var(--surface-2); }
+.m-ib:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+.m-ib.accent { color: var(--accent); }
+.m-ib.pinned { color: var(--flag); background: color-mix(in srgb, var(--flag) 16%, transparent); }
+.m-ib.pinned svg { fill: currentColor; }
+.m-ib.sm { width: 28px; height: 28px; }
+.m-ib.sm svg { width: 15px; height: 15px; }
+.m-ib.focus { box-shadow: 0 0 0 3px var(--focus); color: var(--text); }
+.m-tip { position: absolute; z-index: 3; padding: 4px 8px; font-size: 0.78em; white-space: nowrap; color: var(--text); background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: 8px; box-shadow: var(--shadow-pop); }
+
+/* ---------- the centre: compact header ---------- */
+.m-head { display: grid; gap: 6px; padding: 12px 16px 10px; border-bottom: var(--border-width) solid var(--border); }
+.m-h1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.m-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.06em; font-weight: 500; }
+.m-lane { font-family: var(--font-mono); font-size: 0.86em; color: var(--lane-fastlane); }
+.m-lane.free { color: var(--lane-free); }
+.m-lane.pilot { color: var(--lane-pilot); }
+.m-origin { padding: 0 6px; font-size: 0.75em; font-weight: 600; color: var(--text-muted); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); }
+.m-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 0.82em; color: var(--text-muted); }
+.m-meta .mono { font-family: var(--font-mono); }
+.m-branch { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: 0.95em; }
+.m-branch svg { width: 12px; height: 12px; }
+.m-gauge { display: inline-flex; align-items: center; gap: 4px; }
+.m-gauge i { width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(var(--text-muted) 0 41%, var(--surface-2) 0); }
+.m-h3 { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.m-spacer { flex: 1; }
+/* Button, a small size of the shared Button (height 32px, as the screenshot's bar) */
+.m-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; font: inherit; font-size: 0.88em; font-weight: var(--btn-weight); white-space: nowrap; color: var(--text); background: var(--surface-2); border: var(--border-width) solid var(--btn-border); border-radius: var(--radius-control); box-shadow: var(--shadow-control); cursor: pointer; }
+.m-btn:hover { background: color-mix(in srgb, var(--surface-2), var(--text) 8%); }
+.m-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+.m-btn svg { width: 15px; height: 15px; }
+.m-btn.primary { background: var(--accent); color: var(--accent-text); }
+.m-btn.warn { color: var(--warn); background: var(--warn-soft); }
+.m-btn.ghost { background: transparent; box-shadow: none; border-color: transparent; color: var(--text-muted); }
+.m-btn.ghost:hover { color: var(--text); background: var(--surface-2); }
+.m-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.m-btn.split { padding-right: 8px; border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.m-btn.chev { padding: 0 8px; border-radius: 0 var(--radius-control) var(--radius-control) 0; border-left: var(--border-width) solid color-mix(in srgb, var(--accent-text) 25%, transparent); }
+.m-btn.iconly { width: 32px; padding: 0; justify-content: center; }
+.m-btn.pinned { color: var(--flag); background: color-mix(in srgb, var(--flag) 16%, transparent); }
+.m-btn.pinned svg { fill: currentColor; }
+/* SessionBits.module.css .state (copied) */
+.m-state { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 22px; padding: 0 10px 0 8px; font-size: 0.82em; font-weight: 600; white-space: nowrap; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); border-radius: var(--radius-pill); }
+.m-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.m-state.ring::before { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.t-warn { --tone: var(--warn); }
+.t-work { --tone: var(--working); }
+.t-done { --tone: var(--done); }
+.t-turn { --tone: var(--done); }
+.t-turn.m-state { background: color-mix(in srgb, var(--done) 7%, transparent); }
+
+/* ---------- the centre's body: the thread, then the dock ---------- */
+.m-centre { display: flex; flex-direction: column; min-height: 0; }
+.m-thread { flex: 1; min-height: 0; overflow: hidden; padding: 12px 14px 12px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; position: relative; }
+.m-thread::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 36px; background: linear-gradient(var(--surface), transparent); pointer-events: none; z-index: 1; }
+/* ConversationThread.module.css (copied) */
+.m-msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); font-size: 0.92em; line-height: 1.45; background: var(--surface); }
+.m-msg.person { background: color-mix(in srgb, var(--hue-conversation) 9%, var(--surface)); border-color: color-mix(in srgb, var(--hue-conversation) 25%, var(--border)); }
+.m-msg.queued { border-style: dashed; }
+.m-msg p { margin: 0; overflow-wrap: anywhere; }
+.m-msg ul { margin: 0; padding-left: 18px; }
+.m-mh { display: flex; align-items: baseline; gap: 8px; font-size: 0.9em; }
+.m-msg.person .m-mh b { color: var(--hue-conversation); }
+.m-muted { color: var(--text-muted); }
+.m-tools { display: flex; flex-direction: column; font-family: var(--font-mono); font-size: 0.84em; color: var(--text-muted); line-height: 1.5; }
+.m-tools b { color: var(--text); font-weight: 600; margin-right: 6px; }
+.m-qfoot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.m-pending { padding: 0 7px; font-size: 0.8em; font-weight: 600; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-pill); }
+.m-status { padding: 4px 10px; font-size: 0.82em; color: var(--text-muted); border-left: 3px solid var(--border); }
+/* FR-85: the done footer, a green card */
+.m-donecard { display: grid; gap: 4px; padding: 8px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--done) 9%, var(--surface)); border: var(--border-width) solid color-mix(in srgb, var(--done) 35%, var(--border)); }
+.m-donecard b { color: var(--done); font-size: 0.86em; letter-spacing: 0.04em; }
+.m-donecard code, .m-code { font-family: var(--font-mono); font-size: 0.86em; }
+.m-commitblock { display: grid; gap: 4px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--warn-soft); border: var(--border-width) solid color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.m-commitblock b { color: var(--warn); font-size: 0.86em; }
+.m-working { display: flex; align-items: center; gap: 8px; font-size: 0.86em; color: var(--working); padding: 2px 4px; }
+.m-working i { width: 8px; height: 8px; border-radius: 50%; background: var(--working); box-shadow: 0 0 0 4px color-mix(in srgb, var(--working) 20%, transparent); }
+
+/* NEW: the dock, what waits on the person and the reply, pinned under the thread */
+.m-dock { flex: none; display: grid; gap: 10px; padding: 10px 14px 12px; border-top: var(--border-width) solid var(--border); background: var(--surface); }
+.m-dock.warn { background: color-mix(in srgb, var(--warn) 7%, var(--surface)); border-top-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.m-dock.done { background: color-mix(in srgb, var(--done) 5%, var(--surface)); }
+.m-dockhead { display: flex; align-items: center; gap: 8px; font-size: 0.86em; font-weight: 600; }
+.m-dockhead .ico { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, transparent); }
+.m-dockhead .ico svg { width: 13px; height: 13px; }
+.m-dockhead .m-muted { font-weight: 500; }
+/* WaitAnswerForm: the slides of several questions */
+.m-qtabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.m-qtab { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; font-size: 0.82em; font-weight: 600; border-radius: var(--radius-pill); color: var(--text-muted); background: var(--surface-2); border: var(--border-width) solid var(--border); }
+.m-qtab.on { color: var(--text); border-color: var(--text-muted); }
+.m-qtab svg { width: 12px; height: 12px; color: var(--done); }
+.m-qtext { margin: 0; font-size: 0.94em; font-weight: 500; }
+.m-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px; }
+.m-opt { display: grid; gap: 2px; padding: 8px 10px; text-align: left; font: inherit; font-size: 0.88em; color: var(--text); background: var(--surface-2); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); cursor: pointer; }
+.m-opt small { color: var(--text-muted); font-size: 0.9em; }
+.m-opt:hover { border-color: var(--text-muted); }
+.m-qnav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.86em; }
+/* ReplyForm: one field, its quick replies and its send */
+.m-reply { display: grid; gap: 6px; }
+.m-field { position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 6px 6px 6px 12px; min-height: 44px; background: var(--input-bg, var(--surface-2)); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); }
+.m-field .ph { flex: 1; align-self: center; font-size: 0.9em; color: var(--text-muted); }
+.m-field .txt { flex: 1; align-self: center; font-size: 0.9em; }
+.m-field .count { align-self: center; font-size: 0.78em; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m-quick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.m-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font: inherit; font-size: 0.84em; font-weight: 500; color: var(--text); background: var(--surface-2); border: var(--border-width) solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.m-chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); background: var(--warn-soft); }
+.m-chip svg { width: 13px; height: 13px; }
+.m-why { font-size: 0.82em; color: var(--text-muted); }
+.m-linkbtn { padding: 0; font: inherit; font-size: 0.84em; color: var(--text-muted); background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* NextAction (copied): the command and its two-part launch */
+.m-next { display: grid; gap: 6px; padding: 8px 10px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--hue-next) 8%, var(--surface)); border: var(--border-width) solid color-mix(in srgb, var(--hue-next) 30%, var(--border)); }
+.m-next .cmd { font-family: var(--font-mono); font-size: 0.85em; overflow-wrap: anywhere; }
+.m-next .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.m-attn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- the panel: folded to a rail, or open ---------- */
+.m-rail { width: 52px; align-items: center; gap: 4px; padding: 8px 0; }
+.m-rail .m-ib { position: relative; width: 38px; height: 38px; }
+.m-rail .m-ib .n { position: absolute; top: 1px; right: 0; min-width: 16px; padding: 0 4px; font-size: 0.66em; font-weight: 600; line-height: 16px; text-align: center; color: var(--text); background: var(--surface-2); border: var(--border-width) solid var(--border); border-radius: 8px; }
+.m-rail .sep { width: 24px; height: 1px; background: var(--border); margin: 4px 0; }
+.m-rail .lbl { font-size: 0.62em; color: var(--text-muted); margin-top: -2px; margin-bottom: 4px; }
+.m-panel { width: 372px; }
+/* SessionDetail.module.css .tabs / .tab (copied) */
+.m-tabs { display: flex; flex: none; align-items: center; gap: 2px; padding: 8px 8px 0; border-bottom: var(--border-width) solid var(--border); overflow: hidden; }
+.m-tab { display: inline-flex; align-items: center; gap: 6px; margin-bottom: calc(-1 * var(--border-width)); padding: 8px 10px 10px; font: inherit; font-size: 0.88em; font-weight: 500; white-space: nowrap; color: var(--text-muted); background: none; border: 0; border-bottom: 2px solid transparent; }
+.m-tab svg { width: 15px; height: 15px; }
+.m-tab.on { color: var(--text); border-bottom-color: var(--text); }
+.m-tab.conv.on svg { color: var(--hue-conversation); }
+.m-tabcount { padding: 0 6px; font-size: 0.82em; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-pill); }
+.m-tabs .m-ib { margin-left: auto; margin-bottom: 4px; }
+.m-sections { padding: 0 16px 16px; overflow: hidden; }
+.m-sec { padding: 12px 0; border-bottom: var(--border-width) solid var(--border); display: grid; gap: 8px; }
+.m-sec:last-child { border-bottom: 0; }
+.m-sectitle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.83em; font-weight: 600; }
+.m-sectitle .ico { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; color: var(--hue); background: color-mix(in srgb, var(--hue) 15%, transparent); }
+.m-sectitle .ico svg { width: 13px; height: 13px; }
+.m-sectitle .end { margin-left: auto; color: var(--text-muted); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+.h-close { --hue: var(--hue-close); }
+.h-recap { --hue: var(--hue-recap); }
+.h-trail { --hue: var(--hue-trail); }
+.h-usage { --hue: var(--hue-usage); }
+.h-files { --hue: var(--hue-files); }
+.h-next { --hue: var(--hue-next); }
+.m-ok { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--done) 9%, transparent); color: var(--done); font-weight: 600; font-size: 0.9em; }
+.m-ok.no { background: var(--warn-soft); color: var(--warn); }
+.m-sec p { margin: 0; font-size: 0.88em; }
+.m-trail { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.84em; }
+.m-trail li { display: flex; gap: 8px; align-items: center; }
+.m-trail li span:first-child { font-family: var(--font-mono); color: var(--text-muted); width: 44px; flex: none; }
+.m-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 0.84em; }
+.m-kv dt { color: var(--text-muted); }
+.m-kv dd { margin: 0; }
+
+/* ---------- the « … » menu (Dropdown, copied) ---------- */
+.m-menu { position: absolute; z-index: 5; display: grid; min-width: 268px; padding: 6px; background: var(--pop-bg); border: var(--border-width) solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-pop); backdrop-filter: var(--blur); }
+.m-mi { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 0.88em; border-radius: calc(var(--radius-control) - 4px); color: var(--text); white-space: nowrap; }
+.m-mi:hover, .m-mi.hl { background: var(--surface-2); }
+.m-mi svg { width: 15px; height: 15px; color: var(--text-muted); }
+.m-mi .why { margin-left: auto; font-size: 0.82em; color: var(--text-muted); }
+.m-mi.dis { color: var(--text-muted); }
+.m-msep { height: 1px; margin: 4px 6px; background: var(--border); }
+.m-mi.danger { color: var(--danger); }
+.m-mi.danger svg { color: var(--danger); }
+
+/* ---------- the dialog « Renommer la session » (recipes .dialog, copied) ---------- */
+.m-dialog { width: 420px; display: grid; gap: 12px; padding: 20px; background: var(--pop-bg); border: var(--panel-border); border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.m-dialog h4 { margin: 0; font-size: 1.05em; font-weight: 600; }
+.m-dialog p { margin: 0; font-size: 0.88em; color: var(--text-muted); }
+.m-input { height: var(--control-h); display: flex; align-items: center; padding: 0 12px; background: var(--input-bg, var(--surface-2)); border: var(--border-width) solid var(--text-muted); border-radius: var(--radius-control); box-shadow: 0 0 0 3px var(--focus); font-size: 0.93em; }
+.m-dfoot { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- phone (FR-84): the session covers the screen ---------- */
+.p-top { display: flex; align-items: center; gap: 6px; padding: 8px 8px 0 6px; }
+.p-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; font-size: 0.95em; }
+.p-sub { display: flex; align-items: center; gap: 6px; padding: 4px 12px 6px 14px; font-size: 0.8em; color: var(--text-muted); min-width: 0; }
+.p-sub .m-state { font-size: 0.95em; }
+.p-tabs { display: flex; border-bottom: var(--border-width) solid var(--border); padding: 0 6px; }
+.p-tabs .m-tab { flex: 1; justify-content: center; padding: 8px 4px 10px; gap: 4px; }
+.frame.phone .m-thread { padding: 10px 10px; }
+.frame.phone .m-msg { padding: 8px 10px; }
+.frame.phone .m-dock { padding: 10px 10px 12px; }
+.frame.phone .m-opts { grid-template-columns: 1fr; }
+.p-body { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+
+/* ---------- the card (SessionCards, copied) ---------- */
+.m-bigcard { width: 340px; display: grid; gap: 8px; padding: 12px 14px; background: var(--surface-2); border: var(--item-border); border-radius: var(--radius-control); box-shadow: var(--shadow-raised); font-size: 0.9em; }
+.m-bigcard .foot { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: var(--border-width) solid var(--border); }
+.m-note { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; font-size: 0.86em; border-radius: 8px; color: var(--text); background: color-mix(in srgb, var(--hue-conversation) 8%, transparent); }
+.m-note svg { width: 13px; height: 13px; color: var(--hue-conversation); margin-top: 2px; }
+.m-note .m-linkbtn { margin-left: auto; white-space: nowrap; }
+.m-x { text-decoration: line-through; color: var(--text-muted); }
+.m-table { border-collapse: collapse; font-size: 0.86em; }
+.m-table th, .m-table td { text-align: left; padding: 5px 10px; border-bottom: var(--border-width) solid var(--border); vertical-align: top; }
+.m-table th { color: var(--text-muted); font-weight: 500; }
+
+/* ---------- a landing session (LandingWorks.module.css, copied): a worktree's step in its own colour ---------- */
+.s-wait { --sc: var(--text-muted); }
+.s-merging { --sc: var(--land-landing); }
+.s-conflict { --sc: var(--land-failed); }
+.s-merged { --sc: var(--done); }
+.s-later { --sc: var(--land-orphan); }
+.m-lane.landing { color: var(--lane-landing); }
+.m-ver { font-family: var(--font-mono); font-size: 0.86em; color: var(--text-muted); white-space: nowrap; }
+.m-branch.base { color: var(--base-checkout); background: var(--base-checkout-soft); border-color: color-mix(in srgb, var(--base-checkout) 35%, transparent); }
+.m-link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--border); }
+.m-progress { display: inline-flex; align-items: center; gap: 3px; font-size: 0.86em; font-variant-numeric: tabular-nums; color: var(--text); }
+.m-progress i { width: 10px; height: 6px; border-radius: 2px; background: color-mix(in srgb, var(--sc) 70%, transparent); }
+.m-progress i.s-wait, .m-progress i.s-later { background: transparent; box-shadow: inset 0 0 0 1px var(--sc); }
+.m-progress b { margin-left: 4px; font-weight: 600; }
+/* NEW: the merge strip, under the header, a click opens the panel's « Session » tab */
+.m-mergestrip { display: flex; align-items: center; gap: 10px; padding: 7px 16px; font-size: 0.86em; border-bottom: var(--border-width) solid var(--border); background: color-mix(in srgb, var(--lane-landing) 6%, var(--surface)); }
+.m-mergestrip .m-progress i { width: 18px; height: 7px; }
+.m-mergestrip .now { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-muted); }
+.m-mergestrip .now b { color: var(--sc); font-weight: 600; }
+/* « Avancement du merge » and its sub-rows (FR-156, FR-158) */
+.m-big { display: flex; align-items: baseline; gap: 8px; }
+.m-big b { font-size: 1.6em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.m-bars { display: flex; gap: 4px; }
+.m-bars i { flex: 1; height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--sc) 70%, transparent); }
+.m-bars i.s-wait { background: transparent; box-shadow: inset 0 0 0 1px var(--sc); }
+.m-works { display: flex; flex-direction: column; border: var(--border-width) solid var(--border); border-radius: var(--radius-control); overflow: hidden; }
+.m-work-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: "dot title time" ". step step"; column-gap: 10px; row-gap: 1px; align-items: center; padding: 6px 10px; font-size: 0.84em; background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+.m-work-row + .m-work-row { border-top: var(--border-width) solid var(--border); }
+.m-work-row .dot { grid-area: dot; width: 9px; height: 9px; border-radius: 50%; background: var(--sc); }
+.m-work-row.s-wait .dot { background: transparent; border: 2px solid var(--sc); }
+.m-work-row.s-merging .dot, .m-work-row.s-conflict .dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc) 25%, transparent); }
+.m-work-row .ttl { grid-area: title; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.m-work-row .ttl span { color: var(--text-muted); margin-left: 6px; }
+.m-work-row .time { grid-area: time; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.m-work-row .step { grid-area: step; color: var(--sc); font-weight: 600; font-size: 0.95em; }
+.m-work-row .step code { font-family: var(--font-mono); font-weight: 500; color: var(--text-muted); }
+.m-chrono { margin: 0; padding: 0 0 0 14px; list-style: none; display: grid; gap: 5px; font-size: 0.84em; border-left: 2px solid var(--border); }
+.m-chrono li { position: relative; display: flex; gap: 8px; }
+.m-chrono li::before { content: ""; position: absolute; left: -19px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--sc, var(--text-muted)); }
+.m-chrono li span:first-child { flex: none; width: 40px; font-family: var(--font-mono); color: var(--text-muted); }
+.m-chrono li.soon { color: var(--text-muted); }
+.m-chrono li.soon::before { background: transparent; box-shadow: inset 0 0 0 2px var(--text-muted); }
+.m-chrono code { font-family: var(--font-mono); font-size: 0.95em; }
+/* the work's « Récap » card (project BR-11): --done tint and border */
+.m-recapcard { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--done) 8%, var(--surface)); border: var(--border-width) solid color-mix(in srgb, var(--done) 35%, var(--border)); font-size: 0.86em; }
+.m-recapcard b { font-weight: 600; }
+.m-recapcard .k { color: var(--done); font-weight: 600; font-size: 0.9em; letter-spacing: 0.03em; }
+/* a landing's row in the list: its progress before the age, its sub-rows under it (FR-156) */
+.m-row .m-progress { font-size: 0.78em; }
+.m-subrow { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 10px 4px 27px; font-size: 0.8em; border-top: var(--item-rule); background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+.m-subrow .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sc); }
+.m-subrow.s-wait .dot { background: transparent; border: 2px solid var(--sc); }
+.m-subrow .ttl { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.m-subrow .st { color: var(--sc); font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-rename" viewBox="0 0 24 24"><path d="M4 7V5h10v2"/><path d="M9 5v14"/><path d="M7 19h4"/><path d="M15 13h6M18 13v6"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevr" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-hour" viewBox="0 0 24 24"><path d="M6 2h12M6 22h12"/><path d="M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><path d="M4 21h16"/><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M14 12h.01"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="m5 8 4 4-4 4"/><path d="M12 17h7"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10 18a1.7 1.7 0 0 1-2.4-2.4L15.5 7.7"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-6 4-12 8"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 7V4M9 4l1 3M15 4l-1 3M3 12h4M17 12h4M4 18l3-2M20 18l-3-2M4 6l3 3M20 6l-3 3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M6 8v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8M12 12v4"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 5 5v6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
+</svg>
+
+<header class="intro">
+  <h1>Sessions live : la conversation au centre</h1>
+  <p>Refonte de l’ouverture d’une session (ticket #199). Le fil de la conversation devient la surface principale ; ce qui t’attend (questions, commit, action suivante) et le champ de réponse sont collés sous le fil, toujours visibles sans changer d’onglet ni défiler. L’en-tête tient en trois lignes courtes, une seule ligne d’actions. « Peut-on fermer la session ? », « Déroulé », les détails, les fichiers et l’écran passent à un clic, dans le panneau de droite.</p>
+  <ul>
+    <li><b>A retenue.</b> Une session de merge est dessinée en A (planches M1 à M3). Deux dispositions : <b>A, recommandée</b> (le fil au centre, le reste dans un panneau replié en rail à droite), puis <b>B</b> (une seule colonne, des onglets au-dessus du fil).</li>
+    <li>Quatre états : une question en attente, en cours, tour terminé, job done. Bureau 1280 px et téléphone 360 px.</li>
+    <li>La note disparaît partout (ligne, carte, détail) ; une note déjà écrite reste affichée avec « Effacer la note ». « Renommer » prend sa place dans la bande d’actions au survol d’une ligne.</li>
+    <li>Thème Clair, comme tes captures ; le Sombre suit les mêmes jetons. Sessions, projets et textes inventés.</li>
+  </ul>
+  <span class="legend"><i></i>ce qui change par rapport à aujourd’hui</span>
+</header>
+
+<!-- ===================================================== LAYOUT A ===================================================== -->
+<div class="layout-title">
+  <h2>A · Le fil au centre, le reste en panneau (recommandée)</h2>
+  <p>Garde la grille d’aujourd’hui (liste, centre, panneau, poignées) mais inverse les rôles : le centre montre le fil et le dock de réponse ; le panneau de droite, replié par défaut en un rail d’icônes de 52 px, s’ouvre d’un clic sur « Session », « Détails », « Fichiers » ou « Écran ». Le fil gagne toute la largeur que prenait le centre d’aujourd’hui.</p>
+</div>
+
+<!-- ---------- A1 : question en attente ---------- -->
+<section class="plate">
+  <h3>A1 · Bureau 1280 px · une question attend ta réponse (panneau replié)</h3>
+  <p>Les deux questions de Claude s’affichent dans le dock, une à la fois (onglets « Seuil » et « Frais », « 1 / 2 ») ; « Autre réponse… », « Répondre dans Claude Code » et « J’ai lu » restent. Le champ « Ta réponse » est sous la question, au même endroit dans tous les états. Le dock se replie (chevron) pour rendre la hauteur au fil.</p>
+  <div class="frame">
+    <div class="m-appbar"><b>SELO OPS</b><span class="on">Live</span><span>Projets</span><span>Stats</span><span>Bugs</span></div>
+    <div class="m-work">
+      <!-- list -->
+      <div class="m-col">
+        <div class="m-listhead"><span class="m-search"><svg class="i"><use href="#i-search"/></svg>Rechercher</span><span class="m-ib sm"><svg class="i"><use href="#i-sliders"/></svg></span></div>
+        <div class="m-block">
+          <div class="m-blockhead"><span class="m-logo">BA</span>boulangerie-app<span class="m-muted" style="font-weight:500;margin-left:auto;font-size:.9em">4</span></div>
+          <ul class="m-rows">
+            <li class="m-card">
+              <div class="m-row waiting open t-warn"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Paiement en trois fois au panier</span><span class="m-age">2 min</span></div><div class="m-l3"><svg class="i" style="width:12px;height:12px"><use href="#i-hour"/></svg><span>2 questions</span></div><div class="m-l2">fastlane <span class="m-modeltag">Opus</span></div></div>
+            </li>
+            <li class="m-card">
+              <div class="m-row t-work"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Export PDF des factures</span><span class="m-age">5 min</span></div><div class="m-l3"><span>Étape 2 · tests du web</span></div><div class="m-l2">pilot <span class="m-modeltag">Sonnet</span></div></div>
+            </li>
+            <li class="m-card">
+              <div class="m-row t-turn"><div class="m-l1"><span class="m-dot ring"></span><span class="m-req">Refonte de la page profil</span><span class="m-age">18 min</span></div><div class="m-l2">libre <span class="m-modeltag">Opus</span></div></div>
+            </li>
+            <li class="m-card">
+              <div class="m-row t-done"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Corriger le tri des commandes</span><span class="m-age">1 h</span></div><div class="m-l3"><span class="m-nextchip">/selo-flow:try web</span></div><div class="m-l2">fastlane <span class="m-modeltag">Opus</span></div></div>
+            </li>
+          </ul>
+        </div>
+        <div class="m-block" style="border-color:color-mix(in srgb, var(--logo-6) 35%, var(--border))">
+          <div class="m-blockhead" style="background:color-mix(in srgb, var(--logo-6) 12%, transparent)"><span class="m-logo b">CV</span>carnet-voyage<span class="m-muted" style="font-weight:500;margin-left:auto;font-size:.9em">1</span></div>
+          <ul class="m-rows"><li class="m-card"><div class="m-row t-done"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Carte des étapes hors ligne</span><span class="m-age">3 h</span></div><div class="m-l2">pilot <span class="m-modeltag">Opus</span></div></div></li></ul>
+        </div>
+      </div>
+      <div class="m-grip"></div>
+      <!-- centre -->
+      <div class="m-col m-centre">
+        <div class="m-head new">
+          <div class="m-h1"><span class="m-state t-warn">Attend ta réponse</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm" title="Plein écran"><svg class="i"><use href="#i-max"/></svg></span><span class="m-ib sm" title="Fermer"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="mono">claude-opus · high</span><span class="m-gauge mono">ctx 82 k <i></i></span><span>créée à 10:12 · mise à jour il y a 2 min</span></div>
+          <div class="m-h3">
+            <button class="m-btn primary"><svg class="i"><use href="#i-ext"/></svg>Ouvrir dans Claude Code</button>
+            <button class="m-btn"><svg class="i"><use href="#i-rename"/></svg>Renommer</button>
+            <button class="m-btn iconly" aria-label="Épingler"><svg class="i"><use href="#i-pin"/></svg></button>
+            <button class="m-btn"><svg class="i"><use href="#i-stop"/></svg>Arrêter</button>
+            <span class="m-spacer"></span>
+            <button class="m-btn warn"><svg class="i"><use href="#i-archive"/></svg>Archiver</button>
+            <button class="m-btn iconly" aria-label="Plus d’actions"><svg class="i"><use href="#i-more"/></svg></button>
+          </div>
+        </div>
+        <div class="m-thread">
+          <div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €. Garde le bouton actuel pour les petits paniers.</p></div>
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:13</span></div><p>Je lis le panier et le module de paiement avant de toucher à quoi que ce soit.</p>
+            <div class="m-tools"><span><b>Read</b>web/src/features/cart/CartSummary.tsx</span><span><b>Read</b>api/src/features/payments/payments.service.ts</span><span><b>Grep</b>installments</span></div></div>
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:15</span></div><p>Le prestataire accepte déjà le paiement fractionné ; il manque le seuil et l’affichage au panier. Deux points à trancher avant d’écrire le code, je te les pose ci-dessous.</p></div>
+        </div>
+        <div class="m-dock warn t-warn new">
+          <div class="m-dockhead"><span class="ico"><svg class="i"><use href="#i-hour"/></svg></span>Ce qui est attendu<span class="m-muted">· 2 questions</span><span class="m-spacer"></span><button class="m-btn ghost" style="height:26px"><svg class="i"><use href="#i-eye"/></svg>J’ai lu</button><span class="m-ib sm" aria-label="Réduire"><svg class="i"><use href="#i-chev"/></svg></span></div>
+          <div class="m-qtabs"><span class="m-qtab on">Seuil</span><span class="m-qtab">Frais</span><span class="m-muted" style="font-size:.82em;align-self:center;margin-left:4px">1 / 2</span></div>
+          <p class="m-qtext">À partir de quel montant proposer le paiement en trois fois ?</p>
+          <div class="m-opts">
+            <button class="m-opt"><b>100 € TTC (recommandé)</b><small>Comme demandé, frais de port compris.</small></button>
+            <button class="m-opt"><b>100 € hors frais de port</b><small>Le seuil ignore la livraison.</small></button>
+            <button class="m-opt"><b>Réglable dans l’admin</b><small>100 € par défaut, modifiable sans déploiement.</small></button>
+          </div>
+          <div class="m-qnav"><button class="m-linkbtn">Autre réponse…</button><span class="m-spacer"></span><button class="m-btn ghost" style="height:28px">Répondre dans Claude Code</button><button class="m-btn" style="height:28px" disabled>Précédent</button><button class="m-btn" style="height:28px">Suivant</button></div>
+          <div class="m-reply"><div class="m-field" style="min-height:38px"><span class="ph">Indisponible : la session attend ta réponse. Revient une fois le tour fini.</span><span class="m-ib sm"><svg class="i"><use href="#i-mic"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-clip"/></svg></span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div>
+        </div>
+      </div>
+      <div class="m-grip"></div>
+      <!-- panel rail -->
+      <div class="m-col m-rail new">
+        <span class="m-ib" title="Session : fermeture, récap, déroulé"><svg class="i"><use href="#i-door"/></svg></span><span class="lbl">Session</span>
+        <span class="m-ib" title="Détails"><svg class="i"><use href="#i-sliders"/></svg></span><span class="lbl">Détails</span>
+        <span class="m-ib" title="Fichiers"><svg class="i"><use href="#i-folder"/></svg><span class="n">3</span></span><span class="lbl">Fichiers</span>
+        <span class="m-ib" title="Écran"><svg class="i"><use href="#i-term"/></svg></span><span class="lbl">Écran</span>
+        <span class="sep"></span>
+        <span class="m-ib" title="Ouvrir le panneau"><svg class="i"><use href="#i-panel"/></svg></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- A2 : en cours ---------- -->
+<section class="plate">
+  <h3>A2 · Bureau · en cours (la session travaille en arrière-plan)</h3>
+  <p>Le dock dit ce que fait la session et garde le champ : « Envoyer » devient « Mettre en attente », le message attend en bas du fil, marqué « En attente », avec « Annuler » et « Envoyer maintenant ». « Arrêter » reste dans la ligne d’actions tant qu’elle tourne. Liste masquée sur cette planche pour la place : elle est identique à A1.</p>
+  <div class="frame" style="width:940px">
+    <div class="m-work two" style="grid-template-columns:minmax(0,1fr) 10px auto;height:640px;padding-top:12px">
+      <div class="m-col m-centre">
+        <div class="m-head">
+          <div class="m-h1"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="mono">claude-opus · high</span><span class="m-gauge mono">ctx 96 k <i></i></span><span>mise à jour à l’instant</span></div>
+          <div class="m-h3"><button class="m-btn primary"><svg class="i"><use href="#i-ext"/></svg>Ouvrir dans Claude Code</button><button class="m-btn"><svg class="i"><use href="#i-rename"/></svg>Renommer</button><button class="m-btn iconly pinned" aria-label="Désépingler"><svg class="i"><use href="#i-pin"/></svg></button><button class="m-btn"><svg class="i"><use href="#i-stop"/></svg>Arrêter</button><span class="m-spacer"></span><button class="m-btn warn"><svg class="i"><use href="#i-archive"/></svg>Archiver</button><button class="m-btn iconly"><svg class="i"><use href="#i-more"/></svg></button></div>
+        </div>
+        <div class="m-thread">
+          <div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:18</span></div><p>Seuil : 100 € TTC · Frais : la boutique</p></div>
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:21</span></div><p>Le seuil et le bouton sont en place côté web ; je lance les tests.</p>
+            <div class="m-tools"><span><b>Edit</b>web/src/features/cart/CartSummary.tsx ×3</span><span><b>Write</b>web/src/features/cart/installments.ts</span><span><b>Bash</b>npm test -- cart</span></div></div>
+          <div class="m-working"><i></i>Étape 2 · tests du web</div>
+          <div class="m-msg person queued"><div class="m-mh"><b>Toi</b><span class="m-pending">En attente</span></div><p>Pense aussi au récapitulatif de commande, il doit montrer les trois échéances.</p><div class="m-qfoot"><button class="m-btn ghost" style="height:28px">Annuler</button><button class="m-btn" style="height:28px">Envoyer maintenant</button></div></div>
+        </div>
+        <div class="m-dock new">
+          <div class="m-dockhead t-work"><span class="ico"><svg class="i"><use href="#i-flow"/></svg></span>Répondre<span class="m-muted">· la session travaille : ton message partira à la fin de son tour.</span></div>
+          <div class="m-reply"><div class="m-field"><span class="ph">Ta réponse</span><span class="count">0 / 2000</span><span class="m-ib sm"><svg class="i"><use href="#i-mic"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-clip"/></svg></span><button class="m-btn primary" disabled>Mettre en attente</button></div></div>
+        </div>
+      </div>
+      <div class="m-grip"></div>
+      <div class="m-col m-rail"><span class="m-ib"><svg class="i"><use href="#i-door"/></svg></span><span class="lbl">Session</span><span class="m-ib"><svg class="i"><use href="#i-sliders"/></svg></span><span class="lbl">Détails</span><span class="m-ib"><svg class="i"><use href="#i-folder"/></svg><span class="n">5</span></span><span class="lbl">Fichiers</span><span class="m-ib"><svg class="i"><use href="#i-term"/></svg></span><span class="lbl">Écran</span><span class="sep"></span><span class="m-ib"><svg class="i"><use href="#i-panel"/></svg></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- A3 : tour terminé ---------- -->
+<section class="plate">
+  <h3>A3 · Bureau · tour terminé, panneau ouvert sur « Session »</h3>
+  <p>Un clic sur une icône du rail ouvre le panneau à 372 px (sa poignée le règle comme aujourd’hui) ; le chevron à droite des onglets le replie. « Session » réunit ce que le centre affichait sous les boutons : « Peut-on fermer la session ? », « Récap et commits », « Déroulé de la session » (et, selon la session, son ticket, son « Récap » de travail, ses bugs notés, l’avancement d’un merge). Le dock propose « Continue » et le champ.</p>
+  <div class="frame" style="width:1100px">
+    <div class="m-work two" style="grid-template-columns:minmax(0,1fr) 10px auto;height:660px;padding-top:12px">
+      <div class="m-col m-centre">
+        <div class="m-head">
+          <div class="m-h1"><span class="m-state ring t-turn">Tour terminé</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="mono">claude-opus · high</span><span class="m-gauge mono">ctx 118 k <i></i></span><span>mise à jour il y a 4 min</span></div>
+          <div class="m-h3"><button class="m-btn primary"><svg class="i"><use href="#i-ext"/></svg>Ouvrir dans Claude Code</button><button class="m-btn"><svg class="i"><use href="#i-rename"/></svg>Renommer</button><button class="m-btn iconly pinned"><svg class="i"><use href="#i-pin"/></svg></button><span class="m-spacer"></span><button class="m-btn warn"><svg class="i"><use href="#i-archive"/></svg>Archiver</button><button class="m-btn iconly"><svg class="i"><use href="#i-more"/></svg></button></div>
+        </div>
+        <div class="m-thread">
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:31</span></div><p>Le panier propose les trois échéances dès 100 € TTC, frais à la charge de la boutique, et le récapitulatif de commande les liste.</p>
+            <table class="m-table"><tr><th>Échéance</th><th>Montant</th><th>Date</th></tr><tr><td>1</td><td>40,00 €</td><td>à la commande</td></tr><tr><td>2</td><td>40,00 €</td><td>+ 30 jours</td></tr><tr><td>3</td><td>40,00 €</td><td>+ 60 jours</td></tr></table>
+            <p>Les tests du web passent. Je m’arrête ici : veux-tu un test navigateur sur mobile avant le commit ?</p></div>
+          <div class="m-status">Status: fastlane · étape 9 · en attente de ta réponse</div>
+        </div>
+        <div class="m-dock">
+          <div class="m-dockhead t-turn"><span class="ico"><svg class="i"><use href="#i-reply"/></svg></span>Répondre</div>
+          <div class="m-quick"><button class="m-chip">Continue</button></div>
+          <div class="m-reply"><div class="m-field"><span class="txt">Oui, teste sur un écran de 360 px.</span><span class="count">34 / 2000</span><span class="m-ib sm"><svg class="i"><use href="#i-mic"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-clip"/></svg></span><button class="m-btn primary">Envoyer</button></div></div>
+        </div>
+      </div>
+      <div class="m-grip"></div>
+      <div class="m-col m-panel new">
+        <div class="m-tabs"><span class="m-tab on"><svg class="i"><use href="#i-door"/></svg>Session</span><span class="m-tab"><svg class="i"><use href="#i-sliders"/></svg>Détails</span><span class="m-tab"><svg class="i"><use href="#i-folder"/></svg>Fichiers <span class="m-tabcount">5</span></span><span class="m-tab"><svg class="i"><use href="#i-term"/></svg>Écran</span><span class="m-ib sm" aria-label="Replier le panneau"><svg class="i"><use href="#i-chevr"/></svg></span></div>
+        <div class="m-sections">
+          <div class="m-sec"><h5 class="m-sectitle h-close"><span class="ico"><svg class="i"><use href="#i-door"/></svg></span>Peut-on fermer la session ?</h5><div class="m-ok no">Pas encore · 1 chose bloque la fermeture</div><p><b>Travail pas terminé</b><br><span class="m-muted">Le travail n’a pas fini par JOB DONE : laisse-le aboutir ou relance-le.</span></p></div>
+          <div class="m-sec"><h5 class="m-sectitle h-recap"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span>Récap et commits<span class="end">aucun commit</span></h5><p class="m-muted">Le récap arrive avec la fin du travail.</p></div>
+          <div class="m-sec"><h5 class="m-sectitle h-trail"><span class="ico"><svg class="i"><use href="#i-list"/></svg></span>Déroulé de la session <span class="m-tabcount">9</span><span class="end">21 min</span></h5>
+            <ul class="m-trail"><li><span>10:12</span>Contexte · lecture du panier</li><li><span>10:15</span>Questions · seuil et frais</li><li><span>10:18</span>Implémentation · web</li><li><span>10:24</span>Tests du web</li><li><span>10:31</span>Revue · en attente de ta réponse</li></ul></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- A4 : job done ---------- -->
+<section class="plate">
+  <h3>A4 · Bureau · job done, avec l’action suivante dans le dock</h3>
+  <p>Le fil finit sur la carte verte du done footer. Le dock montre « Action suivante » en premier (la commande, « Lancer dans cette session » avec son chevron « Où lancer ? », « Copier ») puis « Répondre », replié sur une ligne tant que tu ne cliques pas dedans. « Peut-on fermer la session ? » reste dans le panneau, mais sa réponse courte s’affiche aussi dans le dock, « Peut se fermer » (ou « Pas encore », qui ouvre le panneau) pour archiver sans ouvrir le panneau.</p>
+  <div class="frame" style="width:940px">
+    <div class="m-work two" style="grid-template-columns:minmax(0,1fr) 10px auto;height:640px;padding-top:12px">
+      <div class="m-col m-centre">
+        <div class="m-head">
+          <div class="m-h1"><span class="m-state t-done">Job done</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="mono">claude-opus · high</span><span class="m-gauge mono">ctx 131 k <i></i></span><span>mise à jour il y a 1 min</span></div>
+          <div class="m-h3"><button class="m-btn primary"><svg class="i"><use href="#i-ext"/></svg>Ouvrir dans Claude Code</button><button class="m-btn"><svg class="i"><use href="#i-rename"/></svg>Renommer</button><button class="m-btn iconly pinned"><svg class="i"><use href="#i-pin"/></svg></button><span class="m-spacer"></span><button class="m-btn warn"><svg class="i"><use href="#i-archive"/></svg>Archiver</button><button class="m-btn iconly"><svg class="i"><use href="#i-more"/></svg></button></div>
+        </div>
+        <div class="m-thread">
+          <div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:33</span></div><p>Oui, teste sur un écran de 360 px.</p></div>
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:44</span></div><p>Le test navigateur passe à 360 px et à 1280 px ; les trois échéances tiennent sur une ligne au panier.</p>
+            <div class="m-donecard"><b>JOB DONE</b><span>Le panier propose le paiement en trois fois dès 100 € TTC.</span><code>a1b2c3d feat(cart): split payment from 100 € · branch main · not pushed</code><span class="m-muted">Changelog : Ajouté — Le paiement en trois fois au panier dès 100 €.</span></div></div>
+        </div>
+        <div class="m-dock done new">
+          <div class="m-dockhead h-next" style="--tone:var(--hue-next)"><span class="ico"><svg class="i"><use href="#i-play"/></svg></span>Action suivante<span class="m-spacer"></span><span class="m-ok" style="padding:2px 10px;font-size:.92em"><svg class="i" style="width:13px;height:13px"><use href="#i-check"/></svg>Peut se fermer</span></div>
+          <div class="m-next"><span class="m-muted" style="font-size:.84em">Tester le panier sur un vrai téléphone</span><span class="cmd">/selo-flow:try web — panier mobile</span><div class="row"><span style="display:inline-flex"><button class="m-btn primary split"><svg class="i"><use href="#i-play"/></svg>Lancer dans cette session</button><button class="m-btn primary chev" aria-label="Où lancer ?"><svg class="i"><use href="#i-chev"/></svg></button></span><button class="m-btn iconly" aria-label="Copier"><svg class="i"><use href="#i-copy"/></svg></button></div></div>
+          <div class="m-reply"><div class="m-field" style="min-height:38px"><span class="ph">Répondre à la session…</span><span class="m-ib sm"><svg class="i"><use href="#i-clip"/></svg></span></div></div>
+        </div>
+      </div>
+      <div class="m-grip"></div>
+      <div class="m-col m-rail"><span class="m-ib"><svg class="i"><use href="#i-door"/></svg></span><span class="lbl">Session</span><span class="m-ib"><svg class="i"><use href="#i-sliders"/></svg></span><span class="lbl">Détails</span><span class="m-ib"><svg class="i"><use href="#i-folder"/></svg><span class="n">6</span></span><span class="lbl">Fichiers</span><span class="sep"></span><span class="m-ib"><svg class="i"><use href="#i-panel"/></svg></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- A5 : le menu « … » et Renommer ---------- -->
+<section class="plate">
+  <h3>A5 · Bureau · le menu « … » ouvert, et le dialogue « Renommer »</h3>
+  <p>Le menu reçoit les actions rares de la barre d’aujourd’hui. Grisée, la raison à droite quand une action ne vaut pas pour cette session. « Effacer la note » n’apparaît que sur une session qui a déjà une note. « Renommer » garde son dialogue tel quel.</p>
+  <div class="row-plates">
+    <div style="position:relative;width:420px;height:470px">
+      <div class="m-h3" style="justify-content:flex-end"><button class="m-btn warn"><svg class="i"><use href="#i-archive"/></svg>Archiver</button><button class="m-btn iconly" style="box-shadow:0 0 0 3px var(--focus)"><svg class="i"><use href="#i-more"/></svg></button></div>
+      <div class="m-menu new" style="right:0;top:40px">
+        <span class="m-mi"><svg class="i"><use href="#i-bug"/></svg>Faire un retour de bug</span>
+        <span class="m-mi"><svg class="i"><use href="#i-reply"/></svg>Faire un autre retour</span>
+        <span class="m-mi dis"><svg class="i"><use href="#i-flow"/></svg>Orchestrer la suite<span class="why">session libre</span></span>
+        <span class="m-mi"><svg class="i"><use href="#i-review"/></svg>Revue de code</span>
+        <span class="m-mi dis"><svg class="i"><use href="#i-plus"/></svg>Ajouter une sous-session<span class="why">orchestrateur</span></span>
+        <div class="m-msep"></div>
+        <span class="m-mi hl"><svg class="i"><use href="#i-copy"/></svg>Copier l’identifiant</span>
+        <span class="m-mi"><svg class="i"><use href="#i-copy"/></svg>Copier la commande de reprise</span>
+        <span class="m-mi"><svg class="i"><use href="#i-term"/></svg>Voir l’écran</span>
+        <div class="m-msep"></div>
+        <span class="m-mi"><svg class="i"><use href="#i-note"/></svg>Effacer la note</span>
+        <span class="m-mi danger"><svg class="i"><use href="#i-archive"/></svg>Arrêter et archiver</span>
+      </div>
+    </div>
+    <div class="m-dialog">
+      <h4>Renommer la session</h4>
+      <p>Un nom court pour la retrouver dans la liste.</p>
+      <span class="cap">Nom</span>
+      <div class="m-input">Paiement 3× panier</div>
+      <span class="cap" style="justify-self:end">18 / 80</span>
+      <p>Demande : Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €…</p>
+      <div class="m-dfoot"><button class="m-btn ghost">Revenir à la demande</button><span class="m-spacer"></span><button class="m-btn">Annuler</button><button class="m-btn primary">Enregistrer</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- A6 : la liste, sa bande au survol, la carte, la note restante ---------- -->
+<section class="plate">
+  <h3>A6 · La liste : la bande d’actions au survol, la carte, une note déjà écrite</h3>
+  <p>La bande au survol (ou au focus clavier) garde « Répondre », « Épingler » et « Ouvrir dans Claude Code » ; « Renommer » prend la place de « Note ». Une session qui avait une note garde sa petite icône bleue avant l’âge ; son survol montre la note et « Effacer la note ». La carte remplace « Note » par « Renommer » dans son pied et garde la note sous la demande, avec « Effacer ».</p>
+  <div class="row-plates">
+    <div><span class="cap">Aujourd’hui</span>
+      <div class="m-card" style="width:300px"><div class="m-row hover t-done"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Carte des étapes hors ligne</span><span class="m-age" style="visibility:hidden">3 h</span></div><div class="m-l2">pilot <span class="m-modeltag">Opus</span></div>
+        <div class="m-strip"><span class="m-ib sm"><svg class="i"><use href="#i-chat"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-pin"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-pen"/></svg></span><span class="m-ib sm accent"><svg class="i"><use href="#i-ext"/></svg></span></div></div></div>
+    </div>
+    <div><span class="cap">Proposé</span>
+      <div class="m-card" style="width:300px;position:relative"><div class="m-row hover t-done"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Carte des étapes hors ligne</span><span class="m-age" style="visibility:hidden">3 h</span></div><div class="m-l2">pilot <span class="m-modeltag">Opus</span></div>
+        <div class="m-strip"><span class="m-ib sm"><svg class="i"><use href="#i-chat"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-pin"/></svg></span><span class="m-ib sm focus new" aria-label="Renommer"><svg class="i"><use href="#i-rename"/></svg></span><span class="m-ib sm accent"><svg class="i"><use href="#i-ext"/></svg></span></div>
+        <span class="m-tip" style="right:30px;top:40px">Renommer</span></div></div>
+    </div>
+    <div><span class="cap">Une note écrite avant la refonte</span>
+      <div class="m-card" style="width:300px;position:relative"><div class="m-row t-turn"><div class="m-l1"><span class="m-dot ring"></span><span class="m-req">Refonte de la page profil</span><span class="m-noteicon"><svg class="i"><use href="#i-note"/></svg></span><span class="m-age">18 min</span></div><div class="m-l2">libre <span class="m-modeltag">Opus</span></div></div>
+        <div class="m-menu new" style="position:relative;margin-top:6px;min-width:0;width:300px;gap:6px;padding:10px"><span style="font-size:.86em">Revoir les marges avant la démo de jeudi.</span><button class="m-linkbtn" style="justify-self:start">Effacer la note</button></div></div>
+    </div>
+  </div>
+  <div class="row-plates" style="margin-top:8px">
+    <div><span class="cap">La carte (vue « Cartes »)</span>
+      <div class="m-bigcard">
+        <div class="m-l1"><span class="m-state ring t-turn">Tour terminé</span><span class="m-lane free">libre</span><span class="m-modeltag">Opus</span><span class="m-spacer"></span><span class="m-age">18 min</span></div>
+        <b style="font-weight:500">Refonte de la page profil</b>
+        <div class="m-note new"><svg class="i"><use href="#i-note"/></svg><span>Revoir les marges avant la démo de jeudi.</span><button class="m-linkbtn">Effacer</button></div>
+        <span class="m-muted" style="font-size:.88em">Contexte · ctx 64 k · peut se fermer</span>
+        <div class="foot"><button class="m-btn primary" style="height:30px"><svg class="i"><use href="#i-ext"/></svg>Ouvrir</button><button class="m-btn new" style="height:30px"><svg class="i"><use href="#i-rename"/></svg>Renommer</button><button class="m-btn iconly" style="height:30px;width:30px"><svg class="i"><use href="#i-pin"/></svg></button><span class="m-spacer"></span><button class="m-btn warn" style="height:30px"><svg class="i"><use href="#i-archive"/></svg>Archiver</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- A7 : téléphone ---------- -->
+<section class="plate">
+  <h3>A7 · Téléphone 360 px · les quatre états</h3>
+  <p>La session couvre l’écran comme aujourd’hui, mais s’ouvre sur « Fil » au lieu de « Session ». L’en-tête tient en deux lignes : retour, titre, « Épingler », « … » ; puis l’état et les icônes « Ouvrir dans Claude Code » et « Renommer » (rien ne survole sur un téléphone : « Renommer » est là, et aussi dans « … »). « Archiver » passe dans « … » sur téléphone. Le dock est collé au bas de l’écran, sous le fil qui défile.</p>
+  <div class="row-plates">
+    <!-- question -->
+    <div><span class="cap">Une question attend</span>
+      <div class="frame phone">
+        <div class="p-body">
+          <div class="p-top"><span class="m-ib sm"><svg class="i"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm"><svg class="i"><use href="#i-pin"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="p-sub"><span class="m-state t-warn">Attend ta réponse</span><span class="m-lane">fastlane</span><span class="m-spacer"></span><span class="m-ib sm accent" aria-label="Ouvrir dans Claude Code"><svg class="i"><use href="#i-ext"/></svg></span><span class="m-ib sm new" aria-label="Renommer"><svg class="i"><use href="#i-rename"/></svg></span></div>
+          <div class="p-tabs new"><span class="m-tab on conv">Fil <span class="m-tabcount">12</span></span><span class="m-tab">Session</span><span class="m-tab">Détails</span><span class="m-tab">Fichiers</span></div>
+          <div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €.</p></div><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:15</span></div><p>Le prestataire accepte déjà le paiement fractionné ; il manque le seuil et l’affichage au panier.</p></div></div>
+          <div class="m-dock warn t-warn">
+            <div class="m-dockhead"><span class="ico"><svg class="i"><use href="#i-hour"/></svg></span>Ce qui est attendu<span class="m-spacer"></span><button class="m-btn ghost" style="height:26px;padding:0 8px">J’ai lu</button></div>
+            <div class="m-qtabs"><span class="m-qtab on">Seuil</span><span class="m-qtab">Frais</span><span class="m-muted" style="font-size:.82em;align-self:center">1 / 2</span></div>
+            <p class="m-qtext">À partir de quel montant proposer le paiement en trois fois ?</p>
+            <div class="m-opts"><button class="m-opt"><b>100 € TTC (recommandé)</b></button><button class="m-opt"><b>100 € hors frais de port</b></button><button class="m-opt"><b>Réglable dans l’admin</b></button></div>
+            <div class="m-qnav"><button class="m-linkbtn">Autre réponse…</button><span class="m-spacer"></span><button class="m-btn" style="height:28px">Suivant</button></div>
+            <div class="m-field" style="min-height:38px;opacity:.7"><span class="ph">Réponds à la question, ou « Autre réponse… »</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- working -->
+    <div><span class="cap">En cours</span>
+      <div class="frame phone">
+        <div class="p-body">
+          <div class="p-top"><span class="m-ib sm"><svg class="i"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm pinned"><svg class="i"><use href="#i-pin"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="p-sub"><span class="m-state t-work">En cours</span><span class="m-lane">fastlane</span><span class="m-spacer"></span><span class="m-ib sm accent"><svg class="i"><use href="#i-ext"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-rename"/></svg></span><span class="m-ib sm" aria-label="Arrêter"><svg class="i"><use href="#i-stop"/></svg></span></div>
+          <div class="p-tabs"><span class="m-tab on conv">Fil <span class="m-tabcount">15</span></span><span class="m-tab">Session</span><span class="m-tab">Détails</span><span class="m-tab">Fichiers</span></div>
+          <div class="m-thread">
+            <div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:18</span></div><p>Seuil : 100 € TTC · Frais : la boutique</p></div>
+            <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:21</span></div><p>Le seuil et le bouton sont en place côté web ; je lance les tests.</p><div class="m-tools"><span><b>Bash</b>npm test -- cart</span></div></div>
+            <div class="m-working"><i></i>Étape 2 · tests du web</div>
+            <div class="m-msg person queued"><div class="m-mh"><b>Toi</b><span class="m-pending">En attente</span></div><p>Pense aussi au récapitulatif de commande.</p><div class="m-qfoot"><button class="m-btn ghost" style="height:28px">Annuler</button><button class="m-btn" style="height:28px">Envoyer maintenant</button></div></div>
+          </div>
+          <div class="m-dock"><span class="m-why">La session travaille : ton message partira à la fin de son tour.</span><div class="m-field"><span class="ph">Ta réponse</span><span class="m-ib sm"><svg class="i"><use href="#i-mic"/></svg></span><button class="m-btn primary" disabled>Mettre en attente</button></div></div>
+        </div>
+      </div>
+    </div>
+    <!-- turn ended -->
+    <div><span class="cap">Tour terminé</span>
+      <div class="frame phone">
+        <div class="p-body">
+          <div class="p-top"><span class="m-ib sm"><svg class="i"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm pinned"><svg class="i"><use href="#i-pin"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="p-sub"><span class="m-state ring t-turn">Tour terminé</span><span class="m-lane">fastlane</span><span class="m-spacer"></span><span class="m-ib sm accent"><svg class="i"><use href="#i-ext"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-rename"/></svg></span></div>
+          <div class="p-tabs"><span class="m-tab on conv">Fil <span class="m-tabcount">18</span></span><span class="m-tab">Session</span><span class="m-tab">Détails</span><span class="m-tab">Fichiers</span></div>
+          <div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:24</span></div><div class="m-tools"><span><b>Edit</b>web/src/features/orders/OrderRecap.tsx</span><span><b>Bash</b>npm test -- cart orders</span></div></div><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:31</span></div><p>Les trois échéances s’affichent dès 100 € TTC et les tests du web passent.</p><p>Je m’arrête ici : veux-tu un test navigateur sur mobile avant le commit ?</p></div><div class="m-status">Status: fastlane · étape 9 · en attente de ta réponse</div></div>
+          <div class="m-dock"><div class="m-quick"><button class="m-chip">Continue</button></div><div class="m-field"><span class="ph">Ta réponse</span><span class="m-ib sm"><svg class="i"><use href="#i-mic"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-clip"/></svg></span><button class="m-btn primary" disabled>Envoyer</button></div></div>
+        </div>
+      </div>
+    </div>
+    <!-- job done -->
+    <div><span class="cap">Job done, le menu « … » ouvert</span>
+      <div class="frame phone">
+        <div class="p-body" style="position:relative">
+          <div class="p-top"><span class="m-ib sm"><svg class="i"><use href="#i-back"/></svg></span><span class="p-title">Paiement en trois fois au panier</span><span class="m-ib sm pinned"><svg class="i"><use href="#i-pin"/></svg></span><span class="m-ib sm focus"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="m-menu new" style="right:8px;top:44px;min-width:236px">
+            <span class="m-mi"><svg class="i"><use href="#i-rename"/></svg>Renommer</span>
+            <span class="m-mi"><svg class="i"><use href="#i-archive"/></svg>Archiver</span>
+            <div class="m-msep"></div>
+            <span class="m-mi"><svg class="i"><use href="#i-bug"/></svg>Faire un retour de bug</span>
+            <span class="m-mi"><svg class="i"><use href="#i-reply"/></svg>Faire un autre retour</span>
+            <span class="m-mi"><svg class="i"><use href="#i-review"/></svg>Revue de code</span>
+            <span class="m-mi"><svg class="i"><use href="#i-copy"/></svg>Copier l’identifiant</span>
+            <span class="m-mi"><svg class="i"><use href="#i-copy"/></svg>Copier la commande de reprise</span>
+          </div>
+          <div class="p-sub"><span class="m-state t-done">Job done</span><span class="m-lane">fastlane</span><span class="m-spacer"></span><span class="m-ib sm accent"><svg class="i"><use href="#i-ext"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-rename"/></svg></span></div>
+          <div class="p-tabs"><span class="m-tab on conv">Fil <span class="m-tabcount">21</span></span><span class="m-tab">Session</span><span class="m-tab">Détails</span><span class="m-tab">Fichiers</span></div>
+          <div class="m-thread"><div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:33</span></div><p>Oui, teste sur un écran de 360 px.</p></div><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:44</span></div><div class="m-donecard"><b>JOB DONE</b><span>Le panier propose le paiement en trois fois dès 100 € TTC.</span><code>a1b2c3d feat(cart): split payment…</code></div></div></div>
+          <div class="m-dock done">
+            <div class="m-dockhead" style="--tone:var(--hue-next)"><span class="ico"><svg class="i"><use href="#i-play"/></svg></span>Action suivante<span class="m-spacer"></span><span class="m-ok" style="padding:2px 8px;font-size:.9em">Peut se fermer</span></div>
+            <div class="m-next"><span class="cmd">/selo-flow:try web — panier mobile</span><div class="row"><span style="display:inline-flex"><button class="m-btn primary split">Lancer</button><button class="m-btn primary chev"><svg class="i"><use href="#i-chev"/></svg></button></span><button class="m-btn iconly"><svg class="i"><use href="#i-copy"/></svg></button></div></div>
+            <div class="m-field" style="min-height:38px"><span class="ph">Répondre à la session…</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== A · SESSION DE MERGE ===================================================== -->
+<div class="layout-title">
+  <h2>A · Une session de merge</h2>
+  <p>Même disposition A. Une session de merge (un merge seul, lancé par « Lancer le merge », ou un train, lancé par « Tout merger ») ajoute une <b>bande de merge</b> sous l’en-tête : un segment par worktree dans la couleur de son étape, « {mergés}/{total} », la version, et le worktree en cours. Un clic sur la bande ouvre le panneau sur « Session », qui commence par « Avancement du merge » et « Chronologie du merge » (et, pour un merge seul, le « Récap » du travail). Un conflit qui demande un choix arrive dans le dock comme toute question. Merge fini : « Archiver le merge (n) » passe dans le dock, à la place de l’action suivante.</p>
+</div>
+
+<!-- ---------- M1 : train, conflit en attente ---------- -->
+<section class="plate">
+  <h3>M1 · Bureau 1280 px · un train de 3 worktrees, un conflit attend ton choix (panneau ouvert sur « Session »)</h3>
+  <p>Dans la liste, la ligne du train garde ses segments « 1/3 » avant l’âge et une sous-ligne par worktree, comme aujourd’hui. Au centre : l’en-tête compact (« merge » en cyan, la version prévue, la branche du checkout de base en brun), la bande de merge, le fil, puis la question du conflit dans le dock. Le panneau montre l’avancement en grand, les sous-lignes avec l’heure, la chronologie ; les étapes à venir en creux. Centre étroit (panneau ouvert à 1280 px) : « Renommer » et « Arrêter » passent en icônes seules, nommées au survol, pour que la ligne d’actions tienne sur une ligne.</p>
+  <div class="frame">
+    <div class="m-appbar"><b>SELO OPS</b><span class="on">Live</span><span>Projets</span><span>Stats</span><span>Bugs</span></div>
+    <div class="m-work" style="grid-template-columns:284px 10px minmax(0,1fr) 10px auto">
+      <div class="m-col">
+        <div class="m-listhead"><span class="m-search"><svg class="i"><use href="#i-search"/></svg>Rechercher</span><span class="m-ib sm"><svg class="i"><use href="#i-sliders"/></svg></span></div>
+        <div class="m-block">
+          <div class="m-blockhead"><span class="m-logo">BA</span>boulangerie-app<span class="m-muted" style="font-weight:500;margin-left:auto;font-size:.9em">4</span></div>
+          <ul class="m-rows">
+            <li class="m-card">
+              <div class="m-row waiting open t-warn"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Merge paiement-3x +2</span><span class="m-progress"><i class="s-merged"></i><i class="s-conflict"></i><i class="s-wait"></i><b>1/3</b></span><span class="m-age">9 min</span></div><div class="m-l3"><svg class="i" style="width:12px;height:12px"><use href="#i-hour"/></svg><span>Conflit : lequel garder ?</span></div><div class="m-l2"><span class="m-lane landing" style="font-size:1em">merge</span> <span class="m-modeltag">Opus</span></div></div>
+              <div class="m-subrow s-merged"><span class="dot"></span><span class="ttl">Paiement en trois fois au panier</span><span class="st">Mergé</span></div>
+              <div class="m-subrow s-conflict"><span class="dot"></span><span class="ttl">Export PDF des factures</span><span class="st">Conflit</span></div>
+              <div class="m-subrow s-wait"><span class="dot"></span><span class="ttl">Horaires d’ouverture par boutique</span><span class="st">En attente</span></div>
+            </li>
+            <li class="m-card"><div class="m-row t-turn"><div class="m-l1"><span class="m-dot ring"></span><span class="m-req">Refonte de la page profil</span><span class="m-age">18 min</span></div><div class="m-l2">libre <span class="m-modeltag">Opus</span></div></div></li>
+          </ul>
+        </div>
+      </div>
+      <div class="m-grip"></div>
+      <div class="m-col m-centre">
+        <div class="m-head">
+          <div class="m-h1"><span class="m-state t-warn">Attend ta réponse</span><span class="m-lane landing">merge</span><span class="m-ver">v0.24 prévue</span><h4 class="m-title">Merge paiement-3x +2</h4><span class="m-ib sm"><svg class="i"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="m-meta"><span>boulangerie-app</span><span class="m-branch base"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="mono">claude-opus · auto</span><span class="m-gauge mono">ctx 54 k <i></i></span><span>depuis « Tout merger »</span></div>
+          <div class="m-h3"><button class="m-btn primary"><svg class="i"><use href="#i-ext"/></svg>Ouvrir dans Claude Code</button><button class="m-btn iconly" aria-label="Renommer" title="Renommer"><svg class="i"><use href="#i-rename"/></svg></button><button class="m-btn iconly" aria-label="Épingler"><svg class="i"><use href="#i-pin"/></svg></button><button class="m-btn iconly" aria-label="Arrêter" title="Arrêter"><svg class="i"><use href="#i-stop"/></svg></button><span class="m-spacer"></span><button class="m-btn warn"><svg class="i"><use href="#i-archive"/></svg>Archiver</button><button class="m-btn iconly"><svg class="i"><use href="#i-more"/></svg></button></div>
+        </div>
+        <div class="m-mergestrip new"><span class="m-progress"><i class="s-merged"></i><i class="s-conflict"></i><i class="s-wait"></i><b>1/3</b></span><span class="m-ver">v0.24 prévue</span><span class="now s-conflict"><b>Conflit</b> · Export PDF des factures #38</span><span class="m-spacer"></span><button class="m-btn ghost" style="height:26px">Avancement<svg class="i"><use href="#i-chevr"/></svg></button></div>
+        <div class="m-thread">
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:02</span></div><p>Je merge les trois worktrees du plus ancien au plus récent, puis je fais un seul commit de version.</p><div class="m-tools"><span><b>Bash</b>git merge --squash worktree-paiement-3x</span><span><b>Bash</b>npm test</span></div></div>
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:06</span></div><p>Paiement en trois fois mergé : <code class="m-code">c4d5e6f</code>. Je passe à l’export PDF.</p></div>
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:09</span></div><p>Conflit dans <code class="m-code">web/src/features/cart/total.ts</code> : l’export PDF arrondit le total avant la remise, le paiement en trois fois après. Le choix change les montants affichés, je te le pose.</p></div>
+        </div>
+        <div class="m-dock warn t-warn">
+          <div class="m-dockhead"><span class="ico"><svg class="i"><use href="#i-hour"/></svg></span>Ce qui est attendu<span class="m-muted">· 1 question</span><span class="m-spacer"></span><button class="m-btn ghost" style="height:26px"><svg class="i"><use href="#i-eye"/></svg>J’ai lu</button><span class="m-ib sm"><svg class="i"><use href="#i-chev"/></svg></span></div>
+          <div class="m-qtabs"><span class="m-qtab on">Conflit</span></div>
+          <p class="m-qtext">Les deux travaux changent le calcul du total du panier. Lequel garder ?</p>
+          <div class="m-opts">
+            <button class="m-opt"><b>Les deux (recommandé)</b><small>Arrondi après la remise, l’échéancier sur ce total.</small></button>
+            <button class="m-opt"><b>Celui de l’export PDF</b><small>Arrondi avant la remise.</small></button>
+            <button class="m-opt"><b>Celui du paiement en trois fois</b><small>L’export PDF suit le panier.</small></button>
+          </div>
+          <div class="m-qnav"><button class="m-linkbtn">Autre réponse…</button><span class="m-spacer"></span><button class="m-btn ghost" style="height:28px">Répondre dans Claude Code</button></div>
+        </div>
+      </div>
+      <div class="m-grip"></div>
+      <div class="m-col m-panel">
+        <div class="m-tabs"><span class="m-tab on"><svg class="i"><use href="#i-door"/></svg>Session</span><span class="m-tab"><svg class="i"><use href="#i-sliders"/></svg>Détails</span><span class="m-tab"><svg class="i"><use href="#i-folder"/></svg>Fichiers <span class="m-tabcount">7</span></span><span class="m-ib sm"><svg class="i"><use href="#i-chevr"/></svg></span></div>
+        <div class="m-sections">
+          <div class="m-sec"><h5 class="m-sectitle" style="--hue:var(--lane-landing)"><span class="ico"><svg class="i"><use href="#i-branch"/></svg></span>Avancement du merge</h5>
+            <div class="m-big"><b>1/3</b><span class="m-muted">worktrees mergés</span><span class="m-spacer"></span><span class="m-ver">v0.24 prévue</span></div>
+            <div class="m-bars"><i class="s-merged"></i><i class="s-conflict"></i><i class="s-wait"></i></div>
+            <div class="m-works">
+              <div class="m-work-row s-merged"><span class="dot"></span><span class="ttl">Paiement en trois fois au panier<span>#41</span></span><span class="time">10:06</span><span class="step">Mergé <code>c4d5e6f</code></span></div>
+              <div class="m-work-row s-conflict"><span class="dot"></span><span class="ttl">Export PDF des factures<span>#38</span></span><span class="time">10:06</span><span class="step">Conflit · résolution en cours</span></div>
+              <div class="m-work-row s-wait"><span class="dot"></span><span class="ttl">Horaires d’ouverture par boutique<span>#44</span></span><span class="time">—</span><span class="step">En attente</span></div>
+            </div>
+          </div>
+          <div class="m-sec"><h5 class="m-sectitle" style="--hue:var(--lane-landing)"><span class="ico"><svg class="i"><use href="#i-list"/></svg></span>Chronologie du merge</h5>
+            <ul class="m-chrono">
+              <li style="--sc:var(--lane-landing)"><span>10:02</span>Train lancé depuis « Tout merger »</li>
+              <li class="s-merged"><span>10:06</span>Mergé · paiement-3x · <code>c4d5e6f</code></li>
+              <li class="s-merging"><span>10:06</span>Début · export-pdf</li>
+              <li class="s-conflict"><span>10:09</span>Conflit · export-pdf</li>
+              <li class="soon"><span></span>À venir · horaires-boutiques</li>
+              <li class="soon"><span></span>À venir · commit de version v0.24</li>
+            </ul>
+          </div>
+          <div class="m-sec"><h5 class="m-sectitle h-close"><span class="ico"><svg class="i"><use href="#i-door"/></svg></span>Peut-on fermer la session ?<span class="end"><svg class="i" style="width:14px;height:14px"><use href="#i-chev"/></svg></span></h5></div>
+          <div class="m-sec"><h5 class="m-sectitle h-trail"><span class="ico"><svg class="i"><use href="#i-list"/></svg></span>Déroulé de la session <span class="m-tabcount">6</span><span class="end"><svg class="i" style="width:14px;height:14px"><use href="#i-chev"/></svg></span></h5></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- M2 : merge seul, fini ---------- -->
+<section class="plate">
+  <h3>M2 · Bureau · un merge seul, fini (job done), panneau ouvert sur « Session »</h3>
+  <p>La ligne de méta nomme le travail mergé (« Merge le travail de … », un lien qui ouvre sa session) et la version donnée. La bande dit « Mergé » avec le commit. Le dock propose « Archiver le merge (2) » (ce merge et la session de son travail), sans confirmation comme aujourd’hui. Le panneau commence par le « Récap » du travail, puis l’avancement et la chronologie.</p>
+  <div class="frame" style="width:1100px">
+    <div class="m-work two" style="grid-template-columns:minmax(0,1fr) 10px auto;height:660px;padding-top:12px">
+      <div class="m-col m-centre">
+        <div class="m-head">
+          <div class="m-h1"><span class="m-state t-done">Job done</span><span class="m-lane landing">merge</span><span class="m-ver">v0.25</span><h4 class="m-title">Merge horaires-boutiques</h4><span class="m-ib sm"><svg class="i"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="m-meta"><span>boulangerie-app</span><span class="m-branch base"><svg class="i"><use href="#i-branch"/></svg>main</span><span>Merge le travail de <a class="m-link">Horaires d’ouverture par boutique</a></span><span>Version v0.25</span><span>il y a 1 min</span></div>
+          <div class="m-h3"><button class="m-btn primary"><svg class="i"><use href="#i-ext"/></svg>Ouvrir dans Claude Code</button><button class="m-btn"><svg class="i"><use href="#i-rename"/></svg>Renommer</button><button class="m-btn iconly"><svg class="i"><use href="#i-pin"/></svg></button><span class="m-spacer"></span><button class="m-btn warn"><svg class="i"><use href="#i-archive"/></svg>Archiver</button><button class="m-btn iconly"><svg class="i"><use href="#i-more"/></svg></button></div>
+        </div>
+        <div class="m-mergestrip new"><span class="m-progress"><i class="s-merged"></i><b>1/1</b></span><span class="m-ver">v0.25</span><span class="now s-merged"><b>Mergé</b> · <code class="m-code">d7e8f9a</code> feat(shops): opening hours per shop</span><span class="m-spacer"></span><button class="m-btn ghost" style="height:26px">Avancement<svg class="i"><use href="#i-chevr"/></svg></button></div>
+        <div class="m-thread">
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:31</span></div><p>Branche squashée en un commit, version 0.25 posée, fragment du journal replié.</p><div class="m-tools"><span><b>Bash</b>git merge --squash worktree-horaires-boutiques</span><span><b>Bash</b>node scripts/bump-version.mjs</span></div></div>
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:34</span></div><div class="m-donecard"><b>JOB DONE</b><span>Les horaires d’ouverture par boutique sont sur main, version 0.25.</span><code>d7e8f9a feat(shops): opening hours per shop · branch main · not pushed</code><span class="m-muted">Changelog : Ajouté — Chaque boutique affiche ses horaires d’ouverture.</span></div></div>
+        </div>
+        <div class="m-dock done new">
+          <div class="m-dockhead" style="--tone:var(--lane-landing)"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span>Merge terminé<span class="m-spacer"></span><span class="m-ok" style="padding:2px 10px;font-size:.92em"><svg class="i" style="width:13px;height:13px"><use href="#i-check"/></svg>Peut se fermer</span></div>
+          <div class="m-quick"><button class="m-btn"><svg class="i"><use href="#i-archive"/></svg>Archiver le merge (2)</button><span class="m-why">ce merge et la session « Horaires d’ouverture par boutique »</span></div>
+          <div class="m-reply"><div class="m-field" style="min-height:38px"><span class="ph">Répondre à la session…</span><span class="m-ib sm"><svg class="i"><use href="#i-clip"/></svg></span></div></div>
+        </div>
+      </div>
+      <div class="m-grip"></div>
+      <div class="m-col m-panel">
+        <div class="m-tabs"><span class="m-tab on"><svg class="i"><use href="#i-door"/></svg>Session</span><span class="m-tab"><svg class="i"><use href="#i-sliders"/></svg>Détails</span><span class="m-tab"><svg class="i"><use href="#i-folder"/></svg>Fichiers <span class="m-tabcount">6</span></span><span class="m-ib sm"><svg class="i"><use href="#i-chevr"/></svg></span></div>
+        <div class="m-sections">
+          <div class="m-sec"><div class="m-recapcard"><span class="k">RÉCAP</span><b>Horaires d’ouverture par boutique · #44</b><span>Chaque boutique a ses horaires, affichés sur sa fiche et au panier quand elle est fermée.</span><span class="m-muted">6 fichiers · 1 commit · v0.25</span></div></div>
+          <div class="m-sec"><h5 class="m-sectitle" style="--hue:var(--lane-landing)"><span class="ico"><svg class="i"><use href="#i-branch"/></svg></span>Avancement du merge</h5>
+            <div class="m-big"><b>1/1</b><span class="m-muted">worktree mergé</span><span class="m-spacer"></span><span class="m-ver">v0.25</span></div>
+            <div class="m-bars"><i class="s-merged"></i></div>
+          </div>
+          <div class="m-sec"><h5 class="m-sectitle" style="--hue:var(--lane-landing)"><span class="ico"><svg class="i"><use href="#i-list"/></svg></span>Chronologie du merge</h5>
+            <ul class="m-chrono">
+              <li style="--sc:var(--lane-landing)"><span>10:30</span>Merge lancé depuis « Lancer le merge »</li>
+              <li class="s-merged"><span>10:33</span>Mergé · <code>d7e8f9a</code> feat(shops): opening hours per shop</li>
+              <li style="--sc:var(--done)"><span>10:34</span>Fin · 1 mergé en 4 min</li>
+            </ul>
+          </div>
+          <div class="m-sec"><h5 class="m-sectitle h-close"><span class="ico"><svg class="i"><use href="#i-door"/></svg></span>Peut-on fermer la session ?</h5><div class="m-ok">Oui, rien ne bloque</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- M3 : téléphone ---------- -->
+<section class="plate">
+  <h3>M3 · Téléphone 360 px · le train en conflit, puis le merge seul fini</h3>
+  <p>La bande de merge tient sous les onglets, au-dessus du fil ; un toucher ouvre l’onglet « Session » (avancement, chronologie, où un « Début » se replie dans son « Mergé »). Le dock garde la question du conflit, puis « Archiver le merge ».</p>
+  <div class="row-plates">
+    <div><span class="cap">Train : un conflit attend</span>
+      <div class="frame phone">
+        <div class="p-body">
+          <div class="p-top"><span class="m-ib sm"><svg class="i"><use href="#i-back"/></svg></span><span class="p-title">Merge paiement-3x +2</span><span class="m-ib sm"><svg class="i"><use href="#i-pin"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="p-sub"><span class="m-state t-warn">Attend ta réponse</span><span class="m-lane landing">merge</span><span class="m-spacer"></span><span class="m-ib sm accent"><svg class="i"><use href="#i-ext"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-rename"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-stop"/></svg></span></div>
+          <div class="p-tabs"><span class="m-tab on conv">Fil <span class="m-tabcount">9</span></span><span class="m-tab">Session</span><span class="m-tab">Détails</span><span class="m-tab">Fichiers</span></div>
+          <div class="m-mergestrip new" style="padding:6px 10px"><span class="m-progress"><i class="s-merged"></i><i class="s-conflict"></i><i class="s-wait"></i><b>1/3</b></span><span class="now s-conflict"><b>Conflit</b> · Export PDF des factures</span></div>
+          <div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:06</span></div><p>Paiement en trois fois mergé : <code class="m-code">c4d5e6f</code>.</p></div><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:09</span></div><p>Conflit dans <code class="m-code">cart/total.ts</code> : le choix change les montants affichés.</p></div></div>
+          <div class="m-dock warn t-warn">
+            <div class="m-dockhead"><span class="ico"><svg class="i"><use href="#i-hour"/></svg></span>Ce qui est attendu<span class="m-spacer"></span><button class="m-btn ghost" style="height:26px;padding:0 8px">J’ai lu</button></div>
+            <p class="m-qtext">Les deux travaux changent le total du panier. Lequel garder ?</p>
+            <div class="m-opts"><button class="m-opt"><b>Les deux (recommandé)</b></button><button class="m-opt"><b>Celui de l’export PDF</b></button><button class="m-opt"><b>Celui du paiement en trois fois</b></button></div>
+            <div class="m-qnav"><button class="m-linkbtn">Autre réponse…</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div><span class="cap">Merge seul : fini</span>
+      <div class="frame phone">
+        <div class="p-body">
+          <div class="p-top"><span class="m-ib sm"><svg class="i"><use href="#i-back"/></svg></span><span class="p-title">Merge horaires-boutiques</span><span class="m-ib sm"><svg class="i"><use href="#i-pin"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-more"/></svg></span></div>
+          <div class="p-sub"><span class="m-state t-done">Job done</span><span class="m-lane landing">merge</span><span class="m-ver">v0.25</span><span class="m-spacer"></span><span class="m-ib sm accent"><svg class="i"><use href="#i-ext"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-rename"/></svg></span></div>
+          <div class="p-tabs"><span class="m-tab on conv">Fil <span class="m-tabcount">7</span></span><span class="m-tab">Session</span><span class="m-tab">Détails</span><span class="m-tab">Fichiers</span></div>
+          <div class="m-mergestrip" style="padding:6px 10px"><span class="m-progress"><i class="s-merged"></i><b>1/1</b></span><span class="now s-merged"><b>Mergé</b> · <code class="m-code">d7e8f9a</code></span></div>
+          <div class="m-thread"><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:31</span></div><p>Branche squashée, version 0.25 posée.</p></div><div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:34</span></div><div class="m-donecard"><b>JOB DONE</b><span>Les horaires d’ouverture par boutique sont sur main, version 0.25.</span><code>d7e8f9a feat(shops): opening…</code></div></div></div>
+          <div class="m-dock done">
+            <div class="m-dockhead" style="--tone:var(--lane-landing)"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span>Merge terminé<span class="m-spacer"></span><span class="m-ok" style="padding:2px 8px;font-size:.9em">Peut se fermer</span></div>
+            <button class="m-btn" style="justify-self:start"><svg class="i"><use href="#i-archive"/></svg>Archiver le merge (2)</button>
+            <div class="m-field" style="min-height:38px"><span class="ph">Répondre à la session…</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== LAYOUT B ===================================================== -->
+<div class="layout-title">
+  <h2>B · Une seule colonne, des onglets au-dessus du fil (non retenue)</h2>
+  <p>Plus de panneau à droite : la session prend une colonne, ses onglets « Conversation · Session · Détails · Fichiers · Écran » sous l’en-tête, « Conversation » par défaut, le dock collé sous le fil comme en A. Plus simple, mais le fil et les détails ne se voient jamais ensemble, et une poignée disparaît. Au téléphone, B est identique à A (planche A7) : seul le bureau change.</p>
+</div>
+<section class="plate">
+  <h3>B1 · Bureau 1280 px · une question attend ta réponse</h3>
+  <p>Mêmes en-tête, dock et actions que A1 ; les onglets remplacent le rail. Un clic sur « Session » montre « Peut-on fermer la session ? », « Récap et commits » et « Déroulé » à la place du fil, le dock restant visible.</p>
+  <div class="frame">
+    <div class="m-appbar"><b>SELO OPS</b><span class="on">Live</span><span>Projets</span><span>Stats</span><span>Bugs</span></div>
+    <div class="m-work two" style="height:700px">
+      <div class="m-col">
+        <div class="m-listhead"><span class="m-search"><svg class="i"><use href="#i-search"/></svg>Rechercher</span><span class="m-ib sm"><svg class="i"><use href="#i-sliders"/></svg></span></div>
+        <div class="m-block"><div class="m-blockhead"><span class="m-logo">BA</span>boulangerie-app</div>
+          <ul class="m-rows">
+            <li class="m-card"><div class="m-row waiting open t-warn"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Paiement en trois fois au panier</span><span class="m-age">2 min</span></div><div class="m-l3"><span>2 questions</span></div><div class="m-l2">fastlane <span class="m-modeltag">Opus</span></div></div></li>
+            <li class="m-card"><div class="m-row t-work"><div class="m-l1"><span class="m-dot"></span><span class="m-req">Export PDF des factures</span><span class="m-age">5 min</span></div><div class="m-l3"><span>Étape 2 · tests du web</span></div><div class="m-l2">pilot <span class="m-modeltag">Sonnet</span></div></div></li>
+            <li class="m-card"><div class="m-row t-turn"><div class="m-l1"><span class="m-dot ring"></span><span class="m-req">Refonte de la page profil</span><span class="m-age">18 min</span></div><div class="m-l2">libre <span class="m-modeltag">Opus</span></div></div></li>
+          </ul></div>
+      </div>
+      <div class="m-grip"></div>
+      <div class="m-col m-centre">
+        <div class="m-head">
+          <div class="m-h1"><span class="m-state t-warn">Attend ta réponse</span><span class="m-lane">fastlane</span><span class="m-origin">CLI</span><h4 class="m-title">Paiement en trois fois au panier</h4><span class="m-ib sm"><svg class="i"><use href="#i-max"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-x"/></svg></span></div>
+          <div class="m-meta"><span>boulangerie-app</span><span class="m-branch"><svg class="i"><use href="#i-branch"/></svg>main</span><span class="mono">claude-opus · high</span><span class="m-gauge mono">ctx 82 k <i></i></span><span>mise à jour il y a 2 min</span></div>
+          <div class="m-h3"><button class="m-btn primary"><svg class="i"><use href="#i-ext"/></svg>Ouvrir dans Claude Code</button><button class="m-btn"><svg class="i"><use href="#i-rename"/></svg>Renommer</button><button class="m-btn iconly"><svg class="i"><use href="#i-pin"/></svg></button><button class="m-btn"><svg class="i"><use href="#i-stop"/></svg>Arrêter</button><span class="m-spacer"></span><button class="m-btn warn"><svg class="i"><use href="#i-archive"/></svg>Archiver</button><button class="m-btn iconly"><svg class="i"><use href="#i-more"/></svg></button></div>
+        </div>
+        <div class="m-tabs new"><span class="m-tab on conv"><svg class="i"><use href="#i-chat"/></svg>Conversation <span class="m-tabcount">12</span></span><span class="m-tab"><svg class="i"><use href="#i-door"/></svg>Session</span><span class="m-tab"><svg class="i"><use href="#i-sliders"/></svg>Détails</span><span class="m-tab"><svg class="i"><use href="#i-folder"/></svg>Fichiers <span class="m-tabcount">3</span></span><span class="m-tab"><svg class="i"><use href="#i-term"/></svg>Écran</span></div>
+        <div class="m-thread">
+          <div class="m-msg person"><div class="m-mh"><b>Toi</b><span class="m-muted">10:12</span></div><p>Ajoute le paiement en trois fois au panier, seulement au-dessus de 100 €. Garde le bouton actuel pour les petits paniers.</p></div>
+          <div class="m-msg"><div class="m-mh"><b>Claude</b><span class="m-muted">10:15</span></div><p>Le prestataire accepte déjà le paiement fractionné ; il manque le seuil et l’affichage au panier. Deux points à trancher avant d’écrire le code, je te les pose ci-dessous.</p></div>
+        </div>
+        <div class="m-dock warn t-warn">
+          <div class="m-dockhead"><span class="ico"><svg class="i"><use href="#i-hour"/></svg></span>Ce qui est attendu<span class="m-muted">· 2 questions</span><span class="m-spacer"></span><button class="m-btn ghost" style="height:26px"><svg class="i"><use href="#i-eye"/></svg>J’ai lu</button><span class="m-ib sm"><svg class="i"><use href="#i-chev"/></svg></span></div>
+          <div class="m-qtabs"><span class="m-qtab on">Seuil</span><span class="m-qtab">Frais</span><span class="m-muted" style="font-size:.82em;align-self:center;margin-left:4px">1 / 2</span></div>
+          <p class="m-qtext">À partir de quel montant proposer le paiement en trois fois ?</p>
+          <div class="m-opts"><button class="m-opt"><b>100 € TTC (recommandé)</b><small>Comme demandé, frais de port compris.</small></button><button class="m-opt"><b>100 € hors frais de port</b><small>Le seuil ignore la livraison.</small></button><button class="m-opt"><b>Réglable dans l’admin</b><small>100 € par défaut, modifiable sans déploiement.</small></button></div>
+          <div class="m-qnav"><button class="m-linkbtn">Autre réponse…</button><span class="m-spacer"></span><button class="m-btn ghost" style="height:28px">Répondre dans Claude Code</button><button class="m-btn" style="height:28px">Suivant</button></div>
+          <div class="m-reply"><div class="m-field" style="min-height:38px"><span class="ph">Indisponible : la session attend ta réponse. Revient une fois le tour fini.</span><span class="m-ib sm"><svg class="i"><use href="#i-mic"/></svg></span><span class="m-ib sm"><svg class="i"><use href="#i-clip"/></svg></span><button class="m-btn primary" style="height:30px" disabled>Envoyer</button></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

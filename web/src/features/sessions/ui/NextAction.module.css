@@ -67,11 +67,7 @@
   }
 }
 
-/* The detail: the section's hue, and « Archiver » or « Désarchiver » at the end of the actions' line, in amber. */
-.hueNext {
-  --hue: var(--hue-next);
-}
-
+/* The detail: « Archiver » or « Désarchiver » at the end of the actions' line, in amber. */
 .archive {
   display: flex;
   gap: 6px;
