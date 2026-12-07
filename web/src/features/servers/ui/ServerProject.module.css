@@ -18,6 +18,20 @@
   font-weight: 600;
 }
 
+/* `servers` FR-17: the fold's chevron points down while the project is unfolded. */
+.chevron {
+  display: inline-flex;
+  margin-left: -6px;
+}
+
+.chevron svg {
+  transition: transform 0.15s ease;
+}
+
+.open svg {
+  transform: rotate(90deg);
+}
+
 .count {
   margin-left: auto;
   font-size: 0.82em;

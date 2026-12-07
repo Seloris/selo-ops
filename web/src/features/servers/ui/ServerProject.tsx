@@ -1,6 +1,7 @@
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
-import { BranchIcon, GearIcon, PlayIcon, RefreshIcon, StopIcon } from "../../../shared/ui/icons.tsx";
+import { IconButton } from "../../../shared/ui/IconButton.tsx";
+import { BranchIcon, ChevronRightIcon, GearIcon, PlayIcon, RefreshIcon, StopIcon } from "../../../shared/ui/icons.tsx";
 import { LogoTile } from "../../sessions/ui/ProjectLogo.tsx";
 import type { Logo } from "../../sessions/ui/projectLogo.ts";
 import type { ServerAction } from "../data/useServers.ts";
@@ -105,13 +106,15 @@ function Checkout({
   );
 }
 
-// `servers` FR-02, FR-10, FR-13: one project, its checkouts (the base first), then its services.
+// `servers` FR-02, FR-10, FR-13: one project, its checkouts (the base first), then its services; FR-17: folded, its header alone.
 export function ServerProject({
   project,
   logo,
   now,
   busy,
   errors,
+  isFolded,
+  onFold,
   handlers,
 }: {
   project: ServersProject;
@@ -119,13 +122,19 @@ export function ServerProject({
   now: number;
   busy: ReadonlySet<string>;
   errors: ReadonlyMap<string, string>;
+  isFolded: boolean;
+  onFold: () => void;
   handlers: ProjectHandlers;
 }) {
   const counts = summaryOf([project]).map((c) => summaryText(c.kind, c.count));
-  const hasServices = project.services.length + project.seenServices.length > 0;
   return (
     <section className={styles.project}>
       <h2 className={styles.head}>
+        <span className={`${styles.chevron} ${isFolded ? "" : styles.open}`}>
+          <IconButton label={t(isFolded ? "servers.project.unfold" : "servers.project.fold", { project: project.name })} aria-expanded={!isFolded} onClick={onFold}>
+            <ChevronRightIcon />
+          </IconButton>
+        </span>
         <LogoTile logo={logo} />
         {project.name}
         {project.fixedPorts && <span className={`${styles.chip} ${styles.fixed}`}>{t("servers.project.fixedPorts")}</span>}
@@ -137,6 +146,15 @@ export function ServerProject({
           </Button>
         )}
       </h2>
+      {!isFolded && <Body project={project} now={now} busy={busy} errors={errors} handlers={handlers} />}
+    </section>
+  );
+}
+
+function Body({ project, now, busy, errors, handlers }: { project: ServersProject; now: number; busy: ReadonlySet<string>; errors: ReadonlyMap<string, string>; handlers: ProjectHandlers }) {
+  const hasServices = project.services.length + project.seenServices.length > 0;
+  return (
+    <>
       {project.manifest === "missing" && (
         <p className={styles.empty}>
           <b>{t("servers.project.noManifestTitle")}</b>
@@ -177,6 +195,6 @@ export function ServerProject({
           ))}
         </div>
       )}
-    </section>
+    </>
   );
 }

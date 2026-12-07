@@ -139,7 +139,7 @@ import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { SessionsHeader } from "../ui/SessionsHeader.tsx";
 import { SettingsBar, type View } from "../ui/SettingsBar.tsx";
 import { changedSettingsCount } from "../ui/listSettings.ts";
-import { SESSIONS_SETTINGS_KEY, movedTo, orderedBy, projectOrderOf } from "../ui/projectOrder.ts";
+import { SESSIONS_SETTINGS_KEY, hiddenProjectsOf, movedTo, orderedBy, projectOrderOf } from "../ui/projectOrder.ts";
 import { DEFAULT_LIST_COLUMN, DEFAULT_SIDE_COLUMN, MIN_CENTRE_COLUMN, MIN_LIST_COLUMN, MIN_SIDE_COLUMN, GRIP_COLUMN, PANEL_WIDTH_STEP, clampColumns, parsePanelWidth } from "../ui/panelWidth.ts";
 import { age, archiveConfirmOf, archiveErrorText, bulkArchiveConfirmOf, mergeArchiveToastOf, nextCommand, nextCommands, openLinkOf, outdatedIdsOf, pluginsText, requestText, resumeCommand, stopConfirmOf, titleText, toneOf, workLabel, type Confirm, type NextCommand } from "../ui/sessionText.ts";
 import { DetailSwitch } from "../ui/DetailSwitch.tsx";
@@ -187,7 +187,7 @@ function readSettings(): Settings {
     isDockFolded: o.isDockFolded === true,
     dockHeights: { reply: parsePanelWidth(dock.reply), content: parsePanelWidth(dock.content) },
     foldedSections: parseFoldedSections(o.foldedSections),
-    hiddenProjectIds: Array.isArray(o.hiddenProjectIds) ? o.hiddenProjectIds.filter((id): id is string => typeof id === "string") : [],
+    hiddenProjectIds: hiddenProjectsOf(o),
     projectOrder: projectOrderOf(o),
     isZen: o.isZen === true,
     areCategoriesShown: o.areCategoriesShown !== false,

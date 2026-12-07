@@ -2,6 +2,7 @@ import type { components } from "../../../api/schema.d.ts";
 import { dayTime } from "../../../shared/lib/dayTime.ts";
 import { formatAge } from "../../../shared/lib/formatAge.ts";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { orderedBy } from "../../sessions/ui/projectOrder.ts";
 
 export type ServersProject = components["schemas"]["ServersProject"];
 export type ServerCheckout = components["schemas"]["ServerCheckout"];
@@ -46,6 +47,22 @@ export function summaryOf(projects: ServersProject[]): { kind: SummaryKind; coun
 }
 
 export const summaryText = (kind: SummaryKind, count: number) => tn(`servers.summary.${kind}`, count);
+
+// `servers` FR-16: each project with its id in Sessions live's « Projets » (the project of the same name there, else its
+// own), its running servers and whether it is checked, in the order set there.
+export interface FilterItem {
+  project: ServersProject;
+  id: string;
+  running: number;
+  isShown: boolean;
+}
+export function projectFilterOf(projects: ServersProject[], sessionProjects: readonly { id: string; name: string }[], hidden: readonly string[], order: readonly string[]): FilterItem[] {
+  const items = projects.map((project) => {
+    const id = sessionProjects.find((s) => s.name === project.name)?.id ?? project.id;
+    return { project, id, running: summaryOf([project]).find((c) => c.kind === "running")?.count ?? 0, isShown: !hidden.includes(id) };
+  });
+  return orderedBy(items, (i) => i.id, order);
+}
 
 // `servers` FR-01: the projects and components « Lancé ailleurs », for the banner.
 export function foreignOf(projects: ServersProject[]): { project: string; components: string[] }[] {

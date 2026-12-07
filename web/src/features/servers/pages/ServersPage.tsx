@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
 import { t, tn } from "../../../shared/lib/i18n/index.ts";
+import { readStored, writeStored } from "../../../shared/lib/storage.ts";
 import { useNow } from "../../../shared/lib/useNow.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog.tsx";
 import { Drawer } from "../../../shared/ui/Drawer.tsx";
+import { Dropdown } from "../../../shared/ui/Dropdown.tsx";
 import { ErrorMessage } from "../../../shared/ui/ErrorMessage.tsx";
-import { RefreshIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
+import { RefreshIcon, SlidersIcon, TerminalIcon } from "../../../shared/ui/icons.tsx";
 import { LoadingState } from "../../../shared/ui/LoadingState.tsx";
 import { PageTitle } from "../../../shared/ui/PageTitle.tsx";
 import { useProjectLogosQuery } from "../../sessions/data/useProjectLogosQuery.ts";
 import { useSessionsQuery } from "../../sessions/data/useSessionsQuery.ts";
+import { parseFolded, toggleFolded } from "../../sessions/ui/agentsStrip.ts";
+import { ProjectChecklist } from "../../sessions/ui/ProjectChecklist.tsx";
 import { logoOf } from "../../sessions/ui/projectLogo.ts";
+import { hiddenProjectsOf, projectOrderOf, SESSIONS_SETTINGS_KEY } from "../../sessions/ui/projectOrder.ts";
 import {
   ServerActionError,
   useProjectServerSettingsQuery,
@@ -25,8 +30,10 @@ import { ServerLogPanel } from "../ui/ServerLogPanel.tsx";
 import { ServerProject } from "../ui/ServerProject.tsx";
 import { Note } from "../ui/ServerRows.tsx";
 import { ServerSettingsPanel } from "../ui/ServerSettingsPanel.tsx";
-import { foreignOf, isForeign, openSessionOf, rowKey, summaryOf, summaryText, type ServerLike, type ServersProject } from "../ui/servers.ts";
+import { foreignOf, isForeign, openSessionOf, projectFilterOf, rowKey, summaryOf, summaryText, type ServerLike, type ServersProject } from "../ui/servers.ts";
 import styles from "./ServersPage.module.css";
+
+const SERVERS_FOLDED_KEY = "selo-ops/servers/folded";
 
 type Target = { project: ServersProject; checkout: string | null; servers: ServerLike[] };
 type Confirm = Target & { kind: "stop" | "restart" | "take-over"; session: string };
@@ -39,13 +46,19 @@ export function ServersPage() {
   const action = useServerActionMutation();
   const saveServer = useSaveServerSettingsMutation();
   // `project` BR-01: a project's logo, as Sessions live keeps it by its own id, found by the project's name.
-  const sessionProjects = useSessionsQuery({ inBackground: true }).data?.projects ?? [];
+  const sessionProjects = useSessionsQuery({ inBackground: true }).data?.projects;
   const logos = useProjectLogosQuery().data;
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<ReadonlyMap<string, string>>(new Map());
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const projects = query.data?.projects ?? [];
+  // `servers` FR-16: Sessions live's « Projets », the same value in this browser: its unchecked projects and its order.
+  const [hidden, setHidden] = useState(() => hiddenProjectsOf(readStored(SESSIONS_SETTINGS_KEY)));
+  const [projectOrder] = useState(() => projectOrderOf(readStored(SESSIONS_SETTINGS_KEY)));
+  const [isFilterOpen, setFilterOpen] = useState(false);
+  // `servers` FR-17: the projects folded, remembered in this browser apart from Sessions live's.
+  const [folded, setFolded] = useState(() => parseFolded(readStored(SERVERS_FOLDED_KEY)));
 
   const settingsId = panel?.kind === "settings" ? panel.projectId : null;
   const settings = useProjectServerSettingsQuery(settingsId);
@@ -126,8 +139,28 @@ export function ServersPage() {
   const logCheckout = logTarget === null ? undefined : panelProject?.checkouts.find((c) => c.root === logTarget.checkout);
   const logServer: ServerLike | undefined =
     logTarget === null ? undefined : logTarget.checkout === null ? panelProject?.services.find((s) => s.name === logTarget.name) : logCheckout?.servers.find((s) => s.name === logTarget.name);
-  const summary = summaryOf(projects);
-  const foreign = foreignOf(projects);
+  // Until Sessions live's projects are read, no project's id there is known: nothing filtered, no « Projets ».
+  const items = projectFilterOf(projects, sessionProjects ?? [], sessionProjects === undefined ? [] : hidden, projectOrder);
+  const shown = items.filter((i) => i.isShown).map((i) => i.project);
+  // Sessions live's other settings kept: only the unchecked projects change.
+  const writeHidden = (next: string[]) => {
+    const current = readStored(SESSIONS_SETTINGS_KEY);
+    writeStored(SESSIONS_SETTINGS_KEY, { ...(typeof current === "object" && current !== null ? current : {}), hiddenProjectIds: next });
+    setHidden(next);
+  };
+  const toggleProject = (id: string) => {
+    const next = new Set(hidden);
+    if (!next.delete(id)) next.add(id);
+    writeHidden([...next]);
+  };
+  const toggleFold = (id: string) => {
+    const next = toggleFolded(folded, id);
+    setFolded(next);
+    writeStored(SERVERS_FOLDED_KEY, next);
+  };
+  // `servers` FR-01: the summary and the banner count the projects shown only.
+  const summary = summaryOf(shown);
+  const foreign = foreignOf(shown);
   const isEmpty = projects.every((p) => p.manifest === "missing");
 
   return (
@@ -137,6 +170,34 @@ export function ServersPage() {
           <div className={styles.top}>
             <PageTitle>{t("servers.page.title")}</PageTitle>
             <p className={styles.sub}>{t("servers.page.sub")}</p>
+            {!isEmpty && sessionProjects !== undefined && (
+              <span className={styles.filter}>
+                <Dropdown
+                  trigger={
+                    <>
+                      <SlidersIcon />
+                      {t("servers.page.projects")}
+                      {shown.length < items.length && <span className={styles.pill}>{items.length - shown.length}</span>}
+                    </>
+                  }
+                  triggerLabel={shown.length < items.length ? `${t("servers.page.projects")} · ${items.length - shown.length}` : t("servers.page.projects")}
+                  size="sm"
+                  align="end"
+                  isOpen={isFilterOpen}
+                  onToggle={() => setFilterOpen((o) => !o)}
+                  onClose={() => setFilterOpen(false)}
+                  closeLabel={t("servers.page.projectsClose")}
+                  panelLabel={t("servers.page.projects")}
+                >
+                  <ProjectChecklist
+                    projects={items.map((i) => ({ project: { id: i.id, name: i.project.name }, openCount: i.running }))}
+                    projectIds={shown.length < items.length ? new Set(items.filter((i) => i.isShown).map((i) => i.id)) : null}
+                    onToggle={toggleProject}
+                    onAll={() => writeHidden([])}
+                  />
+                </Dropdown>
+              </span>
+            )}
           </div>
           {query.isPending ? (
             <LoadingState>{t("servers.page.loading")}</LoadingState>
@@ -175,20 +236,24 @@ export function ServersPage() {
                   </Note>
                 </div>
               )}
-              {projects.map((p) => {
-                const sessionProject = sessionProjects.find((s) => s.name === p.name);
-                return (
-                  <ServerProject
-                    key={p.id}
-                    project={p}
-                    logo={logoOf(p.name, sessionProject === undefined ? undefined : logos?.[sessionProject.id])}
-                    now={now}
-                    busy={busy}
-                    errors={errors}
-                    handlers={projectHandlers(p)}
-                  />
-                );
-              })}
+              {shown.length === 0 && <p className={styles.empty}>{t("servers.page.noProject")}</p>}
+              {items.flatMap(({ project: p, id, isShown }) =>
+                isShown
+                  ? [
+                      <ServerProject
+                        key={p.id}
+                        project={p}
+                        logo={logoOf(p.name, logos?.[id])}
+                        now={now}
+                        busy={busy}
+                        errors={errors}
+                        isFolded={folded.includes(p.id)}
+                        onFold={() => toggleFold(p.id)}
+                        handlers={projectHandlers(p)}
+                      />,
+                    ]
+                  : [],
+              )}
             </>
           )}
         </main>

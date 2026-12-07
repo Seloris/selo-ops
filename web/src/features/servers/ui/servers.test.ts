@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foreignOf, launcherOf, logRows, openSessionOf, sinceText, stateText, summaryOf, toneOf, type ProjectService, type Server, type ServersProject } from "./servers.ts";
+import { foreignOf, launcherOf, logRows, openSessionOf, projectFilterOf, sinceText, stateText, summaryOf, toneOf, type ProjectService, type Server, type ServersProject } from "./servers.ts";
 
 const server = (overrides: Partial<Server> = {}): Server => ({
   name: "api",
@@ -89,6 +89,27 @@ describe("summaryOf", () => {
 
     // Assert
     expect(summary).toEqual([{ kind: "crashed", count: 1 }]);
+  });
+});
+
+describe("projectFilterOf", () => {
+  it("keys each project by its Sessions live id, else its own, in the order set there, its running servers counted", () => {
+    // Arrange
+    const projects = [project("a", [server(), server({ name: "web", state: "stopped" })]), project("b", []), project("c", [server()])];
+    const sessionProjects = [
+      { id: "p-a", name: "a" },
+      { id: "p-c", name: "c" },
+    ];
+
+    // Act
+    const items = projectFilterOf(projects, sessionProjects, ["p-c"], ["p-c", "b"]);
+
+    // Assert
+    expect(items.map((i) => [i.id, i.running, i.isShown])).toEqual([
+      ["p-c", 1, false],
+      ["b", 0, true],
+      ["p-a", 1, true],
+    ]);
   });
 });
 

@@ -1,24 +1,20 @@
-import { useState, type Ref } from "react";
+import type { Ref } from "react";
 import { t } from "../../../shared/lib/i18n/index.ts";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Checkbox } from "../../../shared/ui/Checkbox.tsx";
-import { Dropdown, DropdownCheck, DropdownNote, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
+import { Dropdown, DropdownSeparator } from "../../../shared/ui/Dropdown.tsx";
 import { IconButton } from "../../../shared/ui/IconButton.tsx";
 import { CheckIcon, CloseIcon, FocusIcon, GridIcon, ListIcon, SlidersIcon } from "../../../shared/ui/icons.tsx";
 import { SearchInput } from "../../../shared/ui/SearchInput.tsx";
 import { Segmented } from "../../../shared/ui/Segmented.tsx";
 import { Switch } from "../../../shared/ui/Switch.tsx";
-import type { Grouping, Project } from "../data/sessionView.ts";
+import type { Grouping } from "../data/sessionView.ts";
+import { ProjectChecklist, type ProjectItem } from "./ProjectChecklist.tsx";
 import styles from "./SettingsBar.module.css";
 import { UsageQuotas } from "./UsageQuotas.tsx";
 import { hasQuotas, type UsageQuotas as Quotas } from "./usageQuotas.ts";
 
 export type View = "list" | "cards";
-
-export interface ProjectItem {
-  project: Project;
-  openCount: number;
-}
 
 // The head of the list column: the search (FR-07), « Affichage et filtres » with FR-03 to FR-06 (FR-81), the button of
 // FR-78 and, in zen mode, « Quitter le mode zen » (FR-58).
@@ -86,10 +82,6 @@ export function SettingsBar({
   quotas: Quotas | undefined;
   now: number;
 }) {
-  const allOpen = projects.reduce((n, p) => n + p.openCount, 0);
-  // FR-05: the project being dragged, and what a keyboard move says to assistive tech.
-  const [dragged, setDragged] = useState<string | null>(null);
-  const [moved, setMoved] = useState("");
   return (
     <div className={styles.bar}>
       <div className={styles.search}>
@@ -158,43 +150,8 @@ export function SettingsBar({
           </div>
         </div>
         <DropdownSeparator />
-        <DropdownNote>{t("sessions.settings.projectsPanel")}</DropdownNote>
-        <DropdownCheck label={t("sessions.settings.projectsAll")} count={allOpen} isChecked={projectIds === null} onChange={onAllProjects} />
         {/* FR-05: the projects' order, set by dragging a row, or Alt+↑ / Alt+↓ on the focused one; « Tous » stays out of it. */}
-        {projects.map((p, i) => (
-          <div
-            key={p.project.id}
-            className={styles.movable}
-            data-dragged={dragged === p.project.id || undefined}
-            title={t("sessions.settings.projectMove")}
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = "move";
-              // Not text/plain: a text field (the search) would take the id on a drop.
-              e.dataTransfer.setData("application/x-selo-project", p.project.id);
-              setDragged(p.project.id);
-            }}
-            onDragEnter={() => dragged !== null && dragged !== p.project.id && onMoveProject(dragged, i)}            onDragOver={(e) => dragged !== null && e.preventDefault()}
-            onDrop={(e) => e.preventDefault()}
-            onDragEnd={() => setDragged(null)}
-            onKeyDown={(e) => {
-              if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-              e.preventDefault();
-              const to = e.key === "ArrowUp" ? i - 1 : i + 1;
-              if (to < 0 || to >= projects.length) return;
-              const focused = document.activeElement;
-              onMoveProject(p.project.id, to);
-              setMoved(t("sessions.settings.projectMoved", { project: p.project.name, place: to + 1, count: projects.length }));
-              // React may move this row's node, which drops the focus: it comes back to the same checkbox.
-              requestAnimationFrame(() => focused instanceof HTMLElement && focused.focus());
-            }}
-          >
-            <DropdownCheck label={p.project.name} count={p.openCount} isChecked={projectIds === null || projectIds.has(p.project.id)} keyShortcuts="Alt+ArrowUp Alt+ArrowDown" onChange={() => onToggleProject(p.project.id)} />
-          </div>
-        ))}
-        <span className={styles.srOnly} aria-live="polite">
-          {moved}
-        </span>
+        <ProjectChecklist projects={projects} projectIds={projectIds} onToggle={onToggleProject} onAll={onAllProjects} onMove={onMoveProject} />
         <DropdownSeparator />
         <label className={styles.check}>
           <Checkbox checked={showClosed} onChange={(e) => onShowClosed(e.target.checked)} />

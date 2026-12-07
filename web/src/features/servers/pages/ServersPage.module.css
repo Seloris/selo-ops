@@ -47,6 +47,25 @@
   color: var(--text-muted);
 }
 
+/* `servers` FR-16: « Projets », at the end of the title's line; its pill counts the projects unchecked. */
+.filter {
+  margin-left: auto;
+  align-self: center;
+}
+
+.pill {
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border-radius: var(--radius-pill);
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;

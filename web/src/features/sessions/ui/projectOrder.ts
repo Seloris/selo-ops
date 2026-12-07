@@ -26,3 +26,10 @@ export function movedTo(ids: readonly string[], id: string, to: number): string[
   const at = Math.max(0, Math.min(to, rest.length));
   return [...rest.slice(0, at), id, ...rest.slice(at)];
 }
+
+// sessions-live FR-05, `servers` FR-16: the unchecked projects as the browser stored them, not the checked ones, so that a
+// project that appears later shows.
+export function hiddenProjectsOf(stored: unknown): string[] {
+  const hidden = typeof stored === "object" && stored !== null ? (stored as { hiddenProjectIds?: unknown }).hiddenProjectIds : undefined;
+  return Array.isArray(hidden) ? hidden.filter((id): id is string => typeof id === "string") : [];
+}

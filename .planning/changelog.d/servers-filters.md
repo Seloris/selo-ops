@@ -1,0 +1,1 @@
+- Ajouté — La page « Serveurs » filtre ses projets avec la même liste « Projets » que Sessions live (décocher un projet le masque sur les deux pages) et chaque projet se replie sur son en-tête d'un clic sur son chevron.
