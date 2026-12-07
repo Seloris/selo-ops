@@ -318,6 +318,14 @@ export function unfoldedSessions({ sessions, nodes }: Nested, foldedIds: Readonl
   return shown;
 }
 
+// sessions-live FR-91: a tree as its card lists it, its archived children left out (they stay in « Archivées », FR-17);
+// an archived root (« Archivées » itself) stays.
+// shortcut: a live child of an archived child shown then lists on the top card, not as its own card; make it a root if it shows up.
+export const withoutArchivedChildren = ({ sessions, nodes }: Nested): Nested => ({
+  sessions: sessions.filter((s) => !s.isArchived || (nodes.get(s.id)?.depth ?? 0) === 0),
+  nodes,
+});
+
 export interface Block extends Nested {
   key: string;
   kind: "project" | "status" | "all";

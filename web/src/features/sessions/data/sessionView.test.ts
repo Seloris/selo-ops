@@ -31,6 +31,7 @@ import {
   sortSessions,
   nestSessions,
   unfoldedSessions,
+  withoutArchivedChildren,
   type Project,
   type Session,
 } from "./sessionView.ts";
@@ -786,6 +787,27 @@ describe("sub-sessions (sessions-live FR-91)", () => {
 
     // Assert
     expect(ids(archived)).toEqual(["archived"]);
+  });
+
+  it("leaves a card's archived children out, an archived root kept, so they stay in « Archivées »", () => {
+    // Arrange
+    const sessions = [
+      buildSession({ id: "parent" }),
+      buildSession({ id: "child", parentId: "parent" }),
+      buildSession({ id: "done", parentId: "parent", isArchived: true, archivedAt: ago(1), state: "job-done" }),
+    ];
+    const [block] = groupSessions(sessions, "none", all, byId, new Set(), new Set(["parent"]));
+    const root = buildSession({ id: "archived", isArchived: true, archivedAt: ago(2), state: "job-done" });
+
+    // Act
+    const card = withoutArchivedChildren(block!);
+    const archivedCard = withoutArchivedChildren({ sessions: [root], nodes: new Map() });
+
+    // Assert
+    expect(ids(block!.sessions)).toEqual(["parent", "child", "done"]);
+    expect(ids(card.sessions)).toEqual(["parent", "child"]);
+    expect(card.nodes).toBe(block!.nodes);
+    expect(ids(archivedCard.sessions)).toEqual(["archived"]);
   });
 
   it("survives a loop of parents, its first session made a root", () => {

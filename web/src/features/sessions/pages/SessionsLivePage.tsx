@@ -49,6 +49,7 @@ import {
   openCountByProject,
   SUB_SESSIONS_FOLDED_KEY,
   unfoldedSessions,
+  withoutArchivedChildren,
   type Block,
   type Bucket,
   type Filters,
@@ -1126,9 +1127,7 @@ export function SessionsLivePage() {
   // sessions-live FR-82, `workbench` FR-01: the list compact beside an open session or Dashboard Projet (below 1024 px, the
   // Dashboard Projet is a window over the page).
   const isPanelOpen = selected !== null || researcherAgent !== undefined || (workbenchId !== null && !isNarrow);
-  // sessions-live FR-91: a card leaves the archived children out, whatever the list shows.
   const isCards = !isList && !isPanelOpen;
-  const shownArchivedOf = isCards ? new Set<string>() : archivedShownIds;
   // sessions-live FR-128: a project's « Agents » line, folded as the person left it unless an agent waits on the person.
   const isAgentsFolded = (key: string) => foldedAgents.includes(key) && autoUnfoldOf(agentEntriesOf(key, agentList, sessions), sessions) === null;
   // sessions-live FR-164: a landing's parent is its dev agent (FR-156), folded itself or with its « Agents » line.
@@ -1137,16 +1136,11 @@ export function SessionsLivePage() {
     (s) => matches(s, filters, projectsById),
     (agent) => foldedIds.has(agent.id) || (settings.grouping === "project" && isAgentsFolded(agent.projectId)),
   );
-  const grouped = groupSessions(withoutHidden(sessions, hiddenWorks), settings.grouping, filters, projectsById, pinnedIds, shownArchivedOf);
+  const grouped = groupSessions(withoutHidden(sessions, hiddenWorks), settings.grouping, filters, projectsById, pinnedIds, archivedShownIds);
   // The blocks not placed yet keep their pin and urgency order (FR-09).
   const blocks = settings.grouping === "project" ? orderedBy(grouped, (b) => b.key, settings.projectOrder) : grouped;
-  const closed = closedSessions(sessions, filters, projectsById, pinnedIds, shownArchivedOf);
+  const closed = closedSessions(sessions, filters, projectsById, pinnedIds, archivedShownIds);
   const closedTotal = sessions.filter((s) => s.isClosed && !s.isArchived && !isClosedToValidate(s)).length;
-  // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées ».
-  const shownIds = new Set([...blocks.flatMap((b) => b.sessions), ...(showClosed ? closed.sessions : [])].map((s) => s.id));
-  const archived = archivedSessions(sessions, filters, projectsById, shownIds);
-  // `session` BR-64: the older archived sessions count until they are read.
-  const archivedTotal = archived.length + (olderShown === undefined ? olderArchivedCount(query.data?.olderArchived ?? [], filters) : 0);
   const hasArchives = sessions.some((s) => s.isArchived) || (query.data?.olderArchived.length ?? 0) > 0;
   // sessions-live FR-78: only the sessions shown count, so a filter, a search or a refresh never archives one out of sight;
   // FR-91: the rows a fold leaves, and in Cards the cards alone, a sub-session being a line of its parent's card.
@@ -1201,6 +1195,18 @@ export function SessionsLivePage() {
     setUnfoldedCategories(next);
     writeStored(UNFOLDED_KEY, next);
   };
+  // sessions-live FR-17, FR-91: an archived child shown under its parent stays out of « Archivées »; in Cards, a card
+  // leaves its archived children out, the agents' and researches' rows keeping theirs (FR-103, FR-137).
+  const cardsShown = (n: Nested) => (isCards ? withoutArchivedChildren(n) : n).sessions;
+  const blockRows = (b: Block) => {
+    const cats = categories.get(b.key)!;
+    const groups = cats.groups.flatMap((g) => (g.category === "research" ? g.nested.sessions : cardsShown(g.nested)));
+    return [...(strips.get(b.key)?.agents.sessions ?? []), ...groups, ...cardsShown(cats.rest)];
+  };
+  const shownIds = new Set([...blocks.flatMap(blockRows), ...(showClosed ? cardsShown(closed) : [])].map((s) => s.id));
+  const archived = archivedSessions(sessions, filters, projectsById, shownIds);
+  // `session` BR-64: the older archived sessions count until they are read.
+  const archivedTotal = archived.length + (olderShown === undefined ? olderArchivedCount(query.data?.olderArchived ?? [], filters) : 0);
   // FR-137: the researches show as list rows in Cards too, so all their rows count.
   const categoryShown = (g: CategoryGroup & { isFolded: boolean }) => {
     const shown = g.isFolded ? g.pinned : g.nested;
@@ -1254,7 +1260,7 @@ export function SessionsLivePage() {
         pickedIds={picked}
       />
     ) : (
-      <SessionCards sessions={nested.sessions} nodes={nested.nodes} foldedIds={foldedIds} onFold={onFold} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
+      <SessionCards sessions={withoutArchivedChildren(nested).sessions} nodes={nested.nodes} foldedIds={foldedIds} onFold={onFold} showProject={showProject} projectName={projectName} projectLogo={withLogo ? projectLogo : undefined} now={now} selectedId={selectedId} nextShown={nextShown} outdatedIds={outdatedIds} actions={actions} pickedIds={picked} />
     );
   // sessions-live FR-103, FR-128: a project block's « Agents » line, then its agents' rows (list rows in Cards too), then
   // its other sessions.
