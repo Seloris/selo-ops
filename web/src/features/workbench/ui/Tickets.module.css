@@ -846,6 +846,17 @@ a.ticketSession:hover {
   cursor: pointer;
 }
 
+/* `workbench` FR-46: « Session libre… », discreet at the footer's start. */
+.freeLink {
+  font-size: 0.84em;
+  color: var(--text-muted);
+}
+
+.freeLink:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .check {
   display: inline-flex;
   align-items: center;

@@ -21,8 +21,7 @@ export function SessionGroup({ header, isFlat = false, tint, isMuted = false, ch
   );
 }
 
-// sessions-live FR-12.
-// FR-60: `newSessionOff`, worded, while « Lancer les sessions en CLI » is off or the API cannot be reached.
+// sessions-live FR-12: `onNewTicket`, the « + » of a project Selo Ops lists, its « Nouveau ticket » window.
 // FR-106: `workbench` for a project Selo Ops lists, its « Prêt » entries counted, its label dropped at a phone's width.
 // FR-82: whatever the list's width, its counts and buttons going under its name when the list lacks room.
 // FR-176: the chevron first, folding the block down to this band.
@@ -30,20 +29,18 @@ export function ProjectHeader({
   project,
   count,
   todoCount,
+  onNewTicket,
   isFolded,
   onToggleFold,
-  newSessionOff,
-  onNewSession,
   workbench,
   logo,
 }: {
   project: Project;
   count: number;
   todoCount: number;
+  onNewTicket?: () => void;
   isFolded: boolean;
   onToggleFold: () => void;
-  newSessionOff: string | null;
-  onNewSession?: () => void;
   workbench?: { readyCount: number; onOpen: () => void };
   // sessions-live FR-118: the project's logo tile, its editor behind a click.
   logo: ReactNode;
@@ -67,13 +64,8 @@ export function ProjectHeader({
       <span className={styles.count}>
         {todoCount > 0 && <b>{t("sessions.group.todo", { count: todoCount })}</b>}
         <span>{tn("sessions.group.sessions", count)}</span>
-        {onNewSession && (
-          <IconButton
-            label={t("sessions.new.openIn", { project: project.name })}
-            tooltip={newSessionOff ?? undefined}
-            disabled={newSessionOff !== null}
-            onClick={onNewSession}
-          >
+        {onNewTicket && (
+          <IconButton label={t("sessions.group.newTicket", { project: project.name })} onClick={onNewTicket}>
             <PlusIcon />
           </IconButton>
         )}

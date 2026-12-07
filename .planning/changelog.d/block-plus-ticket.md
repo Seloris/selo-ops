@@ -1,0 +1,1 @@
+- Modifié — Dans Sessions live, le « + » d'un bloc projet ouvre la fenêtre « Nouveau ticket » de ce projet, comme dans son Dashboard Projet ; son lien « Session libre… » ouvre « Nouvelle session » avec le texte déjà tapé.

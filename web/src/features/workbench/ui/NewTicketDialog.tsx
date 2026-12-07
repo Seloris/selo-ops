@@ -76,6 +76,7 @@ export function NewTicketDialog({
   onSuggest,
   onCreate,
   onUpload,
+  freeSession,
   onClose,
 }: {
   initial: { text: string; draft: TicketDraft | null };
@@ -95,6 +96,8 @@ export function NewTicketDialog({
   onCreate(ticket: NewTicket, then: CreateThen): void;
   // FR-55: stores one file attached to the ticket, of any type.
   onUpload: UploadAttachment;
+  // « Session libre… »: the window closes and « Nouvelle session » opens on the text typed so far; `block`, why it cannot.
+  freeSession: { block: string | null; onOpen(text: string): void };
   onClose(): void;
 }) {
   const attachments = useAttachments(onUpload, { tooMany: t("workbench.ticket.filesTooMany") });
@@ -156,6 +159,9 @@ export function NewTicketDialog({
 
   const footer = (
     <div className={styles.dialogFoot}>
+      <button type="button" className={`${styles.linkButton} ${styles.freeLink}`} disabled={freeSession.block !== null || isPending || phase === "analysing"} title={freeSession.block ?? undefined} onClick={() => freeSession.onOpen(text.trim() || draft.title.trim())}>
+        {t("workbench.launcher.freeSession")}
+      </button>
       <span className={styles.footHint}>{t("workbench.ticket.createdInColumn", { label: columnLabel(status) })}</span>
       {error !== null && <ErrorMessage>{error}</ErrorMessage>}
       <AttachButton attachments={attachments} disabled={isPending} label={t("workbench.ticket.attach")} accept={undefined} />

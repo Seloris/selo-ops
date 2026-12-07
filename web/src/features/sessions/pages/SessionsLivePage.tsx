@@ -13,6 +13,8 @@ import { useTicketsQueries, useTicketsQuery } from "../../workbench/data/useTick
 import { hiddenWorksOf, mergeHintOf, withoutHidden, workViewsOf } from "../ui/landingWorks.ts";
 import { SessionBug, SessionTicket } from "../../workbench/ui/TicketParts.tsx";
 import { ticketOfSession } from "../../workbench/ui/ticketSessions.ts";
+import { freePresetOf } from "../../workbench/ui/launcher.ts";
+import { ProjectTicketDialog } from "../../workbench/pages/ProjectTicketDialog.tsx";
 import { useAppHeaderSlots, useHiddenAppHeader } from "../../../shared/lib/appHeader.ts";
 import { useSessionFlags } from "../data/useSessionFlags.ts";
 import { copyText } from "../../../shared/lib/clipboard.ts";
@@ -306,6 +308,8 @@ export function SessionsLivePage() {
   // sessions-live FR-43: the « Nouvelle session » window, open on the project holding this folder (null: the first).
   // FR-96: with the form « Orchestrer la suite » opens it on.
   const [newSession, setNewSession] = useState<{ folder: string | null; preset?: Partial<NewSessionForm> } | null>(null);
+  // sessions-live FR-12: the project whose « Nouveau ticket » window a block's « + » opened, and the folder « Session libre… » opens on.
+  const [ticketFor, setTicketFor] = useState<{ projectId: string; folder: string } | null>(null);
   // sessions-live FR-87: the session being renamed.
   const [renameFor, setRenameFor] = useState<Session | null>(null);
   // sessions-live FR-66: the « Action suivante » launched, while it runs or once it failed (its error under its command).
@@ -400,7 +404,7 @@ export function SessionsLivePage() {
   const isSwitching = selected !== null && workbenchId !== null;
   const isWorkbenchShown = front === "workbench";
   // The Dashboard Projet's window (`workbench` FR-01) holds the keys while it shows.
-  const isDialogOpen = isWorkbenchShown || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
+  const isDialogOpen = isWorkbenchShown || feedbackFor !== null || renameFor !== null || asked !== null || bulkAsked !== null || newSession !== null || ticketFor !== null || (filesOpen !== null && filesOpen.sessionId === selectedId);
   useConsultOnLeave(selectedId, selected);
   // sessions-live FR-96: the projects are read too while a free session shows, for its « Orchestrer la suite ».
   // sessions-live FR-45: « Questions » preset with the project the window shows.
@@ -1436,7 +1440,7 @@ export function SessionsLivePage() {
   const agentsTodoOutside = (b: Block) => strips.get(b.key)?.entries.filter((e) => e.isTodo && !b.sessions.some((s) => s.id === e.session?.id)).length ?? 0;
   const blockHeader = (b: Block, project: Project | undefined) => {
     if (b.kind === "project" && project) {
-      // sessions-live FR-12: a block only sessions outside selo show has no project the export holds, so no « + ».
+      // sessions-live FR-12: a block only sessions outside selo show, or a folder that is no project, has no « + ».
       const selo = b.sessions.find((s) => !s.isOutsideSelo);
       // sessions-live FR-106: the project as the projects list names it, from a session's folder.
       const listed = selo && projectsQuery.data ? projectOfFolder(selo.folder, projectsQuery.data.projects) : null;
@@ -1449,10 +1453,9 @@ export function SessionsLivePage() {
           project={project}
           count={b.count}
           todoCount={b.todoCount + agentsTodoOutside(b)}
+          onNewTicket={listed && selo ? () => setTicketFor({ projectId: listed.id, folder: selo.folder }) : undefined}
           isFolded={isBlockFolded(b)}
           onToggleFold={() => toggleProjectFold(b.key)}
-          newSessionOff={newSessionOffText}
-          onNewSession={selo ? () => openNewSessionDialog(selo.folder) : undefined}
           workbench={workbench}
           logo={
             <LogoEditor
@@ -1902,6 +1905,24 @@ export function SessionsLivePage() {
           error={saveName.isError ? saveName.error.message || t("sessions.toast.failedUnknown") : null}
           onSave={(text) => saveName.mutate({ id: renameFor.id, text }, { onSuccess: () => setRenameFor(null) })}
           onClose={() => setRenameFor(null)}
+        />
+      )}
+      {ticketFor && (
+        <ProjectTicketDialog
+          projectId={ticketFor.projectId}
+          freeSession={{
+            block: newSessionOffText,
+            onOpen: (text) => {
+              setTicketFor(null);
+              openNewSessionDialog(ticketFor.folder, freePresetOf(text));
+            },
+          }}
+          onCreated={(id) => {
+            setTicketFor(null);
+            openWorkbench(ticketFor.projectId, "landings", undefined, undefined, id);
+          }}
+          onToast={(title, tone) => showToast({ title, tone })}
+          onClose={() => setTicketFor(null)}
         />
       )}
       {newSession && (

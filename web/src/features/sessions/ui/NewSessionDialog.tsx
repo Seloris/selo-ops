@@ -197,7 +197,7 @@ export function NewSessionDialog({
 
   const list = projects ?? [];
   const project = list.find((p) => p.id === projectId) ?? (folder !== null ? projectOfFolder(folder, list) : null) ?? list[0] ?? null;
-  // sessions-live FR-12: a folder no project holds (`project` BR-04) opens on the first project, said in a notice until
+  // sessions-live FR-44: a folder no project holds (`project` BR-04) opens on the first project, said in a notice until
   // the person picks a project.
   const isFolderOff = projects !== null && folder !== null && projectId === null && projectOfFolder(folder, list) === null;
   const blueprints = project ? buildableBlueprints(project) : [];

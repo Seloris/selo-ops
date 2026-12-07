@@ -51,9 +51,9 @@ import {
   useQaRunsQuery,
   useRemoveLandingMutation,
   useStartResearchMutation,
-  WorkbenchFailure,
 } from "../data/useWorkbench.ts";
-import { useCreateTicketMutation, useDeleteTicketMutation, useLaunchTicketMutation, useResearchTicketMutation, useSuggestTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
+import { useDeleteTicketMutation, useTicketsQuery, useUpdateTicketMutation } from "../data/useTickets.ts";
+import { codeOf, useTicketCreation } from "./useTicketCreation.ts";
 import { useAgentMutation } from "../../sessions/data/useAgentMutation.ts";
 import { mergeArchiveBatchesOf, mergedSessionsOf, withOlderArchived, type AgentKind } from "../../sessions/data/sessionView.ts";
 import { useSessionFlags } from "../../sessions/data/useSessionFlags.ts";
@@ -89,8 +89,6 @@ interface ToastState {
   tone: ToastTone;
 }
 
-const codeOf = (error: Error | null) => (error instanceof WorkbenchFailure ? error.code : null);
-
 // `workbench` FR-12: the journal folded or not, kept on this device.
 const JOURNAL_KEY = "selo-ops/workbench/journal-folded";
 // `workbench` FR-57: the ticket detail's width, kept on this device; 520 px by default.
@@ -107,12 +105,8 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const tab = segmentOf(params.get("tab"));
   const landings = useLandingsQuery(projectId);
   const tickets = useTicketsQuery(projectId);
-  const createTicket = useCreateTicketMutation(projectId);
   const updateTicket = useUpdateTicketMutation(projectId);
-  const launchTicket = useLaunchTicketMutation(projectId);
-  const researchTicket = useResearchTicketMutation(projectId);
   const deleteTicket = useDeleteTicketMutation(projectId);
-  const suggestTicket = useSuggestTicketMutation(projectId);
   // `workbench` FR-29 to FR-32: the recettes, the one picked with its report.
   const qaRuns = useQaRunsQuery(projectId);
   const qaParam = params.get("qa");
@@ -162,6 +156,7 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
   const showToast = (title: string, tone: ToastTone, hint?: string) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, title, tone, ...(hint === undefined ? {} : { hint }) }));
 
   const project = projects.data?.projects.find((p) => p.id === projectId) ?? null;
+  const { createTicket, launchTicket, researchTicket, sendTicket, deepen, create: createAndThen, suggest } = useTicketCreation(projectId, project?.name ?? "", showToast);
   const mode = settings.data?.effective.mode ?? null;
   const agent = sessions.data?.agents.find((a) => a.targetId === projectId && a.kind === "devAgent");
   const entries = landings.data?.entries ?? [];
@@ -395,18 +390,6 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
       },
     );
 
-  // `ticket` BR-06: handed to the dev agent, said in a toast; a refusal worded by its code.
-  const sendTicket = (id: number, launch?: DevLaunch) =>
-    launchTicket.mutate({ ticketId: id, launch }, {
-      onSuccess: () => showToast(t("workbench.ticket.launchToast", { id }), "done"),
-      onError: (error) => showToast(t("workbench.ticket.launchFailed", { reason: errorText(codeOf(error)) }), "danger"),
-    });
-  // `ticket` BR-10: a research of its own on the idea.
-  const deepen = (id: number) =>
-    researchTicket.mutate(id, {
-      onSuccess: () => showToast(t("sessions.toast.researchLaunched", { label: agentName(project?.name ?? "", "researcher") }), "done"),
-      onError: (error) => showToast(t("workbench.ticket.researchFailed", { reason: errorText(codeOf(error)) }), "danger"),
-    });
   // FR-44, FR-48: a status moved or a ticket edited; a refusal worded by its code.
   const patchTicket = (id: number, patch: Parameters<typeof updateTicket.mutate>[0]["patch"], onDone?: () => void) =>
     updateTicket.mutate(
@@ -440,23 +423,12 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
     else if (action === "archive") patchTicket(ticket.id, { status: "archived" });
     else patchTicket(ticket.id, { status: "new" });
   };
-  // FR-37, FR-46, FR-49: created in its column, then launched (with the menu's choices) or deepened at once when asked,
-  // its detail opened; `onDone` clears the entry once created.
+  // FR-37, FR-46, FR-49: created in its column, its detail opened; `onDone` clears the entry once created.
   const create = (input: NewTicket, then: CreateThen, onDone?: () => void) =>
-    createTicket.mutate(input, {
-      onSuccess: (ticket) => {
-        setNewTicket(null);
-        onDone?.();
-        select(String(ticket.id));
-        showToast(t("workbench.ticket.createdToast", { id: ticket.id }), "done");
-        if (then.launch) sendTicket(ticket.id, then.choices);
-        if (then.research) deepen(ticket.id);
-      },
-    });
-  // FR-47, `ticket` BR-03: the suggestion, or the refusal's words for the manual entry.
-  const suggest = (text: string, attachments?: string[]) =>
-    suggestTicket.mutateAsync({ text, ...(attachments === undefined ? {} : { attachments }) }).catch((error: Error) => {
-      throw new Error(errorText(codeOf(error)));
+    createAndThen(input, then, (id) => {
+      setNewTicket(null);
+      onDone?.();
+      select(String(id));
     });
 
   const board = () => {
@@ -770,6 +742,14 @@ export function WorkbenchModal({ projectId, isInline = false, onClose }: { proje
           onSuggest={suggest}
           onCreate={(input, then) => create(input, then, newTicket.onCreated)}
           onUpload={uploadTicketFile}
+          freeSession={{
+            block,
+            onOpen: (text) => {
+              setNewTicket(null);
+              launch.reset();
+              setLaunching({ preset: freePresetOf(text) });
+            },
+          }}
           onClose={() => setNewTicket(null)}
         />
       )}
